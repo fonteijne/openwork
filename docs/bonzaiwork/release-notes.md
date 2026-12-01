@@ -47,8 +47,9 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Sessies als tabbladen.** Bovenin staan je open sessies als tabbladen, zoals in een browser. Ze blijven
   staan na een herstart. Met × haal je alleen het tabblad weg: de sessie zelf blijft bewaard.
 - **Een nieuwe zijbalk.** Bovenaan staan Voor jou, Taken, Projecten en Gesprekken. Daaronder je vastgemaakte
-  projecten en sessies, en je recente sessies. "Nieuw gesprek" (⌘N) start een nieuwe sessie. Alle sessies over
-  al je projecten vind je op **Sessies**.
+  projecten en sessies, en je recente sessies. "Nieuw gesprek" (⌘N / Ctrl+N) start een nieuwe sessie. De
+  nieuwste sessies van al je projecten zie je samen via **Alles** naast "Recente sessies" (de pagina Sessies);
+  oudere sessies staan in het project zelf.
 - **Voor jou** is de startpagina: wat op je wacht, Start hier en je dag. Je kunt er meteen een sessie
   beginnen in een project naar keuze.
 - **Taken** is een eigen pagina met je to-do's: te laat, vandaag, deze week en later.
@@ -60,24 +61,28 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Een nieuw project** maak je in een groter venster met naam, klant en zichtbaarheid. De rest staat onder
   "Meer opties".
 - **Klant en links per project.** Een project heeft nu een klant (zoeken op klant kan op Projecten) en een
-  tabblad Links voor handige adressen.
+  tabblad Links voor handige adressen. Klant en links bewaart de app voorlopig alleen op dit apparaat; ze gaan
+  niet mee naar een andere computer.
 - **Gesprekken** (opgenomen overleggen met transcript en verslag) en **leden en delen met je team** zijn al
   te zien in de demo. In deze versie staan ze nog op slot, met de reden erbij: daarvoor moet de server nog
   worden uitgebreid.
 
 **De agent**
 
-- **De agent op Voor jou en Taken** (staat uit tot je het aanzet, bij Instellingen → Agent). Houdt je taken
-  uit al je breinen bij, en op verzoek je Outlook-agenda, Outlook-mail en Slack. Voor jou krijgt dan:
+- **De agent op Voor jou en Taken** (staat uit tot je het aanzet, bij Instellingen → Agent (Voor jou en
+  Taken)). Houdt je taken uit al je breinen bij, en op verzoek je Outlook-agenda, Outlook-mail en Slack. Voor
+  jou krijgt dan:
   - "Start hier": één taak, waarom die, en de eerste stap;
-  - een dagplan dat je goedkeurt, en "Komt eraan" met deadlines;
+  - een dagplan dat je goedkeurt, in het blok "Vandaag"; je deadlines staan op **Taken** (te laat, vandaag,
+    deze week, later);
   - kaarten voor mail, Slack, toezeggingen en afspraken. De agent leest alleen; versturen doe jij, met één
     klik op de kaart;
   - drie rondes per werkdag (ochtend, tussendoor, avond), en vanaf een uur voor het einde van je werkdag
     een kaart die de dag afsluit.
 - **Een gedachte parkeren** kan vanaf elke pagina (sneltoets of het palet); hij komt in de inbox van je agent.
-- **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent"; de instellingen voor taken,
-  mail, Slack en de rondes heten "Agent (Voor jou en Taken)". Een gedeeld projectbrein heet nog steeds "brein".
+- **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent" (in het menu onder je naam:
+  "Jouw agent"); de instellingen voor taken, mail, Slack en de rondes heten "Agent (Voor jou en Taken)". Een
+  gedeeld projectbrein heet nog steeds "brein".
 - **Sessies met je agent** vanaf de Agent-pagina, met een lijst van de laatste sessies.
 - **Loskoppelen.** Je agent is los te koppelen van zijn map (zie hierboven).
 
@@ -92,7 +97,7 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 **Sessies en projecten**
 
 - **Voorkeursmodellen.** Nieuwe projecten starten met alleen de vijf voorkeursmodellen aan. In de
-  projectinstellingen zet "Voorkeursmodellen aanzetten" precies die vijf aan; de schakelaar "Alle modellen
+  projectinstellingen zet "Voorkeursmodellen aan" precies die vijf aan; de schakelaar "Alle modellen
   van de key" zet alles aan of uit. Bestaande projecten blijven op "alle modellen".
 - **Een connectie aanpassen** kan vanuit het menu van de connectie ("Aanpassen"); de naam blijft.
 - **De chat zegt welke connectie en actie** hij gebruikte ("Gebruikte Microsoft 365: list calendar events")

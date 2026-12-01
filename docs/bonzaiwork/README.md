@@ -31,8 +31,8 @@ apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electr
   desktop-main/main.ts           zet env + keychain-store, laadt daarna de ONGEWIJZIGDE upstream main.mjs
   desktop-main/presence-source.ts  focus en systeem-idle uit Electron voor de agenda
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
-  src/features/brain/            breinen in de UI (statuspil, kaarten, instellingen, ophalen)
-  src/features/agenda/           agenda in de UI (pil, paneel, tijdlijn, export, Bridge-post); zie docs/bonzaiwork/agenda.md
+  src/features/brain/            breinen in de UI (statusregel, kaarten, instellingen, ophalen, de Agent-pagina)
+  src/features/agenda/           agenda in de UI (statusregel onderin de zijbalk, paneel, tijdlijn, export, Bridge-post); zie docs/bonzaiwork/agenda.md
 packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, ingebakken settings
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
 packages/bonzaiwork-brains/      project-breinen en het persoonlijke brein: git/ssh, sync, OKF/ICM, routes, MCP

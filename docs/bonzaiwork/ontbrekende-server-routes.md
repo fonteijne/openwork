@@ -19,17 +19,17 @@ Spelregels die overal gelden:
 | Functie | Live nu | Capability | Nodig |
 |---|---|---|---|
 | [Gesprekken (opnames)](#gesprekken-opnames-met-transcript-en-verslag) | op slot | `recordings: false` | lijst, detail, bijwerken, opnemen/uploaden, verwerken |
-| [Leden](#leden-van-een-project) | alleen "Jij" | `members: false` | leden lezen, uitnodigen, verwijderen |
+| [Leden](#leden-van-een-project) | alleen jijzelf | `members: false` | leden lezen, uitnodigen, verwijderen |
 | [Delen met team](#zichtbaarheid-en-delen-met-het-team) | op slot, altijd privé | `sharing: false` | `visibility` met echte toegang |
-| [Links](#projectlinks) | in projectmeta, of alleen op dit apparaat | `links: "server" \| "device"` | eigen links-routes |
-| [Klant](#klant-van-een-project) | in projectmeta | — | `client` bewaren, optioneel klantenlijst |
+| [Links](#projectlinks) | in projectmeta, nu alleen op dit apparaat | `links: "server" \| "device"` | eigen links-routes |
+| [Klant](#klant-van-een-project) | in projectmeta, nu alleen op dit apparaat | — | `client` bewaren, optioneel klantenlijst |
 | [Alle sessies en Vastgemaakt](#alle-sessies-over-projecten-heen-en-vastgemaakt) | per project de eerste pagina | — | één sessieroute over alle projecten |
-| [Sessie op id](#één-sessie-ophalen-op-id) | tot 20 pagina's doorzoeken | — | `GET …/chats/:chatId` |
+| [Sessie op id](#één-sessie-ophalen-op-id) | tot 20 pagina's doorzoeken | — | geen nieuwe route: de engine kan het al |
 | [Bronnen](#bronnen-bij-een-antwoord) | afgeleid uit tool-stappen | — | bronnen per bericht, citaties |
 | [Model, werkwijze, uitvoermodus per sessie](#model-werkwijze-en-uitvoermodus-per-sessie) | alleen op dit apparaat / per project | — | sessiemeta |
 | [Auteur van een vraag](#auteur-van-een-vraag) | brein-auteur of "Jij" | — | auteur per bericht |
 | [Updates-feed](#updates-feed-van-een-project) | samengesteld in de app | — | activiteitenroute |
-| [Taken](#taken) | alleen taken met datum, ≤ 30 dagen | `today` | alle to-do's, to-do bijwerken |
+| [Taken](#taken) | alleen taken met datum, ≤ 30 dagen | `today` | de bestaande lijst met alle to-do's gebruiken, to-do bijwerken |
 | [Gateway-status](#bonzai-gateway-status) | alleen "key gekoppeld" | — | gezondheidsroute |
 | [Profielnaam](#naam-van-de-gebruiker) | brein-auteur of "Jij" | — | `GET /bonzaiwork/me` |
 | [Open tabs synchroniseren](#open-sessietabs-tussen-apparaten) | alleen op dit apparaat | — | per-gebruiker voorkeuren |
@@ -43,7 +43,8 @@ Spelregels die overal gelden:
 
 **Live nu:** `capabilities.recordings = false`. `recordings.list` geeft `[]`; `get`, `setReviewed` en `assign`
 geven de fout `unsupported` ("Gesprekken opnemen kan nog niet in deze versie van de app."). Alle plekken tonen
-een slot met die reden. De teller blijft leeg en er verschijnen nooit nep-gesprekken.
+een slot met "Gesprekken opnemen kan nog niet in deze versie" en de uitleg dat het werkt zodra de server opnames
+ondersteunt. De teller blijft leeg en er verschijnen nooit nep-gesprekken.
 
 **Nodig:**
 
@@ -71,9 +72,10 @@ Een gesprek kan nog geen bron van een sessie zijn; zie [Bronnen](#bronnen-bij-ee
 
 **Waar:** projecttab Leden.
 
-**Live nu:** `capabilities.members = false`, en `members.list` geeft `[]`. De tab toont alleen "Jij", met naam en
-e-mail van de brein-auteur. De rij "Teamleden toevoegen" staat er altijd, met een slot en de reden "Teamleden
-uitnodigen kan nog niet in deze versie van de app."
+**Live nu:** `capabilities.members = false`, en `members.list` geeft `[]`. De tab toont alleen jou: de naam en het
+e-mailadres van de brein-auteur, met "(jij)" erachter, of "Jij" als er geen naam bekend is. De rij "Teamleden
+toevoegen" staat er altijd, met een slot en de reden "Teamleden uitnodigen kan nog niet in deze versie van de
+app."
 
 **Nodig:**
 
@@ -111,9 +113,10 @@ zichtbaar maar staat op slot met de reden. Een sessie heeft geen eigen zichtbaar
 
 **Waar:** projecttab Links.
 
-**Live nu:** links staan in de projectmeta (`links: { id, title, url, addedAt }[]`). Als de server die meta via
-`PATCH /bonzaiwork/projects/:id` bewaart, is `capabilities.links = "server"`. Anders is het `"device"`, en dan
-zegt de tab "Alleen op dit apparaat: deze links gaan niet mee naar de server."
+**Live nu:** links staan in de projectmeta (`links: { id, title, url, addedAt }[]`). Die meta gaat naar de server
+zodra die `GET`/`PATCH /bonzaiwork/projects[/:id]` heeft (dan `capabilities.links = "server"`). Die route bestaat
+nog niet, dus nu is het altijd `"device"`, en de tab zegt "Alleen op dit apparaat: deze links gaan niet mee naar
+de server."
 
 Twee dingen schieten nog tekort:
 
@@ -130,10 +133,11 @@ controleert dat de URL http(s) is.
 
 ## Klant van een project
 
-**Waar:** het veld Klant in het venster Nieuw project, Instellingen › Project › Klant, de projectkop en
-Projecten (zoeken op klant).
+**Waar:** het veld Klant in het venster Nieuw project, Instellingen › Project › Klant, en Projecten (in de
+projectrij en bij zoeken op klant).
 
-**Live nu:** `client` staat in de projectmeta, op de server of op dit apparaat. De suggesties
+**Live nu:** `client` staat in de projectmeta, nu alleen op dit apparaat (zie Projectlinks: de
+`/bonzaiwork/projects`-route bestaat nog niet). De suggesties
 (`clients.list`) zijn de verschillende klantnamen uit alle projecten van deze persoon.
 
 **Nodig:**
@@ -145,14 +149,12 @@ Projecten (zoeken op klant).
 
 ## Alle sessies over projecten heen en Vastgemaakt
 
-**Waar:** `#/sessies`, "Recente sessies" en "Vastgemaakt" in de zijbalk, en de projectkeuze in `#/nieuw`.
+**Waar:** `#/sessies`, "Recente sessies" en "Vastgemaakt" in de zijbalk, en "Recente sessies" op `#/nieuw`.
 
-**Live nu:** `useAllSessions()` haalt per niet-gearchiveerd project de eerste pagina van `chats.list` op
-(100 sessies), plus de run-status. Dat zijn twee of meer verzoeken per project, elke 30 s. Daardoor ontbreekt
-er iets:
-
-- Sessies die ouder zijn dan die eerste pagina.
-- Vastgemaakte sessies buiten die eerste pagina.
+**Live nu:** `useAllSessions()` haalt per niet-gearchiveerd project (behalve je persoonlijke agent) de eerste
+pagina van `chats.list` op (60 sessies), plus de run-status. Vastgemaakte sessies buiten de eerste pagina haalt
+de app los op, één verzoek per vastgemaakte sessie. Dat zijn twee of meer verzoeken per project, elke 30 s.
+Wat ontbreekt, zijn sessies die ouder zijn dan die eerste pagina.
 
 Faalt een project, dan meldt de zijbalk "Niet alle sessies geladen".
 
@@ -167,7 +169,9 @@ de sessiemeta (vastgemaakt, gearchiveerd, notitie) en de run-status.
 **Live nu:** staat de sessie niet op de eerste pagina van `chats.list`, dan laadt de sessieweergave volgende
 pagina's (maximaal 20) voordat ze "Deze sessie bestaat niet meer" zegt.
 
-**Nodig:** `GET /bonzaiwork/projects/:id/chats/:chatId` → één sessie, met status.
+**Nodig:** geen nieuwe server-route. De engine kan één sessie al ophalen (`GET /api/session/:id`, zo laadt de app
+nu al vastgemaakte sessies). De sessieweergave moet die gebruiken in plaats van tot 20 pagina's door te zoeken. Een
+eigen `GET /bonzaiwork/projects/:id/chats/:chatId` met de run-status erbij is hooguit handig.
 
 ## Bronnen bij een antwoord
 
@@ -257,9 +261,10 @@ blijft dan zichtbaar, uitgeschakeld met dezelfde reden. Daarvoor is geen nieuwe 
 
 **Nodig:**
 
-- `GET /bonzaiwork/today/todos?state=open|done&scope=mine|backlog&brainId=` → `{ items: Todo[] }`: alle to-do's uit
-  de `taken.md`-bestanden, met `due`, `dueKind`, `mine` en `owner`. Dan worden Te laat, Vandaag, Deze week en Later
-  volledig, en komt er een emmer "Zonder datum".
+- `GET /bonzaiwork/today/todos` bestaat al en geeft alle to-do's uit de `taken.md`-bestanden terug
+  (`{ items: Todo[] }`), nog zonder filters. De app gebruikt hem nog niet. Nodig: de app laat Taken op deze route
+  draaien, en eventueel filters erbij (`?state=open|done&scope=mine|backlog&brainId=`). Dan worden Te laat,
+  Vandaag, Deze week en Later volledig, en komt er een emmer "Zonder datum".
 - `PATCH /bonzaiwork/today/todos/:id` met `{ text?, due?, brainId? }`. De server herschrijft dan de regel in
   `taken.md`.
 
@@ -278,8 +283,8 @@ de pil "Verbonden", "Niet bereikbaar" of "Key ongeldig" zeggen.
 
 **Waar:** het gebruikersmenu onder in de zijbalk.
 
-**Live nu:** de auteursnaam van het brein, als breinen beschikbaar zijn. Anders toont het menu "Jouw menu" met een
-persoonsicoon.
+**Live nu:** de auteursnaam van het brein, als breinen beschikbaar zijn. Anders staat er "Jij" met een
+persoonsicoon (voor schermlezers heet de knop "Jouw menu").
 
 **Nodig:** `GET /bonzaiwork/me` → `{ name, email }`.
 
