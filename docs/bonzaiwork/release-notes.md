@@ -20,8 +20,8 @@ maar hij stapt niet vanzelf over. Overstappen doe je zelf, één keer:
    project met de naam die het al had.
 2. **Agent → "Maak je agent".** Er komt een nieuwe map "Mijn agent" naast je projecten.
 3. **Kopieer wat mee moet** van de oude map naar "Mijn agent": `_meta/voorkeuren.md`, en als je de agent
-   op Vandaag gebruikt ook `taken.md` en `inbox.md`. Zonder deze stap is de AI je voorkeuren kwijt en
-   staan je open taken niet meer op Vandaag.
+   op Voor jou en Taken gebruikt ook `taken.md` en `inbox.md`. Zonder deze stap is de AI je voorkeuren kwijt
+   en staan je open taken niet meer op Taken.
 
 Let op voordat je loskoppelt:
 
@@ -29,7 +29,7 @@ Let op voordat je loskoppelt:
   daar na het loskoppelen in komen als je in dat project chat. Zet ze eerst buiten de map als dat niet mag.
 - **Een gekoppelde privérepo stopt.** BonzaiWork deelt de map na het loskoppelen niet meer met die repo, en
   houdt er geen geschiedenis meer van bij ("Zet deze notitie terug" werkt daar niet meer).
-- **De rondes van de agent op Vandaag** verdwijnen tot er een nieuwe agent is; hun rungeschiedenis begint
+- **De rondes van de agent** verdwijnen tot er een nieuwe agent is; hun rungeschiedenis begint
   opnieuw.
 - Niet terwijl er een chat loopt: BonzaiWork weigert dan en zegt het.
 
@@ -39,13 +39,36 @@ synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
 
 ### Nieuw
 
-**Vandaag en de agent**
+**Nieuwe opzet van de hele app**
 
-- **Nieuwe opzet van de hele app.** De zijbalk heeft Vandaag, Routines, Agent en Instellingen, met daaronder
-  je projecten; het open project klapt uit naar zijn chats. Vandaag is de startpagina: wat op je wacht, over
-  alle projecten.
-- **Agent op Vandaag** (staat uit tot je het aanzet, bij Instellingen → Agent op Vandaag). Houdt je taken
-  uit al je breinen bij, en op verzoek je Outlook-agenda, Outlook-mail en Slack. Vandaag krijgt dan:
+De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
+[ui-v2.md](./ui-v2.md), met screenshots).
+
+- **Sessies als tabbladen.** Bovenin staan je open sessies als tabbladen, zoals in een browser. Ze blijven
+  staan na een herstart. Met × haal je alleen het tabblad weg: de sessie zelf blijft bewaard.
+- **Een nieuwe zijbalk.** Bovenaan staan Voor jou, Taken, Projecten en Gesprekken. Daaronder je vastgemaakte
+  projecten en sessies, en je recente sessies. "Nieuw gesprek" (⌘N) start een nieuwe sessie. Alle sessies over
+  al je projecten vind je op **Sessies**.
+- **Voor jou** is de startpagina: wat op je wacht, Start hier en je dag. Je kunt er meteen een sessie
+  beginnen in een project naar keuze.
+- **Taken** is een eigen pagina met je to-do's: te laat, vandaag, deze week en later.
+- **Een project** opent op een grote composer met suggesties, recente documenten en sessies. De tabbladen
+  zijn Sessies, Gesprekken, Bestanden, Updates (activiteit en routines), Leden, Links en Instellingen.
+- **Een sessie** toont het antwoord en de bronnen (bestanden, webpagina's en breinen die de AI gebruikte).
+  Een document dat de AI schreef, open je naast het antwoord. Model, werkwijze, sessie-info en archiveren
+  vind je in het menu van de sessie.
+- **Een nieuw project** maak je in een groter venster met naam, klant en zichtbaarheid. De rest staat onder
+  "Meer opties".
+- **Klant en links per project.** Een project heeft nu een klant (zoeken op klant kan op Projecten) en een
+  tabblad Links voor handige adressen.
+- **Gesprekken** (opgenomen overleggen met transcript en verslag) en **leden en delen met je team** zijn al
+  te zien in de demo. In deze versie staan ze nog op slot, met de reden erbij: daarvoor moet de server nog
+  worden uitgebreid.
+
+**De agent**
+
+- **De agent op Voor jou en Taken** (staat uit tot je het aanzet, bij Instellingen → Agent). Houdt je taken
+  uit al je breinen bij, en op verzoek je Outlook-agenda, Outlook-mail en Slack. Voor jou krijgt dan:
   - "Start hier": één taak, waarom die, en de eerste stap;
   - een dagplan dat je goedkeurt, en "Komt eraan" met deadlines;
   - kaarten voor mail, Slack, toezeggingen en afspraken. De agent leest alleen; versturen doe jij, met één
@@ -54,8 +77,8 @@ synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
     een kaart die de dag afsluit.
 - **Een gedachte parkeren** kan vanaf elke pagina (sneltoets of het palet); hij komt in de inbox van je agent.
 - **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent"; de instellingen voor taken,
-  mail, Slack en de rondes heten "Agent op Vandaag". Een gedeeld projectbrein heet nog steeds "brein".
-- **Chatten met je agent** vanaf de Agent-pagina: de knop "Nieuwe chat" en een lijst met de laatste chats.
+  mail, Slack en de rondes heten "Agent (Voor jou en Taken)". Een gedeeld projectbrein heet nog steeds "brein".
+- **Sessies met je agent** vanaf de Agent-pagina, met een lijst van de laatste sessies.
 - **Loskoppelen.** Je agent is los te koppelen van zijn map (zie hierboven).
 
 **Agenda**
@@ -66,11 +89,8 @@ synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
 - **Boeken via Bridge.** Per project stel je een Bridge-post in (projectinstellingen). De agenda maakt een
   boekdocument dat je in een chat plakt, kopieert of opslaat; die chat boekt de uren pas na jouw akkoord.
 
-**Chats en projecten**
+**Sessies en projecten**
 
-- **"Nieuwe chat" vraagt eerst het project** (⌘N, de knop op Vandaag of in de zijbalk, of het palet). ⏎ of
-  ⌘1…9 opent de lege chat van dat project. Het invoerveld staat niet meer op Vandaag; de eerste start
-  landt in de lege chat van je nieuwe project.
 - **Voorkeursmodellen.** Nieuwe projecten starten met alleen de vijf voorkeursmodellen aan. In de
   projectinstellingen zet "Voorkeursmodellen aanzetten" precies die vijf aan; de schakelaar "Alle modellen
   van de key" zet alles aan of uit. Bestaande projecten blijven op "alle modellen".
@@ -99,22 +119,31 @@ synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
 - Een geslaagde wijziging van een bestand telde in de chat niet als "Gewijzigd", en een eerdere mislukte
   poging bleef als rode foutkaart staan.
 - Een lange vraagkaart viel buiten beeld; hij scrolt nu binnen de chat.
-- Het pijltje naast het open project in de zijbalk deed niets; het klapt de chats nu in en uit.
 - Een dialoog bovenop een andere dialoog dimde de achtergrond niet.
 - De skill `icm-architect` kon zijn eigen bijlagen niet lezen.
-- "Openen in Slack" (en de andere "Openen in …"-links op Vandaag en links in de chat) deed niets. Ze openen nu
+- "Openen in Slack" (en de andere "Openen in …"-links op Voor jou en links in de sessie) deed niets. Ze openen nu
   in je eigen browser, en je Slack-app als die de link overneemt.
 
 ### Anders dan je gewend bent
 
+- **Vandaag heet nu Voor jou**, en de taken staan op een eigen pagina **Taken**.
+- **Een chat heet nu een sessie.** Een "gesprek" is voortaan een opgenomen overleg (met transcript en
+  verslag); de knop "Nieuw gesprek" start wel gewoon een nieuwe sessie.
+- **Een tabblad sluiten archiveert niets.** Archiveren doe je in het menu van de sessie (⋯ → Archiveren).
+- **De microfoon in het invoerveld doet nog niets.** Dicteren komt later.
+- **Routines en Jouw agent** staan niet meer in de zijbalk: je vindt ze in het menu onder je naam, onderin de
+  zijbalk (en via ⌘K). Routines van een project staan in het tabblad Updates, het brein van een project
+  onder Instellingen › Brein.
+- **Op een telefoon of smal venster** is de onderste tabbalk weg; de zijbalk schuift uit met de knop
+  linksboven.
 - **Een bestaande notitiemap kiezen kan niet meer** bij het maken van een agent.
 - **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.
 - Een brein dat nog een oude kopie van de skills in zijn repo heeft, blijft in dat project die oude versie
   gebruiken. Wil je de versie uit de app, haal de map `.opencode/skills` dan zelf uit de repo.
 - Bestaande projecten houden hun naam: een al aangemaakt "Mijn brein" heet niet vanzelf "Mijn agent".
 - Je agent staat niet meer tussen de projecten in de zijbalk; hij heeft zijn eigen pagina.
-- De brein- en agendapil in de bovenbalk zijn weg: de agenda staat onderin de zijbalk, het brein op de
-  tab Brein van het project.
+- De brein- en agendapil in de bovenbalk zijn weg: de agenda staat onderin de zijbalk, het brein onder
+  Instellingen › Brein van het project.
 
 ### Voor de beheerder
 
@@ -122,9 +151,9 @@ synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
-  - `BONZAIWORK_TODAY=0`: de agent op Vandaag uit voor de hele installatie;
+  - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
-- **Niet getest tegen het echte**: de agent op Vandaag tegen echte Outlook- en Slack-accounts (zie
+- **Niet getest tegen het echte**: de agent tegen echte Outlook- en Slack-accounts (zie
   [`persoonlijke-agent-plan.md`](./persoonlijke-agent-plan.md)). Of het boeken met de echte Bridge CLI is
   getest, staat nergens vastgelegd; ga daar bij deze release niet van uit.
 - **Niet getest op macOS**: de verpakte build met echte LiteLLM voor `v0.18.64` tot en met `v0.18.66`; de
