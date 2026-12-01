@@ -8,6 +8,7 @@ import { cn } from "~/lib/cn";
 import { initials } from "./avatar";
 import { ChoicePills } from "./choice-pills";
 import { MetaLine } from "./misc";
+import { Switch } from "./switch";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -102,5 +103,18 @@ describe("ChoicePills", () => {
     );
     act(() => host.querySelectorAll<HTMLElement>("[role='radio']")[1]?.click());
     expect(onValueChange).toHaveBeenCalledWith("b");
+  });
+});
+
+describe("Switch", () => {
+  it("keeps the 32x20 track but grows its hit area to 44x44 on touch screens", () => {
+    const onCheckedChange = vi.fn();
+    act(() => root.render(<Switch checked={false} onCheckedChange={onCheckedChange} label="Werkdag bijhouden" />));
+    const control = host.querySelector<HTMLElement>("[role='switch']");
+    expect(control?.getAttribute("aria-label")).toBe("Werkdag bijhouden");
+    const classes = control?.className.split(" ") ?? [];
+    expect(classes).toEqual(expect.arrayContaining(["h-5", "w-8", "relative", "after:absolute", "pointer-coarse:after:-inset-x-1.5", "pointer-coarse:after:-inset-y-3"]));
+    act(() => control?.click());
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 });

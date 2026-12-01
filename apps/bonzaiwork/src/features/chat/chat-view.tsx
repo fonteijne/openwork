@@ -604,7 +604,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             <div className="flex min-h-9 items-center gap-3">
               <nav aria-label={text.breadcrumb} className="min-w-0 flex-1">
                 <ol className="flex min-w-0 items-center gap-2 text-base">
-                  <li className="min-w-0 shrink truncate">
+                  {/* Both take their own width; when they do not fit, the project name gives way faster than the title. */}
+                  <li className="min-w-0 shrink-[2] truncate">
                     <a href={href({ name: "project", projectId: project.id, chatId: null })} className="font-semibold text-electric-11 underline-offset-4 hover:underline" data-testid="session-project-link">
                       {project.name}
                     </a>
@@ -612,7 +613,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   <li aria-hidden="true" className="shrink-0 text-subtle-foreground">
                     /
                   </li>
-                  <li className="min-w-0 flex-[1_1_60%]" aria-current="page">
+                  <li className={cn("min-w-0", renaming ? "flex-1" : "flex-[0_1_auto]")} aria-current="page">
                     <SessionTitle project={project} chat={chat} editing={renaming} onEditingChange={setRenaming} />
                   </li>
                 </ol>
@@ -707,6 +708,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             onKeyDown={released}
             onPointerDown={released}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            // The dock lies over the end of the scroll area: keep focus and scrollIntoView above it (WCAG 2.4.11).
+            style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
             {view === "sources" ? (

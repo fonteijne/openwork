@@ -19,6 +19,14 @@ type TabsState = {
   /** Drops tabs whose chat is known to be gone (deleted, or its project removed/archived). */
   drop(predicate: (tab: SessionTab) => boolean): void;
   move(fromIndex: number, toIndex: number): void;
+  /**
+   * Whether the person closed this session's tab (×, ⌘⇧W, the session screen, deleting it) since
+   * the session was last arrived at. Kept for this run only: the open session's tab must not come
+   * back on its own after that.
+   */
+  wasClosed(chatId: string): boolean;
+  /** Arriving at the session again: its tab may open again. */
+  clearClosed(chatId: string): void;
 };
 
 /**
@@ -26,6 +34,7 @@ type TabsState = {
  * settles the session (that is a separate action in the session menu).
  */
 export const useTabs = create<TabsState>((set, get) => {
+  const closed = new Set<string>();
   const commit = (next: SessionTab[]) => {
     if (next === get().tabs) return;
     writeLocalJson(TABS_KEY, next);
@@ -35,6 +44,7 @@ export const useTabs = create<TabsState>((set, get) => {
     tabs: parseStoredTabs(readLocalJson(TABS_KEY)),
     open: (tab) => commit(openTab(get().tabs, tab, MAX_TABS)),
     close: (chatId) => {
+      closed.add(chatId);
       const result = closeTab(get().tabs, chatId);
       commit(result.tabs);
       return result.next;
@@ -42,5 +52,7 @@ export const useTabs = create<TabsState>((set, get) => {
     rename: (chatId, title) => commit(renameTab(get().tabs, chatId, title)),
     drop: (predicate) => commit(dropTabs(get().tabs, predicate)),
     move: (fromIndex, toIndex) => commit(moveTab(get().tabs, fromIndex, toIndex)),
+    wasClosed: (chatId) => closed.has(chatId),
+    clearClosed: (chatId) => void closed.delete(chatId),
   };
 });

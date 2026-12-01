@@ -39,7 +39,7 @@ export function ShortcutsSheet() {
               {row.keys.map((key, index) => (
                 <span key={key} className="flex items-center gap-1">
                   {index > 0 ? <span aria-hidden="true">…</span> : null}
-                  <Kbd>{key}</Kbd>
+                  <Kbd className="pointer-coarse:inline-flex">{key}</Kbd>
                 </span>
               ))}
             </dd>
@@ -48,7 +48,7 @@ export function ShortcutsSheet() {
         <div className="flex min-h-10 items-center justify-between gap-4 py-2">
           <dt className="text-sm text-foreground">{copy.shell.shortcuts.cardOnly}</dt>
           <dd className="shrink-0 text-xs text-muted-foreground">
-            <Kbd>{copy.shell.shortcuts.cardKeys}</Kbd>
+            <Kbd className="pointer-coarse:inline-flex">{copy.shell.shortcuts.cardKeys}</Kbd>
           </dd>
         </div>
       </dl>
