@@ -33,7 +33,7 @@ type CardProps<K extends DayItem["kind"]> = {
   cardRef: (element: HTMLElement | null) => void;
 };
 
-const CARD = "group/card rounded-shell! focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
+const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
 const FOCUS_PRIMARY = "group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-within/card:ring-0 group-focus-within/card:hover:bg-primary-hover";
 const primary = (isFocal: boolean): { variant: "primary" | "secondary"; className?: string } => (isFocal ? { variant: "primary" } : { variant: "secondary", className: FOCUS_PRIMARY });
 
@@ -77,6 +77,7 @@ function MessageCard(props: CardProps<"message">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: canSend ? send : item.reply && !open ? () => setOpen(true) : undefined, escape: later })}
@@ -151,6 +152,7 @@ function MeetingCard(props: CardProps<"meeting">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: seen })}
@@ -190,6 +192,7 @@ function CommitmentCard(props: CardProps<"commitment">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: add, escape: ignore })}

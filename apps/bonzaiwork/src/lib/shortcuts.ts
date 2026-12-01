@@ -139,18 +139,3 @@ export const SEEN_ALL_EVENT = "bonzaiwork:seen-all";
  * thought goes to the inbox of the personal brain and the person stays where they were.
  */
 export const PARK_EVENT = "bonzaiwork:park";
-
-/**
- * Text for the open composer ("Vraag hierover" on a result row, brief §6): the Composer that is
- * mounted appends it and takes focus. Nothing navigates (S5).
- */
-export const INSERT_COMPOSER_TEXT_EVENT = "bonzaiwork:insert-composer-text";
-
-export function insertComposerText(text: string): void {
-  window.dispatchEvent(new CustomEvent<string>(INSERT_COMPOSER_TEXT_EVENT, { detail: text }));
-}
-
-/** The text an insert event carries, or null for any other event. */
-export function insertedText(event: Event): string | null {
-  return event instanceof CustomEvent && typeof event.detail === "string" ? event.detail : null;
-}

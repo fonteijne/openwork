@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bot, ChevronsUpDown, Info, Keyboard, Megaphone, Repeat, RotateCcw, User } from "lucide-react";
+import { ChevronsUpDown, CircleAlert, Info, Keyboard, Megaphone, Repeat, RotateCcw, User, UserCog } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrainAuthor } from "~/backend/queries";
@@ -54,7 +54,7 @@ export function UserMenu() {
       trigger={
         <button
           type="button"
-          aria-label={known ? t.menu(known) : t.menuOwn}
+          aria-label={engineState === "failed" ? (known ? t.menuFailed(known) : t.menuOwnFailed) : known ? t.menu(known) : t.menuOwn}
           data-testid="help-menu"
           className={cn(
             "flex h-11 w-full items-center gap-2.5 rounded-full ps-1.5 pe-3 text-start text-sm text-foreground outline-none transition-colors duration-100 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-hover",
@@ -68,12 +68,13 @@ export function UserMenu() {
             </span>
           )}
           <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-          {engineState === "failed" ? <span className="size-2 shrink-0 rounded-full bg-red-9" aria-hidden="true" /> : null}
+          {/* A stopped engine shows as a shape, not only a colour (V2); the trigger's name says it too. */}
+          {engineState === "failed" ? <CircleAlert className="size-4 shrink-0 text-red-11" aria-hidden="true" /> : null}
           <ChevronsUpDown className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
         </button>
       }
     >
-      <MenuItem icon={<Bot />} onClick={() => navigate({ name: "brain" })}>
+      <MenuItem icon={<UserCog />} onClick={() => navigate({ name: "brain" })}>
         {t.agent}
       </MenuItem>
       <MenuItem icon={<Repeat />} onClick={() => navigate({ name: "routines", routineId: null })}>

@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Bot, Cpu, FolderInput, GitFork, Info, Lock, Pencil, Pin, PinOff, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Cpu, FolderInput, GitFork, Info, Lock, Pencil, Pin, PinOff, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
@@ -15,6 +15,7 @@ import { navigate, useRoute } from "~/lib/router";
 
 import { useProjectState, useRuntime } from "../project/runtime";
 import { useTabs } from "../shell/tabs-store";
+import { dropSession, useRefreshSessions } from "./session-cache";
 
 const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
 
@@ -93,8 +94,9 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
   const [busy, setBusy] = useState(false);
   const { chat, session } = props;
   const projectId = chat.projectId;
-  // The cross-project lists (sidebar, Sessies, tabs) read their own cache: refresh it after a change.
-  const refreshSessions = () => void client.invalidateQueries({ queryKey: keys.allSessions });
+  // The cross-project lists (sidebar, Sessies, tabs, Recent, Voor jou) read their own caches: refresh them after a change.
+  const refreshSessionLists = useRefreshSessions();
+  const refreshSessions = () => void refreshSessionLists();
 
   const run = async (action: () => Promise<void>) => {
     try {
@@ -143,6 +145,7 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
     try {
       await backend.chats.remove(projectId, chat.id);
       runtime.removeChat(chat.id);
+      dropSession(client, chat);
       refreshSessions();
       // A deleted session has no tab any more; when it was open, its neighbour takes over (spec §4).
       const next = useTabs.getState().close(chat.id);
@@ -202,7 +205,7 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
               )}
             </SubMenu>
             {session.agents.length > 1 ? (
-              <SubMenu icon={<Bot />} label={copy.ui2.session.menu.agent}>
+              <SubMenu icon={<UserCog />} label={copy.ui2.session.menu.agent}>
                 <MenuLabel>{copy.ui2.session.menu.deviceOnly}</MenuLabel>
                 {session.agents.map((agent) => (
                   <MenuItem key={agent.id} checked={(session.agent ?? session.agents[0]?.id) === agent.id} onClick={() => session.onAgentChange(agent.id)}>

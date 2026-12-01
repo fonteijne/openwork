@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { closeTab, dropTabs, MAX_TABS, moveTab, neighbourOf, openTab, parseStoredTabs, renameTab, type SessionTab } from "./tabs-model";
+import { closeTab, dropTabs, MAX_TABS, moveTab, neighbourOf, openTab, parseStoredTabs, renameTab, stepTarget, type SessionTab } from "./tabs-model";
 
 const tab = (chatId: string, title = `Sessie ${chatId}`, projectId = "p-offertes"): SessionTab => ({ projectId, chatId, title });
 const ids = (tabs: SessionTab[]) => tabs.map((entry) => entry.chatId);
@@ -65,6 +65,15 @@ describe("session tabs (UI v2 §4)", () => {
     expect(moveTab(tabs, 9, 0)).toBe(tabs);
     expect(moveTab(tabs, -1, 0)).toBe(tabs);
     expect(moveTab(tabs, 2, 2)).toBe(tabs);
+  });
+
+  it("steps a tab one place left or right, never past an end", () => {
+    const tabs = [tab("a"), tab("b"), tab("c")];
+    expect(stepTarget(tabs, "b", -1)).toEqual({ from: 1, to: 0 });
+    expect(stepTarget(tabs, "b", 1)).toEqual({ from: 1, to: 2 });
+    expect(stepTarget(tabs, "a", -1)).toBeNull();
+    expect(stepTarget(tabs, "c", 1)).toBeNull();
+    expect(stepTarget(tabs, "zz", 1)).toBeNull();
   });
 
   it("reads stored tabs defensively", () => {

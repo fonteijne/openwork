@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Clock, Ellipsis, Lock, RotateCcw, SquareArrowOutUpRight, Users, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useAgents, useBrainAuthor, useRefreshAttention, useStatus } from "~/backend/queries";
+import { projectModels, startModel, useAgents, useBrainAuthor, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -14,6 +13,7 @@ import { Sheet } from "~/components/ui/overlay";
 import { Tabs } from "~/components/ui/tabs";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
@@ -36,6 +36,7 @@ import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import { SessionInfo } from "./session-info";
 import { deliveredDocuments, effectiveChoice, firstName, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, type SessionChoice } from "./session-model";
+import { useMirrorSession, useRefreshSessions } from "./session-cache";
 import { SourcesView } from "./sources-view";
 
 // "Maak hier een routine van" (brief §8): the editor is the routines page's chunk, fetched on first use.
@@ -84,9 +85,9 @@ const readChoice = (chatId: string) => parseSessionChoice(readLocalJson(sessionC
 function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; onEditingChange: (editing: boolean) => void }) {
   const backend = useBackend();
   const runtime = useRuntime();
-  const client = useQueryClient();
+  const refreshSessions = useRefreshSessions();
   const input = useRef<HTMLInputElement>(null);
-  const title = props.chat.untitled ? text.untitled : props.chat.title;
+  const title = sessionTitle(props.chat);
   useDocumentTitle(title);
 
   useEffect(() => {
@@ -103,7 +104,7 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
       const renamed = await backend.chats.rename(props.project.id, props.chat.id, next);
       runtime.upsertChat(renamed);
       useTabs.getState().rename(props.chat.id, renamed.title);
-      void client.invalidateQueries({ queryKey: keys.allSessions });
+      void refreshSessions();
       toast(copy.chat.renamed);
     } catch (failure) {
       toast(errorText(failure), { tone: "error" });
@@ -146,13 +147,15 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
 export function SessionView(props: { project: Project; chatId: string }) {
   const backend = useBackend();
   const runtime = useRuntime();
-  const client = useQueryClient();
+  const refreshSessions = useRefreshSessions();
   const status = useStatus();
   const agents = useAgents(props.project.id);
   const author = useBrainAuthor();
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
+  // The sidebar, Sessies and the tabs show this session as it is now, not as of their last poll.
+  useMirrorSession(chat);
   const chatsState = useProjectState((state) => state.chatsState);
   const entry = useProjectState((state) => state.messages[props.chatId]);
   const permissions = useProjectState((state) => state.permissions[props.chatId]);
@@ -232,7 +235,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const documentPath = useMemo(() => latestDocument(finishedTurns, project.path), [finishedTurns, project.path]);
   const drafts = useMemo(() => new Set(deliveredDocuments(visible, project.path)), [visible, project.path]);
   const authorName = firstName(author.data?.author?.name) ?? text.you;
-  const title = chat ? (chat.untitled ? text.untitled : chat.title) : null;
+  const title = chat ? sessionTitle(chat) : null;
 
   // The tab in the bar follows a rename made elsewhere (the engine titles a new session after its first answer).
   useEffect(() => {
@@ -347,6 +350,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
       try {
         await backend.chats.send(project.id, props.chatId, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills });
         if (chat?.revertMessageId) runtime.upsertChat({ ...chat, revertMessageId: null });
+        // Recent and Voor jou's Bezig follow the turn now; the sidebar row follows the store (useMirrorSession).
+        void refreshAttention();
         return true;
       } catch (failure) {
         runtime.removeLocalMessage(props.chatId, local);
@@ -354,7 +359,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return false;
       }
     },
-    [backend, runtime, project.id, props.chatId, model, agent, chat],
+    [backend, runtime, project.id, props.chatId, model, agent, chat, refreshAttention],
   );
 
   // ⌘⏎ while running: the message goes out the moment the turn ends.
@@ -413,13 +418,14 @@ export function SessionView(props: { project: Project; chatId: string }) {
         const created = await backend.chats.fork(project.id, props.chatId, user.id);
         runtime.upsertChat(created);
         await backend.chats.send(project.id, created.id, { text: textOf(user), model: chosen, agent, attachments: [], command: null, skills: [] });
+        void refreshSessions();
         toast(copy.chat.turn.rerunStarted);
         navigate({ name: "project", projectId: project.id, chatId: created.id });
       } catch (failure) {
         toast(errorText(failure), { tone: "error" });
       }
     },
-    [userBefore, backend, project.id, props.chatId, runtime, agent],
+    [userBefore, backend, project.id, props.chatId, runtime, agent, refreshSessions],
   );
 
   const turnActions = useMemo<TurnActions>(
@@ -443,6 +449,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       const created = await backend.chats.fork(project.id, props.chatId, message.id);
       runtime.upsertChat(created);
       writeLocal(`bonzaiwork.draft.${project.id}.${created.id}`, textOf(message));
+      void refreshSessions();
       toast(copy.chat.forked);
       navigate({ name: "project", projectId: project.id, chatId: created.id });
     } catch (failure) {
@@ -491,7 +498,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     try {
       runtime.upsertChat({ ...chat, archived });
       await backend.chats.setArchived(project.id, chat.id, archived);
-      void client.invalidateQueries({ queryKey: keys.allSessions });
+      void refreshSessions();
       toast(archived ? copy.chat.archived : copy.chat.restored);
     } catch (failure) {
       runtime.upsertChat(chat);
@@ -672,7 +679,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 ) : (
                   <Button variant="link" size="md" className="shrink-0 text-base" onClick={() => openFile(documentPath)} data-testid="session-document-toggle">
                     {text.showDocument}
-                    <SquareArrowOutUpRight />
+                    <ArrowUpRight />
                   </Button>
                 )
               ) : null}
@@ -874,7 +881,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       </div>
 
       {/* The document beside the answer (sketch 02): its own scroll, inset from the card's edge. */}
-      {panel && inlinePanel ? <aside className="my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
+      {panel && inlinePanel ? <aside className="relative z-10 my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
       <Sheet open={Boolean(panel) && !inlinePanel} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={text.document.label} className="w-[min(100vw,36rem)] bg-surface-soft">
         {panel}
       </Sheet>

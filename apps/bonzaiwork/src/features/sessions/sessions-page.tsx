@@ -15,7 +15,7 @@ import { href } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
 import { useUi } from "../shell/ui-store";
-import { groupSessions, sessionWhen, type DayBucket } from "./sessions-model";
+import { groupSessions, sessionTitle, sessionWhen, type DayBucket } from "./sessions-model";
 
 const t = copy.ui2.shell.sessionsPage;
 
@@ -24,7 +24,7 @@ const GROUP_LIMIT = 50;
 
 function SessionRow(props: { chat: Chat; projectName: string }) {
   const { chat } = props;
-  const title = chat.untitled ? copy.ui2.shell.untitledTab : chat.title;
+  const title = sessionTitle(chat);
   const status = chat.status === "running" || chat.status === "waiting" || chat.status === "failed" ? chat.status : null;
   return (
     <li>
@@ -169,6 +169,7 @@ export function SessionsPage() {
                     </section>
                   );
                 })}
+                {sessions.hasOlder ? <p className="text-sm text-muted-foreground">{t.older}</p> : null}
               </div>
             )}
           </div>

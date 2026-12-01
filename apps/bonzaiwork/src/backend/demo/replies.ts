@@ -1,4 +1,5 @@
 import type { ChatErrorKind, QuestionField } from "../types";
+import { DEMO_CLIENTS } from "./extras";
 
 /**
  * How the demo agent answers. Not a model: a handful of believable plays,
@@ -36,7 +37,7 @@ export function titleFrom(prompt: string): string {
   for (let i = 0; i < 3; i += 1) text = text.replace(LEADING, "").replace(ARTICLES, "");
   const words = text.split(" ").filter(Boolean).slice(0, 7);
   const title = words.join(" ").replace(/[,:;]$/, "");
-  if (!title) return "Nieuwe chat";
+  if (!title) return "Nieuwe sessie";
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
@@ -66,9 +67,69 @@ function writeStep(path: string): Step {
   };
 }
 
+// ---------------------------------------------------------------------------
+// The quote the demo agent writes: the reply and the saved document say the same
+// ---------------------------------------------------------------------------
+
+const QUOTE_NUMBER = "2026-034";
+const QUOTE_FILE = /^offertes\/2026-034-([a-z0-9-]+)\.md$/;
+const QUOTE_TABLE = [
+  "| Onderdeel | Aantal | Tarief | Totaal |",
+  "|---|---|---|---|",
+  "| Intake en advies | 4 uur | € 92,50 | € 370,00 |",
+  "| Uitvoering | 18 uur | € 92,50 | € 1.665,00 |",
+  "| Projectbegeleiding | 3 uur | € 92,50 | € 277,50 |",
+].join("\n");
+const QUOTE_TOTAL = "**Totaal:** € 2.312,50 excl. btw (€ 2.798,13 incl. btw)";
+
+/** A client the demo knows keeps its own spelling ("bakkerij van dijk" → "Bakkerij Van Dijk"). */
+function knownClient(name: string): string {
+  const key = slug(name);
+  return DEMO_CLIENTS.find((client) => slug(client) === key) ?? name;
+}
+
+/**
+ * The heading of a demo file that has no seeded content, from its name: a known client keeps its own
+ * spelling ("bakkerij-van-dijk.md" → "Bakkerij Van Dijk"), anything else starts with a capital
+ * ("kortingsbeleid.md" → "Kortingsbeleid").
+ */
+export function headingFromFileName(name: string): string {
+  const words = knownClient(name.replace(/\.md$/, "").replace(/[-_]/g, " ").trim());
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The content of a quote the demo agent saved (`offertes/2026-034-<klant>.md`), or null for any other path. */
+export function quoteDocument(path: string): string | null {
+  const key = QUOTE_FILE.exec(path)?.[1];
+  if (key === undefined) return null;
+  const client =
+    DEMO_CLIENTS.find((entry) => slug(entry) === key) ??
+    (key === "nieuwe-klant" ? "Nieuwe klant" : key.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" "));
+  return [
+    `# Offerte ${QUOTE_NUMBER}`,
+    "",
+    `**Klant:** ${client}  `,
+    "**Status:** concept, nog niet verstuurd  ",
+    "**Opgesteld volgens:** sjablonen/sjabloon-offerte.md en prijslijst-2026.md",
+    "",
+    "## Onderdelen",
+    "",
+    QUOTE_TABLE,
+    "",
+    QUOTE_TOTAL,
+    "",
+    "## Voorwaarden",
+    "",
+    "- Uurtarief € 92,50, volgens de prijslijst 2026.",
+    "- Deze offerte is 30 dagen geldig na dagtekening.",
+    "- Meerwerk alleen na akkoord, tegen hetzelfde uurtarief.",
+    "",
+  ].join("\n");
+}
+
 function quote(prompt: string): Plan {
-  const client = subject(prompt);
-  const file = `offertes/2026-034-${slug(client) || "nieuwe-klant"}.md`;
+  const client = knownClient(subject(prompt));
+  const file = `offertes/${QUOTE_NUMBER}-${slug(client) || "nieuwe-klant"}.md`;
   return {
     title: titleFrom(prompt),
     steps: [
@@ -78,7 +139,7 @@ function quote(prompt: string): Plan {
       { kind: "tool", tool: "read", input: { filePath: "prijslijst-2026.md" }, output: "Uurtarief: € 92,50", ms: 450 },
       {
         kind: "text",
-        text: `Ik heb een concept gemaakt voor **${client}**:\n\n| Onderdeel | Aantal | Tarief | Totaal |\n|---|---|---|---|\n| Intake en advies | 4 uur | € 92,50 | € 370,00 |\n| Uitvoering | 18 uur | € 92,50 | € 1.665,00 |\n| Projectbegeleiding | 3 uur | € 92,50 | € 277,50 |\n\n**Totaal:** € 2.312,50 excl. btw (€ 2.798,13 incl. btw)\n\nIk sla de offerte op als **${file}**.`,
+        text: `Ik heb een concept gemaakt voor **${client}**:\n\n${QUOTE_TABLE}\n\n${QUOTE_TOTAL}\n\nIk sla de offerte op als **${file}**.`,
       },
       writeStep(file),
       { kind: "text", text: "Opgeslagen. Wil je dat ik er een begeleidende mail bij schrijf, of de uren per fase anders verdeel?" },

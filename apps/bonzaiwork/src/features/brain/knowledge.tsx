@@ -7,13 +7,14 @@ import { keys, useStatus } from "~/backend/queries";
 import type { ConceptView } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
-import { Row, Section, Skeleton } from "~/components/ui/misc";
+import { Row, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { formatDateTime } from "~/lib/format";
 
 import { conceptChecked, conceptTitle, groupKnowledge, isKnowledgeNote, knowledgeCounts, type KnowledgeItem } from "./model";
+import { BrainSection } from "./section";
 
 /** Who wrote the note and who checked it, in people words (OKF trust, plan §6.2). */
 export function tierLabel(concept: ConceptView): string {
@@ -101,7 +102,7 @@ export function KnowledgeSection(props: { projectId: string; readOnly: boolean; 
   const summary = copy.brain.knowledge.counts(counts.stale, counts.unverified);
 
   return (
-    <Section title={copy.brain.knowledge.title} action={summary ? <span className="text-xs text-muted-foreground">{summary}</span> : undefined}>
+    <BrainSection title={copy.brain.knowledge.title} action={summary ? <span className="text-xs text-muted-foreground">{summary}</span> : undefined}>
       {files.isLoading ? (
         <div className="flex flex-col gap-2 py-3" aria-hidden="true">
           <Skeleton className="h-9 w-full" />
@@ -129,6 +130,6 @@ export function KnowledgeSection(props: { projectId: string; readOnly: boolean; 
           </div>
         ))
       )}
-    </Section>
+    </BrainSection>
   );
 }

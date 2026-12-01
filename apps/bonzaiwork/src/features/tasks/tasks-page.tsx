@@ -4,7 +4,7 @@ import { Flag, Hourglass, ListChecks, Lock, Plus } from "lucide-react";
 import { useBackend } from "~/backend/context";
 import { useProjects, useToday, useTodaySettings } from "~/backend/queries";
 import type { DoneEntry, Project, TodayView } from "~/backend/types";
-import { PageHeader } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -314,7 +314,7 @@ export function TasksPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <main className="min-h-0 flex-1 overflow-y-auto" data-testid="tasks-page">
-        <div className="mx-auto w-full max-w-4xl">
+        <div className={PAGE_COLUMN}>
           <PageHeader
             title={t.title}
             actions={

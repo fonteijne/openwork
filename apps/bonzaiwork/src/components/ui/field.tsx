@@ -76,8 +76,23 @@ export type SecretInputHandle = { take(): string; focus(): void; clear(): void }
  * can't leak through devtools, re-renders or error reports (OpenWork's
  * secret-input pattern). The value travels once, via take().
  */
-export const SecretInput = forwardRef<SecretInputHandle, { id: string; placeholder?: string; disabled?: boolean; autoFocus?: boolean; invalid?: boolean; describedBy?: string; testId?: string; onPresenceChange?: (present: boolean) => void; onSubmit?: () => void }>(
+export type SecretInputProps = {
+  id: string;
+  placeholder?: string;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+  testId?: string;
+  /** `md` (default) the compact pill; `lg` the 48px soft field next to `Input size="lg"`. */
+  size?: ControlSize;
+  onPresenceChange?: (present: boolean) => void;
+  onSubmit?: () => void;
+};
+
+export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
   function SecretInput(props, ref) {
+    const lg = props.size === "lg";
     const input = useRef<HTMLInputElement>(null);
     const [visible, setVisible] = useState(false);
     useImperativeHandle(ref, () => ({
@@ -112,7 +127,7 @@ export const SecretInput = forwardRef<SecretInputHandle, { id: string; placehold
           data-testid={props.testId}
           data-1p-ignore=""
           data-lpignore="true"
-          className={cn(CONTROL, "h-9 rounded-full pe-10 font-mono pointer-coarse:h-10")}
+          className={cn(CONTROL, "font-mono", lg ? cn(CONTROL_LG, "h-12 rounded-lg pe-12") : "h-9 rounded-full pe-10 pointer-coarse:h-10")}
           onInput={(event) => props.onPresenceChange?.(event.currentTarget.value.trim().length > 0)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -123,7 +138,10 @@ export const SecretInput = forwardRef<SecretInputHandle, { id: string; placehold
         />
         <button
           type="button"
-          className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-full text-muted-foreground hover:text-foreground"
+          className={cn(
+            "absolute inset-y-0 end-0 flex items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            lg ? "w-12 rounded-e-lg" : "w-10 rounded-e-full",
+          )}
           onClick={() => setVisible((value) => !value)}
           aria-label={visible ? copy.keys.hide : copy.keys.show}
           aria-pressed={visible}

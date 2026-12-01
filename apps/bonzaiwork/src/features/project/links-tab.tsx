@@ -147,11 +147,13 @@ function LinkRow(props: { project: Project; link: ProjectLink; readOnly: boolean
       toast(errorText(failure), { tone: "error" });
     }
   };
+  // The row and the ⋯ menu's "Openen" share it: a page the browser does not open says so (live shell).
+  const open = () => void backend.desktop.openUrl(link.url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
   return (
     <li className="group/row relative border-b border-border" data-testid="link-row">
       <button
         type="button"
-        onClick={() => void backend.desktop.openUrl(link.url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }))}
+        onClick={open}
         title={link.url}
         className="flex min-h-14 w-full min-w-0 items-center gap-4 rounded-lg py-2 ps-1 pe-12 text-start outline-none transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
       >
@@ -165,7 +167,7 @@ function LinkRow(props: { project: Project; link: ProjectLink; readOnly: boolean
       {/* The ⋯ takes the place of the ↗ on hover and focus, as on the session rows (always shown on touch). */}
       <div className="absolute inset-y-0 end-1 flex items-center opacity-0 transition-opacity duration-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100">
         <Menu align="end" trigger={<Button variant="quiet" size="icon-sm" aria-label={text.actions(link.title)}><Ellipsis /></Button>}>
-          <MenuItem icon={<ExternalLink />} onClick={() => void backend.desktop.openUrl(link.url)}>
+          <MenuItem icon={<ExternalLink />} onClick={open}>
             {text.open}
           </MenuItem>
           <MenuItem icon={<Trash2 />} danger disabled={props.readOnly} onClick={() => void remove()}>

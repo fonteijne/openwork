@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { AttentionItem, Brain, Project, Routine } from "~/backend/types";
 import { Button } from "~/components/ui/button";
@@ -9,12 +9,8 @@ import { cn } from "~/lib/cn";
 import { formatWhen } from "~/lib/format";
 import { focusCard } from "~/lib/card-keys";
 
-import { trustDismissed } from "../brain/model";
 import { AttentionCard } from "./attention-cards";
 import { attentionKey, attentionProjectId, MAX_CARDS } from "./model";
-
-/** A card that was answered stays gone until the poll agrees, or for this long when it does not. */
-const HIDE_MS = 20_000;
 
 /** A section title on Voor jou and Taken (spec §10.3): 20px semibold, a quiet count, actions right. */
 export function SectionHeading(props: { title: string; count?: number; trailing?: React.ReactNode; id?: string; tone?: "late" }) {
@@ -29,41 +25,7 @@ export function SectionHeading(props: { title: string; count?: number; trailing?
   );
 }
 
-/**
- * Which decision cards show: not those of projects outside the sidebar, not a trust card the person
- * put off ("Nu niet"), not one just answered (until the poll agrees, or for 20s). The page title's
- * count and the section's count both read this list, so they always agree.
- */
-export function useVisibleAttention(items: readonly AttentionItem[] | undefined, projects: ReadonlyMap<string, Project>, brains: ReadonlyMap<string, Brain>) {
-  const [hidden, setHidden] = useState<Map<string, number>>(() => new Map());
-
-  const visible = useMemo(() => {
-    if (!items) return undefined;
-    const now = Date.now();
-    return items.filter((item) => {
-      const projectId = attentionProjectId(item);
-      if (projectId && !projects.has(projectId)) return false;
-      // "Nu niet" on the trust card is remembered per device (brief §8); the poll still carries the item.
-      if (item.kind === "brain" && item.state === "needs_trust") {
-        const brain = brains.get(item.projectId);
-        if (brain && trustDismissed(item.projectId, brain.status)) return false;
-      }
-      const until = hidden.get(attentionKey(item));
-      return until === undefined || until < now;
-    });
-  }, [items, projects, brains, hidden]);
-
-  // A hidden key the poll no longer carries can be forgotten.
-  useEffect(() => {
-    if (!hidden.size || !items) return;
-    const present = new Set(items.map(attentionKey));
-    const next = new Map([...hidden].filter(([key, until]) => present.has(key) && until > Date.now()));
-    if (next.size !== hidden.size) setHidden(next);
-  }, [items, hidden]);
-
-  const hide = useCallback((key: string) => setHidden((current) => new Map(current).set(key, Date.now() + HIDE_MS)), []);
-  return { visible, hide };
-}
+export { useVisibleAttention } from "./visible";
 
 /**
  * "Voor jou" (brief §5): one Callout per open decision, in the backend's order; at most five, the

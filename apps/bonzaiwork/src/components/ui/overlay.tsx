@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { copy } from "~/copy";
@@ -42,7 +42,8 @@ export function Dialog(props: {
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "md" | "lg";
+  /** `xl` is the wide hero (new project, sketch 05: about 860px). */
+  size?: "md" | "lg" | "xl";
   initialFocus?: React.RefObject<HTMLElement | null>;
   variant?: "default" | "hero";
   /** Hero only: the breadcrumb above the title ("Projecten / Nieuw"). */
@@ -65,14 +66,22 @@ export function Dialog(props: {
             "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-[12vh] sm:max-h-[84dvh] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:pb-0 sm:data-[starting-style]:translate-y-1 sm:data-[ending-style]:translate-y-0",
             // One radius token per class list: cn() keeps rounded-dialog next to rounded-window instead of replacing it.
             hero ? "rounded-t-dialog sm:top-[8vh] sm:rounded-dialog" : "rounded-t-window sm:rounded-window",
-            hero ? (props.size === "md" ? "sm:max-w-xl" : "sm:max-w-2xl") : props.size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
+            hero
+              ? props.size === "md"
+                ? "sm:max-w-xl"
+                : props.size === "xl"
+                  ? "sm:max-w-[54rem]"
+                  : "sm:max-w-2xl"
+              : props.size === "lg" || props.size === "xl"
+                ? "sm:max-w-2xl"
+                : "sm:max-w-md",
           )}
         >
           {hero ? (
             <div className="relative shrink-0 px-6 pt-6 pe-20 pb-6 sm:px-10 sm:pt-10 sm:pe-24">
-              {props.eyebrow ? <p className="mb-2 text-sm font-semibold text-electric-11">{props.eyebrow}</p> : null}
+              {props.eyebrow ? <p className="mb-3 text-sm font-semibold text-electric-11 sm:mb-4">{props.eyebrow}</p> : null}
               <DialogPrimitive.Title className="text-3xl font-semibold text-foreground sm:text-4xl">{props.title}</DialogPrimitive.Title>
-              {props.description ? <DialogPrimitive.Description className="mt-3 text-lg text-muted-foreground">{props.description}</DialogPrimitive.Description> : null}
+              {props.description ? <DialogPrimitive.Description className="mt-3 text-lg text-muted-foreground sm:mt-5">{props.description}</DialogPrimitive.Description> : null}
               <DialogPrimitive.Close
                 render={<Button variant="secondary" size="icon-xl" aria-label={copy.common.close} className="absolute end-4 top-4 sm:end-6 sm:top-6" />}
               >
@@ -90,20 +99,69 @@ export function Dialog(props: {
               </DialogPrimitive.Close>
             </div>
           )}
-          <div className={cn("min-h-0 flex-1 overflow-y-auto", hero ? "px-6 pb-6 sm:px-10 sm:pb-8" : "px-5 pt-1 pb-5")}>{props.children}</div>
-          {props.footer ? (
-            <div
-              className={cn(
-                "flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-                hero ? "px-6 pt-0 pb-6 sm:gap-3 sm:px-10 sm:pb-10" : "border-t border-border px-5 py-3",
-              )}
-            >
-              {props.footer}
-            </div>
-          ) : null}
+          <DialogBody hero={hero} footer={props.footer}>
+            {props.children}
+          </DialogBody>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+/** True while `element` has more content below what it shows; follows scrolling and size changes. */
+function useMoreBelow(element: HTMLElement | null): boolean {
+  const [moreBelow, setMoreBelow] = useState(false);
+  useEffect(() => {
+    if (!element) return;
+    const measure = () => setMoreBelow(element.scrollHeight - element.scrollTop - element.clientHeight > 1);
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    // The content grows without the scroller resizing (a disclosure opening, an error line).
+    for (const child of element.children) observer.observe(child);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [element]);
+  return moreBelow;
+}
+
+/**
+ * The scrolling body and the footer. The hero footer has no border, so while the body hides more
+ * below (a short window, "Meer opties" under the fold) it shows a hairline and the body fades out
+ * at its bottom edge: the cue that there is more to scroll to.
+ */
+function DialogBody(props: { hero: boolean; footer?: ReactNode; children: ReactNode }) {
+  const [body, setBody] = useState<HTMLDivElement | null>(null);
+  const moreBelow = useMoreBelow(props.hero ? body : null);
+  return (
+    <>
+      <div
+        ref={setBody}
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto",
+          // Hero: the 24/32px gap above the buttons is split with the footer, so its hairline sits mid-gap.
+          props.hero ? "px-6 pb-2 sm:px-10" : "px-5 pt-1 pb-5",
+          moreBelow && "[mask-image:linear-gradient(to_bottom,black_calc(100%_-_3rem),transparent)]",
+        )}
+        data-more-below={moreBelow || undefined}
+      >
+        {props.children}
+      </div>
+      {props.footer ? (
+        <div
+          className={cn(
+            "flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+            props.hero ? "border-t px-6 pt-4 pb-6 sm:gap-3 sm:px-10 sm:pt-6 sm:pb-10" : "border-t border-border px-5 py-3",
+            props.hero && (moreBelow ? "border-border" : "border-transparent"),
+          )}
+        >
+          {props.footer}
+        </div>
+      ) : null}
+    </>
   );
 }
 

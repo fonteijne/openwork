@@ -28,7 +28,7 @@ import { createDemoAgenda } from "./agenda";
 import { createDemoToday } from "./today";
 import { createDemoBrains } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
-import { planReply, titleFrom, type Step } from "./replies";
+import { headingFromFileName, planReply, quoteDocument, titleFrom, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
@@ -114,11 +114,13 @@ function validateKey(raw: string): string {
 export function demoFileContent(path: string): string {
   const seeded = DEMO_DOCUMENTS[path];
   if (seeded !== undefined) return seeded;
+  const quote = quoteDocument(path);
+  if (quote !== null) return quote;
   const name = path.split("/").at(-1) ?? path;
   if (name.endsWith(".csv")) return "datum;onderwerp;aantal\n2026-10-01;levering;14\n2026-10-01;retour;6\n2026-10-02;betaling;3\n";
   if (name.startsWith("prijslijst")) return "# Prijslijst 2026\n\n| Dienst | Tarief |\n|---|---|\n| Onderhoud (per uur) | € 92,50 |\n| Hostingpakket Basis | € 19,00 p/m |\n| Hostingpakket Plus | € 39,00 p/m |\n| Spoedtoeslag | 50% |\n";
   if (name.startsWith("2026-0")) return `# Offerte ${name.replace(".md", "")}\n\n**Status:** verstuurd\n\n| Onderdeel | Totaal |\n|---|---|\n| Onderhoud webshop (per maand) | € 594,00 |\n| Migratie (eenmalig) | € 1.295,00 |\n\nGeldig tot 30 dagen na dagtekening.\n`;
-  return `# ${name.replace(/\.md$/, "").replace(/[-_]/g, " ")}\n\nVoorbeeldinhoud in de demo. In de app zie je hier het echte bestand uit de projectmap.\n`;
+  return `# ${headingFromFileName(name)}\n\nVoorbeeldinhoud in de demo. In de app zie je hier het echte bestand uit de projectmap.\n`;
 }
 
 type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void };
@@ -370,7 +372,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           const path = typeof step.input.filePath === "string" ? step.input.filePath : null;
           if (path) {
             const files = state.files[chat.projectId] ?? [];
-            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: 1_800 + Math.round(Math.random() * 2_000), updatedAt: Date.now() }];
+            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: new TextEncoder().encode(demoFileContent(path)).length, updatedAt: Date.now() }];
           }
         }
       }
@@ -501,7 +503,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const chat: Chat = {
       id: newId("c"),
       projectId,
-      title: title ?? "Nieuwe chat",
+      title: title ?? "Nieuwe sessie",
       untitled: !title,
       createdAt: now,
       updatedAt: now,
@@ -779,6 +781,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         projectEntry(projectId);
         const items = state.chats.filter((chat) => chat.projectId === projectId).sort((a, b) => b.updatedAt - a.updatedAt);
         return { items: items.map(chatView), nextCursor: null };
+      },
+      async pinned(projectId, except) {
+        await latency();
+        const skip = new Set(except);
+        return state.chats.filter((chat) => chat.projectId === projectId && chat.pinned && !skip.has(chat.id)).map(chatView);
       },
       async create(projectId, input) {
         await latency("write");

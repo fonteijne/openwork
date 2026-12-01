@@ -61,6 +61,17 @@ export function dropTabs(tabs: SessionTab[], predicate: (tab: SessionTab) => boo
   return next.length === tabs.length ? tabs : next;
 }
 
+/**
+ * Where a tab one step left (-1) or right (1) goes: the indexes for `moveTab`, or null when the tab is
+ * missing or already at that end. The keyboard and palette path next to drag and drop (WCAG 2.5.7).
+ */
+export function stepTarget(tabs: readonly SessionTab[], chatId: string, delta: 1 | -1): { from: number; to: number } | null {
+  const from = tabs.findIndex((entry) => entry.chatId === chatId);
+  const to = from + delta;
+  if (from === -1 || to < 0 || to >= tabs.length) return null;
+  return { from, to };
+}
+
 /** Moves a tab (drag to reorder). Out-of-range indexes leave the list as it is; `toIndex` is clamped. */
 export function moveTab(tabs: SessionTab[], fromIndex: number, toIndex: number): SessionTab[] {
   if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || fromIndex >= tabs.length) return tabs;

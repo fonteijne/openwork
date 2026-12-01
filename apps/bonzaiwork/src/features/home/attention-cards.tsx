@@ -31,7 +31,7 @@ const REVERSIBLE = new Set(["edit", "write", "patch"]);
  * script after an answer (brief §5) and the ring says where ⏎ and esc go (S6, V7: never a missing
  * focus ring). `outline-solid` restores the style that Callout's `outline-none` clears.
  */
-const CARD = "group/card rounded-shell! focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
+const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
 
 export type AttentionCardProps = {
   item: AttentionItem;
@@ -138,6 +138,7 @@ function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: () => void reply("once"), escape: () => void reply("reject") })}
@@ -238,6 +239,7 @@ function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({
@@ -389,6 +391,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: fixFirst && fixLink ? () => window.location.assign(fixLink) : retry })}
@@ -455,6 +458,7 @@ function RoutineCard(props: { isFocal: boolean; item: Extract<AttentionItem, { k
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys(needsFix ? {} : { enter: runNow })}
@@ -514,6 +518,7 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: () => navigate({ name: "project-brain", projectId: project.id }) })}
@@ -548,6 +553,7 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: () => decide("accept"), escape: () => decide("reject") })}

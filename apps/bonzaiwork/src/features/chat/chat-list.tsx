@@ -13,6 +13,7 @@ import { ConfirmDialog } from "~/components/ui/overlay";
 import { Tabs } from "~/components/ui/tabs";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatDateTime } from "~/lib/format";
@@ -63,7 +64,7 @@ function SessionRow(props: { chat: Chat; project: Project; subtasks: number; now
       >
         {lead}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn("truncate text-lg font-medium text-foreground", chat.untitled && "italic text-muted-foreground")}>{chat.untitled ? copy.chat.untitled : chat.title}</span>
+          <span className={cn("truncate text-lg font-medium text-foreground", chat.untitled && "italic text-muted-foreground")}>{sessionTitle(chat)}</span>
           {props.snippet ? <span className="line-clamp-1 text-sm text-muted-foreground">{props.snippet}</span> : null}
         </span>
         {chat.status !== "idle" ? <StatusChip status={chat.status} className="shrink-0" /> : null}

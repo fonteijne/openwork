@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, CalendarClock, ChevronLeft, CircleAlert, CircleDashed, Ellipsis, Pause, Pencil, Play, Plus, Trash2, TriangleAlert } from "lucide-react";
 
@@ -6,7 +6,7 @@ import { useBackend } from "~/backend/context";
 import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
@@ -100,7 +100,7 @@ const LINK_BUTTON = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-no
 
 function ChatLink(props: { projectId: string; chatId: string; className?: string }) {
   return (
-    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-xs font-medium text-electric-11 underline-offset-2 hover:underline", props.className)}>
+    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-sm font-medium text-electric-11 underline-offset-2 hover:underline", props.className)}>
       {copy.routines.openChat}
     </a>
   );
@@ -193,7 +193,7 @@ function RunLine(props: { run: RoutineRun; chat: Chat | null; routine: Routine; 
   const when = props.detail ? whenPhrase(at) : relativeTime(at);
   const duration = props.detail && run.startedAt && run.finishedAt ? formatDuration(run.finishedAt - run.startedAt) : null;
   return (
-    <div className={cn("flex min-w-0 flex-1 items-center gap-x-2", props.detail ? "text-sm max-sm:flex-wrap max-sm:gap-y-1" : "text-xs")} data-testid="routine-run" data-outcome={outcome.status}>
+    <div className={cn("flex min-w-0 flex-1 items-center gap-x-2", props.detail ? "text-base max-sm:flex-wrap max-sm:gap-y-1" : "text-sm")} data-testid="routine-run" data-outcome={outcome.status}>
       <OutcomeChip status={outcome.status} />
       {outcome.status === "missed" ? (
         <span className="min-w-0 flex-1 truncate text-muted-foreground">{copy.routines.missedAt(whenPhrase(run.scheduledAt))}</span>
@@ -287,6 +287,53 @@ function ActiveSwitch(props: { routine: Routine }) {
 }
 
 // ---------------------------------------------------------------------------
+// The frame: the app's page column on #/routines, the project's column inside Updates
+// ---------------------------------------------------------------------------
+
+/**
+ * Around the list and a routine. On `#/routines` the app's one page column with the big title
+ * (`PageHeader`), so it starts where every other page title starts. Inside a project's Updates tab
+ * the project page already shows the title: the back link and the actions go to the tab strip's row
+ * (`TopBar` portals into `TopBarHost`) and only the body renders, in the same 64rem column as the
+ * project's other tabs.
+ */
+function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNode; actions?: ReactNode; children: ReactNode; testId?: string; /** Inside a project: what the body is about (a routine's name), under the project's own title. */ heading?: string }) {
+  const host = useContext(TopBarHost);
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-testid={props.testId}>
+      {host ? <TopBar leading={props.leading} actions={props.actions} /> : null}
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className={PAGE_COLUMN}>
+          {host ? null : <PageHeader title={props.title} eyebrow={props.eyebrow} actions={props.actions} />}
+          <div className={cn("px-4 pb-16 sm:px-8", host ? "pt-4" : null)}>
+            {host && props.heading ? <h2 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{props.heading}</h2> : null}
+            {props.children}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** Back to the list: a chevron on the project's tab strip, the breadcrumb above the title on `#/routines`. */
+function BackChevron(props: { href: string }) {
+  return (
+    <a href={props.href} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
+      <ChevronLeft className="size-5" />
+    </a>
+  );
+}
+
+function Breadcrumb(props: { href: string }) {
+  return (
+    <a href={props.href} className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
+      <ChevronLeft className="size-4" aria-hidden="true" />
+      {copy.routines.title}
+    </a>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The list: one row object for #/routines and the project tab
 // ---------------------------------------------------------------------------
 
@@ -299,12 +346,12 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
   const missed = isMissed(routine);
 
   return (
-    <li className="relative flex items-start gap-3 border-b border-border py-3 last:border-b-0" data-testid={`routine-row-${routine.id}`} data-state={routine.state}>
+    <li className="relative flex items-start gap-3 border-b border-border py-3.5 last:border-b-0" data-testid={`routine-row-${routine.id}`} data-state={routine.state}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <a href={detailHref} className="block truncate text-sm font-semibold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
+        <a href={detailHref} className="block truncate text-lg font-medium text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {routine.name}
         </a>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
           {props.showProject && project ? (
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
@@ -318,19 +365,19 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
         <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 [&>[data-testid=routine-run]]:basis-0">
           {needsFix ? (
             <>
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-foreground">
-                <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning-foreground" />
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground">
+                <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-warning-foreground" />
                 <span className="min-w-0">{routine.needsAttentionReason ?? copy.routines.needsAttention}</span>
               </span>
               <FixControl routine={routine} project={project} />
             </>
           ) : missed && last ? (
             <>
-              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
-                <CircleDashed aria-hidden="true" className="size-3.5 shrink-0 text-warning-foreground" />
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+                <CircleDashed aria-hidden="true" className="size-4 shrink-0 text-warning-foreground" />
                 <span className="text-foreground">{copy.routines.missedAt(whenPhrase(last.scheduledAt))}</span>
                 {/* The rule on its own line, not behind a dangling "·" (C7). */}
-                <span className="basis-full ps-5 text-subtle-foreground">{copy.routines.missedRule}</span>
+                <span className="basis-full ps-5.5 text-subtle-foreground">{copy.routines.missedRule}</span>
               </span>
               <FixControl routine={routine} project={project} />
             </>
@@ -340,7 +387,7 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
               {lastRunFailed(routine) ? <FixControl routine={routine} project={project} /> : null}
             </>
           ) : (
-            <span className="text-xs text-subtle-foreground">{copy.routines.never}</span>
+            <span className="text-sm text-subtle-foreground">{copy.routines.never}</span>
           )}
         </div>
       </div>
@@ -352,11 +399,13 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
   );
 }
 
-function GroupHeading(props: { title: string; count: number }) {
+function GroupHeading(props: { title: string; count: number; id: string }) {
   return (
-    <div className="mb-1 flex min-h-7 items-center gap-2">
-      <h2 className="text-sm font-semibold text-foreground">{props.title}</h2>
-      <span className="text-xs text-muted-foreground">{props.count}</span>
+    <div className="mb-1 flex min-h-8 items-center gap-2.5">
+      <h2 id={props.id} className="text-xl font-semibold text-foreground">
+        {props.title}
+      </h2>
+      <span className="text-base tabular-nums text-muted-foreground">{props.count}</span>
     </div>
   );
 }
@@ -374,8 +423,8 @@ function StartersEmpty(props: { onPick: (template: Partial<RoutineInput>) => voi
                 <CalendarClock />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">{starter.name}</span>
-                <span className="block text-xs text-muted-foreground">{describeSchedule(starter.schedule)}</span>
+                <span className="block truncate text-base font-medium text-foreground">{starter.name}</span>
+                <span className="block text-sm text-muted-foreground">{describeSchedule(starter.schedule)}</span>
               </span>
               <Plus aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground" />
             </button>
@@ -431,133 +480,120 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
             : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="routine-detail">
-      <TopBar
-        leading={
-          <a href={props.backHref} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
-            <ChevronLeft className="size-5" />
-          </a>
-        }
-        actions={
-          <>
-            {!focalRuns ? (
-              <Button variant="secondary" onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"} data-testid="routine-run-now-header">
-                <Play />
-                <span className="max-sm:sr-only">{copy.routines.runNow}</span>
-              </Button>
-            ) : null}
-            <RoutineMenu routine={routine} onEdit={props.onEdit} onRemoved={props.onRemoved} withPause />
-          </>
-        }
-      >
-        <PageTitle>{routine.name}</PageTitle>
-      </TopBar>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-16 sm:px-6">
-          {focal ? (
-            <Callout
-              label={routine.name}
-              icon={focal.icon}
-              title={focal.title}
-              state={focal.state}
-              tone={focal.tone}
-              decision={focal.decision}
-              actions={<FixControl routine={routine} project={project} />}
-              link={last?.chatId ? <ChatLink projectId={routine.projectId} chatId={last.chatId} className="text-sm" /> : undefined}
+    <Frame
+      testId="routine-detail"
+      heading={routine.name}
+      // A routine's name can be long: it wraps instead of losing its end on a phone.
+      title={<PageTitle className="whitespace-normal">{routine.name}</PageTitle>}
+      eyebrow={<Breadcrumb href={props.backHref} />}
+      leading={<BackChevron href={props.backHref} />}
+      actions={
+        <>
+          {!focalRuns ? (
+            <Button variant="secondary" onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"} data-testid="routine-run-now-header">
+              <Play />
+              <span className="max-sm:sr-only">{copy.routines.runNow}</span>
+            </Button>
+          ) : null}
+          <RoutineMenu routine={routine} onEdit={props.onEdit} onRemoved={props.onRemoved} withPause />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-10">
+        {focal ? (
+          <Callout
+            label={routine.name}
+            icon={focal.icon}
+            title={focal.title}
+            state={focal.state}
+            tone={focal.tone}
+            decision={focal.decision}
+            actions={<FixControl routine={routine} project={project} />}
+            link={last?.chatId ? <ChatLink projectId={routine.projectId} chatId={last.chatId} className="text-sm" /> : undefined}
+          />
+        ) : (
+          <p className="text-lg font-semibold text-foreground">
+            {routine.state === "inactive" ? copy.routines.pausedFocal : routine.state === "archived" ? copy.routines.archivedFocal : upcoming[0] !== undefined ? copy.routines.nextFocal(formatWhen(upcoming[0])) : copy.routines.noNext}
+          </p>
+        )}
+
+        <section aria-label={copy.common.details}>
+          <div className="border-t border-border">
+            <Row
+              label={copy.routines.schedule}
+              value={
+                <span className="flex flex-col items-end">
+                  <span className="text-foreground">{describeSchedule(routine.schedule)}</span>
+                  {upcoming.length ? <span className="text-xs tabular-nums">{upcoming.map((at) => formatWhen(at)).join(" · ")}</span> : null}
+                </span>
+              }
             />
-          ) : (
-            <p className="text-base font-semibold text-foreground">
-              {routine.state === "inactive" ? copy.routines.pausedFocal : routine.state === "archived" ? copy.routines.archivedFocal : upcoming[0] !== undefined ? copy.routines.nextFocal(formatWhen(upcoming[0])) : copy.routines.noNext}
-            </p>
-          )}
+            <Row
+              label={copy.routines.project}
+              value={
+                project ? (
+                  <a className="inline-flex items-center gap-1.5 text-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: project.id, chatId: null })}>
+                    <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
+                    {project.name}
+                  </a>
+                ) : (
+                  "—"
+                )
+              }
+            />
+            <Row label={copy.routines.model} value={model} />
+            {routine.state === "active" || routine.state === "inactive" ? <Row label={copy.routines.active} action={<ActiveSwitch routine={routine} />} /> : null}
+          </div>
+        </section>
 
-          <section aria-label={copy.common.details}>
-            <div className="border-t border-border">
-              <Row
-                label={copy.routines.schedule}
-                value={
-                  <span className="flex flex-col items-end">
-                    <span className="text-foreground">{describeSchedule(routine.schedule)}</span>
-                    {upcoming.length ? <span className="text-xs tabular-nums">{upcoming.map((at) => formatWhen(at)).join(" · ")}</span> : null}
-                  </span>
-                }
-              />
-              <Row
-                label={copy.routines.project}
-                value={
-                  project ? (
-                    <a className="inline-flex items-center gap-1.5 text-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: project.id, chatId: null })}>
-                      <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
-                      {project.name}
-                    </a>
-                  ) : (
-                    "—"
-                  )
-                }
-              />
-              <Row label={copy.routines.model} value={model} />
-              {routine.state === "active" || routine.state === "inactive" ? <Row label={copy.routines.active} action={<ActiveSwitch routine={routine} />} /> : null}
-            </div>
-          </section>
-
-          <section aria-labelledby="routine-prompt">
-            <div className="mb-1 flex items-center justify-between gap-3">
-              <h2 id="routine-prompt" className="text-sm font-semibold text-foreground">
-                {copy.routines.prompt}
-              </h2>
-              <Button variant="quiet" size="sm" onClick={props.onEdit}>
-                <Pencil />
-                {copy.routines.edit}
-              </Button>
-            </div>
-            <blockquote className="rounded-2xl bg-muted/60 px-3.5 py-3 text-sm whitespace-pre-wrap text-foreground">{routine.prompt}</blockquote>
-          </section>
-
-          <section aria-labelledby="routine-results">
-            <h2 id="routine-results" className="mb-1 text-sm font-semibold text-foreground">
-              {copy.routines.results}
+        <section aria-labelledby="routine-prompt">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <h2 id="routine-prompt" className="text-xl font-semibold text-foreground">
+              {copy.routines.prompt}
             </h2>
-            {runs.isLoading ? (
-              <div className="flex flex-col gap-2 border-t border-border pt-3" aria-busy="true">
-                <Skeleton className="h-4 w-2/3" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-            ) : runs.data?.length ? (
-              <ul className="border-t border-border">
-                {runs.data.map((run) => (
-                  <li key={run.id} className="flex min-h-12 items-center border-b border-border py-2.5">
-                    <RunLine run={run} chat={run.chatId ? (chats.get(run.chatId) ?? null) : null} routine={routine} detail />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="border-t border-border pt-3 text-sm text-muted-foreground">{copy.routines.historyEmpty}</p>
-            )}
-          </section>
-        </div>
-      </main>
-    </div>
+            <Button variant="quiet" size="sm" onClick={props.onEdit}>
+              <Pencil />
+              {copy.routines.edit}
+            </Button>
+          </div>
+          <blockquote className="rounded-2xl bg-surface-soft px-4 py-3.5 text-base whitespace-pre-wrap text-foreground">{routine.prompt}</blockquote>
+        </section>
+
+        <section aria-labelledby="routine-results">
+          <h2 id="routine-results" className="mb-1 text-xl font-semibold text-foreground">
+            {copy.routines.results}
+          </h2>
+          {runs.isLoading ? (
+            <div className="flex flex-col gap-2 border-t border-border pt-3" aria-busy="true">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          ) : runs.data?.length ? (
+            <ul className="border-t border-border">
+              {runs.data.map((run) => (
+                <li key={run.id} className="flex min-h-12 items-center border-b border-border py-2.5">
+                  <RunLine run={run} chat={run.chatId ? (chats.get(run.chatId) ?? null) : null} routine={routine} detail />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="border-t border-border pt-3 text-base text-muted-foreground">{copy.routines.historyEmpty}</p>
+          )}
+        </section>
+      </div>
+    </Frame>
   );
 }
 
 function DetailSkeleton(props: { backHref: string }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <TopBar
-        leading={
-          <a href={props.backHref} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
-            <ChevronLeft className="size-5" />
-          </a>
-        }
-      >
-        <Skeleton className="h-4 w-48" />
-      </TopBar>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pt-6 sm:px-6" aria-busy="true">
-        <Skeleton className="h-5 w-64" />
+    <Frame title={<Skeleton className="h-10 w-72 max-w-full" />} eyebrow={<Breadcrumb href={props.backHref} />} leading={<BackChevron href={props.backHref} />}>
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <Skeleton className="h-6 w-64" />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-full" />
       </div>
-    </div>
+    </Frame>
   );
 }
 
@@ -606,16 +642,7 @@ export function RoutinesPage(props: { projectId: string | null; routineId: strin
     if (routines.isLoading) return <DetailSkeleton backHref={listHref} />;
     // Unknown id: the page says so and keeps its shell (C6, brief §3); the list is one link away.
     return (
-      <div className="flex h-full min-h-0 flex-col">
-        <TopBar
-          leading={
-            <a href={listHref} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
-              <ChevronLeft className="size-5" />
-            </a>
-          }
-        >
-          <PageTitle>{title}</PageTitle>
-        </TopBar>
+      <Frame title={title} leading={<BackChevron href={listHref} />}>
         <EmptyState
           icon={<CalendarClock />}
           title={copy.routines.notFound}
@@ -625,7 +652,7 @@ export function RoutinesPage(props: { projectId: string | null; routineId: strin
             </a>
           }
         />
-      </div>
+      </Frame>
     );
   }
 
@@ -634,63 +661,59 @@ export function RoutinesPage(props: { projectId: string | null; routineId: strin
   const archived = all.filter((routine) => routine.state === "archived");
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <TopBar
+    <>
+      <Frame
+        title={title}
         actions={
           backend.capabilities.routines && all.length > 0 ? (
-            <Button variant="primary" onClick={() => setCreating({})} data-testid="routine-new">
+            <Button variant="primary" size="lg" onClick={() => setCreating({})} data-testid="routine-new">
               <Plus />
               <span className="max-sm:sr-only">{copy.routines.new}</span>
             </Button>
           ) : null
         }
       >
-        <PageTitle>{title}</PageTitle>
-      </TopBar>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl px-4 pt-5 pb-16 sm:px-6 sm:pt-6">
-          {!backend.capabilities.routines ? (
-            <EmptyState icon={<CalendarClock />} title={copy.routines.title} body={<Locked className="text-sm">{copy.routines.locked}</Locked>} />
-          ) : routines.isLoading ? (
-            <ListSkeleton />
-          ) : routines.isError ? (
-            <EmptyState
-              title={errorText(routines.error)}
-              action={
-                <Button variant="secondary" onClick={() => void routines.refetch()}>
-                  {copy.boot.retry}
-                </Button>
-              }
-            />
-          ) : all.length === 0 ? (
-            <StartersEmpty onPick={setCreating} onOwn={() => setCreating({})} />
-          ) : (
-            <div className="flex flex-col gap-7" data-testid="routines-list">
-              {groups.map((group) => (
-                <section key={group.key} aria-labelledby={`routines-${group.key}`} data-testid={`routines-group-${group.key}`}>
-                  <GroupHeading title={groupTitle(group.key)} count={group.routines.length} />
-                  <ul className="border-t border-border">
-                    {group.routines.map((routine) => (
-                      <RoutineRow key={routine.id} routine={routine} project={projectMap.get(routine.projectId) ?? null} showProject={!props.projectId} chats={chats} onEdit={setEditing} baseProjectId={props.projectId} />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-              {archived.length ? (
-                <Disclosure label={`${copy.routines.groups.archived} (${archived.length})`} panelClassName="ps-0" className="-mx-1">
-                  <ul className="border-t border-border">
-                    {archived.map((routine) => (
-                      <RoutineRow key={routine.id} routine={routine} project={projectMap.get(routine.projectId) ?? null} showProject={!props.projectId} chats={chats} onEdit={setEditing} baseProjectId={props.projectId} />
-                    ))}
-                  </ul>
-                </Disclosure>
-              ) : null}
-            </div>
-          )}
-        </div>
-      </main>
+        {!backend.capabilities.routines ? (
+          <EmptyState icon={<CalendarClock />} title={copy.routines.title} body={<Locked className="text-sm">{copy.routines.locked}</Locked>} />
+        ) : routines.isLoading ? (
+          <ListSkeleton />
+        ) : routines.isError ? (
+          <EmptyState
+            title={errorText(routines.error)}
+            action={
+              <Button variant="secondary" onClick={() => void routines.refetch()}>
+                {copy.boot.retry}
+              </Button>
+            }
+          />
+        ) : all.length === 0 ? (
+          <StartersEmpty onPick={setCreating} onOwn={() => setCreating({})} />
+        ) : (
+          <div className="flex flex-col gap-10" data-testid="routines-list">
+            {groups.map((group) => (
+              <section key={group.key} aria-labelledby={`routines-${group.key}`} data-testid={`routines-group-${group.key}`}>
+                <GroupHeading id={`routines-${group.key}`} title={groupTitle(group.key)} count={group.routines.length} />
+                <ul className="border-t border-border">
+                  {group.routines.map((routine) => (
+                    <RoutineRow key={routine.id} routine={routine} project={projectMap.get(routine.projectId) ?? null} showProject={!props.projectId} chats={chats} onEdit={setEditing} baseProjectId={props.projectId} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {archived.length ? (
+              <Disclosure label={`${copy.routines.groups.archived} (${archived.length})`} panelClassName="ps-0" className="-mx-1">
+                <ul className="border-t border-border">
+                  {archived.map((routine) => (
+                    <RoutineRow key={routine.id} routine={routine} project={projectMap.get(routine.projectId) ?? null} showProject={!props.projectId} chats={chats} onEdit={setEditing} baseProjectId={props.projectId} />
+                  ))}
+                </ul>
+              </Disclosure>
+            ) : null}
+          </div>
+        )}
+      </Frame>
       {editor}
-    </div>
+    </>
   );
 }
 

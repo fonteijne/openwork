@@ -53,7 +53,6 @@ export const projectCopy = {
     search: "Zoek in sessies",
     noMatches: "Geen sessies gevonden",
     filter: "Sessies filteren op groep",
-    pinned: "Vastgemaakt",
     loadMore: "Meer laden",
     loadFailed: "Sessies laden lukt nu niet.",
     retry: "Opnieuw",
@@ -67,7 +66,6 @@ export const projectCopy = {
 
   /** Bestanden (spec §10.2): rows that open in the document panel. */
   files: {
-    title: "Bestanden",
     count: (count: number) => (count === 1 ? "1 bestand" : `${count} bestanden`),
     changedIn: (chat: string) => `in ${chat}`,
     more: (count: number) => (count === 1 ? "Nog 1 bestand tonen" : `Nog ${count} bestanden tonen`),

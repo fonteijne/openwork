@@ -1,28 +1,22 @@
-import { useEffect, useRef } from "react";
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, FolderOpen, RotateCw, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import type { Project } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
-import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
-import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
-import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
-import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
 import { ConceptFacts } from "../brain/concept-facts";
-import { closeProjectFile, useMarkdownLinkOpener, type OpenLink } from "./file-link";
+import type { OpenLink } from "./file-link";
 
 /**
- * The document reader (brief §6): a project file rendered in the Details column, or in a dialog
- * where a page has no column (workflow outputs, settings). The details themselves live in
- * `features/project/details.tsx`.
+ * Project file contents (brief §6): the shared query the document panel (`document-panel.tsx`)
+ * and the sources read, and a file in a dialog where a page has no panel (workflow outputs,
+ * settings).
  */
 
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
@@ -77,74 +71,11 @@ function FileBody(props: { projectId: string; chatId: string | null; path: strin
   return <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{content}</pre>;
 }
 
-/** A file in a dialog, for pages without a Details column (workflow outputs, settings). */
+/** A file in a dialog, for pages without a document panel (workflow outputs, settings). */
 export function FilePreview(props: { projectId: string; chatId: string | null; path: string | null; onClose: () => void }) {
   return (
     <Dialog open={Boolean(props.path)} onOpenChange={(open) => !open && props.onClose()} title={<span className="font-mono text-sm">{props.path}</span>} size="lg">
       {props.path ? <FileBody projectId={props.projectId} chatId={props.chatId} path={props.path} /> : null}
     </Dialog>
-  );
-}
-
-/**
- * A project file in the Details column, opened from a document row or a link in the chat. The
- * path is in the hash (`?bestand=`), so it survives chat switches and ⌘[ (brief §6).
- */
-export function FileView(props: { project: Project; path: string; chatId: string | null; onClose?: () => void }) {
-  const backend = useBackend();
-  const { project, path } = props;
-  const openLink = useMarkdownLinkOpener(project, props.chatId, folderOf(path));
-  const scroller = useRef<HTMLDivElement>(null);
-  const name = path.split("/").at(-1) ?? path;
-  const queryClient = useQueryClient();
-  const queryKey = fileQueryKey(project.id, props.chatId, path);
-  const reloading = useIsFetching({ queryKey, exact: true }) > 0;
-
-  // A new file starts at the top.
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
-  }, [path]);
-
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border ps-2 pe-3" data-titlebar="sidecar">
-        <Tooltip label={copy.project.reader.back}>
-          <Button variant="quiet" size="icon-sm" aria-label={copy.project.reader.back} onClick={closeProjectFile}>
-            <ChevronLeft />
-          </Button>
-        </Tooltip>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold" title={path}>
-          {name}
-        </h2>
-        <Tooltip label={copy.project.reader.reload}>
-          <Button
-            variant="quiet"
-            size="icon-sm"
-            aria-label={copy.project.reader.reload}
-            aria-busy={reloading}
-            onClick={() => {
-              if (!reloading) void queryClient.refetchQueries({ queryKey, exact: true });
-            }}
-          >
-            <RotateCw className={cn(reloading && "animate-spin")} />
-          </Button>
-        </Tooltip>
-        {backend.capabilities.revealPath ? (
-          <Tooltip label={copy.project.details.reveal}>
-            <Button variant="quiet" size="icon-sm" aria-label={copy.project.details.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
-              <FolderOpen />
-            </Button>
-          </Tooltip>
-        ) : null}
-        {props.onClose ? (
-          <Button variant="quiet" size="icon-sm" aria-label={copy.common.close} onClick={props.onClose}>
-            <X />
-          </Button>
-        ) : null}
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-4" data-testid="sidecar-file">
-        <FileBody projectId={project.id} chatId={props.chatId} path={path} onLink={openLink} />
-      </div>
-    </div>
   );
 }

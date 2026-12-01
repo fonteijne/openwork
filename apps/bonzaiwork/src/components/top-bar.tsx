@@ -36,12 +36,14 @@ export const PAGE_COLUMN = "mx-auto w-full max-w-5xl";
 
 /**
  * The page title in the content card (UI v2 §2): 40px semibold, 32px on phones. This deliberately
- * exceeds DESIGN.md V1 (headings ≤ 20px): the product owner's sketches set the scale.
+ * exceeds DESIGN.md V1 (headings ≤ 20px): the product owner's sketches set the scale. It wraps, so a
+ * phone never cuts a sentence off ("Deze pagina bestaat ni…"); a place that needs one line passes
+ * `truncate` (or a breakpoint variant of it) in `className`.
  */
 export function PageTitle(props: { children: ReactNode; className?: string }) {
   useDocumentTitle(typeof props.children === "string" ? props.children : null);
   return (
-    <h1 tabIndex={-1} data-page-title="" className={cn("min-w-0 truncate text-3xl font-semibold text-foreground sm:text-4xl", PAGE_TITLE_FOCUS, props.className)}>
+    <h1 tabIndex={-1} data-page-title="" className={cn("min-w-0 break-words text-balance text-3xl font-semibold text-foreground sm:text-4xl", PAGE_TITLE_FOCUS, props.className)}>
       {props.children}
     </h1>
   );
@@ -71,10 +73,9 @@ export function PageHeader(props: { title: ReactNode; eyebrow?: ReactNode; actio
  * restyle with the new layout: a light header row in the card, the title at `text-4xl` from
  * `PageTitle`, the actions on the right. Those pages keep their body in a centred 48rem column
  * with 24px padding, so the header row sits in that same column and the title lines up with the
- * content below it. `leading` stays for pages that put a control before the title; `details` is
- * accepted and ignored (UI v2 has no Details column).
+ * content below it. `leading` stays for pages that put a control before the title.
  */
-export function TopBar(props: { children?: ReactNode; actions?: ReactNode; className?: string; leading?: ReactNode; details?: boolean }) {
+export function TopBar(props: { children?: ReactNode; actions?: ReactNode; className?: string; leading?: ReactNode }) {
   const host = useContext(TopBarHost);
 
   if (host) {
@@ -93,12 +94,4 @@ export function TopBar(props: { children?: ReactNode; actions?: ReactNode; class
       {props.actions ? <div className="flex shrink-0 items-center gap-1.5">{props.actions}</div> : null}
     </header>
   );
-}
-
-/**
- * Was the "Details" toggle (⌘\). UI v2 has no Details column: a session shows its sources and
- * document itself. Kept as an export that renders nothing, so older pages still compile.
- */
-export function DetailsToggle() {
-  return null;
 }

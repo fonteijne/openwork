@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FolderPlus, Info, Lock, MessageSquare, TriangleAlert } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
 import { projectHasKey, startModel, useAllSessions, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
@@ -10,20 +9,18 @@ import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
-import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
 import { FOCUS_COMPOSER_EVENT } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { chatBlocked } from "../chat/blocked";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "../chat/composer";
-import { sendFirstMessage } from "../chat/first-message";
+import { useStartSession } from "../chat/first-message";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "../shell/ui-store";
-import { sessionWhen, startProject } from "./sessions-model";
+import { sessionTitle, sessionWhen, startProject } from "./sessions-model";
 
 const t = copy.ui2.shell.newSessionPage;
 
@@ -76,7 +73,7 @@ function RecentRow(props: { chat: Chat; projectName: string | null }) {
         className="flex min-h-12 items-center gap-3 border-b border-border px-2 py-2 transition-colors duration-100 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <MessageSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-base text-foreground">{chat.untitled ? copy.ui2.shell.untitledTab : chat.title}</span>
+        <span className="min-w-0 flex-1 truncate text-base text-foreground">{sessionTitle(chat)}</span>
         <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: false })]} className="shrink-0 max-sm:hidden" />
       </a>
     </li>
@@ -90,10 +87,9 @@ function RecentRow(props: { chat: Chat; projectName: string | null }) {
  * a tab.
  */
 export function NewSessionPage(props: { projectId: string | null }) {
-  const backend = useBackend();
   const status = useStatus();
   const lastProjectId = useUi((state) => state.lastProjectId);
-  const rememberProject = useUi((state) => state.rememberProject);
+  const startSession = useStartSession();
   const setNewProject = useUi((state) => state.setNewProject);
   const { projects, summaries, isLoading } = useSidebarProjects();
   const sessions = useAllSessions();
@@ -123,21 +119,11 @@ export function NewSessionPage(props: { projectId: string | null }) {
     composer.current?.focus();
   };
 
-  const submit = async (input: ComposerSubmit): Promise<boolean> => {
-    if (!project || !effectiveModel) return false;
-    try {
-      const chat = await backend.chats.create(project.id, { model: effectiveModel });
-      // The session opens with the message already in it (P11); a failed send keeps the words in its composer.
-      sendFirstMessage(backend, chat, { text: input.text, model: effectiveModel, agent: own.agent, attachments: input.attachments, command: input.command, skills: input.skills });
-      rememberProject(project.id);
-      if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
-      navigate({ name: "project", projectId: project.id, chatId: chat.id });
-      return true;
-    } catch (failure) {
-      toast(`${t.startFailed} ${errorText(failure)}`, { tone: "error" });
-      return false;
-    }
-  };
+  // The session opens with the message already in it (P11); a failed send keeps the words in its composer.
+  const submit = (input: ComposerSubmit): Promise<boolean> =>
+    project && effectiveModel
+      ? startSession(project, { text: input.text, model: effectiveModel, agent: own.agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
+      : Promise.resolve(false);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

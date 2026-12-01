@@ -4,7 +4,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useBackend } from "~/backend/context";
 import { keys, projectHasKey, useAttention, useBrainAuthor, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
 import type { Brain, BrainHistoryEntry, Project } from "~/backend/types";
-import { PageHeader, PageTitle } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { SEEN_ALL_EVENT } from "~/lib/shortcuts";
@@ -136,7 +136,9 @@ export function HomePage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <main className="min-h-0 flex-1 overflow-y-auto" data-testid="home-page">
-        <div className={cn("mx-auto w-full", columns ? "max-w-6xl" : "max-w-4xl")}>
+        {/* The app's one page column, so "Voor jou" starts where every other page title starts; on a
+            wide window it holds the work and the day side by side (the day keeps 20rem). */}
+        <div className={PAGE_COLUMN}>
           <PageHeader title={<Title count={visible?.length ?? 0} />} />
           <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">
             <HomeComposer projects={projects} loading={projectsLoading} status={(project) => projectChipStatus(projectHasKey(status.data, project), summaries.get(project.id))} />

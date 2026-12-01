@@ -74,9 +74,6 @@ function TabSkeleton() {
   );
 }
 
-/** The reused routines page's body column (`main > div`), moved onto PROJECT_COLUMN's left edge and width. */
-const ROUTINES_IN_COLUMN = "flex min-h-0 flex-1 flex-col [&_main>div]:max-w-[64rem] [&_main>div]:pt-4 sm:[&_main>div]:px-8";
-
 function TabContent(props: { project: Project; tab: Exclude<ProjectTab, "sessions">; routineId: string | null; showRoutines: boolean; group: SettingsGroup; section: SettingsSection | null }) {
   switch (props.tab) {
     case "recordings":
@@ -90,8 +87,8 @@ function TabContent(props: { project: Project; tab: Exclude<ProjectTab, "session
           <div className={cn(PROJECT_COLUMN, "shrink-0 pt-4")}>
             <BackToUpdates project={props.project} />
           </div>
-          {/* The routines page keeps its own centred column; inside the tab it lines up with the project column. */}
-          <div className={ROUTINES_IN_COLUMN}>
+          {/* Inside the tab the routines page renders only its body, in the same 64rem column as the band. */}
+          <div className="flex min-h-0 flex-1 flex-col">
             <Suspense fallback={<TabSkeleton />}>
               <RoutinesPage projectId={props.project.id} routineId={props.routineId} />
             </Suspense>

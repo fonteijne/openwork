@@ -25,14 +25,15 @@ export function visibilityLabel(visibility: ProjectVisibility): string {
   return visibility === "team" ? text.visibility.team : text.visibility.private;
 }
 
-/** Phones: a long project name wraps onto a second line instead of losing its end. */
-const TITLE_WRAP = "max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-words";
+/** Phones: a long project name wraps onto a second line instead of losing its end; wider screens keep one line. */
+const TITLE_WRAP = "max-sm:line-clamp-2 sm:truncate";
 
 /**
  * The project's sand band (sketch 01): a white tile with the project's icon in ink, the name as the
  * page title (40px), and the primary pill "Nieuw project" on the right. On the tabs other than
- * Sessies it is shorter (`compact`) and carries the project switcher next to the name, because the
- * project pill under the composer is not there.
+ * Sessies it is shorter (`compact`: less vertical padding only, the tile and title keep their size so
+ * the heading does not jump between tabs) and carries the project switcher next to the name, because
+ * the project pill under the composer is not there.
  */
 export function ProjectBand(props: { project: Project; compact?: boolean }) {
   const { project } = props;
@@ -41,12 +42,12 @@ export function ProjectBand(props: { project: Project; compact?: boolean }) {
     <div className={cn("flex min-w-0 items-center gap-4 rounded-window bg-sand-6 px-5 sm:gap-5 sm:px-8", props.compact ? "py-4 sm:py-5" : "py-5 sm:py-7")} data-testid="project-band">
       <span
         aria-hidden="true"
-        className={cn("flex shrink-0 items-center justify-center rounded-2xl bg-background text-foreground", props.compact ? "size-12 [&_svg]:size-5" : "size-12 sm:size-14 [&_svg]:size-6")}
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-foreground sm:size-14 [&_svg]:size-6"
       >
         <Icon strokeWidth={1.5} />
       </span>
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <PageTitle className={cn(TITLE_WRAP, props.compact ? "max-sm:text-2xl sm:text-3xl" : "max-sm:text-2xl @max-2xl:sm:text-3xl")}>{project.name}</PageTitle>
+        <PageTitle className={cn(TITLE_WRAP, "max-sm:text-2xl @max-2xl:sm:text-3xl")}>{project.name}</PageTitle>
         {props.compact ? (
           <ProjectSwitcher
             project={project}

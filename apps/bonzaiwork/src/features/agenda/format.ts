@@ -78,8 +78,3 @@ export function defaultQuarter(date: string, now: number): string {
   const [year, month, day] = date.split("-").map(Number);
   return quarterKey(new Date(year ?? 0, (month ?? 1) - 1, day ?? 1, 9, 0).getTime());
 }
-
-/** "<ENTITY_ID_A> Project A, ontwikkeling" for search and lists. */
-export function postText(post: { entityId: string; label: string | null }): string {
-  return post.label ? `${post.entityId} ${post.label}` : post.entityId;
-}

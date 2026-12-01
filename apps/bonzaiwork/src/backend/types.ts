@@ -632,6 +632,12 @@ export interface Backend {
     rename(projectId: string, chatId: string, title: string): Promise<Chat>;
     remove(projectId: string, chatId: string): Promise<void>;
     setPinned(projectId: string, chatId: string, pinned: boolean): Promise<void>;
+    /**
+     * The project's pinned chats that are not in `except` (the ids of a page already read), so a
+     * pinned chat older than the first page of `list` stays in Vastgemaakt. A pinned chat the
+     * engine no longer has is left out and unpinned.
+     */
+    pinned(projectId: string, except: readonly string[]): Promise<Chat[]>;
     setArchived(projectId: string, chatId: string, archived: boolean): Promise<void>;
     setNote(projectId: string, chatId: string, note: string | null): Promise<void>;
     messages(projectId: string, chatId: string): Promise<Message[]>;

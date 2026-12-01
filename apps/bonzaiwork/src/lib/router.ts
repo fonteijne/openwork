@@ -274,7 +274,10 @@ export function navigate(route: Route, options: { replace?: boolean } = {}) {
     const url = new URL(window.location.href);
     url.hash = target;
     window.history.replaceState(null, "", url);
+    // The route stack swaps its current entry instead of adding one (see `record`).
+    pendingReplace = true;
     window.dispatchEvent(new HashChangeEvent("hashchange"));
+    pendingReplace = false;
   } else {
     window.location.hash = target;
   }
@@ -287,6 +290,8 @@ export function navigate(route: Route, options: { replace?: boolean } = {}) {
 const MAX_STACK = 100;
 const stack: string[] = [];
 let index = -1;
+/** Set while `navigate(…, { replace: true })` dispatches its hashchange: the step replaces, it adds nothing. */
+let pendingReplace = false;
 
 function currentHash(): string {
   return window.location.hash || "#/";
@@ -294,6 +299,18 @@ function currentHash(): string {
 
 /** Records a hash: a step back or forward moves the cursor, anything else starts a new branch. */
 function record(hash: string) {
+  if (pendingReplace && index >= 0) {
+    // A replace swaps the current entry, as the browser does: the replaced page leaves back/forward.
+    pendingReplace = false;
+    stack[index] = hash;
+    // Never two of the same page side by side (a replace onto the page next to it).
+    if (stack[index + 1] === hash) stack.splice(index + 1, 1);
+    if (stack[index - 1] === hash) {
+      stack.splice(index, 1);
+      index -= 1;
+    }
+    return;
+  }
   if (stack[index] === hash) return;
   if (stack[index - 1] === hash) {
     index -= 1;
@@ -315,6 +332,13 @@ export function watchRouteHistory(): () => void {
   const onChange = () => record(currentHash());
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
+}
+
+/** For tests: forget the stack so each case starts empty. */
+export function resetRouteHistoryForTests(): void {
+  stack.splice(0);
+  index = -1;
+  pendingReplace = false;
 }
 
 export function canGoBack(): boolean {

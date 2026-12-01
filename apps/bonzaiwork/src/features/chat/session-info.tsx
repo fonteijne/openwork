@@ -11,6 +11,7 @@ import { Textarea } from "~/components/ui/field";
 import { Select } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { errorText } from "~/lib/errors";
 import { formatDateTime, formatTokens, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
@@ -97,7 +98,7 @@ function RelatedFacts(props: { project: Project; chat: Chat }) {
           <li key={chat.id}>
             <a href={href({ name: "project", projectId: props.project.id, chatId: chat.id })} className="flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-hover">
               <GitBranch className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{chat.untitled ? copy.ui2.session.untitled : chat.title}</span>
+              <span className="min-w-0 flex-1 truncate">{sessionTitle(chat)}</span>
               <StatusChip status={chat.status} />
             </a>
           </li>

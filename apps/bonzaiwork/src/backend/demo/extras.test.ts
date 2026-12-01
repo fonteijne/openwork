@@ -171,8 +171,21 @@ describe("demo backend with extras", () => {
     expect(chat).toMatchObject({ pinned: true, title: "UX en schermen" });
   });
 
+  it("returns pinned sessions outside a page the caller already has", async () => {
+    const backend = demo();
+    expect((await backend.chats.pinned("p-werkplek", [])).map((chat) => chat.id)).toContain("c-schermen");
+    expect((await backend.chats.pinned("p-werkplek", ["c-schermen"])).map((chat) => chat.id)).not.toContain("c-schermen");
+    expect((await backend.chats.pinned("p-werkplek", [])).every((chat) => chat.pinned && chat.projectId === "p-werkplek")).toBe(true);
+  });
+
   it("serves seeded documents by path and anything else by name", () => {
     expect(demoFileContent("notities/kickoff-werkplek.md")).toContain("Kick-off nieuwe werkplek");
     expect(demoFileContent("elders/prijslijst-2026.md")).toMatch(/^# Prijslijst 2026/);
+  });
+
+  it("titles unseeded documents like a person would, not as a lowercase file slug", () => {
+    expect(demoFileContent("knowledge/offertes/kortingsbeleid.md")).toMatch(/^# Kortingsbeleid\n/);
+    expect(demoFileContent("klanten/bakkerij-van-dijk.md")).toMatch(/^# Bakkerij Van Dijk\n/);
+    expect(demoFileContent("notities/open_vragen.md")).toMatch(/^# Open vragen\n/);
   });
 });

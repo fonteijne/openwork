@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Chat, ProjectFile, Routine } from "~/backend/types";
 
-import { buildUpdates, dayHeading, daysAgo, groupByDay, nextRoutine, recentDocuments, shortDate } from "./project-model";
+import { buildUpdates, dayHeading, daysAgo, groupByDay, recentDocuments, shortDate } from "./project-model";
 
 const WORDS = { today: "Vandaag", yesterday: "Gisteren" };
 // Tuesday 1 December 2026, 15:00 local time.
@@ -156,10 +156,3 @@ describe("groupByDay", () => {
   });
 });
 
-describe("nextRoutine", () => {
-  it("picks the soonest active routine with a planned run", () => {
-    const list = [routine({ id: "late", nextRunAt: NOW + 5 * HOUR }), routine({ id: "paused", state: "inactive", nextRunAt: NOW + HOUR }), routine({ id: "soon", nextRunAt: NOW + 2 * HOUR })];
-    expect(nextRoutine(list)?.id).toBe("soon");
-    expect(nextRoutine([routine({})])).toBeNull();
-  });
-});

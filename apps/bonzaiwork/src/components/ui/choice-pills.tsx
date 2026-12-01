@@ -22,7 +22,8 @@ export type ChoicePillItem<V extends string> = {
 /**
  * One choice as separate pills (UI v2, "Alleen jij" / "Delen met team"). Base UI RadioGroup: one
  * tab stop, arrows move the choice, `role="radio"` + `aria-checked` from the primitive (P5). The
- * selected pill is stone with a dark ring and a filled dot; the others carry a hairline ring.
+ * selected pill is stone with a dark ring and a filled dot; the others carry a hairline ring. In dark
+ * the fill is one stone step higher: stone-3 would equal the dialog surface there.
  */
 export function ChoicePills<V extends string>(props: {
   value: V;
@@ -33,7 +34,7 @@ export function ChoicePills<V extends string>(props: {
   /** Points at a visible label instead of `label`. */
   labelledBy?: string;
   disabled?: boolean;
-  /** `md` h-8 pills in rows and settings; `lg` (default) h-10 pills in dialogs. */
+  /** `md` h-8 pills in rows and settings; `lg` (default) 48px pills beside `Input size="lg"` (sketch 05). */
   size?: "md" | "lg";
   className?: string;
 }) {
@@ -68,13 +69,13 @@ function ChoicePill<V extends string>(props: { item: ChoicePillItem<V>; size: "m
       aria-describedby={locked ? reasonId : undefined}
       className={cn(
         "inline-flex min-w-0 select-none items-center gap-2 whitespace-nowrap rounded-full font-medium text-foreground ring-1 ring-inset ring-border outline-none transition-[background-color,box-shadow,color] duration-100 hover:bg-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
-        "data-[checked]:bg-stone-3 data-[checked]:ring-border-strong data-[checked]:hover:bg-stone-3",
+        "data-[checked]:bg-stone-3 data-[checked]:ring-border-strong data-[checked]:hover:bg-stone-3 dark:data-[checked]:bg-stone-4 dark:data-[checked]:hover:bg-stone-4",
         "data-[disabled]:cursor-not-allowed data-[disabled]:text-muted-foreground data-[disabled]:hover:bg-transparent",
         "[&_svg]:size-4 [&_svg]:shrink-0",
-        props.size === "lg" ? "h-10 px-5 text-base pointer-coarse:h-11" : "h-8 px-3.5 text-sm pointer-coarse:h-11",
+        props.size === "lg" ? "h-12 gap-2.5 px-6 text-lg" : "h-8 px-3.5 text-sm pointer-coarse:h-11",
       )}
     >
-      <Radio.Indicator className="size-2 shrink-0 rounded-full bg-foreground" />
+      <Radio.Indicator className={cn("shrink-0 rounded-full bg-foreground", props.size === "lg" ? "size-2.5" : "size-2")} />
       {item.icon}
       <span className="truncate">{item.label}</span>
       {locked ? (

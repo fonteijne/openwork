@@ -1,17 +1,17 @@
 import type { Chat, Project } from "~/backend/types";
-import { formatTime, relativeTime } from "~/lib/format";
+import { copy } from "~/copy";
+import { fold, formatTime, relativeTime, startOfDay } from "~/lib/format";
+
+/** A session's name everywhere it shows: its title, or "Nieuwe sessie" while it has none (untitled or blank). */
+export function sessionTitle(chat: Pick<Chat, "title" | "untitled">): string {
+  return chat.untitled || !chat.title.trim() ? copy.ui2.session.untitled : chat.title;
+}
 
 /** The day groups on `#/sessies` (spec §10.5), newest first. */
 export type DayBucket = "today" | "yesterday" | "week" | "earlier";
 export const DAY_BUCKETS: readonly DayBucket[] = ["today", "yesterday", "week", "earlier"];
 
 const DAY = 24 * 60 * 60 * 1000;
-
-function startOfDay(at: number): number {
-  const date = new Date(at);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
 
 /** Today, yesterday, the five days before that ("Deze week" = the last seven days), or earlier. */
 export function dayBucket(at: number, now = Date.now()): DayBucket {
@@ -23,11 +23,6 @@ export function dayBucket(at: number, now = Date.now()): DayBucket {
   const weekStart = startOfDay(today - 6 * DAY + DAY / 2);
   if (at >= weekStart) return "week";
   return "earlier";
-}
-
-/** Lower-case without accents, so "financien" finds "Financiën". */
-export function fold(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 export type SessionGroup = { bucket: DayBucket; chats: Chat[] };
@@ -58,12 +53,13 @@ export function groupSessions(chats: readonly Chat[], options: { query: string; 
 }
 
 /**
- * The project "Nieuw gesprek" starts in: the one in the route when it can be listed, else the
- * one the person worked in last, else the first listed project.
+ * The project a new session starts in, the same rule everywhere (#/nieuw, the home composer, the
+ * palette's typed intent): the one in the route when it can be listed, else the one the person
+ * worked in last, else the first pinned, else the first listed project.
  */
-export function startProject<P extends Pick<Project, "id">>(projects: readonly P[], routeProjectId: string | null, lastProjectId: string | null): P | null {
+export function startProject<P extends Pick<Project, "id" | "pinned">>(projects: readonly P[], routeProjectId: string | null, lastProjectId: string | null): P | null {
   const find = (id: string | null) => (id ? (projects.find((project) => project.id === id) ?? null) : null);
-  return find(routeProjectId) ?? find(lastProjectId) ?? projects[0] ?? null;
+  return find(routeProjectId) ?? find(lastProjectId) ?? projects.find((project) => project.pinned) ?? projects[0] ?? null;
 }
 
 /**

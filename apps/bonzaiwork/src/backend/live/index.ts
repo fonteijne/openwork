@@ -786,6 +786,32 @@ export async function createLiveBackend(): Promise<Backend> {
         const projectMeta = await meta.get(projectId);
         await meta.patch(projectId, { pinnedChatIds: pinned ? [...new Set([...projectMeta.pinnedChatIds, chatId])] : projectMeta.pinnedChatIds.filter((id) => id !== chatId) });
       },
+      async pinned(projectId, except) {
+        const projectMeta = await meta.get(projectId);
+        const skip = new Set(except);
+        const wanted = projectMeta.pinnedChatIds.filter((id) => !skip.has(id));
+        if (!wanted.length) return [];
+        const engineTarget = await target(projectId);
+        const gone = new Set<string>();
+        const sessions = await Promise.all(
+          wanted.map((id) =>
+            engine.getSession(engineTarget, id).catch((failure: unknown) => {
+              if (failure instanceof BackendError && failure.status === 404) gone.add(id);
+              // Any other failure leaves this one chat out until the next poll; the list still answers.
+              return null;
+            }),
+          ),
+        );
+        if (gone.size) {
+          const latest = await meta.get(projectId);
+          await meta.patch(projectId, { pinnedChatIds: latest.pinnedChatIds.filter((id) => !gone.has(id)) }).catch(() => undefined);
+        }
+        return sessions.flatMap((session) => {
+          if (!session) return [];
+          projectOfChat.set(session.id, projectId);
+          return [toChat(projectId, session, projectMeta, knownStatus(session.id))];
+        });
+      },
       async setArchived(projectId, chatId, archived) {
         // The v2 engine cannot archive (V2_SESSION_ARCHIVE_UNAVAILABLE): BonzaiWork keeps the list.
         const projectMeta = await meta.get(projectId);

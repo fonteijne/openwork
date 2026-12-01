@@ -33,11 +33,12 @@ import { useStartChat } from "./start-chat";
 
 const MODES: BrainMode[] = ["auto", "proposal", "manual", "read_only"];
 
+/** The group's body: it sits in the settings column of the project, which scrolls and sets the width. */
 function Shell(props: { children: React.ReactNode }) {
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.brain.tab.label}>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 pt-5 pb-16 sm:px-6">{props.children}</div>
-    </main>
+    <section className="flex flex-col gap-8" aria-label={copy.brain.tab.label}>
+      {props.children}
+    </section>
   );
 }
 

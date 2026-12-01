@@ -332,6 +332,7 @@ export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?:
           placeholder={copy.newProject.keyPlaceholder}
           disabled={draft.busy}
           testId={props.testId}
+          size={props.size}
           onPresenceChange={() => draft.setError(draft.error?.field === "key" ? null : draft.error)}
         />
       )}

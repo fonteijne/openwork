@@ -1,7 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import type { ChatStatus } from "~/backend/types";
 import { cn } from "~/lib/cn";
 
 /** Loading keeps the destination layout (DESIGN.md States): skeletons, not "Loading…". */
@@ -39,24 +38,6 @@ export function KbdRow(props: { hints: readonly KbdHint[]; className?: string })
         </span>
       ))}
     </span>
-  );
-}
-
-/** Color marks the minority that needs attention (V2): idle chats show nothing. */
-export function StatusDot(props: { status: ChatStatus; className?: string; label?: string }) {
-  if (props.status === "idle") return null;
-  return (
-    <span
-      role={props.label ? "img" : undefined}
-      aria-label={props.label}
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        props.status === "running" && "bw-pulse bg-electric-9",
-        props.status === "waiting" && "bg-amber-9",
-        props.status === "failed" && "bg-red-9",
-        props.className,
-      )}
-    />
   );
 }
 

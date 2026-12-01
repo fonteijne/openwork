@@ -104,7 +104,6 @@ export const sessionCopy = {
     kinds: {
       file: "Projectdocument",
       web: "Webpagina",
-      recording: "Gesprek",
       brain: "Brein",
     },
     openDocument: "Open document",

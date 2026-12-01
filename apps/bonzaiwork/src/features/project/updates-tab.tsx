@@ -10,6 +10,7 @@ import { StatusChip } from "~/components/ui/chip";
 import { Locked, MetaLine, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatTime, formatWhen } from "~/lib/format";
@@ -21,7 +22,8 @@ import { useOpenProjectFile } from "../chat/file-link";
 import { ProjectSection, WorkflowsSection } from "./details";
 import { useChangedIn, useFileTitle } from "./files-tab";
 import { PROJECT_COLUMN } from "./frame";
-import { buildUpdates, dayHeading, groupByDay, nextRoutine, type SessionPhase, type UpdateEvent } from "./project-model";
+import { nextRoutine } from "../home/model";
+import { buildUpdates, dayHeading, groupByDay, type SessionPhase, type UpdateEvent } from "./project-model";
 import { useProjectState, useRuntime } from "./runtime";
 
 const text = copy.ui2.project.updates;
@@ -143,7 +145,7 @@ function EventRow(props: { project: Project; event: UpdateEvent; onOpenFile: (pa
   );
   switch (event.kind) {
     case "session": {
-      const title = event.chat.untitled ? copy.chat.untitled : event.chat.title;
+      const title = sessionTitle(event.chat);
       const label = { started: text.sessionStarted, running: text.sessionRunning, waiting: text.sessionWaiting, failed: text.sessionFailed, updated: text.sessionUpdated }[event.phase];
       icon = <MessageSquare />;
       what = link(title, href({ name: "project", projectId: project.id, chatId: event.chat.id }));

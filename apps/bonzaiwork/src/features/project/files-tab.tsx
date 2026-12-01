@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { folderOf, projectRelativePath } from "~/lib/file-links";
@@ -63,7 +64,7 @@ export function useChangedIn(projectPath: string): Map<string, string> {
       for (const file of touchedFiles(entry.list)) {
         if (!file.changed) continue;
         const path = projectRelativePath(file.path, projectPath);
-        if (path && !map.has(path)) map.set(path, chat.untitled ? copy.chat.untitled : chat.title);
+        if (path && !map.has(path)) map.set(path, sessionTitle(chat));
       }
     }
     return map;

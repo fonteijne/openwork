@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, FolderPlus } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
 import { startModel, useStatus } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
@@ -10,23 +9,18 @@ import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Command, CommandFooter, CommandInput, CommandItem, CommandList } from "~/components/ui/command";
 import { Skeleton } from "~/components/ui/misc";
 import { Popover } from "~/components/ui/popover";
-import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { errorText } from "~/lib/errors";
-import { navigate } from "~/lib/router";
+import { fold } from "~/lib/format";
 import { FOCUS_COMPOSER_EVENT } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { chatBlocked } from "../chat/blocked";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "../chat/composer";
-import { sendFirstMessage } from "../chat/first-message";
+import { useStartSession } from "../chat/first-message";
+import { startProject } from "../sessions/sessions-model";
 import { useUi } from "../shell/ui-store";
-import { defaultProjectId } from "./model";
 
 const t = copy.ui2.home.forYou;
-
-/** Lower case without accents, so "cafe" finds "Café". */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("nl");
 
 /**
  * The project pill in the composer's bottom row: where the session starts, a searchable list to
@@ -93,15 +87,14 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
  * message already in it (P11) and gets a tab; a failed start keeps the words here.
  */
 export function HomeComposer(props: { projects: readonly Project[]; loading: boolean; status: (project: Project) => ChipStatus }) {
-  const backend = useBackend();
   const status = useStatus();
   const lastProjectId = useUi((state) => state.lastProjectId);
-  const rememberProject = useUi((state) => state.rememberProject);
+  const startSession = useStartSession();
   const setNewProject = useUi((state) => state.setNewProject);
   const smallUp = useMediaQuery(SMALL_UP);
   const composer = useRef<ComposerHandle>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const projectId = picked && props.projects.some((project) => project.id === picked) ? picked : defaultProjectId(lastProjectId, props.projects);
+  const projectId = picked && props.projects.some((project) => project.id === picked) ? picked : (startProject(props.projects, null, lastProjectId)?.id ?? null);
   const project = props.projects.find((entry) => entry.id === projectId) ?? null;
   const model = project ? startModel(status.data, project) : null;
 
@@ -126,20 +119,8 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
     );
   }
 
-  const submit = async (input: ComposerSubmit): Promise<boolean> => {
-    if (!model) return false;
-    try {
-      const chat = await backend.chats.create(project.id, { model });
-      sendFirstMessage(backend, chat, { text: input.text, model, agent: null, attachments: input.attachments, command: input.command, skills: input.skills });
-      rememberProject(project.id);
-      if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
-      navigate({ name: "project", projectId: project.id, chatId: chat.id });
-      return true;
-    } catch (failure) {
-      toast(`${t.startFailed} ${errorText(failure)}`, { tone: "error" });
-      return false;
-    }
-  };
+  const submit = (input: ComposerSubmit): Promise<boolean> =>
+    model ? startSession(project, { text: input.text, model, agent: null, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   return (
     <Composer

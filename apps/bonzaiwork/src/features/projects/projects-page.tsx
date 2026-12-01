@@ -200,8 +200,8 @@ function MetaRow(props: { project: Project; summary: ProjectSummary | undefined;
 }
 
 /**
- * One compact row (S2, 44–48px): tile · name · second line; StatusChip (icon + word, V2/C5), spend
- * and the ⋯ menu on the right. The row's own link opens the one waiting chat when exactly one
+ * One compact row (S2, 44–48px): tile · name (+ pin) · second line; StatusChip (icon + word, V2/C5),
+ * spend and the ⋯ menu on the right, each in a fixed-width cell. The row's own link opens the one waiting chat when exactly one
  * waits (assessment I-3), otherwise the project. Memoized: summaries and spend arrive one project
  * at a time and should repaint only their own row.
  */
@@ -213,18 +213,27 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; summary: 
     <li className="group/row relative flex min-h-16 items-center gap-3 border-b border-border px-2 py-2.5 transition-colors duration-100 hover:bg-hover sm:gap-4 sm:px-3" data-testid="project-row">
       <ProjectIcon icon={project.icon} color={project.color} size="lg" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <a
-          href={href(target)}
-          data-testid="workspace-item"
-          className="truncate text-lg text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
-          {project.name}
-        </a>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <a
+            href={href(target)}
+            data-testid="workspace-item"
+            className="truncate text-lg text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            {project.name}
+          </a>
+          {project.pinned ? <Pin role="img" aria-label={copy.projects.pinned} className="size-3.5 shrink-0 text-subtle-foreground" /> : null}
+        </div>
         <MetaRow project={project} summary={summary} need={need} now={props.now} />
       </div>
-      {project.pinned ? <Pin role="img" aria-label={copy.projects.pinned} className="size-3.5 shrink-0 text-subtle-foreground" /> : null}
-      <StatusChip status={chip} label={chip === "locked" ? copy.shell.status.locked : undefined} className="shrink-0" />
-      {props.showSpend ? <SpendValue projectId={project.id} /> : null}
+      {/* Fixed trailing cells from `sm` up, so the status words and amounts line up down the list. */}
+      <div className="flex shrink-0 justify-end max-sm:empty:hidden sm:w-28">
+        <StatusChip status={chip} label={chip === "locked" ? copy.shell.status.locked : undefined} />
+      </div>
+      {props.showSpend ? (
+        <div className="flex shrink-0 justify-end max-sm:empty:hidden sm:w-20">
+          <SpendValue projectId={project.id} />
+        </div>
+      ) : null}
       <div className="relative z-10 shrink-0">
         <ProjectActions project={project} />
       </div>

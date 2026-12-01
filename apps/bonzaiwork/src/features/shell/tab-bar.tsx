@@ -10,7 +10,7 @@ import { cn } from "~/lib/cn";
 import { canGoBack, canGoForward, goBack, goForward, href, isSessionRoute, navigate, type Route } from "~/lib/router";
 import { chord, shownChord } from "~/lib/shortcuts";
 
-import { closeSessionTab } from "./session-tabs";
+import { closeSessionTab, moveSessionTab } from "./session-tabs";
 import { useTabs, type SessionTab } from "./tabs-store";
 import { useUi } from "./ui-store";
 
@@ -111,6 +111,25 @@ function SessionTabItem(props: {
           props.onDragStart(props.index);
         }}
         onDragEnd={props.onDragEnd}
+        // Alt+Shift+←/→ moves the focused tab, for anyone who does not drag (WCAG 2.5.7).
+        aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+        data-tab-chat={tab.chatId}
+        onKeyDown={(event) => {
+          if (!event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey) return;
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          // In a right-to-left layout the strip runs the other way.
+          const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+          const delta = (event.key === "ArrowRight") !== rtl ? 1 : -1;
+          if (!moveSessionTab(tab.chatId, delta)) return;
+          // Moving the node can drop focus: put it back on the same tab.
+          const chatId = tab.chatId;
+          window.requestAnimationFrame(() => {
+            const link = document.querySelector<HTMLElement>(`[data-tab-chat="${CSS.escape(chatId)}"]`);
+            if (link && document.activeElement !== link) link.focus();
+            link?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          });
+        }}
         // A middle click closes the tab, as in a browser; mousedown would start auto-scroll.
         onMouseDown={(event) => {
           if (event.button === 1) event.preventDefault();
@@ -128,7 +147,7 @@ function SessionTabItem(props: {
       <Tooltip label={t.tabs.closeHint} shortcut={active ? shownChord("closeTab") : undefined} side="bottom">
         <button
           type="button"
-          aria-label={t.tabs.close}
+          aria-label={t.tabs.close(tab.title)}
           onClick={close}
           className={cn(
             "me-1 flex size-6 shrink-0 items-center justify-center rounded-md text-subtle-foreground outline-none hover:bg-active hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100",

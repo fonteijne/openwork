@@ -156,7 +156,6 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   const paletteOpened = useOpenedOnce(useUi((state) => state.paletteOpen));
   const newProjectOpen = useUi((state) => state.newProjectOpen);
   const setNewProject = useUi((state) => state.setNewProject);
-  const setSidecarSheet = useUi((state) => state.setSidecarSheet);
   const newProjectOpened = useOpenedOnce(newProjectOpen);
   const feedbackOpen = useUi((state) => state.feedbackOpen);
   const setFeedback = useUi((state) => state.setFeedback);
@@ -175,13 +174,13 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
     if (props.projectId) rememberProject(props.projectId);
   }, [props.projectId, rememberProject]);
 
-  // Navigating closes the drawer, the details sheet on phones, and a switcher whose page is gone
-  // (it must never open by itself on the next project page).
+  // Navigating closes the drawer and a switcher whose page is gone (it must never open by itself on
+  // the next project page). Crossing the desktop breakpoint closes them too, so a drawer left open
+  // on a narrow window does not come back by itself after a resize.
   useEffect(() => {
     setDrawer(false);
     useUi.getState().setSwitcher(false);
-    if (!desktop) setSidecarSheet(false);
-  }, [routeKey, desktop, setDrawer, setSidecarSheet]);
+  }, [routeKey, desktop, setDrawer]);
 
   // A route change that leaves focus nowhere (the drawer's trigger left with the old page) puts it
   // on the new page's heading, so a screen reader hears where it landed. Focus someone placed on

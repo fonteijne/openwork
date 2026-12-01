@@ -17,7 +17,6 @@ export const homeCopy = {
     current: "Gekozen",
     noProjects: "Een sessie hoort bij een project. Maak eerst een project aan.",
     newProject: "Nieuw project",
-    startFailed: "De sessie kon niet starten.",
     /** The attention cards: the page is "Voor jou", so the section says what the cards are. */
     waiting: "Wacht op jou",
     busy: "Bezig",

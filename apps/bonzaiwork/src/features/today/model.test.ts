@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttentionItem, DayItem, Meeting, UpcomingRow } from "~/backend/types";
+import type { AttentionItem, DayItem, Meeting } from "~/backend/types";
 
-import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, groupUpcoming, meetingTime, minutesUntil, readableName, upcomingNow, withWorld } from "./model";
+import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, meetingTime, minutesUntil, readableName, withWorld } from "./model";
 
 const meeting: Meeting = { id: "m", title: "Overleg", start: new Date(2026, 10, 13, 10, 20).getTime(), end: new Date(2026, 10, 13, 11, 20).getTime(), allDay: false, location: null, organizer: null, link: null };
 const message: DayItem = { kind: "message", key: "mail:1", source: "mail", title: "T", from: "F", why: "W", draft: null, link: null, reply: null, at: 5 };
@@ -34,19 +34,7 @@ describe("de focusregel", () => {
   });
 });
 
-describe("Komt eraan", () => {
-  it("groepeert in de volgorde van de server en slaat lege groepen over", () => {
-    const row = (key: string, bucket: UpcomingRow["bucket"]): UpcomingRow => ({ kind: "meeting", key, bucket, date: "2026-11-13", meeting });
-    expect(groupUpcoming([row("a", "late"), row("b", "late"), row("c", "week")]).map((group) => `${group.bucket}:${group.rows.length}`)).toEqual(["late:2", "week:1"]);
-    expect(groupUpcoming([])).toEqual([]);
-  });
-
-  it("toont in één kolom alleen wat te laat of vandaag is, hooguit drie", () => {
-    const row = (key: string, bucket: UpcomingRow["bucket"]): UpcomingRow => ({ kind: "meeting", key, bucket, date: "2026-11-13", meeting });
-    expect(upcomingNow([row("a", "late"), row("b", "today"), row("c", "today"), row("d", "today"), row("e", "week")]).map((entry) => entry.key)).toEqual(["a", "b", "c"]);
-    expect(upcomingNow([row("e", "week"), row("f", "later")])).toEqual([]);
-  });
-
+describe("datums en tijden", () => {
   it("leest een datum en een afspraak zoals een mens ze zegt", () => {
     expect(formatDay("2026-11-16")).toBe("ma 16 nov");
     expect(formatDay("geen datum")).toBe("geen datum");

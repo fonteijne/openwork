@@ -119,7 +119,7 @@ export function MembersTab(props: { project: Project }) {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={text.title} data-testid="project-members">
       <div className={cn(PROJECT_COLUMN, "pt-6 pb-16")}>
-        <div className="max-w-[48rem]">
+        <div>
           <ProjectSection title={<span id={labelId}>{text.visibilityTitle}</span>}>
             <VisibilityPills project={props.project} labelledBy={labelId} />
             <p className="mt-3 text-base text-muted-foreground">{props.project.visibility === "team" ? visibility.teamBody : visibility.privateBody}</p>

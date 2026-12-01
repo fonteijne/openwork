@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tans
 import { useCallback } from "react";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Brain, Chat, Page, Project } from "./types";
+import type { AppStatus, AttentionItem, Backend, Brain, Chat, Page, Project } from "./types";
 
 export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 
@@ -80,16 +80,6 @@ export function useProject(projectId: string): { project: Project | null; isLoad
     isLoading: projects.isLoading,
     isError: projects.isError,
   };
-}
-
-export function useSummary(projectId: string, options: { poll?: boolean } = {}) {
-  const backend = useBackend();
-  return useQuery({
-    queryKey: keys.summary(projectId),
-    queryFn: () => backend.projects.summary(projectId),
-    staleTime: 10_000,
-    refetchInterval: options.poll ? 20_000 : false,
-  });
 }
 
 export function useUsage(projectId: string) {
@@ -351,12 +341,35 @@ export type AllSessions = {
   isError: boolean;
   /** Projects whose sessions could not be read; their sessions are missing from `data`. */
   failedProjectIds: string[];
+  /** Some project has older sessions than its first page: they are not in `data` (pinned ones are). */
+  hasOlder: boolean;
 };
 
 /**
+ * One project's first page with its pinned sessions that fall outside it added (newest first), so
+ * Vastgemaakt keeps a pinned session however many newer ones the project collects (live-2).
+ */
+export function withPinned(page: Page<Chat>, pinned: readonly Chat[]): Page<Chat> {
+  const known = new Set(page.items.map((chat) => chat.id));
+  const extra = pinned.filter((chat) => !known.has(chat.id));
+  if (!extra.length) return page;
+  return { ...page, items: [...page.items, ...extra].sort((a, b) => b.updatedAt - a.updatedAt) };
+}
+
+/** A project's first page of sessions plus its pinned sessions beyond that page. */
+async function sessionsWithPinned(backend: Backend, projectId: string): Promise<Page<Chat>> {
+  const page = await backend.chats.list(projectId, null);
+  // Without older pages every pinned session is already on this one.
+  if (page.nextCursor === null) return page;
+  const pinned = await backend.chats.pinned(projectId, page.items.map((chat) => chat.id)).catch(() => []);
+  return withPinned(page, pinned);
+}
+
+/**
  * Sessions across every unarchived project except the personal agent, for `#/sessies` and the
- * pinned sessions in the sidebar: the first page of `chats.list` per project, merged and sorted
- * by `updatedAt`. Older pages are not read (live: 100 per project).
+ * pinned sessions in the sidebar: the first page of `chats.list` per project (live: the newest 60
+ * sessions, sub-tasks included) plus every pinned session beyond it, merged and sorted by
+ * `updatedAt`. Older pages are not read; `hasOlder` says when a project has them.
  */
 export function useAllSessions(): AllSessions {
   const backend = useBackend();
@@ -380,6 +393,7 @@ export function useAllSessions(): AllSessions {
         isLoading: projects.isLoading || (ids.length > 0 && answered.length === 0 && failedProjectIds.length < ids.length),
         isError: projects.isError || (ids.length > 0 && failedProjectIds.length === ids.length),
         failedProjectIds,
+        hasOlder: answered.some((result) => (result.data?.nextCursor ?? null) !== null),
       };
     },
     [listedKey, projectsReady, projects.isLoading, projects.isError],
@@ -387,7 +401,7 @@ export function useAllSessions(): AllSessions {
   return useQueries({
     queries: listed.map((project) => ({
       queryKey: keys.sessions(project.id),
-      queryFn: (): Promise<Page<Chat>> => backend.chats.list(project.id, null),
+      queryFn: (): Promise<Page<Chat>> => sessionsWithPinned(backend, project.id),
       refetchInterval: 30_000,
       refetchOnWindowFocus: true,
       staleTime: 10_000,

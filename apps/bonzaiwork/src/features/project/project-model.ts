@@ -1,4 +1,5 @@
 import type { AuditEntry, BrainHistoryEntry, Chat, ProjectFile, Routine, RoutineRunStatus } from "~/backend/types";
+import { startOfDay } from "~/lib/format";
 
 /**
  * Pure helpers of the project page (spec §10.2): which documents count as recent, the short date of a
@@ -14,12 +15,6 @@ export function recentDocuments(files: readonly ProjectFile[], max: number): Pro
     .filter((file) => !NOT_A_DOCUMENT.test(file.path))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, max);
-}
-
-export function startOfDay(timestamp: number): number {
-  const date = new Date(timestamp);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
 }
 
 /** Whole calendar days between a moment and now: 0 today, 1 yesterday; negative for the future. */
@@ -126,13 +121,4 @@ export function groupByDay(events: readonly UpdateEvent[]): UpdateDay[] {
     else days.push({ day, events: [event] });
   }
   return days;
-}
-
-/** The soonest active routine with a planned run, or null. */
-export function nextRoutine(routines: readonly Routine[]): Routine | null {
-  return (
-    routines
-      .filter((routine) => routine.state === "active" && routine.nextRunAt !== null)
-      .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))[0] ?? null
-  );
 }

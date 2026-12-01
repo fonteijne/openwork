@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Chat } from "~/backend/types";
 
-import { dayBucket, groupSessions, sessionWhen, startProject } from "./sessions-model";
+import { dayBucket, groupSessions, sessionTitle, sessionWhen, startProject } from "./sessions-model";
 
 const NOW = new Date(2026, 11, 1, 15, 0).getTime();
 const at = (daysAgo: number, hour = 10) => new Date(2026, 11, 1 - daysAgo, hour, 0).getTime();
@@ -67,12 +67,18 @@ describe("groupSessions", () => {
 });
 
 describe("startProject", () => {
-  const projects = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const projects = [{ id: "a", pinned: false }, { id: "b", pinned: false }, { id: "c", pinned: false }];
   it("prefers the route, then the last project, then the first", () => {
     expect(startProject(projects, "b", "c")?.id).toBe("b");
     expect(startProject(projects, null, "c")?.id).toBe("c");
     expect(startProject(projects, "gone", "gone")?.id).toBe("a");
     expect(startProject([], null, null)).toBeNull();
+  });
+  it("falls back to the first pinned project before the first listed one", () => {
+    const withPin = [{ id: "a", pinned: false }, { id: "b", pinned: true }];
+    expect(startProject(withPin, null, "gone")?.id).toBe("b");
+    expect(startProject(withPin, null, "a")?.id).toBe("a");
+    expect(startProject(withPin, "a", null)?.id).toBe("a");
   });
 });
 
@@ -81,5 +87,13 @@ describe("sessionWhen", () => {
     expect(sessionWhen(at(0, 9), { grouped: false, now: NOW })).toMatch(/^09[:.]00$/);
     expect(sessionWhen(at(1, 9), { grouped: true, now: NOW })).toMatch(/^09[:.]00$/);
     expect(sessionWhen(at(1, 9), { grouped: false, now: NOW })).toBe("gisteren");
+  });
+});
+
+describe("sessionTitle", () => {
+  it("names an untitled or blank session the same way everywhere", () => {
+    expect(sessionTitle({ title: "Offerte Van Dijk", untitled: false })).toBe("Offerte Van Dijk");
+    expect(sessionTitle({ title: "Offerte Van Dijk", untitled: true })).toBe("Nieuwe sessie");
+    expect(sessionTitle({ title: "  ", untitled: false })).toBe("Nieuwe sessie");
   });
 });

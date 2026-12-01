@@ -11,19 +11,17 @@ import { Skeleton } from "~/components/ui/misc";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { useRecordingsToReview } from "~/features/recordings/model";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { useTaskCount } from "~/features/tasks/model";
 import { cn } from "~/lib/cn";
 import { href, isSessionRoute, type Route } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
 import { AgendaStatusRow } from "../agenda/agenda-status-row";
-import { projectChipStatus, useAttentionCounts, useSidebarProjects } from "../projects/use-listed-projects";
+import { useForYouCount } from "../home/visible";
+import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "./ui-store";
 import { UserMenu } from "./user-menu";
-
-// Kept for pages that still import them from here; the sources are src/lib.
-export { FOCUS_COMPOSER_EVENT } from "~/lib/shortcuts";
-export { MOD } from "~/lib/platform";
 
 const t = copy.ui2.shell;
 
@@ -43,13 +41,13 @@ function RowStatus(props: { status: ChipStatus }) {
 }
 
 /** One sidebar row (spec §3): h-9, 16px icon, 16px label; the open page is a white pill in semibold. */
-function NavRow(props: { href: string; icon: ReactNode; label: string; active: boolean; count?: number; countLabel?: string; trailing?: ReactNode; ariaLabel?: string; testId?: string }) {
+function NavRow(props: { href: string; icon: ReactNode; label: string; active: boolean; count?: number; countLabel?: string; trailing?: ReactNode; srSuffix?: string; testId?: string }) {
   const counted = Boolean(props.count) && props.countLabel;
   return (
     <a
       href={props.href}
       aria-current={props.active ? "page" : undefined}
-      aria-label={counted ? props.countLabel : props.ariaLabel}
+      aria-label={counted ? props.countLabel : undefined}
       data-testid={props.testId}
       className={cn(
         "flex h-9 min-w-0 items-center gap-3 rounded-full px-3 text-base text-foreground transition-colors duration-100 hover:bg-hover pointer-coarse:h-11 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
@@ -58,7 +56,11 @@ function NavRow(props: { href: string; icon: ReactNode; label: string; active: b
       )}
     >
       {props.icon}
-      <span className="min-w-0 flex-1 truncate">{props.label}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {props.label}
+        {/* Heard, not shown, and added to the name rather than replacing it: the trailing status stays in it. */}
+        {props.srSuffix ? <span className="sr-only">{props.srSuffix}</span> : null}
+      </span>
       {props.trailing}
       {props.count ? (
         <span aria-hidden="true" className="min-w-5 rounded-full bg-amber-3 px-1.5 text-center text-[11px] leading-5 font-semibold text-amber-11 tabular-nums">
@@ -80,10 +82,6 @@ function SectionLabel(props: { children: ReactNode; action?: ReactNode; id: stri
   );
 }
 
-function sessionTitle(chat: Pick<Chat, "title" | "untitled">): string {
-  return chat.untitled ? t.untitledTab : chat.title;
-}
-
 function sessionStatus(chat: Chat): ChipStatus {
   return chat.status === "running" || chat.status === "waiting" || chat.status === "failed" ? chat.status : "idle";
 }
@@ -97,7 +95,7 @@ function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | nul
             href={href({ name: "project", projectId: chat.projectId, chatId: chat.id })}
             icon={<MessageSquare />}
             label={sessionTitle(chat)}
-            ariaLabel={props.pinned ? t.pinnedSessionLabel(sessionTitle(chat)) : undefined}
+            srSuffix={props.pinned ? t.pinnedSuffix : undefined}
             active={chat.id === props.activeChatId}
             trailing={<RowStatus status={sessionStatus(chat)} />}
           />
@@ -119,7 +117,8 @@ export function Sidebar(props: { route: Route; projectId: string | null }) {
   const setNewChat = useUi((state) => state.setNewChat);
   const { pinned: pinnedProjects, summaries, isLoading: projectsLoading } = useSidebarProjects();
   const sessions = useAllSessions();
-  const counts = useAttentionCounts();
+  // The same filtered list as the page title (hidden projects, put-off and just-answered cards left out).
+  const forYou = useForYouCount();
   const taskCount = useTaskCount();
   const toReview = useRecordingsToReview();
   const { route } = props;
@@ -191,7 +190,7 @@ export function Sidebar(props: { route: Route; projectId: string | null }) {
       {/* The list fades out above the foot, so a row cut off there reads as "more below". */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
         <nav className="flex flex-col gap-px pt-3" aria-label={t.navLabel}>
-          <NavRow href={href({ name: "home" })} icon={<Sun />} label={t.forYou} active={route.name === "home"} count={counts.today} countLabel={t.forYouBadge(counts.today)} />
+          <NavRow href={href({ name: "home" })} icon={<Sun />} label={t.forYou} active={route.name === "home"} count={forYou} countLabel={t.forYouBadge(forYou)} />
           <NavRow href={href({ name: "tasks" })} icon={<Check />} label={t.tasks} active={route.name === "tasks"} count={taskCount} countLabel={t.tasksBadge(taskCount)} />
           <NavRow href={href({ name: "projects" })} icon={<Folder />} label={t.projects} active={route.name === "projects"} />
           <NavRow

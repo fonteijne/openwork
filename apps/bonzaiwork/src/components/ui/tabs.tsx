@@ -67,9 +67,16 @@ export function Tabs<V extends string>(props: {
   const variant = props.variant ?? "pill";
 
   useEffect(() => {
-    // Phone pill strip: the active tab stays in view (brief §6). No smooth scrolling under reduced motion.
-    const active = list.current?.querySelector<HTMLElement>("[data-active]");
-    active?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+    // Phone pill strip: the active tab stays in view (brief §6). Only the list scrolls, sideways and
+    // without animation: scrollIntoView would also scroll the page when the strip sits below the fold.
+    const strip = list.current;
+    const active = strip?.querySelector<HTMLElement>("[data-active]");
+    if (!strip || !active) return;
+    const box = active.getBoundingClientRect();
+    const start = box.left - strip.getBoundingClientRect().left + strip.scrollLeft;
+    const end = start + box.width;
+    if (start < strip.scrollLeft) strip.scrollLeft = start;
+    else if (end > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = end - strip.clientWidth;
   }, [props.value]);
 
   return (

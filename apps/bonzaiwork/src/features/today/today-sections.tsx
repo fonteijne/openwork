@@ -32,7 +32,7 @@ import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./mo
  */
 const PERSONAL = "personal";
 /** Cards on Voor jou and Taken are 16px round (spec §10.3); Callout draws 24px, so this one wins. */
-const CARD = "group/card rounded-shell! focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
+const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
 
 /** Starts the chat the server wrote for a to-do or a clean-up, in that project, on its model. */
 function useStartChat() {
@@ -281,6 +281,7 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
 
   return (
     <Callout
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: begin, escape: skip })}
@@ -403,6 +404,7 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
   const finish = () => void act(() => backend.today.closeDay(chosen), copy.today.close.closed);
   return (
     <Callout
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: finish })}

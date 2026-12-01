@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
 import { startModel, useAttention, useBrains, useComposerEntries, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
-import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { focusCard } from "~/lib/card-keys";
 import { folderOf } from "~/lib/file-links";
 import { cn } from "~/lib/cn";
-import { errorText } from "~/lib/errors";
 import { relativeTime } from "~/lib/format";
-import { href, navigate } from "~/lib/router";
+import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
-import { writeLocal } from "~/lib/storage";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { trustDismissed } from "../brain/model";
@@ -32,7 +29,7 @@ import { SessionList } from "./chat-list";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { documentTypeLabel } from "./document-panel";
 import { useOpenProjectFile } from "./file-link";
-import { draftKey, sendFirstMessage } from "./first-message";
+import { useStartSession } from "./first-message";
 import { documentTitle, isMarkdownPath } from "./session-model";
 import { useFileContent } from "./sidecar";
 
@@ -143,7 +140,7 @@ export function ChatRow(props: { project: Project; chat: Chat }) {
       <a href={href({ name: "project", projectId: props.project.id, chatId: chat.id })} className="-mx-1.5 flex min-h-12 items-center gap-2.5 rounded-lg px-1.5 py-2 text-sm transition-colors duration-100 hover:bg-hover">
         {chat.routineId ? <Repeat className="size-4 shrink-0 text-subtle-foreground" aria-label={copy.project.work.routineChat} /> : null}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-foreground">{chat.untitled ? copy.chat.untitled : chat.title}</span>
+          <span className="block truncate font-medium text-foreground">{sessionTitle(chat)}</span>
           {chat.preview ? <span className="block truncate text-xs text-muted-foreground">{chat.preview}</span> : null}
         </span>
         <StatusChip status={chat.status} className="shrink-0" />
@@ -294,7 +291,7 @@ function Suggestions(props: { project: Project; onPick: (text: string) => void }
  * somewhere else, so it looks like a link, not like the command pills that fill the composer.
  */
 function ContinueLink(props: { project: Project; chat: Chat; question: string }) {
-  const title = props.chat.untitled ? copy.chat.untitled : props.chat.title;
+  const title = sessionTitle(props.chat);
   return (
     <a
       href={href({ name: "project", projectId: props.project.id, chatId: props.chat.id })}
@@ -347,15 +344,14 @@ function ProjectPills(props: { project: Project; extra?: ReactNode }) {
  * for thumb reach.
  */
 export function ProjectHome(props: { project: Project; band: ReactNode; tabs: ReactNode }) {
-  const backend = useBackend();
   const status = useStatus();
   const chats = useProjectState((state) => state.chats);
   const composer = useRef<ComposerHandle>(null);
   const composerBox = useRef<HTMLDivElement>(null);
-  const page = useRef<HTMLElement>(null);
   const [model, setModel] = useState<string | null>(null);
   const [agent, setAgent] = useState<string | null>(null);
   const smallUp = useMediaQuery(SMALL_UP);
+  const startSession = useStartSession();
   const { project } = props;
   const blocked = chatBlocked(status.data, project);
   const effectiveModel = model ?? startModel(status.data, project);
@@ -367,11 +363,9 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   }, []);
 
   // The page opens at its top: the band and the project's open decisions (the focal card, T4) stay
-  // in view. The composer takes focus without scrolling, and the tab strip further down, which
-  // scrolls its active tab into view on mount (children's effects run first), is put back.
+  // in view, so the composer takes focus without scrolling.
   useEffect(() => {
     if (smallUp && window.matchMedia("(pointer: fine)").matches) composerBox.current?.querySelector("textarea")?.focus({ preventScroll: true });
-    if (page.current) page.current.scrollTop = 0;
     // On arrival only; a later ⌘L or "/" focuses through the handle.
   }, []);
 
@@ -383,23 +377,10 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
     [chats],
   );
 
-  const submit = async (input: ComposerSubmit): Promise<boolean> => {
-    if (!effectiveModel) return false;
-    try {
-      const chat = await backend.chats.create(project.id, { model: effectiveModel });
-      // The session is the object the person asked for: it opens with the message already sent (P11);
-      // a send that fails keeps the words in that session's composer. The shell opens its tab.
-      sendFirstMessage(backend, chat, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills });
-      // The page unmounts with the navigation, before the composer clears its own draft: the words
-      // now live in the new session, so the project home's draft goes now (no duplicate on return).
-      writeLocal(draftKey(project.id, null), null);
-      navigate({ name: "project", projectId: project.id, chatId: chat.id });
-      return true;
-    } catch (failure) {
-      toast(`${copy.chat.newChatFailed} ${errorText(failure)}`, { tone: "error" });
-      return false;
-    }
-  };
+  // The session is the object the person asked for: it opens with the message already sent (P11);
+  // a send that fails keeps the words in that session's composer. The shell opens its tab.
+  const submit = (input: ComposerSubmit): Promise<boolean> =>
+    effectiveModel ? startSession(project, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   const composerNode = (
     <Composer
@@ -426,7 +407,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
 
   return (
     <div className="flex h-full min-h-0 flex-col" aria-label={text.sessions.label}>
-      <main ref={page} className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-y-auto">
         <div className={cn(PROJECT_COLUMN, "pt-4 pb-16 sm:pt-6")}>
           {props.band}
           <ProjectAttention project={project} />

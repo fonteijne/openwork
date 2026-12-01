@@ -1,5 +1,6 @@
 import { isSessionRoute, navigate, type Route } from "~/lib/router";
 
+import { stepTarget } from "./tabs-model";
 import { useTabs, type SessionTab } from "./tabs-store";
 
 const sessionRoute = (tab: SessionTab): Route => ({ name: "project", projectId: tab.projectId, chatId: tab.chatId });
@@ -14,7 +15,8 @@ export function closeSessionTab(chatId: string, route: Route): void {
   const closed = state.tabs.find((tab) => tab.chatId === chatId);
   const next = state.close(chatId);
   if (!closed || !isSessionRoute(route) || route.chatId !== chatId) return;
-  navigate(next ? sessionRoute(next) : { name: "project", projectId: closed.projectId, chatId: null });
+  // Replace, as the session screen's own "close tab" does: back/forward should not return to a closed tab.
+  navigate(next ? sessionRoute(next) : { name: "project", projectId: closed.projectId, chatId: null }, { replace: true });
 }
 
 /**
@@ -23,6 +25,18 @@ export function closeSessionTab(chatId: string, route: Route): void {
  */
 export function forgetSessionTab(chatId: string): void {
   useTabs.getState().drop((tab) => tab.chatId === chatId);
+}
+
+/**
+ * Moves a tab one place left (-1) or right (1): Alt+Shift+←/→ on a focused tab and the palette, next to
+ * drag and drop (WCAG 2.5.7). Returns whether it moved.
+ */
+export function moveSessionTab(chatId: string, delta: 1 | -1): boolean {
+  const state = useTabs.getState();
+  const step = stepTarget(state.tabs, chatId, delta);
+  if (!step) return false;
+  state.move(step.from, step.to);
+  return true;
 }
 
 /** ⌘⇧] / ⌘⇧[: the next or previous tab, wrapping; from a page that is no session, the first or last tab. */

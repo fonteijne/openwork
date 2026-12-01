@@ -14,7 +14,6 @@ import { cn } from "~/lib/cn";
 import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { chordLabel } from "~/lib/platform";
-import { INSERT_COMPOSER_TEXT_EVENT, insertedText } from "~/lib/shortcuts";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName } from "~/lib/tools";
 
@@ -152,27 +151,6 @@ export const Composer = forwardRef<
   useEffect(() => {
     if (props.autoFocus && window.matchMedia("(pointer: fine)").matches) textarea.current?.focus();
   }, [props.autoFocus]);
-
-  // "Vraag hierover" on a result row (brief §6): the text lands in this composer, which takes focus.
-  useEffect(() => {
-    const onInsert = (event: Event) => {
-      const inserted = insertedText(event);
-      if (inserted === null) return;
-      setText((current) => {
-        const next = current.trim() ? `${current.replace(/\s+$/, "")} ${inserted}` : inserted;
-        window.requestAnimationFrame(() => {
-          const element = textarea.current;
-          if (!element) return;
-          element.focus();
-          element.setSelectionRange(next.length, next.length);
-          setCaret(next.length);
-        });
-        return next;
-      });
-    };
-    window.addEventListener(INSERT_COMPOSER_TEXT_EVENT, onInsert);
-    return () => window.removeEventListener(INSERT_COMPOSER_TEXT_EVENT, onInsert);
-  }, []);
 
   // The `/` menu (commands and skills of this project) and the `@` list (its files).
   const slash = /^\/([^\s]*)$/.exec(text);

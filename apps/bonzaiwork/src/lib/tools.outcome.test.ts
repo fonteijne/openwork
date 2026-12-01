@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Message, ToolPart } from "~/backend/types";
 
-import { deliveredFiles, describeTool, isRecoveredStep, patchFiles, touchedFiles, isFailedStep, isStoppedStep, isStoppedTurn, stepFixKind, unresolvedFailures } from "./tools";
+import { describeTool, isRecoveredStep, patchFiles, touchedFiles, isFailedStep, isStoppedStep, isStoppedTurn, stepFixKind, unresolvedFailures } from "./tools";
 
 const tool = (overrides: Partial<ToolPart>): ToolPart => ({
   type: "tool", id: "t", tool: "read", status: "completed", input: {}, output: null, error: null, startedAt: null, endedAt: null, childChatId: null, ...overrides,
@@ -35,23 +35,26 @@ describe("how a step ended", () => {
   });
 });
 
-describe("what a turn delivered", () => {
+/** The files a turn changed (touchedFiles' `changed` flag), as the session's outcome reads them. */
+const changedFiles = (messages: Parameters<typeof touchedFiles>[0]) => touchedFiles(messages).filter((file) => file.changed);
+
+describe("which files a turn changed", () => {
   it("lists written and edited files, not the ones only read", () => {
-    const files = deliveredFiles([
+    const files = changedFiles([
       message([tool({ tool: "read", input: { filePath: "a/sjabloon.md" } }), tool({ tool: "write", input: { filePath: "offertes/2026-031.md" } }), tool({ tool: "edit", input: { filePath: "prijslijst.md" } })]),
     ]);
     expect(files.map((file) => file.name)).toEqual(["2026-031.md", "prijslijst.md"]);
   });
 
   it("leaves out a write that failed", () => {
-    expect(deliveredFiles([message([tool({ tool: "write", status: "error", error: "EACCES", input: { filePath: "x.md" } })])])).toEqual([]);
+    expect(changedFiles([message([tool({ tool: "write", status: "error", error: "EACCES", input: { filePath: "x.md" } })])])).toEqual([]);
   });
 
   it("does not call a file changed while its write waits for permission or still runs", () => {
     const waiting = [message([tool({ tool: "read", input: { filePath: "prijslijst-2027.md" } }), tool({ tool: "write", status: "pending", input: { filePath: "prijslijst-2027.md" } })])];
-    expect(deliveredFiles(waiting)).toEqual([]);
+    expect(changedFiles(waiting)).toEqual([]);
     expect(touchedFiles(waiting)).toEqual([{ path: "prijslijst-2027.md", name: "prijslijst-2027.md", changed: false }]);
-    expect(deliveredFiles([message([tool({ tool: "edit", status: "running", input: { filePath: "x.md" } })])])).toEqual([]);
+    expect(changedFiles([message([tool({ tool: "edit", status: "running", input: { filePath: "x.md" } })])])).toEqual([]);
   });
 });
 
@@ -68,8 +71,8 @@ describe("a patch", () => {
   });
 
   it("counts a patch that worked as a changed file", () => {
-    expect(deliveredFiles([message([tool({ tool: "read", input: { filePath: note } }), worked])]).map((file) => file.name)).toEqual(["native-mcp.md"]);
-    expect(deliveredFiles([message([failed])])).toEqual([]);
+    expect(changedFiles([message([tool({ tool: "read", input: { filePath: note } }), worked])]).map((file) => file.name)).toEqual(["native-mcp.md"]);
+    expect(changedFiles([message([failed])])).toEqual([]);
   });
 
   it("no longer shows a failed patch as the outcome once a later one changed the same file", () => {

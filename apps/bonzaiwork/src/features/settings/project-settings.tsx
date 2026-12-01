@@ -28,12 +28,7 @@ function GroupContent(props: { project: Project; group: SettingsGroup }): ReactN
     case "toegang":
       return <ToegangGroup project={props.project} />;
     case "brein":
-      // The brain page brings its own scroller and centred column; here it sits in the settings column.
-      return (
-        <div className="[&>main]:overflow-visible [&>main>div]:mx-0 [&>main>div]:max-w-none [&>main>div]:px-0 [&>main>div]:pt-0 [&>main>div]:pb-0">
-          <BrainTab project={props.project} />
-        </div>
-      );
+      return <BrainTab project={props.project} />;
     case "technisch":
       return <TechnischGroup project={props.project} />;
   }
@@ -74,7 +69,7 @@ export function ProjectSettingsPage(props: { projectId: string; group?: Settings
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" data-testid="project-settings">
       <div className={PROJECT_COLUMN}>
-        <div className="flex max-w-[48rem] flex-col pt-5 pb-16">
+        <div className="flex flex-col pt-5 pb-16">
           <Tabs<SettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "project-settings", projectId: project.id, group: next })} items={items} label={copy.settings.groupsLabel} className="mb-6" />
           {status.data?.readOnly ? <p className="mb-6 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">{copy.settings.readOnly}</p> : null}
           <Overview project={project} group={group} />

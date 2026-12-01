@@ -105,15 +105,17 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --ink-1: #111111; --ink-2: #181818; --ink-3: #1f1f1f; --ink-4: #272727;
-  --ink-5: #303030; --ink-6: #3b3b3b; --ink-7: #484848; --ink-8: #5c5c5c;
+  /* The low steps sit a little higher than a plain near-black ramp, so the content card (ink-2) lifts off the
+     near-black shell by about the same lightness step as white off stone in light (sketch intent). */
+  --ink-1: #141414; --ink-2: #1c1c1c; --ink-3: #232323; --ink-4: #2b2b2b;
+  --ink-5: #343434; --ink-6: #3f3f3f; --ink-7: #4b4b4b; --ink-8: #5e5e5e;
   --ink-9: #8d8d8d; --ink-10: #a6a6a6; --ink-11: #c0b9b3; --ink-12: #f2e9e4;
 
   /* Warm dark sand: the sidebar and the user bubble keep their hue. */
   --sand-1: #1d1a18; --sand-2: #241f1c; --sand-3: #2b2521; --sand-4: #352e29; --sand-5: #403832;
   --sand-6: #4a4038;
-  /* Warm dark stone: pills one clear step above the page (ink-2). */
-  --stone-2: #1f1e1c; --stone-3: #2a2926; --stone-4: #34322f;
+  /* Warm dark stone: pills one clear step above the page (ink-2); stone-4 also clears the dialog surface (ink-4). */
+  --stone-2: #252421; --stone-3: #302e2b; --stone-4: #3d3a36;
   /* Saturated electric for surfaces (white text reads at 5.6:1), a light electric for text and the ring. */
   --electric-3: #1f1f5a; --electric-9: #4a4aff; --electric-10: #6060ff; --electric-11: #b0b0ff;
 
@@ -150,8 +152,8 @@
   --warning-foreground: var(--amber-11);
   --selection: rgba(74, 74, 255, 0.35);
   --backdrop: rgba(0, 0, 0, 0.6);
-  /* The shell is a warm near-black below the page, so the content card (ink-2 + card ring) lifts off it as in light. */
-  --shell: #0f0e0d;
+  /* The shell is a warm near-black well below the page, so the content card (ink-2 + card ring) lifts off it as in light. */
+  --shell: #0a0908;
   --surface-soft: var(--ink-3);
 
   --dls-sidebar: var(--shell);

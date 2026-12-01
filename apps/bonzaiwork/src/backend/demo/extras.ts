@@ -339,9 +339,13 @@ De startpagina van het intranet wordt bijna niet gebruikt. Daarom test het proto
 2. Overzichtsscherm ontwerpen (**Sanne de Vries**).
 3. Test met zes medewerkers plannen (**jij** met **Ahmed Yilmaz**).`;
 
-function recording(spec: Omit<RecordingDetail, "durationSeconds"> & { durationSeconds?: number }): RecordingDetail {
+/**
+ * A meeting lasts as long as a real one (25 to 60 minutes); the transcript holds its opening
+ * minutes only. Never shorter than the transcript itself.
+ */
+function recording(spec: RecordingDetail): RecordingDetail {
   const last = spec.transcript.at(-1);
-  return { ...spec, durationSeconds: spec.durationSeconds ?? (last ? last.at + 20 : 0) };
+  return { ...spec, durationSeconds: Math.max(spec.durationSeconds, last ? last.at + 20 : 0) };
 }
 
 // ---------------------------------------------------------------------------
@@ -398,6 +402,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         summary: null,
         reviewed: false,
         transcript: MONDAY_TEAM,
+        durationSeconds: 1960,
       }),
       recording({
         id: "rec-mertens",
@@ -410,6 +415,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         summary: REPORT_MERTENS,
         reviewed: false,
         transcript: PRICES_MERTENS,
+        durationSeconds: 2835,
       }),
       recording({
         id: "rec-schermen",
@@ -422,6 +428,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         summary: REPORT_SCREENS,
         reviewed: true,
         transcript: SCREENS_TALK,
+        durationSeconds: 1730,
       }),
       recording({
         id: "rec-vandijk",
@@ -434,6 +441,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         summary: REPORT_VAN_DIJK,
         reviewed: true,
         transcript: INTAKE_VAN_DIJK,
+        durationSeconds: 2465,
       }),
       recording({
         id: "rec-webinar",
@@ -446,6 +454,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         summary: REPORT_WEBINAR,
         reviewed: true,
         transcript: WEBINAR_BRAINSTORM,
+        durationSeconds: 3330,
       }),
     ],
   };

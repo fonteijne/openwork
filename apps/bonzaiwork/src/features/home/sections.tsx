@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Kbd, MetaLine } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatTime, formatWhen, relativeTime } from "~/lib/format";
@@ -45,7 +46,7 @@ function BusyRow(props: { chat: Chat; project: Project }) {
   const client = useQueryClient();
   const [stopping, setStopping] = useState(false);
   const { chat, project } = props;
-  const title = chat.untitled ? copy.chat.untitled : chat.title;
+  const title = sessionTitle(chat);
   const stop = async () => {
     setStopping(true);
     try {
@@ -82,7 +83,7 @@ function useBusyAnnouncement(chats: readonly Chat[]): string {
   const [spoken, setSpoken] = useState("");
   const running = useRef<Map<string, string> | null>(null);
   useEffect(() => {
-    const now = new Map(chats.filter((chat) => chat.status === "running").map((chat) => [chat.id, chat.untitled ? copy.chat.untitled : chat.title]));
+    const now = new Map(chats.filter((chat) => chat.status === "running").map((chat) => [chat.id, sessionTitle(chat)]));
     const before = running.current;
     running.current = now;
     if (!before) return;
@@ -132,7 +133,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
         <Tile project={project} />
         <span className="flex min-w-0 flex-1 flex-col">
           <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className={TITLE_LINK}>
-            {chat.preview ?? (chat.untitled ? copy.chat.untitled : chat.title)}
+            {chat.preview ?? sessionTitle(chat)}
           </a>
           <MetaLine
             parts={[

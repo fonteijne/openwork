@@ -166,6 +166,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       open={props.open}
       onOpenChange={props.onOpenChange}
       variant="hero"
+      size="xl"
       eyebrow={t.eyebrow}
       title={t.title}
       description={t.description}
@@ -234,6 +235,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                   { value: "brain", label: copy.brain.sourceBrain },
                 ]}
                 label={t.source}
+                size="lg"
                 fill
                 disabled={busy}
               />

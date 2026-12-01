@@ -27,12 +27,14 @@ export const shellCopy = {
   sessionsPartial: "Niet alle sessies geladen",
   sessionsPartialLabel: "Niet alle sessies geladen. Bekijk alle sessies",
   noRecentSessions: "Je sessies verschijnen hier",
-  pinnedSessionLabel: (title: string) => `${title}, vastgemaakt`,
+  /** Read after a pinned session's title (sr-only), so its status word stays in the row's name. */
+  pinnedSuffix: ", vastgemaakt",
 
   /** The top tab bar: the open sessions (decision 5). */
   tabs: {
     label: "Open sessies",
-    close: "Tab sluiten",
+    /** Each × names its session, so a list of them is not ten times "Tab sluiten" (WCAG 2.4.6). */
+    close: (title: string) => `${title} sluiten`,
     closeHint: "Sluit alleen de tab: de sessie blijft bewaard",
     newTab: "Nieuw gesprek",
     sidebarShow: "Zijbalk tonen",
@@ -43,7 +45,6 @@ export const shellCopy = {
     /** The menu at the end of the bar when not every tab fits. */
     overflow: (count: number) => `Alle open tabs (${count})`,
   },
-  untitledTab: "Nieuwe sessie",
 
   gateway: {
     name: "Bonzai Gateway",
@@ -59,6 +60,9 @@ export const shellCopy = {
     menu: (name: string) => `Menu van ${name}`,
     /** Without a known name ("Jij"), "Menu van Jij" would be wrong. */
     menuOwn: "Jouw menu",
+    /** The engine stopped: the trigger shows a warning icon, its name says what is wrong (V2). */
+    menuFailed: (name: string) => `Menu van ${name}, engine gestopt`,
+    menuOwnFailed: "Jouw menu, engine gestopt",
     fallbackName: "Jij",
     agent: "Jouw agent",
     routines: "Routines",
@@ -71,7 +75,6 @@ export const shellCopy = {
   /** `#/nieuw[/:projectId]` (spec §10.5). */
   newSessionPage: {
     title: "Nieuw gesprek",
-    placeholder: "Waar wil je aan werken?",
     placeholderIn: (name: string) => `Waar wil je aan werken in ${name}?`,
     projectPill: (name: string) => `Project: ${name}. Kies een ander project`,
     chooseProject: "Kies een project",
@@ -81,7 +84,6 @@ export const shellCopy = {
     noProjects: "Nog geen projecten",
     noProjectsBody: "Een sessie hoort bij een project. Maak eerst een project aan.",
     newProject: "Nieuw project",
-    startFailed: "De sessie kon niet starten.",
     /** `#/nieuw/<id>` for a project that is gone or archived: say where the session starts instead. */
     missingProject: (name: string) => `Dat project is er niet meer of is gearchiveerd. Je begint in ${name}.`,
   },
@@ -104,6 +106,7 @@ export const shellCopy = {
     retry: "Opnieuw proberen",
     unknownProject: "Onbekend project",
     more: (count: number) => `Toon ${count} meer`,
+    older: "Hier staan de nieuwste sessies van elk project. Oudere sessies vind je in het project zelf.",
   },
 
   palette: {
@@ -112,6 +115,9 @@ export const shellCopy = {
     goSessions: "Alle sessies",
     newSession: "Nieuw gesprek",
     closeTab: "Tab sluiten",
+    /** Moving the open tab without dragging (WCAG 2.5.7); a focused tab also takes Alt+Shift+←/→. */
+    moveTabLeft: "Tab naar links",
+    moveTabRight: "Tab naar rechts",
   },
 
   shortcuts: {
