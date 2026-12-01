@@ -19,6 +19,7 @@ import { ProjectPostRow } from "~/features/agenda/agenda-settings";
 import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
 
+import { ClientRow, VisibilityRow } from "../project/settings-rows";
 import { attempt, folderName, InlineTextRow } from "./shared";
 
 /**
@@ -64,6 +65,8 @@ export function ProjectGroup(props: { project: Project }) {
           multiline
           onSave={(next, previous) => saveWithUndo({ description: next || null }, { description: previous || null }, copy.settings.project.descriptionChanged, copy.settings.project.descriptionRestored)}
         />
+        <ClientRow project={project} />
+        <VisibilityRow project={project} />
         <Row
           label={copy.settings.project.folder}
           value={<span title={project.path}>{folderName(project.path)}</span>}

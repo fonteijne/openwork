@@ -3,4 +3,181 @@
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.project`.
  */
-export const projectCopy = {} as const;
+export const projectCopy = {
+  /** The sand band at the top of every project tab (sketch 01). */
+  band: {
+    newProject: "Nieuw project",
+    switcher: "Project wisselen",
+  },
+
+  /** The big composer on the project home (sketch 01, spec §8: exact wording). */
+  composerPlaceholder: (name: string) => `Waar wil je aan werken in ${name}?`,
+
+  /** The two pills under the composer. */
+  pills: {
+    label: "Project en zichtbaarheid",
+    project: (name: string) => `Project: ${name}. Wissel van project`,
+    visibility: (label: string) => `Zichtbaarheid: ${label}. Open Leden`,
+  },
+
+  /** Who sees a project or session: "Alleen jij" / "Projectteam" (row meta), "Delen met team" (the choice). */
+  visibility: {
+    private: "Alleen jij",
+    team: "Projectteam",
+    share: "Delen met team",
+    label: "Zichtbaarheid",
+    changed: "Zichtbaarheid aangepast",
+    restored: "Zichtbaarheid teruggezet",
+    sharingLocked: "Delen met je team kan nog niet in deze versie van de app. Je project blijft privé.",
+    privateBody: "Alleen jij ziet dit project, de sessies en de bestanden.",
+    teamBody: "Iedereen in het projectteam ziet dit project, de sessies en de bestanden.",
+  },
+
+  /** The question the newest session left open, as a link under the pills. */
+  continue: {
+    label: "Verder met:",
+    title: (session: string) => `Ga verder in ${session}`,
+  },
+
+  recentDocuments: {
+    title: "Recente documenten",
+    open: (title: string) => `${title} openen naast de pagina`,
+    failed: "Documenten laden lukt nu niet.",
+  },
+
+  /** The project's sessions under the Sessies tab (spec §10.2). */
+  sessions: {
+    label: "Sessies in dit project",
+    empty: "Nog geen sessies. Stel hierboven je eerste vraag.",
+    emptyFilter: "Nog geen sessies in deze groep",
+    search: "Zoek in sessies",
+    noMatches: "Geen sessies gevonden",
+    filter: "Sessies filteren op groep",
+    pinned: "Vastgemaakt",
+    loadMore: "Meer laden",
+    loadFailed: "Sessies laden lukt nu niet.",
+    retry: "Opnieuw",
+    archived: (count: number) => `Gearchiveerd (${count})`,
+    today: "Vandaag",
+    yesterday: "Gisteren",
+    routine: "Gestart door een routine",
+    pinnedMark: "Vastgemaakt",
+    subtasks: (count: number) => (count === 1 ? "1 deeltaak" : `${count} deeltaken`),
+  },
+
+  /** Bestanden (spec §10.2): rows that open in the document panel. */
+  files: {
+    title: "Bestanden",
+    count: (count: number) => (count === 1 ? "1 bestand" : `${count} bestanden`),
+    changedIn: (chat: string) => `in ${chat}`,
+    more: (count: number) => (count === 1 ? "Nog 1 bestand tonen" : `Nog ${count} bestanden tonen`),
+    loadFailed: "Bestanden laden lukt nu niet.",
+    retry: "Opnieuw",
+  },
+
+  /** Updates (spec §10.2): what happened in the project, newest first, grouped per day. */
+  updates: {
+    title: "Updates",
+    label: "Wat er gebeurde in dit project",
+    today: "Vandaag",
+    yesterday: "Gisteren",
+    empty: "Nog niets gebeurd in dit project. Wat jij en de agent hier doen, verschijnt hier.",
+    loadFailed: "Niet alles kon geladen worden. Wat er wel is, staat hieronder.",
+    more: "Meer tonen",
+    sessionStarted: "Sessie gestart",
+    sessionRunning: "Sessie bezig",
+    sessionWaiting: "Sessie wacht op jou",
+    sessionFailed: "Sessie mislukt",
+    sessionUpdated: "Sessie bijgewerkt",
+    session: "Sessie",
+    fileChanged: "Bestand gewijzigd",
+    fileUpdated: "Bestand bijgewerkt",
+    fileChangedIn: (chat: string) => `in ${chat}`,
+    brainCommit: (author: string) => `${author} werkte het brein bij`,
+    settingChanged: "Instelling gewijzigd",
+    by: (actor: string) => `door ${actor}`,
+    routineRun: (name: string) => `Routine ${name}`,
+    runOutcome: {
+      queued: "staat klaar",
+      running: "loopt",
+      succeeded: "uitgevoerd",
+      failed: "mislukt",
+      cancelled: "gestopt",
+      skipped: "overgeslagen",
+    },
+    routines: {
+      title: "Routines",
+      all: "Alle routines",
+      next: (when: string) => `Volgende keer ${when}`,
+      none: "Geen geplande routine",
+      noneBody: "Laat de agent iets op vaste momenten doen, zoals een weekoverzicht.",
+      plan: "Routine plannen",
+      runNow: "Nu uitvoeren",
+      started: "Gestart",
+      openChat: "Sessie openen",
+      back: "Updates",
+    },
+    workflows: "Werkwijzen",
+    brain: "Brein",
+  },
+
+  /** Leden (spec §10.2). */
+  members: {
+    title: "Leden",
+    visibilityTitle: "Wie dit project ziet",
+    listTitle: "Leden",
+    you: "Jij",
+    youMarker: "jij",
+    roles: { owner: "Eigenaar", member: "Lid" },
+    add: "Teamleden toevoegen",
+    addLocked: "Teamleden uitnodigen kan nog niet in deze versie van de app.",
+    lockedMark: "Vergrendeld",
+    loadFailed: "Leden laden lukt nu niet.",
+    retry: "Opnieuw",
+    brainTitle: "Samenwerken via een brein",
+    brainShare: "Delen als brein",
+    brainShareBody: "Zet de kennis van dit project in een gedeelde map, zodat je team ermee werkt.",
+    brainJoin: "Haal brein van je team op",
+    brainJoinBody: "Werk mee in het brein dat een collega al deelt.",
+    brainOpen: "Open Brein",
+  },
+
+  /** Links (spec §10.2). */
+  links: {
+    title: "Links",
+    add: "Link toevoegen",
+    dialogDescription: "Bewaar een webpagina die bij dit project hoort, zoals een ontwerp, een map of een planning.",
+    titleLabel: "Titel",
+    titlePlaceholder: "Bijv. Planning in de gedeelde map",
+    urlLabel: "Webadres",
+    urlPlaceholder: "https://",
+    invalid: "Dit is geen geldige link. Gebruik een webadres dat begint met https://.",
+    added: "Link toegevoegd",
+    removed: "Link verwijderd",
+    restored: "Link teruggezet",
+    remove: "Verwijderen",
+    open: "Openen",
+    readOnly: "Dit apparaat is alleen-lezen: links toevoegen of verwijderen kan hier niet.",
+    actions: (title: string) => `${title}: acties`,
+    deviceOnly: "Alleen op dit apparaat: deze links gaan niet mee naar de server.",
+    locked: "Links bewaren kan nog niet in deze versie van de app.",
+    empty: "Nog geen links",
+    emptyBody: "Bewaar hier de plekken die bij dit project horen, zodat jij en de agent ze terugvinden.",
+    loadFailed: "Links laden lukt nu niet.",
+    retry: "Opnieuw",
+  },
+
+  /** Gesprekken in a project (spec §10.2); the list and its locked state come from the global area. */
+  recordings: {
+    title: "Gesprekken",
+  },
+
+  /** Rows added to Instellingen → Project. */
+  settings: {
+    client: "Klant",
+    clientEmpty: "Geen klant",
+    clientPlaceholder: "Zoek een klant",
+    clientChanged: "Klant aangepast",
+    clientRestored: "Klant teruggezet",
+  },
+} as const;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { isSessionRoute, navigate, routeTab, type Route } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { WIDE } from "~/lib/use-media";
 
@@ -8,12 +9,13 @@ type UiState = {
   drawerOpen: boolean;
   paletteOpen: boolean;
   newProjectOpen: boolean;
-  /** The ⌘N picker: which project the new chat starts in. */
-  newChatOpen: boolean;
   feedbackOpen: boolean;
   /** The ⌘⇧/ sheet with the shortcuts table. */
   shortcutsOpen: boolean;
-  /** The project switcher menu in the project header (⌘⇧P). */
+  /**
+   * The project switcher menu in the project header (⌘⇧P). Only set where a switcher is mounted
+   * (`switcherAnchored`); `openSwitcher` opens the palette elsewhere, and a route change clears it.
+   */
   switcherOpen: boolean;
   /** The sidebar column is hidden on desktop (⌘/), remembered per device. */
   sidebarCollapsed: boolean;
@@ -32,10 +34,16 @@ type UiState = {
   setDrawer(open: boolean): void;
   setPalette(open: boolean): void;
   setNewProject(open: boolean): void;
-  setNewChat(open: boolean): void;
+  /**
+   * "Nieuw gesprek" (⌘N, the sidebar button, the tab bar's "+"): opens `#/nieuw`, in `projectId` when
+   * given. Kept under its old name for pages that still call `setNewChat(true)`; `false` does nothing.
+   */
+  setNewChat(open: boolean, projectId?: string | null): void;
   setFeedback(open: boolean): void;
   setShortcuts(open: boolean): void;
   setSwitcher(open: boolean): void;
+  /** ⌘⇧P and the palette's "Project wisselen": the switcher where the page has one, else the palette (its project rows). */
+  openSwitcher(route: Route): void;
   toggleSidebar(): void;
   setExpandedProject(projectId: string | null): void;
   rememberProject(projectId: string): void;
@@ -50,6 +58,14 @@ type UiState = {
   toggleAgenda(wide: boolean): void;
   setAgendaPinned(pinned: boolean, wide: boolean): void;
 };
+
+/**
+ * Whether the page on `route` mounts the project switcher (the project pill on the project home, the
+ * chevron in the band on the other tabs). A session and "Nieuw gesprek" have none.
+ */
+export function switcherAnchored(route: Route): boolean {
+  return routeTab(route) !== null && !isSessionRoute(route);
+}
 
 /** A project file open in the Details column; the path lives in the hash (`?bestand=`, features/chat/file-link.tsx). */
 export type SidecarFile = { projectId: string; chatId: string | null; path: string };
@@ -90,7 +106,6 @@ export const useUi = create<UiState>((set, get) => {
     drawerOpen: false,
     paletteOpen: false,
     newProjectOpen: false,
-    newChatOpen: false,
     feedbackOpen: false,
     shortcutsOpen: false,
     switcherOpen: false,
@@ -105,10 +120,18 @@ export const useUi = create<UiState>((set, get) => {
     setDrawer: (open) => set({ drawerOpen: open }),
     setPalette: (open) => set({ paletteOpen: open }),
     setNewProject: (open) => set({ newProjectOpen: open, drawerOpen: false }),
-    setNewChat: (open) => set({ newChatOpen: open, drawerOpen: false, paletteOpen: false }),
+    setNewChat: (open, projectId = null) => {
+      if (!open) return;
+      set({ drawerOpen: false, paletteOpen: false });
+      navigate({ name: "new-session", projectId });
+    },
     setFeedback: (open) => set({ feedbackOpen: open, drawerOpen: false, paletteOpen: false }),
     setShortcuts: (open) => set({ shortcutsOpen: open, drawerOpen: false, paletteOpen: false }),
     setSwitcher: (open) => set({ switcherOpen: open }),
+    openSwitcher: (route) => {
+      if (switcherAnchored(route)) set({ switcherOpen: true, paletteOpen: false });
+      else set({ switcherOpen: false, paletteOpen: true });
+    },
     toggleSidebar: () => {
       const next = !get().sidebarCollapsed;
       writeLocal(SIDEBAR_KEY, next ? "collapsed" : null);

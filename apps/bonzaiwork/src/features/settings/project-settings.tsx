@@ -7,6 +7,7 @@ import { copy } from "~/copy";
 import { href, navigate, SETTINGS_GROUPS, settingsGroupOf, type SettingsGroup, type SettingsSection } from "~/lib/router";
 
 import { BrainTab } from "../brain/brain-tab";
+import { PROJECT_COLUMN } from "../project/frame";
 import { ProjectLoading, ProjectMissing } from "../project/project-page";
 import { AgentGroup } from "./group-agent";
 import { ProjectGroup } from "./group-project";
@@ -27,17 +28,22 @@ function GroupContent(props: { project: Project; group: SettingsGroup }): ReactN
     case "toegang":
       return <ToegangGroup project={props.project} />;
     case "brein":
-      return <BrainTab project={props.project} />;
+      // The brain page brings its own scroller and centred column; here it sits in the settings column.
+      return (
+        <div className="[&>main]:overflow-visible [&>main>div]:mx-0 [&>main>div]:max-w-none [&>main>div]:px-0 [&>main>div]:pt-0 [&>main>div]:pb-0">
+          <BrainTab project={props.project} />
+        </div>
+      );
     case "technisch":
       return <TechnischGroup project={props.project} />;
   }
 }
 
 /**
- * The Instellingen tab of a project (brief §6): four groups as a pill strip (Project · Agent ·
- * Toegang · Technisch), the Overzicht of the other groups' state first (S2), then the group. No
- * second rail, no "Routines openen" row (assessment P-1). The project header and tabs come from the
- * tab shell; an old section hash lands on its group (decision S1).
+ * The Instellingen tab of a project (spec §10.2): five groups as stone pills (Project · Agent ·
+ * Toegang · Brein · Technisch), the Overzicht of the other groups' state first (S2), then the group.
+ * Brein renders the brain page (knowledge, history, share and join). The band and the tab strip come
+ * from the project page; an old section hash lands on its group (decision S1).
  */
 export function ProjectSettingsPage(props: { projectId: string; group?: SettingsGroup; section?: SettingsSection | null }) {
   const { project, isLoading } = useProject(props.projectId);
@@ -67,11 +73,13 @@ export function ProjectSettingsPage(props: { projectId: string; group?: Settings
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" data-testid="project-settings">
-      <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pt-3 pb-16 sm:px-6">
-        <Tabs<SettingsGroup> value={group} onValueChange={(next) => navigate({ name: "project-settings", projectId: project.id, group: next })} items={items} label={copy.settings.groupsLabel} surface="page" className="mb-6" />
-        {status.data?.readOnly ? <p className="mb-6 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{copy.settings.readOnly}</p> : null}
-        <Overview project={project} group={group} />
-        <GroupContent project={project} group={group} />
+      <div className={PROJECT_COLUMN}>
+        <div className="flex max-w-[48rem] flex-col pt-5 pb-16">
+          <Tabs<SettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "project-settings", projectId: project.id, group: next })} items={items} label={copy.settings.groupsLabel} className="mb-6" />
+          {status.data?.readOnly ? <p className="mb-6 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">{copy.settings.readOnly}</p> : null}
+          <Overview project={project} group={group} />
+          <GroupContent project={project} group={group} />
+        </div>
       </div>
     </main>
   );

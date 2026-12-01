@@ -18,7 +18,6 @@ export type ShortcutId =
   | "newProject"
   | "switchProject"
   | "agenda"
-  | "details"
   | "sidebar"
   | "settings"
   | "back"
@@ -26,6 +25,9 @@ export type ShortcutId =
   | "shortcuts"
   | "seenAll"
   | "park"
+  | "closeTab"
+  | "nextTab"
+  | "prevTab"
   | `project${ProjectSlot}`;
 
 export type Shortcut = {
@@ -36,9 +38,14 @@ export type Shortcut = {
   /** The key as the chord shows it. */
   key: string;
   shift: boolean;
+  /**
+   * The browser keeps this chord for itself (⌘⇧W closes the browser window, ⌘⇧] switches browser
+   * tabs), so it is only shown in the desktop app. The listener still tries it everywhere.
+   */
+  desktopOnly: boolean;
 };
 
-const define = (id: ShortcutId, label: string, code: string, key: string, shift = false): Shortcut => ({ id, label, code, key, shift });
+const define = (id: ShortcutId, label: string, code: string, key: string, shift = false, desktopOnly = false): Shortcut => ({ id, label, code, key, shift, desktopOnly });
 
 export const SHORTCUTS: readonly Shortcut[] = [
   define("home", copy.shell.shortcuts.home, "Digit0", "0"),
@@ -48,7 +55,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
   define("switchProject", copy.shell.shortcuts.switchProject, "KeyP", "P", true),
   ...PROJECT_SLOTS.map((slot) => define(`project${slot}`, copy.shell.shortcuts.project(slot), `Digit${slot}`, String(slot))),
   define("agenda", copy.shell.shortcuts.agenda, "KeyJ", "J"),
-  define("details", copy.shell.shortcuts.details, "Backslash", "\\"),
   define("sidebar", copy.shell.shortcuts.sidebar, "Slash", "/"),
   define("settings", copy.shell.shortcuts.settings, "Comma", ","),
   define("back", copy.shell.shortcuts.back, "BracketLeft", "["),
@@ -56,7 +62,28 @@ export const SHORTCUTS: readonly Shortcut[] = [
   define("shortcuts", copy.shell.shortcuts.shortcuts, "Slash", "/", true),
   define("seenAll", copy.shell.shortcuts.seenAll, "KeyU", "U", true),
   define("park", copy.shell.shortcuts.park, "KeyG", "G", true),
+  // Session tabs (UI v2 §4). ⌘W belongs to the window menu (it closes the window), so a tab closes with ⌘⇧W;
+  // ⌘⇧] / ⌘⇧[ walk the tabs like a browser on the Mac (⌃Tab is taken by the browser on the web build).
+  // In a browser these chords are the browser's own, so only the desktop app advertises them.
+  define("closeTab", copy.ui2.shell.shortcuts.closeTab, "KeyW", "W", true, true),
+  define("nextTab", copy.ui2.shell.shortcuts.nextTab, "BracketRight", "]", true, true),
+  define("prevTab", copy.ui2.shell.shortcuts.prevTab, "BracketLeft", "[", true, true),
 ];
+
+/** The app runs in the desktop shell (Electron's preload marks the document), not in a browser tab. */
+export function inDesktopShell(): boolean {
+  return typeof document !== "undefined" && document.documentElement.dataset.openworkShell === "electron";
+}
+
+/** Whether a chord is worth showing here: a browser-reserved chord only in the desktop app. */
+export function chordShown(id: ShortcutId, desktopShell = inDesktopShell()): boolean {
+  return !shortcut(id).desktopOnly || desktopShell;
+}
+
+/** The chord for a tooltip, menu or palette row, or undefined where the browser owns it. */
+export function shownChord(id: ShortcutId): string | undefined {
+  return chordShown(id) ? chord(id) : undefined;
+}
 
 export function shortcut(id: ShortcutId): Shortcut {
   const found = SHORTCUTS.find((entry) => entry.id === id);
@@ -89,8 +116,8 @@ export function isEditable(target: EventTarget | null): boolean {
 
 /**
  * Focus is inside a modal dialog, menu or list popup: the window's chords stay out of the way. A
- * non-modal panel (the Details overlay, `data-nonmodal`) leaves the page usable, so ⌘\ closes it
- * and ⌘K still opens the palette from inside it (S6: one action, one home).
+ * non-modal panel (`data-nonmodal`) leaves the page usable, so ⌘K still opens the palette from
+ * inside it (S6: one action, one home).
  */
 export function inOverlay(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;

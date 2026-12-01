@@ -27,8 +27,20 @@ import { closeProjectFile, useMarkdownLinkOpener, type OpenLink } from "./file-l
 
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
 
-function fileQueryKey(projectId: string, chatId: string | null, path: string) {
+/** The query key of a project file's contents; the reader, the document panel and the sources share it. */
+export function fileQueryKey(projectId: string, chatId: string | null, path: string) {
   return ["file", projectId, chatId, path];
+}
+
+/** A project file's contents (cached per project, session and path). */
+export function useFileContent(projectId: string, chatId: string | null, path: string | null) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: fileQueryKey(projectId, chatId, path ?? ""),
+    queryFn: () => backend.config.readFile(projectId, path ?? "", chatId),
+    enabled: Boolean(path),
+    staleTime: 10_000,
+  });
 }
 
 /** The absolute path of a project file, with the project's own separators, for "Tonen in map". */
@@ -39,11 +51,7 @@ export function absoluteFilePath(project: Project, path: string): string {
 
 /** A project file's contents: Markdown rendered, other text as is. */
 function FileBody(props: { projectId: string; chatId: string | null; path: string; onLink?: OpenLink }) {
-  const backend = useBackend();
-  const file = useQuery({
-    queryKey: fileQueryKey(props.projectId, props.chatId, props.path),
-    queryFn: () => backend.config.readFile(props.projectId, props.path, props.chatId),
-  });
+  const file = useFileContent(props.projectId, props.chatId, props.path);
   if (file.isLoading) {
     return (
       <div className="flex flex-col gap-2" aria-busy="true">

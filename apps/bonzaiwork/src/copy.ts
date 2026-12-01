@@ -48,9 +48,8 @@ export const copy = {
     hints: { navigate: "bladeren" },
   },
 
-  // Vandaag (brief §5): the first screen. No sentences that explain the interface (P1).
+  // Voor jou (brief §5): the first screen. No sentences that explain the interface (P1).
   home: {
-    title: "Vandaag",
     forYou: "Voor jou",
     more: (count: number) => `Nog ${count}`,
     busy: "Bezig",
@@ -123,7 +122,7 @@ export const copy = {
     parkTitle: "Gedachte parkeren",
     parkPlaceholder: "Wat schiet je te binnen?",
     parkRequired: "Schrijf eerst wat je wilt parkeren.",
-    parkOff: "Zet eerst je agent op Vandaag aan om gedachten te parkeren.",
+    parkOff: "Zet eerst je agent aan (Instellingen › Agent) om gedachten te parkeren.",
     doneToday: (count: number) => `${count} afgerond vandaag`,
     focusMinutes: (minutes: number) => (minutes < 1 ? "net begonnen" : minutes === 1 ? "1 minuut" : `${minutes} minuten`),
     focusBreak: "tijd voor een pauze",
@@ -201,8 +200,8 @@ export const copy = {
       source: { mail: "uit mail", slack: "uit Slack", notes: "uit je notities" },
     },
     settings: {
-      group: "Agent op Vandaag",
-      enable: "Je agent werkt op Vandaag",
+      group: "Agent (Voor jou en Taken)",
+      enable: "Je agent werkt op Voor jou en Taken",
       onPage: "Taken, mail, Slack en de dagelijkse rondes",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
@@ -279,11 +278,11 @@ export const copy = {
     notFoundTitle: "Deze pagina bestaat niet",
     /** What happened, under the bar's title; the action says where to go (C6, P2: not the title twice). */
     notFoundBody: "Deze link klopt niet meer",
-    notFoundAction: "Naar Vandaag",
+    notFoundAction: "Naar Voor jou",
     shortcuts: {
-      home: "Vandaag",
+      home: "Voor jou",
       search: "Zoeken",
-      newChat: "Nieuwe chat",
+      newChat: "Nieuw gesprek",
       newProject: "Nieuw project",
       switchProject: "Project wisselen",
       project: (slot: number) => `Vastgezet project ${slot}`,
@@ -304,7 +303,7 @@ export const copy = {
       toegang: "Toegang",
       weergave: "Weergave",
       agenda: "Agenda",
-      agent: "Agent op Vandaag",
+      agent: "Agent (Voor jou en Taken)",
       breinen: "Breinen",
       alle: "Alle projecten",
       technisch: "Technisch",
@@ -530,13 +529,13 @@ export const copy = {
     settings: "Projectinstellingen",
     remove: "Uit BonzaiWork halen",
     removeTitle: (name: string) => `${name} uit BonzaiWork halen?`,
-    removeBody: "De map en alle bestanden blijven op je computer staan. Chats en routines van dit project zie je hier niet meer.",
+    removeBody: "De map en alle bestanden blijven op je computer staan. Sessies en routines van dit project zie je hier niet meer.",
     removeConfirm: "Uit BonzaiWork halen",
     removed: "Project uit BonzaiWork gehaald",
-    chats: (count: number) => (count === 1 ? "1 chat" : `${count} chats`),
-    noChats: "Nog geen chats",
+    chats: (count: number) => (count === 1 ? "1 sessie" : `${count} sessies`),
+    noChats: "Nog geen sessies",
     rowActions: "Projectacties",
-    /** "4 chats · 23 minuten geleden": the second line when nothing needs the person. */
+    /** "4 sessies · 23 minuten geleden": the second line when nothing needs the person. */
     activity: (chats: string, when: string) => `${chats} · ${when}`,
     archivedCount: (count: number) => `Gearchiveerd (${count})`,
     archivedAt: (when: string) => `Gearchiveerd ${when}`,
@@ -650,23 +649,23 @@ export const copy = {
   chat: {
     modelsMissing: "Er staat geen model aan in dit project",
     modelsPick: "Modellen kiezen",
-    actions: "Chatacties",
+    actions: "Sessieacties",
     rename: "Naam wijzigen",
     renamed: "Naam gewijzigd",
-    pin: "Vastzetten",
+    pin: "Vastmaken",
     unpin: "Losmaken",
     archive: "Archiveren",
-    archived: "Chat gearchiveerd",
+    archived: "Sessie gearchiveerd",
     unarchive: "Terugzetten",
-    restored: "Chat teruggezet",
+    restored: "Sessie teruggezet",
     fork: "Kopie maken om verder te gaan",
     forked: "Kopie gemaakt",
     remove: "Verwijderen",
-    removeTitle: "Chat verwijderen?",
-    removeBody: "Deze chat en alle berichten verdwijnen definitief. Bestanden in de projectmap blijven staan.",
-    removeConfirm: "Chat verwijderen",
-    removed: "Chat verwijderd",
-    untitled: "Nieuwe chat",
+    removeTitle: "Sessie verwijderen?",
+    removeBody: "Deze sessie en alle berichten verdwijnen definitief. Bestanden in de projectmap blijven staan.",
+    removeConfirm: "Sessie verwijderen",
+    removed: "Sessie verwijderd",
+    untitled: "Nieuwe sessie",
     composerPlaceholder: "Vraag iets of geef een opdracht",
     send: "Versturen",
     stop: "Stoppen",
@@ -687,17 +686,17 @@ export const copy = {
     output: "Uitvoer",
     forkFromHere: "Vanaf hier verder in een kopie",
     revertToHere: "Terugdraaien tot hier",
-    revertedBanner: "Een deel van deze chat is teruggedraaid, inclusief bestandswijzigingen.",
+    revertedBanner: "Een deel van deze sessie is teruggedraaid, inclusief bestandswijzigingen.",
     restore: "Herstellen",
     restored2: "Hersteld",
     reverted: "Teruggedraaid",
     jumpToLatest: "Naar nieuwste bericht",
     openSubtask: "Deeltaak openen",
-    loadFailed: "Deze chat kon niet worden geladen.",
+    loadFailed: "Deze sessie kon niet worden geladen.",
     sendFailed: "Je bericht is niet verstuurd.",
     /** On the failed-send toast of a first message: the same text and attachments again (C2). */
     resend: "Opnieuw versturen",
-    newChatFailed: "De chat kon niet worden gestart.",
+    newChatFailed: "De sessie kon niet worden gestart.",
     retry: "Opnieuw proberen",
     reconnecting: "Verbinding herstellen…",
     header: {
@@ -837,7 +836,7 @@ export const copy = {
     /** The four groups of the project settings and the six of the app settings (brief §3). */
     groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: "Brein", technisch: "Technisch" },
     groupsLabel: "Instellingen van dit project",
-    appGroups: { toegang: "Toegang", weergave: "Weergave", agenda: "Agenda", agent: "Agent op Vandaag", breinen: "Breinen", alle: "Voor alle projecten", technisch: "Technisch" },
+    appGroups: { toegang: "Toegang", weergave: "Weergave", agenda: "Agenda", agent: "Agent (Voor jou en Taken)", breinen: "Breinen", alle: "Voor alle projecten", technisch: "Technisch" },
     appGroupsLabel: "App-instellingen",
     keyAttention: "Geen key gekoppeld",
     // Overzicht: one row per concern, the current state right, the group as link (S2, P1).
@@ -1199,7 +1198,7 @@ export const copy = {
   palette: {
     goSettings: "Naar instellingen",
     toggleTheme: "Thema wisselen",
-    placeholder: "Zoek een chat, project of actie, of typ wat je wilt doen",
+    placeholder: "Zoek een sessie, project of actie, of typ wat je wilt doen",
     groups: {
       waiting: "Wacht op jou",
       busy: "Bezig",
@@ -1210,12 +1209,12 @@ export const copy = {
       settings: "Instellingen",
       actions: "Acties",
     },
-    /** The typed intent when nothing matched: ⏎ starts a chat with the query as its first message. */
-    startChat: (project: string) => `Begin een chat in ${project}:`,
-    /** Read to assistive tech on that row: "Begin een chat in Offertes 2026: <query>". */
-    startChatLabel: (project: string, query: string) => `Begin een chat in ${project}: ${query}`,
-    /** The intent row while the chat is being made. */
-    starting: "Chat wordt gestart",
+    /** The typed intent when nothing matched: ⏎ starts a session with the query as its first message. */
+    startChat: (project: string) => `Begin een sessie in ${project}:`,
+    /** Read to assistive tech on that row: "Begin een sessie in Offertes 2026: <query>". */
+    startChatLabel: (project: string, query: string) => `Begin een sessie in ${project}: ${query}`,
+    /** The intent row while the session is being made. */
+    starting: "Sessie wordt gestart",
     /** State words on rows. */
     state: {
       question: "Vraag",
@@ -1248,7 +1247,7 @@ export const copy = {
       run: "nu uitvoeren",
     },
     /** "Naar Vandaag": the palette row for ⌘0 (brief §4). */
-    goHome: "Naar Vandaag",
+    goHome: "Naar Voor jou",
   },
 
   brain: {

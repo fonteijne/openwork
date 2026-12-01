@@ -31,7 +31,7 @@ const REVERSIBLE = new Set(["edit", "write", "patch"]);
  * script after an answer (brief §5) and the ring says where ⏎ and esc go (S6, V7: never a missing
  * focus ring). `outline-solid` restores the style that Callout's `outline-none` clears.
  */
-const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
+const CARD = "group/card rounded-shell! focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
 
 export type AttentionCardProps = {
   item: AttentionItem;

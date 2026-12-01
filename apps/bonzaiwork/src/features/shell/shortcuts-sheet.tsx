@@ -1,15 +1,19 @@
 import { Kbd } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
-import { chord, SHORTCUTS } from "~/lib/shortcuts";
+import { chord, chordShown, SHORTCUTS } from "~/lib/shortcuts";
 
 import { useUi } from "./ui-store";
 
-/** The chords of one row: the nine project chords collapse to a range. */
+/**
+ * The chords of one row: the nine project chords collapse to a range. Chords the browser keeps for
+ * itself (the tab chords) are listed only in the desktop app.
+ */
 function rows(): { label: string; keys: string[] }[] {
   const out: { label: string; keys: string[] }[] = [];
   let projectsListed = false;
   for (const entry of SHORTCUTS) {
+    if (!chordShown(entry.id)) continue;
     if (entry.id.startsWith("project")) {
       if (projectsListed) continue;
       projectsListed = true;

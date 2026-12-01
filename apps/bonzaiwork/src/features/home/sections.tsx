@@ -1,14 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CalendarClock, Clock, Repeat, Square } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, Clock, ListChecks, Repeat, Square } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectHasKey, useAgendaDay, useAgendaSettings, useStatus } from "~/backend/queries";
-import type { AttentionItem, Chat, DayView, Project, ProjectSummary, Routine } from "~/backend/types";
+import { keys, useAgendaDay, useAgendaSettings } from "~/backend/queries";
+import type { Chat, DayView, Meeting, Project, Routine, TodayView } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
-import { StatusChip, type ChipStatus } from "~/components/ui/chip";
-import { Kbd } from "~/components/ui/misc";
+import { Kbd, MetaLine } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -20,10 +19,18 @@ import { useMediaQuery, WIDE } from "~/lib/use-media";
 
 import { dateOf, dutchDuration, minutesToBook } from "../agenda/format";
 import { useUi } from "../shell/ui-store";
+import { meetingsToday, taskCounts } from "../tasks/model";
+import { meetingTime } from "../today/model";
+import { CleanupRow, PlanSection, SentToday } from "../today/today-sections";
 import { SectionHeading } from "./attention-section";
-import { attentionChat, MAX_PROJECT_ROWS, projectNeed, type AwayRow } from "./model";
+import type { AwayRow } from "./model";
 
-const ROW = "flex min-h-11 items-center gap-3 border-b border-border py-2 text-sm last:border-b-0";
+const t = copy.ui2.home.forYou;
+
+/** One row in a list on Voor jou (spec §10.3): a hairline below, the title in body size, facts right. */
+const ROW = "flex min-h-14 items-center gap-3 border-b border-border py-2.5 text-base";
+const LINK_ROW = "transition-colors duration-100 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const TITLE_LINK = "truncate text-foreground underline-offset-4 hover:underline";
 
 function Tile(props: { project: Project }) {
   return <ProjectIcon icon={props.project.icon} color={props.project.color} size="sm" />;
@@ -38,6 +45,7 @@ function BusyRow(props: { chat: Chat; project: Project }) {
   const client = useQueryClient();
   const [stopping, setStopping] = useState(false);
   const { chat, project } = props;
+  const title = chat.untitled ? copy.chat.untitled : chat.title;
   const stop = async () => {
     setStopping(true);
     try {
@@ -55,22 +63,13 @@ function BusyRow(props: { chat: Chat; project: Project }) {
     <li className={ROW} data-testid="home-busy-row">
       <Tile project={project} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className="truncate font-medium text-foreground hover:underline underline-offset-2">
-          {chat.untitled ? copy.chat.untitled : chat.title}
+        <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className={cn(TITLE_LINK, "font-medium")}>
+          {title}
         </a>
-        <span className="flex min-w-0 items-center gap-1.5 text-xs">
-          <span className="truncate text-muted-foreground">{project.name}</span>
-          <span aria-hidden="true" className="text-subtle-foreground">
-            ·
-          </span>
-          {/* The running step shimmers (V6); without the chat's messages the word carries the state. */}
-          <span className="bw-shimmer font-medium">
-            {copy.home.busyNow}
-          </span>
-        </span>
+        {/* The running step shimmers (V6); without the chat's messages the word carries the state. */}
+        <MetaLine parts={[project.name, <span key="now" className="bw-shimmer font-medium">{copy.home.busyNow}</span>, relativeTime(chat.updatedAt)]} />
       </span>
-      <span className="shrink-0 text-xs text-subtle-foreground">{relativeTime(chat.updatedAt)}</span>
-      <Button variant="ghost" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={`${copy.home.stop}: ${chat.title}`}>
+      <Button variant="outline" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={`${copy.home.stop}: ${title}`}>
         <Square className="size-3! fill-current" />
         {copy.home.stop}
       </Button>
@@ -109,7 +108,7 @@ export function BusySection(props: { chats: readonly Chat[]; projects: ReadonlyM
   return (
     <section aria-labelledby="home-busy" data-testid="home-busy">
       {live}
-      <SectionHeading id="home-busy" title={copy.home.busy} count={rows.length} />
+      <SectionHeading id="home-busy" title={t.busy} count={rows.length} />
       <ul className="border-t border-border">
         {rows.map((chat) => {
           const project = props.projects.get(chat.projectId);
@@ -132,21 +131,22 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
       <li className={ROW}>
         <Tile project={project} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className="truncate text-foreground hover:underline underline-offset-2">
+          <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className={TITLE_LINK}>
             {chat.preview ?? (chat.untitled ? copy.chat.untitled : chat.title)}
           </a>
-          <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-            {chat.routineId ? (
-              <span className="inline-flex items-center gap-1">
-                <Repeat aria-hidden="true" className="size-3" />
-                {copy.home.routineChat}
-              </span>
-            ) : null}
-            {chat.routineId ? <span aria-hidden="true">·</span> : null}
-            <span className="truncate">{chat.preview ? chat.title : project.name}</span>
-          </span>
+          <MetaLine
+            parts={[
+              chat.routineId ? (
+                <span key="routine" className="inline-flex items-center gap-1">
+                  <Repeat aria-hidden="true" className="size-3" />
+                  {copy.home.routineChat}
+                </span>
+              ) : null,
+              chat.preview ? chat.title : project.name,
+            ]}
+          />
         </span>
-        <span className="shrink-0 text-xs text-subtle-foreground">{relativeTime(row.at)}</span>
+        <span className="shrink-0 text-sm text-subtle-foreground">{relativeTime(row.at)}</span>
       </li>
     );
   }
@@ -156,14 +156,12 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
         <BookOpen aria-hidden="true" className="size-3" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <a href={href({ name: "project-brain", projectId: project.id })} className="truncate text-foreground hover:underline underline-offset-2">
+        <a href={href({ name: "project-brain", projectId: project.id })} className={TITLE_LINK}>
           {copy.home.brainChange(row.entry.author, row.entry.title)}
         </a>
-        <span className="truncate text-xs text-muted-foreground">
-          {copy.project.tabs.brain} · {project.name}
-        </span>
+        <MetaLine parts={[copy.project.tabs.brain, project.name]} />
       </span>
-      <span className="shrink-0 text-xs text-subtle-foreground">{relativeTime(row.at)}</span>
+      <span className="shrink-0 text-sm text-subtle-foreground">{relativeTime(row.at)}</span>
     </li>
   );
 }
@@ -176,10 +174,10 @@ export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: Re
     <section aria-labelledby="home-away" data-testid="home-away">
       <SectionHeading
         id="home-away"
-        title={copy.home.whileAway}
+        title={t.whileAway}
         trailing={
           <>
-            <span className="text-xs text-subtle-foreground">{copy.home.since(sameDay ? formatTime(props.lastSeenAt) : relativeTime(props.lastSeenAt))}</span>
+            <span className="text-sm text-subtle-foreground">{copy.home.since(sameDay ? formatTime(props.lastSeenAt) : relativeTime(props.lastSeenAt))}</span>
             <Button variant="quiet" size="sm" onClick={props.onSeenAll} data-testid="home-seen-all">
               {copy.home.allSeen}
               <Kbd className="pointer-coarse:hidden">{chord("seenAll")}</Kbd>
@@ -198,10 +196,48 @@ export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: Re
 }
 
 // ---------------------------------------------------------------------------
-// Je werkdag + the next routine
+// Vandaag: appointments, the to-dos for today, the agenda line, the next routine
 // ---------------------------------------------------------------------------
 
 const dayLabel = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+
+function MeetingRow(props: { meeting: Meeting }) {
+  const { meeting } = props;
+  return (
+    <li className={ROW} data-testid="home-meeting">
+      <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-foreground">{meeting.title}</span>
+        <MetaLine parts={[meeting.location, meeting.organizer]} />
+      </span>
+      <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{meetingTime(meeting) ?? copy.today.allDay}</span>
+    </li>
+  );
+}
+
+function TasksLine(props: { late: number; today: number }) {
+  const parts = [props.late ? t.tasksLate(props.late) : null, props.today ? t.tasksToday(props.today) : null];
+  return (
+    <li>
+      <a href={href({ name: "tasks" })} className={cn(ROW, LINK_ROW, "px-1")} aria-label={`${t.tasksTitle}: ${parts.filter(Boolean).join(", ")}. ${t.openTasks}`} data-testid="home-tasks-line">
+        <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium text-foreground">{t.tasksTitle}</span>
+          <span className="flex min-w-0 flex-wrap gap-x-1.5 text-sm">
+            {props.late ? <span className="font-medium text-warning-foreground">{t.tasksLate(props.late)}</span> : null}
+            {props.late && props.today ? (
+              <span aria-hidden="true" className="text-subtle-foreground">
+                ·
+              </span>
+            ) : null}
+            {props.today ? <span className="text-muted-foreground">{t.tasksToday(props.today)}</span> : null}
+          </span>
+        </span>
+        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-electric-11" />
+      </a>
+    </li>
+  );
+}
 
 function WorkdayLine(props: { day: DayView }) {
   const wide = useMediaQuery(WIDE);
@@ -210,143 +246,95 @@ function WorkdayLine(props: { day: DayView }) {
   const missing = props.day.missingPosts * 15;
   const label = dayLabel.format(Date.now()).replace(".", "");
   return (
-    <button
-      type="button"
-      onClick={() => toggle(wide)}
-      className={cn(ROW, "w-full rounded-lg text-start hover:bg-hover")}
-      aria-label={`${copy.home.workday}: ${label}, ${copy.home.tracked(dutchDuration(tracked))}${missing ? `, ${copy.home.withoutPost(dutchDuration(missing))}` : ""}. ${copy.agenda.open}`}
-      data-testid="home-workday"
-    >
-      <Clock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
-        <span className="font-medium text-foreground">{label}</span>
-        <span aria-hidden="true" className="text-subtle-foreground">
-          ·
-        </span>
-        <span className="text-muted-foreground">{copy.home.tracked(dutchDuration(tracked))}</span>
-        {missing ? (
-          <>
-            <span aria-hidden="true" className="text-subtle-foreground">
-              ·
-            </span>
-            {/* Amber only on the missing post (brief §5, V2). */}
-            <span className="inline-flex items-center gap-1.5 font-medium text-warning-foreground">
+    <li>
+      <button
+        type="button"
+        onClick={() => toggle(wide)}
+        className={cn(ROW, LINK_ROW, "w-full px-1 text-start")}
+        aria-label={`${copy.home.workday}: ${label}, ${copy.home.tracked(dutchDuration(tracked))}${missing ? `, ${copy.home.withoutPost(dutchDuration(missing))}` : ""}. ${copy.agenda.open}`}
+        data-testid="home-workday"
+      >
+        <Clock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium text-foreground">{copy.home.tracked(dutchDuration(tracked))}</span>
+          {missing ? (
+            // Amber only on the missing post (brief §5, V2).
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-warning-foreground">
               <span aria-hidden="true" className="size-2 rounded-full bg-amber-9 ring-1 ring-inset ring-amber-11/50" />
               {copy.home.withoutPost(dutchDuration(missing))}
             </span>
-          </>
-        ) : null}
-      </span>
-      <span className="shrink-0 text-xs text-subtle-foreground">{copy.agenda.title}</span>
-    </button>
+          ) : null}
+        </span>
+        <span className="shrink-0 text-sm text-subtle-foreground">{copy.agenda.title}</span>
+      </button>
+    </li>
   );
 }
 
-function NextRoutineLine(props: { routine: Routine | null; projects: ReadonlyMap<string, Project> }) {
+function NextRoutineLine(props: { routine: Routine; projects: ReadonlyMap<string, Project> }) {
   const { routine } = props;
-  if (!routine?.nextRunAt) return null;
+  if (!routine.nextRunAt) return null;
   const project = props.projects.get(routine.projectId);
   return (
-    <a href={href({ name: "project-routines", projectId: routine.projectId, routineId: routine.id })} className={cn(ROW, "rounded-lg hover:bg-hover")} data-testid="home-next-routine">
-      <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">
-        <span className="text-muted-foreground">{copy.home.nextRoutine(formatWhen(routine.nextRunAt))}</span>
-        <span aria-hidden="true" className="text-subtle-foreground">
-          {" · "}
+    <li>
+      <a href={href({ name: "project-routines", projectId: routine.projectId, routineId: routine.id })} className={cn(ROW, LINK_ROW, "px-1")} data-testid="home-next-routine">
+        <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium text-foreground">{routine.name}</span>
+          <MetaLine parts={[copy.home.nextRoutine(formatWhen(routine.nextRunAt)), project?.name]} />
         </span>
-        <span className="font-medium text-foreground">{routine.name}</span>
-      </span>
-      {project ? <span className="shrink-0 text-xs text-subtle-foreground">{project.name}</span> : null}
-    </a>
+      </a>
+    </li>
   );
 }
 
-/** "Je werkdag" (brief §5): one line that opens the agenda, then the next routine. Only with content. */
-export function WorkdaySection(props: { nextRoutine: Routine | null; projects: ReadonlyMap<string, Project> }) {
+/** The agenda line for today, when the agenda is available, on and has measured something. */
+function useWorkday(): DayView | null {
   const backend = useBackend();
   const available = backend.capabilities.agenda;
   const settings = useAgendaSettings(available);
   const enabled = settings.data?.enabled ?? true;
   const day = useAgendaDay(dateOf(Date.now()), { enabled: available && enabled });
-  // Nothing measured yet: no line (a section only renders with content).
-  const measured = available && enabled && day.data && (minutesToBook(day.data) > 0 || day.data.missingPosts > 0) ? day.data : null;
-  if (!measured && !props.nextRoutine?.nextRunAt) return null;
-  return (
-    <section aria-labelledby="home-workday-title" data-testid="home-workday-section">
-      <SectionHeading id="home-workday-title" title={copy.home.workday} />
-      <div className="border-t border-border">
-        {measured ? <WorkdayLine day={measured} /> : null}
-        <NextRoutineLine routine={props.nextRoutine} projects={props.projects} />
-      </div>
-    </section>
-  );
+  return available && enabled && day.data && (minutesToBook(day.data) > 0 || day.data.missingPosts > 0) ? day.data : null;
 }
 
-// ---------------------------------------------------------------------------
-// Projecten: compact rows, the second line is what needs you (brief §5)
-// ---------------------------------------------------------------------------
-
-function projectStatus(hasKey: boolean, summary: ProjectSummary | undefined): ChipStatus {
-  if (!hasKey) return "locked";
-  if (summary?.waitingCount) return "waiting";
-  if (summary?.failedCount) return "failed";
-  if (summary?.runningCount) return "running";
-  return "idle";
-}
-
-function ProjectRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null }) {
-  const status = useStatus();
-  const { project, summary, need } = props;
-  const chip = projectStatus(projectHasKey(status.data, project), summary);
-  const chat = need ? attentionChat(need) : null;
-  const second = chat ? (
-    <a href={href({ name: "project", projectId: project.id, chatId: chat.chatId })} className="truncate text-xs text-electric-11 hover:underline underline-offset-2">
-      {chat.title}
-    </a>
-  ) : need?.kind === "routine" ? (
-    <a href={href({ name: "project-routines", projectId: project.id, routineId: need.routineId })} className="truncate text-xs text-electric-11 hover:underline underline-offset-2">
-      {need.name}
-    </a>
-  ) : need?.kind === "brain" ? (
-    <a href={href({ name: "project-brain", projectId: project.id })} className="truncate text-xs text-electric-11 hover:underline underline-offset-2">
-      {copy.brain.states[need.state]}
-    </a>
-  ) : (
-    <span className="truncate text-xs text-muted-foreground">{summary ? (summary.chatCount ? copy.projects.chats(summary.chatCount) : copy.projects.noChats) : ""}</span>
-  );
+/**
+ * "Vandaag" on Voor jou (spec §10.3): the appointments still to come, how many to-dos are late or
+ * due (they live on Taken), the agenda line (opens the agenda, ⌘J), the next routine, and the
+ * agent's day plan and what it sent. Only with content (a section only renders with content).
+ */
+export function DaySection(props: { agent: TodayView | null; nextRoutine: Routine | null; projects: ReadonlyMap<string, Project>; /** The day stands in its own column: the plan stays open. */ aside: boolean }) {
+  const workday = useWorkday();
+  const { agent } = props;
+  const meetings = agent ? meetingsToday(agent.upcoming, agent.items) : [];
+  const tasks = taskCounts(agent);
+  const routine = props.nextRoutine?.nextRunAt ? props.nextRoutine : null;
+  const cleanup = agent?.cleanup[0];
+  const plan = agent?.plan && agent.plan.blocks.length ? agent.plan : null;
+  const sent = agent?.sent.length ? agent.sent : null;
+  const hasRows = meetings.length > 0 || tasks.late + tasks.today > 0 || workday !== null || routine !== null;
+  if (!hasRows && !plan && !sent && !cleanup) return null;
+  const label = dayLabel.format(Date.now()).replace(/\./g, "");
   return (
-    <li className={ROW} data-testid="home-project-row">
-      <Tile project={project} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <a href={href({ name: "project", projectId: project.id, chatId: null })} className="truncate font-medium text-foreground hover:underline underline-offset-2">
-          {project.name}
-        </a>
-        {second}
-      </span>
-      <StatusChip status={chip} label={chip === "locked" ? copy.shell.status.locked : chip === "idle" ? undefined : undefined} className="shrink-0" />
-    </li>
-  );
-}
-
-export function ProjectsSection(props: { projects: readonly Project[]; summaries: ReadonlyMap<string, ProjectSummary>; items: readonly AttentionItem[] }) {
-  const shown = props.projects.slice(0, MAX_PROJECT_ROWS);
-  if (!shown.length) return null;
-  return (
-    <section aria-labelledby="home-projects" data-testid="home-projects">
-      <SectionHeading
-        id="home-projects"
-        title={copy.home.projects}
-        trailing={
-          <a href={href({ name: "projects" })} className="text-xs font-medium text-muted-foreground hover:text-foreground">
-            {copy.home.allProjects}
-          </a>
-        }
-      />
-      <ul className="border-t border-border">
-        {shown.map((project) => (
-          <ProjectRow key={project.id} project={project} summary={props.summaries.get(project.id)} need={projectNeed(project.id, props.items)} />
-        ))}
-      </ul>
+    <section aria-labelledby="home-day-title" data-testid="home-workday-section">
+      <SectionHeading id="home-day-title" title={t.day} trailing={<span className="text-sm text-subtle-foreground">{label}</span>} />
+      {hasRows ? (
+        <ul className="border-t border-border">
+          {meetings.map((meeting) => (
+            <MeetingRow key={meeting.id} meeting={meeting} />
+          ))}
+          {tasks.late + tasks.today > 0 ? <TasksLine late={tasks.late} today={tasks.today} /> : null}
+          {workday ? <WorkdayLine day={workday} /> : null}
+          {routine ? <NextRoutineLine routine={routine} projects={props.projects} /> : null}
+        </ul>
+      ) : null}
+      {plan || sent || cleanup ? (
+        <div className="mt-3 flex flex-col gap-1">
+          {plan ? <PlanSection plan={plan} open={props.aside} /> : null}
+          {sent ? <SentToday sent={sent} /> : null}
+          {cleanup ? <CleanupRow candidate={cleanup} /> : null}
+        </div>
+      ) : null}
     </section>
   );
 }

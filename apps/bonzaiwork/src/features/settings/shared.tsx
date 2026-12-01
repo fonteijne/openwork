@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -106,9 +106,12 @@ export function InlineTextRow(props: {
   multiline?: boolean;
   required?: string;
   disabled?: boolean;
+  /** Earlier values to pick from while typing (single line only), e.g. known clients. */
+  suggestions?: readonly string[];
   onSave: (next: string, previous: string) => Promise<void>;
   testId?: string;
 }) {
+  const suggestionsId = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(props.value);
   const [busy, setBusy] = useState(false);
@@ -187,7 +190,16 @@ export function InlineTextRow(props: {
           props.multiline ? (
             <Textarea ref={textControl} id={id} aria-describedby={describedBy} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder={props.placeholder} rows={3} disabled={busy} />
           ) : (
-            <Input ref={inputControl} id={id} aria-describedby={describedBy} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder={props.placeholder} disabled={busy} />
+            <>
+              <Input ref={inputControl} id={id} aria-describedby={describedBy} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} placeholder={props.placeholder} disabled={busy} list={props.suggestions?.length ? suggestionsId : undefined} autoComplete="off" />
+              {props.suggestions?.length ? (
+                <datalist id={suggestionsId}>
+                  {props.suggestions.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+              ) : null}
+            </>
           )
         }
       </Field>

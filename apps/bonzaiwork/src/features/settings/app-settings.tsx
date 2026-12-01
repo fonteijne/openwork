@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ellipsis, Plus, Trash2, Unlink } from "lucide-react";
+import { ArrowUpRight, Ellipsis, Plus, Repeat, Trash2, Unlink } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useAgendaSettings, useProjects, useStatus } from "~/backend/queries";
 import { ProjectIcon } from "~/components/project-icon";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Field, Input, SecretInput, type SecretInputHandle } from "~/components/ui/field";
@@ -337,6 +337,30 @@ function TechnicalGroup() {
 }
 
 // ---------------------------------------------------------------------------
+// Agent: the routines live on their own page; this row is the way there (spec §6)
+// ---------------------------------------------------------------------------
+
+function RoutinesLinkSection() {
+  const t = copy.ui2.global.settings;
+  return (
+    <Section title={t.routines}>
+      <a
+        href={href({ name: "routines", routineId: null })}
+        className="group flex min-h-14 items-center gap-3 rounded-lg py-2 text-base outline-none hover:bg-hover/60 focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="settings-routines-link"
+      >
+        <Repeat aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-foreground">{t.routinesOpen}</span>
+          <span className="truncate text-sm text-muted-foreground">{t.routinesBody}</span>
+        </span>
+        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground group-hover:text-foreground" />
+      </a>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
@@ -354,7 +378,12 @@ function GroupContent(props: { group: AppSettingsGroup; anchorProjectId: string 
         </>
       );
     case "agent":
-      return <AgentAppSection />;
+      return (
+        <>
+          <AgentAppSection />
+          <RoutinesLinkSection />
+        </>
+      );
     case "breinen":
       return <BrainsAppSection />;
     case "alle":
@@ -366,8 +395,9 @@ function GroupContent(props: { group: AppSettingsGroup; anchorProjectId: string 
 }
 
 /**
- * App settings (brief §3, §6): six groups as a pill strip, `#/instellingen/:g`. No vendor name
- * as a section title; the server address lives under Technisch (assessment P-7).
+ * App settings (brief §3, §6; UI v2 §10.4): the big page title, the groups as stone pills,
+ * `#/instellingen/:g`. No vendor name as a section title; the server address lives under Technisch
+ * (assessment P-7). Group Agent also links to Routines, which left the sidebar.
  */
 export function AppSettingsPage(props: { group?: AppSettingsGroup | null }) {
   const projects = useProjects();
@@ -377,13 +407,19 @@ export function AppSettingsPage(props: { group?: AppSettingsGroup | null }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TopBar>
-        <PageTitle>{copy.settings.app.title}</PageTitle>
-      </TopBar>
       <main className="min-h-0 flex-1 overflow-y-auto" data-testid="app-settings">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 pt-3 pb-16 sm:px-6">
-          <Tabs<AppSettingsGroup> value={group} onValueChange={(next) => navigate({ name: "settings", group: next })} items={items} label={copy.settings.appGroupsLabel} surface="page" />
-          <GroupContent group={group} anchorProjectId={anchor?.id ?? null} />
+        <div className="mx-auto w-full max-w-5xl">
+          <PageHeader title={copy.settings.app.title}>
+            <Tabs<AppSettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "settings", group: next })} items={items}
+              label={copy.settings.appGroupsLabel}
+              className="pt-2"
+              // Phones: seven groups do not fit; the strip scrolls, and a fade at the edge says there is more.
+              listClassName="max-sm:pe-10 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
+            />
+          </PageHeader>
+          <div className="flex flex-col gap-8 px-4 pb-16 sm:px-8">
+            <GroupContent group={group} anchorProjectId={anchor?.id ?? null} />
+          </div>
         </div>
       </main>
     </div>

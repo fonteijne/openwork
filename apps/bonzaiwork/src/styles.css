@@ -347,19 +347,16 @@
  * Window chrome in the desktop shell. Its preload marks <html> with
  * .openwork-electron and the platform; the window draws its own title bar:
  * macOS traffic lights top-left (x 20, y 18), a 40px control overlay
- * top-right elsewhere. Headers move the window; their controls stay clickable.
+ * top-right elsewhere. UI v2: the top tab bar (`tabs`) is the title bar at
+ * every width; onboarding, which has no shell, keeps its own `strip`. Other
+ * `data-titlebar` values left on inner headers do nothing any more. Empty bar
+ * space moves the window; its links and buttons stay clickable.
  */
-.openwork-electron [data-titlebar] { app-region: drag; user-select: none; }
-.openwork-electron [data-titlebar] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
-.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="sidebar"] { padding-inline-start: 84px; }
-@media (max-width: 1023px) {
-  /* The sidebar is a drawer here, so the page header is top-left. */
-  .openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="page"] { padding-inline-start: 84px; }
-}
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="sidecar"] { padding-inline-end: 148px; }
-/* The page header reaches the top-right corner, unless a pinned sidecar sits beside it. */
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="page"] { padding-inline-end: 148px; }
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-sidecar-pinned] [data-titlebar="page"] { padding-inline-end: 1rem; }
+.openwork-electron :is([data-titlebar="tabs"], [data-titlebar="strip"]) { app-region: drag; user-select: none; }
+.openwork-electron [data-titlebar="tabs"] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
+/* --titlebar-start: the bar's start padding, so its first cluster can end where the sidebar ends. */
+.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="tabs"] { --titlebar-start: 84px; padding-inline-start: 84px; }
+:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="tabs"] { padding-inline-end: 148px; }
 
 /* Project colors (a token, never a free hex: frontend-contract §7.1). */
 [data-project-color="sage"] { --project-solid: var(--ink-10); --project-soft: var(--ink-3); --project-ink: var(--ink-11); }
@@ -498,6 +495,13 @@
 .bw-prose-lg blockquote code { background: rgba(35, 35, 35, 0.08); }
 [data-theme="dark"] .bw-prose-lg blockquote code { background: rgba(242, 233, 228, 0.1); }
 .bw-prose-lg blockquote li::marker { color: var(--muted-foreground); }
+/* An answer's own first heading is its headline (sketch 02: "Begin met drie kernflows"), as big as the question above it. */
+.bw-answer > :is(h1, h2):first-child {
+  font-size: var(--text-3xl);
+  line-height: var(--text-3xl--line-height);
+  letter-spacing: var(--text-3xl--letter-spacing);
+  margin-bottom: 0.35em;
+}
 
 /* V6: shimmer only on the step that is running now. */
 @keyframes bw-shimmer {

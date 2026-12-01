@@ -74,7 +74,8 @@ function IconChoice(props: { value: ProjectIconName; color: ProjectColor; onChan
  * trigger of a Popover (S7) with the color and icon groups. Picking something marks the look as
  * the person's own choice, so the name no longer changes it.
  */
-export function LookTile(props: { look: Look; name: string; onChange: (look: Look) => void; disabled?: boolean }) {
+/** `size="lg"` sits beside a 48px field (first run), so the tile is 48px too. */
+export function LookTile(props: { look: Look; name: string; onChange: (look: Look) => void; disabled?: boolean; size?: "md" | "lg" }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover
@@ -91,7 +92,7 @@ export function LookTile(props: { look: Look; name: string; onChange: (look: Loo
           className="shrink-0 rounded-lg outline-none transition-[box-shadow] duration-100 hover:ring-2 hover:ring-border focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 data-[popup-open]:ring-2 data-[popup-open]:ring-ring"
           data-testid="project-look"
         >
-          <ProjectIcon icon={props.look.icon} color={props.look.color} size="lg" />
+          <ProjectIcon icon={props.look.icon} color={props.look.color} size="lg" className={props.size === "lg" ? "size-12" : undefined} />
         </button>
       }
     >

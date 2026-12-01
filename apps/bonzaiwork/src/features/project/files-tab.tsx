@@ -1,27 +1,58 @@
 import { useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { FileText, FolderOpen, Upload } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useStatus } from "~/backend/queries";
-import type { Project } from "~/backend/types";
-import { TopBar } from "~/components/top-bar";
+import { keys, useProjectFiles, useStatus } from "~/backend/queries";
+import type { Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { folderOf, projectRelativePath } from "~/lib/file-links";
 import { relativeTime } from "~/lib/format";
-import { fileName, touchedFiles } from "~/lib/tools";
+import { touchedFiles } from "~/lib/tools";
 
-import { useOpenProjectFile } from "../chat/file-link";
-import { absoluteFilePath } from "../chat/sidecar";
+import { documentTypeLabel } from "../chat/document-panel";
+import { useOpenedFile, useOpenProjectFile } from "../chat/file-link";
+import { documentTitle, isMarkdownPath } from "../chat/session-model";
+import { absoluteFilePath, useFileContent } from "../chat/sidecar";
 import { DocumentRow } from "./details";
+import { PROJECT_COLUMN } from "./frame";
 import { useProjectState } from "./runtime";
 
-/** The chat that changed each file, as far as the loaded messages say (brief §6: "in welke chat als bekend"). */
-function useChangedIn(projectPath: string): Map<string, string> {
+const text = copy.ui2.project.files;
+const PAGE = 40;
+
+/**
+ * A document's name, the same everywhere on the project page (recent documents, Bestanden, Updates,
+ * the panel): the first `# h1` of a Markdown file, else the file name. Only Markdown is read for it.
+ */
+export function useFileTitle(projectId: string, path: string): string {
+  const content = useFileContent(projectId, null, isMarkdownPath(path) ? path : null);
+  return documentTitle(path, content.data?.content);
+}
+
+/** One file of Bestanden: its title, folder · type · when · the session that changed it. */
+function FileRow(props: { project: Project; file: ProjectFile; chat: string | null; opened: boolean; onOpen: () => void }) {
+  const { file } = props;
+  const title = useFileTitle(props.project.id, file.path);
+  return (
+    <DocumentRow
+      name={title}
+      title={file.path}
+      meta={[folderOf(file.path) || copy.project.files.folderRoot, documentTypeLabel(file.path), copy.project.changed(relativeTime(file.updatedAt)).toLowerCase(), props.chat ? text.changedIn(props.chat) : null]}
+      opened={props.opened}
+      onOpen={props.onOpen}
+      revealPath={absoluteFilePath(props.project, file.path)}
+    />
+  );
+}
+
+/** The session that changed each file, as far as the loaded messages say. */
+export function useChangedIn(projectPath: string): Map<string, string> {
   const messages = useProjectState((state) => state.messages);
   const chats = useProjectState((state) => state.chats);
   return useMemo(() => {
@@ -40,19 +71,22 @@ function useChangedIn(projectPath: string): Map<string, string> {
 }
 
 /**
- * Project · Bestanden (brief §6): `config.files` as document rows (name, folder, changed when and
- * in which chat as far as known), newest first; the reader opens in the Details column; the two
- * page actions are "Uploaden" and "Map tonen" (in the project header's action slot).
+ * Bestanden (spec §10.2): `config.files` newest first as document rows (name, folder · type · when ·
+ * the session that changed it as far as known); a row opens the document panel next to the page.
+ * "Uploaden" and "Map tonen" stand above the rows.
  */
 export function FilesTab(props: { project: Project }) {
   const backend = useBackend();
   const client = useQueryClient();
   const status = useStatus();
-  const files = useQuery({ queryKey: keys.files(props.project.id), queryFn: () => backend.config.files(props.project.id), staleTime: 15_000 });
+  const files = useProjectFiles(props.project.id);
   const openFile = useOpenProjectFile(props.project, null);
+  const opened = useOpenedFile(props.project.id);
   const changedIn = useChangedIn(props.project.path);
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  // Long folders show in pages: each shown Markdown row reads its file for its title.
+  const [shown, setShown] = useState(PAGE);
   const readOnly = status.data?.readOnly ?? false;
   const sorted = useMemo(() => [...(files.data ?? [])].sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
 
@@ -72,69 +106,67 @@ export function FilesTab(props: { project: Project }) {
   };
 
   return (
-    <>
-      <TopBar
-        actions={
-          <>
-            <input ref={input} type="file" multiple hidden onChange={(event) => event.target.files && void upload(event.target.files).finally(() => (event.target.value = ""))} />
-            <Button variant="secondary" size="sm" disabled={readOnly || uploading} aria-busy={uploading} onClick={() => input.current?.click()} data-testid="files-upload">
-              <Upload />
-              {uploading ? copy.project.files.uploading : copy.project.upload}
+    <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.project.files.label}>
+      <div className={cn(PROJECT_COLUMN, "pt-5 pb-16")}>
+        <div className="flex flex-wrap items-center gap-3 pb-2">
+          <p className="min-w-0 flex-1 text-base text-muted-foreground">{files.data ? text.count(files.data.length) : null}</p>
+          <input ref={input} type="file" multiple hidden onChange={(event) => event.target.files && void upload(event.target.files).finally(() => (event.target.value = ""))} />
+          {backend.capabilities.revealPath ? (
+            <Button variant="outline" className="rounded-full" onClick={() => void backend.desktop.revealPath(props.project.path)} data-testid="files-reveal">
+              <FolderOpen />
+              {copy.project.showFolder}
             </Button>
-            {backend.capabilities.revealPath ? (
-              <Button variant="quiet" size="sm" onClick={() => void backend.desktop.revealPath(props.project.path)} data-testid="files-reveal">
-                <FolderOpen />
-                {copy.project.showFolder}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
-      <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.project.files.label}>
-        <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-16 sm:px-6">
-          {files.isLoading ? (
-            <div className="flex flex-col gap-3 border-t border-border pt-4" aria-busy="true">
-              <Skeleton className="h-4 w-56" />
-              <Skeleton className="h-4 w-72" />
-              <Skeleton className="h-4 w-48" />
-            </div>
-          ) : sorted.length ? (
-            <ul className="flex flex-col border-t border-border" data-testid="files-list">
-              {sorted.map((file) => {
-                const folder = folderOf(file.path);
-                const chat = changedIn.get(file.path);
-                const when = chat ? copy.project.changedIn(relativeTime(file.updatedAt), chat) : copy.project.changed(relativeTime(file.updatedAt));
-                return (
-                  <DocumentRow
-                    key={file.path}
-                    name={fileName(file.path)}
-                    meta={
-                      <>
-                        <span className="font-mono">{folder || copy.project.files.folderRoot}</span>
-                        <span aria-hidden="true"> · </span>
-                        {when}
-                      </>
-                    }
-                    onOpen={() => openFile(file.path)}
-                    revealPath={absoluteFilePath(props.project, file.path)}
-                  />
-                );
-              })}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={<FileText />}
-              title={copy.project.filesEmpty}
-              action={
-                <Button variant="secondary" disabled={readOnly || uploading} onClick={() => input.current?.click()}>
-                  <Upload />
-                  {copy.project.upload}
-                </Button>
-              }
-            />
-          )}
+          ) : null}
+          <Button variant="secondary" className="rounded-full" disabled={readOnly || uploading} aria-busy={uploading} onClick={() => input.current?.click()} data-testid="files-upload">
+            <Upload />
+            {uploading ? copy.project.files.uploading : copy.project.upload}
+          </Button>
         </div>
-      </main>
-    </>
+        {files.isLoading ? (
+          <ul className="flex flex-col" aria-busy="true">
+            {["w-1/3", "w-1/2", "w-2/5"].map((width) => (
+              <li key={width} className="flex h-14 items-center gap-4 border-b border-border ps-1">
+                <Skeleton className="size-5" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton className={cn("h-4", width)} />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : files.isError ? (
+          <p className="pt-4 text-base text-muted-foreground">
+            {text.loadFailed}{" "}
+            <Button variant="link" size="md" onClick={() => void files.refetch()}>
+              {text.retry}
+            </Button>
+          </p>
+        ) : sorted.length ? (
+          <ul className="flex flex-col" data-testid="files-list">
+            {sorted.slice(0, shown).map((file) => (
+              <FileRow key={file.path} project={props.project} file={file} chat={changedIn.get(file.path) ?? null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
+            ))}
+            {sorted.length > shown ? (
+              <li className="pt-3">
+                <Button variant="secondary" size="sm" onClick={() => setShown((count) => count + PAGE)}>
+                  {text.more(sorted.length - shown)}
+                </Button>
+              </li>
+            ) : null}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={<FileText />}
+            title={copy.project.filesEmpty}
+            action={
+              <Button variant="secondary" disabled={readOnly || uploading} onClick={() => input.current?.click()}>
+                <Upload />
+                {copy.project.upload}
+              </Button>
+            }
+          />
+        )}
+      </div>
+    </main>
   );
 }

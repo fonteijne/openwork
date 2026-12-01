@@ -2,17 +2,18 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 
 import { useProjects, useStatus } from "~/backend/queries";
 import { BrandMark } from "~/components/brand";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
+import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { navigate, parse, routeProjectId, routeTab, settingsGroupOf, useRoute, type Route } from "~/lib/router";
 
 import { HomePage } from "./features/home/home-page";
 import { AppShell } from "./features/shell/app-shell";
 
-// Vandaag ships with the first load; every other page is its own chunk, fetched on first visit
+// Voor jou ships with the first load; every other page is its own chunk, fetched on first visit
 // (the project page a little earlier, below).
 const loadProjectPage = () => import("./features/project/project-page");
 // Opened straight on a project: fetch its page alongside the backend, not after the first render.
@@ -23,6 +24,11 @@ const RoutinesPage = lazy(() => import("./features/routines/routines-page").then
 const AppSettingsPage = lazy(() => import("./features/settings/app-settings").then((module) => ({ default: module.AppSettingsPage })));
 const PersonalPage = lazy(() => import("./features/brain/personal-page").then((module) => ({ default: module.PersonalPage })));
 const Onboarding = lazy(() => import("./features/onboarding/onboarding").then((module) => ({ default: module.Onboarding })));
+const TasksPage = lazy(() => import("./features/tasks/tasks-page").then((module) => ({ default: module.TasksPage })));
+const RecordingsPage = lazy(() => import("./features/recordings/recordings-page").then((module) => ({ default: module.RecordingsPage })));
+const RecordingDetailPage = lazy(() => import("./features/recordings/recording-detail-page").then((module) => ({ default: module.RecordingDetailPage })));
+const SessionsPage = lazy(() => import("./features/sessions/sessions-page").then((module) => ({ default: module.SessionsPage })));
+const NewSessionPage = lazy(() => import("./features/sessions/new-session-page").then((module) => ({ default: module.NewSessionPage })));
 
 const INTENT_EVENTS = ["pointerover", "touchstart", "focusin"] as const;
 
@@ -51,52 +57,55 @@ function prefetchProjectPage(): () => void {
   return stop;
 }
 
-/** A page chunk is still on its way: keep the page frame, show its shape. */
+/**
+ * A page chunk is still on its way: keep the card, show the page's shape (a big title, rows) in the
+ * shared page column, so the title does not jump when the page lands.
+ */
 function PageSkeleton() {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-label={copy.boot.connecting}>
-      <div className="h-12 shrink-0 border-b border-border" data-titlebar="page" />
-      <div className="mx-auto mt-10 flex w-full max-w-3xl flex-col gap-4 px-6">
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-4 px-4 pt-6 sm:px-8 sm:pt-8")}>
+        <Skeleton className="h-10 w-2/5 rounded-lg" />
+        <Skeleton className="mt-4 h-32 w-full rounded-window" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
       </div>
     </div>
   );
 }
 
 /**
- * Loading keeps the destination layout (DESIGN.md States). index.html carries
- * the same markup, so the page paints before any script runs and React takes
- * over without a visible change.
+ * Loading keeps the destination layout (DESIGN.md States): the tab bar, the stone sidebar and the
+ * white content card. index.html carries the same markup, so the window paints before any script
+ * runs and React takes over without a visible change.
  */
 function ShellSkeleton() {
   return (
-    <div className="flex h-dvh bg-background" aria-busy="true" aria-label={copy.boot.connecting}>
-      <div className="hidden w-64 flex-col gap-2 border-e border-border bg-sidebar p-3 lg:flex">
-        <div className="flex h-8 items-center gap-2 px-1">
-          <BrandMark />
-          <span className="text-sm font-semibold text-foreground">{copy.appName}</span>
+    <div className="flex h-dvh flex-col bg-shell" aria-busy="true" aria-label={copy.boot.connecting}>
+      <div className="h-14 shrink-0" data-titlebar="tabs" />
+      <div className="flex min-h-0 flex-1">
+        <div className="hidden w-64 shrink-0 flex-col gap-2 px-4 pt-3 lg:flex">
+          <div className="flex h-10 items-center gap-2.5">
+            <BrandMark className="size-7" />
+            <span className="text-lg font-semibold tracking-tight text-foreground">{copy.appName}</span>
+          </div>
+          <Skeleton className="mt-2 h-10 w-full rounded-full bg-background" />
+          <Skeleton className="mt-4 h-6 w-4/5" />
+          <Skeleton className="h-6 w-3/5" />
+          <Skeleton className="h-6 w-3/4" />
+          <Skeleton className="h-6 w-3/5" />
+          <Skeleton className="mt-6 h-6 w-4/5" />
+          <Skeleton className="h-6 w-2/3" />
         </div>
-        <Skeleton className="mt-3 h-7 w-full" />
-        <Skeleton className="h-7 w-full" />
-        <Skeleton className="h-7 w-4/5" />
-        <Skeleton className="h-7 w-full" />
-        <Skeleton className="mt-6 h-7 w-full" />
-        <Skeleton className="h-7 w-full" />
-        <Skeleton className="h-7 w-4/5" />
-      </div>
-      <div className="flex flex-1 flex-col">
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 lg:px-4" data-titlebar="page">
-          <BrandMark className="lg:hidden" />
-          <span className="text-sm font-semibold text-foreground lg:hidden">{copy.appName}</span>
-        </div>
-        {/* The Vandaag shape (brief §11): the composer card, the "Voor jou" heading, two cards. */}
-        <div className="mx-auto mt-10 flex w-full max-w-3xl flex-col gap-4 px-6">
-          <Skeleton className="h-28 w-full rounded-shell" />
-          <Skeleton className="mt-4 h-4 w-20" />
-          <Skeleton className="h-24 w-full rounded-window" />
-          <Skeleton className="h-24 w-full rounded-window" />
+        <div className="flex min-w-0 flex-1 flex-col bg-background sm:mb-2 sm:me-2 sm:ms-2 sm:rounded-window sm:shadow-card lg:ms-0">
+          {/* The Voor jou shape: the big title, the composer, two cards. */}
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pt-6 sm:px-8 sm:pt-8">
+            <Skeleton className="h-10 w-2/5 rounded-lg" />
+            <Skeleton className="mt-4 h-32 w-full rounded-window" />
+            <Skeleton className="mt-4 h-5 w-32" />
+            <Skeleton className="h-24 w-full rounded-shell" />
+            <Skeleton className="h-24 w-full rounded-shell" />
+          </div>
         </div>
       </div>
     </div>
@@ -119,10 +128,8 @@ function Unavailable(props: { message: string; onRetry: () => void }) {
 /** An unknown hash: the sidebar stays filled, the page says so and offers the way back (C6). */
 function NotFound() {
   return (
-    <div className="flex h-full flex-col">
-      <TopBar>
-        <PageTitle>{copy.shell.notFoundTitle}</PageTitle>
-      </TopBar>
+    <div className={cn(PAGE_COLUMN, "flex h-full flex-col")}>
+      <PageHeader title={copy.shell.notFoundTitle} />
       <EmptyState
         title={copy.shell.notFoundBody}
         action={
@@ -155,15 +162,16 @@ function Page(props: { route: Route }) {
     case "home":
     case "onboarding":
       return <HomePage />;
-    // Interim (UI v2 foundation): the closest existing page until the shell/home/global agents build these.
     case "tasks":
-    case "new-session":
-      return <HomePage />;
-    case "sessions":
-      return <ProjectsPage />;
+      return <TasksPage />;
     case "recordings":
+      return <RecordingsPage />;
     case "recording":
-      return <NotFound />;
+      return <RecordingDetailPage recordingId={route.recordingId} />;
+    case "sessions":
+      return <SessionsPage />;
+    case "new-session":
+      return <NewSessionPage projectId={route.projectId} />;
     case "projects":
       return <ProjectsPage />;
     case "routines":
