@@ -61,6 +61,14 @@ export type Capabilities = {
   agenda: boolean;
   /** The personal agent on Vandaag: to-dos, deadlines, mail, Slack (docs/bonzaiwork/persoonlijke-agent-plan.md). */
   today: boolean;
+  /** Recorded meetings ("Gesprekken") with transcript and report. */
+  recordings: boolean;
+  /** Who else works in a project (Leden); without it the UI shows only the person. */
+  members: boolean;
+  /** A project can be shared with the team ("Delen met team"); without it every project is private. */
+  sharing: boolean;
+  /** Where project links live: on the server, on this device only, or nowhere. */
+  links: "server" | "device" | false;
 };
 
 // ---------------------------------------------------------------------------
@@ -86,6 +94,9 @@ export const PROJECT_ICONS = [
 ] as const;
 export type ProjectIcon = (typeof PROJECT_ICONS)[number];
 
+/** Who sees a project, recording or session: only the person, or the project team. */
+export type ProjectVisibility = "private" | "team";
+
 export type Project = {
   id: string;
   name: string;
@@ -100,6 +111,10 @@ export type Project = {
   defaultModel: string | null;
   /** null = every model of the key; [] = none chosen yet. */
   allowedModels: string[] | null;
+  /** The client ("Klant") the project is for, free text; null without one. */
+  client: string | null;
+  /** Always "private" where the backend cannot share (`capabilities.sharing`). */
+  visibility: ProjectVisibility;
 };
 
 export type ProjectSummary = {
@@ -133,9 +148,13 @@ export type NewProjectInput = {
   instructions: string | null;
   defaultModel: string | null;
   allowedModels: string[] | null;
+  /** Left out or null: no client. */
+  client?: string | null;
+  /** Left out: "private". "team" only where `capabilities.sharing`. */
+  visibility?: ProjectVisibility;
 };
 
-export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels">> & {
+export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels" | "client" | "visibility">> & {
   archived?: boolean;
 };
 
@@ -534,6 +553,44 @@ export type FeedbackReport = {
 };
 
 // ---------------------------------------------------------------------------
+// Recordings ("Gesprekken"), members ("Leden") and links
+// ---------------------------------------------------------------------------
+
+export type RecordingStatus = "processing" | "ready" | "failed";
+
+export type TranscriptLine = {
+  /** Seconds from the start of the recording. */
+  at: number;
+  speaker: string;
+  text: string;
+};
+
+/** A recorded meeting: not a calendar appointment (`Meeting`) and not an AI chat (`Chat`). */
+export type Recording = {
+  id: string;
+  /** null: not linked to a project yet. */
+  projectId: string | null;
+  title: string;
+  recordedAt: number;
+  durationSeconds: number;
+  participants: string[];
+  visibility: ProjectVisibility;
+  status: RecordingStatus;
+  /** The report ("verslag") as markdown, null while processing. */
+  summary: string | null;
+  /** The person checked the report. */
+  reviewed: boolean;
+};
+
+export type RecordingDetail = Recording & { transcript: TranscriptLine[] };
+
+export type MemberRole = "owner" | "member";
+
+export type Member = { id: string; name: string; email: string | null; role: MemberRole; you: boolean };
+
+export type ProjectLink = { id: string; title: string; url: string; addedAt: number };
+
+// ---------------------------------------------------------------------------
 // The interface
 // ---------------------------------------------------------------------------
 
@@ -743,6 +800,35 @@ export interface Backend {
   agenda: AgendaBackend;
 
   today: TodayBackend;
+
+  /** Off (`capabilities.recordings`): `list` is empty and `get` throws "unsupported". */
+  recordings: {
+    /** Newest first; null: every recording, linked or not. */
+    list(projectId: string | null): Promise<Recording[]>;
+    get(recordingId: string): Promise<RecordingDetail>;
+    setReviewed(recordingId: string, reviewed: boolean): Promise<Recording>;
+    /** Links the recording to a project, or (null) unlinks it. */
+    assign(recordingId: string, projectId: string | null): Promise<Recording>;
+  };
+
+  /** Off (`capabilities.members`): `list` is empty and the UI shows only the person. */
+  members: {
+    list(projectId: string): Promise<Member[]>;
+  };
+
+  /** Where they live: `capabilities.links`. */
+  links: {
+    /** Newest first. */
+    list(projectId: string): Promise<ProjectLink[]>;
+    /** Rejects (`invalid_url`) a URL that is not http(s). */
+    add(projectId: string, input: { title: string; url: string }): Promise<ProjectLink>;
+    remove(projectId: string, linkId: string): Promise<void>;
+  };
+
+  clients: {
+    /** Every client this person used, distinct, sorted (nl). */
+    list(): Promise<string[]>;
+  };
 
   feedback: {
     /** Screenshot and redacted logs, taken before the dialog opens; null when this backend has neither. */

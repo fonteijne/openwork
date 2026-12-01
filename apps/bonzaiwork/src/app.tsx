@@ -7,7 +7,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
-import { navigate, parse, routeProjectId, routeTab, useRoute, type Route } from "~/lib/router";
+import { navigate, parse, routeProjectId, routeTab, settingsGroupOf, useRoute, type Route } from "~/lib/router";
 
 import { HomePage } from "./features/home/home-page";
 import { AppShell } from "./features/shell/app-shell";
@@ -138,14 +138,15 @@ function NotFound() {
 function Page(props: { route: Route }) {
   const { route } = props;
   const tab = routeTab(route);
-  if (tab && "projectId" in route) {
+  const projectId = routeProjectId(route);
+  if (tab && projectId) {
     return (
       <ProjectPage
-        projectId={route.projectId}
+        projectId={projectId}
         tab={tab}
         chatId={route.name === "project" ? route.chatId : null}
         routineId={route.name === "project-routines" ? route.routineId : null}
-        group={route.name === "project-settings" ? (route.group ?? "project") : "project"}
+        group={route.name === "project-settings" ? (route.group ?? settingsGroupOf(route.section)) : route.name === "project-brain" ? "brein" : "project"}
         section={route.name === "project-settings" ? (route.section ?? null) : null}
       />
     );
@@ -154,6 +155,15 @@ function Page(props: { route: Route }) {
     case "home":
     case "onboarding":
       return <HomePage />;
+    // Interim (UI v2 foundation): the closest existing page until the shell/home/global agents build these.
+    case "tasks":
+    case "new-session":
+      return <HomePage />;
+    case "sessions":
+      return <ProjectsPage />;
+    case "recordings":
+    case "recording":
+      return <NotFound />;
     case "projects":
       return <ProjectsPage />;
     case "routines":
@@ -171,7 +181,22 @@ function Page(props: { route: Route }) {
 
 /** Without a project, the app-level pages go to #/welkom (brief §3). */
 function needsOnboarding(route: Route): boolean {
-  return route.name === "home" || route.name === "projects" || route.name === "routines" || route.name === "settings" || route.name === "brain" || route.name === "onboarding";
+  switch (route.name) {
+    case "home":
+    case "tasks":
+    case "recordings":
+    case "recording":
+    case "sessions":
+    case "new-session":
+    case "projects":
+    case "routines":
+    case "settings":
+    case "brain":
+    case "onboarding":
+      return true;
+    default:
+      return false;
+  }
 }
 
 export function App() {

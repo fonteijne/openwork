@@ -5,6 +5,11 @@
  * errors say what happened and what to do next (C6), sentence case (C7).
  */
 import type { ChatErrorKind, ProjectIcon } from "./backend/types";
+import { globalCopy } from "./copy/global";
+import { homeCopy } from "./copy/home";
+import { projectCopy } from "./copy/project";
+import { sessionCopy } from "./copy/session";
+import { shellCopy } from "./copy/shell";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
 export function listNames(names: string[]): string {
@@ -309,11 +314,17 @@ export const copy = {
   // A project as a container with tabs (brief §6).
   project: {
     tabs: {
-      work: "Werk",
+      sessions: "Sessies",
+      recordings: "Gesprekken",
       files: "Bestanden",
+      updates: "Updates",
+      members: "Leden",
+      links: "Links",
+      settings: "Instellingen",
+      // The v1 tab names, still used by rows that point at the old tabs.
+      work: "Werk",
       routines: "Routines",
       brain: "Brein",
-      settings: "Instellingen",
     },
     tabsLabel: "Projectonderdelen",
     composerPlaceholder: (name: string) => `Waar werk je aan in ${name}?`,
@@ -333,6 +344,7 @@ export const copy = {
       project: "Project",
       agent: "Agent",
       toegang: "Toegang",
+      brein: "Brein",
       technisch: "Technisch",
     },
     work: {
@@ -823,7 +835,7 @@ export const copy = {
     demoResetBody: "Alle voorbeeldprojecten, chats en routines gaan terug naar de beginstand.",
     readOnly: "Dit apparaat is alleen-lezen. Vraag de beheerder van deze computer om toegang.",
     /** The four groups of the project settings and the six of the app settings (brief §3). */
-    groups: { project: "Project", agent: "Agent", toegang: "Toegang", technisch: "Technisch" },
+    groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: "Brein", technisch: "Technisch" },
     groupsLabel: "Instellingen van dit project",
     appGroups: { toegang: "Toegang", weergave: "Weergave", agenda: "Agenda", agent: "Agent op Vandaag", breinen: "Breinen", alle: "Voor alle projecten", technisch: "Technisch" },
     appGroupsLabel: "App-instellingen",
@@ -1745,5 +1757,14 @@ export const copy = {
       model_unavailable: { text: "Dit model is niet beschikbaar voor deze key", action: "Ander model kiezen" },
       unknown: { text: "Het antwoord is mislukt", action: "Opnieuw" },
     } satisfies Record<ChatErrorKind, { text: string; action: string }>,
+  },
+
+  /** The new UI (docs/bonzaiwork/ui-v2.md): one file per area so parallel work does not collide. */
+  ui2: {
+    shell: shellCopy,
+    session: sessionCopy,
+    project: projectCopy,
+    home: homeCopy,
+    global: globalCopy,
   },
 } as const;

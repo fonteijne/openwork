@@ -16,6 +16,8 @@ const project = (id: string, pinned = false): Project => ({
   key: { hasKey: true, keyHint: "…1234" },
   defaultModel: null,
   allowedModels: null,
+  client: null,
+  visibility: "private",
 });
 
 const chat = (id: string, projectId: string, updatedAt: number, extra: Partial<Chat> = {}): Chat => ({

@@ -15,7 +15,7 @@ import { Panel, Sheet } from "~/components/ui/overlay";
 import { Tabs } from "~/components/ui/tabs";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { href, navigate, type ProjectTab, type Route, type SettingsGroup, type SettingsSection } from "~/lib/router";
+import { href, navigate, projectTabRoute, type ProjectTab, type Route, type SettingsGroup, type SettingsSection } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
 
@@ -33,7 +33,8 @@ import { ProjectRuntimeProvider } from "./runtime";
 const RoutinesPage = lazy(() => import("../routines/routines-page").then((module) => ({ default: module.RoutinesPage })));
 const ProjectSettingsPage = lazy(() => import("../settings/project-settings").then((module) => ({ default: module.ProjectSettingsPage })));
 
-const TABS: readonly ProjectTab[] = ["work", "files", "routines", "brain", "settings"];
+// Interim (UI v2 foundation): the tabs that have a page today; the project agent adds Gesprekken, Leden and Links.
+const TABS: readonly ProjectTab[] = ["sessions", "files", "updates", "settings"];
 
 /** An unknown id: a not-found state inside the page; the sidebar stays (brief §3, C6). */
 export function ProjectMissing() {
@@ -163,36 +164,29 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; counts: Partial
 }
 
 function parseTabRoute(project: Project, tab: ProjectTab): Route {
-  switch (tab) {
-    case "work":
-      return { name: "project", projectId: project.id, chatId: null };
-    case "files":
-      return { name: "project-files", projectId: project.id };
-    case "routines":
-      return { name: "project-routines", projectId: project.id, routineId: null };
-    case "brain":
-      return { name: "project-brain", projectId: project.id };
-    case "settings":
-      return { name: "project-settings", projectId: project.id, group: "project" };
-  }
+  return projectTabRoute(project.id, tab);
 }
 
 function TabContent(props: { project: Project; tab: ProjectTab; routineId: string | null; group: SettingsGroup; section: SettingsSection | null }) {
   switch (props.tab) {
-    case "work":
+    case "sessions":
       return <ProjectHome project={props.project} />;
     case "files":
       return <FilesTab project={props.project} />;
-    case "routines":
+    case "updates":
       return (
         <Suspense fallback={<TabSkeleton />}>
           <RoutinesPage projectId={props.project.id} routineId={props.routineId} />
         </Suspense>
       );
-    case "brain":
+    case "members":
+      // Interim: the share/join flows of the brain are the closest thing to a members page today.
       return <BrainTab project={props.project} />;
+    case "recordings":
+    case "links":
+      return <EmptyState title={copy.project.tabs[props.tab]} />;
     case "settings":
-      // Seam: the settings agent switches ProjectSettingsPage to `group`; until then the group's first section.
+      // The Brein group renders BrainTab inside the settings page.
       return (
         <Suspense fallback={<TabSkeleton />}>
           <ProjectSettingsPage projectId={props.project.id} group={props.group} section={props.section} />
@@ -210,7 +204,7 @@ function ProjectFrame(props: { project: Project; tab: ProjectTab; children: Reac
   const files = useQuery({ queryKey: keys.files(props.project.id), queryFn: () => backend.config.files(props.project.id), staleTime: 15_000 });
   const routines = useRoutines(props.project.id);
   const counts = useMemo<Partial<Record<ProjectTab, number>>>(
-    () => ({ files: files.data?.length, routines: routines.data?.filter((routine) => routine.state !== "archived").length }),
+    () => ({ files: files.data?.length, updates: routines.data?.filter((routine) => routine.state !== "archived").length }),
     [files.data, routines.data],
   );
   useDocumentTitle(`${copy.project.tabs[props.tab]} · ${props.project.name}`);

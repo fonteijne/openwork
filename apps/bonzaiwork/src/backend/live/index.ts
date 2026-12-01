@@ -28,6 +28,8 @@ import {
 import { createAgendaClient } from "./agenda";
 import { createTodayClient } from "./today";
 import { createBrainsClient } from "./brains";
+import { createLiveExtras } from "./extras";
+import { normalizeClient } from "../links";
 import { hasDesktopBridge, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
 import { enc, probe, request, type Connection } from "./http";
@@ -238,6 +240,11 @@ export async function createLiveBackend(): Promise<Backend> {
     brains: brainsOnServer,
     agenda: agendaOnServer,
     today: todayOnServer,
+    // No recordings, team or sharing routes on the server yet (ontbrekende-server-routes.md).
+    recordings: false,
+    members: false,
+    sharing: false,
+    links: metaOnServer ? "server" : "device",
   };
 
   const workspaces = new Map<string, Workspace>();
@@ -397,6 +404,9 @@ export async function createLiveBackend(): Promise<Backend> {
       key: key ?? { hasKey: false, keyHint: null },
       defaultModel: model,
       allowedModels: projectMeta.allowedModels,
+      client: projectMeta.client,
+      // Nothing can be shared without a sharing backend: never pretend it is.
+      visibility: "private",
     };
   }
 
@@ -667,15 +677,17 @@ export async function createLiveBackend(): Promise<Backend> {
         const listed = await listWorkspaces();
         const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
         if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
-        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels });
+        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
         if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
         if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
         return projectById(id);
       },
       async update(projectId, patch) {
-        const { name, archived, ...rest } = patch;
+        // `visibility` is dropped: every live project is private until the server can share (caps.sharing).
+        const { name, archived, visibility: _visibility, client, ...rest } = patch;
         if (name) await req(`/workspaces/${enc(projectId)}/display-name`, { method: "PATCH", body: { displayName: name }, ...host });
         const metaPatch: Partial<ProjectMeta> = { ...rest };
+        if (client !== undefined) metaPatch.client = normalizeClient(client);
         if (archived !== undefined) metaPatch.archivedAt = archived ? Date.now() : null;
         if (Object.keys(metaPatch).length) await meta.patch(projectId, metaPatch);
         if (name) await listWorkspaces();
@@ -1139,6 +1151,8 @@ export async function createLiveBackend(): Promise<Backend> {
 
     agenda: createAgendaClient(req, { available: agendaOnServer }),
     today: createTodayClient(req, { available: todayOnServer }),
+
+    ...createLiveExtras(meta),
 
     feedback: {
       async collect(notes) {

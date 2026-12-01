@@ -30,6 +30,11 @@ const BACKDROP =
 /**
  * Centered on desktop, a bottom sheet on phones. Focus is trapped, esc and an
  * outside press close it, focus returns to the trigger (Base UI).
+ *
+ * `variant="hero"` (UI v2, new project): 32px radius, 40px padding, an optional electric `eyebrow`
+ * (a breadcrumb in sentence case, never all caps: C7), a 40px title, an optional `description`, an
+ * outlined round close button and a borderless, right-aligned footer. `description` also works on
+ * the default variant (one muted line under the title).
  */
 export function Dialog(props: {
   open: boolean;
@@ -39,10 +44,15 @@ export function Dialog(props: {
   footer?: ReactNode;
   size?: "md" | "lg";
   initialFocus?: React.RefObject<HTMLElement | null>;
+  variant?: "default" | "hero";
+  /** Hero only: the breadcrumb above the title ("Projecten / Nieuw"). */
+  eyebrow?: ReactNode;
+  description?: ReactNode;
 }) {
   // Lists render a dialog per row; none of them costs anything until opened.
   const DialogPrimitive = useModule(dialogs, useOpenedOnce(props.open));
   if (!DialogPrimitive) return null;
+  const hero = props.variant === "hero";
   return (
     <DialogPrimitive.Root open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DialogPrimitive.Portal>
@@ -51,19 +61,46 @@ export function Dialog(props: {
           initialFocus={props.initialFocus}
           className={cn(
             "fixed z-50 flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-16px))] flex-col overflow-hidden bg-popover text-popover-foreground shadow-shell outline-none transition-[opacity,transform] duration-180 ease-soft data-[ending-style]:duration-100",
-            "inset-x-0 bottom-0 rounded-t-window pb-[env(safe-area-inset-bottom)] data-[starting-style]:translate-y-6 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0",
-            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-[12vh] sm:max-h-[84dvh] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:rounded-window sm:pb-0 sm:data-[starting-style]:translate-y-1 sm:data-[ending-style]:translate-y-0",
-            props.size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
+            "inset-x-0 bottom-0 pb-[env(safe-area-inset-bottom)] data-[starting-style]:translate-y-6 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0",
+            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-[12vh] sm:max-h-[84dvh] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:pb-0 sm:data-[starting-style]:translate-y-1 sm:data-[ending-style]:translate-y-0",
+            // One radius token per class list: cn() keeps rounded-dialog next to rounded-window instead of replacing it.
+            hero ? "rounded-t-dialog sm:top-[8vh] sm:rounded-dialog" : "rounded-t-window sm:rounded-window",
+            hero ? (props.size === "md" ? "sm:max-w-xl" : "sm:max-w-2xl") : props.size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
           )}
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2">
-            <DialogPrimitive.Title className="text-base font-semibold text-foreground">{props.title}</DialogPrimitive.Title>
-            <DialogPrimitive.Close render={<Button variant="quiet" size="icon-sm" aria-label={copy.common.close} />}>
-              <X />
-            </DialogPrimitive.Close>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-5">{props.children}</div>
-          {props.footer ? <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end">{props.footer}</div> : null}
+          {hero ? (
+            <div className="relative shrink-0 px-6 pt-6 pe-20 pb-6 sm:px-10 sm:pt-10 sm:pe-24">
+              {props.eyebrow ? <p className="mb-2 text-sm font-semibold text-electric-11">{props.eyebrow}</p> : null}
+              <DialogPrimitive.Title className="text-3xl font-semibold text-foreground sm:text-4xl">{props.title}</DialogPrimitive.Title>
+              {props.description ? <DialogPrimitive.Description className="mt-3 text-lg text-muted-foreground">{props.description}</DialogPrimitive.Description> : null}
+              <DialogPrimitive.Close
+                render={<Button variant="secondary" size="icon-xl" aria-label={copy.common.close} className="absolute end-4 top-4 sm:end-6 sm:top-6" />}
+              >
+                <X />
+              </DialogPrimitive.Close>
+            </div>
+          ) : (
+            <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-4 pb-2">
+              <div className="min-w-0 pt-1">
+                <DialogPrimitive.Title className="text-base font-semibold text-foreground">{props.title}</DialogPrimitive.Title>
+                {props.description ? <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{props.description}</DialogPrimitive.Description> : null}
+              </div>
+              <DialogPrimitive.Close render={<Button variant="quiet" size="icon-sm" aria-label={copy.common.close} />}>
+                <X />
+              </DialogPrimitive.Close>
+            </div>
+          )}
+          <div className={cn("min-h-0 flex-1 overflow-y-auto", hero ? "px-6 pb-6 sm:px-10 sm:pb-8" : "px-5 pt-1 pb-5")}>{props.children}</div>
+          {props.footer ? (
+            <div
+              className={cn(
+                "flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+                hero ? "px-6 pt-0 pb-6 sm:gap-3 sm:px-10 sm:pb-10" : "border-t border-border px-5 py-3",
+              )}
+            >
+              {props.footer}
+            </div>
+          ) : null}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

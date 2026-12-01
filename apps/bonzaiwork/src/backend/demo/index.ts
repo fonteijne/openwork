@@ -27,6 +27,7 @@ import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 import { createDemoAgenda } from "./agenda";
 import { createDemoToday } from "./today";
 import { createDemoBrains } from "./brains";
+import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
 import { planReply, titleFrom, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
@@ -54,6 +55,10 @@ const CAPABILITIES: Capabilities = {
   brains: true,
   agenda: true,
   today: true,
+  recordings: true,
+  members: true,
+  sharing: true,
+  links: "server",
 };
 
 const MIN = 60_000;
@@ -105,7 +110,11 @@ function validateKey(raw: string): string {
   return key;
 }
 
-function demoFileContent(name: string): string {
+/** Content for a demo file: the seeded documents by path, otherwise something plausible by name. */
+export function demoFileContent(path: string): string {
+  const seeded = DEMO_DOCUMENTS[path];
+  if (seeded !== undefined) return seeded;
+  const name = path.split("/").at(-1) ?? path;
   if (name.endsWith(".csv")) return "datum;onderwerp;aantal\n2026-10-01;levering;14\n2026-10-01;retour;6\n2026-10-02;betaling;3\n";
   if (name.startsWith("prijslijst")) return "# Prijslijst 2026\n\n| Dienst | Tarief |\n|---|---|\n| Onderhoud (per uur) | € 92,50 |\n| Hostingpakket Basis | € 19,00 p/m |\n| Hostingpakket Plus | € 39,00 p/m |\n| Spoedtoeslag | 50% |\n";
   if (name.startsWith("2026-0")) return `# Offerte ${name.replace(".md", "")}\n\n**Status:** verstuurd\n\n| Onderdeel | Totaal |\n|---|---|\n| Onderhoud webshop (per maand) | € 594,00 |\n| Migratie (eenmalig) | € 1.295,00 |\n\nGeldig tot 30 dagen na dagtekening.\n`;
@@ -131,10 +140,10 @@ export function readDemoOptions(search: string): DemoOptions {
 }
 
 export function createDemoBackend(options: DemoOptions): Backend & { reset(): void } {
-  const storageKey = `bonzaiwork.demo.v5.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
+  const storageKey = `bonzaiwork.demo.v6.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 5 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 6 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -145,6 +154,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const alwaysAllowed = new Map<string, Set<string>>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   const agenda = createDemoAgenda({ storageKey, withProjects: !options.empty, projects: () => state.projects.map((project) => ({ id: project.id, name: project.name })) });
+  const extras = createDemoExtras({
+    empty: options.empty,
+    projects: () => state.projects.map((project) => ({ id: project.id, archived: project.archivedAt !== null })),
+  });
   const today = createDemoToday({
     storageKey, search: typeof window === "undefined" ? "" : window.location.search,
     projects: () => state.projects.filter((project) => project.archivedAt === null).map((project) => ({ id: project.id, name: project.name })),
@@ -193,7 +206,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   };
   const toProject = (entry: DemoState["projects"][number]): Project => {
     const { keyValue: _key, createdAt: _created, ...project } = entry;
-    return clone(project);
+    return { ...clone(project), ...extras.projectFields(entry.id) };
   };
   const chatEntry = (chatId: string) => {
     const found = state.chats.find((entry) => entry.id === chatId);
@@ -620,6 +633,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       state = createSeed(Date.now(), options);
       agenda.reset();
       today.reset();
+      extras.reset();
       flush();
     },
 
@@ -694,6 +708,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           keyValue: null,
         };
         state.projects.push(entry);
+        extras.setProjectFields(id, { client: input.client ?? null, visibility: input.visibility ?? "private" });
         state.groups[id] = { groups: [], assignments: {} };
         state.files[id] = [];
         if (input.instructions?.trim()) {
@@ -707,9 +722,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async update(projectId, patch) {
         await latency("write");
         const entry = projectEntry(projectId);
-        const { archived, ...rest } = patch;
+        const { archived, client, visibility, ...rest } = patch;
         Object.assign(entry, rest);
         if (archived !== undefined) entry.archivedAt = archived ? Date.now() : null;
+        if (client !== undefined || visibility !== undefined) extras.setProjectFields(projectId, { client, visibility });
+        if (visibility !== undefined) audit(projectId, "workspace.visibility", visibility === "team" ? "Gedeeld met het team" : "Alleen voor jou gemaakt");
         if (rest.name) audit(projectId, "workspace.rename", `Naam gewijzigd in ${rest.name}`);
         save();
         return toProject(entry);
@@ -728,6 +745,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);
+        extras.forget(projectId);
         save();
       },
       async summary(projectId) {
@@ -1226,7 +1244,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const file = (state.files[projectId] ?? []).find((entry) => entry.path === path);
         const name = path.split("/").at(-1) ?? path;
         const binary = /\.(pdf|xlsx|png|jpe?g|zip)$/i.test(name);
-        const content = path === "AGENTS.md" ? state.instructions[projectId] ?? "" : demoFileContent(name);
+        const content = path === "AGENTS.md" ? state.instructions[projectId] ?? "" : demoFileContent(path);
         return { path, content: binary ? null : content, bytes: file?.bytes ?? content.length, updatedAt: file?.updatedAt ?? null };
       },
       async audit(projectId) {
@@ -1323,6 +1341,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
     agenda,
     today,
+
+    recordings: extras.recordings,
+    members: extras.members,
+    links: extras.links,
+    clients: extras.clients,
 
     feedback: {
       // No window to capture and no logs in the browser: the dialog only opens GitHub.

@@ -475,13 +475,13 @@ function ProjectGroup(props: { project: Project }) {
 function WorkDetails(props: { project: Project; tab: ProjectTab }) {
   return (
     <>
-      {props.tab === "brain" ? null : (
+      {props.tab === "settings" ? null : (
         <Group title={copy.project.details.brain} testId="details-brain">
           <BrainLine projectId={props.project.id} />
         </Group>
       )}
       <WorkflowsGroup project={props.project} />
-      {props.tab === "routines" ? null : <NextRoutineGroup project={props.project} />}
+      {props.tab === "updates" ? null : <NextRoutineGroup project={props.project} />}
       {props.tab === "settings" ? null : <ProjectGroup project={props.project} />}
     </>
   );
@@ -666,7 +666,7 @@ export function Details(props: { project: Project; chatId: string | null; tab?: 
           </Button>
         ) : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{chat ? <ChatDetails project={props.project} chat={chat} /> : <WorkDetails project={props.project} tab={props.tab ?? "work"} />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto">{chat ? <ChatDetails project={props.project} chat={chat} /> : <WorkDetails project={props.project} tab={props.tab ?? "sessions"} />}</div>
     </div>
   );
 }

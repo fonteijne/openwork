@@ -6,6 +6,7 @@ import { Tabs } from "~/components/ui/tabs";
 import { copy } from "~/copy";
 import { href, navigate, SETTINGS_GROUPS, settingsGroupOf, type SettingsGroup, type SettingsSection } from "~/lib/router";
 
+import { BrainTab } from "../brain/brain-tab";
 import { ProjectLoading, ProjectMissing } from "../project/project-page";
 import { AgentGroup } from "./group-agent";
 import { ProjectGroup } from "./group-project";
@@ -25,6 +26,8 @@ function GroupContent(props: { project: Project; group: SettingsGroup }): ReactN
       return <AgentGroup project={props.project} />;
     case "toegang":
       return <ToegangGroup project={props.project} />;
+    case "brein":
+      return <BrainTab project={props.project} />;
     case "technisch":
       return <TechnischGroup project={props.project} />;
   }

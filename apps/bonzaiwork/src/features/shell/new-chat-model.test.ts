@@ -16,6 +16,8 @@ const project = (id: string, name = id, description: string | null = null): Proj
   key: { hasKey: true, keyHint: "…1234" },
   defaultModel: null,
   allowedModels: null,
+  client: null,
+  visibility: "private",
 });
 
 const ids = (rows: readonly Project[]) => rows.map((row) => row.id);
