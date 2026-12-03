@@ -48,6 +48,7 @@ docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, sch
 docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
 docs/bonzaiwork/release-notes.md               wat testgebruikers bij de volgende build moeten weten en doen; hoort bij het promoveren naar main
 docs/bonzaiwork/persoonlijke-agent-plan.md     de persoonlijke agent op Vandaag zoals gebouwd: taken, deadlines, mail, Slack, rondes, instellingen, wat niet tegen het echte is getest
+docs/bonzaiwork/mobiele-app-plan.md            plan (voorstel) voor de iPhone-app: alleen de UI, via Tailscale verbonden met de Mac; besluiten, koppelen, fasen
 packages/bonzaiwork-routines/    routineplanner in het serverproces: opslag, schema, runs als chat, breinen per routine
 packages/bonzaiwork-agenda/      agenda: meting per kwartier (beurten, aanwezigheid), correcties, boekdocument voor Bridge; ./model voor de UI
 packages/bonzaiwork-today/       persoonlijke agent op Vandaag: taakindex over de breinen, Start hier, kaarten voor mail/Slack/beloftes/afspraken, de tools en rondes van de agent; ./model voor de UI
