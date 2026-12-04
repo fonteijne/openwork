@@ -355,11 +355,6 @@ export function touchedFiles(messages: readonly Message[]): TouchedFile[] {
   return [...files.values()].sort((a, b) => Number(b.changed) - Number(a.changed) || a.name.localeCompare(b.name, "nl"));
 }
 
-/** Files this turn wrote or changed: the result the person asked for ("Dit leverde op", brief §7). */
-export function deliveredFiles(messages: readonly Message[]): TouchedFile[] {
-  return touchedFiles(messages).filter((file) => file.changed);
-}
-
 /** Skills and connections the agent used in these messages. */
 export function usedCapabilities(messages: readonly Message[]): { skills: string[]; services: string[] } {
   const skills = new Set<string>();

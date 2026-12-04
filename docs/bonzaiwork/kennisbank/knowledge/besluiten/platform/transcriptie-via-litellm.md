@@ -12,7 +12,13 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: uiv2
+    resource: ../../references/ui-v2.md
+    title: "De nieuwe UI (v2)"
+  - id: routes
+    resource: ../../references/ontbrekende-server-routes.md
+    title: "Ontbrekende server-routes"
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
 status: draft
 ---
 # Transcriptie via Whisper in LiteLLM
@@ -33,7 +39,13 @@ gebruiker.[^readme]
   systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte
   stap.[^readme]
 - De proxyroute stuurt `audio/transcriptions` al door.[^readme]
-- Werkstroom D (meetings) is nog niet gebouwd en komt achter een eigen feature-flag.[^readme]
+- Op de server is werkstroom D (meetings) nog niet gebouwd; die komt achter een eigen feature-flag.[^readme]
+- Sinds UI v2 bestaan de schermen Gesprekken; de demo heeft voorbeeldgesprekken. Live staan ze op slot via
+  `capabilities.recordings`; de UI heeft er geen eigen feature-flag voor.[^uiv2] Opnemen of uploaden en verwerken
+  tot transcript en verslag hebben nog geen server-route.[^routes] Zie [Gesprek](../../begrippen/gesprek.md) en
+  [Demo werkt volledig, live doet nooit alsof](live-doet-niet-alsof.md).
 
 [^referentie]: Referentie §8 (O2).
 [^readme]: README, "Genomen beslissingen" (O2) en "Volgende stappen".
+[^uiv2]: UI v2, "Besluiten" (V2-1 en V2-6), "Schermen" en "Code".
+[^routes]: Ontbrekende server-routes, "Gesprekken (opnames met transcript en verslag)".

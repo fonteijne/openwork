@@ -22,6 +22,8 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
   decision?: boolean;
   /** `failure` draws a red hairline (C5: red is for failures only); `neutral` the plain card ring. */
   tone?: "neutral" | "failure";
+  /** `window` (default) the 24px card; `shell` the 16px card for dense lists (Voor jou, Vandaag). */
+  radius?: "window" | "shell";
   /** The kind of card for assistive tech ("De agent vraagt toestemming"); read before the title. */
   label: string;
   /** The card's own chords for assistive tech (`aria-keyshortcuts`), e.g. "Enter Escape". */
@@ -43,7 +45,7 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
  * element: pass `tabIndex` and `onKeyDown` and they apply here, never on `window` (brief §4).
  */
 export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout(
-  { icon, title, chip, state, actions, link, decision, tone = "neutral", label, keyShortcuts, children, testId, className, onPointerDown, ...rest },
+  { icon, title, chip, state, actions, link, decision, tone = "neutral", radius = "window", label, keyShortcuts, children, testId, className, onPointerDown, ...rest },
   ref,
 ) {
   const id = useId();
@@ -66,7 +68,9 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
       data-tone={tone}
       className={cn(
         // `outline-none` also sets `--tw-outline-style: none`, so the focus ring names its style again (V7: never a missing ring).
-        "bw-enter flex flex-col rounded-window bg-background p-5 text-foreground ring-1 outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "bw-enter flex flex-col bg-background p-5 text-foreground ring-1 outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        // One radius token per class list: cn() does not know these names replace each other.
+        radius === "shell" ? "rounded-shell" : "rounded-window",
         decision ? "ring-amber-9/60" : tone === "failure" ? "ring-red-9/60" : "ring-border",
         className,
       )}

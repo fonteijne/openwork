@@ -3,9 +3,9 @@ import { createContext, useCallback, useContext, useSyncExternalStore, type Reac
 import type { Project } from "~/backend/types";
 import { markdownLinkTarget } from "~/lib/file-links";
 import { routeProjectId, parse } from "~/lib/router";
-import { useMediaQuery, WIDE } from "~/lib/use-media";
 
-import { useUi, type SidecarFile } from "../shell/ui-store";
+/** A project file to show in the document panel, and the session it was opened from. */
+export type SidecarFile = { projectId: string; chatId: string | null; path: string };
 
 /** Opens a link in the side panel when it points at a project file; false when it does not. */
 export type OpenLink = (href: string | null) => boolean;
@@ -113,22 +113,21 @@ export function useOpenedFile(projectId: string): string | null {
 }
 
 /**
- * Shows a project file in the Details column (a sheet on phones): the hash gets `?bestand=` and
- * the column opens. Nothing navigates (S5): the chat stays where it is.
+ * Shows a project file in the document panel next to the session or project page (a sheet on
+ * phones): the hash gets `?bestand=`, the page that shows the panel reads it. Nothing navigates
+ * (S5): the session stays where it is.
  */
-export function openProjectFile(file: SidecarFile, wide: boolean) {
-  useUi.getState().showDetails(wide);
+export function openProjectFile(file: SidecarFile) {
   setFileParam(file.path, file.projectId);
 }
 
-/** Closes the reader: the Details column shows its details again. */
+/** Closes the document panel. */
 export function closeProjectFile() {
   setFileParam(null, null);
 }
 
 export function useOpenProjectFile(project: Project, chatId: string | null): (path: string) => void {
-  const wide = useMediaQuery(WIDE);
-  return useCallback((path: string) => openProjectFile({ projectId: project.id, chatId, path }, wide), [project.id, chatId, wide]);
+  return useCallback((path: string) => openProjectFile({ projectId: project.id, chatId, path }), [project.id, chatId]);
 }
 
 // ---------------------------------------------------------------------------

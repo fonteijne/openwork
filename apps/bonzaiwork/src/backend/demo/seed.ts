@@ -22,15 +22,20 @@ import type {
 } from "../types";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
+import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";
+
+export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { createdAt: number; keyValue: string | null };
+
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 5;
+  version: 6;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
   defaultModel: string;
   defaultFolder: string;
-  projects: (Project & { createdAt: number; keyValue: string | null })[];
+  /** Client and visibility live in demo/extras.ts (their own storage), merged when read. */
+  projects: DemoProjectEntry[];
   chats: Chat[];
   messages: Record<string, Message[]>;
   groups: Record<string, { groups: ChatGroup[]; assignments: Record<string, string> }>;
@@ -160,8 +165,8 @@ function project(
   id: string,
   name: string,
   createdAt: number,
-  extra: Partial<Project> & { keyValue?: string | null },
-): Project & { createdAt: number; keyValue: string | null } {
+  extra: Partial<DemoProjectEntry>,
+): DemoProjectEntry {
   const keyValue = extra.keyValue === undefined ? `sk-demo-${id}-7f3a` : extra.keyValue;
   return {
     id,
@@ -306,6 +311,27 @@ Na correctie wordt het te betalen bedrag **€ 5.123,85**. De bestanden in de ad
 
 const MOVE_TEXT = `Ik heb een checklist gemaakt in **verhuizing/checklist.md**, gegroepeerd per week. De belangrijkste deadline: het opzeggen van het internetcontract moet uiterlijk 1 september, anders loopt het een maand langer door.`;
 
+const SCREENS_TEXT = `## Begin met drie kernflows
+
+Laat de startpagina voorlopig liggen: in de interviews opent bijna niemand hem. Test eerst de routes die medewerkers elke dag lopen.
+
+1. Je eigen werk terugvinden
+2. Een aanvraag indienen bij facilitair
+3. Een document openen en delen met je team
+
+Elke route moet in vijf klikken of minder af zijn. Met zes testpersonen vind je de meeste problemen al. Ik heb de scope, de schermen en wat er bewust buiten blijft vastgelegd in het scherm-PRD.`;
+
+const COMPARE_TEXT = `**Wat de medewerker erbij wint**
+
+| | Huidig intranet | Nieuwe werkplek |
+|---|---|---|
+| Eigen werk | Verspreid over mail en schijf | Op het eerste scherm |
+| Aanvragen | Mail naar facilitair, geen status | Eén formulier, met status |
+| Documenten | Dubbel in mail en op de schijf | Eén versie, gedeeld met je team |
+| Nieuws | Bovenaan de startpagina | Onderaan, of weg |
+
+De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten niet of hun aanvraag was aangekomen.`;
+
 // ---------------------------------------------------------------------------
 // The seed
 // ---------------------------------------------------------------------------
@@ -313,7 +339,7 @@ const MOVE_TEXT = `Ik heb een checklist gemaakt in **verhuizing/checklist.md**, 
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 5,
+    version: 6,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
@@ -389,6 +415,13 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       color: "pink",
       icon: "file-text",
       keyValue: workspaceKeys ? null : "unused",
+    }),
+    project("p-werkplek", "Werkplek vernieuwen", now - 9 * DAY, {
+      description: "Prototype voor het nieuwe digitale werkplek-portaal van Stichting Groen Dorp",
+      color: "cyan",
+      icon: "lightbulb",
+      pinned: true,
+      keyValue: keyless("sk-demo-werkplek-6c08"),
     }),
     project("p-mijn-brein", "Mijn agent", now - 2 * DAY, {
       description: "Mijn voorkeuren, kennis en eigen werkwijzen",
@@ -635,6 +668,49 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     userMessage("c-invoices", "m-in-1", tInv, "Welke facturen van oktober zijn nog niet betaald? Zet ze op volgorde van vervaldatum."),
     assistantMessage("c-invoices", "m-in-2", tInv + 1_500, { model: "gpt-5-2", error: { kind: "budget_exceeded", detail: null } }),
   ];
+
+  // Werkplek vernieuwen: the session the v2 sketches show (answer, sources, a written document) --
+  const werkplek = "p-werkplek";
+  const tScreens = now - 2 * HOUR - 10 * MIN;
+  const tCompare = now - 26 * HOUR;
+  base.chats.push(
+    chat(werkplek, "c-schermen", "UX en schermen", tScreens, tScreens + 2 * MIN, { pinned: true }),
+    chat(werkplek, "c-vergelijk", "Huidig intranet en nieuwe werkplek vergeleken", tCompare, tCompare + 6 * MIN),
+  );
+  base.messages["c-schermen"] = [
+    userMessage("c-schermen", "m-sc-1", tScreens, "Wat moeten Sanne en ik maandag als eerste klikbaar maken?"),
+    assistantMessage("c-schermen", "m-sc-2", tScreens + 4_000, {
+      reasoning: "De kick-off en de interviews lezen, kijken wat er over het testen van prototypes bekend is, en de keuze vastleggen in een kort document.",
+      tools: [
+        { tool: "read", input: { filePath: "notities/kickoff-werkplek.md" }, output: DEMO_DOCUMENTS["notities/kickoff-werkplek.md"], ms: 500 },
+        { tool: "read", input: { filePath: "onderzoek/interviews-medewerkers.md" }, output: DEMO_DOCUMENTS["onderzoek/interviews-medewerkers.md"], ms: 600 },
+        {
+          tool: "webfetch",
+          input: { url: "https://example.com/artikelen/prototypes-testen-met-medewerkers", format: "markdown" },
+          output: "# Prototypes testen met medewerkers\n\nTest de routes die mensen elke dag lopen, niet de startpagina. Vijf tot zes testpersonen vinden de meeste problemen…",
+          ms: 1_400,
+        },
+        { tool: "write", input: { filePath: SCREENS_PRD_PATH, content: DEMO_DOCUMENTS[SCREENS_PRD_PATH] }, output: "Wrote 1.4 KB", ms: 900 },
+      ],
+      text: SCREENS_TEXT,
+    }),
+  ];
+  base.messages["c-vergelijk"] = [
+    userMessage("c-vergelijk", "m-vg-1", tCompare, "Zet het huidige intranet en de nieuwe werkplek naast elkaar: wat wint de medewerker erbij?"),
+    assistantMessage("c-vergelijk", "m-vg-2", tCompare + 3_000, {
+      tools: [{ tool: "read", input: { filePath: "onderzoek/interviews-medewerkers.md" }, ms: 500 }],
+      text: COMPARE_TEXT,
+    }),
+  ];
+  base.files[werkplek] = [
+    file("AGENTS.md", 260, now - 9 * DAY),
+    file("notities/kickoff-werkplek.md", 820, now - 8 * DAY),
+    file("onderzoek/interviews-medewerkers.md", 1_140, now - 5 * DAY),
+    file("planning/mijlpalen.md", 410, now - 3 * DAY),
+    file("concepten/navigatie-schets.md", 260, now - 26 * HOUR),
+    file(SCREENS_PRD_PATH, 1_420, tScreens + 90_000),
+  ];
+  base.instructions[werkplek] = "# Werkplek vernieuwen\n\n- Schrijf voor medewerkers, niet voor IT: geen vakjargon.\n- Leg keuzes vast in concepten/, met wat er bewust buiten blijft.\n";
 
   // Verhuizing (archived) --------------------------------------------------------
   const move = "p-verhuizing";

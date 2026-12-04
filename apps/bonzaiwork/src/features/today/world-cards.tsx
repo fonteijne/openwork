@@ -77,6 +77,7 @@ function MessageCard(props: CardProps<"message">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: canSend ? send : item.reply && !open ? () => setOpen(true) : undefined, escape: later })}
@@ -151,6 +152,7 @@ function MeetingCard(props: CardProps<"meeting">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: seen })}
@@ -190,6 +192,7 @@ function CommitmentCard(props: CardProps<"commitment">) {
   return (
     <Callout
       ref={props.cardRef}
+      radius="shell"
       className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: add, escape: ignore })}

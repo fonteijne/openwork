@@ -9,7 +9,9 @@
  *   5. fails when any request went to *.openworklabs.com (workstream C);
  *   6. checks the git for brains is in the app and runs (brains plan §3.1);
  *   7. checks the chat landed in BonzaiWork's own v2 history and that engine v2 left OpenCode's
- *      shared database alone (packages/bonzaiwork-server-hooks/src/engine-history.ts, fonteijne/openwork#34).
+ *      shared database alone (packages/bonzaiwork-server-hooks/src/engine-history.ts, fonteijne/openwork#34);
+ *   8. checks the app ships our icons, not OpenWork's (scripts/make-icons.mjs);
+ *   9. checks upstream's __applyBrandAppName, which names the app on macOS (src/lib/native-app-name.ts), still answers.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -97,6 +99,14 @@ const cdpPort = 9300 + Math.floor(Math.random() * 500);
 const shippedGit = resolve(binary, "../resources/git");
 const gitVersion = spawnSync(join(shippedGit, "bin/git"), ["--version"], { encoding: "utf8", env: { PATH: process.env.PATH ?? "", GIT_EXEC_PATH: join(shippedGit, "libexec/git-core") } });
 check("git for brains ships with the app", gitVersion.status === 0, gitVersion.stdout.trim() || gitVersion.stderr.trim());
+// Our icons, byte for byte, where upstream's runtime and launcher look (electron-builder.bonzaiwork.mjs).
+const ourIcons = resolve(appRoot, "resources/icons/linux");
+const shippedIcons = resolve(binary, "../resources/icons/linux");
+const iconNames = readdirSync(ourIcons).sort();
+const shippedNames = existsSync(shippedIcons) ? readdirSync(shippedIcons).sort() : [];
+const foreignIcons = iconNames.filter((name) => !shippedNames.includes(name) || !readFileSync(join(shippedIcons, name)).equals(readFileSync(join(ourIcons, name))));
+check("the app ships BonzaiWork's icons", iconNames.length === 9 && shippedNames.join() === iconNames.join() && foreignIcons.length === 0,
+  foreignIcons.length ? `different or missing: ${foreignIcons.join(", ")}` : shippedNames.join(", "));
 
 const environment = { ...process.env };
 for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"]) delete environment[name];
@@ -236,6 +246,16 @@ try {
   check("feedback report reads the server log", feedback.logs.includes("openwork-server.log"));
   check("feedback report has no LiteLLM key", !feedback.logs.includes(KEY) && !feedback.logs.includes("sk-smoke"));
   check("feedback is saved to Downloads", feedback.folder.startsWith(join(profile, "Downloads")) && feedback.files.join() === "screenshot.png,logs.txt", feedback.folder);
+
+  // The macOS menu-bar name comes from upstream's own branding command; this fails when upstream renames or drops it.
+  const brand = await page.evaluate(async () => {
+    try {
+      return await window.__OPENWORK_ELECTRON__.invokeDesktop("__applyBrandAppName", "BonzaiWork");
+    } catch (error) {
+      return { error: String(error) };
+    }
+  });
+  check("upstream's __applyBrandAppName names the app BonzaiWork", brand?.appName === "BonzaiWork", JSON.stringify(brand));
 
   const cloud = [...new Set(outbound)].filter((host) => /(^|\.)openworklabs\.com(:\d+)?$/i.test(host));
   check("no traffic to *.openworklabs.com", cloud.length === 0, cloud.join(", "));

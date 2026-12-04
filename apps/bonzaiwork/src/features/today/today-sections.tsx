@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
+import { Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, startModel, useBrains, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
-import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView, UpcomingRow } from "~/backend/types";
+import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
-import { Field, Input } from "~/components/ui/field";
+import { CONTROL_LG, Field, Input } from "~/components/ui/field";
 import { Kbd } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
 import { Select } from "~/components/ui/select";
@@ -23,15 +22,17 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, groupUpcoming, MAX_UPCOMING_ROWS, meetingTime, startProject, upcomingNow } from "./model";
+import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
 
 /**
- * The personal agent's own sections on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md §4):
- * "Start hier" (the one to-do the agent picked, T4), the line that says what you were doing, the
- * day plan to approve and "Komt eraan". The world's cards live in "Voor jou" (world-cards.tsx).
+ * The personal agent's own sections (docs/bonzaiwork/persoonlijke-agent-plan.md §4), on Voor jou and
+ * Taken: "Start hier" (the one to-do the agent picked, T4), the line that says what you were doing,
+ * the day plan to approve, closing the day. The to-do buckets live on Taken (features/tasks); the
+ * world's cards in "Wacht op jou" (world-cards.tsx).
  */
-const ROW = "flex min-h-11 items-center gap-3 border-b border-border py-2 text-sm last:border-b-0";
 const PERSONAL = "personal";
+/** Cards on Voor jou and Taken are 16px round (spec §10.3); Callout draws 24px, so this one wins. */
+const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring";
 
 /** Starts the chat the server wrote for a to-do or a clean-up, in that project, on its model. */
 function useStartChat() {
@@ -54,7 +55,7 @@ function useStartChat() {
 }
 
 /** One busy flag; a failure is a toast in the server's own sentence. */
-function useAction() {
+export function useTodayAction() {
   const refresh = useRefreshToday();
   const [busy, setBusy] = useState(false);
   const act = async (task: () => Promise<unknown>, done?: string) => {
@@ -73,10 +74,11 @@ function useAction() {
   return { busy, act };
 }
 
-function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project> }) {
+/** The brain a to-do lives in. `inherit` takes the surrounding colour (a quiet second line). */
+export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project>; tone?: "inherit" }) {
   const project = props.projects.get(props.todo.brainId);
   return (
-    <span className="text-foreground">
+    <span className={props.tone === "inherit" ? undefined : "text-foreground"}>
       {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
       {project?.name ?? props.todo.brainName}
     </span>
@@ -89,7 +91,7 @@ function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project> }
 
 export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project> }) {
   const backend = useBackend();
-  const { busy, act } = useAction();
+  const { busy, act } = useTodayAction();
   const { focus } = props;
   const project = focus.brainId ? props.projects.get(focus.brainId) : undefined;
   // How long already: time is hard to feel, so the line shows it and says when a block is over.
@@ -101,10 +103,10 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
   const minutes = focusMinutes(focus.startedAt, now);
   const over = minutes >= FOCUS_BLOCK_MINUTES;
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-window bg-muted px-4 py-2 text-sm" data-testid="today-focus">
+    <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-shell bg-surface-soft px-4 py-2 text-base" data-testid="today-focus">
       {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" /> : null}
       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{copy.today.focus(focus.title)}</span>
-      <span className={cn("shrink-0 text-xs tabular-nums", over ? "font-medium text-amber-11" : "text-muted-foreground")} data-testid="today-focus-time">
+      <span className={cn("shrink-0 text-sm tabular-nums", over ? "font-medium text-warning-foreground" : "text-muted-foreground")} data-testid="today-focus-time">
         {over ? `${copy.today.focusMinutes(minutes)} · ${copy.today.focusBreak}` : copy.today.focusMinutes(minutes)}
       </span>
       {project && focus.chatId ? (
@@ -128,7 +130,7 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
 // Start hier (T4)
 // ---------------------------------------------------------------------------
 
-function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; projects: ReadonlyMap<string, Project> }) {
+export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; projects: ReadonlyMap<string, Project> }) {
   const backend = useBackend();
   const brains = useBrains();
   const refresh = useRefreshToday();
@@ -168,30 +170,30 @@ function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => 
       title={copy.today.addTodo}
       footer={
         <>
-          <Button variant="secondary" onClick={() => props.onOpenChange(false)} disabled={busy}>
+          <Button variant="outline" size="lg" onClick={() => props.onOpenChange(false)} disabled={busy}>
             {copy.common.cancel}
           </Button>
-          <Button variant="primary" onClick={() => void save()} disabled={busy} data-testid="today-add-save">
+          <Button variant="primary" size="lg" onClick={() => void save()} disabled={busy} data-testid="today-add-save">
             {copy.today.add.save}
           </Button>
         </>
       }
     >
       <form
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <Field label={copy.today.add.what} error={failure ?? (tried && !text.trim() ? copy.today.add.required : null)}>
-          {(id, describedBy) => <Input id={id} aria-describedby={describedBy} value={text} onChange={(event) => setText(event.target.value)} autoFocus data-testid="today-add-text" />}
+        <Field size="lg" label={copy.today.add.what} error={failure ?? (tried && !text.trim() ? copy.today.add.required : null)}>
+          {(id, describedBy) => <Input size="lg" id={id} aria-describedby={describedBy} value={text} onChange={(event) => setText(event.target.value)} autoFocus data-testid="today-add-text" />}
         </Field>
-        <Field label={copy.today.add.brain} hint={brainId === PERSONAL ? undefined : copy.today.add.shared}>
-          {() => <Select label={copy.today.add.brain} value={brainId} onValueChange={(value) => setBrainId(value ?? PERSONAL)} items={items} />}
+        <Field size="lg" label={copy.today.add.brain} hint={brainId === PERSONAL ? undefined : copy.today.add.shared}>
+          {(id) => <Select id={id} label={copy.today.add.brain} value={brainId} onValueChange={(value) => setBrainId(value ?? PERSONAL)} items={items} className={cn(CONTROL_LG, "h-12 rounded-lg pointer-coarse:h-12")} />}
         </Field>
-        <Field label={copy.today.add.date} optional>
-          {(id) => <Input id={id} type="date" value={due} onChange={(event) => setDue(event.target.value)} />}
+        <Field size="lg" label={copy.today.add.date} optional>
+          {(id) => <Input size="lg" id={id} type="date" value={due} onChange={(event) => setDue(event.target.value)} />}
         </Field>
       </form>
     </Dialog>
@@ -204,7 +206,7 @@ function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => 
  */
 export function PlanSection(props: { plan: DayPlan; open: boolean }) {
   const backend = useBackend();
-  const { busy, act } = useAction();
+  const { busy, act } = useTodayAction();
   const { plan } = props;
   if (!plan.blocks.length) return null;
   return (
@@ -241,7 +243,7 @@ export function PlanSection(props: { plan: DayPlan; open: boolean }) {
 export function CleanupRow(props: { candidate: CleanupCandidate }) {
   const backend = useBackend();
   const startChat = useStartChat();
-  const { busy, act } = useAction();
+  const { busy, act } = useTodayAction();
   const { candidate } = props;
   const start = () =>
     void act(async () => {
@@ -249,7 +251,7 @@ export function CleanupRow(props: { candidate: CleanupCandidate }) {
       if (started) navigate({ name: "project", projectId: started.project.id, chatId: started.chatId });
     });
   return (
-    <div className="flex min-h-9 items-center gap-x-3 text-xs text-muted-foreground" data-testid="today-cleanup">
+    <div className="flex min-h-10 items-center gap-x-3 text-sm text-muted-foreground" data-testid="today-cleanup">
       <ListChecks className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">{copy.today.cleanup.line(candidate.lines, candidate.brainName)}</span>
       <Button variant="quiet" size="sm" disabled={busy} onClick={start}>
@@ -262,7 +264,7 @@ export function CleanupRow(props: { candidate: CleanupCandidate }) {
 function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Project>; isFocal: boolean }) {
   const backend = useBackend();
   const startChat = useStartChat();
-  const { busy, act } = useAction();
+  const { busy, act } = useTodayAction();
   const { todo } = props.start;
 
   const begin = () =>
@@ -279,7 +281,8 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
 
   return (
     <Callout
-      className="group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+      radius="shell"
+      className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: begin, escape: skip })}
       keyShortcuts={skip ? "Enter Escape" : "Enter"}
@@ -319,7 +322,15 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
  * "Start hier": one to-do, why, the first step. `isFocal` is false when a decision card in
  * "Voor jou" is the focal element (an agent stands still: that goes first, P7).
  */
-export function StartSection(props: { view: TodayView; projects: ReadonlyMap<string, Project>; isFocal: boolean }) {
+export function StartSection(props: {
+  view: TodayView;
+  projects: ReadonlyMap<string, Project>;
+  isFocal: boolean;
+  /** Off on Taken, where "Taak toevoegen" stands in the page header. */
+  showAdd?: boolean;
+  /** Off on Taken, where the buckets below carry their own counts. */
+  showCount?: boolean;
+}) {
   const [adding, setAdding] = useState(false);
   const { view } = props;
   return (
@@ -327,7 +338,7 @@ export function StartSection(props: { view: TodayView; projects: ReadonlyMap<str
       <SectionHeading
         id="home-start"
         title={copy.today.startHere}
-        count={view.counts.mine || undefined}
+        count={props.showCount === false ? undefined : view.counts.mine || undefined}
         trailing={
           <>
             {view.done.length ? (
@@ -336,10 +347,12 @@ export function StartSection(props: { view: TodayView; projects: ReadonlyMap<str
               </span>
             ) : null}
             {view.counts.inbox ? <span className="text-xs text-muted-foreground">{copy.today.parked(view.counts.inbox)}</span> : null}
-            <Button variant="quiet" size="sm" onClick={() => setAdding(true)} data-testid="today-add">
-              <Plus />
-              {copy.today.addTodo}
-            </Button>
+            {props.showAdd === false ? null : (
+              <Button variant="quiet" size="sm" onClick={() => setAdding(true)} data-testid="today-add">
+                <Plus />
+                {copy.today.addTodo}
+              </Button>
+            )}
           </>
         }
       />
@@ -348,10 +361,10 @@ export function StartSection(props: { view: TodayView; projects: ReadonlyMap<str
           <StartCard key={view.start.todo.id} start={view.start} projects={props.projects} isFocal={props.isFocal} />
         ) : (
           // One line, no explanation (C6, P1); "Taak toevoegen" stands in the heading.
-          <p className="text-sm text-muted-foreground">{copy.today.nothingOpen}</p>
+          <p className="text-base text-muted-foreground">{copy.today.nothingOpen}</p>
         )}
       </div>
-      <AddTodoDialog open={adding} onOpenChange={setAdding} projects={props.projects} />
+      {props.showAdd === false ? null : <AddTodoDialog open={adding} onOpenChange={setAdding} projects={props.projects} />}
     </section>
   );
 }
@@ -359,7 +372,7 @@ export function StartSection(props: { view: TodayView; projects: ReadonlyMap<str
 /** The feature is on but cannot run yet (no personal brain): what is true, and where to fix it (C6). */
 export function TodayBlocked(props: { reason: string }) {
   return (
-    <p className="text-sm text-muted-foreground" data-testid="today-blocked">
+    <p className="text-base text-muted-foreground" data-testid="today-blocked">
       {props.reason}{" "}
       <a className="font-medium text-foreground underline underline-offset-2" href={href({ name: "brain" })}>
         {copy.today.blockedOpenBrain}
@@ -372,19 +385,27 @@ export function TodayBlocked(props: { reason: string }) {
 // Dag afsluiten, and what was sent today
 // ---------------------------------------------------------------------------
 
+/** "Dag afsluiten" only when there is something to close: a to-do ticked today, or one that moves to tomorrow. */
+export function dayCloseShown(close: DayClose | null, done: readonly DoneEntry[]): close is DayClose {
+  return close !== null && (done.length > 0 || close.open.length > 0 || close.candidates.length > 0);
+}
+
 /**
  * "Dag afsluiten", from an hour before the end of the working day: what got done, what moves to
  * tomorrow, and the one to-do tomorrow starts with. Closing ends the focus; nothing is deleted.
  */
-export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[] }) {
+export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[]; /** False when another element is the page's one filled primary (P7). */ isFocal: boolean }) {
   const backend = useBackend();
-  const { busy, act } = useAction();
+  const { busy, act } = useTodayAction();
   const { close } = props;
-  const [chosen, setChosen] = useState<string | null>(close.candidates[0]?.id ?? null);
+  // The pick only holds while that to-do is still a candidate (ticked off, it is not tomorrow's start).
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = picked !== null && close.candidates.some((todo) => todo.id === picked) ? picked : (close.candidates[0]?.id ?? null);
   const finish = () => void act(() => backend.today.closeDay(chosen), copy.today.close.closed);
   return (
     <Callout
-      className="group/card focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+      radius="shell"
+      className={CARD}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: finish })}
       keyShortcuts="Enter"
@@ -394,7 +415,7 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
       title={copy.today.close.title}
       state={`${copy.today.close.done(props.done.length)} · ${copy.today.close.carries(close.open.length)}`}
       actions={
-        <Button variant="primary" disabled={busy} onClick={finish} data-testid="today-close-button">
+        <Button variant={props.isFocal ? "primary" : "secondary"} disabled={busy} onClick={finish} data-testid="today-close-button">
           {copy.today.close.button}
           <Kbd>⏎</Kbd>
         </Button>
@@ -403,7 +424,7 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
       {close.candidates.length ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">{copy.today.close.tomorrow}</span>
-          <Select label={copy.today.close.tomorrow} value={chosen} onValueChange={setChosen} items={close.candidates.map((todo) => ({ value: todo.id, label: todo.text }))} />
+          <Select label={copy.today.close.tomorrow} value={chosen} onValueChange={setPicked} items={close.candidates.map((todo) => ({ value: todo.id, label: todo.text }))} />
         </div>
       ) : null}
     </Callout>
@@ -427,77 +448,5 @@ export function SentToday(props: { sent: readonly SentEntry[] }) {
         ))}
       </ul>
     </Disclosure>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Komt eraan
-// ---------------------------------------------------------------------------
-
-function UpcomingItem(props: { row: UpcomingRow; projects: ReadonlyMap<string, Project> }) {
-  const backend = useBackend();
-  const { busy, act } = useAction();
-  const { row } = props;
-  const late = row.bucket === "late";
-  const when = (text: string) => <span className={cn("shrink-0 text-xs", late ? "font-medium text-amber-11" : "text-subtle-foreground")}>{late ? `${text} · ${copy.today.late}` : text}</span>;
-  if (row.kind === "meeting") {
-    return (
-      <li className={ROW} data-testid="today-upcoming-row">
-        <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-foreground">{row.meeting.title}</span>
-          {row.meeting.location ? <span className="truncate text-xs text-muted-foreground">{row.meeting.location}</span> : null}
-        </span>
-        {when(row.bucket === "today" ? (meetingTime(row.meeting) ?? copy.today.allDay) : `${formatDay(row.date)}${meetingTime(row.meeting) ? ` ${meetingTime(row.meeting)}` : ""}`)}
-      </li>
-    );
-  }
-  const { todo } = row;
-  return (
-    <li className={ROW} data-testid="today-upcoming-row">
-      <Checkbox checked={false} disabled={busy} onCheckedChange={() => void act(() => backend.today.setDone(todo.id, true), copy.today.doneToast)} label={copy.today.checkOff(todo.text)} className="min-w-0 flex-1 px-0">
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate">{todo.text}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            <BrainName todo={todo} projects={props.projects} />
-          </span>
-        </span>
-      </Checkbox>
-      {todo.dueKind === "waiting" ? <Hourglass className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-      {when(todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date))}
-    </li>
-  );
-}
-
-/** Deadlines, promises and appointments for the coming days, soonest first; late in amber. */
-export function UpcomingSection(props: { rows: readonly UpcomingRow[]; projects: ReadonlyMap<string, Project>; /** In one column: only what is late or today, the rest behind "Nog n". */ compact?: boolean }) {
-  if (!props.rows.length) return null;
-  const first = props.compact ? upcomingNow(props.rows) : props.rows.slice(0, MAX_UPCOMING_ROWS);
-  const shown = groupUpcoming(first);
-  const more = props.rows.slice(first.length);
-  const group = (rows: readonly UpcomingRow[]) => (
-    <ul>
-      {rows.map((row) => (
-        <UpcomingItem key={row.key} row={row} projects={props.projects} />
-      ))}
-    </ul>
-  );
-  return (
-    <section aria-labelledby="home-upcoming" data-testid="home-upcoming">
-      <SectionHeading id="home-upcoming" title={copy.today.upcoming} count={props.rows.length} />
-      <div className="flex flex-col gap-3">
-        {shown.map((entry) => (
-          <div key={entry.bucket}>
-            <h3 className={cn("text-xs font-medium", entry.bucket === "late" ? "text-amber-11" : "text-muted-foreground")}>{copy.today.buckets[entry.bucket]}</h3>
-            {group(entry.rows)}
-          </div>
-        ))}
-        {more.length ? (
-          <Disclosure label={copy.home.more(more.length)} panelClassName="ps-0 pt-1">
-            {group(more)}
-          </Disclosure>
-        ) : null}
-      </div>
-    </section>
   );
 }

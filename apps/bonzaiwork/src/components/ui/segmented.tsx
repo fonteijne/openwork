@@ -19,7 +19,8 @@ export function SegmentedControl<V extends string>(props: {
   items: readonly SegmentedItem<V>[];
   /** Names the group for assistive tech ("Uitvoermodus"). */
   label: string;
-  size?: "sm" | "md";
+  /** `sm` compact rows; `md` (default); `lg` a 48px track beside the 48px fields of a hero dialog. */
+  size?: "sm" | "md" | "lg";
   /** Stretch the items over the full width (dialog forms). */
   fill?: boolean;
   /** Narrow columns (the 224px sidebar): the track wraps onto a second row instead of overflowing. */
@@ -53,7 +54,7 @@ export function SegmentedControl<V extends string>(props: {
           disabled={item.disabled}
           className={cn(
             "flex min-w-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium text-muted-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 transition-[background-color,color,box-shadow] duration-100 hover:text-foreground data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:shadow-card data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
-            props.size === "sm" ? "h-6 px-2.5 text-xs pointer-coarse:h-10" : "h-7 px-3 text-sm pointer-coarse:h-11",
+            props.size === "sm" ? "h-6 px-2.5 text-xs pointer-coarse:h-10" : props.size === "lg" ? "h-11 px-5 text-base" : "h-7 px-3 text-sm pointer-coarse:h-11",
             props.fill && "flex-1",
             props.scroll && "shrink-0",
           )}

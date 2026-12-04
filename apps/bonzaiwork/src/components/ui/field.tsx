@@ -7,28 +7,61 @@ import { cn } from "~/lib/cn";
 const CONTROL =
   "w-full bg-background px-3.5 text-sm text-foreground ring-1 ring-inset ring-input placeholder:text-subtle-foreground transition-[box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:ring-red-9 max-sm:text-[16px]";
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(CONTROL, "h-8 rounded-full pointer-coarse:h-10", className)} {...props} />;
+/**
+ * `md` (default): the compact pill field. `lg` (UI v2 dialogs and forms): a tall soft field, 48px,
+ * `rounded-lg` on the soft surface with an input ring, 14px text.
+ */
+export type ControlSize = "md" | "lg";
+
+/** The large field's look; shared with composites (a client combobox) that render their own input. */
+export const CONTROL_LG = "bg-surface-soft px-4 text-base";
+
+export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: ControlSize };
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { size?: ControlSize };
+
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ className, size = "md", ...props }, ref) {
+  return (
+    <input
+      ref={ref}
+      className={cn(CONTROL, size === "lg" ? cn(CONTROL_LG, "h-12 rounded-lg pointer-coarse:h-12") : "h-8 rounded-full pointer-coarse:h-10", className)}
+      {...props}
+    />
+  );
 });
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...props }, ref) {
-  return <textarea ref={ref} className={cn(CONTROL, "min-h-20 resize-y rounded-2xl py-2.5 leading-relaxed", className)} {...props} />;
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ className, size = "md", ...props }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={cn(CONTROL, "resize-y leading-relaxed", size === "lg" ? cn(CONTROL_LG, "min-h-24 rounded-lg py-3") : "min-h-20 rounded-2xl py-2.5", className)}
+      {...props}
+    />
+  );
 });
 
 /** Label above, control, then an error or hint. One of hint or error, never both. */
-export function Field(props: { label: ReactNode; hint?: ReactNode; error?: string | null; optional?: boolean; children: (id: string, describedBy: string | undefined) => ReactNode; className?: string }) {
+export function Field(props: {
+  label: ReactNode;
+  hint?: ReactNode;
+  error?: string | null;
+  optional?: boolean;
+  children: (id: string, describedBy: string | undefined) => ReactNode;
+  className?: string;
+  /** `lg` pairs with `Input size="lg"`: a 14px semibold label and a little more room. */
+  size?: ControlSize;
+}) {
   const id = useId();
   const messageId = `${id}-message`;
   const message = props.error ?? props.hint;
   return (
-    <div className={cn("flex flex-col gap-1.5", props.className)}>
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+    <div className={cn("flex flex-col", props.size === "lg" ? "gap-2" : "gap-1.5", props.className)}>
+      <label htmlFor={id} className={cn("text-foreground", props.size === "lg" ? "text-base font-semibold" : "text-sm font-medium")}>
         {props.label}
         {props.optional ? <span className="ms-1.5 font-normal text-subtle-foreground">({copy.common.optional})</span> : null}
       </label>
       {props.children(id, message ? messageId : undefined)}
       {message ? (
-        <p id={messageId} className={cn("text-xs", props.error ? "text-destructive-foreground" : "text-muted-foreground")} role={props.error ? "alert" : undefined}>
+        <p id={messageId} className={cn(props.size === "lg" ? "text-sm" : "text-xs", props.error ? "text-destructive-foreground" : "text-muted-foreground")} role={props.error ? "alert" : undefined}>
           {message}
         </p>
       ) : null}
@@ -43,8 +76,23 @@ export type SecretInputHandle = { take(): string; focus(): void; clear(): void }
  * can't leak through devtools, re-renders or error reports (OpenWork's
  * secret-input pattern). The value travels once, via take().
  */
-export const SecretInput = forwardRef<SecretInputHandle, { id: string; placeholder?: string; disabled?: boolean; autoFocus?: boolean; invalid?: boolean; describedBy?: string; testId?: string; onPresenceChange?: (present: boolean) => void; onSubmit?: () => void }>(
+export type SecretInputProps = {
+  id: string;
+  placeholder?: string;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+  testId?: string;
+  /** `md` (default) the compact pill; `lg` the 48px soft field next to `Input size="lg"`. */
+  size?: ControlSize;
+  onPresenceChange?: (present: boolean) => void;
+  onSubmit?: () => void;
+};
+
+export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
   function SecretInput(props, ref) {
+    const lg = props.size === "lg";
     const input = useRef<HTMLInputElement>(null);
     const [visible, setVisible] = useState(false);
     useImperativeHandle(ref, () => ({
@@ -79,7 +127,7 @@ export const SecretInput = forwardRef<SecretInputHandle, { id: string; placehold
           data-testid={props.testId}
           data-1p-ignore=""
           data-lpignore="true"
-          className={cn(CONTROL, "h-9 rounded-full pe-10 font-mono pointer-coarse:h-10")}
+          className={cn(CONTROL, "font-mono", lg ? cn(CONTROL_LG, "h-12 rounded-lg pe-12") : "h-9 rounded-full pe-10 pointer-coarse:h-10")}
           onInput={(event) => props.onPresenceChange?.(event.currentTarget.value.trim().length > 0)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -90,7 +138,10 @@ export const SecretInput = forwardRef<SecretInputHandle, { id: string; placehold
         />
         <button
           type="button"
-          className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-full text-muted-foreground hover:text-foreground"
+          className={cn(
+            "absolute inset-y-0 end-0 flex items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            lg ? "w-12 rounded-e-lg" : "w-10 rounded-e-full",
+          )}
           onClick={() => setVisible((value) => !value)}
           aria-label={visible ? copy.keys.hide : copy.keys.show}
           aria-pressed={visible}

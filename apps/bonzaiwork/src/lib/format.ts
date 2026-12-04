@@ -20,10 +20,16 @@ const integer = once(() => new Intl.NumberFormat(LOCALE));
 const compact = once(() => new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }));
 const money = new Map<string, Intl.NumberFormat>();
 
-function startOfDay(timestamp: number): number {
+/** Local midnight of the day a moment falls on. */
+export function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
   date.setHours(0, 0, 0, 0);
   return date.getTime();
+}
+
+/** Lower-case without accents, so "financien" finds "Financiën" (every search box folds with it). */
+export function fold(text: string): string {
+  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 /** "zojuist", "5 minuten geleden", "gisteren", "12 okt". */
@@ -72,10 +78,6 @@ export function formatDuration(ms: number): string {
   return restMinutes ? `${hours} u ${restMinutes} min` : `${hours} u`;
 }
 
-export function formatNumber(value: number): string {
-  return integer().format(value);
-}
-
 /** "12,3K" for big counts, exact below 10.000. */
 export function formatTokens(value: number): string {
   return value < 10_000 ? integer().format(value) : compact().format(value);
@@ -96,9 +98,4 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} KB`;
   return `${(bytes / (1024 * 1024)).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} MB`;
-}
-
-/** "3 chats", "1 chat". */
-export function plural(count: number, one: string, many: string): string {
-  return `${integer().format(count)} ${count === 1 ? one : many}`;
 }

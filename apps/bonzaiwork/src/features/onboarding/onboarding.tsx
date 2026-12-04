@@ -15,7 +15,8 @@ import { useUi } from "../shell/ui-store";
  * name, the key, starter chips and "Begin". The key is required and checked before the project
  * opens (create → link; a refused key keeps the person here with the error under the field, C6).
  * In user mode the one key is linked first. Lands in the new project's empty chat with the composer focused. No sentence explains the interface (P1); the server row keeps its URL for
- * the smoke test but no longer names the vendor (C3).
+ * the smoke test but no longer names the vendor (C3). UI v2: a white card on the stone window, the
+ * title at page-title scale.
  */
 export function Onboarding() {
   const backend = useBackend();
@@ -34,11 +35,11 @@ export function Onboarding() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center overflow-y-auto bg-background px-4 py-10">
+    <main className="flex min-h-dvh items-center justify-center overflow-y-auto bg-shell px-4 py-10">
       {/* No header here: in the desktop shell this strip moves the window. */}
       <div className="fixed inset-x-0 top-0 h-10" data-titlebar="strip" aria-hidden="true" />
       <form
-        className="flex w-full max-w-sm flex-col gap-6"
+        className="flex w-full max-w-lg flex-col gap-6 rounded-window bg-background px-6 py-8 shadow-card sm:px-10 sm:py-10"
         data-testid="welcome"
         onSubmit={(event) => {
           event.preventDefault();
@@ -55,14 +56,14 @@ export function Onboarding() {
           ) : null}
         </div>
 
-        {/* ≤ 20px with slight negative tracking (V1); the one title on the screen (P2). */}
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">{copy.onboarding.title}</h1>
+        {/* The one title on the screen (P2), at the UI v2 page-title scale (40px; deliberately above DESIGN.md V1, per the sketches). */}
+        <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">{copy.onboarding.title}</h1>
 
-        <NameField draft={draft} autoFocus />
+        <NameField draft={draft} autoFocus size="lg" />
         <StarterField draft={draft} />
-        <KeyField draft={draft} required hint testId="litellm-key-input" />
+        <KeyField draft={draft} required hint testId="litellm-key-input" size="lg" />
         {draft.asksKey && status.data?.litellmBaseUrl ? (
-          <div className="flex min-w-0 items-baseline gap-3 text-xs">
+          <div className="flex min-w-0 items-baseline gap-3 text-sm">
             <span className="shrink-0 text-muted-foreground">{copy.newProject.server}</span>
             <span className="min-w-0 truncate font-mono text-subtle-foreground" data-testid="litellm-server" title={status.data.litellmBaseUrl}>
               {status.data.litellmBaseUrl}
@@ -77,7 +78,7 @@ export function Onboarding() {
         ) : null}
         {readOnly ? <Locked>{copy.settings.readOnly}</Locked> : null}
 
-        <Button type="submit" variant="primary" size="lg" disabled={draft.busy || readOnly} data-testid="litellm-key-submit">
+        <Button type="submit" variant="primary" size="lg" className="mt-2 h-12 rounded-full text-base" disabled={draft.busy || readOnly} data-testid="litellm-key-submit">
           {draft.busy ? copy.onboarding.beginning : copy.onboarding.begin}
         </Button>
       </form>

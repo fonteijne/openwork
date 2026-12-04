@@ -10,6 +10,7 @@ import { copy } from "~/copy";
 import { PostLine } from "~/features/agenda/bridge-post-field";
 import { href, type SettingsGroup } from "~/lib/router";
 
+import { visibilityLabel } from "../project/frame";
 import { connectionsSummary } from "./connections";
 import { allowedSummary } from "./models";
 import { usageText } from "./group-toegang";
@@ -82,6 +83,8 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
         {group !== "project" ? (
           <>
             {backend.capabilities.agenda ? <OverviewRow label={copy.settings.overviewRows.post} value={agenda.data ? <PostLine post={post} className="min-w-0 truncate text-muted-foreground" /> : "…"} href={link("project")} openLabel={open("project")} /> : null}
+            <OverviewRow label={copy.ui2.project.settings.client} value={project.client ?? copy.ui2.project.settings.clientEmpty} href={link("project")} openLabel={open("project")} />
+            <OverviewRow label={copy.ui2.project.visibility.label} value={visibilityLabel(project.visibility)} href={link("project")} openLabel={open("project")} />
             <OverviewRow label={copy.settings.overviewRows.folder} value={<span title={project.path}>{folderName(project.path)}</span>} href={link("project")} openLabel={open("project")} />
           </>
         ) : null}
