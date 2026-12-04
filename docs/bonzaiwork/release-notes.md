@@ -164,6 +164,10 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   onder Instellingen › Brein.
 - **Op een telefoon of smal venster** is de onderste tabbalk weg; de zijbalk schuift uit met de knop
   linksboven.
+- **Een nieuw gedeeld brein begint met het PARACODE-sjabloon** (`AGENTS.md` als router, `_system/Registry.md`,
+  `HARNESS/` met werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`), niet meer met
+  `knowledge/` en `workflows/`. Bestaande breinen veranderen niet. De knop "Brein inrichten", de
+  nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
 - **Een bestaande notitiemap kiezen kan niet meer** bij het maken van een agent.
 - **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.
 - Een brein dat nog een oude kopie van de skills in zijn repo heeft, blijft in dat project die oude versie
@@ -179,6 +183,7 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
+  - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
 - **Niet getest tegen het echte**: de agent tegen echte Outlook- en Slack-accounts (zie

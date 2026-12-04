@@ -92,8 +92,15 @@ describe("sjabloon", () => {
     expect([...TEMPLATE_FILES.keys()].sort()).toEqual(files.filter((file) => file !== "vendor/README.md").sort());
     // Skills and commands are shipped by the app, not written into a brain (managed.ts).
     expect([...templateTargets("project").keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
-    expect([...templateTargets("project", { skills: true }).keys()]).toContain(".opencode/skills/icm-architect/SKILL.md");
+    expect([...templateTargets("project", { skills: true, legacyProject: true }).keys()]).toContain(".opencode/skills/icm-architect/SKILL.md");
     expect([...templateTargets("personal").keys()]).toContain("_meta/voorkeuren.md");
+    // A project brain is the PARACODE starter (templates/project-brain/), file for file, and nothing else.
+    const project = templateTargets("project", { skills: true });
+    expect([...project.keys()].sort()).toEqual([...TEMPLATE_FILES.keys()].filter((path) => path.startsWith("project-brain/")).map((path) => path.slice("project-brain/".length)).sort());
+    expect(project.get("_system/Registry.md")).toBe("project-brain/_system/Registry.md");
+    expect(project.has("_meta/schema.md")).toBe(false);
+    expect([...templateTargets("personal").keys()].some((path) => path.startsWith("_system/") || path.startsWith("HARNESS/"))).toBe(false);
+    expect([...templateTargets("project", { legacyProject: true }).keys()]).toContain("_meta/schema.md");
     for (const [path, content] of TEMPLATE_FILES) if (path.includes("commands/")) expect(content).not.toMatch(/!`/);
   });
 
@@ -119,7 +126,7 @@ describe("OKF in de sync", () => {
     const w = await createWorld({ empty: true });
     const scratch = join(w.root, "tpl");
     await mkdir(scratch, { recursive: true });
-    await applyTemplate(scratch, { kind: "project", name: "Sales", description: "Kennis van sales.", now: new Date("2026-10-29T09:00:00Z") });
+    await applyTemplate(scratch, { kind: "project", name: "Sales", description: "Kennis van sales.", now: new Date("2026-10-29T09:00:00Z"), legacyProject: true });
     const files: Record<string, string> = {};
     async function walk(dir: string) {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -248,7 +255,7 @@ describe("Klopt, inrichten en de vertrouwenstrede", () => {
 
   test("Klopt zet verified, laat generated staan en deelt", async () => {
     world = await createWorld({ empty: true });
-    const a = await world.user("Anna");
+    const a = await world.user("Anna", { legacyProjectTemplate: true });
     const setUp = await a.sync.setUp({ name: "Sales", description: "Wat sales weet." });
     expect(setUp.written).toContain("_meta/schema.md");
     expect(setUp.status.state).toBe("synced");

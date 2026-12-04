@@ -14,7 +14,8 @@ Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna dee
 | `src/trust.ts` | Wat code kan draaien (plugins, agents, `opencode.json`, commando's met shell, `_tools/`) en de sparse-checkout-regels die het buiten de map houden |
 | `src/okf.ts` | OKF v0.2 vóór elke commit: conformiteit, `generated` (AI en mens apart), `index.md` per map, `log.md`, `references/` onveranderlijk; "Klopt" (`verified`) en de vertrouwenstrede voor de UI |
 | `src/icm.ts` | Structuurcontrole van stapcontracten in `workflows/`; waarschuwingen voor een lange `AGENTS.md` en kennis die naar werkwijzen linkt |
-| `src/template.ts`, `templates/` | Het breinsjabloon (team en persoonlijk), skills `okf-ingest`, `okf-query`, `okf-lint` en het meegeleverde `icm-architect` (MIT), commando's `/verwerk`, `/vastleggen`, `/onderhoud`, `/werkwijze`. `src/template-files.ts` bundelt ze als tekst |
+| `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` geeft het oude teamsjabloon. Zie "Projectbrein-sjabloon" hieronder |
+| `src/template.ts`, `templates/` | Het breinsjabloon (persoonlijk, en het oude teamsjabloon), skills `okf-ingest`, `okf-query`, `okf-lint` en het meegeleverde `icm-architect` (MIT), commando's `/verwerk`, `/vastleggen`, `/onderhoud`, `/werkwijze`. `src/template-files.ts` bundelt ze als tekst (`bun scripts/template-manifest.ts` maakt dat bestand opnieuw) |
 | `src/managed.ts` | De skills (`okf-*`, `icm-architect`) en commando's die de app levert: bij elke start naar `<state>/managed/` geschreven en via de config-map van de engine in elk project. Een brein krijgt geen kopie meer; `BONZAIWORK_MANAGED_SKILLS=0` zet dat terug |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken` en `voorkeur_voorstellen` |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
@@ -22,6 +23,29 @@ Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna dee
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server, met twee gebruikers. De SSH-tests
 tegen een echte `sshd` worden overgeslagen als `sshd` hier niet kan starten.
+
+## Projectbrein-sjabloon
+
+Een nieuw gedeeld projectbrein ("Inrichten" in een lege repository, of "Deel als nieuw brein") begint met
+het PARACODE-sjabloon uit [fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template).
+Die repository is privé en wordt hier alleen gelezen: de app haalt hem niet op, en een brein werkt nooit bij
+vanuit het sjabloon. Een kopie staat in `templates/project-brain/` en gaat als tekst mee in de build;
+`src/project-brain-template.ts` zegt van welke commit. De eerste commit van een brein noemt die commit
+(`Sjabloon: project-brain-template@<commit>`).
+
+Het sjabloon bijwerken, op een machine waarvan git de privérepository kan lezen:
+
+```bash
+pnpm --filter @bonzaiwork/brains template:pull
+```
+
+Met `-- --ref <branch|tag|commit>` haal je een andere stand op. Het script vervangt `templates/project-brain/`
+door de bestanden van die commit, legt de commit vast en maakt `src/template-files.ts` opnieuw. Lees de diff
+na voor je commit: deze repository is openbaar, en alles uit het sjabloon gaat mee in de app.
+
+Bestaande bestanden blijven staan; een eigen `AGENTS.md` krijgt de router van het sjabloon eronder.
+Het sjabloon heeft geen `knowledge/`: de OKF-controles en de OKF-onderdelen van de app (Klopt, de
+nieuwsroutine, het wekelijks onderhoud, "Brein inrichten") doen in zo'n brein niets of passen er nog niet bij.
 
 ## Windows
 

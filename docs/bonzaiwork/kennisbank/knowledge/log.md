@@ -1,6 +1,8 @@
 # Logboek
 
 ## 2026-12-04
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/serene-cori-dlsz2u
+* **Creation**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/serene-cori-dlsz2u
 * **Update**: [Slack-to-do's als eigen lijst op Taken](besluiten/functies/slack-todos-op-vandaag.md) - sessie op t3/slack-todos-bonzaiwork
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op t3/slack-todos-bonzaiwork
 * **Update**: [App-naam BonzaiWork](besluiten/platform/app-naam.md) - sessie op claude/keen-hawking-my20oq

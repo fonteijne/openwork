@@ -432,6 +432,10 @@ paden noemen (§6.5).
 
 ### 6.1 Structuur
 
+> **Bijgewerkt (december 2026):** een nieuw gedeeld projectbrein begint niet meer met deze structuur maar
+> met het PARACODE-sjabloon uit fonteijne/project-brain-template (README, besluit S2). Deze structuur geldt
+> nog voor het persoonlijke brein, voor bestaande breinen en met `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`.
+
 ```
 AGENTS.md                 ICM-ingang (laag 0): wat dit brein is en waar alles staat; alleen routering
 _meta/
