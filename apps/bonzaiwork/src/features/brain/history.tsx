@@ -5,13 +5,14 @@ import type { BrainHistoryEntry } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem } from "~/components/ui/menu";
-import { Row, Section, Skeleton } from "~/components/ui/misc";
+import { Row, Skeleton } from "~/components/ui/misc";
 import { copy, listNames } from "~/copy";
 import { relativeTime } from "~/lib/format";
 import { navigate } from "~/lib/router";
 
 import { useBrainAction } from "./actions";
 import { entryNotes, noteTitle } from "./model";
+import { BrainSection } from "./section";
 
 const RECENT = 6;
 
@@ -81,7 +82,7 @@ export function HistorySection(props: { projectId: string; readOnly: boolean }) 
   const recent = entries.slice(0, RECENT);
   const older = entries.slice(RECENT);
   return (
-    <Section title={copy.brain.history.title}>
+    <BrainSection title={copy.brain.history.title}>
       {history.isLoading ? (
         <div className="flex flex-col gap-2 py-3" aria-hidden="true">
           <Skeleton className="h-9 w-full" />
@@ -103,6 +104,6 @@ export function HistorySection(props: { projectId: string; readOnly: boolean }) 
           ) : null}
         </>
       )}
-    </Section>
+    </BrainSection>
   );
 }

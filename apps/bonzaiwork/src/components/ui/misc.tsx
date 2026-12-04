@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import type { ChatStatus } from "~/backend/types";
 import { cn } from "~/lib/cn";
 
 /** Loading keeps the destination layout (DESIGN.md States): skeletons, not "Loading…". */
@@ -9,10 +8,14 @@ export function Skeleton(props: { className?: string }) {
   return <span aria-hidden="true" className={cn("block animate-pulse rounded-md bg-muted", props.className)} />;
 }
 
-/** One key or chord ("⏎", "⌘⏎", "esc") as a keycap in the surrounding ink (AA at 11px); the border keeps it quiet. */
+/**
+ * One key or chord ("⏎", "⌘⏎", "esc") as a keycap in the surrounding ink (AA at 11px); the border keeps it quiet.
+ * Touch screens have no esc or number keys, so the keycap drops on a coarse pointer; a reference table that must
+ * still list the keys there opts back in with `pointer-coarse:inline-flex`.
+ */
 export function Kbd(props: { children: ReactNode; className?: string }) {
   return (
-    <kbd className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded border border-current/25 px-1 font-sans text-[11px] leading-none text-current", props.className)}>
+    <kbd className={cn("inline-flex h-4 min-w-4 items-center justify-center rounded border border-current/25 px-1 font-sans text-[11px] leading-none text-current pointer-coarse:hidden", props.className)}>
       {props.children}
     </kbd>
   );
@@ -22,11 +25,12 @@ export type KbdHint = { keys: ReactNode; label: ReactNode };
 
 /**
  * A quiet row of chords (DESIGN.md S6, T5): "⏎ bijsturen · ⌘⏎ na afloop · esc annuleren". The
- * hint belongs to the focused element next to it; the row itself is not interactive.
+ * hint belongs to the focused element next to it; the row itself is not interactive. Like `Kbd`, the
+ * whole row drops on touch screens, where labels without their keys would mean nothing.
  */
 export function KbdRow(props: { hints: readonly KbdHint[]; className?: string }) {
   return (
-    <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle-foreground", props.className)}>
+    <span className={cn("inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle-foreground pointer-coarse:hidden", props.className)}>
       {props.hints.map((hint, index) => (
         <span key={index} className="inline-flex items-center gap-1.5">
           {index > 0 ? (
@@ -39,24 +43,6 @@ export function KbdRow(props: { hints: readonly KbdHint[]; className?: string })
         </span>
       ))}
     </span>
-  );
-}
-
-/** Color marks the minority that needs attention (V2): idle chats show nothing. */
-export function StatusDot(props: { status: ChatStatus; className?: string; label?: string }) {
-  if (props.status === "idle") return null;
-  return (
-    <span
-      role={props.label ? "img" : undefined}
-      aria-label={props.label}
-      className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        props.status === "running" && "bw-pulse bg-electric-9",
-        props.status === "waiting" && "bg-amber-9",
-        props.status === "failed" && "bg-red-9",
-        props.className,
-      )}
-    />
   );
 }
 
@@ -107,6 +93,33 @@ export function Locked(props: { children: ReactNode; className?: string }) {
     <span className={cn("inline-flex items-center gap-1.5 text-xs text-muted-foreground", props.className)}>
       <Lock className="size-3.5 shrink-0" />
       {props.children}
+    </span>
+  );
+}
+
+export type MetaPart = ReactNode | null | undefined | false;
+
+/**
+ * A quiet line of facts joined by " · " ("Concept · Markdown", "Alleen jij · Vandaag"). The dots
+ * separate data, so C7 allows them; empty parts are skipped and nothing renders without any.
+ * Screen readers hear a comma instead of the dot.
+ */
+export function MetaLine(props: { parts: readonly MetaPart[]; size?: "xs" | "sm"; className?: string }) {
+  const parts = props.parts.filter((part) => part !== null && part !== undefined && part !== false && part !== "");
+  if (parts.length === 0) return null;
+  return (
+    <span className={cn("min-w-0 truncate text-subtle-foreground", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
+      {parts.map((part, index) => (
+        <Fragment key={index}>
+          {index > 0 ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="sr-only">, </span>
+            </>
+          ) : null}
+          {part}
+        </Fragment>
+      ))}
     </span>
   );
 }

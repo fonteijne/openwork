@@ -28,6 +28,8 @@ import {
 import { createAgendaClient } from "./agenda";
 import { createTodayClient } from "./today";
 import { createBrainsClient } from "./brains";
+import { createLiveExtras } from "./extras";
+import { normalizeClient } from "../links";
 import { hasDesktopBridge, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
 import { enc, probe, request, type Connection } from "./http";
@@ -238,6 +240,11 @@ export async function createLiveBackend(): Promise<Backend> {
     brains: brainsOnServer,
     agenda: agendaOnServer,
     today: todayOnServer,
+    // No recordings, team or sharing routes on the server yet (ontbrekende-server-routes.md).
+    recordings: false,
+    members: false,
+    sharing: false,
+    links: metaOnServer ? "server" : "device",
   };
 
   const workspaces = new Map<string, Workspace>();
@@ -397,6 +404,9 @@ export async function createLiveBackend(): Promise<Backend> {
       key: key ?? { hasKey: false, keyHint: null },
       defaultModel: model,
       allowedModels: projectMeta.allowedModels,
+      client: projectMeta.client,
+      // Nothing can be shared without a sharing backend: never pretend it is.
+      visibility: "private",
     };
   }
 
@@ -667,15 +677,17 @@ export async function createLiveBackend(): Promise<Backend> {
         const listed = await listWorkspaces();
         const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
         if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
-        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels });
+        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
         if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
         if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
         return projectById(id);
       },
       async update(projectId, patch) {
-        const { name, archived, ...rest } = patch;
+        // `visibility` is dropped: every live project is private until the server can share (caps.sharing).
+        const { name, archived, visibility: _visibility, client, ...rest } = patch;
         if (name) await req(`/workspaces/${enc(projectId)}/display-name`, { method: "PATCH", body: { displayName: name }, ...host });
         const metaPatch: Partial<ProjectMeta> = { ...rest };
+        if (client !== undefined) metaPatch.client = normalizeClient(client);
         if (archived !== undefined) metaPatch.archivedAt = archived ? Date.now() : null;
         if (Object.keys(metaPatch).length) await meta.patch(projectId, metaPatch);
         if (name) await listWorkspaces();
@@ -773,6 +785,32 @@ export async function createLiveBackend(): Promise<Backend> {
       async setPinned(projectId, chatId, pinned) {
         const projectMeta = await meta.get(projectId);
         await meta.patch(projectId, { pinnedChatIds: pinned ? [...new Set([...projectMeta.pinnedChatIds, chatId])] : projectMeta.pinnedChatIds.filter((id) => id !== chatId) });
+      },
+      async pinned(projectId, except) {
+        const projectMeta = await meta.get(projectId);
+        const skip = new Set(except);
+        const wanted = projectMeta.pinnedChatIds.filter((id) => !skip.has(id));
+        if (!wanted.length) return [];
+        const engineTarget = await target(projectId);
+        const gone = new Set<string>();
+        const sessions = await Promise.all(
+          wanted.map((id) =>
+            engine.getSession(engineTarget, id).catch((failure: unknown) => {
+              if (failure instanceof BackendError && failure.status === 404) gone.add(id);
+              // Any other failure leaves this one chat out until the next poll; the list still answers.
+              return null;
+            }),
+          ),
+        );
+        if (gone.size) {
+          const latest = await meta.get(projectId);
+          await meta.patch(projectId, { pinnedChatIds: latest.pinnedChatIds.filter((id) => !gone.has(id)) }).catch(() => undefined);
+        }
+        return sessions.flatMap((session) => {
+          if (!session) return [];
+          projectOfChat.set(session.id, projectId);
+          return [toChat(projectId, session, projectMeta, knownStatus(session.id))];
+        });
       },
       async setArchived(projectId, chatId, archived) {
         // The v2 engine cannot archive (V2_SESSION_ARCHIVE_UNAVAILABLE): BonzaiWork keeps the list.
@@ -1139,6 +1177,8 @@ export async function createLiveBackend(): Promise<Backend> {
 
     agenda: createAgendaClient(req, { available: agendaOnServer }),
     today: createTodayClient(req, { available: todayOnServer }),
+
+    ...createLiveExtras(meta),
 
     feedback: {
       async collect(notes) {

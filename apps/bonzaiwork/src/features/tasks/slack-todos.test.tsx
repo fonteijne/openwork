@@ -9,8 +9,8 @@ import { createDemoBackend } from "~/backend/demo";
 import { localDate, type SlackTodo, type SlackTodos } from "~/backend/types";
 import { copy } from "~/copy";
 
-import { slackTodoLate, slackTodosShown } from "./model";
-import { SlackTodosSection } from "./today-sections";
+import { slackTodoLate, slackTodosShown } from "../today/model";
+import { SlackTodosSection } from "./tasks-page";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -22,14 +22,14 @@ const todo = (id: string, patch: Partial<SlackTodo> = {}): SlackTodo => ({
 let host: HTMLElement;
 let root: Root;
 
-function setup(todos: SlackTodos, compact = false) {
+function setup(todos: SlackTodos) {
   const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
   const done = vi.spyOn(backend.today, "setSlackTodoDone").mockResolvedValue(undefined);
   act(() => {
     root.render(
       <QueryClientProvider client={new QueryClient()}>
         <BackendProvider backend={backend}>
-          <SlackTodosSection todos={todos} compact={compact} />
+          <SlackTodosSection todos={todos} />
         </BackendProvider>
       </QueryClientProvider>,
     );
@@ -50,17 +50,17 @@ afterEach(() => {
   host.remove();
 });
 
-describe("To-do's in Slack op Vandaag", () => {
+describe("To-do's in Slack op Taken", () => {
   it("toont niets zonder to-do's en zonder fout", () => {
     setup({ items: [], error: null });
-    expect(host.querySelector('[data-testid="home-slack-todos"]')).toBeNull();
+    expect(host.querySelector('[data-testid="tasks-slack-todos"]')).toBeNull();
   });
 
   it("een rij per to-do: tekst, wie en waar, de datum, en een link die opent", () => {
     setup({ items: [todo("message:C1:1.0", { due: "2020-01-01" }), todo("reminder:Sa1", { kind: "reminder", author: null, channel: null, link: null, text: "Zelf geschreven" })], error: null });
     expect(rows()).toHaveLength(2);
     expect(rows()[0]?.textContent).toContain("Mila Bakker in #sales");
-    expect(rows()[0]?.textContent).toContain(copy.today.late);
+    expect(rows()[0]?.textContent).toContain(copy.ui2.home.tasks.lateSuffix);
     expect(rows()[0]?.querySelector(`button[aria-label="${copy.today.slackTodos.openLabel("To-do message:C1:1.0")}"]`)).not.toBeNull();
     expect(rows()[1]?.textContent).toContain("Eigen to-do");
     // No link for a to-do the person wrote: no dead "Openen".
@@ -84,9 +84,9 @@ describe("To-do's in Slack op Vandaag", () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it("in één kolom drie rijen, de rest achter Nog n", () => {
-    setup({ items: ["a", "b", "c", "d", "e"].map((id) => todo(`reminder:Sa${id}`)), error: null }, true);
-    expect(rows()).toHaveLength(3);
+  it("vijf rijen, de rest achter Nog n", () => {
+    setup({ items: ["a", "b", "c", "d", "e", "f", "g"].map((id) => todo(`reminder:Sa${id}`)), error: null });
+    expect(rows()).toHaveLength(5);
     expect(host.textContent).toContain(copy.home.more(2));
   });
 });
@@ -98,10 +98,9 @@ describe("de keuzes achter de lijst", () => {
     expect(slackTodoLate({ due: null }, today)).toBe(false);
   });
 
-  it("vijf naast elkaar, drie in één kolom", () => {
-    const items = [1, 2, 3, 4, 5, 6];
-    expect(slackTodosShown(items, false)).toEqual({ first: [1, 2, 3, 4, 5], more: [6] });
-    expect(slackTodosShown(items, true)).toEqual({ first: [1, 2, 3], more: [4, 5, 6] });
+  it("vijf meteen, de rest daarna", () => {
+    expect(slackTodosShown([1, 2, 3, 4, 5, 6])).toEqual({ first: [1, 2, 3, 4, 5], more: [6] });
+    expect(slackTodosShown([1, 2])).toEqual({ first: [1, 2], more: [] });
   });
 });
 

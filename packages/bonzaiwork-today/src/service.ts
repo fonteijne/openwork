@@ -193,10 +193,10 @@ export function createTodayService(deps: TodayDeps) {
     return { items: shown, error: slackTodosError };
   }
 
-  /** The person ticked a Slack To-do on Vandaag (or opened it again): only their own list changes. */
+  /** The person ticked a Slack To-do on Taken (or opened it again): only their own list changes. */
   async function setSlackTodoDone(id: string, done: boolean): Promise<void> {
     if (!isSlackTodoId(id)) throw new TodayError(400, "invalid_slack_todo", "Dit is geen to-do uit Slack.");
-    if (!slackTodosOn()) throw new TodayError(409, "slack_todos_off", "To-do's uit Slack staan uit. Zet ze aan bij Instellingen → Agent op Vandaag.");
+    if (!slackTodosOn()) throw new TodayError(409, "slack_todos_off", "To-do's uit Slack staan uit. Zet ze aan bij Instellingen → Agent (Voor jou en Taken).");
     const todo = slackTodos?.find((entry) => entry.id === id);
     try {
       await deps.slack.todoDone(id, done);
@@ -213,7 +213,7 @@ export function createTodayService(deps: TodayDeps) {
       void refreshSlackTodos(true);
     }
     await store.save();
-    deps.log("info", "Slack To-do changed from Vandaag", { done });
+    deps.log("info", "Slack To-do changed from Taken", { done });
   }
 
   function items(now: number): DayItem[] {

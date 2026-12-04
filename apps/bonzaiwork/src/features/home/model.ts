@@ -1,4 +1,4 @@
-import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Project, Routine } from "~/backend/types";
+import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 import { readLocal, writeLocal } from "~/lib/storage";
 
 /**
@@ -13,14 +13,6 @@ const DAY = 24 * 60 * 60_000;
 export const MAX_CARDS = 5;
 /** At most this many rows in "Terwijl je weg was" (brief §5). */
 export const MAX_AWAY_ROWS = 8;
-/** At most this many project rows before "Alle projecten" (brief §5). */
-export const MAX_PROJECT_ROWS = 5;
-
-/** The project a new chat starts in (the ⌘N picker, the palette's typed intent): the one used last when it is still listed, else the first pinned, else the first. */
-export function defaultProjectId(lastProjectId: string | null, projects: readonly Project[]): string | null {
-  if (lastProjectId && projects.some((project) => project.id === lastProjectId)) return lastProjectId;
-  return projects.find((project) => project.pinned)?.id ?? projects[0]?.id ?? null;
-}
 
 /** One stable key per card, so a card that was answered can leave before the next poll. */
 export function attentionKey(item: AttentionItem): string {
@@ -40,11 +32,6 @@ export function attentionKey(item: AttentionItem): string {
     case "world":
       return `world:${item.item.key}`;
   }
-}
-
-/** The chat a card is about, for "Chat openen" and the project row's second line. */
-export function attentionChat(item: AttentionItem): { chatId: string; title: string } | null {
-  return item.kind === "permission" || item.kind === "question" || item.kind === "chat_failed" ? { chatId: item.chatId, title: item.chatTitle } : null;
 }
 
 export function attentionProjectId(item: AttentionItem): string | null {
@@ -94,11 +81,6 @@ export function nextRoutine(routines: readonly Routine[], now = Date.now()): Rou
     if (!next || (next.nextRunAt ?? 0) > routine.nextRunAt) next = routine;
   }
   return next;
-}
-
-/** The one thing in a project that needs the person: its first card (the list is already sorted). */
-export function projectNeed(projectId: string, items: readonly AttentionItem[]): AttentionItem | null {
-  return items.find((item) => attentionProjectId(item) === projectId) ?? null;
 }
 
 /** The text of the last message the person sent, for "Opnieuw" (revert + send). */

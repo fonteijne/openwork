@@ -1,27 +1,67 @@
 ---
 type: System
 title: "De BonzaiWork-app"
-description: "React-app in apps/bonzaiwork met één Backend-interface en twee implementaties (live en demo); importeert niets uit de upstream-UI."
-tags: [ui, frontend, react]
+description: "React-app in apps/bonzaiwork (UI v2): tabbalk met sessies, zijbalk, projecten met tabbladen; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten."
+tags: [ui, frontend, react, ui-v2]
 resource: ../../../../../apps/bonzaiwork
 sources:
   - id: app
     resource: ../references/app-readme.md
     title: README van de BonzaiWork-app
-  - id: overhaul
-    resource: ../references/ui-ux-overhaul.md
-    title: "UI/UX-overhaul: Vandaag"
+  - id: uiv2
+    resource: ../references/ui-v2.md
+    title: "De nieuwe UI (v2)"
+  - id: routes
+    resource: ../references/ontbrekende-server-routes.md
+    title: "Ontbrekende server-routes"
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: mobiel
+    resource: ../references/mobiele-app-plan.md
+    title: "Mobiele app (iPhone): implementatieplan"
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
 status: draft
 ---
 # De BonzaiWork-app
 
-De werkapp: chats met AI, projecten, routines, breinen en de agenda. De app opent op **Vandaag** (wat
-wacht op jou, wat loopt, wat gebeurde terwijl je weg was); projecten zijn containers met
-tabbladen.[^app][^overhaul]
+De werkapp: sessies met AI, projecten, gesprekken, taken, routines, breinen en de agenda. Dit is de nieuwe UI (v2),
+een volledige vervanging van de opzet met "Vandaag". De app opent op **Voor jou**: wat op je wacht, wat loopt, wat
+gebeurde terwijl je weg was, en je dag.[^app][^uiv2] Details, schermen en screenshots staan in
+[`ui-v2.md`](../references/ui-v2.md).
+
+## Het venster
+
+- **Tabbalk** bovenin: de knop voor de zijbalk, terug en vooruit, de open **sessies** als tabbladen met "+", en
+  rechts de Bonzai Gateway-pil. Tabbladen blijven op dit apparaat bewaard (`bonzaiwork.tabs.v1`); het × archiveert
+  niets. Er is geen pagina-bovenbalk meer.[^uiv2]
+- **Zijbalk**: zoeken (⌘K), "Nieuw gesprek" (⌘N, start een sessie), dan Voor jou, Taken, Projecten en Gesprekken,
+  daaronder Vastgemaakt en Recente sessies, onderaan de agenda-statusregel, Instellingen en het gebruikersmenu.
+  Onder 1024px een uitschuifpaneel.[^uiv2]
+- **Inhoudskaart**: de pagina in een witte kaart naast de steenkleurige shell.[^uiv2]
+
+Code: `src/features/shell/` (tabbalk, zijbalk, `tabs-model.ts`, `tabs-store.ts`).[^uiv2]
+
+## Routes
+
+Hash-routes in `src/lib/router.ts`; oude adressen (`#/vandaag`, oude instellingen-secties, `#/p/:id/routines`)
+komen op de nieuwe plek uit.[^uiv2]
+
+| Route | Scherm |
+|---|---|
+| `#/`, `#/taken`, `#/sessies`, `#/nieuw[/:project]` | Voor jou, Taken, Sessies, Nieuw gesprek |
+| `#/gesprekken[/:id]`, `#/projecten` | Gesprekken, Projecten |
+| `#/p/:id` en `#/p/:id/{gesprekken,bestanden,updates,leden,links,instellingen}` | een project en zijn tabbladen |
+| `#/p/:id/c/:sessie` | een sessie |
+| `#/instellingen[/:groep]`, `#/brein`, `#/routines`, `#/welkom` | instellingen, Jouw agent, Routines, eerste start |
+
+## Project en sessie
+
+- Een **project** heeft de tabbladen Sessies (de projecthome: composer met suggesties, recente documenten en
+  sessies), Gesprekken, Bestanden, Updates (activiteit en routines), Leden, Links en Instellingen (Project, Agent,
+  Toegang, Brein, Technisch).[^uiv2]
+- Een **sessie** toont een kruimelpad, Antwoord en Bronnen, een documentpaneel naast het antwoord, en een
+  sessiemenu met model, werkwijze, uitvoermodus, sessie-info en archiveren. Dat vervangt de oude Details-kolom.[^uiv2]
 
 ## Twee backends, één interface
 
@@ -30,10 +70,12 @@ Alle schermen praten met `Backend` (`src/backend/types.ts`); `src/backend/select
 | Backend | Wanneer | Wat |
 |---|---|---|
 | Live (`src/backend/live/`) | in de desktopshell, of in dev met `?server=…&token=…` | de lokale OpenWork-server, de v2-engine per project en de `/bonzaiwork/*`-routes |
-| Demo (`src/backend/demo/`) | overal anders | draait in de browser met voorbeeldprojecten en alle staten, in `localStorage` |
+| Demo (`src/backend/demo/`) | overal anders | draait in de browser met voorbeelddata, ook voor wat live nog op een route wacht (dicteren staat ook in de demo uit), in `localStorage` |
 
-Ontbreekt een BonzaiWork-route op de server (een 404), dan toont de UI de vergrendelde staat in plaats
-van een fout, of bewaart ze metadata per apparaat.[^app]
+`Capabilities` zegt wat de backend kan. Live staan `recordings`, `members` en `sharing` uit en is `links`
+`"device"` zolang `/bonzaiwork/projects` ontbreekt. Een functie zonder route staat zichtbaar op slot met de reden (DESIGN P4); de app doet nooit alsof. Ontbreekt
+`/bonzaiwork/projects`, dan bewaart de app projectmetadata per apparaat.[^routes][^app] Welke functie op welke route
+wacht: [`ontbrekende-server-routes.md`](../references/ontbrekende-server-routes.md).
 
 ## Los van de upstream-UI
 
@@ -43,16 +85,27 @@ in hun UI raken deze app dus niet.[^app][^readme]
 ## Stack
 
 Vite, React 19, TypeScript strict zonder `any` of `as`, Tailwind CSS v4, Base UI, TanStack Query,
-zustand. Alle teksten in `copy.ts`, in het Nederlands; serverfouten worden Nederlandse zinnen per `code`
-(`http.ts`). Vormgeving volgt `DESIGN.md`.[^app]
+zustand. Alle teksten in `copy.ts` en `copy/*.ts`, in het Nederlands; serverfouten worden Nederlandse zinnen per
+`code` (`http.ts`). Vormgeving volgt `DESIGN.md`, behalve waar de schetsen bewust afwijken.[^app][^uiv2]
+
+Er ligt een voorstel voor een iPhone-app die alleen deze UI draait, via Tailscale naar je Mac; nog niet gebouwd of
+besloten.[^mobiel]
 
 ## Besluiten
 
 - [Een eigen UI zonder imports uit apps/app](../besluiten/platform/eigen-ui.md)
 - [Project is een workspace](../besluiten/platform/project-is-workspace.md)
-- [De app opent op Vandaag](../besluiten/functies/vandaag-als-start.md)
+- [De nieuwe UI vervangt de oude volledig, zonder flag](../besluiten/platform/ui-v2-volledige-vervanging.md) (V2-1)
+- [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](../besluiten/functies/sessie-en-gesprek.md) (V2-2)
+- [De zijbalk begint bij Voor jou](../besluiten/functies/zijbalk-voor-jou.md) (V2-3)
+- [De tabbladen bovenin zijn sessies](../besluiten/functies/tabbladen-zijn-sessies.md) (V2-4)
+- [De microfoon in de composer is dicteren](../besluiten/functies/microfoon-is-dicteren.md) (V2-5)
+- [Demo werkt volledig, live doet nooit alsof](../besluiten/platform/live-doet-niet-alsof.md) (V2-6)
 - [Eén begrip Agent](../besluiten/functies/een-begrip-agent.md)
+- [De app opent op Vandaag](../besluiten/functies/vandaag-als-start.md) (vervangen)
 
 [^app]: App-README, inleiding, "Twee backends", "Wat de live backend doet" en "Stack".
-[^overhaul]: UI/UX-overhaul §2.
+[^uiv2]: UI v2, "Besluiten", "Opbouw van het venster", "Schermen", "Code" en "Bewust anders dan DESIGN.md".
+[^routes]: Ontbrekende server-routes, spelregels, overzicht en "Dicteren".
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
+[^mobiel]: Mobiele-appplan, status en §0.

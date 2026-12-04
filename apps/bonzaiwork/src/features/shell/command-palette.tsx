@@ -5,8 +5,8 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
-  BookOpen,
   CalendarClock,
+  Check,
   Clock,
   FolderPlus,
   Inbox,
@@ -15,14 +15,16 @@ import {
   Megaphone,
   MessageSquare,
   MessageSquarePlus,
+  Mic,
   Moon,
   PanelLeft,
-  PanelRight,
   Play,
   Plus,
   Repeat,
   Settings,
   SlidersHorizontal,
+  UserCog,
+  X,
 } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -34,18 +36,22 @@ import { Command, CommandFooter, CommandGroup, CommandInput, CommandItem, Comman
 import { Kbd, KbdRow, Locked, Spinner, type KbdHint } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { defaultProjectId } from "~/features/home/model";
+import { sessionTitle, startProject } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
-import { relativeTime } from "~/lib/format";
+import { fold, relativeTime } from "~/lib/format";
 import { chordLabel } from "~/lib/platform";
-import { APP_SETTINGS_GROUPS, canGoBack, canGoForward, goBack, goForward, navigate, SETTINGS_GROUPS, type Route } from "~/lib/router";
-import { PARK_EVENT, chord, PROJECT_SLOTS } from "~/lib/shortcuts";
+import { APP_SETTINGS_GROUPS, canGoBack, canGoForward, goBack, goForward, isSessionRoute, navigate, SETTINGS_GROUPS, type Route } from "~/lib/router";
+import { PARK_EVENT, chord, PROJECT_SLOTS, shownChord } from "~/lib/shortcuts";
 import { setTheme } from "~/lib/theme";
 import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
 
+import { useStartSession } from "../chat/first-message";
 import { useSidebarProjects } from "../projects/use-listed-projects";
-import { useUi } from "./ui-store";
+import { closeSessionTab, moveSessionTab } from "./session-tabs";
+import { stepTarget } from "./tabs-model";
+import { useTabs } from "./tabs-store";
+import { switcherAnchored, useUi } from "./ui-store";
 
 /** The sections, in the order they show (brief §5 "Find anything", concept §6). */
 type Group = "waiting" | "busy" | "recent" | "content" | "projects" | "routines" | "settings" | "actions";
@@ -87,19 +93,10 @@ type Entry = {
   run: () => void;
 };
 
-/** Lower-case without accents, so "financien" finds "Financiën". */
-function fold(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-}
-
 function matches(entry: Entry, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
   const haystack = fold([entry.label, entry.detail ?? "", entry.project?.name ?? "", ...(entry.keywords ?? [])].join(" "));
   return tokens.every((token) => haystack.includes(token));
-}
-
-function chatTitle(chat: Pick<Chat, "title" | "untitled">): string {
-  return chat.untitled ? copy.chat.untitled : chat.title;
 }
 
 /** The project tile and name in subtle ink: the row's project chip. */
@@ -144,10 +141,9 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
   const setShortcuts = useUi((state) => state.setShortcuts);
   const setSwitcher = useUi((state) => state.setSwitcher);
   const toggleSidebar = useUi((state) => state.toggleSidebar);
-  const toggleDetails = useUi((state) => state.toggleDetails);
   const toggleAgenda = useUi((state) => state.toggleAgenda);
   const lastProjectId = useUi((state) => state.lastProjectId);
-  const rememberProject = useUi((state) => state.rememberProject);
+  const startSession = useStartSession();
   const wide = useMediaQuery(WIDE);
   const desktop = useMediaQuery(DESKTOP);
   const status = useStatus();
@@ -172,9 +168,10 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
   }, [open]);
 
   const byId = useMemo(() => new Map((projects.data ?? []).map((project) => [project.id, project] as const)), [projects.data]);
+  const tabs = useTabs((state) => state.tabs);
   const openProject = props.projectId ? (byId.get(props.projectId) ?? null) : null;
   /** The typed intent and message search go to the open project, else where the person worked last (brief §5). */
-  const scopeProject = openProject ?? (byId.get(defaultProjectId(lastProjectId, listed) ?? "") ?? null);
+  const scopeProject = openProject ?? startProject(listed, null, lastProjectId);
   const hits = useContentHits(scopeProject?.id ?? null, query);
 
   const close = () => setOpen(false);
@@ -195,27 +192,17 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
     }
   };
 
-  /** The typed intent: a chat in the scoped project with the query as its first message (brief §5: `chats.create` + `chats.send`). */
+  /** The typed intent: a chat in the scoped project with the query as its first message (brief §5: `chats.create` + `chats.send`, through `startSession`). */
   const startChat = async () => {
     const text = query.trim();
     const project = scopeProject;
     const model = project ? startModel(status.data, project) : null;
     if (!project || !model || !text || starting) return;
     setStarting(true);
-    try {
-      const chat = await backend.chats.create(project.id, { model });
-      // The chat is the person's object (P11): it opens at once, the message arrives in it.
-      void backend.chats
-        .send(project.id, chat.id, { text, model, agent: null, attachments: [], command: null, skills: [] })
-        .catch((failure: unknown) => toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error" }));
-      rememberProject(project.id);
-      if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
-      go({ name: "project", projectId: project.id, chatId: chat.id });
-    } catch (failure) {
-      toast(`${copy.home.startFailed} ${errorText(failure)}`, { tone: "error" });
-    } finally {
-      setStarting(false);
-    }
+    // The chat is the person's object (P11): it opens at once, the message arrives in it; a failed send keeps the words in its composer.
+    const started = await startSession(project, { text, model, agent: null, attachments: [], command: null, skills: [] });
+    setStarting(false);
+    if (started) close();
   };
 
   const entries = useMemo<Entry[]>(() => {
@@ -283,7 +270,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       out.push({
         id: `chat-${chat.id}`,
         group: running ? "busy" : "recent",
-        label: chatTitle(chat),
+        label: sessionTitle(chat),
         detail: running ? null : chat.preview,
         icon: chat.routineId ? <Repeat /> : <MessageSquare />,
         project: byId.get(chat.projectId) ?? null,
@@ -377,40 +364,52 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
           run: () => go({ name: "project-settings", projectId: openProject.id, group, section: null }),
         });
       }
+      // Brein is a settings group now (listed above); the routines live in the Updates tab.
       out.push(
         { id: "project-files", group: "settings", label: copy.palette.crumb([openProject.name, copy.project.tabs.files]), icon: <SlidersHorizontal />, run: () => go({ name: "project-files", projectId: openProject.id }) },
-        { id: "project-routines", group: "settings", label: copy.palette.crumb([openProject.name, copy.project.tabs.routines]), icon: <SlidersHorizontal />, run: () => go({ name: "project-routines", projectId: openProject.id, routineId: null }) },
-        { id: "project-brain", group: "settings", label: copy.palette.crumb([openProject.name, copy.project.tabs.brain]), icon: <SlidersHorizontal />, run: () => go({ name: "project-brain", projectId: openProject.id }) },
+        { id: "project-routines", group: "settings", label: copy.palette.crumb([openProject.name, copy.project.tabs.updates, copy.project.tabs.routines]), keywords: ["routines"], icon: <SlidersHorizontal />, run: () => go({ name: "project-routines", projectId: openProject.id, routineId: null }) },
       );
     }
 
     // Acties: the same commands the window listener runs, with their chords (S6).
     const readOnly = status.data?.readOnly ?? false;
+    const sessionChatId = isSessionRoute(props.route) ? props.route.chatId : null;
     const actions: Entry[] = [
       {
         id: "new-chat",
         group: "actions",
-        label: copy.shell.newChat,
+        label: copy.ui2.shell.palette.newSession,
+        keywords: ["sessie", "chat", "nieuw"],
         shortcut: chord("newChat"),
         icon: <MessageSquarePlus />,
         primary: true,
-        // The same picker ⌘N opens (S6: one action, one home); opening it closes the palette.
-        run: () => setNewChat(true),
+        // The same page ⌘N opens (S6: one action, one home), in the open project; it closes the palette.
+        run: () => setNewChat(true, props.projectId),
       },
+      ...(sessionChatId && stepTarget(tabs, sessionChatId, -1)
+        ? [{ id: "move-tab-left", group: "actions" as const, label: copy.ui2.shell.palette.moveTabLeft, keywords: ["tab", "verplaatsen"], icon: <ArrowLeft />, run: () => { close(); moveSessionTab(sessionChatId, -1); } }]
+        : []),
+      ...(sessionChatId && stepTarget(tabs, sessionChatId, 1)
+        ? [{ id: "move-tab-right", group: "actions" as const, label: copy.ui2.shell.palette.moveTabRight, keywords: ["tab", "verplaatsen"], icon: <ArrowRight />, run: () => { close(); moveSessionTab(sessionChatId, 1); } }]
+        : []),
+      ...(sessionChatId
+        ? [{ id: "close-tab", group: "actions" as const, label: copy.ui2.shell.palette.closeTab, shortcut: shownChord("closeTab"), icon: <X />, run: () => { close(); closeSessionTab(sessionChatId, props.route); } }]
+        : []),
       ...(readOnly ? [] : [{ id: "new-project", group: "actions" as const, label: copy.shell.newProject, shortcut: chord("newProject"), icon: <FolderPlus />, primary: true, run: () => { close(); setNewProject(true); } }]),
       ...(props.route.name !== "home" ? [{ id: "go-home", group: "actions" as const, label: copy.palette.goHome, shortcut: chord("home"), icon: <Inbox />, primary: true, run: () => go({ name: "home" }) }] : []),
       { id: "agenda", group: "actions", label: copy.shell.agenda, shortcut: chord("agenda"), icon: <Clock />, primary: true, run: () => { close(); toggleAgenda(wide); } },
       // After the palette has closed and given focus back, so the dialog's own focus is not undone.
       ...(backend.capabilities.today ? [{ id: "park", group: "actions" as const, label: copy.shell.shortcuts.park, shortcut: chord("park"), icon: <Inbox />, run: () => { close(); window.setTimeout(() => window.dispatchEvent(new Event(PARK_EVENT)), 80); } }] : []),
-      ...(openProject
-        ? [
-            { id: "details", group: "actions" as const, label: copy.shell.details, shortcut: chord("details"), icon: <PanelRight />, run: () => { close(); toggleDetails(wide); } },
-            { id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } },
-          ]
+      // Only where the page has a switcher to open (project home and tabs); elsewhere the project rows above are the way.
+      ...(openProject && switcherAnchored(props.route)
+        ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } }]
         : []),
+      ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["taken", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
+      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["gesprekken", "opnames", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
+      ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["sessies", "chats", "geschiedenis"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
       { id: "go-projects", group: "actions", label: copy.palette.actions.goAllProjects, icon: <LayoutGrid />, run: () => go({ name: "projects" }) },
       { id: "go-routines", group: "actions", label: copy.palette.actions.goRoutines, icon: <CalendarClock />, run: () => go({ name: "routines", routineId: null }) },
-      { id: "go-brain", group: "actions", label: copy.palette.actions.goBrain, icon: <BookOpen />, run: () => go({ name: "brain" }) },
+      { id: "go-brain", group: "actions", label: copy.palette.actions.goBrain, icon: <UserCog />, run: () => go({ name: "brain" }) },
       { id: "go-settings", group: "actions", label: copy.palette.goSettings, shortcut: chord("settings"), icon: <Settings />, primary: true, run: () => go({ name: "settings" }) },
       ...(desktop ? [{ id: "sidebar", group: "actions" as const, label: copy.palette.actions.sidebar, shortcut: chord("sidebar"), icon: <PanelLeft />, run: () => { close(); toggleSidebar(); } }] : []),
       ...(canGoBack() ? [{ id: "back", group: "actions" as const, label: copy.shell.shortcuts.back, shortcut: chord("back"), icon: <ArrowLeft />, run: () => { close(); goBack(); } }] : []),
@@ -420,7 +419,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       { id: "theme", group: "actions", label: copy.palette.toggleTheme, icon: <Moon />, run: () => { close(); setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); } },
     ];
     return [...out, ...actions];
-  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route.name, query, wide, desktop]);
+  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route, query, wide, desktop, tabs]);
 
   const tokens = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query]);
   const typed = tokens.length > 0;

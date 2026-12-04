@@ -6,7 +6,7 @@ import { enc, type request } from "./http";
 import { bool, field } from "./read";
 
 /**
- * The Vandaag routes of packages/bonzaiwork-today (docs/bonzaiwork/persoonlijke-agent-plan.md).
+ * The routes behind Voor jou and Taken, from packages/bonzaiwork-today (docs/bonzaiwork/persoonlijke-agent-plan.md).
  * Reading with the client token, changing with the host token. The answers are read with the
  * package's own readers, so the app and the server agree on every shape.
  */
@@ -22,7 +22,7 @@ const invalid = () => new BackendError("invalid_response", "De lokale server gaf
 
 export function createTodayClient(req: Request, options: { available: boolean }): TodayBackend {
   const host = { host: true };
-  const unavailable = () => new BackendError("today_unavailable", "Deze versie van de lokale server heeft de agent op Vandaag nog niet. Werk BonzaiWork bij.", 404);
+  const unavailable = () => new BackendError("today_unavailable", "Deze versie van de lokale server kent Voor jou en Taken nog niet. Werk BonzaiWork bij.", 404);
   const guard = <T>(run: () => Promise<T>): Promise<T> => (options.available ? run() : Promise.reject(unavailable()));
   const post = (path: string, body: unknown = {}, timeoutMs?: number) => req(`${BASE}${path}`, { method: "POST", body, ...host, ...(timeoutMs ? { timeoutMs } : {}) });
   const todo = (value: unknown) => {

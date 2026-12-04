@@ -8,13 +8,15 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { formatDuration } from "~/lib/format";
+import { formatDuration, formatTime } from "~/lib/format";
 import { closeOpenMarkdown, renderMarkdown } from "~/lib/markdown";
 import { href } from "~/lib/router";
-import { deliveredFiles, describeTool, isDeclinedStep, isFailedStep, isStoppedStep, isStoppedTurn, isVisibleTool, stepFixKind, toolSentence, unresolvedFailures, type ToolKind } from "~/lib/tools";
+import { describeTool, isDeclinedStep, isFailedStep, isStoppedStep, isStoppedTurn, isVisibleTool, stepFixKind, toolSentence, unresolvedFailures, type ToolKind } from "~/lib/tools";
 
+import { DocumentCard } from "./document-panel";
 import { useOpenLink } from "./file-link";
-import { CopyButton, DeliveredRow, TurnActionsRow } from "./turn-result";
+import { deliveredDocuments, LONG_QUESTION } from "./session-model";
+import { CopyButton, TurnActionsRow } from "./turn-result";
 
 const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
   read: FileText,
@@ -42,12 +44,26 @@ function stepDone(step: Step): boolean {
   return step.type === "reasoning" ? step.endedAt !== null : step.status === "completed" || step.status === "error";
 }
 
+/**
+ * An answer's Markdown at the v2 size (`bw-prose-lg`, spec §10.1): 16px body, the answer's first
+ * heading as its 32px headline (`bw-answer`), electric "01" list numbers.
+ */
 export const Prose = memo(function Prose(props: { text: string; streaming?: boolean }) {
   const openLink = useOpenLink();
   const html = renderMarkdown(props.streaming ? closeOpenMarkdown(props.text) : props.text);
   // Links to Markdown files in the project open in the side panel, web links in the browser.
-  return <ProseHtml className="text-foreground" html={html} onLink={openLink} />;
+  return <ProseHtml className="bw-prose-lg bw-answer text-foreground" html={html} onLink={openLink} />;
 });
+
+/** "Jij · 14:12" above a question, "Bonzai · 14:12" above an answer. */
+function MessageMeta(props: { who: string; at: number; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-8 items-center gap-2">
+      <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground">{copy.ui2.session.meta(props.who, formatTime(props.at))}</p>
+      {props.children}
+    </div>
+  );
+}
 
 /** The raw input and output of a step, for "Technische details" (P3, T2). */
 function RawDetails(props: { step: ToolPart }) {
@@ -219,7 +235,11 @@ export type TurnActions = {
   /** After a stop: "Ga verder". */
   onContinue: () => void;
   onRerun: (turnId: string, model: string) => void;
+  /** Opens a project-relative document in the panel next to the answer. */
   onOpenFile: (path: string) => void;
+  /** The project's folder: delivered paths are shown relative to it. */
+  projectPath: string;
+  chatId: string;
 };
 
 /** The turn's failure, inline with its fix (T2, C6); never a routing name (C3). */
@@ -270,7 +290,16 @@ export function ThinkingLine() {
  * "Gewerkt 7 s · 2 stappen" that opens the rail; stopped by the person: the same row in neutral
  * ink with "Ga verder" (C5). Failures stay inline with their fix. Then what the turn delivered.
  */
-export const AssistantTurn = memo(function AssistantTurn(props: { messages: Message[]; live: boolean; /** The person pressed Stop on this turn in this session. */ stopped?: boolean; projectId: string; actions: TurnActions }) {
+export const AssistantTurn = memo(function AssistantTurn(props: {
+  messages: Message[];
+  live: boolean;
+  /** The person pressed Stop on this turn in this session. */
+  stopped?: boolean;
+  projectId: string;
+  actions: TurnActions;
+  /** The document open in the panel now: its card says "Geopend". */
+  openedFile?: string | null;
+}) {
   const parts = props.messages.flatMap((message) => message.parts);
   const steps = parts.filter(isStep);
   const texts = parts.filter((part): part is Extract<MessagePart, { type: "text" }> => part.type === "text" && part.text.length > 0);
@@ -336,62 +365,74 @@ export const AssistantTurn = memo(function AssistantTurn(props: { messages: Mess
     );
   }
 
-  const delivered = props.live ? [] : deliveredFiles(props.messages);
+  const delivered = props.live ? [] : deliveredDocuments(props.messages, props.actions.projectPath);
+  const showActions = !props.live && Boolean(answer || props.actions.models.length);
 
   return (
-    <article className="group/turn" aria-label={copy.chat.turn.label} data-role="assistant">
-      {body}
+    <article className="group/turn flex flex-col" aria-label={copy.chat.turn.label} data-role="assistant">
+      <MessageMeta who={copy.ui2.session.assistant} at={first?.createdAt ?? Date.now()}>
+        {showActions ? <TurnActionsRow answer={answer} models={props.actions.models} currentModel={model} onRerun={(chosen) => props.actions.onRerun(turnId, chosen)} /> : null}
+      </MessageMeta>
+      <div className="mt-1 flex flex-col">{body}</div>
       {error ? <ErrorRow error={error} projectId={props.projectId} turnId={turnId} onAction={props.actions.onErrorAction} /> : null}
-      {delivered.length ? <DeliveredRow files={delivered} onOpen={props.actions.onOpenFile} className="mt-3" /> : null}
-      {!props.live && (answer || props.actions.models.length) ? (
-        <TurnActionsRow answer={answer} models={props.actions.models} currentModel={model} onRerun={(chosen) => props.actions.onRerun(turnId, chosen)} className="mt-1" />
+      {delivered.length ? (
+        <div className="mt-5 flex flex-col gap-3" data-testid="turn-delivered" aria-label={copy.ui2.session.document.delivered} role="group">
+          {delivered.map((path) => (
+            <DocumentCard key={path} projectId={props.projectId} chatId={props.actions.chatId} path={path} opened={props.openedFile === path} onOpen={() => props.actions.onOpenFile(path)} />
+          ))}
+        </div>
       ) : null}
     </article>
   );
 });
 
-export const UserMessage = memo(function UserMessage(props: { message: Message; pending: boolean; optimistic?: boolean; onFork?: () => void; onRevert?: () => void; onRoutine?: () => void }) {
+/**
+ * The person's question (sketch 02): "Jij · 14:12", then the words as the turn's 32px heading (a long
+ * message steps down to 20px), a hairline below. Copy, fork, revert and routine show on hover.
+ */
+export const UserMessage = memo(function UserMessage(props: { message: Message; author: string; pending: boolean; optimistic?: boolean; onFork?: () => void; onRevert?: () => void; onRoutine?: () => void }) {
   const text = props.message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   const files = props.message.parts.filter((part): part is Extract<MessagePart, { type: "file" }> => part.type === "file");
+  const long = text.length > LONG_QUESTION;
   return (
-    <div className="group/user flex flex-col items-end" data-role="user">
-      <div className={cn("max-w-[min(85%,36rem)] rounded-[20px] rounded-br-md bg-user-bubble px-3.5 py-2 text-base leading-relaxed whitespace-pre-wrap text-foreground", props.pending && "opacity-70")}>
-        {text}
-        {files.length ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {files.map((file) => (
-              <span key={file.id} className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-background/70 px-2 py-1 font-mono text-xs text-muted-foreground">
-                <Paperclip className="size-3 shrink-0" />
-                <span className="truncate">{file.filename}</span>
-              </span>
-            ))}
+    <div className="group/user flex flex-col border-b border-border pb-6" data-role="user">
+      <MessageMeta who={props.author} at={props.message.createdAt}>
+        {!props.optimistic ? (
+          <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            <CopyButton text={text} />
+            {props.onFork ? (
+              <Tooltip label={copy.chat.forkFromHere}>
+                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.forkFromHere} onClick={props.onFork}>
+                  <GitFork />
+                </Button>
+              </Tooltip>
+            ) : null}
+            {props.onRevert ? (
+              <Tooltip label={copy.chat.revertToHere}>
+                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.revertToHere} onClick={props.onRevert}>
+                  <Undo2 />
+                </Button>
+              </Tooltip>
+            ) : null}
+            {props.onRoutine && text.trim() ? (
+              <Tooltip label={copy.chat.message.routineFromHere}>
+                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.message.routineFromHere} onClick={props.onRoutine}>
+                  <Repeat />
+                </Button>
+              </Tooltip>
+            ) : null}
           </div>
         ) : null}
-      </div>
-      {!props.optimistic ? (
-        <div className="mt-1 flex h-8 items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-          <CopyButton text={text} />
-          {props.onFork ? (
-            <Tooltip label={copy.chat.forkFromHere}>
-              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.forkFromHere} onClick={props.onFork}>
-                <GitFork />
-              </Button>
-            </Tooltip>
-          ) : null}
-          {props.onRevert ? (
-            <Tooltip label={copy.chat.revertToHere}>
-              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.revertToHere} onClick={props.onRevert}>
-                <Undo2 />
-              </Button>
-            </Tooltip>
-          ) : null}
-          {props.onRoutine && text.trim() ? (
-            <Tooltip label={copy.chat.message.routineFromHere}>
-              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.message.routineFromHere} onClick={props.onRoutine}>
-                <Repeat />
-              </Button>
-            </Tooltip>
-          ) : null}
+      </MessageMeta>
+      <h2 className={cn("mt-1 font-semibold break-words whitespace-pre-wrap text-foreground", long ? "text-xl leading-snug" : "text-3xl", props.pending && "opacity-70")}>{text}</h2>
+      {files.length ? (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {files.map((file) => (
+            <span key={file.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
+              <Paperclip className="size-3 shrink-0" />
+              <span className="truncate">{file.filename}</span>
+            </span>
+          ))}
         </div>
       ) : null}
     </div>

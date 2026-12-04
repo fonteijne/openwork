@@ -1,4 +1,5 @@
-import { PROJECT_COLORS, PROJECT_ICONS, type ProjectColor, type ProjectIcon } from "../types";
+import { normalizeClient, normalizeLinkUrl } from "../links";
+import { PROJECT_COLORS, PROJECT_ICONS, type ProjectColor, type ProjectIcon, type ProjectLink } from "../types";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { enc, request, type Connection } from "./http";
@@ -20,6 +21,10 @@ export type ProjectMeta = {
   archivedChatIds: string[];
   chatNotes: Record<string, string>;
   allowedModels: string[] | null;
+  /** The client ("Klant"), free text. */
+  client: string | null;
+  /** Project links, newest first as stored; only http(s) survive the reader. */
+  links: ProjectLink[];
 };
 
 export const EMPTY_META: ProjectMeta = {
@@ -32,6 +37,8 @@ export const EMPTY_META: ProjectMeta = {
   archivedChatIds: [],
   chatNotes: {},
   allowedModels: null,
+  client: null,
+  links: [],
 };
 
 function isColor(value: unknown): value is ProjectColor {
@@ -40,6 +47,16 @@ function isColor(value: unknown): value is ProjectColor {
 
 function isIcon(value: unknown): value is ProjectIcon {
   return PROJECT_ICONS.some((icon) => icon === value);
+}
+
+/** One stored link, or null when it is broken or no web page (a device store edited by hand, an older server). */
+export function readLink(value: unknown): ProjectLink | null {
+  const id = str(value, "id");
+  const raw = str(value, "url");
+  const url = raw === undefined ? null : normalizeLinkUrl(raw);
+  if (!id || !url) return null;
+  const title = str(value, "title")?.trim();
+  return { id, title: title || url, url, addedAt: num(value, "addedAt") ?? 0 };
 }
 
 export function readMeta(value: unknown): ProjectMeta {
@@ -57,6 +74,8 @@ export function readMeta(value: unknown): ProjectMeta {
     archivedChatIds: strings(field(value, "archivedChatIds")),
     chatNotes: Object.fromEntries(Object.entries(notes).filter((entry): entry is [string, string] => typeof entry[1] === "string")),
     allowedModels: Array.isArray(allowed) ? strings(allowed) : null,
+    client: normalizeClient(str(value, "client")),
+    links: list(value, "links").flatMap((entry) => readLink(entry) ?? []),
   };
 }
 

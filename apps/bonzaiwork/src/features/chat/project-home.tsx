@@ -1,60 +1,50 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Repeat } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
-import { keys, startModel, useAttention, useBrains, useComposerEntries, useRoutines, useStatus } from "~/backend/queries";
-import type { AttentionItem, Chat, Message, Project } from "~/backend/types";
+import { startModel, useAttention, useBrains, useComposerEntries, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
+import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
-import { Skeleton } from "~/components/ui/misc";
-import { toast } from "~/components/ui/toast";
+import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
+import { sessionTitle } from "~/features/sessions/sessions-model";
 import { focusCard } from "~/lib/card-keys";
-import { errorText } from "~/lib/errors";
 import { folderOf } from "~/lib/file-links";
+import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/format";
-import { href, navigate } from "~/lib/router";
-import { FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
-import { fileName } from "~/lib/tools";
+import { href } from "~/lib/router";
+import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { trustDismissed } from "../brain/model";
 import { AttentionCard } from "../home/attention-cards";
 import { attentionKey } from "../home/model";
-import { DocumentRow } from "../project/details";
+import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
+import { ProjectSwitcher } from "../project/project-switcher";
+import { recentDocuments } from "../project/project-model";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { chatBlocked } from "./blocked";
+import { SessionList } from "./chat-list";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
-import { sendFirstMessage } from "./first-message";
+import { documentTypeLabel } from "./document-panel";
 import { useOpenProjectFile } from "./file-link";
-import { absoluteFilePath } from "./sidecar";
+import { useStartSession } from "./first-message";
+import { documentTitle, isMarkdownPath } from "./session-model";
+import { useFileContent } from "./sidecar";
 
+const text = copy.ui2.project;
 const EMPTY: Message[] = [];
 const MAX_CARDS = 5;
 
-/** A section of the Werk tab: a quiet heading, content under one hairline (S1); nothing renders for an empty one. */
-function WorkSection(props: { title: string; count?: number; children: ReactNode; testId?: string }) {
-  return (
-    <section className="mt-8 first:mt-0" aria-label={props.title} data-testid={props.testId}>
-      <h2 className="mb-1 flex items-baseline gap-2 text-sm font-semibold text-foreground">
-        {props.title}
-        {props.count ? <span className="text-xs font-medium text-subtle-foreground tabular-nums">{props.count}</span> : null}
-      </h2>
-      <div className="border-t border-border">{props.children}</div>
-    </section>
-  );
-}
-
 // ---------------------------------------------------------------------------
-// Voor jou, for this project (brief §5, §6): the same card objects as Vandaag
+// Voor jou, for this project: the same card objects as Voor jou
 // ---------------------------------------------------------------------------
 
 /**
- * The project's share of "Voor jou" (brief §6), rendered with Vandaag's cards (one object per
- * decision, P5/S6). After an answer the card leaves, the page stays and focus moves to the card
- * that took its place, else to the composer (S5, P11).
+ * The project's share of "Voor jou", rendered with the same cards (one object per decision, P5/S6),
+ * above the composer (focal, T4). After an answer the card leaves and focus moves to the card that
+ * took its place, else to the composer (S5, P11).
  */
 function ProjectAttention(props: { project: Project }) {
   const attention = useAttention();
@@ -69,7 +59,7 @@ function ProjectAttention(props: { project: Project }) {
     () =>
       (attention.data ?? []).filter((item) => {
         if (item.kind === "proposal" || item.kind === "world" || item.projectId !== props.project.id || hidden.has(attentionKey(item))) return false;
-        // A remembered "Nu niet" keeps the trust card away (brief §8).
+        // A remembered "Nu niet" keeps the trust card away.
         return !(item.kind === "brain" && item.state === "needs_trust" && brain && trustDismissed(props.project.id, brain.status));
       }),
     [attention.data, props.project.id, hidden, brain],
@@ -121,10 +111,10 @@ function ProjectAttention(props: { project: Project }) {
     );
   };
   return (
-    <section className="mt-8 first:mt-0" aria-label={copy.project.forYou} data-testid="work-attention">
-      <h2 className="mb-2 flex items-baseline gap-2 text-sm font-semibold text-foreground">
+    <section className="mt-6 max-w-[44rem]" aria-label={copy.project.forYou} data-testid="work-attention">
+      <h2 className="mb-3 flex items-baseline gap-2 text-xl font-semibold text-foreground">
         {copy.project.forYou}
-        <span className="text-xs font-medium text-subtle-foreground tabular-nums">{items.length}</span>
+        <span className="text-base font-medium text-muted-foreground tabular-nums">{items.length}</span>
       </h2>
       <div className="flex flex-col gap-3">
         {shown.map(card)}
@@ -139,10 +129,10 @@ function ProjectAttention(props: { project: Project }) {
 }
 
 // ---------------------------------------------------------------------------
-// Verder gaan and Gemaakt in dit project
+// A chat row, still used by Jouw brein's chat list
 // ---------------------------------------------------------------------------
 
-/** One chat to continue: title and preview, status and time; also the chats on Jouw brein. */
+/** One chat to continue: title and preview, status and time (Jouw brein). */
 export function ChatRow(props: { project: Project; chat: Chat }) {
   const { chat } = props;
   return (
@@ -150,7 +140,7 @@ export function ChatRow(props: { project: Project; chat: Chat }) {
       <a href={href({ name: "project", projectId: props.project.id, chatId: chat.id })} className="-mx-1.5 flex min-h-12 items-center gap-2.5 rounded-lg px-1.5 py-2 text-sm transition-colors duration-100 hover:bg-hover">
         {chat.routineId ? <Repeat className="size-4 shrink-0 text-subtle-foreground" aria-label={copy.project.work.routineChat} /> : null}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-foreground">{chat.untitled ? copy.chat.untitled : chat.title}</span>
+          <span className="block truncate font-medium text-foreground">{sessionTitle(chat)}</span>
           {chat.preview ? <span className="block truncate text-xs text-muted-foreground">{chat.preview}</span> : null}
         </span>
         <StatusChip status={chat.status} className="shrink-0" />
@@ -160,47 +150,91 @@ export function ChatRow(props: { project: Project; chat: Chat }) {
   );
 }
 
-/** The newest documents, with the chat that changed them when its messages are loaded. */
-function MadeHere(props: { project: Project }) {
-  const backend = useBackend();
-  const files = useQuery({ queryKey: keys.files(props.project.id), queryFn: () => backend.config.files(props.project.id), staleTime: 15_000 });
-  const openFile = useOpenProjectFile(props.project, null);
-  const newest = useMemo(
-    () =>
-      (files.data ?? [])
-        .filter((file) => !/^AGENTS\.md$/i.test(file.path))
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, 5),
-    [files.data],
+// ---------------------------------------------------------------------------
+// Recente documenten
+// ---------------------------------------------------------------------------
+
+/**
+ * The quiet line of a document card, as sketched ("Concept · Markdown"): the word of the folder the
+ * file lives in ("concepten" → "Concepten", "knowledge/offertes" → "Offertes"), else "Projectmap",
+ * and the type.
+ */
+function cardMetaParts(path: string): string[] {
+  const folder = folderOf(path).split("/").filter(Boolean).at(-1);
+  const where = folder ? folder.charAt(0).toLocaleUpperCase("nl-NL") + folder.slice(1).replace(/[-_]+/g, " ") : copy.project.files.folderRoot;
+  return [where, documentTypeLabel(path)].filter((part) => part.length > 0);
+}
+
+/** One document card: icon, title (the file's `# h1` for Markdown), folder · type, ↗; opens the panel. */
+function DocumentCard(props: { project: Project; file: ProjectFile; first: boolean; onOpen: () => void }) {
+  const { file } = props;
+  // Only Markdown has a heading worth reading the file for; anything else is titled by its name.
+  const content = useFileContent(props.project.id, null, isMarkdownPath(file.path) ? file.path : null);
+  const title = documentTitle(file.path, content.data?.content);
+  return (
+    <li className="min-w-0">
+      <button
+        type="button"
+        onClick={props.onOpen}
+        aria-label={text.recentDocuments.open(title)}
+        title={file.path}
+        className={cn(
+          "group flex h-full w-full min-w-0 items-center gap-3 rounded-shell px-5 py-4 text-start outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-ring",
+          props.first ? "bg-sand-3 hover:bg-sand-4" : "bg-surface-soft hover:bg-hover",
+        )}
+        data-testid="recent-document"
+      >
+        <FileText className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-base font-semibold text-foreground">{title}</span>
+          <MetaLine parts={cardMetaParts(file.path)} />
+        </span>
+        <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+      </button>
+    </li>
   );
+}
+
+/** "Recente documenten" (sketch 01): the three newest files, AGENTS.md left out; nothing when there are none. */
+function RecentDocuments(props: { project: Project }) {
+  const files = useProjectFiles(props.project.id);
+  const openFile = useOpenProjectFile(props.project, null);
+  const newest = useMemo(() => recentDocuments(files.data ?? [], 3), [files.data]);
   if (files.isLoading) {
     return (
-      <WorkSection title={copy.project.made}>
-        <div className="flex flex-col gap-3 pt-3" aria-busy="true">
-          <Skeleton className="h-4 w-64" />
-          <Skeleton className="h-4 w-52" />
+      <section className="mt-10" aria-busy="true">
+        <Skeleton className="mb-4 h-6 w-48" />
+        <div className="grid gap-4 @2xl:grid-cols-3">
+          <Skeleton className="h-18 rounded-shell" />
+          <Skeleton className="h-18 rounded-shell" />
+          <Skeleton className="h-18 rounded-shell" />
         </div>
-      </WorkSection>
+      </section>
+    );
+  }
+  if (files.isError) {
+    return (
+      <section className="mt-10" aria-label={text.recentDocuments.title}>
+        <h2 className="mb-2 text-xl font-semibold text-foreground">{text.recentDocuments.title}</h2>
+        <p className="text-base text-muted-foreground">
+          {text.recentDocuments.failed}{" "}
+          <Button variant="link" size="md" onClick={() => void files.refetch()}>
+            {copy.chat.retry}
+          </Button>
+        </p>
+      </section>
     );
   }
   if (!newest.length) return null;
   return (
-    <WorkSection title={copy.project.made} testId="work-made">
-      <ul className="flex flex-col">
-        {newest.map((file) => {
-          const folder = folderOf(file.path);
-          return (
-            <DocumentRow
-              key={file.path}
-              name={fileName(file.path)}
-              meta={`${copy.project.changed(relativeTime(file.updatedAt))}${folder ? ` · ${folder}` : ""}`}
-              onOpen={() => openFile(file.path)}
-              revealPath={absoluteFilePath(props.project, file.path)}
-            />
-          );
-        })}
+    <section className="mt-10" aria-label={text.recentDocuments.title} data-testid="work-made">
+      <h2 className="mb-4 text-xl font-semibold text-foreground">{text.recentDocuments.title}</h2>
+      <ul className="grid gap-3 @2xl:grid-cols-3 @2xl:gap-4">
+        {newest.map((file, index) => (
+          <DocumentCard key={file.path} project={props.project} file={file} first={index === 0} onOpen={() => openFile(file.path)} />
+        ))}
       </ul>
-    </WorkSection>
+    </section>
   );
 }
 
@@ -225,52 +259,99 @@ function trailingQuestion(messages: readonly Message[]): string | null {
   return question && question.length <= 120 ? question : null;
 }
 
-function Suggestions(props: { project: Project; newest: Chat | null; onPick: (text: string) => void }) {
+/** The newest session's trailing question, read once its messages are loaded; null when it left none. */
+function useOpenQuestion(newest: Chat | null): string | null {
   const runtime = useRuntime();
-  const entries = useComposerEntries(props.project.id);
-  const messages = useProjectState((state) => (props.newest ? (state.messages[props.newest.id]?.list ?? EMPTY) : EMPTY));
-  const newestId = props.newest?.id ?? null;
+  const messages = useProjectState((state) => (newest ? (state.messages[newest.id]?.list ?? EMPTY) : EMPTY));
+  const newestId = newest?.id ?? null;
   useEffect(() => {
     if (newestId) void runtime.ensureMessages(newestId);
   }, [newestId, runtime]);
+  return useMemo(() => trailingQuestion(messages), [messages]);
+}
+
+/** Quiet pills after the project and visibility pills: the project's commands; a pick puts it in the composer. */
+function Suggestions(props: { project: Project; onPick: (text: string) => void }) {
+  const entries = useComposerEntries(props.project.id);
   const commands = (entries.data ?? []).filter((entry) => entry.kind === "command").slice(0, 3);
-  const question = useMemo(() => trailingQuestion(messages), [messages]);
-  if (!commands.length && !question) return null;
+  if (!commands.length) return null;
   return (
-    <div className="mt-3 flex flex-wrap gap-2" aria-label={copy.project.work.suggestions} data-testid="work-suggestions">
+    <>
       {commands.map((command) => (
-        <Button key={command.name} variant="secondary" size="sm" title={command.description ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
+        <Button key={command.name} variant="outline" className="h-10 rounded-full px-4 text-base" title={command.description ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
           /{command.name}
         </Button>
       ))}
-      {question && props.newest ? (
-        <Button variant="secondary" size="sm" className="h-auto min-h-7 max-w-full py-1 text-start whitespace-normal" onClick={() => navigate({ name: "project", projectId: props.project.id, chatId: props.newest?.id ?? null })}>
-          {question}
-        </Button>
-      ) : null}
+    </>
+  );
+}
+
+/**
+ * The question the newest session left open, as a link to that session ("Verder met: …"): it goes
+ * somewhere else, so it looks like a link, not like the command pills that fill the composer.
+ */
+function ContinueLink(props: { project: Project; chat: Chat; question: string }) {
+  const title = sessionTitle(props.chat);
+  return (
+    <a
+      href={href({ name: "project", projectId: props.project.id, chatId: props.chat.id })}
+      className="group mt-4 flex max-w-[44rem] min-w-0 items-start gap-2 rounded-lg text-base text-foreground outline-none focus-visible:outline-2 focus-visible:outline-ring"
+      title={text.continue.title(title)}
+      data-testid="work-suggestions"
+    >
+      <ArrowRight className="mt-1 size-4 shrink-0 text-electric-11" strokeWidth={1.5} aria-hidden="true" />
+      <span className="min-w-0">
+        <span className="font-semibold text-electric-11 group-hover:underline group-hover:underline-offset-4">{text.continue.label}</span> <span className="text-muted-foreground">{props.question}</span>
+      </span>
+    </a>
+  );
+}
+
+const PILL = "inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full px-4 text-base font-medium text-foreground ring-1 ring-inset ring-border transition-colors duration-100 hover:bg-hover data-[popup-open]:bg-active [&_svg]:size-4 [&_svg]:shrink-0 pointer-coarse:h-11";
+
+/** The project pill (switches project, ⌘⇧P) and the visibility pill (opens Leden), as sketched under the composer. */
+function ProjectPills(props: { project: Project; extra?: ReactNode }) {
+  const { project } = props;
+  const label = visibilityLabel(project.visibility);
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
+      <ProjectSwitcher
+        project={project}
+        trigger={
+          <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={`${text.band.switcher} · ${chord("switchProject")}`} data-testid="project-pill">
+            <Folder strokeWidth={1.5} aria-hidden="true" />
+            <span className="truncate">{project.name}</span>
+          </button>
+        }
+      />
+      <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
+        {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <Lock strokeWidth={1.5} aria-hidden="true" />}
+        <span className="truncate">{label}</span>
+      </a>
+      {props.extra}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// The Werk tab
+// The Sessies tab = the project home
 // ---------------------------------------------------------------------------
 
 /**
- * Werk (brief §6): the composer is the focal element (P7), no title above it (V1); then Voor jou
- * of this project, Verder gaan and Gemaakt in dit project. Workflows live in the Details column.
- * On phones the composer sticks to the bottom (brief §4).
+ * The project home (sketch 01, spec §10.2): the sand band, the project's open decisions, the big
+ * composer ("Waar wil je aan werken in …?"), the project and visibility pills, "Recente documenten",
+ * the tab strip and the project's sessions. One scroll; on phones the composer sits at the bottom
+ * for thumb reach.
  */
-export function ProjectHome(props: { project: Project }) {
-  const backend = useBackend();
-  const runtime = useRuntime();
+export function ProjectHome(props: { project: Project; band: ReactNode; tabs: ReactNode }) {
   const status = useStatus();
   const chats = useProjectState((state) => state.chats);
-  const chatsState = useProjectState((state) => state.chatsState);
   const composer = useRef<ComposerHandle>(null);
+  const composerBox = useRef<HTMLDivElement>(null);
   const [model, setModel] = useState<string | null>(null);
   const [agent, setAgent] = useState<string | null>(null);
   const smallUp = useMediaQuery(SMALL_UP);
+  const startSession = useStartSession();
   const { project } = props;
   const blocked = chatBlocked(status.data, project);
   const effectiveModel = model ?? startModel(status.data, project);
@@ -281,29 +362,25 @@ export function ProjectHome(props: { project: Project }) {
     return () => window.removeEventListener(FOCUS_COMPOSER_EVENT, focus);
   }, []);
 
-  const recent = useMemo(
+  // The page opens at its top: the band and the project's open decisions (the focal card, T4) stay
+  // in view, so the composer takes focus without scrolling.
+  useEffect(() => {
+    if (smallUp && window.matchMedia("(pointer: fine)").matches) composerBox.current?.querySelector("textarea")?.focus({ preventScroll: true });
+    // On arrival only; a later ⌘L or "/" focuses through the handle.
+  }, []);
+
+  const newest = useMemo(
     () =>
       Object.values(chats)
         .filter((chat) => !chat.parentId && !chat.archived)
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, 3),
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null,
     [chats],
   );
 
-  const submit = async (input: ComposerSubmit): Promise<boolean> => {
-    if (!effectiveModel) return false;
-    try {
-      const chat = await backend.chats.create(project.id, { model: effectiveModel });
-      // The chat is the object the person asked for: it opens with the message already sent (P11);
-      // a send that fails keeps the words in that chat's composer.
-      sendFirstMessage(backend, chat, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills });
-      navigate({ name: "project", projectId: project.id, chatId: chat.id });
-      return true;
-    } catch (failure) {
-      toast(`${copy.chat.newChatFailed} ${errorText(failure)}`, { tone: "error" });
-      return false;
-    }
-  };
+  // The session is the object the person asked for: it opens with the message already sent (P11);
+  // a send that fails keeps the words in that session's composer. The shell opens its tab.
+  const submit = (input: ComposerSubmit): Promise<boolean> =>
+    effectiveModel ? startSession(project, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   const composerNode = (
     <Composer
@@ -318,48 +395,38 @@ export function ProjectHome(props: { project: Project }) {
       onSubmit={submit}
       onStop={() => {}}
       blocked={blocked}
-      autoFocus={smallUp}
-      placeholder={copy.project.composerPlaceholder(project.name)}
+      autoFocus={false}
+      placeholder={text.composerPlaceholder(project.name)}
       size={smallUp ? "large" : "default"}
       keepUntilSent
     />
   );
-  const suggestions = !blocked ? <Suggestions project={project} newest={recent[0] ?? null} onPick={(text) => composer.current?.setText(text)} /> : null;
+  const suggestions = !blocked ? <Suggestions project={project} onPick={(value) => composer.current?.setText(value)} /> : null;
+  const question = useOpenQuestion(blocked ? null : newest);
+  const continueLink = question && newest ? <ContinueLink project={project} chat={newest} question={question} /> : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col" aria-label={copy.project.work.label}>
+    <div className="flex h-full min-h-0 flex-col" aria-label={text.sessions.label}>
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col px-4 pt-6 pb-10 sm:px-6 sm:pt-[8vh]">
-          {smallUp ? (
-            <>
-              {composerNode}
-              {suggestions}
-            </>
-          ) : null}
+        <div className={cn(PROJECT_COLUMN, "pt-4 pb-16 sm:pt-6")}>
+          {props.band}
           <ProjectAttention project={project} />
-          {chatsState === "loading" && !recent.length ? (
-            <WorkSection title={copy.project.continue}>
-              <div className="flex flex-col gap-3 pt-3" aria-busy="true">
-                <Skeleton className="h-4 w-72" />
-                <Skeleton className="h-4 w-56" />
-              </div>
-            </WorkSection>
-          ) : recent.length ? (
-            <WorkSection title={copy.project.continue} testId="work-continue">
-              <ul className="flex flex-col">
-                {recent.map((chat) => (
-                  <ChatRow key={chat.id} project={project} chat={chat} />
-                ))}
-              </ul>
-            </WorkSection>
+          {smallUp ? (
+            <div ref={composerBox} className="mt-6 max-w-[44rem]">
+              {composerNode}
+            </div>
           ) : null}
-          <MadeHere project={project} />
+          <ProjectPills project={project} extra={smallUp ? suggestions : null} />
+          {continueLink}
+          <RecentDocuments project={project} />
+          <div className="mt-10">{props.tabs}</div>
+          <SessionList project={project} />
         </div>
       </main>
       {!smallUp ? (
-        // Thumb reach (brief §4): the composer sits at the bottom; suggestions as one scrolling strip above it.
+        // Thumb reach: the composer sits at the bottom; suggestions as one scrolling strip above it.
         <div className="shrink-0 border-t border-border bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          {suggestions ? <div className="-mx-3 -mt-2 mb-1 overflow-x-auto px-3 [scrollbar-width:none] [&>div]:mt-2 [&>div]:flex-nowrap [&>div]:pb-1 [&>div_button]:whitespace-nowrap [&::-webkit-scrollbar]:hidden">{suggestions}</div> : null}
+          {suggestions ? <div className="-mx-3 mb-2 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] [&>button]:shrink-0 [&>button]:whitespace-nowrap [&::-webkit-scrollbar]:hidden">{suggestions}</div> : null}
           {composerNode}
         </div>
       ) : null}

@@ -1,5 +1,33 @@
 # Logboek
 
+## 2026-12-04
+* **Update**: [Slack-to-do's als eigen lijst op Taken](besluiten/functies/slack-todos-op-vandaag.md) - sessie op t3/slack-todos-bonzaiwork
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op t3/slack-todos-bonzaiwork
+* **Update**: [App-naam BonzaiWork](besluiten/platform/app-naam.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Builder-config als .mjs](besluiten/platform/builder-config-mjs.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De app heet pas na 'ready' BonzaiWork](besluiten/platform/naam-pas-na-ready.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Agenda](architectuur/agenda.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Routines](architectuur/routines.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/keen-hawking-my20oq
+* **Deprecation**: [Chat](begrippen/chat.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Project](begrippen/project.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Routine](begrippen/routine.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op claude/keen-hawking-my20oq
+* **Deprecation**: [De app opent op Vandaag](besluiten/functies/vandaag-als-start.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Transcriptie via Whisper in LiteLLM](besluiten/platform/transcriptie-via-litellm.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Gesprek](begrippen/gesprek.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Sessie](begrippen/sessie.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De microfoon in de composer is dicteren, en staat nog uit](besluiten/functies/microfoon-is-dicteren.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](besluiten/functies/sessie-en-gesprek.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De tabbladen bovenin zijn sessies](besluiten/functies/tabbladen-zijn-sessies.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De zijbalk begint bij Voor jou](besluiten/functies/zijbalk-voor-jou.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Demo werkt volledig, live doet nooit alsof](besluiten/platform/live-doet-niet-alsof.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De nieuwe UI vervangt de oude volledig, zonder flag](besluiten/platform/ui-v2-volledige-vervanging.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Mobiele app (iPhone): implementatieplan](references/mobiele-app-plan.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [Ontbrekende server-routes](references/ontbrekende-server-routes.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De nieuwe UI (v2)](references/ui-v2.md) - sessie op claude/keen-hawking-my20oq
+
 ## 2026-11-17
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op t3/slack-todos-bonzaiwork
 * **Creation**: [Slack-to-do's als eigen lijst op Vandaag](besluiten/functies/slack-todos-op-vandaag.md) - sessie op t3/slack-todos-bonzaiwork

@@ -156,7 +156,7 @@ export function AgentAppSection() {
             <p className="pt-2 text-xs text-muted-foreground">{copy.today.settings.sendRule}</p>
           </Section>
 
-          <Section title={copy.today.settings.rounds} action={<a className="text-xs text-muted-foreground underline underline-offset-2" href={href({ name: "routines", routineId: null })}>{copy.today.settings.openRoutines}</a>}>
+          <Section title={copy.today.settings.rounds}>
             {(view?.rounds ?? []).map((round) => (
               <Row
                 key={round.system}

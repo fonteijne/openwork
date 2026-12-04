@@ -30,7 +30,7 @@ de eerste stap al gedaan.
 | T9 | Verspreide taken in proza krijgen een **eenmalige opruiming** per brein | De agent stelt de omzetting voor; schrijven pas na jouw ja |
 | T10 | Alles staat **uit tot je het aanzet**, per onderdeel | Instellingen → Persoonlijke agent; `BONZAIWORK_TODAY=0` zet het voor een hele installatie uit |
 | T11 | De rondes draaien op **`gpt-6-luna`**, instelbaar | Eén veld in de instellingen geldt voor alle rondes |
-| T12 | Je eigen **Slack-to-do's** staan op Vandaag en vink je daar af | Eigen lijst naast "Komt eraan", geen taak in een brein; afvinken gebeurt in Slack zelf, alleen na jouw klik; staat apart aan/uit (§3.1) |
+| T12 | Je eigen **Slack-to-do's** staan op Taken en vink je daar af | Eigen lijst onder de to-do's op Taken (eerst op Vandaag naast "Komt eraan"), geen taak in een brein; afvinken gebeurt in Slack zelf, alleen na jouw klik; staat apart aan/uit (§3.1) |
 
 ## 2. Taken
 
@@ -120,9 +120,10 @@ te vinken of terug te zetten. Slack kan die methodes zonder aankondiging verande
   `todo_done <id> [--reopen] --json`. Het id is `message:<kanaal>:<ts>` of `reminder:<id>`; de server
   stuurt alleen een id in die vorm door.
 - De server leest de lijst op de achtergrond, hooguit elke twee minuten (het script doet er een paar
-  seconden over); de eerste keer wacht Vandaag tot zes seconden op de lijst.
-- Afvinken op Vandaag gaat via `POST /bonzaiwork/today/slack-todos/done` en telt mee bij "afgerond
-  vandaag". De toast heeft "Ongedaan maken", dat de to-do in Slack weer opent.
+  seconden over); de eerste keer wacht de server tot zes seconden op de lijst.
+- Afvinken op Taken gaat via `POST /bonzaiwork/today/slack-todos/done` en telt mee bij "Klaar
+  vandaag". De toast heeft "Ongedaan maken", dat de to-do in Slack weer opent; "Weer openzetten" in "Klaar
+  vandaag" doet hetzelfde.
 - De agent krijgt geen tool voor deze lijst: hij leest hem niet en vinkt niets af.
 - Een ouder script zonder `todos` of een verlopen sessie: de sectie zegt waarom en linkt naar de
   instellingen; de laatst gelezen lijst blijft staan.
@@ -168,10 +169,10 @@ Volgorde; secties zonder inhoud worden niet getoond:
    - gevonden belofte · Toevoegen · Negeren.
 5. **Komt eraan**: deadlines, beloftes en afspraken, gegroepeerd *te laat · vandaag · deze week · later*,
    te laat in amber; een taak vink je hier af.
-6. **To-do's in Slack** (T12, alleen als het aanstaat): je open Slack-to-do's, eerst wat een datum heeft;
-   per regel de tekst, wie en waar ("Mila in #sales", "Privébericht van Sam", "Eigen to-do"), de datum
-   (te laat in amber) en "Openen". Afvinken vinkt in Slack af. Naast elkaar vijf regels, in één kolom drie,
-   de rest achter "Nog n".
+6. **To-do's in Slack** (T12, alleen als het aanstaat; sinds de nieuwe UI op **Taken**, `#/taken`, onder de
+   emmers): je open Slack-to-do's, eerst wat een datum heeft; per regel de tekst, wie en waar ("Mila in
+   #sales", "Privébericht van Sam", "Eigen to-do"), de datum (te laat in amber) en "Openen". Afvinken vinkt
+   in Slack af. Vijf regels, de rest achter "Nog n".
 7. **Bezig**, **Terwijl je weg was**, **Je werkdag**, **Projecten**: ongewijzigd.
 
 Erbij gekomen na een vergelijking met wat een "command center" meestal biedt:
@@ -238,8 +239,8 @@ Aanzetten voor het eerst:
 3. Zet Outlook-agenda en -mail aan. De opdracht staat standaard op `npx -y @softeria/ms-365-mcp-server`;
    pas hem aan als jouw server anders start, of vul het adres in van een server die al draait
    (`http://localhost:3000/mcp`). Je moet daar al zijn ingelogd.
-4. Zet Slack aan en vul het pad naar het script in. Wil je je Slack-to-do's op Vandaag, zet dan ook
-   "To-do's uit Slack op Vandaag" aan (het script moet `todos` kennen).
+4. Zet Slack aan en vul het pad naar het script in. Wil je je Slack-to-do's op Taken, zet dan ook
+   "To-do's uit Slack op Taken" aan (het script moet `todos` kennen).
 5. Druk op "Koppelingen testen".
 
 ## 7. Waar de code staat

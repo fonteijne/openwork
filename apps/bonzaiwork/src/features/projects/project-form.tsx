@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import { keys, newProjectModels, startModel, useStatus } from "~/backend/queries";
-import { BackendError, type Project } from "~/backend/types";
+import { BackendError, type Project, type ProjectVisibility } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Field, Input, SecretInput, type SecretInputHandle } from "~/components/ui/field";
 import { Row } from "~/components/ui/misc";
@@ -73,6 +73,11 @@ export type ProjectDraft = {
   setModel: (model: string | null) => void;
   folder: string | null;
   setFolder: (folder: string | null) => void;
+  /** The client ("Klant"), free text; empty means none. */
+  client: string;
+  setClient: (client: string) => void;
+  visibility: ProjectVisibility;
+  setVisibility: (visibility: ProjectVisibility) => void;
   error: FormError | null;
   setError: (error: FormError | null) => void;
   busy: boolean;
@@ -106,6 +111,8 @@ export function useProjectDraft(): ProjectDraft {
   const [instructionsTouched, setInstructionsTouched] = useState(false);
   const [model, setModel] = useState<string | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
+  const [clientName, setClient] = useState("");
+  const [visibility, setVisibility] = useState<ProjectVisibility>("private");
   const [error, setError] = useState<FormError | null>(null);
   const [busy, setBusy] = useState(false);
   // A project made in an earlier attempt whose key was refused: the next attempt only links.
@@ -153,6 +160,8 @@ export function useProjectDraft(): ProjectDraft {
     setInstructionsTouched(false);
     setModel(null);
     setFolder(null);
+    setClient("");
+    setVisibility("private");
     setError(null);
     setBusy(false);
     created.current = null;
@@ -197,6 +206,9 @@ export function useProjectDraft(): ProjectDraft {
             instructions: instructions.trim() || null,
             defaultModel: model ?? startModel(status.data, { allowedModels: newProjectModels(status.data), defaultModel: null }),
             allowedModels: newProjectModels(status.data),
+            client: clientName.trim() || null,
+            // Sharing needs a server that has it; elsewhere a project is always private (P4, never fake readiness).
+            visibility: backend.capabilities.sharing ? visibility : "private",
           });
           created.current = project;
         }
@@ -222,7 +234,7 @@ export function useProjectDraft(): ProjectDraft {
         setBusy(false);
       }
     },
-    [asksKey, backend, client, instructions, keyMode, look, model, name, status.data],
+    [asksKey, backend, client, clientName, instructions, keyMode, look, model, name, status.data, visibility],
   );
 
   return {
@@ -238,6 +250,10 @@ export function useProjectDraft(): ProjectDraft {
     setModel,
     folder,
     setFolder,
+    client: clientName,
+    setClient,
+    visibility,
+    setVisibility,
     error,
     setError,
     busy,
@@ -252,22 +268,32 @@ export function useProjectDraft(): ProjectDraft {
 }
 
 /** Name field with the look tile in front (the tile is the Popover trigger). */
-export function NameField(props: { draft: ProjectDraft; autoFocus?: boolean; label?: ReactNode }) {
+export function NameField(props: {
+  draft: ProjectDraft;
+  autoFocus?: boolean;
+  label?: ReactNode;
+  placeholder?: string;
+  /** `lg`: the UI v2 dialog and first-run field (48px, soft surface). */
+  size?: "md" | "lg";
+  /** The color/icon tile in front of the field; off in the new-project dialog (the look is automatic there, editable later). */
+  look?: boolean;
+}) {
   const { draft } = props;
   const invalid = draft.error?.field === "name";
   return (
-    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null}>
+    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} size={props.size}>
       {(id, describedBy) => (
         <div className="flex items-center gap-2.5">
-          <LookTile look={draft.look} name={draft.name} onChange={draft.setLook} disabled={draft.busy} />
+          {props.look === false ? null : <LookTile look={draft.look} name={draft.name} onChange={draft.setLook} disabled={draft.busy} size={props.size} />}
           <Input
+            size={props.size}
             ref={draft.nameInput}
             id={id}
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
             value={draft.name}
             onChange={(event) => draft.setName(event.target.value)}
-            placeholder={copy.newProject.namePlaceholder}
+            placeholder={props.placeholder ?? copy.newProject.namePlaceholder}
             maxLength={80}
             autoFocus={props.autoFocus}
             disabled={draft.busy}
@@ -289,14 +315,14 @@ export function StarterField(props: { draft: ProjectDraft }) {
  * `litellm-key-input`; `required` drops "(optioneel)". The hint explains where the key comes from
  * only on the first run, where nothing else does.
  */
-export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?: boolean; testId?: string }) {
+export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?: boolean; testId?: string; size?: "md" | "lg" }) {
   const status = useStatus();
   const { draft } = props;
   if (!draft.asksKey) return null;
   const invalid = draft.error?.field === "key";
   const hint = status.data?.keyStorePersistent === false ? copy.newProject.keyNotPersistent : props.hint ? copy.newProject.keyHint : undefined;
   return (
-    <Field label={copy.newProject.key} optional={!props.required} error={invalid ? draft.error?.message : null} hint={hint}>
+    <Field label={copy.newProject.key} optional={!props.required} error={invalid ? draft.error?.message : null} hint={hint} size={props.size}>
       {(id, describedBy) => (
         <SecretInput
           ref={draft.keyField}
@@ -306,6 +332,7 @@ export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?:
           placeholder={copy.newProject.keyPlaceholder}
           disabled={draft.busy}
           testId={props.testId}
+          size={props.size}
           onPresenceChange={() => draft.setError(draft.error?.field === "key" ? null : draft.error)}
         />
       )}

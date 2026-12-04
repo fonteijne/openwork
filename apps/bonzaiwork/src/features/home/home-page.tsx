@@ -1,27 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
-import { MessageSquarePlus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, useAttention, useBrainAuthor, useBrains, useProjects, useRecentChats, useRoutines, useToday } from "~/backend/queries";
+import { keys, projectHasKey, useAttention, useBrainAuthor, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
 import type { Brain, BrainHistoryEntry, Project } from "~/backend/types";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
-import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
-import { chord, SEEN_ALL_EVENT } from "~/lib/shortcuts";
+import { SEEN_ALL_EVENT } from "~/lib/shortcuts";
 import { cn } from "~/lib/cn";
-import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
+import { useMediaQuery, WIDE } from "~/lib/use-media";
 
-import { useSidebarProjects } from "../projects/use-listed-projects";
-import { useUi } from "../shell/ui-store";
+import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { withWorld } from "../today/model";
-import { CleanupRow, DayCloseCard, FocusLine, PlanSection, SentToday, SlackTodosSection, StartSection, TodayBlocked, UpcomingSection } from "../today/today-sections";
-import { AttentionSection } from "./attention-section";
+import { DayCloseCard, dayCloseShown, FocusLine, StartSection, TodayBlocked } from "../today/today-sections";
+import { AttentionSection, useVisibleAttention } from "./attention-section";
+import { HomeComposer } from "./home-composer";
 import { awayRows, MAX_AWAY_ROWS, nextRoutine, readLastSeen, writeLastSeen } from "./model";
-import { BusySection, ProjectsSection, WhileAwaySection, WorkdaySection } from "./sections";
+import { BusySection, DaySection, WhileAwaySection } from "./sections";
 
-/** Enough recent chats to find what runs and what finished since last time (brief §5). */
+const t = copy.ui2.home.forYou;
 
 const toHistory = (results: { data: BrainHistoryEntry[] | undefined }[]): (BrainHistoryEntry[] | null)[] => results.map((result) => result.data ?? null);
 
@@ -49,14 +47,30 @@ function useSeenAll(onSeenAll: () => void) {
   }, [onSeenAll]);
 }
 
+/** "Voor jou" and how many things wait, as the page title (the count is quiet, the sentence is for screen readers). */
+function Title(props: { count: number }) {
+  return (
+    <div className="flex min-w-0 items-baseline gap-3">
+      <PageTitle>{t.title}</PageTitle>
+      {props.count ? (
+        <span className="shrink-0 text-2xl font-semibold tabular-nums text-subtle-foreground" data-testid="home-count">
+          <span aria-hidden="true">{props.count}</span>
+          <span className="sr-only">{t.waitingCount(props.count)}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /**
- * Vandaag (brief §5): only the sections with content: Voor jou, Bezig, Terwijl je weg was, Je
- * werkdag, Projecten. The first card is the focal element (P7). No sentence explains the interface
- * (P1). Work starts from "Nieuwe chat" in the bar (⌘N), which asks for the project first.
+ * Voor jou (`#/`, spec §10.3): a composer to start work, then only the sections with content:
+ * the agent's "Start hier" (when it is on), "Wacht op jou" (all decision cards, the focal one
+ * first), "Bezig", "Terwijl je weg was" (⌘⇧U) and "Vandaag" (appointments, to-dos due, the agenda
+ * line, the next routine). The projects live in the sidebar. No sentence explains the interface (P1).
  */
 export function HomePage() {
-  const setNewChat = useUi((state) => state.setNewChat);
-  const { projects, summaries } = useSidebarProjects();
+  const { projects, summaries, isLoading: projectsLoading } = useSidebarProjects();
+  const status = useStatus();
   const attention = useAttention();
   const recent = useRecentChats();
   const routines = useRoutines(null);
@@ -69,83 +83,100 @@ export function HomePage() {
   const brainMap = useMemo(() => new Map<string, Brain>((brains.data ?? []).map((brain) => [brain.projectId, brain])), [brains.data]);
   const routineMap = useMemo(() => new Map((routines.data ?? []).map((routine) => [routine.id, routine])), [routines.data]);
   const next = useMemo(() => nextRoutine(routines.data ?? []), [routines.data]);
-  // The personal agent (docs/bonzaiwork/persoonlijke-agent-plan.md §4): off, Vandaag is as it was.
+  // The personal agent (docs/bonzaiwork/persoonlijke-agent-plan.md §4): off, Voor jou shows the rest.
   const today = useToday();
   const agent = today.data?.enabled ? today.data : null;
   // A to-do can live in any brain, also one that is not in the sidebar (the personal brain).
   const allProjects = useProjects();
   const everyProject = useMemo(() => new Map<string, Project>((allProjects.data ?? []).map((project) => [project.id, project])), [allProjects.data]);
-  const items = useMemo(() => withWorld(attention.data ?? [], agent?.items ?? []), [attention.data, agent]);
-  // What stops an agent goes first (P7); otherwise the to-do to start with is the focal element.
-  const decisionWaits = items.some((item) => item.kind === "permission" || item.kind === "question");
+  const items = useMemo(() => (attention.data ? withWorld(attention.data, agent?.items ?? []) : undefined), [attention.data, agent]);
+  // The title's count and the section's count read the same list (no hidden projects, no answered cards).
+  const { visible, hide } = useVisibleAttention(items, projectMap, brainMap);
+  // What stops an agent goes first, in place and by weight (P7). Otherwise closing the day, then the
+  // to-do to start with, then the first card: exactly one filled primary on the page.
+  const decisionWaits = (visible ?? []).some((item) => item.kind === "permission" || item.kind === "question");
+  const closing = agent && !agent.blocked && dayCloseShown(agent.close, agent.done) ? agent.close : null;
+  const focal = decisionWaits ? "attention" : closing ? "close" : agent && !agent.blocked && agent.start ? "start" : "attention";
+  // A failed poll says so once, with a way to try again (C6): without it the agent's sections would vanish without a word.
+  const todayFailed = today.isError && !today.data;
+  const recentFailed = recent.isError && !recent.data;
   const away = useMemo(
     () => awayRows({ chats: recent.data ?? [], history: histories, lastSeenAt, ownAuthor: author.data?.author?.name ?? null, limit: MAX_AWAY_ROWS }),
     [recent.data, histories, lastSeenAt, author.data],
   );
 
-  const seenAll = () => {
+  const seenAll = useCallback(() => {
     const now = Date.now();
     writeLastSeen(now);
     setLastSeenAt(now);
-  };
+  }, []);
   useSeenAll(seenAll);
 
   // With the personal agent on there is more to show: a second column on a wide window keeps the
-  // day (Komt eraan, dagplan, Je werkdag) beside the work instead of below it.
+  // day (appointments, plan, agenda) beside the work instead of below it.
   const wide = useMediaQuery(WIDE);
-  const desktop = useMediaQuery(DESKTOP);
   const columns = Boolean(agent) && wide;
-  const cleanup = agent?.cleanup[0];
-  const day = (
-    <>
-      {agent ? <UpcomingSection rows={agent.upcoming} projects={everyProject} compact={!columns} /> : null}
-      {agent?.slackTodos ? <SlackTodosSection todos={agent.slackTodos} compact={!columns} /> : null}
-      {agent?.plan ? <PlanSection plan={agent.plan} open={columns} /> : null}
-      {agent ? <SentToday sent={agent.sent} /> : null}
-      <WorkdaySection nextRoutine={next} projects={projectMap} />
-      {cleanup ? <CleanupRow candidate={cleanup} /> : null}
-    </>
+  const day = <DaySection agent={agent} nextRoutine={next} projects={projectMap} aside={columns} />;
+  const attentionSection = (
+    <AttentionSection
+      items={visible}
+      onHide={hide}
+      loading={attention.isLoading}
+      error={attention.isError}
+      onRetry={() => void attention.refetch()}
+      projects={projectMap}
+      brains={brainMap}
+      routines={routineMap}
+      nextRoutine={next}
+      focal={focal === "attention"}
+      maxCards={agent ? 3 : undefined}
+    />
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TopBar
-        actions={
-          <Tooltip label={copy.shell.newChat} shortcut={chord("newChat")} side="bottom">
-            <Button variant="secondary" size="sm" className="gap-1.5" onClick={() => setNewChat(true)} data-testid="home-new-chat">
-              <MessageSquarePlus />
-              {copy.shell.newChat}
-            </Button>
-          </Tooltip>
-        }
-      >
-        <PageTitle>{copy.home.title}</PageTitle>
-      </TopBar>
       <main className="min-h-0 flex-1 overflow-y-auto" data-testid="home-page">
-        <div className={cn("mx-auto w-full px-4 pt-6 pb-12 sm:px-6", columns ? "grid max-w-6xl grid-cols-[minmax(0,1fr)_19rem] items-start gap-x-10" : "max-w-3xl sm:pt-8")}>
-          <div className={cn("flex min-w-0 flex-col", agent ? "gap-6" : "gap-8")}>
-            {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} /> : null}
-            {agent?.blocked ? <TodayBlocked reason={agent.blocked} /> : null}
-            {agent?.close ? <DayCloseCard close={agent.close} done={agent.done} /> : null}
-            {agent && !agent.blocked ? <StartSection view={agent} projects={everyProject} isFocal={!decisionWaits} /> : null}
-            <AttentionSection
-              items={attention.data ? items : undefined}
-              loading={attention.isLoading}
-              projects={projectMap}
-              brains={brainMap}
-              routines={routineMap}
-              nextRoutine={next}
-              focal={!agent?.start || decisionWaits}
-              maxCards={agent ? 3 : undefined}
-            />
-            {columns ? null : day}
-            <BusySection chats={recent.data ?? []} projects={projectMap} />
-            <WhileAwaySection rows={away} projects={projectMap} lastSeenAt={lastSeenAt} onSeenAll={seenAll} />
-            {/* With the agent on, the page keeps to the day: the sidebar already lists the projects on a desktop. */}
-            {agent && desktop ? null : <ProjectsSection projects={projects} summaries={summaries} items={items} />}
+        {/* The app's one page column, so "Voor jou" starts where every other page title starts; on a
+            wide window it holds the work and the day side by side (the day keeps 20rem). */}
+        <div className={PAGE_COLUMN}>
+          <PageHeader title={<Title count={visible?.length ?? 0} />} />
+          <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">
+            <HomeComposer projects={projects} loading={projectsLoading} status={(project) => projectChipStatus(projectHasKey(status.data, project), summaries.get(project.id))} />
+            <div className={cn(columns ? "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-x-12" : "flex flex-col")}>
+              <div className="flex min-w-0 flex-col gap-10">
+                {todayFailed || recentFailed ? (
+                  <p className="flex flex-wrap items-center gap-x-3 text-base text-muted-foreground" data-testid="home-load-failed">
+                    {todayFailed ? t.agentFailed : t.recentFailed}
+                    <Button
+                      variant="link"
+                      size="md"
+                      onClick={() => {
+                        if (todayFailed) void today.refetch();
+                        if (recentFailed) void recent.refetch();
+                      }}
+                    >
+                      {t.retry}
+                    </Button>
+                  </p>
+                ) : null}
+                {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} /> : null}
+                {agent?.blocked ? <TodayBlocked reason={agent.blocked} /> : null}
+                {decisionWaits ? attentionSection : null}
+                {closing ? <DayCloseCard close={closing} done={agent?.done ?? []} isFocal={focal === "close"} /> : null}
+                {agent && !agent.blocked ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}
+                {decisionWaits ? null : attentionSection}
+                <BusySection chats={recent.data ?? []} projects={projectMap} />
+                <WhileAwaySection rows={away} projects={projectMap} lastSeenAt={lastSeenAt} onSeenAll={seenAll} />
+                {columns ? null : day}
+              </div>
+              {/* The day stays in view while the work column scrolls; a long day scrolls inside its column. */}
+              {columns ? (
+                <aside className="sticky top-6 -mx-1 flex max-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-6 overflow-y-auto overscroll-contain px-1 pb-1" data-testid="home-day">
+                  {day}
+                </aside>
+              ) : null}
+            </div>
           </div>
-          {/* The day stays in view while the work column scrolls. */}
-          {columns ? <aside className="sticky top-6 flex min-w-0 flex-col gap-6" data-testid="home-day">{day}</aside> : null}
         </div>
       </main>
     </div>

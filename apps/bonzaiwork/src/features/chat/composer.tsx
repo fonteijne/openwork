@@ -1,61 +1,43 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowUp, BookOpen, LoaderCircle, Paperclip, Slash, Square, X } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUp, AtSign, BookOpen, FileText, LoaderCircle, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
-import { keys, projectModels, useAgents, useComposerEntries, useStatus } from "~/backend/queries";
-import type { Attachment, ComposerEntry, Project, RunMode } from "~/backend/types";
+import { useComposerEntries, useProjectFiles } from "~/backend/queries";
+import type { Attachment, ComposerEntry, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
+import { Menu, MenuItem } from "~/components/ui/menu";
 import { KbdRow } from "~/components/ui/misc";
-import { Select } from "~/components/ui/select";
 import { Tooltip } from "~/components/ui/tooltip";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { errorText } from "~/lib/errors";
+import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { chordLabel } from "~/lib/platform";
-import { INSERT_COMPOSER_TEXT_EVENT, insertedText } from "~/lib/shortcuts";
 import { readLocal, writeLocal } from "~/lib/storage";
+import { fileName } from "~/lib/tools";
 
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
+import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const text2 = copy.ui2.session.composer;
 
 export type ComposerSubmit = { text: string; attachments: Attachment[]; command: string | null; skills: string[] };
 
 export type ComposerHandle = { focus(): void; addFiles(files: FileList | File[]): void; setText(text: string): void };
 
-const RUN_MODE_SHORT: Record<RunMode, string> = {
-  default: "Vragen waar nodig",
-  approve: "Altijd eerst vragen",
-  "run-everything": "Alles zelf doen",
-};
+type Suggestions =
+  | { kind: "slash"; id: string; entries: ComposerEntry[] }
+  | { kind: "mention"; id: string; token: MentionToken; files: ProjectFile[] };
 
-function RunModePill(props: { projectId: string }) {
-  const backend = useBackend();
-  const client = useQueryClient();
-  const mode = useQuery({ queryKey: keys.runMode(props.projectId), queryFn: () => backend.config.runMode(props.projectId), staleTime: 60_000 });
-  if (!mode.data?.supported || !mode.data.mode) return null;
-  return (
-    <Select
-      variant="pill"
-      label={copy.settings.runMode.question}
-      value={mode.data.mode}
-      onValueChange={(value) => {
-        const next: RunMode = value === "approve" ? "approve" : value === "run-everything" ? "run-everything" : "default";
-        void backend.config
-          .setRunMode(props.projectId, next)
-          .then((state) => client.setQueryData(keys.runMode(props.projectId), state))
-          .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
-      }}
-      items={(["default", "approve", "run-everything"] as const).map((value) => ({ value, label: RUN_MODE_SHORT[value], hint: copy.settings.runModes[value].hint }))}
-      className="max-sm:hidden"
-    />
-  );
-}
-
+/**
+ * The composer (UI v2, spec §10.1): a 24px-round field with the words on top and one row below:
+ * `+` (add a file, use a skill), "Voeg context toe met @" (an `@` file mention), the dictation mic
+ * (shown, not built yet), and the round send/stop button. The model, agent and run mode are no
+ * longer pills here: in a session they live in its ⋯ menu, for a new session the project default
+ * applies. Keyboard: ⏎ send (steers while the agent runs), ⇧⏎ newline, ⌘⏎ queue, ⌥⏎ park, esc stop.
+ */
 export const Composer = forwardRef<
   ComposerHandle,
   {
@@ -63,13 +45,13 @@ export const Composer = forwardRef<
     chatId: string | null;
     running: boolean;
     model: string | null;
-    onModelChange: (model: string) => void;
-    agent: string | null;
-    onAgentChange: (agent: string) => void;
+    /** Kept for callers of the old pill row; the composer itself no longer picks a model. */
+    onModelChange?: (model: string) => void;
+    agent?: string | null;
+    onAgentChange?: (agent: string) => void;
     onSubmit: (input: ComposerSubmit) => Promise<boolean>;
     onStop: () => void;
     blocked?: ReactNode;
-    /** A permission or question waits: esc belongs to that card, not to stop. */
     /** A decision waits above the composer; its kind picks the words (T5). */
     decisionPending?: false | "permission" | "question";
     autoFocus?: boolean;
@@ -77,7 +59,7 @@ export const Composer = forwardRef<
     size?: "default" | "large";
     /** Keep the words in the composer until onSubmit succeeds: there is no chat yet to show them in. */
     keepUntilSent?: boolean;
-    /** Rendered first in the pill row: the project pill on Vandaag (brief §5). */
+    /** Rendered after `+` in the bottom row: the project pill on Voor jou and Nieuw gesprek. */
     leading?: ReactNode;
     /**
      * ⌘⏎ while the agent runs: the message waits until the turn ends instead of steering it
@@ -92,22 +74,22 @@ export const Composer = forwardRef<
     onPark?: (text: string) => Promise<boolean>;
   }
 >(function Composer(props, ref) {
-  const status = useStatus();
-  const agents = useAgents(props.project.id);
   const entries = useComposerEntries(props.project.id);
+  const files = useProjectFiles(props.project.id);
   const container = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(() => readLocal(draftKey(props.project.id, props.chatId)) ?? "");
+  const [caret, setCaret] = useState(0);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [command, setCommand] = useState<string | null>(null);
   const [skills, setSkills] = useState<string[]>([]);
   const [highlight, setHighlight] = useState(0);
   const listId = useId();
-  const [menuDismissed, setMenuDismissed] = useState(false);
+  /** The suggestion list the person closed with esc (or by clicking away); it stays shut until its word changes. */
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [parking, setParking] = useState(false);
-  const models = projectModels(status.data, props.project);
 
   // Drafts survive switching chats and reloads (per device).
   useEffect(() => {
@@ -116,7 +98,7 @@ export const Composer = forwardRef<
     setCommand(null);
     setSkills([]);
   }, [props.project.id, props.chatId]);
-  // A first message sent from elsewhere (Vandaag, the agenda) that did not go out comes back here.
+  // A first message sent from elsewhere (Voor jou, the agenda) that did not go out comes back here.
   useEffect(() => {
     const restored = (event: Event) => {
       if (!(event instanceof CustomEvent)) return;
@@ -140,72 +122,85 @@ export const Composer = forwardRef<
     element.style.height = `${Math.min(element.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
   }, [text]);
 
-  const addFiles = (files: FileList | File[]) => {
-    const list = Array.from(files);
-    const tooBig = list.filter((file) => file.size > MAX_FILE_BYTES);
-    if (tooBig.length) toast(`${tooBig.map((file) => file.name).join(", ")} is groter dan 25 MB.`, { tone: "error" });
-    const accepted = list.filter((file) => file.size <= MAX_FILE_BYTES).map((file) => ({ name: file.name, mime: file.type || "application/octet-stream", size: file.size, file }));
+  /** Puts the words in the field and the caret where it belongs, then gives the field focus. */
+  const place = (value: string, at: number) => {
+    setText(value);
+    setCaret(at);
+    window.requestAnimationFrame(() => {
+      const element = textarea.current;
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(at, at);
+    });
+  };
+
+  const addFiles = (list: FileList | File[]) => {
+    const all = Array.from(list);
+    const tooBig = all.filter((file) => file.size > MAX_FILE_BYTES);
+    if (tooBig.length) toast(text2.tooBig(tooBig.map((file) => file.name).join(", ")), { tone: "error" });
+    const accepted = all.filter((file) => file.size <= MAX_FILE_BYTES).map((file) => ({ name: file.name, mime: file.type || "application/octet-stream", size: file.size, file }));
     if (accepted.length) setAttachments((current) => [...current, ...accepted].slice(0, 10));
   };
 
   useImperativeHandle(ref, () => ({
     focus: () => textarea.current?.focus(),
     addFiles,
-    setText: (value) => {
-      setText(value);
-      window.requestAnimationFrame(() => {
-        textarea.current?.focus();
-        textarea.current?.setSelectionRange(value.length, value.length);
-      });
-    },
+    setText: (value) => place(value, value.length),
   }));
 
   useEffect(() => {
     if (props.autoFocus && window.matchMedia("(pointer: fine)").matches) textarea.current?.focus();
   }, [props.autoFocus]);
 
-  // "Vraag hierover" on a result row (brief §6): the text lands in this composer, which takes focus.
-  useEffect(() => {
-    const onInsert = (event: Event) => {
-      const inserted = insertedText(event);
-      if (inserted === null) return;
-      setText((current) => (current.trim() ? `${current.replace(/\s+$/, "")} ${inserted}` : inserted));
-      window.requestAnimationFrame(() => {
-        const element = textarea.current;
-        if (!element) return;
-        element.focus();
-        element.setSelectionRange(element.value.length, element.value.length);
-      });
-    };
-    window.addEventListener(INSERT_COMPOSER_TEXT_EVENT, onInsert);
-    return () => window.removeEventListener(INSERT_COMPOSER_TEXT_EVENT, onInsert);
-  }, []);
-
-  // The `/` menu: commands and skills of this project.
+  // The `/` menu (commands and skills of this project) and the `@` list (its files).
   const slash = /^\/([^\s]*)$/.exec(text);
-  const filtered = useMemo<ComposerEntry[]>(() => {
-    if (!slash) return [];
-    const needle = (slash[1] ?? "").toLowerCase();
-    return (entries.data ?? []).filter((entry) => entry.name.toLowerCase().includes(needle)).slice(0, 8);
-  }, [slash?.[1], entries.data]);
-  const menuOpen = Boolean(slash) && !menuDismissed;
+  const slashQuery = slash ? (slash[1] ?? "") : null;
+  const token = slash ? null : mentionAt(text, Math.min(caret, text.length));
+  const suggestions = useMemo<Suggestions | null>(() => {
+    if (slashQuery !== null) {
+      const needle = slashQuery.toLowerCase();
+      return { kind: "slash", id: "slash", entries: (entries.data ?? []).filter((entry) => entry.name.toLowerCase().includes(needle)).slice(0, 8) };
+    }
+    if (token) return { kind: "mention", id: `mention:${token.start}`, token, files: mentionFiles(files.data ?? [], token.query) };
+    return null;
+  }, [slashQuery, token?.start, token?.query, entries.data, files.data]);
+  const count = suggestions ? (suggestions.kind === "slash" ? suggestions.entries.length : suggestions.files.length) : 0;
+  const menuOpen = suggestions !== null && suggestions.id !== dismissed;
+  const suggestionKey = suggestions ? `${suggestions.id}:${slashQuery ?? token?.query ?? ""}` : null;
   useEffect(() => {
     setHighlight(0);
-    if (!slash) setMenuDismissed(false);
-  }, [slash?.[1]]);
+    if (!suggestions) setDismissed(null);
+  }, [suggestionKey]);
 
-  const pick = (entry: ComposerEntry) => {
+  const pickEntry = (entry: ComposerEntry) => {
     if (entry.kind === "command") setCommand(entry.name);
     else setSkills((current) => (current.includes(entry.name) ? current : [...current, entry.name]));
-    setText("");
-    textarea.current?.focus();
+    place("", 0);
+  };
+  const pickFile = (file: ProjectFile, at: MentionToken) => {
+    const next = insertMention(text, at, file.path);
+    place(next.text, next.caret);
+  };
+  const pickHighlighted = () => {
+    if (!suggestions) return;
+    if (suggestions.kind === "slash") {
+      const entry = suggestions.entries[highlight];
+      if (entry) pickEntry(entry);
+    } else {
+      const file = suggestions.files[highlight];
+      if (file) pickFile(file, suggestions.token);
+    }
   };
 
   // A pending decision belongs to the card above (T4): the field waits, esc and ⏎ go there.
   const waiting = Boolean(props.decisionPending);
-  const canSend = (text.trim().length > 0 || command !== null) && Boolean(props.model) && !props.blocked && !waiting && !sending;
+  const inert = Boolean(props.blocked) || waiting;
+  // A lone "@" (the mention button pressed, nothing picked) is not a message yet.
+  const words = text.replace(/(^|\s)@(?=\s|$)/g, "$1").trim();
+  const canSend = (words.length > 0 || command !== null) && Boolean(props.model) && !props.blocked && !waiting && !sending;
   const clear = () => {
     setText("");
+    setCaret(0);
     setAttachments([]);
     setCommand(null);
     setSkills([]);
@@ -248,24 +243,38 @@ export const Composer = forwardRef<
 
   const showStop = props.running && !text.trim() && !command && !waiting;
   const large = props.size === "large";
-  const placeholder = props.placeholder ?? (waiting ? (props.decisionPending === "permission" ? copy.chat.composer.permissionPending : copy.chat.composer.decisionPending) : props.running ? copy.chat.composer.steer : copy.chat.composerPlaceholder);
+  const resting = props.chatId ? text2.placeholder : copy.chat.composerPlaceholder;
+  const placeholder = waiting
+    ? props.decisionPending === "permission"
+      ? copy.chat.composer.permissionPending
+      : copy.chat.composer.decisionPending
+    : props.running
+      ? copy.chat.composer.steer
+      : (props.placeholder ?? resting);
   const steerHints = props.running && !waiting && props.onQueue ? [{ keys: "⏎", label: copy.chat.composer.steerHint }, { keys: chordLabel("⏎"), label: copy.chat.composer.afterHint }] : null;
+  const activeId = menuOpen && count ? `${listId}-${highlight}` : undefined;
+  // The list scrolls under its fixed title and hint: keep the highlighted row in view while ↑↓ move it.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
 
   return (
     <div
       ref={container}
       className={cn(
-        "relative flex w-full flex-col rounded-window bg-background ring-1 ring-border-strong transition-shadow duration-150 focus-within:ring-ring/60",
+        // At rest and while typing a neutral hairline (sketches 02–04); the field's focus shows as a darker one.
+        "relative flex w-full flex-col rounded-window bg-background ring-1 ring-border transition-shadow duration-150 focus-within:ring-border-strong/30",
         props.blocked ? "opacity-90" : null,
       )}
+      data-testid="composer"
     >
       {attachments.length || command || skills.length ? (
-        <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+        <div className="flex flex-wrap gap-1.5 px-4 pt-4">
           {command ? (
             <span className="inline-flex h-7 items-center gap-1 rounded-full bg-electric-3 ps-2.5 pe-1 text-xs font-semibold text-electric-11">
               <Slash className="size-3" />
               {command}
-              <button type="button" className="flex size-5 items-center justify-center rounded hover:bg-black/5" aria-label={copy.chat.removeAttachment(command)} onClick={() => setCommand(null)}>
+              <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-hover" aria-label={copy.chat.removeAttachment(command)} onClick={() => setCommand(null)}>
                 <X className="size-3" />
               </button>
             </span>
@@ -274,7 +283,7 @@ export const Composer = forwardRef<
             <span key={skill} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted ps-2.5 pe-1 text-xs font-medium text-foreground">
               <BookOpen className="size-3" />
               {skill}
-              <button type="button" className="flex size-5 items-center justify-center rounded hover:bg-black/5" aria-label={copy.chat.removeAttachment(skill)} onClick={() => setSkills((current) => current.filter((entry) => entry !== skill))}>
+              <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-hover" aria-label={copy.chat.removeAttachment(skill)} onClick={() => setSkills((current) => current.filter((entry) => entry !== skill))}>
                 <X className="size-3" />
               </button>
             </span>
@@ -286,7 +295,7 @@ export const Composer = forwardRef<
               <span className="text-subtle-foreground">{formatBytes(attachment.size)}</span>
               <button
                 type="button"
-                className="flex size-5 shrink-0 items-center justify-center rounded hover:bg-black/5"
+                className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-hover"
                 aria-label={copy.chat.removeAttachment(attachment.name)}
                 onClick={() => setAttachments((current) => current.filter((_, position) => position !== index))}
               >
@@ -302,8 +311,12 @@ export const Composer = forwardRef<
         data-testid="composer-input"
         readOnly={sending && props.keepUntilSent}
         value={text}
-        rows={large ? 3 : 1}
-        onChange={(event) => setText(event.target.value)}
+        rows={large ? 3 : 2}
+        onChange={(event) => {
+          setText(event.target.value);
+          setCaret(event.target.selectionStart);
+        }}
+        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onPaste={(event) => {
           if (event.clipboardData.files.length) {
             event.preventDefault();
@@ -312,23 +325,22 @@ export const Composer = forwardRef<
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
-          if (menuOpen && filtered.length) {
+          if (menuOpen && count) {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
-              setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : filtered.length - 1)) % filtered.length);
+              setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
               return;
             }
             if (event.key === "Enter" || event.key === "Tab") {
               event.preventDefault();
-              const entry = filtered[highlight];
-              if (entry) pick(entry);
+              pickHighlighted();
               return;
             }
           }
           if (event.key === "Escape") {
-            if (menuOpen) {
+            if (menuOpen && suggestions) {
               event.preventDefault();
-              setMenuDismissed(true);
+              setDismissed(suggestions.id);
             } else if (props.running && !text && !props.decisionPending) {
               event.preventDefault();
               props.onStop();
@@ -354,71 +366,65 @@ export const Composer = forwardRef<
         placeholder={placeholder}
         aria-label={copy.chat.composerPlaceholder}
         aria-autocomplete="list"
-        aria-controls={menuOpen && filtered.length ? listId : undefined}
-        aria-activedescendant={menuOpen && filtered.length ? `${listId}-${highlight}` : undefined}
-        disabled={Boolean(props.blocked) || waiting}
+        aria-expanded={menuOpen && count > 0}
+        aria-controls={menuOpen && count ? listId : undefined}
+        aria-activedescendant={activeId}
+        disabled={inert}
         className={cn(
-          "w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base leading-relaxed text-foreground placeholder:text-subtle-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed max-sm:text-[16px]",
-          large ? "min-h-24" : "min-h-11",
+          "w-full resize-none bg-transparent px-5 pt-4 pb-1 text-lg leading-relaxed text-foreground placeholder:text-subtle-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed max-sm:text-[16px]",
+          large ? "min-h-24" : "min-h-16",
         )}
       />
 
-      {/* Queue and steer as chords only (T5), on a line of their own so the pills keep their room. */}
-      {steerHints ? <KbdRow hints={steerHints} className="px-4 pb-1.5" /> : null}
+      {/* Queue and steer as chords only (T5), on a line of their own. */}
+      {steerHints ? <KbdRow hints={steerHints} className="px-5 pb-1.5" /> : null}
 
-      <div className="flex items-center gap-1 px-2 pb-2">
-        {/* The pills scroll sideways on a phone instead of being clipped; send/stop keeps its place at the end. */}
-        <div className="-m-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] [&>*]:shrink-0">
+      <div className="flex items-center gap-2 px-4 pt-1 pb-4">
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(event) => {
+            if (event.target.files) addFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
+        <div className="-m-1 flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 [scrollbar-width:none] [&>*]:shrink-0">
+          <Menu
+            align="start"
+            side="top"
+            trigger={
+              <Button variant="outline" size="icon-xl" aria-label={text2.plus} disabled={inert} data-testid="composer-plus">
+                <Plus />
+              </Button>
+            }
+          >
+            <MenuItem icon={<Paperclip />} onClick={() => fileInput.current?.click()}>
+              {text2.addFile}
+            </MenuItem>
+            <MenuItem icon={<BookOpen />} onClick={() => place("/", 1)}>
+              {text2.useSkill}
+            </MenuItem>
+          </Menu>
           {props.leading}
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            hidden
-            onChange={(event) => {
-              if (event.target.files) addFiles(event.target.files);
-              event.target.value = "";
+          <Button
+            variant="quiet"
+            size="md"
+            className="px-2 text-sm text-muted-foreground"
+            disabled={inert}
+            data-testid="composer-mention"
+            aria-label={text2.mention}
+            onClick={() => {
+              const at = textarea.current?.selectionStart ?? text.length;
+              const next = startMention(text, at);
+              setDismissed(null);
+              place(next.text, next.caret);
             }}
-          />
-          <Tooltip label={copy.chat.attach}>
-            <Button variant="quiet" size="icon-sm" aria-label={copy.chat.attach} onClick={() => fileInput.current?.click()} disabled={Boolean(props.blocked) || waiting}>
-              <Paperclip />
-            </Button>
-          </Tooltip>
-          {/* "/" as a labelled pill (brief §7, P3): the one entry point to skills; "/" in the field is the keyboard route (S6). */}
-          <Tooltip label={copy.chat.composer.skillsTitle} shortcut="/">
-            <Button
-              variant="quiet"
-              size="sm"
-              className="gap-1"
-              aria-label={copy.chat.composer.skillsTitle}
-              disabled={Boolean(props.blocked) || waiting}
-              data-testid="composer-skills"
-              onClick={() => {
-                setText("/");
-                textarea.current?.focus();
-              }}
-            >
-              <BookOpen />
-              {copy.chat.composer.skills}
-            </Button>
-          </Tooltip>
-          {models.length ? (
-            <Select variant="pill" label={copy.chat.model} value={props.model} onValueChange={props.onModelChange} items={models.map((model) => ({ value: model.id, label: model.name }))} />
-          ) : (
-            <span className="px-2 text-xs text-muted-foreground">{status.data?.models.length ? copy.chat.noModelsChosen : copy.chat.noModels}</span>
-          )}
-          {agents.data && agents.data.length > 1 ? (
-            <Select
-              variant="pill"
-              label={copy.chat.agent}
-              value={props.agent ?? agents.data[0]?.id ?? null}
-              onValueChange={props.onAgentChange}
-              items={agents.data.map((agent) => ({ value: agent.id, label: agent.name, hint: agent.description }))}
-              className="max-sm:hidden"
-            />
-          ) : null}
-          <RunModePill projectId={props.project.id} />
+          >
+            <AtSign className="sm:hidden" />
+            <span className="max-sm:hidden">{text2.mention}</span>
+          </Button>
         </div>
         {props.onPark && text.trim() && command === null ? (
           <Tooltip label={copy.today.park} shortcut="⌥⏎">
@@ -427,56 +433,101 @@ export const Composer = forwardRef<
             </Button>
           </Tooltip>
         ) : null}
+        {/* Dictation is coming (decision 3): visible, not usable yet, and it says so (P4). */}
+        <Tooltip label={text2.dictationLater}>
+          <Button
+            variant="outline"
+            size="icon-xl"
+            aria-label={`${text2.dictation}: ${text2.dictationLater}`}
+            aria-disabled="true"
+            className="shrink-0 cursor-not-allowed text-subtle-foreground hover:bg-transparent"
+            onClick={(event) => event.preventDefault()}
+            data-testid="composer-mic"
+          >
+            <Mic />
+          </Button>
+        </Tooltip>
         {showStop ? (
           <Tooltip label={copy.chat.stop} shortcut="esc">
-            <Button variant="primary" size="icon" className="rounded-full" aria-label={copy.chat.stop} onClick={props.onStop}>
+            <Button variant="primary" size="icon-xl" className="shrink-0" aria-label={copy.chat.stop} onClick={props.onStop} data-testid="composer-stop">
               <Square className="size-3.5! fill-current" />
             </Button>
           </Tooltip>
         ) : (
           <Tooltip label={copy.chat.send} shortcut="⏎">
-            <Button variant="primary" size="icon" className="rounded-full" aria-label={copy.chat.send} onClick={() => void submit()} disabled={!canSend} data-testid="composer-send">
+            <Button variant="primary" size="icon-xl" className="shrink-0" aria-label={copy.chat.send} onClick={() => void submit()} disabled={!canSend} data-testid="composer-send">
               {sending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
             </Button>
           </Tooltip>
         )}
       </div>
 
-      {props.blocked ? <div className="border-t border-border px-4 py-2.5 text-sm">{props.blocked}</div> : null}
+      {props.blocked ? <div className="border-t border-border px-5 py-3 text-sm">{props.blocked}</div> : null}
 
-      <Popover.Root open={menuOpen} onOpenChange={(open) => !open && setMenuDismissed(true)}>
+      <Popover.Root
+        open={menuOpen}
+        onOpenChange={(open) => {
+          if (!open && suggestions) setDismissed(suggestions.id);
+        }}
+      >
         <Popover.Portal>
           <Popover.Positioner anchor={container} side="top" align="start" sideOffset={6} collisionPadding={8} className="z-50">
-            <Popover.Popup initialFocus={false} finalFocus={false} className="w-[min(var(--anchor-width),28rem)] max-h-[min(var(--available-height),20rem)] overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-popover outline-none">
-              <p className="px-2 pt-1 pb-1.5 text-xs text-subtle-foreground">{copy.chat.composer.skillsTitle}</p>
-              {filtered.length ? (
-                <ul id={listId} role="listbox" aria-label={copy.chat.composer.skillsTitle}>
-                  {filtered.map((entry, index) => (
-                    <li
-                      key={`${entry.kind}-${entry.name}`}
-                      id={`${listId}-${index}`}
-                      role="option"
-                      aria-selected={index === highlight}
-                      onMouseEnter={() => setHighlight(index)}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        pick(entry);
-                      }}
-                      className={cn("flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5", index === highlight && "bg-hover")}
-                    >
-                      {entry.kind === "skill" ? <BookOpen className="size-4 shrink-0 text-muted-foreground" /> : <Slash className="size-4 shrink-0 text-muted-foreground" />}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{entry.kind === "command" ? `/${entry.name}` : entry.name}</span>
-                        {entry.description ? <span className="block truncate text-xs text-muted-foreground">{entry.description}</span> : null}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-subtle-foreground">{entry.kind === "skill" ? copy.chat.skillBadge : copy.chat.commandBadge}</span>
-                    </li>
-                  ))}
+            <Popover.Popup
+              initialFocus={false}
+              finalFocus={false}
+              className="flex w-[min(var(--anchor-width),28rem)] max-h-[min(var(--available-height),20rem)] flex-col rounded-lg bg-popover p-1 text-popover-foreground shadow-popover outline-none"
+              data-testid={suggestions?.kind === "mention" ? "composer-mention-list" : "composer-slash-list"}
+            >
+              <p className="shrink-0 px-2 pt-1 pb-1.5 text-xs text-subtle-foreground">{suggestions?.kind === "mention" ? text2.mentionTitle : copy.chat.composer.skillsTitle}</p>
+              {suggestions && count ? (
+                <ul id={listId} role="listbox" className="min-h-0 flex-1 overflow-y-auto" aria-label={suggestions.kind === "mention" ? text2.mentionTitle : copy.chat.composer.skillsTitle}>
+                  {suggestions.kind === "slash"
+                    ? suggestions.entries.map((entry, index) => (
+                        <li
+                          key={`${entry.kind}-${entry.name}`}
+                          id={`${listId}-${index}`}
+                          role="option"
+                          aria-selected={index === highlight}
+                          onMouseEnter={() => setHighlight(index)}
+                          onMouseDown={(event) => {
+                            event.preventDefault();
+                            pickEntry(entry);
+                          }}
+                          className={cn("flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5", index === highlight && "bg-hover")}
+                        >
+                          {entry.kind === "skill" ? <BookOpen className="size-4 shrink-0 text-muted-foreground" /> : <Slash className="size-4 shrink-0 text-muted-foreground" />}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{entry.kind === "command" ? `/${entry.name}` : entry.name}</span>
+                            {entry.description ? <span className="block truncate text-xs text-muted-foreground">{entry.description}</span> : null}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-subtle-foreground">{entry.kind === "skill" ? copy.chat.skillBadge : copy.chat.commandBadge}</span>
+                        </li>
+                      ))
+                    : suggestions.files.map((file, index) => (
+                        <li
+                          key={file.path}
+                          id={`${listId}-${index}`}
+                          role="option"
+                          aria-selected={index === highlight}
+                          onMouseEnter={() => setHighlight(index)}
+                          onMouseDown={(event) => {
+                            event.preventDefault();
+                            pickFile(file, suggestions.token);
+                          }}
+                          className={cn("flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5", index === highlight && "bg-hover")}
+                        >
+                          <FileText className="size-4 shrink-0 text-muted-foreground" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">{fileName(file.path)}</span>
+                            {folderOf(file.path) ? <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span> : null}
+                          </span>
+                        </li>
+                      ))}
                 </ul>
               ) : (
-                <p className="px-2 py-2 text-sm text-muted-foreground">{copy.chat.composer.noSkills}</p>
+                <p className="px-2 py-2 text-sm text-muted-foreground">{suggestions?.kind === "mention" ? text2.noFiles : copy.chat.composer.noSkills}</p>
               )}
-              {filtered.length ? <p className="px-2 pt-1.5 pb-1 text-[11px] text-subtle-foreground">{copy.chat.commandHint}</p> : null}
+              {count ? <p className="shrink-0 border-t border-border px-2 pt-1.5 pb-1 text-[11px] text-subtle-foreground">{suggestions?.kind === "mention" ? text2.mentionHint : copy.chat.commandHint}</p> : null}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
