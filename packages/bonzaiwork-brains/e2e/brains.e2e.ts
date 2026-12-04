@@ -227,6 +227,8 @@ async function main() {
     const personalId = text(personal.body.activeId);
     const made = await api(`/bonzaiwork/brains/${personalId}`, { method: "PUT", headers: host, body: { kind: "personal", excluded: ["Dagboek"] } });
     check("personal brain registered", made.status === 200 && text(record(made.body.status).state) === "local_only", JSON.stringify(made.body).slice(0, 200));
+    // A new personal brain has no preferences file yet (the bonzaiwork-brain starter): the user's own first one.
+    await mkdir(join(personalFolder, "_meta"), { recursive: true });
     await writeFile(join(personalFolder, "_meta", "voorkeuren.md"), "# Mijn voorkeuren\n\nVOORKEUR-E2E: antwoord altijd kort.\n");
     const breinen = await waitFor("breinen MCP connected", async () => {
       const response = await fetch(`${engine}/api/mcp`, { headers: owner });

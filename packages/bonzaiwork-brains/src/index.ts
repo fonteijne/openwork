@@ -21,5 +21,6 @@ export {
   type ConceptView, type TrustTier,
 } from "./okf.ts";
 export { checkContract, contentWarnings, isStageContract } from "./icm.ts";
-export { applyTemplate, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
+export { applyTemplate, brainTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
+export { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 export { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";

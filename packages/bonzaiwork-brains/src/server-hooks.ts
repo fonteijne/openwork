@@ -262,6 +262,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   // fonteijne/project-brain-template). BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0 is the switch back to the
   // old OKF/ICM team template.
   const legacyProjectTemplate = environment.BONZAIWORK_PROJECT_BRAIN_TEMPLATE?.trim() === "0";
+  // A new personal brain (the main agent's) starts from the bonzaiwork-brain starter
+  // (templates/personal-brain/, pulled from fonteijne/bonzaiwork-brain). BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0
+  // is the switch back to the old OKF/ICM personal template, and so is BONZAIWORK_MANAGED_SKILLS=0:
+  // that is the old setup of skills and the personal brain as a whole.
+  const legacyPersonalTemplate = environment.BONZAIWORK_PERSONAL_BRAIN_TEMPLATE?.trim() === "0" || !managedSkills;
   let managed: ManagedFolders | null = null;
   let markStarted = () => {};
   const started = new Promise<void>((resolve) => { markStarted = resolve; });
@@ -275,7 +280,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), skillsInBrain: !managedSkills, legacyProjectTemplate });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), skillsInBrain: !managedSkills, legacyProjectTemplate, legacyPersonalTemplate });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
@@ -382,14 +387,19 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     }
   }
 
-  /** Name and first paragraph from a brain's AGENTS.md (the template writes both). */
+  /**
+   * Name and first paragraph from a brain's AGENTS.md (the old templates write both). A starter's
+   * router ("AGENTS.md — PARA + CODE Brain Router", then a quoted note) names the file, not the
+   * brain: then the folder is the name and there is no description.
+   */
   async function describeBrain(sync: BrainSync): Promise<TeamBrain> {
     const { id, path, lastSyncAt } = sync.snapshot;
     const agents = await readFile(join(path, "AGENTS.md"), "utf8").catch(() => "");
-    const title = /^#\s+(.+)$/m.exec(agents)?.[1]?.trim();
+    const heading = /^#\s+(.+)$/m.exec(agents)?.[1]?.trim();
+    const title = heading && !heading.includes("{{") && !/^agents\.md\b/i.test(heading) ? heading : null;
     const description = agents.replace(/^#\s+.+$/m, "").trim().split(/\n\s*\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
     const folder = path.split(/[\\/]/).filter(Boolean).at(-1) ?? id;
-    return { id, name: title && !title.includes("{{") ? title : folder, description: description.startsWith("#") || description.startsWith("|") ? "" : description.slice(0, 300), root: path, lastSyncAt };
+    return { id, name: title ?? folder, description: /^[#|>]/.test(description) ? "" : description.slice(0, 300), root: path, lastSyncAt };
   }
 
   const access: PersonalAccess = {
@@ -683,7 +693,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`), excluded,
         author, save: (next) => registry.upsert(next), log, platform,
       });
-      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), skills: !managedSkills });
+      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), skills: !managedSkills, legacyPersonal: legacyPersonalTemplate });
       await registry.upsert(created.snapshot);
       created.dispose();
       sync = await activate(created.snapshot, workspace.path);

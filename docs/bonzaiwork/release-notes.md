@@ -155,7 +155,12 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   `HARNESS/` met werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`), niet meer met
   `knowledge/` en `workflows/`. Bestaande breinen veranderen niet. De knop "Brein inrichten", de
   nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
-- **Een bestaande notitiemap kiezen kan niet meer** bij het maken van een agent.
+- **Een nieuwe agent begint met het BonzaiWork-brein** ("Maak je agent"): `AGENTS.md` als router, `SOUL.md`
+  (wie de agent is), `USER.md` (wie jij bent; vul die zelf in), `_system/Registry.md`, `HARNESS/` met
+  werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. Geen `knowledge/` en geen
+  `_meta/voorkeuren.md` meer vooraf: dat laatste komt er bij je eerste geaccepteerde voorkeur, en een
+  gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet. De kennislijst op de
+  pagina Agent blijft in zo'n brein leeg.
 - **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.
 - Een brein dat nog een oude kopie van de skills in zijn repo heeft, blijft in dat project die oude versie
   gebruiken. Wil je de versie uit de app, haal de map `.opencode/skills` dan zelf uit de repo.
@@ -170,6 +175,8 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
   - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
+  - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`: een nieuwe agent krijgt weer het oude persoonlijke sjabloon
+    (`BONZAIWORK_MANAGED_SKILLS=0` doet dat ook);
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
 - **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie

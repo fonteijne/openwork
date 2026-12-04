@@ -36,6 +36,12 @@ export const APP_RULES = `# Werken in BonzaiWork
 - Zet nooit wachtwoorden, sleutels of privégegevens van personen in een brein.
 `;
 
+/**
+ * The personal `AGENTS.md` names paths in the personal brain (`SOUL.md`, `HARNESS/…`, `knowledge/…`),
+ * but the chat usually runs in another project.
+ */
+const PERSONAL_PATHS = "Dit komt uit het persoonlijke brein. Een pad hieronder is een pad in dat brein: buiten het project \"Mijn agent\" lees en schrijf je het met de `persoonlijk_brein_*`-tools, niet in het project van de chat.";
+
 /** N6: what goes into every chat, at most. */
 export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
 
@@ -55,7 +61,7 @@ export async function composeInstructions(personalRoot: string | null): Promise<
     personal = Buffer.from(personal).subarray(0, PERSONAL_INSTRUCTIONS_LIMIT).toString("utf8").replace(/�+$/, "");
     personal += "\n\n[Ingekort: de persoonlijke instructies zijn groter dan 32 KiB. Vraag de gebruiker ze in te korten.]";
   }
-  const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${personal}\n` : APP_RULES;
+  const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${PERSONAL_PATHS}\n\n${personal}\n` : APP_RULES;
   return { text, personalBytes, truncated };
 }
 

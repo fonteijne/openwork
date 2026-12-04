@@ -433,8 +433,9 @@ paden noemen (§6.5).
 ### 6.1 Structuur
 
 > **Bijgewerkt (december 2026):** een nieuw gedeeld projectbrein begint niet meer met deze structuur maar
-> met het PARACODE-sjabloon uit fonteijne/project-brain-template (README, besluit S2). Deze structuur geldt
-> nog voor het persoonlijke brein, voor bestaande breinen en met `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`.
+> met het PARACODE-sjabloon uit fonteijne/project-brain-template (README, besluit S2), een nieuw persoonlijk
+> brein met het sjabloon uit fonteijne/bonzaiwork-brain (besluit S3, §6.7). Deze structuur geldt nog voor
+> bestaande breinen, met `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` en met `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`.
 
 ```
 AGENTS.md                 ICM-ingang (laag 0): wat dit brein is en waar alles staat; alleen routering
@@ -702,6 +703,13 @@ nieuw; `stale_after` voor tijdgevoelig; `deprecated` in plaats van verwijderen; 
 `index.md`, `log.md`, `generated` en `verified` niet zelf schrijven; tegenspraak tussen bronnen benoemen).
 
 ### 6.7 Het persoonlijke brein
+
+> **Bijgewerkt (december 2026):** een nieuw persoonlijk brein (de hoofdagent) begint met het sjabloon uit
+> fonteijne/bonzaiwork-brain (README, besluit S3): `AGENTS.md` als router, `SOUL.md`, `USER.md`,
+> `_system/`, `HARNESS/` en `00 Inbox/` tot `31 People/`, zonder `knowledge/` en `workflows/`. De persoonlijke
+> instructies blijven `AGENTS.md` + `_meta/voorkeuren.md`; `_meta/voorkeuren.md` komt er bij de eerste
+> geaccepteerde voorkeur. Wat hieronder staat geldt voor bestaande persoonlijke breinen en met
+> `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`.
 
 Dezelfde opbouw (`AGENTS.md`, `_meta/`, `knowledge/`, en `workflows/` voor eigen werkwijzen), met deze
 verschillen:

@@ -1,0 +1,67 @@
+---
+type: Decision
+title: "Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon"
+description: "Het brein van de hoofdagent (Mijn agent) krijgt bij het aanmaken het sjabloon uit fonteijne/bonzaiwork-brain, als kopie in de app; projectbreinen houden het PARACODE-sjabloon."
+tags: [breinen, sjabloon, persoonlijk-brein]
+decision_id: readme/S3
+decision_status: genomen
+sources:
+  - id: readme
+    resource: ../../references/readme.md
+    title: "BonzaiWork README"
+  - id: breinen
+    resource: ../../references/project-breinen-plan.md
+    title: "Project-breinen: implementatieplan"
+generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
+status: draft
+---
+# Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
+
+## Context
+
+Een nieuw persoonlijk brein ("Maak je agent") kreeg het oude persoonlijke sjabloon uit de app: `AGENTS.md`
+als ICM-ingang, `_meta/voorkeuren.md`, `_templates/`, een OKF-bundel in `knowledge/` en `workflows/`.[^breinen]
+Voor het brein van de hoofdagent is een eigen startpunt gemaakt, de privérepository fonteijne/bonzaiwork-brain:
+`AGENTS.md` als router, `SOUL.md` (wie de agent is), `USER.md` (wie de gebruiker is), `_system/Registry.md`,
+`HARNESS/` en de mappen `00 Inbox/` tot `31 People/`. Die repository wordt vanuit BonzaiWork niet bijgewerkt;
+hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
+
+## Besluit
+
+- Een nieuw persoonlijk brein begint met dat sjabloon, bestand voor bestand. Projectbreinen houden het
+  PARACODE-sjabloon ([S2](projectbrein-sjabloon.md)).[^readme]
+- Zoals bij S2 haalt de app niets op: een kopie staat in `packages/bonzaiwork-brains/templates/personal-brain/`
+  en gaat mee in de build. Bijwerken doet een ontwikkelaar met
+  `pnpm --filter @bonzaiwork/brains template:pull:personal`. Een brein werkt nooit bij vanuit het sjabloon, en
+  BonzaiWork schrijft nooit naar die repository.[^readme]
+- De persoonlijke instructies in elke chat blijven `AGENTS.md` + `_meta/voorkeuren.md`, met erboven dat paden
+  daarin paden in het persoonlijke brein zijn. `SOUL.md` en `USER.md` leest de agent zelf, zoals de router zegt;
+  `SOUL.md` mag hij bijwerken.[^readme]
+- Een brein waarvan de `AGENTS.md` met de kop van de router begint ("AGENTS.md — …"), heet naar zijn map.
+- `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` zet het oude persoonlijke sjabloon terug; `BONZAIWORK_MANAGED_SKILLS=0`,
+  de oude opzet als geheel, ook.[^readme]
+
+## Gevolgen
+
+- Het sjabloon staat daarmee in deze openbare repository en in elke build.
+- Een nieuw persoonlijk brein heeft geen `knowledge/` en geen `_meta/voorkeuren.md`: de kennislijst op de
+  pagina Agent blijft leeg, en het voorkeurenbestand komt er bij de eerste geaccepteerde voorkeur.
+- De geschiedenis van een persoonlijk brein blijft alleen Markdown: het controlescript staat in de map, niet in
+  de geschiedenis.
+- De `AGENTS.md`, `CLAUDE.md` en `SOUL.md` van het sjabloon spreken nog van een proefbrein in een grotere vault
+  (`paracode-brain/`); ze gaan mee zoals ze in de repository staan.
+- Bestaande persoonlijke breinen veranderen niet.
+
+## Niet gekozen
+
+- Het sjabloon ophalen bij het aanmaken van een agent: de repository is privé, dus elke gebruiker zou er toegang
+  toe moeten hebben, en een nieuwe agent zou internet nodig hebben.
+- Ophalen bij het bouwen: elke build-machine heeft dan toegang nodig, en het sjabloon gaat toch mee in de app.
+- `SOUL.md` en `USER.md` in elke chat: dan worden het instructiebestanden die de AI niet zelf mag schrijven
+  ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)), terwijl het sjabloon zegt dat de agent
+  `SOUL.md` bijwerkt.
+
+Zie [Breinen](../../architectuur/breinen.md).
+
+[^readme]: README, "Genomen beslissingen" (S3).
+[^breinen]: Breinenplan §6.7.

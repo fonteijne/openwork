@@ -15,7 +15,8 @@ Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna dee
 | `src/okf.ts` | OKF v0.2 vóór elke commit: conformiteit, `generated` (AI en mens apart), `index.md` per map, `log.md`, `references/` onveranderlijk; "Klopt" (`verified`) en de vertrouwenstrede voor de UI |
 | `src/icm.ts` | Structuurcontrole van stapcontracten in `workflows/`; waarschuwingen voor een lange `AGENTS.md` en kennis die naar werkwijzen linkt |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` geeft het oude teamsjabloon. Zie "Projectbrein-sjabloon" hieronder |
-| `src/template.ts`, `templates/` | Het breinsjabloon (persoonlijk, en het oude teamsjabloon), skills `okf-ingest`, `okf-query`, `okf-lint` en het meegeleverde `icm-architect` (MIT), commando's `/verwerk`, `/vastleggen`, `/onderhoud`, `/werkwijze`. `src/template-files.ts` bundelt ze als tekst (`bun scripts/template-manifest.ts` maakt dat bestand opnieuw) |
+| `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` (of `BONZAIWORK_MANAGED_SKILLS=0`) geeft het oude persoonlijke sjabloon. Zie "Persoonlijk-brein-sjabloon" hieronder |
+| `src/template.ts`, `templates/` | De oude sjablonen (persoonlijk en team), skills `okf-ingest`, `okf-query`, `okf-lint` en het meegeleverde `icm-architect` (MIT), commando's `/verwerk`, `/vastleggen`, `/onderhoud`, `/werkwijze`. `src/template-files.ts` bundelt ze als tekst (`bun scripts/template-manifest.ts` maakt dat bestand opnieuw) |
 | `src/managed.ts` | De skills (`okf-*`, `icm-architect`) en commando's die de app levert: bij elke start naar `<state>/managed/` geschreven en via de config-map van de engine in elk project. Een brein krijgt geen kopie meer; `BONZAIWORK_MANAGED_SKILLS=0` zet dat terug |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken` en `voorkeur_voorstellen` |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
@@ -39,13 +40,46 @@ Het sjabloon bijwerken, op een machine waarvan git de privérepository kan lezen
 pnpm --filter @bonzaiwork/brains template:pull
 ```
 
-Met `-- --ref <branch|tag|commit>` haal je een andere stand op. Het script vervangt `templates/project-brain/`
-door de bestanden van die commit, legt de commit vast en maakt `src/template-files.ts` opnieuw. Lees de diff
-na voor je commit: deze repository is openbaar, en alles uit het sjabloon gaat mee in de app.
+Met `-- --ref <branch|tag|commit>` haal je een andere stand op. Het script (`scripts/pull-brain-template.ts`)
+vervangt `templates/project-brain/` door de bestanden van die commit, legt de commit vast en maakt
+`src/template-files.ts` opnieuw. Alleen rommel van een bestandsbeheerder (`.DS_Store`, `Thumbs.db`) blijft
+weg. Lees de diff na voor je commit: deze repository is openbaar, en alles uit het sjabloon gaat mee in de app.
 
 Bestaande bestanden blijven staan; een eigen `AGENTS.md` krijgt de router van het sjabloon eronder.
 Het sjabloon heeft geen `knowledge/`: de OKF-controles en de OKF-onderdelen van de app (Klopt, de
 nieuwsroutine, het wekelijks onderhoud, "Brein inrichten") doen in zo'n brein niets of passen er nog niet bij.
+
+## Persoonlijk-brein-sjabloon
+
+Een nieuw persoonlijk brein, het brein van de hoofdagent ("Maak je agent" op de pagina Agent), begint met het
+sjabloon uit
+[fonteijne/bonzaiwork-brain](https://github.com/fonteijne/bonzaiwork-brain): `AGENTS.md` als router,
+`SOUL.md` (wie de agent is), `USER.md` (wie de gebruiker is), `_system/Registry.md`, `HARNESS/` en de mappen
+`00 Inbox/` tot `31 People/`. Projectbreinen gebruiken dit sjabloon niet. Net als bij het projectbrein-sjabloon is
+de repository privé en wordt hij hier alleen gelezen: een kopie staat in `templates/personal-brain/`,
+`src/personal-brain-template.ts` zegt van welke commit, en de app haalt niets op en werkt een brein nooit bij
+vanuit het sjabloon. Bijwerken:
+
+```bash
+pnpm --filter @bonzaiwork/brains template:pull:personal
+```
+
+Wat de app ermee doet:
+
+- De `AGENTS.md` van het persoonlijke brein gaat, zoals altijd, met `_meta/voorkeuren.md` mee in elke chat, met
+  de zin erboven dat paden daarin paden in het persoonlijke brein zijn (buiten "Mijn agent" via de
+  `persoonlijk_brein_*`-tools). `SOUL.md` en `USER.md` gaan niet vanzelf mee: de router zegt de agent ze aan het
+  begin te lezen, en de agent mag `SOUL.md` bijwerken. Alleen `AGENTS.md` en `_meta/voorkeuren.md` zijn
+  instructiebestanden die de AI niet zelf aanpast.
+- Het sjabloon heeft geen `_meta/voorkeuren.md`; dat bestand komt er bij de eerste geaccepteerde voorkeur.
+  De HARNESS-controle (`validate.py`) kijkt alleen in de inhoudsmappen van het Registry en stoort zich niet aan
+  `_meta/` of `taken.md`.
+- De geschiedenis van een persoonlijk brein bevat alleen Markdown: het controlescript en de `.gitkeep`-bestanden
+  staan in de map, niet in de geschiedenis.
+- Geen `knowledge/`: de OKF-onderdelen (Klopt, de kennislijst op de pagina Agent, die "Nog geen kennis
+  vastgelegd" blijft zeggen) doen in zo'n brein niets.
+- `BONZAIWORK_MANAGED_SKILLS=0` is de oude opzet als geheel en geeft dus ook het oude persoonlijke sjabloon.
+- Bestaande persoonlijke breinen veranderen niet.
 
 ## Windows
 

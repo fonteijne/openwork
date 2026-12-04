@@ -38,16 +38,16 @@ export const BRAIN_TOOLS = [
   {
     name: "persoonlijk_brein_lezen",
     description: "Lees één Markdown-bestand uit het persoonlijke brein van de gebruiker. Geeft de inhoud en de versie die je meegeeft bij bewerken.",
-    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, bijvoorbeeld knowledge/index.md" } }, required: ["pad"] },
+    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of knowledge/index.md)" } }, required: ["pad"] },
   },
   {
     name: "persoonlijk_brein_zoeken",
-    description: "Zoek in het persoonlijke brein. Begin met knowledge/index.md als je de weg wilt volgen; dit zoekt op woorden in titels, beschrijvingen en tekst.",
+    description: "Zoek in het persoonlijke brein op woorden in titels, beschrijvingen en tekst. Waar alles staat, zegt de AGENTS.md van het brein (in je instructies).",
     inputSchema: { type: "object", properties: { vraag: { ...str, description: "Waar je naar zoekt" } }, required: ["vraag"] },
   },
   {
     name: "persoonlijk_brein_schrijven",
-    description: "Maak een nieuwe notitie in het persoonlijke brein (alleen .md). Nieuwe kennis als concept in knowledge/ volgens _meta/schema.md. Bestaat het bestand al, gebruik dan persoonlijk_brein_bewerken.",
+    description: "Maak een nieuwe notitie in het persoonlijke brein (alleen .md), op de plek en in de vorm die de AGENTS.md van het brein (in je instructies) voorschrijft. Bestaat het bestand al, gebruik dan persoonlijk_brein_bewerken.",
     inputSchema: { type: "object", properties: { pad: str, inhoud: str }, required: ["pad", "inhoud"] },
   },
   {

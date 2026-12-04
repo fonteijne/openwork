@@ -1,7 +1,8 @@
 # Decision
 
 * [Alleen SSH met de sleutels die er al zijn](alleen-ssh.md) - Clone, fetch en push gaan altijd via de SSH van het systeem met BatchMode; geen HTTPS, tokens of wachtwoorden, en de app leest geen sleutels.
-* [Een nieuw projectbrein begint met het PARACODE-sjabloon](projectbrein-sjabloon.md) - Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein houdt zijn eigen sjabloon.
+* [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](persoonlijk-brein-sjabloon.md) - Het brein van de hoofdagent (Mijn agent) krijgt bij het aanmaken het sjabloon uit fonteijne/bonzaiwork-brain, als kopie in de app; projectbreinen houden het PARACODE-sjabloon.
+* [Een nieuw projectbrein begint met het PARACODE-sjabloon](projectbrein-sjabloon.md) - Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein heeft sinds S3 een eigen sjabloon.
 * [Git gaat mee in de app](git-meegeleverd.md) - dugite (de git van GitHub Desktop) gaat uitgedund mee in de build en draait altijd geïsoleerd van de git-omgeving van de gebruiker.
 * [Kennis in OKF, acties in ICM](okf-en-icm.md) - Een brein gebruikt twee open standaarden: OKF v0.2 in knowledge/ voor wat het team weet, ICM in workflows/ voor hoe het team werkt.
 * [Modi per brein](modi-per-brein.md) - Per brein kies je automatisch (standaard), handmatig of alleen lezen; via voorstel (branch plus merge request) volgt in fase 3.

@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
 status: draft
 ---
 # Voorkeuren alleen via een voorstelkaart
@@ -29,6 +29,8 @@ die bestanden doet, gaat gewoon mee.[^breinen]
 ## Gevolgen
 
 - Andere bestanden in het persoonlijke brein blijven op allow; die gaan niet vanzelf in elke chat.[^breinen]
+  Zo ook `SOUL.md` en `USER.md` van het bonzaiwork-brain-sjabloon: de agent leest ze zelf en mag `SOUL.md`
+  bijwerken ([S3](persoonlijk-brein-sjabloon.md)).
 - `edit:_meta/voorkeuren.md` kan als deny in de engine; `edit:AGENTS.md` niet, omdat dat elk `AGENTS.md`
   in elk project zou dichtzetten. Bash blijft een omweg.[^breinen]
 

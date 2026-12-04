@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-code, at: 2026-12-04T17:06:36.024Z}
+generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
 status: draft
 ---
 # Kennis in OKF, acties in ICM
@@ -38,9 +38,11 @@ geen `[[wikilinks]]`.[^breinen]
   `generated` (AI en mens apart), `index.md` per map, `log.md`, onveranderlijke `references/`.[^breinen]
 - De knop "Klopt" in de UI voegt `verified` toe en zet een `draft` op `stable`.[^breinen]
 - Ook deze kennisbank volgt OKF, met dezelfde code als controle.
-- Een **nieuw** gedeeld projectbrein begint sinds S2 met het PARACODE-sjabloon, zonder `knowledge/` en
-  `workflows/`; dit besluit geldt nog voor het persoonlijke brein en voor bestaande breinen. Zie
-  [Een nieuw projectbrein begint met het PARACODE-sjabloon](projectbrein-sjabloon.md).[^readme]
+- Een **nieuw** gedeeld projectbrein begint sinds S2 met het PARACODE-sjabloon, een nieuw persoonlijk brein
+  sinds S3 met het sjabloon uit fonteijne/bonzaiwork-brain, beide zonder `knowledge/` en `workflows/`; dit
+  besluit geldt nog voor bestaande breinen. Zie
+  [Een nieuw projectbrein begint met het PARACODE-sjabloon](projectbrein-sjabloon.md) en
+  [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](persoonlijk-brein-sjabloon.md).[^readme]
 
 [^breinen]: Breinenplan §6, §6.1, §6.2 en §6.5.
-[^readme]: README, "Genomen beslissingen" (S2).
+[^readme]: README, "Genomen beslissingen" (S2 en S3).
