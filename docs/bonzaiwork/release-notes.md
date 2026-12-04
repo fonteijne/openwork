@@ -183,10 +183,10 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Niet getest op macOS**: de verpakte build met echte LiteLLM voor `v0.18.64` tot en met `v0.18.66`; de
   laatste stand die daar wel op getest is, is `v0.18.63`. Op Windows is niets getest
   ([`windows.md`](./windows.md)).
-- **Icoon en naam niet op een Mac getest** (alleen de verpakte Linux-build met de smoketest): niet hoe
-  lang "OpenWork" bij het starten in de menubalk staat, niet of macOS 26 het icoon op een grijze plaat zet,
-  en niet of macOS na het bijwerken een oud icoon vasthoudt. Hoe je het op een Mac controleert, staat in de
-  [README](./README.md) onder "Branding".
+- **Icoon en naam zijn op één Mac bekeken** (door de product owner, 2026-12-04) en zien er goed uit. Niet
+  apart gemeten: hoe lang "OpenWork" bij het starten in de menubalk staat, of macOS 26 het icoon op een
+  grijze plaat zet, en of macOS na het bijwerken een oud icoon vasthoudt. Hoe je het op een Mac controleert,
+  staat in de [README](./README.md) onder "Branding".
 - **Keychain en app-gegevens blijven gedeeld met OpenWork**, met opzet: het keychain-item heet nog
   "OpenWork Safe Storage" en de gegevens staan nog in `~/Library/Application Support/com.differentai.openwork`.
   Een eigen naam daarvoor betekent dat iedereen de key opnieuw moet invoeren; dat komt mee met het

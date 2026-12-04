@@ -227,12 +227,12 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
     overblijft is de naam op de plekken hierboven, en het icoon van de computer-use-helper: een cursor,
     getekend in de stijl van het OpenWork-logo. Die helper gaat mee in onze Mac-bundel, dus hij hoort nog
     bij O5.
-  - **Niet getest op een Mac**: of de vette naam in de menubalk echt de procestitel volgt en hoe lang
-    "OpenWork" bij het starten blijft staan; de iconen in het Dock, Finder (ook de lijstweergave op 16 px),
-    ⌘⇥, Launchpad, het DMG-venster en Over BonzaiWork; of macOS 26 het icoon op een grijze plaat zet; of
-    macOS na een update het oude icoon vasthoudt. Op Windows is niets getest. Wel getest, in een
-    Linux-container: een verpakte build met de smoketest, inclusief de twee nieuwe controles. Op een Mac
-    na het bouwen:
+  - **Getest**: de product owner heeft een build op een Mac bekeken (2026-12-04): icoon en naam in de
+    menubalk zien er goed uit. Niet apart gemeten of gemeld: hoe lang "OpenWork" bij het starten blijft
+    staan; elke plek van het icoon (Dock, Finder op 16 px, ⌘⇥, Launchpad, DMG-venster, Over BonzaiWork);
+    of macOS 26 het icoon op een grijze plaat zet; of macOS na een update het oude icoon vasthoudt. Op
+    Windows is niets getest. In een Linux-container: een verpakte build met de smoketest, inclusief de
+    twee nieuwe controles. Nalopen op een Mac na het bouwen:
     `plutil -p <map>/BonzaiWork.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
     hoort BonzaiWork, BonzaiWork en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
     Safe Storage"` (zonder `-w`) vindt het item, met `-s "BonzaiWork Safe Storage"` vindt hij niets; en
