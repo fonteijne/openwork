@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import { roundSpecs } from "../src/agent.ts";
 import { parseEvents, parseMails, splitCommand } from "../src/connectors.ts";
+import { openableLink } from "../src/link.ts";
 import { formatTodoLine, isProseTodo, ownHandles, parseTeam, parseTodoLine, setDone } from "../src/notation.ts";
 import { meetingIsNear, pickStart, rankTodos, upcomingRows } from "../src/rank.ts";
-import { isSlackMemberId, isSlackTodoId, isSlackWebLink, openableLink, parseSlackMessageId, parseSlackTodos, slackPermalink, slackWorkspaceIn } from "../src/slack.ts";
+import { todoId } from "../src/scan.ts";
 import { parseState, readSettings } from "../src/store.ts";
 import { DEFAULT_SETTINGS, type Meeting, type Todo } from "../src/types.ts";
 
@@ -97,9 +98,9 @@ describe("de keuze (T4)", () => {
 
 describe("instellingen en opslag", () => {
   test("alles staat uit tot de gebruiker het aanzet; het model is gpt-6-luna en instelbaar", () => {
-    expect(DEFAULT_SETTINGS).toMatchObject({ enabled: false, calendar: false, mail: false, slack: false, slackTodos: false, model: "gpt-6-luna" });
-    const next = readSettings({ enabled: true, model: " ander-model ", handle: "@Sam", workStartHour: 9, workEndHour: 9, slackCommand: "/x/slack.sh\n--json" });
-    expect(next).toMatchObject({ enabled: true, model: "ander-model", handle: "Sam", workStartHour: 9, workEndHour: 10, slackCommand: "/x/slack.sh --json", ms365Command: DEFAULT_SETTINGS.ms365Command });
+    expect(DEFAULT_SETTINGS).toMatchObject({ enabled: false, calendar: false, mail: false, model: "gpt-6-luna" });
+    const next = readSettings({ enabled: true, model: " ander-model ", handle: "@Sam", workStartHour: 9, workEndHour: 9, ms365Command: "/x/ms365.sh\n--org-mode" });
+    expect(next).toMatchObject({ enabled: true, model: "ander-model", handle: "Sam", workStartHour: 9, workEndHour: 10, ms365Command: "/x/ms365.sh --org-mode" });
     expect(readSettings({ model: "" }).model).toBe("gpt-6-luna");
     expect(readSettings({ enabled: "ja" }, next).enabled).toBe(true);
   });
@@ -110,12 +111,40 @@ describe("instellingen en opslag", () => {
     expect(state.items).toHaveLength(1);
     expect(state.dismissed).toEqual({ a: 1 });
   });
+
+  test("alleen kaarten uit mail en notities blijven; wat uit een andere bron kwam valt weg", () => {
+    const state = parseState(JSON.stringify({
+      items: [
+        { kind: "message", key: "chat:1", source: "chat", title: "T", from: "F", why: "W", at: 1 },
+        { kind: "commitment", key: "belofte:notes:1:a", source: "notes", text: "A", who: "mine", at: 1 },
+        { kind: "commitment", key: "belofte:chat:1:b", source: "chat", text: "B", who: "mine", at: 1 },
+        { kind: "commitment", key: "belofte:x:1:c", text: "C", who: "mine", at: 1 },
+      ],
+      sent: [{ key: "mail:1", via: "mail", title: "T", to: "R", at: 1 }, { key: "chat:1", via: "chat", title: "T", to: "R", at: 1 }],
+    }));
+    expect(state.items.map((item) => item.key)).toEqual(["belofte:notes:1:a"]);
+    expect(state.sent.map((entry) => entry.key)).toEqual(["mail:1"]);
+  });
+
+  test("Klaar vandaag houdt alleen taken uit een brein; een afgevinkte taak van elders valt weg", () => {
+    const own = todoId("ws-mijn", "taken.md", "Boek uitlezen", 1);
+    const again = todoId("ws-mijn", "taken.md", "Boek uitlezen", 2);
+    const state = parseState(JSON.stringify({
+      done: [
+        { todoId: own, text: "Boek uitlezen", brainName: "Mijn brein", at: 1 },
+        { todoId: again, text: "Boek uitlezen", brainName: "Mijn brein", at: 2 },
+        { todoId: "chat-todo:reminder:1", text: "Van elders", brainName: "Elders", at: 3 },
+        { todoId: "", text: "Zonder id", at: 4 },
+      ],
+    }));
+    expect(state.done.map((entry) => entry.todoId)).toEqual([own, again]);
+  });
 });
 
 describe("koppelingen", () => {
   test("een opdrachtregel wordt in woorden gesplitst, zonder shell", () => {
     expect(splitCommand(`npx -y @softeria/ms-365-mcp-server --org-mode`)).toEqual(["npx", "-y", "@softeria/ms-365-mcp-server", "--org-mode"]);
-    expect(splitCommand(`"/Users/een map/slack.sh" --x 'a b' ""`)).toEqual(["/Users/een map/slack.sh", "--x", "a b", ""]);
+    expect(splitCommand(`"/Users/een map/ms365.sh" --x 'a b' ""`)).toEqual(["/Users/een map/ms365.sh", "--x", "a b", ""]);
     expect(splitCommand("  ")).toEqual([]);
   });
 
@@ -147,48 +176,14 @@ describe("de rondes", () => {
     expect(specs[1]?.schedule).toEqual({ kind: "interval", timezone: "Europe/Amsterdam", everyHours: 2, daysOfWeek: [1, 2, 3, 4, 5], startHour: 10, endHour: 18 });
     expect(specs[2]?.schedule).toMatchObject({ hour: 17, minute: 30 });
     expect(specs[0]?.prompt).toContain("mail_ongelezen");
-    expect(specs[0]?.prompt).not.toContain("slack_ongelezen");
     expect(specs[0]?.prompt).not.toContain("agenda_lezen");
     for (const spec of specs) expect(spec.prompt).toContain("Je verstuurt nooit zelf iets");
   });
 });
 
-describe("Slack op een kaart: een naam en een link die opent", () => {
-  test("een Slack-id is geen naam", () => {
-    for (const id of ["U020WN463K3", " W0123ABCD ", "<@U020WN463K3>", "@U020WN463K3", "<@U020WN463K3|mila>"]) expect(isSlackMemberId(id)).toBe(true);
-    for (const name of ["Mila Bakker", "WILLEMSEN", "Uwe", "", "U12"]) expect(isSlackMemberId(name)).toBe(false);
-  });
-
-  test("alleen een webadres opent; slack:// en tekst niet", () => {
-    expect(openableLink(" https://team.slack.com/archives/C1/p1 ")).toBe("https://team.slack.com/archives/C1/p1");
-    for (const dead of ["slack://channel?id=C1", "C1", "#sales", "", null, "javascript:alert(1)"]) expect(openableLink(dead)).toBeNull();
-    expect(isSlackWebLink("https://app.slack.com/client/T1/C1")).toBe(true);
-    expect(isSlackWebLink("https://slack.example/x")).toBe(false);
-    expect(isSlackWebLink("https://evilslack.com/x")).toBe(false);
-  });
-
-  test("to-do's uit Slack: alleen de ids die het script geeft, alleen open, en een kapotte uitvoer is een fout", () => {
-    for (const id of ["reminder:Sa0CJFJE1JNA", "message:C1:1700000000.000100", "message:D1:1.0"]) expect(isSlackTodoId(id)).toBe(true);
-    for (const id of ["", "--reopen", "reminder:", "message:C1", "message:x:1.0", "C1:1.0", "reminder:Sa 1"]) expect(isSlackTodoId(id)).toBe(false);
-    expect(parseSlackTodos(JSON.stringify([
-      { id: "reminder:Sa1", text: "Een", done: false, due: null, created: 10 },
-      { id: "reminder:Sa2", text: "Klaar", done: true },
-      { id: "fout", text: "Geen id" },
-      { id: "message:C1:1.0", text: "Twee", author: "<@U020WN463K3>", channel: "#x", link: "https://evilslack.com/x", created: 1 },
-    ]))).toEqual([
-      { id: "reminder:Sa1", kind: "reminder", text: "Een", author: null, channel: null, due: null, link: null, createdAt: 10_000 },
-      { id: "message:C1:1.0", kind: "message", text: "Twee", author: null, channel: "#x", due: null, link: null, createdAt: 1000 },
-    ]);
-    expect(() => parseSlackTodos("Error: kapot")).toThrow();
-  });
-
-  test("de werkruimte, het bericht en de permalink", () => {
-    expect(slackWorkspaceIn('{"permalink":"https://Team.slack.com/archives/C1/p1700000000000100"}')).toBe("team.slack.com");
-    expect(slackWorkspaceIn("https://app.slack.com/client/T1/C1")).toBeNull();
-    expect(parseSlackMessageId("C0123:1700000000.000100")).toEqual({ channel: "C0123", ts: "1700000000.000100" });
-    expect(parseSlackMessageId("D1/1.0")).toEqual({ channel: "D1", ts: "1.0" });
-    expect(parseSlackMessageId("mail-1")).toBeNull();
-    expect(slackPermalink("team.slack.com", "C1", "1700000000.000100", null)).toBe("https://team.slack.com/archives/C1/p1700000000000100");
-    expect(slackPermalink("team.slack.com", "C1", "1700000000.000200", "1700000000.000100")).toBe("https://team.slack.com/archives/C1/p1700000000000200?thread_ts=1700000000.000100&cid=C1");
+describe("een link op een kaart", () => {
+  test("alleen een webadres opent; een app-adres en tekst niet", () => {
+    expect(openableLink(" https://outlook.example/mail/1 ")).toBe("https://outlook.example/mail/1");
+    for (const dead of ["msteams://l/chat/0/0", "C1", "#sales", "", null, "javascript:alert(1)"]) expect(openableLink(dead)).toBeNull();
   });
 });

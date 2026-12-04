@@ -73,7 +73,7 @@ export function awayRows(input: { chats: readonly Chat[]; history: readonly { br
   return rows.sort((a, b) => b.at - a.at).slice(0, input.limit ?? MAX_AWAY_ROWS);
 }
 
-/** The next routine that will run, for the line under "Je werkdag" and the empty "Voor jou" line. */
+/** The next routine that will run, for its line under "Vandaag" and the empty "Voor jou" line. */
 export function nextRoutine(routines: readonly Routine[], now = Date.now()): Routine | null {
   let next: Routine | null = null;
   for (const routine of routines) {

@@ -1,21 +1,19 @@
 import { useState } from "react";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { addDays, dateOf, dutchDuration, QUARTER_MINUTES, weekOf } from "@bonzaiwork/agenda/model";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useAgendaSettings, usePersonalBrain, useStatus } from "~/backend/queries";
+import { keys, usePersonalBrain, useStatus } from "~/backend/queries";
 import { PROJECT_COLORS, PROJECT_ICONS, type Project, type ProjectPatch } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PROJECT_ICON_COMPONENTS, ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
-import { Row, Section, Skeleton } from "~/components/ui/misc";
+import { Row, Section } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Popover, PopoverClose } from "~/components/ui/popover";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { ProjectPostRow } from "~/features/agenda/agenda-settings";
 import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
 
@@ -24,8 +22,7 @@ import { attempt, folderName, InlineTextRow } from "./shared";
 
 /**
  * Project group (brief §6): name and description inline with undo in the toast (P8), look in a
- * Popover (S7), the folder by its name, the Bridge post with this week's line, and the rare
- * actions under a collapsed "Meer" (P3).
+ * Popover (S7), the folder by its name, and the rare actions under a collapsed "Meer" (P3).
  */
 export function ProjectGroup(props: { project: Project }) {
   const backend = useBackend();
@@ -72,8 +69,6 @@ export function ProjectGroup(props: { project: Project }) {
           value={<span title={project.path}>{folderName(project.path)}</span>}
           action={<OpenFolderButton path={project.path} />}
         />
-        <ProjectPostRow projectId={project.id} />
-        <WeekRow projectId={project.id} />
       </Section>
 
       <Disclosure label={copy.settings.project.more} testId="settings-project-more" panelClassName="ps-0 pt-0">
@@ -199,42 +194,4 @@ function LookPicker(props: { project: Project; disabled?: boolean; onChange: (pa
       </div>
     </Popover>
   );
-}
-
-/**
- * "Deze week 6u 15m bijgehouden · 30m zonder post" (brief §6): this project's quarters in the
- * current week, from the agenda's day views. Amber only on the missing post (V2). Locked rows
- * belong to the Bridge-post row above; without the agenda this row renders nothing.
- */
-function WeekRow(props: { projectId: string }) {
-  const backend = useBackend();
-  const available = backend.capabilities.agenda;
-  const settings = useAgendaSettings(available);
-  const enabled = available && (settings.data?.enabled ?? false);
-  const today = dateOf(Date.now());
-  const week = weekOf(today);
-  const dates = Array.from({ length: 7 }, (_, index) => addDays(week.from, index)).filter((date) => date <= today);
-  const days = useQueries({
-    queries: dates.map((date) => ({ queryKey: keys.agendaDay(date), queryFn: () => backend.agenda.day(date), enabled, staleTime: 60_000 })),
-  });
-  if (!enabled) return null;
-  if (days.some((day) => day.isLoading)) return <Row label={copy.settings.project.week} value={<Skeleton className="h-4 w-28" />} />;
-  let quarters = 0;
-  let withoutPost = 0;
-  for (const day of days) {
-    for (const block of day.data?.blocks ?? []) {
-      if (block.workspaceId !== props.projectId) continue;
-      quarters += block.quarters;
-      if (!block.bridgePost) withoutPost += block.quarters;
-    }
-  }
-  const value = quarters ? (
-    <>
-      {copy.settings.project.weekTracked(dutchDuration(quarters * QUARTER_MINUTES))}
-      {withoutPost ? <span className="text-warning-foreground"> · {copy.settings.project.weekWithoutPost(dutchDuration(withoutPost * QUARTER_MINUTES))}</span> : null}
-    </>
-  ) : (
-    copy.settings.project.weekNothing
-  );
-  return <Row label={copy.settings.project.week} value={<span data-testid="settings-project-week">{value}</span>} />;
 }

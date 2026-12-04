@@ -18,12 +18,12 @@ import { InlineTextRow } from "../settings/shared";
 
 /**
  * "Persoonlijke agent" in the app settings (docs/bonzaiwork/persoonlijke-agent-plan.md T10): the
- * one switch that turns the feature on or off without a release, the three sources with their
- * state, how the two local connections start, the model of the rounds and the rounds themselves.
+ * one switch that turns the feature on or off without a release, the two sources with their
+ * state, how the Microsoft 365 connection starts, the model of the rounds and the rounds themselves.
  * Without the routes on the server the switch stays visible with a lock (P4).
  */
-type Source = "calendar" | "mail" | "slack";
-const SOURCES: readonly Source[] = ["calendar", "mail", "slack"];
+type Source = "calendar" | "mail";
+const SOURCES: readonly Source[] = ["calendar", "mail"];
 
 function SourceState(props: { status: ConnectorStatus | undefined }) {
   const state = props.status?.state ?? "off";
@@ -87,7 +87,7 @@ export function AgentAppSection() {
   };
 
   const on = Boolean(current?.enabled) && !killed;
-  const anySource = Boolean(current && (current.calendar || current.mail || current.slack));
+  const anySource = Boolean(current && (current.calendar || current.mail));
 
   return (
     <>
@@ -142,16 +142,6 @@ export function AgentAppSection() {
             ))}
             {current.calendar || current.mail ? (
               <InlineTextRow label={copy.today.settings.ms365Command} value={current.ms365Command} empty={copy.today.settings.commandEmpty} placeholder={copy.today.settings.ms365Placeholder} onSave={(ms365Command) => change({ ms365Command })} />
-            ) : null}
-            {current.slack ? (
-              <InlineTextRow label={copy.today.settings.slackCommand} value={current.slackCommand} empty={copy.today.settings.commandEmpty} placeholder={copy.today.settings.slackPlaceholder} onSave={(slackCommand) => change({ slackCommand })} />
-            ) : null}
-            {current.slack ? (
-              <Row
-                label={copy.today.settings.slackTodos}
-                hint={copy.today.settings.slackTodosHint}
-                action={<Switch checked={current.slackTodos} onCheckedChange={(slackTodos) => flip({ slackTodos })} label={copy.today.settings.slackTodos} disabled={busy} />}
-              />
             ) : null}
             <p className="pt-2 text-xs text-muted-foreground">{copy.today.settings.sendRule}</p>
           </Section>

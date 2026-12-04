@@ -91,11 +91,10 @@ function ChatLink(props: { projectId: string; chatId: string }) {
 }
 
 /**
- * One busy flag per card. A finished action reports presence for that project (decision A3),
- * confirms in the words of its button (C2), lets the card leave and refreshes "Voor jou".
+ * One busy flag per card. A finished action confirms in the words of its button (C2), lets the
+ * card leave and refreshes "Voor jou".
  */
-function useCardAction(project: Project | null, onResolved: () => void) {
-  const backend = useBackend();
+function useCardAction(onResolved: () => void) {
   const refreshAttention = useRefreshAttention();
   const [busy, setBusy] = useState(false);
   const act = async (task: () => Promise<void>, done?: { title: string; action?: { label: string; onClick: () => void } }) => {
@@ -103,7 +102,6 @@ function useCardAction(project: Project | null, onResolved: () => void) {
     setBusy(true);
     try {
       await task();
-      if (project && backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
       if (done) toast(done.title, done.action ? { action: done.action } : {});
       onResolved();
       void refreshAttention();
@@ -124,7 +122,7 @@ const openChatAction = (projectId: string, chatId: string) => ({ label: copy.att
 
 function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "permission" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
-  const { busy, act } = useCardAction(props.project, props.onResolved);
+  const { busy, act } = useCardAction(props.onResolved);
   const { item, project } = props;
   const request: PermissionRequest = item.request;
   const action = isBrainRead(request) ? copy.home.brainRead : (copy.permission.actions[request.action] ?? copy.permission.fallbackAction);
@@ -210,7 +208,7 @@ function MultiField(props: { request: QuestionRequest; field: QuestionField; pic
 
 function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "question" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
-  const { busy, act } = useCardAction(props.project, props.onResolved);
+  const { busy, act } = useCardAction(props.onResolved);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const { item, project } = props;
@@ -346,7 +344,7 @@ const TRANSIENT: ReadonlySet<ChatErrorKind> = new Set<ChatErrorKind>(["rate_limi
 function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "chat_failed" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
   const status = useStatus();
-  const { busy, act } = useCardAction(props.project, props.onResolved);
+  const { busy, act } = useCardAction(props.onResolved);
   const { item, project } = props;
   const kind = item.error.kind;
   const fix = copy.attention.chatFailed.fix[kind];
@@ -427,7 +425,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
 function RoutineCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "routine" }>; project: Project; routine: Routine | null; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
   const status = useStatus();
-  const { busy, act } = useCardAction(props.project, props.onResolved);
+  const { busy, act } = useCardAction(props.onResolved);
   const { item, project } = props;
   const routineHref = href({ name: "project-routines", projectId: project.id, routineId: item.routineId });
   const models = projectModels(status.data, project);
@@ -546,7 +544,7 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
 
 function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "proposal" }>; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
-  const { busy, act } = useCardAction(null, props.onResolved);
+  const { busy, act } = useCardAction(props.onResolved);
   const { proposal } = props.item;
   const decide = (decision: "accept" | "reject") =>
     void act(() => backend.brains.decide(proposal.id, decision, null), decision === "accept" ? { title: copy.attention.proposal.added } : undefined);

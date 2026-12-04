@@ -25,7 +25,6 @@ import {
   type EngineState,
 } from "../types";
 
-import { createAgendaClient } from "./agenda";
 import { createTodayClient } from "./today";
 import { createBrainsClient } from "./brains";
 import { createLiveExtras } from "./extras";
@@ -222,9 +221,9 @@ const AGENT_NAMES: Record<string, { name: string; description: string }> = {
 export async function createLiveBackend(): Promise<Backend> {
   // whenStarting: a request that meets "engine not running" waits for engineReady() (below).
   const connection: Connection = { ...(await resolveConnection()), whenStarting: () => engineReady() };
-  const [metaOnServer, routinesOnServer, brainsOnServer, agendaOnServer, todayOnServer] = await Promise.all([
+  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer] = await Promise.all([
     probe(connection, "/bonzaiwork/projects"), probe(connection, "/bonzaiwork/routines"), probe(connection, "/bonzaiwork/brains"),
-    probe(connection, "/bonzaiwork/agenda/settings"), probe(connection, "/bonzaiwork/today/settings"),
+    probe(connection, "/bonzaiwork/today/settings"),
   ]);
   const meta: MetaStore = metaOnServer ? serverMetaStore(connection) : deviceMetaStore(new URL(connection.baseUrl).host);
   const desktop = hasDesktopBridge();
@@ -238,7 +237,6 @@ export async function createLiveBackend(): Promise<Backend> {
     notifications: false,
     globalConfig: false,
     brains: brainsOnServer,
-    agenda: agendaOnServer,
     today: todayOnServer,
     // No recordings, team or sharing routes on the server yet (ontbrekende-server-routes.md).
     recordings: false,
@@ -1175,7 +1173,6 @@ export async function createLiveBackend(): Promise<Backend> {
       openUrl: (url) => openExternal(url),
     },
 
-    agenda: createAgendaClient(req, { available: agendaOnServer }),
     today: createTodayClient(req, { available: todayOnServer }),
 
     ...createLiveExtras(meta),

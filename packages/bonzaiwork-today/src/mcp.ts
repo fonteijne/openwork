@@ -6,9 +6,9 @@ import type { PlanBlock } from "./types.ts";
 
 /**
  * The local MCP server "vandaag", for the engine only (loopback, a local token). The agent reads
- * to-dos, the calendar, mail and Slack through it and reports cards; it has no tool that sends
- * anything (T7). The tools that read mail, the calendar or Slack ask first in an ordinary chat;
- * only the personal agent's own rounds skip that question (hooks.ts).
+ * to-dos, the calendar and mail through it and reports cards; it has no tool that sends anything
+ * (T7). The tools that read mail or the calendar ask first in an ordinary chat; only the personal
+ * agent's own rounds skip that question (hooks.ts).
  */
 type Json = Record<string, unknown>;
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -65,29 +65,9 @@ export const TODAY_TOOLS = [
     inputSchema: { type: "object", properties: { id: str }, required: ["id"] },
   },
   {
-    name: "slack_ongelezen",
-    description: "De Slack-gesprekken met ongelezen berichten (standaard 10). alleen_vermeldingen=true voor alleen vermeldingen en directe berichten. Alleen lezen.",
-    inputSchema: { type: "object", properties: { max: int, alleen_vermeldingen: bool } },
-  },
-  {
-    name: "slack_geschiedenis",
-    description: "De recente berichten van één Slack-kanaal of direct gesprek (kanaal-id of link). sinds: 'today', 'yesterday' of JJJJ-MM-DD. Alleen lezen.",
-    inputSchema: { type: "object", properties: { kanaal: str, sinds: str, max: int }, required: ["kanaal"] },
-  },
-  {
-    name: "slack_draad",
-    description: "Eén Slack-bericht met zijn hele draad, via de link naar het bericht. Alleen lezen.",
-    inputSchema: { type: "object", properties: { link: str }, required: ["link"] },
-  },
-  {
-    name: "slack_zoeken",
-    description: "Zoek in Slack op woorden. Alleen lezen.",
-    inputSchema: { type: "object", properties: { vraag: str }, required: ["vraag"] },
-  },
-  {
     name: "bericht_melden",
-    description: "Meld een mail of Slack-draad die de gebruiker zelf nodig heeft. De gebruiker ziet een kaart met jouw 'waarom' en het concept, en verstuurt zelf. bron is 'mail' of 'slack'; id is de mail-id, of voor Slack kanaal-id plus tijdstempel van het bericht. Voor Slack: kanaal (id) en draad (tijdstempel van het eerste bericht) zodat het antwoord in de draad komt. van is de naam van de afzender zoals de gebruiker die kent, nooit een id als U0123ABCD; leeg als je de naam niet vindt. link is het webadres van het bericht (https://…slack.com/archives/…) als je dat hebt; zonder link maakt de server hem uit kanaal en tijdstempel.",
-    inputSchema: { type: "object", properties: { bron: { ...str, enum: ["mail", "slack"] }, id: str, titel: str, van: str, waarom: str, concept: str, link: str, kanaal: str, draad: str }, required: ["bron", "id", "titel", "waarom"] },
+    description: "Meld een mail die de gebruiker zelf nodig heeft. De gebruiker ziet een kaart met jouw 'waarom' en het concept, en verstuurt zelf. id is de mail-id uit mail_ongelezen. van is de naam van de afzender zoals de gebruiker die kent. link is het webadres van de mail als je dat hebt.",
+    inputSchema: { type: "object", properties: { id: str, titel: str, van: str, waarom: str, concept: str, link: str }, required: ["id", "titel", "van", "waarom"] },
   },
   {
     name: "voorbereiding_melden",
@@ -97,7 +77,7 @@ export const TODAY_TOOLS = [
   {
     name: "belofte_voorstellen",
     description: "Stel een belofte met een datum voor die je in een bericht of notitie vond. wie is 'ik' (de gebruiker beloofde het) of 'ander' (iemand beloofde het aan de gebruiker). De gebruiker beslist op een kaart; zet de belofte nooit zelf als taak.",
-    inputSchema: { type: "object", properties: { tekst: str, wie: { ...str, enum: ["ik", "ander"] }, persoon: str, datum: str, bron: { ...str, enum: ["mail", "slack", "notities"] }, bron_id: str, brein: str, link: str }, required: ["tekst", "wie", "bron", "bron_id"] },
+    inputSchema: { type: "object", properties: { tekst: str, wie: { ...str, enum: ["ik", "ander"] }, persoon: str, datum: str, bron: { ...str, enum: ["mail", "notities"] }, bron_id: str, brein: str, link: str }, required: ["tekst", "wie", "bron", "bron_id"] },
   },
   {
     name: "inbox_lezen",
@@ -111,8 +91,8 @@ export const TODAY_TOOLS = [
   },
 ];
 
-/** The tools that read the person's mail, calendar or Slack: an ordinary chat asks first. */
-export const ASKING_TOOLS = ["agenda_lezen", "mail_ongelezen", "mail_lezen", "slack_ongelezen", "slack_geschiedenis", "slack_draad", "slack_zoeken"];
+/** The tools that read the person's mail or calendar: an ordinary chat asks first. */
+export const ASKING_TOOLS = ["agenda_lezen", "mail_ongelezen", "mail_lezen"];
 
 const ok = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -173,28 +153,15 @@ export async function callTodayTool(service: TodayService, name: string, args: J
       const mail = await service.mail(text("id"));
       return mail ? ok(`## ${mail.subject}\nvan: ${mail.from}\n\n${mail.text}`) : refuse("Die mail is niet gevonden. Gebruik de id uit mail_ongelezen.");
     }
-    case "slack_ongelezen":
-      return ok(await service.slackRead((slack) => slack.unreads(count("max", 10), yes("alleen_vermeldingen"))) || "Geen ongelezen gesprekken.");
-    case "slack_geschiedenis":
-      return ok(await service.slackRead((slack) => slack.history(text("kanaal"), text("sinds") || null, count("max", 20)), text("kanaal")) || "Geen berichten.");
-    case "slack_draad":
-      return ok(await service.slackRead((slack) => slack.thread(text("link")), text("link")) || "Geen berichten.");
-    case "slack_zoeken":
-      return ok(await service.slackRead((slack) => slack.search(text("vraag"), 10)) || "Niets gevonden.");
-    case "bericht_melden": {
-      const source = text("bron");
-      if (source !== "mail" && source !== "slack") return refuse("bron is 'mail' of 'slack'.");
-      return ok(await service.reportMessage({ source, id: text("id"), title: text("titel"), from: text("van"), why: text("waarom"), draft: text("concept") || null, link: text("link") || null, channel: text("kanaal") || null, threadTs: text("draad") || null }));
-    }
+    case "bericht_melden":
+      return ok(await service.reportMessage({ id: text("id"), title: text("titel"), from: text("van"), why: text("waarom"), draft: text("concept") || null, link: text("link") || null }));
     case "voorbereiding_melden":
       return ok(await service.reportPrep(text("afspraak_id"), text("voorbereiding")));
-    case "belofte_voorstellen": {
-      const source = text("bron");
+    case "belofte_voorstellen":
       return ok(await service.proposeCommitment({
         text: text("tekst"), who: text("wie") === "ander" ? "theirs" : "mine", person: text("persoon") || null, due: text("datum") || null,
-        source: source === "mail" || source === "slack" ? source : "notes", sourceId: text("bron_id"), brain: text("brein") || null, link: text("link") || null,
+        source: text("bron") === "mail" ? "mail" : "notes", sourceId: text("bron_id"), brain: text("brein") || null, link: text("link") || null,
       }));
-    }
     case "inbox_lezen": {
       const entries = await service.inbox();
       return ok(entries.length ? entries.map((entry) => `- ${entry.id} · ${entry.text}`).join("\n") : "De inbox is leeg.");

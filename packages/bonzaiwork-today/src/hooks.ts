@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { AGENT_PREFIX, roundSpecs, type RoundSpec } from "./agent.ts";
-import { createMs365, createSlackCli, type Ms365, type SlackCli } from "./connectors.ts";
+import { createMs365, type Ms365 } from "./connectors.ts";
 import { ASKING_TOOLS, handleTodayMcp, MCP_SERVER_NAME } from "./mcp.ts";
 import type { BrainFolder } from "./scan.ts";
 import { createTodayService, TodayError, type Author, type TodayService } from "./service.ts";
@@ -55,9 +55,8 @@ export type TodayOptions = {
   now?: () => number;
   brains?: TodayBrains;
   routines?: TodayRoutines;
-  /** Tests: the connections without a real MS365 server or Slack script. */
+  /** Tests: the connection without a real MS365 server. */
   ms365?: Ms365;
-  slack?: SlackCli;
   /** How often the rounds are brought in line with the brains on this laptop. */
   reconcileEveryMs?: number;
   /** How often a running round's open questions are checked. */
@@ -104,9 +103,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
 
   const log: TodayHost["log"] = (level, message, fields) => host?.log(level, message, fields);
   const store = new TodayStore(join(stateDirectory, "today.json"), (message, fields) => log("error", message, fields));
-  const command = (key: "ms365Command" | "slackCommand") => () => store.state.settings[key];
-  const ms365 = options.ms365 ?? createMs365({ command: command("ms365Command"), environment, platform: options.platform });
-  const slack = options.slack ?? createSlackCli({ command: command("slackCommand"), environment, platform: options.platform });
+  const ms365 = options.ms365 ?? createMs365({ command: () => store.state.settings.ms365Command, environment, platform: options.platform });
 
   async function brainFolders(): Promise<BrainFolder[]> {
     return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, excluded: brain.excluded, readOnly: brain.readOnly }));
@@ -122,7 +119,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const service: TodayService = createTodayService({
     store, brains: brainFolders, author: () => options.brains?.author() ?? null,
     changed: async (id) => { await options.brains?.changed(id); },
-    ms365, slack, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
+    ms365, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
   });
 
   /**
@@ -166,8 +163,8 @@ export function createTodayHooks(options: TodayOptions = {}) {
   }
 
   /**
-   * A round reads the person's mail, calendar and Slack without a click (T7: reading is free for
-   * the agent's own rounds). In any other chat the same tools wait for the person's answer.
+   * A round reads the person's mail and calendar without a click (T7: reading is free for the
+   * agent's own rounds). In any other chat the same tools wait for the person's answer.
    */
   async function answerOwnReads(): Promise<void> {
     const request = host?.engineRequest;
@@ -226,16 +223,6 @@ export function createTodayHooks(options: TodayOptions = {}) {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/done", auth: "host-token",
       handle: async (request, params) => { needsOn(); return json({ todo: await service.setDone(params.todoId ?? "", (await readBody(request)).done !== false) }); },
     },
-    {
-      // The id has colons (`message:C…:ts`), so it travels in the body.
-      method: "POST", path: "/bonzaiwork/today/slack-todos/done", auth: "host-token",
-      handle: async (request) => {
-        needsOn();
-        const body = await readBody(request);
-        await service.setSlackTodoDone(text(body, "id") ?? "", body.done !== false);
-        return json({ ok: true });
-      },
-    },
     { method: "POST", path: "/bonzaiwork/today/todos/:todoId/skip", auth: "host-token", handle: async (_request, params) => { needsOn(); await service.skip(params.todoId ?? ""); return json({ ok: true }); } },
     { method: "POST", path: "/bonzaiwork/today/park", auth: "host-token", handle: async (request) => { needsOn(); return json({ entry: await service.park(text(await readBody(request), "text") ?? "") }, 201); } },
     {
@@ -283,7 +270,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
 
   return {
     routes,
-    /** The tools that read mail, the calendar or Slack ask first; a round's own questions are answered here. */
+    /** The tools that read mail or the calendar ask first; a round's own questions are answered here. */
     enginePermissions: (): TodayPermission[] => ASKING_TOOLS.map((tool) => ({ action: permissionAction(tool), resource: "*", effect: "ask" })),
     /** Tests: the logic without HTTP. */
     service,

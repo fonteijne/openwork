@@ -24,10 +24,10 @@ Een onbekend pad of project geeft een niet-gevonden-staat in de pagina met gevul
   "Nieuwe chat ⌘N" als enige gevulde control, groepen als filterpillen (lege groepen renderen niet),
   tweeregelige rijen (titel; statuswoord · tijd), routine-chats met Repeat-icoon en aria-label, vastgezette
   chats als band, archief als ingeklapte staart, zoekveld pas boven 8 chats.
-- Zijbalkvoet: agenda-statusrij (`agenda-pill`, ⌘J; "Niet in BonzaiWork" als je weg bent) en het hulpmenu.
+- Zijbalkvoet: het hulpmenu.
 - `ProjectRuntimeProvider` zit in de projectpagina en de uitgeklapte rij; de shell remount niet bij
   projectwissel; drie runtimes blijven geparkeerd, losgelaten op `visibilitychange`.
-- Bovenbalk zonder agenda- en breinpil; titel is van de pagina; "Details" (⌘\) op project en chat.
+- Bovenbalk zonder breinpil; titel is van de pagina; "Details" (⌘\) op project en chat.
 - Breedtes: ≥1280 Details-kolom (320px, `clamp(20rem,36vw,40rem)` met een geopend bestand); 1024–1279
   niet-modale overlay; 640–1023 lade; <640 lade plus tabbalk Vandaag · Projecten · Routines · Meer.
 - Sneltoetsen in één tabel (`src/lib/shortcuts.ts`), inclusief ⌘⇧U "Alles gezien"; listener, palet,
@@ -48,10 +48,9 @@ jou uit `attention.list()` (één poll): toestemming, vraag (RadioCards, 1–9),
 Opnieuw = revert + send), routine (model-`Select` op de rij of "Key koppelen"; gemist "De app was dicht om
 09:00 · Nu uitvoeren"), brein (conflict/vertrouwen/fout met link naar het Brein-tab; "Nu niet" op de
 vertrouwenskaart wordt gerespecteerd), voorkeursvoorstel. Max 5 kaarten, dan "Nog n". Na een antwoord gaat de
-kaart weg, verschuift de focus naar de volgende kaart en meldt de actie presence voor dat project. Bezig met
-Stop; Terwijl je weg was (sinds `lastSeenAt`, "Alles gezien" ⌘⇧U); Je werkdag ("di 3 nov · 5u 15m
-bijgehouden · 30m zonder post", amber alleen op de ontbrekende post) met de volgende routine; Projecten
-(max 5, tweede regel is de echte link naar wat wacht). Lege secties renderen niet; leeg Voor jou is één regel.
+kaart weg en verschuift de focus naar de volgende kaart. Bezig met Stop; Terwijl je weg was (sinds
+`lastSeenAt`, "Alles gezien" ⌘⇧U); Projecten (max 5, tweede regel is de echte link naar wat wacht). Lege
+secties renderen niet; leeg Voor jou is één regel.
 
 Niet gebouwd:
 - Bezig toont titel, shimmerend "Bezig" en Stop, niet de lopende stapzin: daarvoor zou Vandaag per lopende
@@ -74,7 +73,7 @@ Routines n · Brein · Instellingen (pilstrook op de telefoon met het actieve ta
   "Gekoppeld …4d1e" zonder leveranciersnaam, modellen op naam, uitvoermodus als SegmentedControl,
   connecties met statusgestuurde actie, instructies autosavend met starterchips, werkwijzen samen.
 - Details: op Werk Brein · Werkwijze (fasebalk, controlevraag) · Routine · Project (key, verbruik als
-  Progress, agenda-rij "Deze week … · post … · Wijzigen", Technische details); op een chat eerst Resultaat
+  Progress, Technische details); op een chat eerst Resultaat
   (Openen, Vraag hierover), dan Routine-herkomst, Brein, Details. Een geopend bestand staat als `?bestand=`
   in de hash en overleeft chatwissels en ⌘[.
 
@@ -103,16 +102,12 @@ Niet gebouwd:
   duurzame `stopped`-markering in het contract ontbreekt nog.
 - De ⌘⏎-wachtrij leeft in de open chatweergave; weggaan voor het einde van de beurt laat het bericht vallen.
 
-### §8 Routines, agenda, breinen: gebouwd
+### §8 Routines, breinen: gebouwd
 
 - Routines: groepen Aandacht → Gemist → Vandaag → Later → Gepauzeerd, de fix op de rij, run-rijen als
   resultaatzin ("Wacht op jou" als de chat wacht), "Nu uitvoeren" → "Gestart · Chat openen", editor als zin
   (Opdracht → Naam → Wanneer met de volgende drie momenten → Project; Meer opties), fouten per veld, lege
   staat met drie startroutines. De zin "draait alleen terwijl…" staat alleen bij Gemist.
-- Agenda: statusrij in de zijbalkvoet, paneel met Dagkaart (totalen per post, "Zonder post" met inline
-  "Kies post", "Niet geboekt"), weekstrook, tijdlijn in projectkleur, editor als driekeuze met één
-  tijdbereik, "Boek in een chat" met het boekdocument als `.md`-bijlage; labels "Niet in BonzaiWork" en
-  "Niet boeken", de data houden "Away from BonzaiWork" (A2). Palet-actie "Agenda".
 - Breinen: Jouw brein als zijbalkitem (`#/brein`), geen onboardingstap, één Actie nodig-kaart (conflict,
   vertrouwen, fout) op Vandaag, het Brein-tab en boven de chatcomposer; "Nu niet" wordt een onthouden rij;
   werkwijze-controlekaart boven de composer van de chat die de stap afrondde; brein koppelen in één stap.
@@ -120,7 +115,6 @@ Niet gebouwd:
 Niet gebouwd:
 - Native tijd- en datumvelden in de routine-editor volgen de taal van het systeem; er is geen eigen
   DateField/TimeField-primitief.
-- De weekstrook haalt tot zeven dagen los op (gedeelde cache); een `agenda.week()`-route ontbreekt.
 - De live backend vult `Chat.preview` nog niet; run-rijen tonen daar de chattitel.
 - Live markeert alleen de chat van de laatste run per routine als routine-chat (`routineId`); oudere
   run-chats krijgen geen Repeat-icoon, want de routinelijst draagt alleen `lastRun`.
@@ -143,7 +137,7 @@ rij (de server-URL op `#/welkom` is data, het label heet "Server").
 ### §11 Wat blijft: aangehouden
 
 Tokens en thema, het pre-paint-skelet (nu met de Vandaag-vorm), het composer-object, de tool-rail, de
-Base UI-overlays, undo-toasts, het agendamodel, de demo met URL-schakelaars en alle smoketest-testids.
+Base UI-overlays, undo-toasts, de demo met URL-schakelaars en alle smoketest-testids.
 `scripts/smoke-packaged.mjs` volgt de nieuwe eerste start (naam + key + Begin → Vandaag).
 
 ### §12 Primitieven: gebouwd
@@ -199,7 +193,7 @@ hoge en middelzware punten zijn opgelost; van de lage zijn er twee deels gedaan 
 - Resultaat in Details telt alleen afgeronde stappen: een schrijfactie die op toestemming wacht is niet
   "Gewijzigd" (P1, P9).
 - Details herhaalt de pagina niet: geen Brein op het Brein-tab, geen Routine op Routines, geen Project
-  (key, verbruik, agenda) op Instellingen.
+  (key, verbruik) op Instellingen.
 - De projectwisselaar toont per project het statuswoord (StatusChip, slot bij Geen key).
 - Zijbalk: korte woorden (Bezig, Wacht), Mislukt en Geen key als icoon met het woord voor hulptechnologie
   en als tooltip; de projectnaam houdt zijn ruimte.
@@ -217,7 +211,7 @@ hoge en middelzware punten zijn opgelost; van de lage zijn er twee deels gedaan 
   eventstroom; `attention.list` (10 s) schrijft die status terug en ruimt verouderde bezig/wacht-standen per
   project op. Een chat die stopte terwijl niemand luisterde wordt één keer gelezen: een fout op het laatste
   bericht maakt hem een onthouden mislukking (kaart en `failedCount`). Stoppen zet de chat op idle.
-- Vandaag-composer, Werk-tab en "Boek in een chat" zetten chat en bericht in de projectstore vóór de chat
+- Vandaag-composer en Werk-tab zetten chat en bericht in de projectstore vóór de chat
   opent (`src/features/chat/first-message.ts`); faalt het versturen, dan gaat de tekst terug in de composer
   van die chat en biedt de toast "Opnieuw versturen" met dezelfde bijlagen.
 - Live toestemmingen en vragen houden een vaste `at` (eerste keer gezien), dus de kaartvolgorde springt niet.
@@ -242,8 +236,8 @@ in de overlay sluit ⌘\ en opent ⌘K; na navigatie uit de lade staat de focus 
 
 ## Bewijs (§13)
 
-Gemaakt met een headless Playwright-script tegen de demo (geen server), klok op 16:40 zodat de agenda
-kwartieren heeft, browsertaal nl-NL. Map: [`screenshots/overhaul/`](screenshots/overhaul/). Elk scherm in
+Gemaakt met een headless Playwright-script tegen de demo (geen server), klok op 16:40, browsertaal
+nl-NL. Map: [`screenshots/overhaul/`](screenshots/overhaul/). Elk scherm in
 drie varianten: `naam.png` (1280×820 licht), `naam-dark.png` (1280×820 donker), `naam-phone.png` (390×844
 licht).
 
@@ -254,7 +248,6 @@ licht).
 | Welkom (eerste start) | `welkom` |
 | ⌘K-palet | `palet` |
 | ⌘⇧/ sneltoetsen | `sneltoetsen` |
-| Agenda met Dagkaart en ontbrekende post | `agenda-dagkaart` (telefoon via Meer → Agenda) |
 | Project Werk | `project-werk` |
 | Projectwisselaar (⌘⇧P) | `project-wisselaar` (alleen 1280) |
 | Bestanden | `project-bestanden` |
@@ -276,7 +269,7 @@ licht).
 
 - `pnpm typecheck`: geen fouten. `pnpm test`: 27 bestanden, 132 tests groen.
 - Smoke (Playwright, demo): `?demo=leeg` → `#/welkom` met `litellm-key-input`, `litellm-key-submit`,
-  `litellm-server` (met URL) en `project-name` → Begin → Vandaag (`composer-input`, `agenda-pill`) →
+  `litellm-server` (met URL) en `project-name` → Begin → Vandaag (`composer-input`) →
   `#/projecten` (`new-workspace`, `workspace-item`) → dialoog Nieuw project (`project-create`) → Werk-tab →
   bericht via `composer-input` + `composer-send` → chat (`chat-messages`) → antwoord met
   `data-role="assistant"`; nul paginafouten. 14/14.
@@ -289,7 +282,6 @@ licht).
 | Duurzame stop-markering op een beurt | `types.ts` + beide backends |
 | `ProjectFile.changedBy` voor "in welke chat" | `types.ts` + beide backends |
 | `Chat.preview` in live | `src/backend/live/index.ts` |
-| `agenda.week()` in één aanroep | agenda-contract |
 | `chats.search` over alle projecten | `types.ts` + beide backends |
 | Gescoopt palet (⌘⇧P alleen projecten) | `ui-store.ts`, `command-palette.tsx` |
 | `/`-lijst op het `Command`-primitief | `composer.tsx` |

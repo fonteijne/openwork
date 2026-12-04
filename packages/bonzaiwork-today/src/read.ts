@@ -1,7 +1,7 @@
 import { isDate } from "./notation.ts";
 import {
   DEFAULT_SETTINGS, type AgentRound, type BrainKind, type ChatStart, type CleanupCandidate, type ConnectorState, type ConnectorStatus, type DayItem, type DayPlan, type DoneEntry, type Focus, type SentEntry, type Meeting,
-  type PlanBlock, type ReplyTarget, type SlackTodo, type SlackTodos, type StartHere, type StartReason, type TodaySettings, type Todo, type TodayView, type UpcomingBucket, type UpcomingRow,
+  type PlanBlock, type ReplyTarget, type StartHere, type StartReason, type TodaySettings, type Todo, type TodayView, type UpcomingBucket, type UpcomingRow,
 } from "./types.ts";
 
 /**
@@ -39,12 +39,9 @@ export function readSettings(value: unknown, current: TodaySettings = DEFAULT_SE
     enabled: flag(value, "enabled", current.enabled),
     calendar: flag(value, "calendar", current.calendar),
     mail: flag(value, "mail", current.mail),
-    slack: flag(value, "slack", current.slack),
-    slackTodos: flag(value, "slackTodos", current.slackTodos),
     model: line("model", current.model, 120) || DEFAULT_SETTINGS.model,
     handle,
     ms365Command: line("ms365Command", current.ms365Command, 500),
-    slackCommand: line("slackCommand", current.slackCommand, 500),
     workStartHour, workEndHour,
   };
 }
@@ -59,15 +56,8 @@ export function readMeeting(value: unknown): Meeting | null {
 
 export function readReply(value: unknown): ReplyTarget | null {
   const via = text(value, "via");
-  if (via === "mail") {
-    const messageId = text(value, "messageId");
-    return messageId ? { via, messageId } : null;
-  }
-  if (via === "slack") {
-    const channel = text(value, "channel");
-    return channel ? { via, channel, threadTs: text(value, "threadTs") } : null;
-  }
-  return null;
+  const messageId = text(value, "messageId");
+  return via === "mail" && messageId ? { via, messageId } : null;
 }
 
 export function readItem(value: unknown): DayItem | null {
@@ -77,7 +67,7 @@ export function readItem(value: unknown): DayItem | null {
   if (!key) return null;
   if (kind === "message") {
     const source = text(value, "source");
-    if (source !== "mail" && source !== "slack") return null;
+    if (source !== "mail") return null;
     return { kind, key, source, title: text(value, "title") ?? "", from: text(value, "from") ?? "", why: text(value, "why") ?? "", draft: text(value, "draft"), link: text(value, "link"), reply: readReply(record(value)?.reply), at };
   }
   if (kind === "meeting") {
@@ -87,8 +77,9 @@ export function readItem(value: unknown): DayItem | null {
   if (kind === "commitment") {
     const source = text(value, "source");
     const due = text(value, "due");
+    if (source !== "mail" && source !== "notes") return null;
     return {
-      kind, key, source: source === "mail" || source === "slack" ? source : "notes", text: text(value, "text") ?? "", who: text(value, "who") === "theirs" ? "theirs" : "mine",
+      kind, key, source, text: text(value, "text") ?? "", who: text(value, "who") === "theirs" ? "theirs" : "mine",
       person: text(value, "person"), due: due && isDate(due) ? due : null, brainId: text(value, "brainId"), link: text(value, "link"), at,
     };
   }
@@ -132,22 +123,6 @@ export function readTodo(value: unknown): Todo | null {
   };
 }
 
-export function readSlackTodo(value: unknown): SlackTodo | null {
-  const id = text(value, "id");
-  const body = text(value, "text");
-  if (!id || body === null) return null;
-  const due = text(value, "due");
-  return {
-    id, kind: text(value, "kind") === "message" ? "message" : "reminder", text: body, author: text(value, "author"), channel: text(value, "channel"),
-    due: due && isDate(due) ? due : null, link: text(value, "link"), createdAt: number(value, "createdAt") ?? 0,
-  };
-}
-
-function readSlackTodos(value: unknown): SlackTodos | null {
-  if (!record(value)) return null;
-  return { items: each(list(value, "items"), readSlackTodo), error: text(value, "error") };
-}
-
 const REASONS: readonly StartReason[] = ["chosen", "overdue", "today", "waiting_due", "plan", "soon", "oldest"];
 const BUCKETS: readonly UpcomingBucket[] = ["late", "today", "week", "later"];
 const CONNECTOR_STATES: readonly ConnectorState[] = ["off", "ok", "not_configured", "error"];
@@ -178,7 +153,7 @@ export function readConnector(value: unknown): ConnectorStatus {
 }
 
 export function readConnectors(value: unknown): TodayView["connectors"] {
-  return { calendar: readConnector(record(value)?.calendar), mail: readConnector(record(value)?.mail), slack: readConnector(record(value)?.slack) };
+  return { calendar: readConnector(record(value)?.calendar), mail: readConnector(record(value)?.mail) };
 }
 
 function readRound(value: unknown): AgentRound | null {
@@ -216,12 +191,11 @@ export function readView(value: unknown): TodayView {
     sent: list(value, "sent").flatMap((entry): SentEntry[] => {
       const key = text(entry, "key");
       const via = text(entry, "via");
-      return key && (via === "mail" || via === "slack") ? [{ key, via, title: text(entry, "title") ?? "", to: text(entry, "to") ?? "", at: number(entry, "at") ?? 0 }] : [];
+      return key && via === "mail" ? [{ key, via, title: text(entry, "title") ?? "", to: text(entry, "to") ?? "", at: number(entry, "at") ?? 0 }] : [];
     }),
     close: record(value)?.close ? { open: each(list(record(value)?.close, "open"), readTodo), candidates: each(list(record(value)?.close, "candidates"), readTodo) } : null,
     connectors: readConnectors(record(value)?.connectors),
     rounds: each(list(value, "rounds"), readRound),
-    slackTodos: readSlackTodos(record(value)?.slackTodos),
   };
 }
 

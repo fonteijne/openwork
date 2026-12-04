@@ -15,7 +15,7 @@ sources:
   - id: sidebar
     resource: ../../../../../../apps/bonzaiwork/src/features/shell/sidebar.tsx
     title: sidebar.tsx
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
 # De zijbalk begint bij Voor jou
@@ -35,7 +35,7 @@ en hebben projecten een eigen pagina.[^uiv2]
 
 - De app opent op Voor jou (`#/`); dat vervangt [De app opent op Vandaag](vandaag-als-start.md).[^uiv2]
 - Voor jou, Taken en Gesprekken hebben een teller. Daarboven staan merk en zoeken (⌘K) en de knop "Nieuw gesprek"
-  (⌘N); daaronder de agenda-statusregel, Instellingen en het gebruikersmenu (Jouw agent, Routines, Sneltoetsen,
+  (⌘N); daaronder Instellingen en het gebruikersmenu (Jouw agent, Routines, Sneltoetsen,
   Feedback sturen, Over BonzaiWork). Het oude Help-menu zit in dat gebruikersmenu.[^uiv2]
 - Recente sessies toont er hooguit 8 (`MAX_RECENT_SESSIONS` in `apps/bonzaiwork/src/features/shell/sidebar.tsx`);
   "Alles" ernaast opent Sessies (`#/sessies`).[^sidebar]

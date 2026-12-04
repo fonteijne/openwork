@@ -1,12 +1,27 @@
 # Logboek
 
 ## 2026-12-04
-* **Update**: [Slack-to-do's als eigen lijst op Taken](besluiten/functies/slack-todos-op-vandaag.md) - sessie op t3/slack-todos-bonzaiwork
+* **Removal**: Agenda - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [BonzaiWork in één schema](architectuur/overzicht.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Upstream-laag](architectuur/upstream-laag.md) - sessie op claude/relaxed-carson-81qc8q
+* **Removal**: Agenda boekdocument - sessie op claude/relaxed-carson-81qc8q
+* **Removal**: Agenda kwartier - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Alleen de gebruiker verstuurt](besluiten/functies/alleen-gebruiker-verstuurt.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op claude/relaxed-carson-81qc8q
+* **Removal**: Slack todos op vandaag - sessie op claude/relaxed-carson-81qc8q
+* **Deprecation**: [De app opent op Vandaag](besluiten/functies/vandaag-als-start.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [De zijbalk begint bij Voor jou](besluiten/functies/zijbalk-voor-jou.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: [Een eigen aanhaakpunt voor server-uitbreidingen](besluiten/platform/server-hooks-aanhaakpunt.md) - sessie op claude/relaxed-carson-81qc8q
+* **Creation**: [De eerste MVP heeft geen Slack en geen Bridge-agenda](besluiten/functies/mvp-zonder-slack-en-bridge.md) - sessie op claude/relaxed-carson-81qc8q
+* **Update**: Slack-to-do's als eigen lijst op Taken - sessie op t3/slack-todos-bonzaiwork
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op t3/slack-todos-bonzaiwork
 * **Update**: [App-naam BonzaiWork](besluiten/platform/app-naam.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [Builder-config als .mjs](besluiten/platform/builder-config-mjs.md) - sessie op claude/keen-hawking-my20oq
 * **Creation**: [De app heet pas na 'ready' BonzaiWork](besluiten/platform/naam-pas-na-ready.md) - sessie op claude/keen-hawking-my20oq
-* **Update**: [Agenda](architectuur/agenda.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: Agenda - sessie op claude/keen-hawking-my20oq
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [Routines](architectuur/routines.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/keen-hawking-my20oq
@@ -30,9 +45,9 @@
 
 ## 2026-11-17
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op t3/slack-todos-bonzaiwork
-* **Creation**: [Slack-to-do's als eigen lijst op Vandaag](besluiten/functies/slack-todos-op-vandaag.md) - sessie op t3/slack-todos-bonzaiwork
+* **Creation**: Slack-to-do's als eigen lijst op Vandaag - sessie op t3/slack-todos-bonzaiwork
 * **Creation**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
-* **Creation**: [Agenda](architectuur/agenda.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
+* **Creation**: Agenda - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Breinen](architectuur/breinen.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Feedback](architectuur/feedback.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
@@ -58,8 +73,8 @@
 * **Creation**: [Synchronisatie is code, geen instructie](besluiten/breinen/sync-is-code.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Vertrouwen per gebruiker](besluiten/breinen/vertrouwen-per-gebruiker.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Voorkeuren alleen via een voorstelkaart](besluiten/breinen/voorkeuren-via-kaart.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
-* **Creation**: [Een boekdocument in plaats van zelf boeken](besluiten/functies/agenda-boekdocument.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
-* **Creation**: [De agenda telt in kwartieren](besluiten/functies/agenda-kwartier.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
+* **Creation**: Een boekdocument in plaats van zelf boeken - sessie op t3/bonzaiwork-docs-okf-knowledge-base
+* **Creation**: De agenda telt in kwartieren - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [De agent kiest één taak](besluiten/functies/agent-kiest-taak.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Alleen de gebruiker verstuurt](besluiten/functies/alleen-gebruiker-verstuurt.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
@@ -87,7 +102,7 @@
 * **Creation**: [Harde eisen E1–E7](eisen/harde-eisen.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Niet doen](eisen/niet-doen.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Ontwikkelen zonder Windows-machine](eisen/windows-regels.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
-* **Creation**: [Agenda-manager: implementatieplan](references/agenda-manager-plan.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
+* **Creation**: Agenda-manager: implementatieplan - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [README van de BonzaiWork-app](references/app-readme.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Feedback sturen](references/feedback.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base
 * **Creation**: [Frontend-contract](references/frontend-contract.md) - sessie op t3/bonzaiwork-docs-okf-knowledge-base

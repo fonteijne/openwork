@@ -24,7 +24,6 @@ import {
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
 import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 
-import { createDemoAgenda } from "./agenda";
 import { createDemoToday } from "./today";
 import { createDemoBrains } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
@@ -53,7 +52,6 @@ const CAPABILITIES: Capabilities = {
   notifications: false,
   globalConfig: true,
   brains: true,
-  agenda: true,
   today: true,
   recordings: true,
   members: true,
@@ -155,7 +153,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const questionWaiters = new Map<string, Waiter<string[][] | null>>();
   const alwaysAllowed = new Map<string, Set<string>>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  const agenda = createDemoAgenda({ storageKey, withProjects: !options.empty, projects: () => state.projects.map((project) => ({ id: project.id, name: project.name })) });
   const extras = createDemoExtras({
     empty: options.empty,
     projects: () => state.projects.map((project) => ({ id: project.id, archived: project.archivedAt !== null })),
@@ -633,7 +630,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       for (const controller of running.values()) controller.abort();
       writeLocal(storageKey, null);
       state = createSeed(Date.now(), options);
-      agenda.reset();
       today.reset();
       extras.reset();
       flush();
@@ -1346,7 +1342,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
     },
 
-    agenda,
     today,
 
     recordings: extras.recordings,

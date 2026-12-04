@@ -81,33 +81,21 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 **De agent**
 
 - **De agent op Voor jou en Taken** (staat uit tot je het aanzet, bij Instellingen → Agent (Voor jou en
-  Taken)). Houdt je taken uit al je breinen bij, en op verzoek je Outlook-agenda, Outlook-mail en Slack. Voor
-  jou krijgt dan:
+  Taken)). Houdt je taken uit al je breinen bij, en op verzoek je Outlook-agenda en Outlook-mail. Voor jou
+  krijgt dan:
   - "Start hier": één taak, waarom die, en de eerste stap;
   - een dagplan dat je goedkeurt, in het blok "Vandaag"; je deadlines staan op **Taken** (te laat, vandaag,
     deze week, later);
-  - kaarten voor mail, Slack, toezeggingen en afspraken. De agent leest alleen; versturen doe jij, met één
-    klik op de kaart;
+  - kaarten voor mail, toezeggingen en afspraken. De agent leest alleen; versturen doe jij, met één klik op
+    de kaart;
   - drie rondes per werkdag (ochtend, tussendoor, avond), en vanaf een uur voor het einde van je werkdag
     een kaart die de dag afsluit.
-- **Je Slack-to-do's op Taken** (staat uit; Instellingen → Agent (Voor jou en Taken) → "To-do's uit Slack op
-  Taken", met Slack aan). Je eigen to-do's uit Slack staan in een eigen lijst op Taken, onder je andere
-  to-do's. Vink je er een af, dan is hij ook in Slack afgevinkt; "Ongedaan maken" in de melding zet hem terug.
-  Je Slack-script moet de nieuwe opdrachten `todos` en `todo_done` kennen: werk het bij.
 - **Een gedachte parkeren** kan vanaf elke pagina (sneltoets of het palet); hij komt in de inbox van je agent.
 - **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent" (in het menu onder je naam:
-  "Jouw agent"); de instellingen voor taken, mail, Slack en de rondes heten "Agent (Voor jou en Taken)". Een
-  gedeeld projectbrein heet nog steeds "brein".
+  "Jouw agent"); de instellingen voor taken, mail en de rondes heten "Agent (Voor jou en Taken)". Een gedeeld
+  projectbrein heet nog steeds "brein".
 - **Sessies met je agent** vanaf de Agent-pagina, met een lijst van de laatste sessies.
 - **Loskoppelen.** Je agent is los te koppelen van zijn map (zie hierboven).
-
-**Agenda**
-
-- **Werkdag bijhouden.** BonzaiWork houdt per kwartier bij in welk project je werkt, zonder model en zonder
-  chat. Onderin de zijbalk staat waar je nu aan werkt; ⌘J / Ctrl+J opent het paneel met de dagkaart, de
-  weekstrook en de tijdlijn. Kwartieren zijn te wijzigen, toe te voegen en ongedaan te maken.
-- **Boeken via Bridge.** Per project stel je een Bridge-post in (projectinstellingen). De agenda maakt een
-  boekdocument dat je in een chat plakt, kopieert of opslaat; die chat boekt de uren pas na jouw akkoord.
 
 **Sessies en projecten**
 
@@ -149,8 +137,7 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - Een lange vraagkaart viel buiten beeld; hij scrolt nu binnen de chat.
 - Een dialoog bovenop een andere dialoog dimde de achtergrond niet.
 - De skill `icm-architect` kon zijn eigen bijlagen niet lezen.
-- "Openen in Slack" (en de andere "Openen in …"-links op Voor jou en links in de sessie) deed niets. Ze openen nu
-  in je eigen browser, en je Slack-app als die de link overneemt.
+- De "Openen in …"-links op Voor jou en links in de sessie deden niets. Ze openen nu in je eigen browser.
 
 ### Anders dan je gewend bent
 
@@ -170,8 +157,7 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   gebruiken. Wil je de versie uit de app, haal de map `.opencode/skills` dan zelf uit de repo.
 - Bestaande projecten houden hun naam: een al aangemaakt "Mijn brein" heet niet vanzelf "Mijn agent".
 - Je agent staat niet meer tussen de projecten in de zijbalk; hij heeft zijn eigen pagina.
-- De brein- en agendapil in de bovenbalk zijn weg: de agenda staat onderin de zijbalk, het brein onder
-  Instellingen › Brein van het project.
+- De breinpil in de bovenbalk is weg: het brein staat onder Instellingen › Brein van het project.
 
 ### Voor de beheerder
 
@@ -181,9 +167,8 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
-- **Niet getest tegen het echte**: de agent tegen echte Outlook- en Slack-accounts (zie
-  [`persoonlijke-agent-plan.md`](./persoonlijke-agent-plan.md)). Of het boeken met de echte Bridge CLI is
-  getest, staat nergens vastgelegd; ga daar bij deze release niet van uit.
+- **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie
+  [`persoonlijke-agent-plan.md`](./persoonlijke-agent-plan.md)).
 - **Niet getest op macOS**: de verpakte build met echte LiteLLM voor `v0.18.64` tot en met `v0.18.66`; de
   laatste stand die daar wel op getest is, is `v0.18.63`. Op Windows is niets getest
   ([`windows.md`](./windows.md)).

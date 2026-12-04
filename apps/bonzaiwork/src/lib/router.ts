@@ -14,8 +14,8 @@ export type SettingsGroup = "project" | "agent" | "toegang" | "brein" | "technis
 export const SETTINGS_GROUPS: SettingsGroup[] = ["project", "agent", "toegang", "brein", "technisch"];
 
 /** App settings groups (brief §3). */
-export type AppSettingsGroup = "toegang" | "weergave" | "agenda" | "agent" | "breinen" | "alle" | "technisch";
-export const APP_SETTINGS_GROUPS: AppSettingsGroup[] = ["toegang", "weergave", "agenda", "agent", "breinen", "alle", "technisch"];
+export type AppSettingsGroup = "toegang" | "weergave" | "agent" | "breinen" | "alle" | "technisch";
+export const APP_SETTINGS_GROUPS: AppSettingsGroup[] = ["toegang", "weergave", "agent", "breinen", "alle", "technisch"];
 
 /** The tabs of a project page: Sessies · Gesprekken · Bestanden · Updates · Leden · Links · Instellingen. */
 export type ProjectTab = "sessions" | "recordings" | "files" | "updates" | "members" | "links" | "settings";
