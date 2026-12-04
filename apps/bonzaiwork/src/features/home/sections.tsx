@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, CalendarClock, Clock, ListChecks, Repeat, Square } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarClock, ListChecks, Repeat, Square } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useAgendaDay, useAgendaSettings } from "~/backend/queries";
-import type { Chat, DayView, Meeting, Project, Routine, TodayView } from "~/backend/types";
+import { keys } from "~/backend/queries";
+import { localDate, type Chat, type Meeting, type Project, type Routine, type TodayView } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Kbd, MetaLine } from "~/components/ui/misc";
@@ -16,10 +16,7 @@ import { errorText } from "~/lib/errors";
 import { formatTime, formatWhen, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
-import { useMediaQuery, WIDE } from "~/lib/use-media";
 
-import { dateOf, dutchDuration, minutesToBook } from "../agenda/format";
-import { useUi } from "../shell/ui-store";
 import { meetingsToday, taskCounts } from "../tasks/model";
 import { meetingTime } from "../today/model";
 import { CleanupRow, PlanSection, SentToday } from "../today/today-sections";
@@ -51,7 +48,6 @@ function BusyRow(props: { chat: Chat; project: Project }) {
     setStopping(true);
     try {
       await backend.chats.abort(project.id, chat.id);
-      if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
       toast(copy.home.stopped);
       await Promise.all([client.invalidateQueries({ queryKey: keys.recent }), client.invalidateQueries({ queryKey: keys.attention }), client.invalidateQueries({ queryKey: keys.summaries })]);
     } catch (failure) {
@@ -170,7 +166,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
 export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: ReadonlyMap<string, Project>; lastSeenAt: number; onSeenAll: () => void }) {
   const rows = props.rows.filter((row) => props.projects.has(row.projectId));
   if (!rows.length) return null;
-  const sameDay = dateOf(props.lastSeenAt) === dateOf(Date.now());
+  const sameDay = localDate(props.lastSeenAt) === localDate(Date.now());
   return (
     <section aria-labelledby="home-away" data-testid="home-away">
       <SectionHeading
@@ -197,7 +193,7 @@ export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: Re
 }
 
 // ---------------------------------------------------------------------------
-// Vandaag: appointments, the to-dos for today, the agenda line, the next routine
+// Vandaag: appointments, the to-dos for today, the next routine
 // ---------------------------------------------------------------------------
 
 const dayLabel = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
@@ -240,38 +236,6 @@ function TasksLine(props: { late: number; today: number }) {
   );
 }
 
-function WorkdayLine(props: { day: DayView }) {
-  const wide = useMediaQuery(WIDE);
-  const toggle = useUi((state) => state.toggleAgenda);
-  const tracked = minutesToBook(props.day);
-  const missing = props.day.missingPosts * 15;
-  const label = dayLabel.format(Date.now()).replace(".", "");
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => toggle(wide)}
-        className={cn(ROW, LINK_ROW, "w-full px-1 text-start")}
-        aria-label={`${copy.home.workday}: ${label}, ${copy.home.tracked(dutchDuration(tracked))}${missing ? `, ${copy.home.withoutPost(dutchDuration(missing))}` : ""}. ${copy.agenda.open}`}
-        data-testid="home-workday"
-      >
-        <Clock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium text-foreground">{copy.home.tracked(dutchDuration(tracked))}</span>
-          {missing ? (
-            // Amber only on the missing post (brief §5, V2).
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-warning-foreground">
-              <span aria-hidden="true" className="size-2 rounded-full bg-amber-9 ring-1 ring-inset ring-amber-11/50" />
-              {copy.home.withoutPost(dutchDuration(missing))}
-            </span>
-          ) : null}
-        </span>
-        <span className="shrink-0 text-sm text-subtle-foreground">{copy.agenda.title}</span>
-      </button>
-    </li>
-  );
-}
-
 function NextRoutineLine(props: { routine: Routine; projects: ReadonlyMap<string, Project> }) {
   const { routine } = props;
   if (!routine.nextRunAt) return null;
@@ -289,23 +253,11 @@ function NextRoutineLine(props: { routine: Routine; projects: ReadonlyMap<string
   );
 }
 
-/** The agenda line for today, when the agenda is available, on and has measured something. */
-function useWorkday(): DayView | null {
-  const backend = useBackend();
-  const available = backend.capabilities.agenda;
-  const settings = useAgendaSettings(available);
-  const enabled = settings.data?.enabled ?? true;
-  const day = useAgendaDay(dateOf(Date.now()), { enabled: available && enabled });
-  return available && enabled && day.data && (minutesToBook(day.data) > 0 || day.data.missingPosts > 0) ? day.data : null;
-}
-
 /**
  * "Vandaag" on Voor jou (spec §10.3): the appointments still to come, how many to-dos are late or
- * due (they live on Taken), the agenda line (opens the agenda, ⌘J), the next routine, and the
- * agent's day plan and what it sent. Only with content (a section only renders with content).
+ * due (they live on Taken), the next routine, and the agent's day plan and what it sent. Only with content (a section only renders with content).
  */
 export function DaySection(props: { agent: TodayView | null; nextRoutine: Routine | null; projects: ReadonlyMap<string, Project>; /** The day stands in its own column: the plan stays open. */ aside: boolean }) {
-  const workday = useWorkday();
   const { agent } = props;
   const meetings = agent ? meetingsToday(agent.upcoming, agent.items) : [];
   const tasks = taskCounts(agent);
@@ -313,11 +265,11 @@ export function DaySection(props: { agent: TodayView | null; nextRoutine: Routin
   const cleanup = agent?.cleanup[0];
   const plan = agent?.plan && agent.plan.blocks.length ? agent.plan : null;
   const sent = agent?.sent.length ? agent.sent : null;
-  const hasRows = meetings.length > 0 || tasks.late + tasks.today > 0 || workday !== null || routine !== null;
+  const hasRows = meetings.length > 0 || tasks.late + tasks.today > 0 || routine !== null;
   if (!hasRows && !plan && !sent && !cleanup) return null;
   const label = dayLabel.format(Date.now()).replace(/\./g, "");
   return (
-    <section aria-labelledby="home-day-title" data-testid="home-workday-section">
+    <section aria-labelledby="home-day-title" data-testid="home-day-section">
       <SectionHeading id="home-day-title" title={t.day} trailing={<span className="text-sm text-subtle-foreground">{label}</span>} />
       {hasRows ? (
         <ul className="border-t border-border">
@@ -325,7 +277,6 @@ export function DaySection(props: { agent: TodayView | null; nextRoutine: Routin
             <MeetingRow key={meeting.id} meeting={meeting} />
           ))}
           {tasks.late + tasks.today > 0 ? <TasksLine late={tasks.late} today={tasks.today} /> : null}
-          {workday ? <WorkdayLine day={workday} /> : null}
           {routine ? <NextRoutineLine routine={routine} projects={props.projects} /> : null}
         </ul>
       ) : null}

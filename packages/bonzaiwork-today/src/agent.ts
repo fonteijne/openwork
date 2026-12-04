@@ -25,12 +25,11 @@ const RULES = `Regels voor elke ronde:
 - Een concept is kort, in de toon van de gebruiker, in de taal van het bericht, zonder aanhef-clichés. Weet je het antwoord niet, schrijf dan geen concept.
 - Een belofte met een datum ("ik stuur het vrijdag", "je krijgt het donderdag") meld je met \`belofte_voorstellen\`; zet haar nooit zelf als taak.
 - Gebruik de id's precies zoals de tools ze geven.
-- In \`van\` en \`persoon\` staat een naam die de gebruiker kent (zoals "Mila Bakker"), nooit een Slack-id als U0123ABCD. Staat er in Slack alleen een id, zoek de naam dan op in de draad of met \`slack_zoeken\`; vind je hem niet, laat het veld dan leeg.`;
+- In \`van\` en \`persoon\` staat een naam die de gebruiker kent (zoals "Mila Bakker"), nooit een id.`;
 
 function sources(settings: TodaySettings): string {
   const parts: string[] = [];
   if (settings.mail) parts.push("- Mail: `mail_ongelezen` (hooguit 15), en `mail_lezen` alleen voor een bericht dat je wilt melden.");
-  if (settings.slack) parts.push("- Slack: `slack_ongelezen` (eerst vermeldingen en directe berichten), en `slack_draad` of `slack_geschiedenis` alleen voor een gesprek dat je wilt melden.");
   if (settings.calendar) parts.push("- Agenda: `agenda_lezen` voor vandaag en morgen.");
   return parts.length ? parts.join("\n") : "- Er zijn geen koppelingen aan: werk alleen met de taken.";
 }
@@ -48,7 +47,7 @@ Doe dit, in deze volgorde:
 1. Lees de taken. Kies de drie die vandaag het meest tellen (te laat, vandaag, iemand wacht, een afspraak vandaag hangt ervan af).
 2. Schrijf voor elk van die drie met \`eerste_stap\` één eerste stap van ongeveer vijf minuten (concreet: "open de offerte en vul de drie bedragen in", niet "werk aan de offerte") en één zin waarom deze taak nu.
 3. Stel met \`dagplan_voorstellen\` een dagplan voor: de drie taken als top, en blokken in de gaten van de agenda tussen ${start}:00 en ${end}:00. Plan hooguit de helft van de vrije tijd vol.
-${settings.calendar ? "4. Schrijf voor elke afspraak van vandaag met andere deelnemers een voorbereiding met `voorbereiding_melden`: doel, wat de gebruiker moet weten of beslissen, open punten uit de breinen. Hooguit tien regels.\n" : ""}${settings.mail || settings.slack ? `${settings.calendar ? "5" : "4"}. Loop de ongelezen berichten na en meld wat de gebruiker nodig heeft met \`bericht_melden\`, met een concept waar dat kan.\n` : ""}
+${settings.calendar ? "4. Schrijf voor elke afspraak van vandaag met andere deelnemers een voorbereiding met `voorbereiding_melden`: doel, wat de gebruiker moet weten of beslissen, open punten uit de breinen. Hooguit tien regels.\n" : ""}${settings.mail ? `${settings.calendar ? "5" : "4"}. Loop de ongelezen berichten na en meld wat de gebruiker nodig heeft met \`bericht_melden\`, met een concept waar dat kan.\n` : ""}
 ${RULES}`;
 
   const between = `Je bent de persoonlijke agent van de gebruiker en doet een tussenronde. Kort en goedkoop: alleen wat nieuw is sinds de vorige ronde.

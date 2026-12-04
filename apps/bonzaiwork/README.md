@@ -1,7 +1,7 @@
 # @bonzaiwork/app: de BonzaiWork-UI
 
-De werkapp van BonzaiWork: één werkplek voor sessies met AI, projecten, opgenomen gesprekken, taken, routines,
-breinen en de agenda. De app opent op **Voor jou** (wat op je wacht, wat loopt, wat gebeurde terwijl je weg was).
+De werkapp van BonzaiWork: één werkplek voor sessies met AI, projecten, opgenomen gesprekken, taken, routines en
+breinen. De app opent op **Voor jou** (wat op je wacht, wat loopt, wat gebeurde terwijl je weg was).
 Bovenin staan je open sessies als tabbladen; projecten zijn containers met tabbladen. Dit is de nieuwe UI (v2),
 een volledige vervanging van de oude opzet met "Vandaag", zonder feature flag. Ontwerp en besluiten:
 [`docs/bonzaiwork/ui-v2.md`](../../docs/bonzaiwork/ui-v2.md). Wat nog op de server wacht:
@@ -75,10 +75,6 @@ server `write_denied`.
   Overzicht: key en modellen, instructies, werkwijzen (skills en commando's), connecties, het brein, extra mappen
   en activiteit. Bestanden is een eigen tabblad van het project. Globale skills en commando's zijn alleen-lezen.
 - **Serverfouten** worden Nederlands (`http.ts`); de Engelse zin van de server blijft op `detail`.
-- **Agenda** (contract §7.6, [`docs/bonzaiwork/agenda.md`](../../docs/bonzaiwork/agenda.md)): statusrij in de
-  zijbalkvoet, niet-modaal paneel (⌘J) met Dagkaart, weekstrook, tijdlijn, wijzigen en ongedaan maken,
-  "Boek in een sessie" en de Bridge-post per project. Rekent met `@bonzaiwork/agenda/model`, net als de server;
-  zonder agenda op de server staat de rij op slot.
 - **Routines, verbruik en zoeken in inhoud** hebben de §7-routes nodig en tonen tot dan hun vergrendelde
   staat (DESIGN.md P4).
 - **Nieuw in v2 zonder route** (gesprekken, leden, delen met het team, links, alle sessies over projecten heen,
@@ -124,8 +120,8 @@ src/
     shell/               app-shell, tabbalk met sessies (tabs-model, tabs-store, tab-sync), zijbalk,
                          gebruikersmenu, ⌘K-palet, sneltoetsenblad, ui-store
     home/                Voor jou: kaarten die op je wachten, Bezig, Terwijl je weg was, composer met projectkeuze
-    today/               de persoonlijke agent op Voor jou: Start hier, Dag afsluiten, kaarten uit mail en
-                         Slack, Gedachte parkeren, agent-instellingen
+    today/               de persoonlijke agent op Voor jou: Start hier, Dag afsluiten, kaarten uit mail,
+                         Gedachte parkeren, agent-instellingen
     tasks/               Taken: Te laat, Vandaag, Deze week, Later
     sessions/            Sessies (alle sessies over projecten heen) en Nieuw gesprek (`#/nieuw`)
     chat/                sessieweergave (Antwoord en Bronnen), composer, kaarten, stappenvouw, documentpaneel
@@ -137,7 +133,6 @@ src/
     onboarding/          #/welkom, één scherm
     settings/            projectinstellingen (vijf groepen + Overzicht) en app-instellingen
     routines/            gegroepeerde lijst, fix op de rij, editor als zin
-    agenda/              statusrij, paneel, Dagkaart, weekstrook, editor, boeken
     brain/               Jouw agent (persoonlijk brein), projectbrein, Actie nodig-kaart, kennis, geschiedenis,
                          koppelen
     feedback/            dialoog Feedback sturen
@@ -169,7 +164,7 @@ Routes (hash, zodat de build ook vanaf `file://` werkt), uit `src/lib/router.ts`
 | `#/p/:id/brein` | Project · Instellingen › Brein |
 | `#/routines[/:rid]` | Routines van alle projecten (via het gebruikersmenu) |
 | `#/brein` | Jouw agent (het persoonlijke brein; via het gebruikersmenu) |
-| `#/instellingen[/:groep]` | App-instellingen; `toegang`, `weergave`, `agenda`, `agent` (Agent voor Voor jou en Taken), `breinen`, `alle`, `technisch` |
+| `#/instellingen[/:groep]` | App-instellingen; `toegang`, `weergave`, `agent` (Agent voor Voor jou en Taken), `breinen`, `alle`, `technisch` |
 | `#/welkom` | Eerste start; zonder projecten gaan de pagina's buiten een project (Voor jou, Taken, Sessies, Nieuw gesprek, Gesprekken, Projecten, Routines, Jouw agent, Instellingen) hierheen |
 
 Een onbekend id of pad geeft een niet-gevonden-staat in de kaart; de zijbalk en de tabbalk blijven staan.
@@ -192,8 +187,8 @@ en de pagina in een witte kaart. Er is geen pagina-bovenbalk en geen Details-kol
 - **Zijbalk** (`sidebar.tsx`, steen, 256px): merk en zoeken (⌘K); de witte knop "Nieuw gesprek" (⌘N,
   `sidebar-new-chat`); de navigatie Voor jou, Taken, Projecten en Gesprekken (tellers bij Voor jou, Taken en
   Gesprekken); "Vastgemaakt" (vastgezette projecten en sessies); "Recente sessies" (hoogstens acht, met "Alles"
-  naar `#/sessies`). Onderaan de agenda-statusrij (`agenda-pill`), Instellingen en het gebruikersmenu. Op desktop
-  klapt ⌘/ hem in; dat onthoudt het apparaat.
+  naar `#/sessies`). Onderaan Instellingen en het gebruikersmenu. Op desktop klapt ⌘/ hem in; dat onthoudt het
+  apparaat.
 - **Gebruikersmenu** (`user-menu.tsx`, testid `help-menu`): je naam of "Jij", met Jouw agent, Routines (met
   teller), Sneltoetsen, Feedback sturen, Over BonzaiWork (naar Instellingen › Technisch) en de versies en de
   enginestatus als rijen. Een gestopte engine toont hier een icoon en "Opnieuw proberen".
@@ -201,7 +196,7 @@ en de pagina in een witte kaart. Er is geen pagina-bovenbalk en geen Details-kol
   uitschuifpaneel achter de menuknop in de tabbalk. Onder 640px loopt de kaart tot de rand van het scherm en
   vallen terug/vooruit weg. Er is geen onderste tabbalk op de telefoon. Een geopend document in een sessie staat
   als kolom naast het antwoord zodra de sessie zelf breed genoeg is (ongeveer 840px, gemeten in `chat-view.tsx`);
-  anders als sheet. Vanaf 1280px kan de agenda als vaste kolom openstaan.
+  anders als sheet.
 - **Projectruntime**: `ProjectRuntimeProvider` zit in de projectpagina (en Jouw agent), niet in de shell; de
   laatste drie runtimes blijven geparkeerd en worden losgelaten als het venster verborgen raakt.
 - **Sneltoetsen**: één tabel in `src/lib/shortcuts.ts`. De listener in de app-shell, het palet, tooltips, menu's en
@@ -215,7 +210,6 @@ en de pagina in een witte kaart. Er is geen pagina-bovenbalk en geen Details-kol
   | ⌘⇧N | Nieuw project |
   | ⌘⇧P | Project wisselen (de wisselaar op de projectpagina, elders het palet) |
   | ⌘1…9 | Vastgezet project 1 tot en met 9 |
-  | ⌘J | Agenda |
   | ⌘/ | Zijbalk in- of uitklappen (onder 1024px: het uitschuifpaneel) |
   | ⌘, | Instellingen |
   | ⌘[ / ⌘] | Terug / vooruit |
@@ -228,14 +222,14 @@ en de pagina in een witte kaart. Er is geen pagina-bovenbalk en geen Details-kol
   ⌘W blijft van het venstermenu. De drie tabtoetsen zijn in een browser van de browser zelf; de app luistert er
   wel naar, maar toont ze alleen in de desktop-app (`desktopOnly`). Losse toetsen (⏎, esc, 1–9) horen bij de
   gefocuste kaart en staan niet in de tabel. Akkoorden doen niets zolang de focus in een dialoog of menu staat,
-  behalve ⌘J en ⌘⇧/.
+  behalve ⌘⇧/.
 
 ### Copy
 
 Alle teksten staan in `src/copy.ts`, bereikbaar als `copy`. De gebieden van vóór v2 staan daar zelf: onder meer
 `home` en `today` (Voor jou en de persoonlijke agent), `shell` (inclusief de labels van de sneltoetsen),
 `project`, `attention` (kaarten per soort), `chat`, `chatList`, `permission`, `question`, `projects`,
-`newProject`, `onboarding`, `settings`, `routines`, `palette`, `brain`, `agenda`, `feedback`, `errors`, `ui` en
+`newProject`, `onboarding`, `settings`, `routines`, `palette`, `brain`, `feedback`, `errors`, `ui` en
 `common`. Wat v2 toevoegt staat per gebied in een eigen bestand onder `src/copy/` en hangt onder `copy.ui2`:
 `shell.ts` (zijbalk, tabbalk, gatewaypil, gebruikersmenu, Nieuw gesprek, Sessies), `session.ts` (sessieweergave,
 sessiemenu, document, Bronnen, composer), `project.ts` (band, tabbladen, Leden, Links, Updates), `home.ts`
@@ -249,8 +243,8 @@ wijzigingen elkaar niet in de weg. Geen feature-lokale copybestanden. Regels: ve
 - **Snel**: alleen Voor jou en de shell zitten in de eerste chunk; elke andere pagina (project, sessies, taken,
   gesprekken, projecten, routines, instellingen, Jouw agent, welkom) laadt als eigen chunk bij het eerste bezoek.
   De projectpagina laadt al vooruit zodra een aanwijzer, vinger of focus op een projectlink komt, en anders in
-  rusttijd. Het palet, dialogen, het sneltoetsenblad en het agendapaneel laden bij eerste gebruik; Base
-  UI-popups in rusttijd of bij eerste gebruik.
+  rusttijd. Het palet, dialogen en het sneltoetsenblad laden bij eerste gebruik; Base UI-popups in
+  rusttijd of bij eerste gebruik.
 - **Skeletten**: een statisch skelet in `index.html` (tabbalk, steenkleurige zijbalk en de vorm van Voor jou in de
   witte kaart) geeft de eerste paint zonder JS; `ShellSkeleton` in `app.tsx` is dezelfde opmaak, zodat React
   zonder zichtbare wissel overneemt. Terwijl een paginachunk laadt, blijft de shell staan en toont de kaart de
@@ -264,9 +258,8 @@ wijzigingen elkaar niet in de weg. Geen feature-lokale copybestanden. Regels: ve
 - **Smoketest**: `scripts/smoke-packaged.mjs` stuurt de verpakte app aan via `data-testid`'s
   (`litellm-key-input`, `litellm-key-submit`, `litellm-server`, `project-name`, `home-page`, `new-workspace`,
   `workspace-item`, `composer-input`, `composer-send`, `chat-messages`, `help-menu`) en `data-role="assistant"`.
-  Houd die stabiel; de agenda heeft eigen `agenda-*`-testids (zie `docs/bonzaiwork/agenda.md`). De eerste start
-  is één scherm: projectnaam en key; na "Begin" landt de app op de projecthome (tab Sessies) van het nieuwe
-  project. `new-workspace`/`workspace-item` staan op `#/projecten`.
+  Houd die stabiel. De eerste start is één scherm: projectnaam en key; na "Begin" landt de app op de projecthome
+  (tab Sessies) van het nieuwe project. `new-workspace`/`workspace-item` staan op `#/projecten`.
 - **Bewijs**: headless screenshots van de demo (licht, donker en telefoon) in
   `docs/bonzaiwork/screenshots/ui-v2/`. Zo maak je ze opnieuw: zie "Verify changes headless" in `AGENTS.md` en
   "Controleren" in `docs/bonzaiwork/ui-v2.md`.

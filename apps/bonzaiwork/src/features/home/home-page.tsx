@@ -65,8 +65,8 @@ function Title(props: { count: number }) {
 /**
  * Voor jou (`#/`, spec §10.3): a composer to start work, then only the sections with content:
  * the agent's "Start hier" (when it is on), "Wacht op jou" (all decision cards, the focal one
- * first), "Bezig", "Terwijl je weg was" (⌘⇧U) and "Vandaag" (appointments, to-dos due, the agenda
- * line, the next routine). The projects live in the sidebar. No sentence explains the interface (P1).
+ * first), "Bezig", "Terwijl je weg was" (⌘⇧U) and "Vandaag" (appointments, to-dos due, the next
+ * routine). The projects live in the sidebar. No sentence explains the interface (P1).
  */
 export function HomePage() {
   const { projects, summaries, isLoading: projectsLoading } = useSidebarProjects();
@@ -113,7 +113,7 @@ export function HomePage() {
   useSeenAll(seenAll);
 
   // With the personal agent on there is more to show: a second column on a wide window keeps the
-  // day (appointments, plan, agenda) beside the work instead of below it.
+  // day (appointments, plan) beside the work instead of below it.
   const wide = useMediaQuery(WIDE);
   const columns = Boolean(agent) && wide;
   const day = <DaySection agent={agent} nextRoutine={next} projects={projectMap} aside={columns} />;

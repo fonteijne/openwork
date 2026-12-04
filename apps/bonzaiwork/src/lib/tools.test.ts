@@ -16,7 +16,7 @@ describe("connection activity in Code Mode", () => {
   });
 
   it("counts further distinct actions instead of listing them", () => {
-    const code = `const a = await tools.ms365.list_mail({}); const b = await tools.ms365.list_mail({}); await tools.slack['post-message']({}); await tools.github.get_issue({})`;
+    const code = `const a = await tools.ms365.list_mail({}); const b = await tools.ms365.list_mail({}); await tools.notion['create-page']({}); await tools.github.get_issue({})`;
     expect(toolSentence(execute(code, "completed", "openwork_execute"))).toBe("Gebruikte Microsoft 365: list mail en 2 andere acties");
   });
 

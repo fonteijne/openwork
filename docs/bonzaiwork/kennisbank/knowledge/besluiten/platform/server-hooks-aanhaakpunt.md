@@ -15,7 +15,7 @@ sources:
   - id: patches
     resource: ../../references/patches.md
     title: "PATCHES.md"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
 # Een eigen aanhaakpunt voor server-uitbreidingen
@@ -35,7 +35,7 @@ engine-policies, host-methodes) en bevat geen BonzaiWork-logica. Alle logica sta
 ## Gevolgen
 
 - Vier upstream-bestanden hebben een hook van een paar regels; elke nieuwe server-functie (breinen,
-  routines, agenda, today, feedback) kwam er zonder nieuwe patch bij.[^patches]
+  routines, today, feedback) kwam er zonder nieuwe patch bij.[^patches]
 - Het aanhaakpunt is generiek genoeg om upstream aan te bieden; dan kunnen de patches vervallen.[^readme]
 - Een race (routes antwoordden vóór `start()` klaar was) is gevonden en getest.[^readme]
 

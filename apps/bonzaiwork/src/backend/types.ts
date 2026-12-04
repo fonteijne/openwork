@@ -8,7 +8,6 @@
  * the browser for previews and design review. Screens never know which one.
  */
 
-import type { AgendaSettingsView, BridgePost, Correction, DayView } from "@bonzaiwork/agenda/model";
 import type { ChatStart as TodayChatStart, DayItem, Focus, TodaySettings, Todo, TodayView } from "@bonzaiwork/today/model";
 
 // ---------------------------------------------------------------------------
@@ -57,9 +56,7 @@ export type Capabilities = {
   globalConfig: boolean;
   /** Brains: projects that are shared git repositories, and the personal brain (§7.5). */
   brains: boolean;
-  /** The agenda: quarter hours per project, Bridge posts and the booking document (§7.6). */
-  agenda: boolean;
-  /** The personal agent on Vandaag: to-dos, deadlines, mail, Slack (docs/bonzaiwork/persoonlijke-agent-plan.md). */
+  /** The personal agent on Vandaag: to-dos, deadlines, mail (docs/bonzaiwork/persoonlijke-agent-plan.md). */
   today: boolean;
   /** Recorded meetings ("Gesprekken") with transcript and report. */
   recordings: boolean;
@@ -299,7 +296,7 @@ export type AttentionItem =
     }
   | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error"; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
-  /** Something from the world the personal agent found: a mail or Slack thread, a promise, an appointment that starts soon. */
+  /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
 
 /** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
@@ -803,8 +800,6 @@ export interface Backend {
     openUrl(url: string): Promise<void>;
   };
 
-  agenda: AgendaBackend;
-
   today: TodayBackend;
 
   /** Off (`capabilities.recordings`): `list` is empty and `get` throws "unsupported". */
@@ -845,48 +840,14 @@ export interface Backend {
 }
 
 // ---------------------------------------------------------------------------
-// Agenda (contract §7.6, docs/bonzaiwork/agenda-manager-plan.md §7.1)
-// ---------------------------------------------------------------------------
-
-export type { AgendaSettingsView, Block, BridgePost, Correction, DayView, QuarterKind, QuarterView } from "@bonzaiwork/agenda/model";
-
-export type AgendaQuartersInput = {
-  date: string;
-  /** Quarter keys of that day; `to` is the last quarter (inclusive). */
-  from: string;
-  to: string;
-  /** Null: back to the measurement. */
-  correction: Correction | null;
-  /** Left out: unchanged; null: cleared. */
-  note?: string | null;
-  reference?: string | null;
-};
-
-export type AgendaBackend = {
-  settings(): Promise<AgendaSettingsView>;
-  setEnabled(enabled: boolean): Promise<void>;
-  setProjectPost(projectId: string, post: BridgePost | null): Promise<void>;
-  /** Today when `date` is left out. */
-  day(date?: string): Promise<DayView>;
-  setQuarters(input: AgendaQuartersInput): Promise<{ undoId: string }>;
-  undo(undoId: string): Promise<void>;
-  /** The open project, on every navigation; in a plain browser also focus and the last input. */
-  reportPresence(input: { projectId: string | null; name: string | null; focused?: boolean; lastInputAt?: number }): Promise<void>;
-  /** The booking document (Markdown) for a period of at most 31 days. */
-  bookingDocument(from: string, to: string): Promise<string>;
-  /** Saves the booking document in Downloads; the demo downloads it in the browser. */
-  saveBookingDocument(from: string, to: string): Promise<{ path: string }>;
-};
-
-// ---------------------------------------------------------------------------
 // Vandaag: the personal agent (docs/bonzaiwork/persoonlijke-agent-plan.md)
 // ---------------------------------------------------------------------------
 
 export type {
-  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, SlackTodo, SlackTodos, StartHere, StartReason, TodaySettings, Todo, TodayView, UpcomingBucket, UpcomingRow,
+  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodayView, UpcomingBucket, UpcomingRow,
 } from "@bonzaiwork/today/model";
-/** The server's own checks, for cards stored before it made them: a Slack id is no name, only a web address opens. */
-export { isSlackMemberId, localDate, openableLink } from "@bonzaiwork/today/model";
+/** The local day, and the server's own link check for cards stored before it made it: only a web address opens. */
+export { localDate, openableLink } from "@bonzaiwork/today/model";
 
 export type TodaySettingsView = { settings: TodaySettings; /** Turned off for this installation (`BONZAIWORK_TODAY=0`); the switch cannot turn it on. */ killed: boolean };
 
@@ -895,13 +856,11 @@ export type TodayBackend = {
   view(): Promise<TodayView>;
   settings(): Promise<TodaySettingsView>;
   setSettings(patch: Partial<TodaySettings>): Promise<TodaySettingsView>;
-  /** Tries the calendar, mail and Slack connections now. */
+  /** Tries the calendar and mail connections now. */
   checkConnectors(): Promise<TodayView["connectors"]>;
   /** A new to-do in a brain's `taken.md`; without a brain, the personal one. */
   addTodo(input: { text: string; brainId: string | null; due: string | null }): Promise<Todo>;
   setDone(todoId: string, done: boolean): Promise<void>;
-  /** Ticks off one of the person's own Slack To-dos in Slack (or opens it again). */
-  setSlackTodoDone(id: string, done: boolean): Promise<void>;
   /** "Niet nu": the next to-do in "Start hier". */
   skip(todoId: string): Promise<void>;
   /** "Parkeren": the thought goes to the inbox of the personal brain. */
@@ -909,7 +868,7 @@ export type TodayBackend = {
   /** "Start": the to-do becomes the focus; `chat` is what the app starts. With a chat id: remembers the chat. */
   focus(todoId: string, chatId: string | null): Promise<{ focus: Focus; chat: TodayChatStart }>;
   stopFocus(): Promise<void>;
-  /** "Versturen": the server sends the reply by mail or Slack. `text` null sends the draft as it is. */
+  /** "Versturen": the server sends the reply by mail. `text` null sends the draft as it is. */
   send(key: string, text: string | null): Promise<void>;
   dismiss(key: string): Promise<void>;
   /** Hides the card until tomorrow. */

@@ -45,10 +45,9 @@ describe("datums en tijden", () => {
 });
 
 describe("een afzender op een kaart", () => {
-  it("toont een naam, nooit een Slack-id (kaarten van voor de controle op de server)", () => {
+  it("toont de naam zonder spaties eromheen, of niets", () => {
     expect(readableName(" Mila Bakker ")).toBe("Mila Bakker");
-    expect(readableName("U020WN463K3")).toBeNull();
-    expect(readableName("<@U020WN463K3>")).toBeNull();
+    expect(readableName("  ")).toBeNull();
     expect(readableName("")).toBeNull();
     expect(readableName(null)).toBeNull();
   });

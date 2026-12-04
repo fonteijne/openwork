@@ -2,7 +2,6 @@ import { create } from "zustand";
 
 import { isSessionRoute, navigate, routeTab, type Route } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
-import { WIDE } from "~/lib/use-media";
 
 /** App-level UI state that is not data: drawers, dialogs, panel preferences. */
 type UiState = {
@@ -21,10 +20,6 @@ type UiState = {
   sidebarCollapsed: boolean;
   /** The project the person worked in last; the home composer starts there. */
   lastProjectId: string | null;
-  /** The agenda panel is shown: as an overlay, or as a column when pinned on a wide screen. */
-  agendaOpen: boolean;
-  /** The agenda opens as a column of its own on wide screens; remembered per device. */
-  agendaPinned: boolean;
   setDrawer(open: boolean): void;
   setPalette(open: boolean): void;
   setNewProject(open: boolean): void;
@@ -40,10 +35,6 @@ type UiState = {
   openSwitcher(route: Route): void;
   toggleSidebar(): void;
   rememberProject(projectId: string): void;
-  /** Open or close the agenda. `wide` stays for the callers: no Details column competes with a pinned agenda any more. */
-  setAgenda(open: boolean, wide: boolean): void;
-  toggleAgenda(wide: boolean): void;
-  setAgendaPinned(pinned: boolean, wide: boolean): void;
 };
 
 /**
@@ -54,28 +45,8 @@ export function switcherAnchored(route: Route): boolean {
   return routeTab(route) !== null && !isSessionRoute(route);
 }
 
-/** `bonzaiwork.agenda`: "open" (a pinned column that is shown), "pinned" (hidden), nothing (overlay). */
-const AGENDA_KEY = "bonzaiwork.agenda";
 const SIDEBAR_KEY = "bonzaiwork.sidebar";
 const LAST_PROJECT_KEY = "bonzaiwork.lastProject";
-const storedAgenda = readLocal(AGENDA_KEY);
-const wideNow = () => typeof window !== "undefined" && window.matchMedia(WIDE).matches;
-
-function rememberAgenda(pinned: boolean, open: boolean) {
-  writeLocal(AGENDA_KEY, pinned ? (open ? "open" : "pinned") : null);
-}
-
-/**
- * Where focus was when the person opened the agenda (click or shortcut), so closing puts it back.
- * Not state: nothing renders from it.
- */
-let agendaReturnFocus: HTMLElement | null = null;
-export function takeAgendaReturnFocus(): HTMLElement | null {
-  const element = agendaReturnFocus;
-  agendaReturnFocus = null;
-  return element;
-}
-export const peekAgendaReturnFocus = () => agendaReturnFocus;
 
 export const useUi = create<UiState>((set, get) => {
   return {
@@ -87,9 +58,6 @@ export const useUi = create<UiState>((set, get) => {
     switcherOpen: false,
     sidebarCollapsed: readLocal(SIDEBAR_KEY) === "collapsed",
     lastProjectId: readLocal(LAST_PROJECT_KEY),
-    // A pinned column comes back after a restart; an overlay never opens by itself (plan §7.6).
-    agendaOpen: storedAgenda === "open" && wideNow(),
-    agendaPinned: storedAgenda === "open" || storedAgenda === "pinned",
     setDrawer: (open) => set({ drawerOpen: open }),
     setPalette: (open) => set({ paletteOpen: open }),
     setNewProject: (open) => set({ newProjectOpen: open, drawerOpen: false }),
@@ -114,18 +82,6 @@ export const useUi = create<UiState>((set, get) => {
       if (get().lastProjectId === projectId) return;
       writeLocal(LAST_PROJECT_KEY, projectId);
       set({ lastProjectId: projectId });
-    },
-    setAgenda: (open) => {
-      const { agendaOpen, agendaPinned } = get();
-      if (open === agendaOpen) return;
-      if (open && typeof document !== "undefined" && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) agendaReturnFocus = document.activeElement;
-      if (agendaPinned) rememberAgenda(true, open);
-      set({ agendaOpen: open });
-    },
-    toggleAgenda: (wide) => get().setAgenda(!get().agendaOpen, wide),
-    setAgendaPinned: (pinned) => {
-      rememberAgenda(pinned, get().agendaOpen);
-      set({ agendaPinned: pinned });
     },
   };
 });

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Ellipsis, Plus, Repeat, Trash2, Unlink } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useAgendaSettings, useProjects, useStatus } from "~/backend/queries";
+import { keys, useProjects, useStatus } from "~/backend/queries";
 import { ProjectIcon } from "~/components/project-icon";
 import { PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -16,13 +16,11 @@ import { Select } from "~/components/ui/select";
 import { Tabs } from "~/components/ui/tabs";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { PostLine } from "~/features/agenda/bridge-post-field";
 import { errorText } from "~/lib/errors";
 import { APP_SETTINGS_GROUPS, href, navigate, type AppSettingsGroup } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 
-import { AgendaAppSection } from "../agenda/agenda-settings";
 import { BrainsAppSection } from "../brain/personal-setup";
 import { AgentAppSection } from "../today/agent-settings";
 import { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER } from "../projects/new-project-dialog";
@@ -159,40 +157,6 @@ function AppearanceGroup() {
           toast(copy.settings.app.defaultFolderSaved);
         }}
       />
-    </Section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Agenda: tracking on/off, and the Bridge posts of every project at a glance
-// ---------------------------------------------------------------------------
-
-function PostsSection() {
-  const backend = useBackend();
-  const projects = useProjects();
-  const settings = useAgendaSettings(backend.capabilities.agenda);
-  if (!backend.capabilities.agenda) return null;
-  const active = (projects.data ?? []).filter((project) => !project.archivedAt);
-  const postOf = (projectId: string) => settings.data?.projects.find((entry) => entry.workspaceId === projectId)?.bridgePost ?? null;
-  const withPost = active.filter((project) => postOf(project.id) !== null).length;
-  return (
-    <Section title={copy.settings.app.posts} action={settings.data ? <span className="text-xs text-muted-foreground">{copy.settings.app.postsSummary(withPost, active.length)}</span> : undefined}>
-      {settings.isLoading ? (
-        <Skeleton className="my-3 h-4 w-48" />
-      ) : (
-        active.map((project) => (
-          <a
-            key={project.id}
-            href={href({ name: "project-settings", projectId: project.id, group: "project" })}
-            aria-label={copy.settings.app.postOpen(project.name)}
-            className="flex min-h-11 items-center gap-2.5 border-b border-border py-2 text-sm outline-none last:border-b-0 hover:bg-hover/60 focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ProjectIcon icon={project.icon} color={project.color} size="sm" />
-            <span className="min-w-0 flex-1 truncate">{project.name}</span>
-            <PostLine post={postOf(project.id)} className="min-w-0 truncate text-muted-foreground" />
-          </a>
-        ))
-      )}
     </Section>
   );
 }
@@ -370,13 +334,6 @@ function GroupContent(props: { group: AppSettingsGroup; anchorProjectId: string 
       return <AccessGroup />;
     case "weergave":
       return <AppearanceGroup />;
-    case "agenda":
-      return (
-        <>
-          <AgendaAppSection />
-          <PostsSection />
-        </>
-      );
     case "agent":
       return (
         <>
@@ -413,7 +370,7 @@ export function AppSettingsPage(props: { group?: AppSettingsGroup | null }) {
             <Tabs<AppSettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "settings", group: next })} items={items}
               label={copy.settings.appGroupsLabel}
               className="pt-2"
-              // Phones: seven groups do not fit; the strip scrolls, and a fade at the edge says there is more.
+              // Phones: six groups do not fit; the strip scrolls, and a fade at the edge says there is more.
               listClassName="max-sm:pe-10 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
             />
           </PageHeader>

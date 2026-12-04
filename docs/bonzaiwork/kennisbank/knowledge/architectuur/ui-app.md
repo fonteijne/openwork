@@ -20,12 +20,12 @@ sources:
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
 # De BonzaiWork-app
 
-De werkapp: sessies met AI, projecten, gesprekken, taken, routines, breinen en de agenda. Dit is de nieuwe UI (v2),
+De werkapp: sessies met AI, projecten, gesprekken, taken, routines en breinen. Dit is de nieuwe UI (v2),
 een volledige vervanging van de opzet met "Vandaag". De app opent op **Voor jou**: wat op je wacht, wat loopt, wat
 gebeurde terwijl je weg was, en je dag.[^app][^uiv2] Details, schermen en screenshots staan in
 [`ui-v2.md`](../references/ui-v2.md).
@@ -36,7 +36,7 @@ gebeurde terwijl je weg was, en je dag.[^app][^uiv2] Details, schermen en screen
   rechts de Bonzai Gateway-pil. Tabbladen blijven op dit apparaat bewaard (`bonzaiwork.tabs.v1`); het × archiveert
   niets. Er is geen pagina-bovenbalk meer.[^uiv2]
 - **Zijbalk**: zoeken (⌘K), "Nieuw gesprek" (⌘N, start een sessie), dan Voor jou, Taken, Projecten en Gesprekken,
-  daaronder Vastgemaakt en Recente sessies, onderaan de agenda-statusregel, Instellingen en het gebruikersmenu.
+  daaronder Vastgemaakt en Recente sessies, onderaan Instellingen en het gebruikersmenu.
   Onder 1024px een uitschuifpaneel.[^uiv2]
 - **Inhoudskaart**: de pagina in een witte kaart naast de steenkleurige shell.[^uiv2]
 

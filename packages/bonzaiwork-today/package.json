@@ -2,7 +2,7 @@
   "name": "@bonzaiwork/today",
   "private": true,
   "type": "module",
-  "description": "BonzaiWork personal agent for Vandaag: to-dos across brains, deadlines and promises, calendar, mail and Slack in one view (docs/bonzaiwork/persoonlijke-agent-plan.md).",
+  "description": "BonzaiWork personal agent for Vandaag: to-dos across brains, deadlines and promises, calendar and mail in one view (docs/bonzaiwork/persoonlijke-agent-plan.md).",
   "exports": {
     ".": {
       "types": "./src/index.ts",

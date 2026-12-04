@@ -2,15 +2,15 @@
 
 Status: alle vier de fasen zijn gebouwd, in `packages/bonzaiwork-today` (server) en `apps/bonzaiwork`
 (app). Getest met eenheidstests, routetests en de end-to-end-test tegen de echte server en engine; de
-koppelingen met Microsoft 365 en Slack zijn alleen tegen nagebouwde tegenhangers getest, niet tegen de
-echte diensten (§9). Datum: 2026-11-13. Bouwt voort op [`ui-ux-overhaul.md`](./ui-ux-overhaul.md) §5
+koppeling met Microsoft 365 is alleen tegen een nagebouwde tegenhanger getest, niet tegen de echte dienst
+(§9). Datum: 2026-11-13. Bouwt voort op [`ui-ux-overhaul.md`](./ui-ux-overhaul.md) §5
 (Vandaag), [`project-breinen-plan.md`](./project-breinen-plan.md) en de routines uit
 [`frontend-contract.md`](./frontend-contract.md) §5.6.
 
 ## 0. Het probleem
 
 Vandaag toonde wat op je wacht **van agents** (toestemmingen, vragen, mislukte chats, routines). Wat op je
-wacht **van de wereld** (taken, mail, Slack, afspraken, beloftes) stond er niet. Voor iemand die moeite
+wacht **van de wereld** (taken, mail, afspraken, beloftes) stond er niet. Voor iemand die moeite
 heeft met kiezen en beginnen, en snel afgeleid raakt door nieuwe ideeën, helpt een overzicht alleen niet:
 dat is een tweede inbox. Het doel is daarom **uitvoeren omzetten in beoordelen**: elk item komt binnen met
 de eerste stap al gedaan.
@@ -26,11 +26,10 @@ de eerste stap al gedaan.
 | T5 | Ideeën **parkeer** je zonder de taak te verlaten | `inbox.md` in het persoonlijke brein; de avondronde deelt in |
 | T6 | Een gevonden belofte is een **voorstel**, geen stille toevoeging | Kaart met één klik; een fout item in de lijst kost meer vertrouwen dan de klik |
 | T7 | **Lezen mag zonder klik voor de eigen rondes, versturen doet alleen de gebruiker** | De agent heeft geen tool die iets verstuurt; de server verstuurt na de klik op de kaart |
-| T8 | Outlook, agenda en Slack lopen via **lokale** koppelingen | Geen OpenWork-cloud (E6): de lokale MS365-server en het eigen Slack-script |
+| T8 | Outlook-agenda en -mail lopen via een **lokale** koppeling | Geen OpenWork-cloud (E6): de lokale MS365-server |
 | T9 | Verspreide taken in proza krijgen een **eenmalige opruiming** per brein | De agent stelt de omzetting voor; schrijven pas na jouw ja |
 | T10 | Alles staat **uit tot je het aanzet**, per onderdeel | Instellingen → Persoonlijke agent; `BONZAIWORK_TODAY=0` zet het voor een hele installatie uit |
 | T11 | De rondes draaien op **`gpt-6-luna`**, instelbaar | Eén veld in de instellingen geldt voor alle rondes |
-| T12 | Je eigen **Slack-to-do's** staan op Taken en vink je daar af | Eigen lijst onder de to-do's op Taken (eerst op Vandaag naast "Komt eraan"), geen taak in een brein; afvinken gebeurt in Slack zelf, alleen na jouw klik; staat apart aan/uit (§3.1) |
 
 ## 2. Taken
 
@@ -91,44 +90,18 @@ het team het resultaat ziet.
 | Bron | Hoe | Lezen | Versturen |
 |---|---|---|---|
 | Outlook-agenda en -mail | de server start zelf de lokale MS365-server ([softeria/ms-365-mcp-server](https://github.com/Softeria/ms-365-mcp-server), stdio) met de opdracht uit de instellingen, of verbindt met een server die al draait als daar een adres staat (`http://localhost:3000/mcp`, Streamable HTTP) | `get-calendar-view`, `read-mail-text` (anders `list-mail-messages`) | `reply-mail-message`, alleen na de klik op de kaart |
-| Slack | de server draait het eigen Slack-script (pad in de instellingen), dat JSON geeft | `unreads`, `history`, `get_thread`, `search` | `reply` of `post_message`, tekst op stdin, alleen na de klik |
-| Slack-to-do's (§3.1) | hetzelfde script | `todos` | `todo_done` (afvinken, `--reopen` maakt het ongedaan), alleen na de klik |
 | Breinen | de bestaande lokale server `breinen` | bestaand | bestaand |
 
-De agent praat **niet** rechtstreeks met de MS365-server of het script. Hij krijgt een eigen, kleine set
-tools (lokale server `vandaag`, zeventien tools) waarvan er geen enkele iets verstuurt. Daarmee is T7 geen
+De agent praat **niet** rechtstreeks met de MS365-server. Hij krijgt een eigen, kleine set tools (lokale
+server `vandaag`, dertien tools) waarvan er geen enkele iets verstuurt. Daarmee is T7 geen
 afspraak in een prompt, maar een eigenschap van de bouw: de enige plek waar een bericht de laptop verlaat
 is de route `POST /bonzaiwork/today/items/send`, die de app alleen aanroept bij "Versturen".
 
-Wat de agent op een kaart zet, controleert de server (`src/slack.ts`). Een Slack-id als afzender
-(`U020WN463K3`) weigert `bericht_melden` met de opdracht de naam op te zoeken; zonder naam blijft `van` leeg en
-leest de kaart "Slack · waarom". Een link moet een webadres zijn: `slack://` en verzonnen tekst vallen weg.
-Zonder bruikbare link bouwt de server de permalink uit kanaal en tijdstempel
-(`https://team.slack.com/archives/C…/p…`), met de werkruimte die hij onthoudt uit de eerste berichtlink die
-het script of de agent liet zien (`slackWorkspace` in `today.json`). Weet hij die nog niet, dan heeft de kaart
-geen link. De app toont oudere kaarten met dezelfde controles en meldt het als een link niet opent.
+Wat de agent op een kaart zet, controleert de server. Een link moet een webadres zijn (`http` of `https`,
+`src/link.ts`); verzonnen tekst valt weg en dan heeft de kaart geen link. De app toont oudere kaarten met
+dezelfde controle en meldt het als een link niet opent.
 
-### 3.1 To-do's uit Slack (T12)
-
-Sinds oktober 2026 heet Later in Slack **To-dos**: een eigen lijst met berichten die je tot to-do maakte en
-to-do's die je zelf schreef. Alleen jij ziet die lijst. Slack heeft er geen openbare API voor; de webclient
-gebruikt de interne `saved.*`-methodes, die met dezelfde sessie werken als de rest van het script:
-`saved.list` met `filter=todo` om te lezen, `saved.update` met `mark=completed` / `mark=uncompleted` om af
-te vinken of terug te zetten. Slack kan die methodes zonder aankondiging veranderen.
-
-- Het script kent daarvoor `todos --json` (id, tekst, wie, waar, datum, permalink) en
-  `todo_done <id> [--reopen] --json`. Het id is `message:<kanaal>:<ts>` of `reminder:<id>`; de server
-  stuurt alleen een id in die vorm door.
-- De server leest de lijst op de achtergrond, hooguit elke twee minuten (het script doet er een paar
-  seconden over); de eerste keer wacht de server tot zes seconden op de lijst.
-- Afvinken op Taken gaat via `POST /bonzaiwork/today/slack-todos/done` en telt mee bij "Klaar
-  vandaag". De toast heeft "Ongedaan maken", dat de to-do in Slack weer opent; "Weer openzetten" in "Klaar
-  vandaag" doet hetzelfde.
-- De agent krijgt geen tool voor deze lijst: hij leest hem niet en vinkt niets af.
-- Een ouder script zonder `todos` of een verlopen sessie: de sectie zegt waarom en linkt naar de
-  instellingen; de laatst gelezen lijst blijft staan.
-
-De tools die mail, agenda of Slack lezen vragen in een gewone chat eerst toestemming (de gewone kaart van
+De tools die mail of agenda lezen vragen in een gewone chat eerst toestemming (de gewone kaart van
 de engine). Alleen de eigen rondes van de agent krijgen dat antwoord vanzelf.
 
 De MS365-server kent zelf ook `--read-only` en `--enabled-tools`; wie dat wil, zet het in de opdracht.
@@ -144,11 +117,11 @@ verzoek een OAuth-token van de client; die werkt zo dus niet, de server moet de 
 ## 4. Vandaag
 
 De pagina blijft kort. Op een breed venster (vanaf 1280 px) staan er twee kolommen: links het werk
-(composer, "Start hier", "Voor jou", Bezig, "Terwijl je weg was"), rechts de dag ("Komt eraan", het
-dagplan, "Je werkdag"), en die rechterkolom blijft staan terwijl links scrolt. In één kolom toont "Komt
+(composer, "Start hier", "Voor jou", Bezig, "Terwijl je weg was"), rechts de dag ("Komt eraan" en het
+dagplan), en die rechterkolom blijft staan terwijl links scrolt. In één kolom toont "Komt
 eraan" alleen wat te laat of vandaag is (hooguit drie regels, de rest achter "Nog n") en is het dagplan
 één regel tot je het opent. Met de agent aan toont "Voor jou" drie kaarten in plaats van vijf, en valt de
-projectenlijst op een desktop weg: die staat al in de zijbalk. Een kaart voor mail of Slack is dicht drie
+projectenlijst op een desktop weg: die staat al in de zijbalk. Een kaart voor mail is dicht drie
 regels (wie, waarom, het begin van het concept); "Antwoord bekijken" opent het bewerkbare antwoord, en
 pas dan staat er "Versturen".
 
@@ -158,22 +131,18 @@ Volgorde; secties zonder inhoud worden niet getoond:
    "Geparkeerd", je blijft waar je was.
 2. **Je was bezig met …**: één regel zolang een taak je focus is, met "Chat openen", "Klaar", "Stoppen".
 3. **Start hier**: één taak, één regel waarom, de eerste stap. **Start** maakt een chat in het project
-   van de taak waarin de agent de eerste stap al doet, en meldt aanwezigheid voor de agenda. **Klaar**
-   vinkt af. **Niet nu** (esc) geeft de volgende, hooguit drie keer per dag. Daaronder het **dagplan** om
-   goed te keuren, de regel **Opruimen**, en in de kop "Taak toevoegen".
+   van de taak waarin de agent de eerste stap al doet. **Klaar** vinkt af. **Niet nu** (esc) geeft de
+   volgende, hooguit drie keer per dag. Daaronder het **dagplan** om goed te keuren, de regel **Opruimen**,
+   en in de kop "Taak toevoegen".
 4. **Voor jou** (bestaand; met de agent aan maximaal 3 kaarten), aangevuld met kaarten uit de wereld, na wat een agent
    stilzet en vóór mislukte chats:
    - afspraak die binnen een halfuur begint, met de voorbereiding als die er is · Gezien;
-   - mail of Slack-draad: waarom het jou nodig heeft, het concept in een bewerkbaar veld, en in de
+   - mail: waarom het jou nodig heeft, het concept in een bewerkbaar veld, en in de
      statusregel wat versturen doet · Versturen · Later (morgen weer) · Afgehandeld (zelf al beantwoord, of geen antwoord nodig);
    - gevonden belofte · Toevoegen · Negeren.
 5. **Komt eraan**: deadlines, beloftes en afspraken, gegroepeerd *te laat · vandaag · deze week · later*,
    te laat in amber; een taak vink je hier af.
-6. **To-do's in Slack** (T12, alleen als het aanstaat; sinds de nieuwe UI op **Taken**, `#/taken`, onder de
-   emmers): je open Slack-to-do's, eerst wat een datum heeft; per regel de tekst, wie en waar ("Mila in
-   #sales", "Privébericht van Sam", "Eigen to-do"), de datum (te laat in amber) en "Openen". Afvinken vinkt
-   in Slack af. Vijf regels, de rest achter "Nog n".
-7. **Bezig**, **Terwijl je weg was**, **Je werkdag**, **Projecten**: ongewijzigd.
+6. **Bezig**, **Terwijl je weg was**, **Projecten**: ongewijzigd.
 
 Erbij gekomen na een vergelijking met wat een "command center" meestal biedt:
 
@@ -217,8 +186,7 @@ rondes zijn gewone chats, het verbruik staat bij het project van het persoonlijk
 
 - Vast per ronde: de tools van de agent ongeveer 1.700 tokens, de breintools 800, de opdracht 500–700,
   plus de eigen systeemtekst van de engine.
-- Wisselend: hooguit 15 mails van elk 1.500 tekens (ongeveer 6.500 tokens), de uitvoer van het
-  Slack-script tot 24.000 tekens (ongeveer 7.000 tokens), hooguit vijf kaarten.
+- Wisselend: hooguit 15 mails van elk 1.500 tekens (ongeveer 6.500 tokens), hooguit vijf kaarten.
 - Een tussenronde op een drukke dag leest zo 20.000–30.000 unieke tokens. Omdat elke stap de context
   opnieuw meestuurt, kan dat zonder caching oplopen tot een paar honderdduizend invoertokens per ronde.
 
@@ -229,8 +197,8 @@ melden als er niets nieuws is.
 ## 6. Instellingen
 
 Instellingen → **Persoonlijke agent**: de schakelaar, het model van de rondes, je `@naam`, per bron een
-schakelaar met de stand (Werkt · Nog niet ingesteld · Werkt niet), de opdracht voor Microsoft 365, het pad
-van het Slack-script, "Koppelingen testen", en de rondes met "Nu uitvoeren".
+schakelaar met de stand (Werkt · Nog niet ingesteld · Werkt niet), de opdracht voor Microsoft 365,
+"Koppelingen testen", en de rondes met "Nu uitvoeren".
 
 Aanzetten voor het eerst:
 
@@ -239,9 +207,7 @@ Aanzetten voor het eerst:
 3. Zet Outlook-agenda en -mail aan. De opdracht staat standaard op `npx -y @softeria/ms-365-mcp-server`;
    pas hem aan als jouw server anders start, of vul het adres in van een server die al draait
    (`http://localhost:3000/mcp`). Je moet daar al zijn ingelogd.
-4. Zet Slack aan en vul het pad naar het script in. Wil je je Slack-to-do's op Taken, zet dan ook
-   "To-do's uit Slack op Taken" aan (het script moet `todos` kennen).
-5. Druk op "Koppelingen testen".
+4. Druk op "Koppelingen testen".
 
 ## 7. Waar de code staat
 
@@ -251,7 +217,7 @@ packages/bonzaiwork-today/
   src/rank.ts        de keuze voor Start hier, Komt eraan               (puur)
   src/read.ts        JSON teruglezen, voor de server en de app          (puur)
   src/scan.ts        de index over de breinen, afvinken, toevoegen, inbox
-  src/connectors.ts  de MS365-server over stdio en het Slack-script
+  src/connectors.ts  de MS365-server (stdio of HTTP)
   src/agent.ts       de drie rondes en hun opdrachten
   src/mcp.ts         de tools van de agent (lokale server "vandaag")
   src/service.ts     alles wat Vandaag doet, voor routes en tools
@@ -280,16 +246,10 @@ Aangepast buiten het nieuwe pakket: routines kunnen door de app zelf bijgehouden
 - **Microsoft 365**: de aanroepen zijn geschreven naar de toolnamen en parameters van de MS365-server
   (broncode gelezen) en getest tegen een nagebouwde server, over stdio en over HTTP. Inloggen, je tenant en de echte antwoorden van
   Graph zijn niet geprobeerd.
-- **Slack**: de aanroepen volgen de opdrachten van het script en zijn getest tegen een nagebouwd script.
-  Uitzondering: de to-do's (§3.1) zijn op 2026-11-17 tegen het echte Slack geprobeerd met een eigen
-  test-to-do (lezen, afvinken, terugzetten, verwijderen). Een to-do van een **bericht** is niet tegen het
-  echte Slack geprobeerd, alleen in de tests van het script.
-  De uitvoer van `unreads` en `history` gaat ongewijzigd naar de agent; hoe goed de agent die leest is niet
-  gemeten.
 - **De rondes met een echt model**: de opdrachten zijn niet met `gpt-6-luna` gedraaid. De end-to-end-test
   bewijst de leidingen (tools bereikbaar, vragen bij lezen, de ronde leest zonder klik), niet de kwaliteit
   van de keuzes en concepten.
 - **Windows**: niet getest (zie [`windows.md`](./windows.md)).
 
 Eerste proef: zet alleen de schakelaar aan (zonder koppelingen), laat de opruiming op één brein los, en
-kijk een paar dagen of "Start hier" de goede taak kiest. Zet daarna de agenda aan, dan mail, dan Slack.
+kijk een paar dagen of "Start hier" de goede taak kiest. Zet daarna de Outlook-agenda aan, dan mail.

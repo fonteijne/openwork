@@ -24,8 +24,8 @@ Klaar als (einde fase 3):
    de koppeling op de Mac.
 2. Vanaf de iPhone kun je chatten in elk project, het antwoord live zien binnenkomen en een toestemmingsvraag van de
    agent beantwoorden.
-3. Vandaag, de agenda, breinen en bestanden zijn te lezen. Wat alleen op de Mac kan, staat zichtbaar op slot met de
-   reden (DESIGN P4, C5).
+3. Vandaag, breinen en bestanden zijn te lezen. Wat alleen op de Mac kan, staat zichtbaar op slot met de reden
+   (DESIGN P4, C5).
 4. Slaapt de Mac, of staat Tailscale uit, dan toont de app binnen 6 seconden "Mac niet bereikbaar" met
    "Opnieuw proberen".
 5. Op de Mac zie je welke telefoons gekoppeld zijn en wanneer ze voor het laatst verbinding hadden. "Ontkoppelen"
@@ -47,8 +47,8 @@ Klaar als (einde fase 3):
 - Geen cloud, geen eigen server en geen Den (E6, E7). Ook geen Tailscale Funnel: de Mac is nooit publiek bereikbaar,
   en de poortwachter weigert Funnel-verkeer (§5.8).
 - Geen engine, geen projectbestanden en geen key op de telefoon. Geen offline-modus.
-- Geen beheer vanaf de telefoon in deze iteratie: key koppelen, projecten maken, connecties, breinen, routines en
-  agenda-correcties gebeuren op de Mac (K5).
+- Geen beheer vanaf de telefoon in deze iteratie: key koppelen, projecten maken, connecties, breinen en routines
+  gebeuren op de Mac (K5).
 - Geen Android in deze iteratie. Capacitor en de poortwachter maken het later mogelijk; dat is een aparte beslissing.
 - Geen App Store en geen externe TestFlight-testers (K9).
 
@@ -69,7 +69,7 @@ Klaar als (einde fase 3):
 | K9 | **Interne TestFlight**, met builds van een gepromoveerde `main`-commit. | Geen App Review en geen externe testers in deze iteratie. | opdracht (TestFlight), voorstel (intern; KV5) |
 | K10 | **Geen upstream-wijziging.** | Alles in `apps/bonzaiwork/`, `packages/bonzaiwork-*`, `scripts/bonzaiwork/` en `.github/workflows/bonzaiwork.yml`. `PATCHES.md` blijft gelijk. | voorstel |
 | K11 | **Tailscale is een extra app** op de Mac en op de iPhone. Dat wijkt af van E1 ("geen extra apps"). | Expliciet vastleggen. De desktop-app zelf blijft zelfstandig. | open (KV2) |
-| K12 | **De telefoon meet niets van de Mac.** Geen agenda-aanwezigheid melden, geen screenshot of logs bij feedback. | Die routes meten de Mac, niet de telefoon (§6.3). | voorstel |
+| K12 | **De telefoon meet niets van de Mac.** Geen screenshot of logs bij feedback. | Die routes meten de Mac, niet de telefoon (§6.3). | voorstel |
 | K13 | **Projectgegevens staan op de telefoon apart**, tot de serverroute `/bonzaiwork/projects` bestaat. | Beschrijving, kleur, pins, archief, chatnotities, links en toegestane modellen van de Mac zie je op de telefoon niet; de telefoon begint leeg (§3, §6.3). | voorstel |
 
 ## 3. Hoe het nu werkt
@@ -85,11 +85,11 @@ Klaar als (einde fase 3):
 | Tokens | `apps/server/src/tokens.ts:109-148`, `apps/server/src/routes/core.ts:394-419` | `POST /tokens` maakt een token (`owt_` plus 32 hextekens) met scope en label. `GET /tokens` toont ze zonder hash, `DELETE /tokens/:id` trekt er een in; alle drie zijn `host`. De server bewaart alleen de SHA-256. Het client-token van de desktop telt als `collaborator`. Er is geen verloopdatum, geen "laatst gebruikt" en geen afbakening per project. |
 | Tokens van de desktop | `apps/desktop/electron/runtime.mjs:1494-1497`, `apps/desktop/electron/runtime.mjs:1875-1889`, `apps/desktop/electron/runtime.mjs:2018-2032` | Client- en host-token staan in `openwork-server-tokens.json` in de userData-map (`credentials.hostToken`). De desktop maakt zelf een owner-token via `POST /tokens`. De UI krijgt owner- en host-token via de bridge (`apps/bonzaiwork/src/backend/live/desktop.ts:26-40`). |
 | Engine-token | `apps/server/src/embedded.ts:267` | De engine krijgt het client-token (`collaborator`) als `OPENWORK_SERVER_TOKEN`. |
-| BonzaiWork-routes | `apps/server/src/downstream-hooks.ts:20`, `apps/server/src/downstream-hooks.ts:186-189`, `packages/bonzaiwork-server-hooks/src/server-hooks.ts:41` | Hooks kennen alleen `none`, `client` en `host-token`. 56 BonzaiWork-routes zijn `host-token` (bijna alles wat iets wijzigt, plus de GET's voor de status van een breinkloon en de kandidaat), 20 zijn `client` (lezen, plus `POST` presence, models/refresh en routines/preview), 10 zijn `none` (de MCP-routes en de LiteLLM-proxy, met een eigen token). |
-| Backendkeuze | `apps/bonzaiwork/src/backend/select.ts:9-25`, `apps/bonzaiwork/src/backend/live/index.ts:53-72` | Live alleen met de Electron-bridge, of in dev (`import.meta.env.DEV`) met `?server=…&token=…`. Een iOS-build valt nu terug op de demo. |
-| Alleen-lezen | `apps/bonzaiwork/src/backend/live/http.ts:27-34`, `apps/bonzaiwork/src/backend/live/index.ts:385` | Zonder host-token weigert de client host-acties zelf ("Dit apparaat is alleen-lezen.") en is `readOnly` waar. Chatten werkt: de brein-update vooraf faalt stil (`apps/bonzaiwork/src/backend/live/index.ts:837`). Dit is geen slot: `client`-schrijfroutes (connecties, permissiestand, mappen) roept de UI aan zonder host-token (§5.5). |
-| Live-updates | `apps/bonzaiwork/src/backend/live/engine.ts:610-666` | Eén SSE-stroom per project via `fetch` en `getReader()`. Opnieuw verbinden na 1 tot 15 s, pas nadat `read()` eindigt of faalt. Geen controle op een stille stroom. De rest is polling elke 5 tot 60 s (`apps/bonzaiwork/src/backend/queries.ts`). Gewone verzoeken hebben 30 s timeout (`apps/bonzaiwork/src/backend/live/http.ts:156`). |
-| Mogelijkheden bij opstarten | `apps/bonzaiwork/src/backend/live/http.ts:192-200`, `apps/bonzaiwork/src/backend/live/index.ts:222-248` | Een probe telt alles behalve 404/405 als "route bestaat", ook 401; een netwerkfout telt als "bestaat niet". De route `/bonzaiwork/projects` bestaat nog niet (alleen de client probeert hem). Projectmeta (beschrijving, kleur, icoon, pins, archief, chatnotities, toegestane modellen, klant, links; `apps/bonzaiwork/src/backend/live/meta.ts:9-28`) staat daarom altijd in localStorage van het apparaat, ook op de Mac. |
+| BonzaiWork-routes | `apps/server/src/downstream-hooks.ts:20`, `apps/server/src/downstream-hooks.ts:186-189`, `packages/bonzaiwork-server-hooks/src/server-hooks.ts:37` | Hooks kennen alleen `none`, `client` en `host-token`. 50 BonzaiWork-routes zijn `host-token` (bijna alles wat iets wijzigt, plus de GET's voor de status van een breinkloon en de kandidaat), 16 zijn `client` (lezen, plus models/refresh en routines/preview), 10 zijn `none` (de MCP-routes en de LiteLLM-proxy, met een eigen token). |
+| Backendkeuze | `apps/bonzaiwork/src/backend/select.ts:9-25`, `apps/bonzaiwork/src/backend/live/index.ts:52-71` | Live alleen met de Electron-bridge, of in dev (`import.meta.env.DEV`) met `?server=…&token=…`. Een iOS-build valt nu terug op de demo. |
+| Alleen-lezen | `apps/bonzaiwork/src/backend/live/http.ts:27-34`, `apps/bonzaiwork/src/backend/live/index.ts:383` | Zonder host-token weigert de client host-acties zelf ("Dit apparaat is alleen-lezen.") en is `readOnly` waar. Chatten werkt: de brein-update vooraf faalt stil (`apps/bonzaiwork/src/backend/live/index.ts:835`). Dit is geen slot: `client`-schrijfroutes (connecties, permissiestand, mappen) roept de UI aan zonder host-token (§5.5). |
+| Live-updates | `apps/bonzaiwork/src/backend/live/engine.ts:610-666` | Eén SSE-stroom per project via `fetch` en `getReader()`. Opnieuw verbinden na 1 tot 15 s, pas nadat `read()` eindigt of faalt. Geen controle op een stille stroom. De rest is polling elke 5 tot 60 s (`apps/bonzaiwork/src/backend/queries.ts`). Gewone verzoeken hebben 30 s timeout (`apps/bonzaiwork/src/backend/live/http.ts:146`). |
+| Mogelijkheden bij opstarten | `apps/bonzaiwork/src/backend/live/http.ts:182-190`, `apps/bonzaiwork/src/backend/live/index.ts:221-246` | Een probe telt alles behalve 404/405 als "route bestaat", ook 401; een netwerkfout telt als "bestaat niet". De route `/bonzaiwork/projects` bestaat nog niet (alleen de client probeert hem). Projectmeta (beschrijving, kleur, icoon, pins, archief, chatnotities, toegestane modellen, klant, links; `apps/bonzaiwork/src/backend/live/meta.ts:9-28`) staat daarom altijd in localStorage van het apparaat, ook op de Mac. |
 | Alleen desktop | `apps/bonzaiwork/src/backend/live/desktop.ts:22-87` | Map kiezen, tonen in Finder, map openen en de serverinfo lopen via Electron. Zonder bridge geven ze niets terug. Links openen valt terug op `window.open`. |
 | Mac-levensloop | `apps/desktop/electron/main.mjs:3354-3358`, `apps/desktop/electron/main.mjs:2131-2140`, `apps/desktop/electron/keep-awake.mjs:15-31` | Venster dicht op macOS: app en server draaien door. Afsluiten (⌘Q) stopt de server. Upstream heeft `desktopSetKeepAwake` (IPC, per venster; vervalt als het venster sluit). BonzaiWork gebruikt die niet, en hij is ongeschikt omdat de Mac ook met gesloten venster wakker moet blijven; daarom een eigen bron in het hoofdproces (§6.1). |
 | Upstream | `changelog/release-tracker-2026-10-07.md:30`, `apps/server/README.md:43`, `apps/server/src/cli.ts:271` | Upstream heeft "workspace delen" en "verbinden op afstand" uit de desktop gehaald (v0.18.57). Voor `openwork-server web` raadt upstream zelf `tailscale serve` met `--allowed-hosts` aan. |
@@ -270,7 +270,7 @@ Goedkeuring aan de serverkant staat in de desktop op `auto` (`apps/desktop/elect
 praktijk is dat code uitvoeren als de gebruiker van de Mac.
 
 **De grens is de poortwachter, niet de UI.** `readOnly` in de UI is geen slot: de gedeelde UI roept connectie-,
-permissie- en mapwijzigingen aan zonder host-token (`apps/bonzaiwork/src/backend/live/index.ts:1054`, `:1078`,
+permissie- en mapwijzigingen aan zonder host-token (`apps/bonzaiwork/src/backend/live/index.ts:1052`, `:1078`,
 `:1084`). Via Tailscale laat de poortwachter alleen zijn lijst door (§5.8); elke andere `client`-schrijfroute krijgt
 403. Wat het token ook bij de server **niet** kan: `host`- en `host-token`-routes (`/env`, providerinstellingen,
 Den-sessie), tokens maken of intrekken, projecten maken of verwijderen, en de 56 BonzaiWork-beheerroutes. De
@@ -376,7 +376,7 @@ naam.
   `Access-Control-Allow-Origin: capacitor://localhost`, `Vary: Origin` en `Access-Control-Expose-Headers` met
   `X-Next-Cursor` en `Link`, zoals de server. Anders ziet WKWebView alleen een netwerkfout, en kan de app
   "Opnieuw koppelen" (401) niet onderscheiden van "Mac niet bereikbaar"
-  (`apps/bonzaiwork/src/backend/live/http.ts:156-168`). Op doorgestuurde antwoorden **vervangt** hij de CORS-koppen van
+  (`apps/bonzaiwork/src/backend/live/http.ts:146-158`). Op doorgestuurde antwoorden **vervangt** hij de CORS-koppen van
   de server (die stuurt `*`, `apps/server/src/server.ts:2487-2512`); hij voegt geen tweede waarde toe. Een verzoek met
   een andere `Origin` dan `capacitor://localhost` weigert hij.
 - **Koppen naar de server:** alleen `Authorization`, `Content-Type`, `Content-Length`, `Accept`, `Last-Event-ID` en
@@ -396,13 +396,13 @@ naam.
 
 | Bestand | Inhoud |
 |---|---|
-| `packages/bonzaiwork-remote/package.json`, `tsconfig.json` | Pakket `@bonzaiwork/remote`, zelfde opzet als `@bonzaiwork/agenda` (`bun test`, `tsc --noEmit`) |
+| `packages/bonzaiwork-remote/package.json`, `tsconfig.json` | Pakket `@bonzaiwork/remote`, zelfde opzet als `@bonzaiwork/feedback` (`bun test`, `tsc --noEmit`) |
 | `packages/bonzaiwork-remote/src/gate.ts` | De poortwachter (§5.8) met `node:http`, inclusief ping, koppelen en `self`. Eén per proces (globaal symbool, zoals de key store), want de server en zijn hooks starten bij een herstart opnieuw. Bij elke serverstart krijgt hij de nieuwe serverpoort (`apps/server/src/downstream-hooks.ts:53-55`). |
 | `packages/bonzaiwork-remote/src/devices.ts` | Gekoppelde telefoons in `<BONZAIWORK_STATE_DIR>/remote/devices.json`: token-id, naam, hash, gekoppeld op, laatst gezien, login, StableID van het apparaat. Daarnaast de verwachte login, de `gateKey` en `pendingRevoke`. Atomisch schrijven, mode `0600`. |
 | `packages/bonzaiwork-remote/src/tailscale.ts` | Het `tailscale`-commando zoeken op vaste plekken, in deze volgorde: `/Applications/Tailscale.app/Contents/MacOS/Tailscale`, `/usr/local/bin/tailscale`, `/opt/homebrew/bin/tailscale`, daarna `PATH`. Een app uit Finder erft het shell-PATH niet; upstream vult het voor zijn eigen tools ook aan (`apps/desktop/electron/runtime.mjs:650-690`). Timeout 3 s. Gebruikt voor: het adres (`tailscale status --json`, `Self.DNSName`, zoals upstream in `packaging/docker/den-dev-up.sh:67`) en de verwachte login; `tailscale whois` (§5.8); en de zelftest, die `tailscale serve status --json` leest en waarschuwt als `AllowFunnel` aan staat voor de poort (dan luistert de poortwachter niet), als een handler ergens anders heen wijst dan de poortwachter (vooral de serverpoort), of als Serve naar de poortwachter wijst terwijl die niet luistert. Een ontbrekend commando is geen fout: dan typt de gebruiker adres en login, en valt de apparaat-check weg. |
 | `packages/bonzaiwork-remote/src/routes.ts` | Routes van de hooks: `GET /bonzaiwork/remote/status` (`client`: aan/uit, `killed`, poort, luistert, adres, `appVersion`, `remoteApi`), `PUT /bonzaiwork/remote/settings` (`host-token`: aan/uit, adres, wakker houden), `GET /bonzaiwork/remote/devices` en `DELETE /bonzaiwork/remote/devices/:id` (`host-token`; verwerken ook `pendingRevoke`), `POST /bonzaiwork/remote/pairings`, `GET /bonzaiwork/remote/pairings/:id` en `POST /bonzaiwork/remote/pairings/:id/confirm` (`host-token`; confirm maakt het token op loopback, §5.2). In de poortwachter zelf, nooit doorgestuurd: `GET /bonzaiwork/remote/ping`, `POST /bonzaiwork/remote/pair` en `DELETE /bonzaiwork/remote/self`. |
 | `packages/bonzaiwork-remote/test/*.test.ts` | Zie §9 |
-| `apps/bonzaiwork/desktop-main/keep-awake-source.ts` | Electron `powerSaveBlocker("prevent-app-suspension")`, alleen op netstroom (`powerMonitor.isOnBatteryPower()`). Geregistreerd als global, zoals `presence-source.ts`. Nodig omdat upstreams `desktopSetKeepAwake` per venster werkt en vervalt als het venster sluit (§3). |
+| `apps/bonzaiwork/desktop-main/keep-awake-source.ts` | Electron `powerSaveBlocker("prevent-app-suspension")`, alleen op netstroom (`powerMonitor.isOnBatteryPower()`). Geregistreerd als global, zoals `diagnostics-source.ts`. Nodig omdat upstreams `desktopSetKeepAwake` per venster werkt en vervalt als het venster sluit (§3). |
 | `apps/bonzaiwork/src/features/settings/group-telefoon.tsx` | Instellingen → Telefoon: schakelaar, adres, `tailscale serve`-commando met kopieerknop, zelftest met waarschuwingen, "Koppel een iPhone" met QR (alleen na een klik, weg bij focusverlies), "Koppelen met <login> op <apparaat>?", lijst met apparaat en "Ontkoppelen", wakker houden. |
 
 **Gewijzigd (allemaal eigen paden)**
@@ -411,8 +411,8 @@ naam.
 |---|---|
 | `packages/bonzaiwork-server-hooks/src/server-hooks.ts`, `package.json` | `@bonzaiwork/remote` erbij, met een eigen `catch` bij het starten |
 | `packages/bonzaiwork-feedback/src/redact.ts`, test | Patronen voor `owt_[0-9a-f]{32}`, `[a-z0-9-]+\.[a-z0-9-]+\.ts\.net`, `100\.\d+\.\d+\.\d+` en `\S+@(github\|passkey)\b`, met unit-tests. Nu valt een kaal telefoontoken (36 tekens) onder de grens van 40, en een login als `naam@github` niet onder het e-mailpatroon (`packages/bonzaiwork-feedback/src/redact.ts:10-18`). De poortwachter logt in hetzelfde proces waarvan feedback de logs verzamelt. |
-| `apps/bonzaiwork/desktop-main/main.ts` | `registerKeepAwakeSource(...)` naast de andere bronnen (`apps/bonzaiwork/desktop-main/main.ts:72-74`) |
-| `apps/bonzaiwork/src/features/settings/app-settings.tsx` | Groep "telefoon" in `GroupContent` (`apps/bonzaiwork/src/features/settings/app-settings.tsx:367-395`), verborgen als `killed` |
+| `apps/bonzaiwork/desktop-main/main.ts` | `registerKeepAwakeSource(...)` naast de andere bronnen (`apps/bonzaiwork/desktop-main/main.ts:70-71`) |
+| `apps/bonzaiwork/src/features/settings/app-settings.tsx` | Groep "telefoon" in `GroupContent` (`apps/bonzaiwork/src/features/settings/app-settings.tsx:331-352`), verborgen als `killed` |
 | `apps/bonzaiwork/src/backend/types.ts`, `live/index.ts`, `live/remote.ts` (nieuw), `demo/*`, `queries.ts` | `Backend.remote` (status, instellingen, koppelen, bevestigen, ontkoppelen) en `Capabilities.remoteAccess` |
 | `apps/bonzaiwork/package.json` | Een kleine QR-bibliotheek voor de Mac-UI (keuze in fase 1; minstens 3 dagen oud, zonder build-script) |
 | `apps/bonzaiwork/src/copy.ts` | Teksten |
@@ -428,7 +428,7 @@ naam.
 | Open stromen sluiten bij intrekken | ja | De poortwachter houdt per token zijn verbindingen bij |
 | CORS met origin bij naam, Max-Age | ja | De poortwachter zet de CORS-koppen op elk antwoord |
 | Host-check voor het Tailscale-adres | ja | In de poortwachter |
-| Schrijfacties van de telefoon (Vandaag, agenda) | nee | Niet in deze iteratie (§12). Een nieuw auth-niveau vraagt een wijziging in `AuthMode` (`apps/server/src/routes/registry.ts:7`, upstream, nieuwe PATCHES-rij) en in de dispatch van `apps/server/src/server.ts:1176-1183`, naast `apps/server/src/downstream-hooks.ts:20`. Alternatief zonder upstream-wijziging: een hook-route met `auth: "client"` die zelf controleert of de hash van het Bearer-token een gekoppeld apparaat is. |
+| Schrijfacties van de telefoon (Vandaag) | nee | Niet in deze iteratie (§12). Een nieuw auth-niveau vraagt een wijziging in `AuthMode` (`apps/server/src/routes/registry.ts:7`, upstream, nieuwe PATCHES-rij) en in de dispatch van `apps/server/src/server.ts:1176-1183`, naast `apps/server/src/downstream-hooks.ts:20`. Alternatief zonder upstream-wijziging: een hook-route met `auth: "client"` die zelf controleert of de hash van het Bearer-token een gekoppeld apparaat is. |
 | Host-token in constante tijd vergelijken | nee | `apps/server/src/server.ts:2530-2556` gebruikt `===`. Kandidaat voor een upstream-PR; geen blokkade, want de poortwachter laat het host-token niet door. |
 
 `scripts/bonzaiwork/upstream-sync-report.mjs` (eigen bestand) krijgt in de `WATCH`-lijst
@@ -449,13 +449,12 @@ draait de desktop-build (`docs/bonzaiwork/windows.md`). Het nieuwe opstartfoutsc
 |---|---|
 | `apps/bonzaiwork/src/env.d.ts` | `VITE_BONZAIWORK_TARGET?: "ios"` |
 | `apps/bonzaiwork/src/backend/select.ts` | Derde tak vóór de demo: is het build-doel `ios`, dan de live-backend met de bron "remote" |
-| `apps/bonzaiwork/src/backend/live/connection.ts` (nieuw) | `resolveDesktop()` (de huidige bridge-lus), `resolveRemote()` (koppeling uit de keychain) en `resolveDev()` (de huidige query-tak), uit `apps/bonzaiwork/src/backend/live/index.ts:53-72` |
-| `apps/bonzaiwork/src/backend/live/index.ts` | `createLiveBackend(source)`. Mogelijkheden volgen uit `source.kind`, niet uit `hasDesktopBridge()` (`apps/bonzaiwork/src/backend/live/index.ts:230`). Bij "remote" eerst `GET /bonzaiwork/remote/status`: 401 → "Opnieuw koppelen"; `remoteApi` buiten het bereik → het bijwerk-scherm. Pas daarna de probes, want die tellen 401 als "route bestaat" (`apps/bonzaiwork/src/backend/live/http.ts:198`). Een netwerkfout bij het opstarten is een opstartfout, geen "route bestaat niet". Projectmeta blijft op het apparaat, apart van de Mac (K13). Na herverbinden opnieuw proben. Telefoontekst voor `engine_failed` (`apps/bonzaiwork/src/backend/live/index.ts:326-331`). |
-| `apps/bonzaiwork/src/backend/types.ts` | `Backend.connection: "desktop" \| "remote" \| "dev"` en de verbindingsstatus. Nieuwe mogelijkheden: `presence`, `feedbackDiagnostics`, `keyManagement`, `saveToDisk`, `projectAdmin` (connecties, permissiestand, mappen, skills, commands) (tabel hieronder) |
+| `apps/bonzaiwork/src/backend/live/connection.ts` (nieuw) | `resolveDesktop()` (de huidige bridge-lus), `resolveRemote()` (koppeling uit de keychain) en `resolveDev()` (de huidige query-tak), uit `apps/bonzaiwork/src/backend/live/index.ts:52-71` |
+| `apps/bonzaiwork/src/backend/live/index.ts` | `createLiveBackend(source)`. Mogelijkheden volgen uit `source.kind`, niet uit `hasDesktopBridge()` (`apps/bonzaiwork/src/backend/live/index.ts:229`). Bij "remote" eerst `GET /bonzaiwork/remote/status`: 401 → "Opnieuw koppelen"; `remoteApi` buiten het bereik → het bijwerk-scherm. Pas daarna de probes, want die tellen 401 als "route bestaat" (`apps/bonzaiwork/src/backend/live/http.ts:188`). Een netwerkfout bij het opstarten is een opstartfout, geen "route bestaat niet". Projectmeta blijft op het apparaat, apart van de Mac (K13). Na herverbinden opnieuw proben. Telefoontekst voor `engine_failed` (`apps/bonzaiwork/src/backend/live/index.ts:324-329`). |
+| `apps/bonzaiwork/src/backend/types.ts` | `Backend.connection: "desktop" \| "remote" \| "dev"` en de verbindingsstatus. Nieuwe mogelijkheden: `feedbackDiagnostics`, `keyManagement`, `saveToDisk`, `projectAdmin` (connecties, permissiestand, mappen, skills, commands) (tabel hieronder) |
 | `apps/bonzaiwork/src/backend/live/http.ts` | Bij "remote" zegt de alleen-lezen-fout "Doe dit op je Mac" in plaats van "Dit apparaat is alleen-lezen.", en zeggen de serverteksten "je Mac" in plaats van "de lokale server" (`apps/bonzaiwork/src/backend/live/http.ts:43-82`, `:168`). Gewone verzoeken krijgen bij "remote" 15 s timeout in plaats van 30 s (`:156`). |
 | `apps/bonzaiwork/src/backend/live/connectivity.ts` (nieuw) | Alleen bij "remote": één verbindingsstatus voor de hele app (`online` \| `controleren` \| `onbereikbaar` \| `ontkoppeld`). Volgt uit de SSE-status en uit de ping met gate-bewijs (§5.8, timeout 5 s): bij opstarten, bij terugkeer naar de voorgrond, bij "online" en na twee netwerkfouten op rij. Bij `onbereikbaar` verschijnt "Mac niet bereikbaar" ook als de app al draaide. "Opnieuw proberen" pingt; bij succes worden de mogelijkheden opnieuw geprobed en de queries ververst. |
 | `apps/bonzaiwork/src/backend/live/engine.ts` | Bij terugkeer naar de voorgrond en bij "online" breekt `followEvents` de lopende stroom af (`controller.abort()`) en opent direct een nieuwe, niet pas na de wachttijd (`apps/bonzaiwork/src/backend/live/engine.ts:658`); wachten op `reader.read()` kan eindeloos hangen. Een waakhond voor een stille stroom komt erbij als fase 0 laat zien dat dat nodig is. |
-| `apps/bonzaiwork/src/backend/live/agenda.ts` | `reportPresence` doet niets bij "remote" (`apps/bonzaiwork/src/backend/live/agenda.ts:117-126`). De server houdt één project voor aanwezigheid bij (`packages/bonzaiwork-agenda/src/presence.ts:69`), dus een melding van de telefoon zou het project van de Mac overschrijven. |
 | `apps/bonzaiwork/src/main.tsx` | Alleen bij "remote": een opstartfout geeft een scherm, geen kale tekst (`apps/bonzaiwork/src/main.tsx:46-48`): "Koppel met je Mac" zonder koppeling, "Mac niet bereikbaar" bij een netwerkfout, "Opnieuw koppelen" bij 401, en de bijwerk-schermen |
 | `apps/bonzaiwork/src/features/pairing/*` (nieuw) | Koppelscherm (uitleg, "Scan de QR-code op je Mac", bevestigen, "Sta de camera toe", het plakveld alleen in debug); scherm "Mac niet bereikbaar" met "Opnieuw proberen" en mogelijke oorzaken (Mac slaapt, BonzaiWork afgesloten, Tailscale uit op de Mac of de iPhone, een andere VPN staat aan op je iPhone, Tailscale-sleutel van de Mac verlopen); versiecontrole: de iOS-build kent `REMOTE_API_MIN` en `REMOTE_API_MAX`, en valt de Mac erbuiten, dan komt vóór al het andere "Werk BonzaiWork op je Mac bij" of "Werk de app bij via TestFlight", nooit half werkende schermen; "Ontkoppel deze iPhone" in de instellingen |
 | `apps/bonzaiwork/src/native/*` (nieuw, alleen in de iOS-build) | Keychain met Face ID, QR-scan, voorgrond/achtergrond, links openen, toetsenbord, statusbalk. In dev een nep-laag, zodat de schermen headless te testen zijn. |
@@ -464,7 +463,7 @@ draait de desktop-build (`docs/bonzaiwork/windows.md`). Het nieuwe opstartfoutsc
 | `apps/bonzaiwork/src/features/feedback/feedback-dialog.tsx` | Zonder `feedbackDiagnostics`: geen collect/save, alleen het GitHub-formulier |
 | Projectinstellingen (connecties, uitvoerstand, mappen, skills, commands) | Zonder `projectAdmin`: op slot met "Doe dit op je Mac" |
 | `apps/bonzaiwork/src/features/shell/user-menu.tsx`, sneltoets-hints | Verbergen bij "remote" (niet op aanraakschermen in het algemeen; zie boven) |
-| `apps/bonzaiwork/src/copy.ts`, `apps/bonzaiwork/src/backend/live/http.ts`, `live/index.ts`, `live/agenda.ts`, `live/today.ts` | Telefoonvarianten van "lokale server" en "Sluit BonzaiWork": `apps/bonzaiwork/src/copy.ts:25`, `:694`, `:900`, `:1388`, `:1559`; `apps/bonzaiwork/src/backend/live/http.ts:43-82` (`SERVER_MESSAGES`) en `:168`; `apps/bonzaiwork/src/backend/live/index.ts:64`, `:70`, `:326-331`; `apps/bonzaiwork/src/backend/live/agenda.ts:101`; `apps/bonzaiwork/src/backend/live/today.ts:21-25` |
+| `apps/bonzaiwork/src/copy.ts`, `apps/bonzaiwork/src/backend/live/http.ts`, `live/index.ts`, `live/today.ts` | Telefoonvarianten van "lokale server" en "Sluit BonzaiWork": `apps/bonzaiwork/src/copy.ts:25`, `:694`, `:900`, `:1388`, `:1559`; `apps/bonzaiwork/src/backend/live/http.ts:43-82` (`SERVER_MESSAGES`) en `:168`; `apps/bonzaiwork/src/backend/live/index.ts:63`, `:70`, `:326-331`; `apps/bonzaiwork/src/backend/live/today.ts:21-25` |
 
 Wat er op de iPhone kan in versie 1:
 
@@ -473,8 +472,8 @@ Wat er op de iPhone kan in versie 1:
 | Chatten, live antwoord, toestemming geven | werkt | `collaborator` via de engine-proxy; op de lijst van de poortwachter |
 | Bijlage in een chat | werkt | Inbox-upload is een `client`-route op de lijst |
 | Bestanden lezen | werkt | `client`-routes op de lijst. Schrijven laat de poortwachter niet door; de UI zet uploaden ook uit bij `readOnly` (`apps/bonzaiwork/src/features/project/files-tab.tsx:121`) |
-| Vandaag, agenda, breinen, routines lezen | werkt | `client`-routes, bijvoorbeeld `packages/bonzaiwork-today/src/hooks.ts:202-203` en `:216`. De status van een breinkloon en de kandidaat zijn `host-token` en staan dus op slot (`packages/bonzaiwork-brains/src/server-hooks.ts:918`, `:1004`). |
-| Vandaag, agenda, routines, breinen wijzigen | op slot: "Doe dit op je Mac" | `host-token` (K5) |
+| Vandaag, breinen, routines lezen | werkt | `client`-routes, bijvoorbeeld `packages/bonzaiwork-today/src/hooks.ts:199-200` en `:216`. De status van een breinkloon en de kandidaat zijn `host-token` en staan dus op slot (`packages/bonzaiwork-brains/src/server-hooks.ts:918`, `:1004`). |
+| Vandaag, routines, breinen wijzigen | op slot: "Doe dit op je Mac" | `host-token` (K5) |
 | Connecties, uitvoerstand, toegestane mappen, skills, commands | op slot: "Doe dit op je Mac" | `client`-routes, maar niet op de lijst van de poortwachter (§5.5, §5.8) |
 | Project maken, hernoemen, verwijderen | op slot | `/workspaces/local` en verwante routes zijn `host` |
 | Projectgegevens: beschrijving, kleur, pins, archief, chatnotities, links, toegestane modellen | apart op de telefoon, begint leeg | `/bonzaiwork/projects` bestaat nog niet; ook op de Mac staan ze alleen lokaal (§3, K13). Zonder `allowedModels` toont de telefoon alle modellen van de key (een UI-filter, geen slot). Komt de serverroute uit `frontend-contract.md` §7.1, dan gebruikt de telefoon die vanzelf (probe). |
@@ -482,8 +481,6 @@ Wat er op de iPhone kan in versie 1:
 | Map kiezen, tonen in Finder, map openen | verborgen, zoals nu zonder bridge | `folderPicker` en `revealPath` zijn al `false` |
 | Links openen | in de app (SFSafariViewController) | `@capacitor/browser` |
 | Feedback met screenshot en logs | alleen het GitHub-formulier | De collect-route maakt een screenshot van het **Mac**-venster (`packages/bonzaiwork-feedback/src/routes.ts:130-170`) |
-| Agenda-aanwezigheid | uit | `presence: false` (K12, KV7) |
-| Boekdocument opslaan in Downloads | kopiëren | Opslaan gebeurt op de Mac (`saveToDisk: false`); delen via het deelblad kan later |
 | Meldingen | nee | `notifications` is al `false`; pushmeldingen vragen meer (KV11) |
 
 ### 6.4 iOS-project
@@ -572,7 +569,7 @@ Wat er op de iPhone kan in versie 1:
 ### 6.6 Flag en uitzetten
 
 AGENTS.md vraagt een feature flag voor alles wat gebruikers zien. Het upstream-register werkt via Den en kunnen we
-niet gebruiken (E7). We volgen dus het BonzaiWork-patroon van Vandaag (`packages/bonzaiwork-today/src/hooks.ts:203`):
+niet gebruiken (E7). We volgen dus het BonzaiWork-patroon van Vandaag (`packages/bonzaiwork-today/src/hooks.ts:200`):
 
 - **Per gebruiker:** "Toegang vanaf je telefoon" staat standaard uit. Uit betekent dat de poortwachter niet luistert.
 - **Per installatie:** `BONZAIWORK_REMOTE=0` verbergt de groep Telefoon (`killed`) en de poortwachter start nooit.
@@ -652,7 +649,7 @@ Alles met wat er al is, op een echte Mac en iPhone. Niets ervan komt in de repo.
    origin echt `capacitor://localhost` is. Bouw met
    `NODE_ENV=development pnpm --dir apps/bonzaiwork exec vite build --outDir <spike>/www`; alleen zo is
    `import.meta.env.DEV` waar, en die tak is nodig voor `?server=…&token=…` (`apps/bonzaiwork/src/backend/select.ts:13`,
-   `apps/bonzaiwork/src/backend/live/index.ts:66-71`). `--mode development` is niet genoeg (bron: Vite, "Env Variables
+   `apps/bonzaiwork/src/backend/live/index.ts:65-70`). `--mode development` is niet genoeg (bron: Vite, "Env Variables
    and Modes"). De start-URL heeft geen query. Open daarom Safari → Ontwikkel → <iPhone> → de app en voer in de console
    `location.replace('capacitor://localhost/?server=https://<mac>.<tailnet>.ts.net&token=<token>')` uit
    (`ios.webContentsDebuggingEnabled: true` in de spike-config). Vooraf: Ontwikkelaarsmodus aan op de iPhone en Web
@@ -663,7 +660,7 @@ Alles met wat er al is, op een echte Mac en iPhone. Niets ervan komt in de repo.
    (een interne Vite-variabele, alleen voor deze test) en, ook in de voorgrond, `tailscale serve --https=8443 5183`.
    De dev-server kan bestanden serveren; laat hem niet langer open staan dan de test. Op de iPhone in een
    **privévenster** van Safari: `https://<mac>.<tailnet>.ts.net:8443/?server=https://<mac>.<tailnet>.ts.net&token=<token>`.
-   Dat gebruikt de bestaande dev-tak (`apps/bonzaiwork/src/backend/live/index.ts:66-71`). Het token staat dan in een
+   Dat gebruikt de bestaande dev-tak (`apps/bonzaiwork/src/backend/live/index.ts:65-70`). Het token staat dan in een
    URL; trek het dezelfde dag in.
 5. Opruimen: token intrekken (`DELETE /tokens/:id`, weer met het host-token inline), `tailscale serve reset`,
    `tailscale serve status` moet leeg zijn.
@@ -813,21 +810,20 @@ bewijzen geen echte installatie.
 | App Review | Alleen interne TestFlight. Extern vraagt een demo-server en botst mogelijk met richtlijn 4.2.3 (een andere app, Tailscale, is nodig). |
 | Kosten | Apple Developer Program $99 per jaar; Tailscale Personal gratis (tot 6 gebruikers); macOS-CI gratis zolang de repo openbaar is |
 | Capacitor 9 is nieuw, plugins met één beheerder | Keuze in fase 2 met terugval op 8.6.x; eigen keychain-plugin; SPM met pnpm-symlinks als eerste test |
-| De telefoon verstoort Mac-metingen (agenda, feedback) | `presence` en `feedbackDiagnostics` uit op de telefoon (K12) |
-| Een chat vanaf de telefoon slaat de brein-update vooraf over | Bekend in v1 (`apps/bonzaiwork/src/backend/live/index.ts:837`, de pull-route is `host-token`); nakijken in fase 0 wat dat betekent voor gedeelde breinen |
+| De telefoon verstoort Mac-metingen (feedback) | `feedbackDiagnostics` uit op de telefoon (K12) |
+| Een chat vanaf de telefoon slaat de brein-update vooraf over | Bekend in v1 (`apps/bonzaiwork/src/backend/live/index.ts:835`, de pull-route is `host-token`); nakijken in fase 0 wat dat betekent voor gedeelde breinen |
 | Machinenaam in openbare CT-logs | Neutrale naam (§5.6) |
 
 ## 11. Open vragen voor de product owner
 
 | # | Vraag | Aanbeveling (standaard tot er een antwoord is) |
 |---|---|---|
-| KV1 | Wat moet de telefoon in de eerste TestFlight-versie kunnen? | Chatten (met toestemming geven) en lezen. Schrijfacties op Vandaag en agenda later, met een eigen plan (§12), op basis van de eerste test. |
+| KV1 | Wat moet de telefoon in de eerste TestFlight-versie kunnen? | Chatten (met toestemming geven) en lezen. Schrijfacties op Vandaag later, met een eigen plan (§12), op basis van de eerste test. |
 | KV2 | Accepteren we Tailscale als extra app (afwijking van E1)? | Ja, alleen voor de iPhone-app; de desktop blijft zelfstandig. Vastleggen in de besluitentabel van de README. |
 | KV3 | Apple Developer-account op naam van een persoon of van een organisatie? Wie wordt Account Holder? | Organisatie, als de app ooit buiten het eigen team gaat (vraagt een D-U-N-S-nummer). Beslissen en aanvragen in week 1 (fase 0c), want dat kost weken. |
 | KV4 | Bundle-id en naam in TestFlight? Hangt aan O4 en O5. | Voorlopig `nl.bonzaiwork.mobile`; beslissen in week 1 (fase 0c). Een bundle-id ligt vast na de eerste upload *(voor zover bekend)*; de weergavenaam is later te wijzigen. |
 | KV5 | Alleen interne TestFlight (tot 100 App Store Connect-gebruikers, geen review)? | Ja, in deze iteratie. |
 | KV6 | Mag je de LiteLLM-key of de eerste installatie vanaf de telefoon doen? | Nee: "Rond de installatie af op je Mac". |
-| KV7 | Moet telefoongebruik meetellen in de agenda? | Nee in v1: de telefoon meldt geen aanwezigheid. Chatbeurten vanaf de telefoon tellen wel mee, want de agenda volgt op de server de sessie-activiteit in elk project, wie de beurt ook startte (`packages/bonzaiwork-agenda/src/agenda.ts:170`, `apps/server/src/downstream-hooks.ts:66`). Fase 0 kijkt het na op de Mac. |
 | KV8 | Mag BonzaiWork de Mac wakker houden als telefoontoegang aan staat? | Ja, alleen op netstroom, met een eigen schakelaar die standaard aan staat zodra telefoontoegang aan gaat. |
 | KV9 | Stelt de gebruiker `tailscale serve` zelf in, of doet BonzaiWork dat? | V1: de gebruiker, één keer, met een kopieerknop. Automatisch later. |
 | KV10 | Mag de telefoon bij alle projecten, of alleen bij gekozen projecten? | Alle. Upstream kent geen afbakening per project; die bouwen kost een filter in de poortwachter. |
@@ -842,7 +838,7 @@ van de poortwachter; de grenzen voor 429.
 
 ## 12. Niet in deze iteratie
 
-- Schrijfacties op BonzaiWork-routes vanaf de telefoon (Vandaag afvinken, agenda-correcties). Later, alleen voor
+- Schrijfacties op BonzaiWork-routes vanaf de telefoon (Vandaag afvinken). Later, alleen voor
   routes met weinig risico, met een van twee wegen: een nieuw auth-niveau `device` in `AuthMode`
   (`apps/server/src/routes/registry.ts:7`, upstream, nieuwe PATCHES-rij) en in de dispatch van
   `apps/server/src/server.ts`, naast `apps/server/src/downstream-hooks.ts`; of zonder upstream-wijziging een hook-route

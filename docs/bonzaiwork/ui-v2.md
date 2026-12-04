@@ -34,7 +34,6 @@
   - de witte knop "Nieuw gesprek" (⌘N);
   - de navigatie, met tellers bij Voor jou, Taken en Gesprekken;
   - Vastgemaakt en Recente sessies;
-  - de agenda-statusregel;
   - Instellingen;
   - het gebruikersmenu (Jouw agent, Routines, Sneltoetsen, Feedback sturen, Over BonzaiWork).
 
@@ -47,7 +46,7 @@
 
 | Scherm | Route | Schets | Wat erop staat |
 |---|---|---|---|
-| Voor jou | `#/` | — | composer met projectkeuze, Wacht op jou (beslissingen eerst), Dag afsluiten, Start hier, Bezig, Terwijl je weg was, en Vandaag (afspraken, taken voor vandaag, agendaregel, volgende routine) |
+| Voor jou | `#/` | — | composer met projectkeuze, Wacht op jou (beslissingen eerst), Dag afsluiten, Start hier, Bezig, Terwijl je weg was, en Vandaag (afspraken, taken voor vandaag, volgende routine) |
 | Taken | `#/taken` | — | to-do's per Te laat / Vandaag / Deze week / Later, afvinken, taak toevoegen |
 | Sessies | `#/sessies` | — | de nieuwste sessies van elk project over projecten heen, gegroepeerd in Vandaag / Gisteren / Deze week / Eerder, met zoeken en "Gearchiveerd tonen" |
 | Nieuw gesprek | `#/nieuw[/:project]` | — | grote composer met projectkeuze |

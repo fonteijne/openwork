@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
-import { createMs365, createSlackCli } from "../src/connectors.ts";
+import { createMs365 } from "../src/connectors.ts";
 import { createTodayHooks, type TodayHooks, type TodayHost } from "../src/hooks.ts";
 import { readView } from "../src/read.ts";
 import type { Todo, TodayView } from "../src/types.ts";
 
 /**
- * The routes and the agent's tools together, on real folders, with stand-ins for the MS365 server
- * and the Slack script (test/fixtures) and the real routine planner.
+ * The routes and the agent's tools together, on real folders, with a stand-in for the MS365 server
+ * (test/fixtures) and the real routine planner.
  */
 const NOW = new Date(2026, 10, 13, 10, 0).getTime(); // Friday 13 November 2026, 10:00
 const fixture = (name: string) => join(import.meta.dir, "fixtures", name);
@@ -30,13 +30,11 @@ let clock = NOW;
 
 const write = async (path: string, content: string) => { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); };
 const read = (path: string) => readFile(join(root, path), "utf8");
-type Logged = { name?: string; command?: string; args: unknown; stdin?: string };
-const lines = async (path: string): Promise<Array<{ name: string | null; command: string | null; args: unknown; list: string[]; stdin: string | null }>> =>
+const lines = async (path: string): Promise<Array<{ name: string | null; args: unknown }>> =>
   (await readFile(path, "utf8").catch(() => "")).split("\n").filter(Boolean).map((line) => {
     const entry: unknown = JSON.parse(line);
-    const text = (key: keyof Logged) => { const value = field(entry, key); return typeof value === "string" ? value : null; };
-    const args = field(entry, "args");
-    return { name: text("name"), command: text("command"), args, list: Array.isArray(args) ? args.map(String) : [], stdin: text("stdin") };
+    const name = field(entry, "name");
+    return { name: typeof name === "string" ? name : null, args: field(entry, "args") };
   });
 
 /** A field of an answer that is only known as JSON. */
@@ -98,7 +96,7 @@ beforeEach(async () => {
     onSessionActivity: () => () => undefined,
     log: () => undefined,
   };
-  const environment = { ...process.env, FAKE_NOW: String(NOW), FAKE_MS365_LOG: join(root, "ms365.log"), FAKE_SLACK_LOG: join(root, "slack.log") };
+  const environment = { ...process.env, FAKE_NOW: String(NOW), FAKE_MS365_LOG: join(root, "ms365.log") };
   // The planner waits on its own clock for the brain tools, so its clock has to run.
   const started = Date.now();
   routines = createRoutinesHooks({ stateDirectory: join(root, "state"), now: () => NOW + (Date.now() - started), tickMs: 3_600_000, mcpWaitMs: 1 });
@@ -115,7 +113,6 @@ beforeEach(async () => {
       changed: async (id) => { changed.push(id); },
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
-    slack: createSlackCli({ command: () => `node ${fixture("fake-slack.mjs")}`, environment }),
   });
   await routines.start(host);
   await hooks.start(host);
@@ -128,87 +125,6 @@ afterEach(async () => {
 });
 
 const enable = (patch: Record<string, unknown> = {}) => call("PUT", "/bonzaiwork/today/settings", { enabled: true, ...patch });
-
-describe("To-do's uit Slack", () => {
-  const SLACK = { slack: true, slackCommand: "x", slackTodos: true };
-  const slackTodos = async () => (await view()).slackTodos;
-
-  test("uit tot je ze aanzet: geen lijst en het script draait niet", async () => {
-    await enable({ slack: true, slackCommand: "x" });
-    expect(await slackTodos()).toBeNull();
-    await enable({ slackTodos: true, slack: false });
-    expect(await slackTodos()).toBeNull();
-    expect((await lines(join(root, "slack.log"))).some((entry) => entry.command === "todos")).toBe(false);
-    expect((await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "reminder:Sa1" })).status).toBe(409);
-  });
-
-  test("aan: de open to-do's, eerst wat een datum heeft; een id is geen naam en alleen een Slack-webadres is een link", async () => {
-    await enable(SLACK);
-    const found = await slackTodos();
-    expect(found?.error).toBeNull();
-    expect(found?.items).toEqual([
-      { id: "message:C1:1763000000.000100", kind: "message", text: "Kun jij de prijslijst delen?", author: "Mila Bakker", channel: "#sales", due: "2026-11-13", link: "https://bonzai.slack.com/archives/C1/p1763000000000100", createdAt: 1763000000000 },
-      // Without a date: the newest first.
-      { id: "reminder:Sa1", kind: "reminder", text: "Offerte nalopen", author: null, channel: null, due: null, link: null, createdAt: 1763020000000 },
-      { id: "message:C2:1763000001.000100", kind: "message", text: "Een id als naam", author: null, channel: null, due: null, link: null, createdAt: 1763000001000 },
-    ]);
-    expect((await lines(join(root, "slack.log"))).find((entry) => entry.command === "todos")?.list).toEqual(["--json", "--limit", "100"]);
-    // Vandaag polls often; the script does not run on every poll.
-    await view();
-    expect((await lines(join(root, "slack.log"))).filter((entry) => entry.command === "todos")).toHaveLength(1);
-    const answer = (await call("GET", "/bonzaiwork/today")).body;
-    expect(readView(JSON.parse(JSON.stringify(answer))).slackTodos).toEqual(found);
-  });
-
-  test("afvinken: via het script, weg uit de lijst, en het telt bij afgerond vandaag", async () => {
-    await enable(SLACK);
-    await slackTodos();
-    expect((await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "reminder:Sa1" })).status).toBe(200);
-    expect((await lines(join(root, "slack.log"))).at(-1)).toMatchObject({ command: "todo_done", args: ["reminder:Sa1", "--json"] });
-    const now = await view();
-    expect(now.slackTodos?.items.map((todo) => todo.id)).not.toContain("reminder:Sa1");
-    expect(now.done.at(0)).toMatchObject({ todoId: "slack-todo:reminder:Sa1", text: "Offerte nalopen", brainName: "Slack" });
-    // A later read agrees with Slack: still gone.
-    await hooks.service.refreshSlackTodos(true);
-    expect((await slackTodos())?.items.map((todo) => todo.id)).not.toContain("reminder:Sa1");
-    // Opening it again brings it back.
-    expect((await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "reminder:Sa1", done: false })).status).toBe(200);
-    expect((await lines(join(root, "slack.log"))).filter((entry) => entry.command === "todo_done").at(-1)?.list).toEqual(["reminder:Sa1", "--reopen", "--json"]);
-    await hooks.service.refreshSlackTodos(true);
-    expect((await slackTodos())?.items.map((todo) => todo.id)).toContain("reminder:Sa1");
-    expect((await view()).done.some((entry) => entry.todoId === "slack-todo:reminder:Sa1")).toBe(false);
-  });
-
-  test("een fout in Slack laat de to-do staan en zegt wat er mis is; een verzonnen id gaat niet naar het script", async () => {
-    await enable(SLACK);
-    await slackTodos();
-    const failed = await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "reminder:SaWEG" });
-    expect(failed.status).toBe(502);
-    expect(String(field(failed.body, "message"))).toContain("item_not_found");
-    const before = (await lines(join(root, "slack.log"))).length;
-    expect((await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "--reopen" })).status).toBe(400);
-    expect((await call("POST", "/bonzaiwork/today/slack-todos/done", { id: "C1 1.0" })).status).toBe(400);
-    expect((await lines(join(root, "slack.log"))).length).toBe(before);
-  });
-});
-
-describe("To-do's uit Slack met een script dat het niet kan", () => {
-  test("een ouder script of een verlopen sessie: de lijst zegt waarom, Vandaag werkt verder", async () => {
-    hooks.stop();
-    const environment = { ...process.env, FAKE_SLACK_LOG: join(root, "slack.log"), FAKE_SLACK_OLD: "1" };
-    hooks = createTodayHooks({
-      stateDirectory: join(root, "state-oud"), now: () => clock, environment, reconcileEveryMs: 3_600_000, permissionPollMs: 3_600_000,
-      brains: { brains: async () => [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], readOnly: false }], author: () => null, changed: async () => undefined },
-      ms365: createMs365({ command: () => "", environment }),
-      slack: createSlackCli({ command: () => `node ${fixture("fake-slack.mjs")}`, environment }),
-    });
-    await hooks.service.setSettings({ enabled: true, slack: true, slackCommand: "x", slackTodos: true });
-    const found = (await view()).slackTodos;
-    expect(found?.items).toEqual([]);
-    expect(found?.error).toContain("Werk het script bij");
-    expect((await view()).start).not.toBeNull();
-  });
-});
 
 describe("uit tot je het aanzet (T10)", () => {
   test("uit: geen tools in de engine, geen rondes, Vandaag zoals het was", async () => {
@@ -391,7 +307,7 @@ describe("taken over de breinen (plan §2)", () => {
 });
 
 describe("de agent en de buitenwereld (plan §3, T7)", () => {
-  beforeEach(async () => { await enable({ calendar: true, mail: true, slack: true, ms365Command: "x", slackCommand: "x" }); });
+  beforeEach(async () => { await enable({ calendar: true, mail: true, ms365Command: "x" }); });
 
   test("een koppeling die uit staat weigert, met een zin voor de gebruiker", async () => {
     await enable({ mail: false });
@@ -401,7 +317,7 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
     expect((await view()).connectors.mail.state).toBe("off");
   });
 
-  test("de agent leest taken, agenda, mail en Slack via zijn eigen, kleine set tools", async () => {
+  test("de agent leest taken, agenda en mail via zijn eigen, kleine set tools", async () => {
     const todos = await tool("taken_lijst", { alles: true });
     expect(todos.text).toContain("Open taken van de gebruiker (4)");
     expect(todos.text.indexOf("Offerte sturen")).toBeLessThan(todos.text.indexOf("Belasting regelen"));
@@ -411,16 +327,15 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
     // The next round only gets what is new; asking again shows it once more.
     expect((await tool("mail_ongelezen")).text).toBe("Geen nieuwe ongelezen mail sinds de vorige ronde.");
     expect((await tool("mail_ongelezen", { opnieuw: true })).text).toContain("id: mail-1");
-    expect((await tool("slack_ongelezen", { alleen_vermeldingen: true })).text).toContain('"mentions":1');
-    const slack = await lines(join(root, "slack.log"));
-    expect(slack[0]).toMatchObject({ command: "unreads", args: ["--json", "--limit", "10", "--mentions-only"] });
     const ms365 = await lines(join(root, "ms365.log"));
     expect(ms365.map((entry) => entry.name)).toEqual(["get-calendar-view", "read-mail-text", "read-mail-text", "read-mail-text"]);
     expect(ms365[1]?.args).toMatchObject({ folderId: "inbox", filter: "isRead eq false" });
   });
 
   test("een gemeld bericht wordt één kaart; versturen gebeurt pas op de klik, door de server, met de bewerkte tekst", async () => {
-    const report = { bron: "mail", id: "mail-1", titel: "Offerte akkoord?", van: "Robin", waarom: "Robin wacht op je akkoord", concept: "Hoi Robin, akkoord." };
+    const report = { id: "mail-1", titel: "Offerte akkoord?", van: "Robin", waarom: "Robin wacht op je akkoord", concept: "Hoi Robin, akkoord." };
+    // A mail card needs a sender the person can read.
+    expect((await tool("bericht_melden", { id: "m", titel: "Zonder afzender", waarom: "Y" })).isError).toBe(true);
     expect((await tool("bericht_melden", report)).text).toBe("De kaart staat bij de gebruiker.");
     expect((await tool("bericht_melden", { ...report, waarom: "Robin wacht nog steeds" })).text).toBe("De kaart is bijgewerkt.");
     const cards = (await view()).items.filter((item) => item.kind === "message");
@@ -440,42 +355,23 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
     expect((await view()).items.filter((item) => item.kind === "message")).toEqual([]);
   });
 
-  test("Slack: het antwoord gaat in de draad, via het script, met de tekst op stdin; een fout laat de kaart staan", async () => {
-    await tool("bericht_melden", { bron: "slack", id: "C1:1.0", titel: "#sales", van: "Robin", waarom: "Vraagt om de prijslijst", concept: "Komt eraan.", kanaal: "C1", draad: "1.0" });
-    await tool("bericht_melden", { bron: "slack", id: "C-GEEN:1.0", titel: "#weg", van: "X", waarom: "Y", concept: "Z", kanaal: "C-GEEN" });
-    expect((await call("POST", "/bonzaiwork/today/items/send", { key: "slack:C1:1.0" })).status).toBe(200);
-    const sent = (await lines(join(root, "slack.log"))).at(-1);
-    expect(sent).toMatchObject({ command: "reply", stdin: "Komt eraan." });
-    expect(sent?.list.slice(0, 3)).toEqual(["C1", "1.0", "--text-stdin"]);
-    const failed = await call("POST", "/bonzaiwork/today/items/send", { key: "slack:C-GEEN:1.0" });
+  test("zonder bewerkte tekst gaat het concept; een fout bij versturen laat de kaart staan en zet mail op fout", async () => {
+    await tool("bericht_melden", { id: "mail-1", titel: "Offerte akkoord?", van: "Robin", waarom: "Robin wacht op je akkoord", concept: "Hoi Robin, akkoord." });
+    await tool("bericht_melden", { id: "mail-x", titel: "X", van: "Robin", waarom: "Y", concept: "Z" });
+    expect((await call("POST", "/bonzaiwork/today/items/send", { key: "mail:mail-1" })).status).toBe(200);
+    expect((await lines(join(root, "ms365.log"))).at(-1)).toMatchObject({ name: "reply-mail-message", args: { "message-id": "mail-1", body: { comment: "Hoi Robin, akkoord." } } });
+    const failed = await call("POST", "/bonzaiwork/today/items/send", { key: "mail:mail-x" });
     expect(failed.status).toBe(502);
-    expect(String(field(failed.body, "userMessage"))).toContain("channel_not_found");
-    expect((await view()).items.map((item) => item.key)).toContain("slack:C-GEEN:1.0");
-    expect((await view()).connectors.slack.state).toBe("error");
-  });
-
-  test("Slack: een id als afzender wordt geweigerd; de kaart linkt naar het bericht op Slack, nooit naar slack://", async () => {
-    const asId = await tool("bericht_melden", { bron: "slack", id: "C1:1.0", titel: "#sales", van: "U020WN463K3", waarom: "Vraagt iets", kanaal: "C1" });
-    expect(asId.isError).toBe(true);
-    expect(asId.text).toContain("Slack-id");
-    expect((await tool("belofte_voorstellen", { tekst: "de cijfers", wie: "ander", persoon: "<@U020WN463K3>", bron: "slack", bron_id: "C1:1.0" })).isError).toBe(true);
-    expect((await tool("bericht_melden", { bron: "mail", id: "m", titel: "Zonder afzender", waarom: "Y" })).isError).toBe(true);
-    // No name found and no workspace known yet: no sender and no link, rather than a dead one.
-    await tool("bericht_melden", { bron: "slack", id: "C1:1700000000.000100", titel: "#sales", waarom: "Vraagt iets", kanaal: "C1", link: "slack://channel?team=T1&id=C1" });
-    expect((await view()).items.filter((item) => item.kind === "message")).toMatchObject([{ key: "slack:C1:1700000000.000100", from: "", link: null }]);
-    // Reading a thread by its link shows the workspace; later cards get a permalink from channel and timestamp.
-    await tool("slack_draad", { link: "https://Bonzai.slack.com/archives/C1/p1700000000000100" });
-    await tool("bericht_melden", { bron: "slack", id: "C2:1700000000.000200", titel: "#marketing", van: "Mila Bakker", waarom: "Vraagt om een scene", kanaal: "C2", draad: "1700000000.000100" });
-    await tool("bericht_melden", { bron: "slack", id: "C3:1700000000.000300", titel: "#zelf", van: "Robin", waarom: "Link van de agent", link: "https://bonzai.slack.com/archives/C3/p1700000000000300" });
-    const links = Object.fromEntries((await view()).items.flatMap((item) => (item.kind === "message" ? [[item.key, item.link]] : [])));
-    expect(links["slack:C2:1700000000.000200"]).toBe("https://bonzai.slack.com/archives/C2/p1700000000000200?thread_ts=1700000000.000100&cid=C2");
-    expect(links["slack:C3:1700000000.000300"]).toBe("https://bonzai.slack.com/archives/C3/p1700000000000300");
-    expect(field(JSON.parse(await read("state/today.json")), "slackWorkspace")).toBe("bonzai.slack.com");
+    expect(String(field(failed.body, "userMessage"))).toContain("Message not found");
+    const now = await view();
+    expect(now.items.map((item) => item.key)).toContain("mail:mail-x");
+    expect(now.sent.map((entry) => entry.key)).toEqual(["mail:mail-1"]);
+    expect(now.connectors.mail.state).toBe("error");
   });
 
   test("Later verbergt een kaart tot morgen; Niet voor mij haalt haar weg", async () => {
-    await tool("bericht_melden", { bron: "mail", id: "a", titel: "A", van: "X", waarom: "Y" });
-    await tool("bericht_melden", { bron: "mail", id: "b", titel: "B", van: "X", waarom: "Y" });
+    await tool("bericht_melden", { id: "a", titel: "A", van: "X", waarom: "Y" });
+    await tool("bericht_melden", { id: "b", titel: "B", van: "X", waarom: "Y" });
     await call("POST", "/bonzaiwork/today/items/later", { key: "mail:a" });
     await call("POST", "/bonzaiwork/today/items/dismiss", { key: "mail:b" });
     expect((await view()).items.filter((item) => item.kind === "message")).toEqual([]);
@@ -499,7 +395,7 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
 
   test("een gevonden belofte is een voorstel; pas na Toevoegen staat ze als taak in het brein", async () => {
     await tool("belofte_voorstellen", { tekst: "Prijslijst sturen", wie: "ik", persoon: "Robin", datum: "2026-11-16", bron: "mail", bron_id: "mail-1", brein: "Sales" });
-    await tool("belofte_voorstellen", { tekst: "de cijfers van Q3", wie: "ander", persoon: "Robin", datum: "2026-11-17", bron: "slack", bron_id: "C1:1.0" });
+    await tool("belofte_voorstellen", { tekst: "de cijfers van Q3", wie: "ander", persoon: "Robin", datum: "2026-11-17", bron: "notities", bron_id: "overleg.md" });
     expect(await read("sales/taken.md")).not.toContain("Prijslijst sturen");
     const cards = (await view()).items.filter((item) => item.kind === "commitment");
     expect(cards).toMatchObject([{ who: "mine", brainId: "ws-sales", due: "2026-11-16" }, { who: "theirs", brainId: null }]);
@@ -521,14 +417,14 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
 
   test("de app leest het antwoord van de route terug tot precies dezelfde vorm", async () => {
     await hooks.service.refreshMeetings(true);
-    await tool("bericht_melden", { bron: "slack", id: "C1:1.0", titel: "#sales", van: "Robin", waarom: "Vraagt iets", concept: "Ja.", kanaal: "C1", draad: "1.0", link: "https://slack.example/x" });
+    await tool("bericht_melden", { id: "mail-1", titel: "Offerte akkoord?", van: "Robin", waarom: "Vraagt iets", concept: "Ja." });
     await tool("belofte_voorstellen", { tekst: "Prijslijst sturen", wie: "ik", datum: "2026-11-16", bron: "mail", bron_id: "mail-1" });
     await tool("voorbereiding_melden", { afspraak_id: "evt-soon", voorbereiding: "- Doel" });
     await tool("eerste_stap", { id: (await first()).id, stap: "Open de offerte", waarom: "Te laat" });
     await tool("dagplan_voorstellen", { top: [(await first()).id], blokken: [{ van: "11:00", tot: "12:00", wat: "Offerte" }] });
     await call("POST", "/bonzaiwork/today/focus", { todoId: (await first()).id, chatId: "ses_1" });
-    await call("POST", "/bonzaiwork/today/items/send", { key: "slack:C1:1.0" });
-    await tool("bericht_melden", { bron: "mail", id: "mail-1", titel: "Offerte akkoord?", van: "Robin", waarom: "Wacht" });
+    await call("POST", "/bonzaiwork/today/items/send", { key: "mail:mail-1" });
+    await tool("bericht_melden", { id: "mail-2", titel: "Planning", van: "Mila Bakker", waarom: "Wacht", link: "https://mail.example.invalid/x" });
     await call("POST", `/bonzaiwork/today/todos/${(await todos()).find((todo) => todo.text === "Boek uitlezen")?.id}/done`, { done: true });
     clock = new Date(2026, 10, 13, 17, 30).getTime();
     await hooks.service.refreshMeetings(true);
@@ -541,7 +437,7 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
 
   test("de koppelingen testen zegt per koppeling of het werkt", async () => {
     const checked = field((await call("POST", "/bonzaiwork/today/connectors/check")).body, "connectors");
-    expect(checked).toMatchObject({ calendar: { state: "ok", detail: "2 afspraken in de komende 24 uur" }, mail: { state: "ok" }, slack: { state: "ok", detail: "verbonden" } });
+    expect(checked).toMatchObject({ calendar: { state: "ok", detail: "2 afspraken in de komende 24 uur" }, mail: { state: "ok" } });
   });
 
   test("lezen vraagt eerst in een gewone chat; alleen de eigen rondes van de agent krijgen vanzelf antwoord", async () => {

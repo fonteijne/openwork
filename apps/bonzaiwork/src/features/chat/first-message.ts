@@ -20,10 +20,10 @@ export function draftKey(projectId: string, chatId: string | null): string {
 }
 
 /**
- * The first message of a chat made outside its page (Vandaag, "Boek in een chat"): the chat and
- * the message are in the project's store before the page opens, so it never shows empty (P11),
- * and a send that fails keeps the person's words: the text goes back into that chat's composer
- * and the toast offers "Opnieuw" with the same attachments.
+ * The first message of a chat made outside its page (Vandaag): the chat and the message are in
+ * the project's store before the page opens, so it never shows empty (P11), and a send that fails
+ * keeps the person's words: the text goes back into that chat's composer and the toast offers
+ * "Opnieuw" with the same attachments.
  */
 export function sendFirstMessage(backend: Backend, chat: Chat, input: SendInput): void {
   const runtime = projectRuntime(backend, chat.projectId);
@@ -61,9 +61,8 @@ export type StartSessionOptions = { fromComposer?: boolean };
 /**
  * A composer submit that starts a session (Voor jou, "Nieuw gesprek", the project home, the
  * palette): the session is made, its first message goes out through `sendFirstMessage` (so a failed
- * send keeps the words), the project becomes the last one used, the agenda hears where the person
- * works, and the session opens. Resolves false, with a toast, when the session could not be made:
- * the composer then keeps its words.
+ * send keeps the words), the project becomes the last one used, and the session opens. Resolves
+ * false, with a toast, when the session could not be made: the composer then keeps its words.
  *
  * `fromComposer`: the words came from the project's new-session composer, whose draft goes before
  * the navigation (the page may unmount before the composer clears it; no duplicate on return).
@@ -74,7 +73,6 @@ export async function startSession(backend: Backend, project: Project, input: Se
     sendFirstMessage(backend, chat, input);
     if (options.fromComposer) writeLocal(draftKey(project.id, null), null);
     deps.rememberProject(project.id);
-    if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
     deps.open({ name: "project", projectId: project.id, chatId: chat.id });
     return true;
   } catch (failure) {

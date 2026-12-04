@@ -1,6 +1,5 @@
 # Reference
 
-* [Agenda-manager: implementatieplan](agenda-manager-plan.md) - De agenda die per kwartier je werkdag bijhoudt: besluiten A1–A9, architectuur, boekdocument voor Bridge.
 * [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
 * [De nieuwe UI (v2)](ui-v2.md) - De volledige vervanging van de UI: besluiten V2-1–V2-6, tabbalk met sessies, zijbalk, schermen en routes, waar oude functies naartoe zijn, code.
 * [Feedback sturen](feedback.md) - De knop Feedback sturen: redirect naar een GitHub-issueformulier, screenshot en opgeschoonde logs lokaal.

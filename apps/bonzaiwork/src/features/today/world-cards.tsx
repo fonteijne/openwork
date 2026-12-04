@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarClock, Handshake, Mail, MessagesSquare } from "lucide-react";
+import { CalendarClock, Handshake, Mail } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useRefreshAttention, useRefreshToday } from "~/backend/queries";
@@ -21,10 +21,10 @@ import { renderMarkdown } from "~/lib/markdown";
 import { formatDay, meetingTime, minutesUntil, readableName } from "./model";
 
 /**
- * The cards of the world in "Voor jou" (docs/bonzaiwork/persoonlijke-agent-plan.md §4): a mail or
- * Slack thread with the agent's draft, an appointment that starts soon with its preparation, and
- * a promise the agent found. They sit on the same Callout shell as the other cards. Nothing is
- * sent before the person presses "Versturen" on the card that shows the exact text (T7, P9).
+ * The cards of the world in "Voor jou" (docs/bonzaiwork/persoonlijke-agent-plan.md §4): a mail with
+ * the agent's draft, an appointment that starts soon with its preparation, and a promise the agent
+ * found. They sit on the same Callout shell as the other cards. Nothing is sent before the person
+ * presses "Versturen" on the card that shows the exact text (T7, P9).
  */
 type CardProps<K extends DayItem["kind"]> = {
   item: Extract<DayItem, { kind: K }>;
@@ -85,13 +85,13 @@ function MessageCard(props: CardProps<"message">) {
       testId={`attention-world-${item.source}`}
       label={source}
       decision
-      icon={item.source === "mail" ? <Mail /> : <MessagesSquare />}
+      icon={<Mail />}
       title={item.title}
       state={
         <>
           {source}
           {from ? ` ${copy.today.message.from(from)}` : null} · {item.why} <span className="whitespace-nowrap">· {relativeTime(item.at)}</span>
-          {item.reply && open ? <span className="block">{item.reply.via === "mail" ? copy.today.message.sendsMail(item.from) : copy.today.message.sendsSlack(item.title)}</span> : null}
+          {item.reply && open ? <span className="block">{copy.today.message.sendsMail(item.from)}</span> : null}
           {item.reply && !open && text.trim() ? <span className="block truncate text-foreground">{text.trim().replace(/\s+/g, " ")}</span> : null}
         </>
       }
@@ -123,7 +123,7 @@ function MessageCard(props: CardProps<"message">) {
           ) : null}
         </>
       }
-      link={openableLink(item.link) ? <ExternalLink url={item.link} label={copy.today.message.open(item.source === "mail" ? "Outlook" : "Slack")} /> : undefined}
+      link={openableLink(item.link) ? <ExternalLink url={item.link} label={copy.today.message.open} /> : undefined}
     >
       {item.reply && open ? (
         <Textarea
@@ -220,7 +220,7 @@ function CommitmentCard(props: CardProps<"commitment">) {
           </Button>
         </>
       }
-      link={openableLink(item.link) ? <ExternalLink url={item.link} label={copy.today.message.open(item.source === "slack" ? "Slack" : "Outlook")} /> : undefined}
+      link={openableLink(item.link) ? <ExternalLink url={item.link} label={copy.today.message.open} /> : undefined}
     />
   );
 }
