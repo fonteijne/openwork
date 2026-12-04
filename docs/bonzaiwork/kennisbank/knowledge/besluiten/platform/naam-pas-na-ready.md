@@ -18,7 +18,7 @@ sources:
   - id: sync
     resource: ../../../../../../scripts/bonzaiwork/upstream-sync-report.mjs
     title: upstream-sync-report.mjs
-generated: {by: claude-opus-5-5, at: 2026-12-04T14:30:00.000Z}
+generated: {by: claude-opus-5-5, at: 2026-12-04T14:25:03.558Z}
 status: draft
 ---
 # De app heet pas na 'ready' BonzaiWork

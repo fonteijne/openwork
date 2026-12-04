@@ -1,6 +1,9 @@
 # Logboek
 
 ## 2026-12-04
+* **Update**: [App-naam BonzaiWork](besluiten/platform/app-naam.md) - sessie op claude/keen-hawking-my20oq
+* **Update**: [Builder-config als .mjs](besluiten/platform/builder-config-mjs.md) - sessie op claude/keen-hawking-my20oq
+* **Creation**: [De app heet pas na 'ready' BonzaiWork](besluiten/platform/naam-pas-na-ready.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [Agenda](architectuur/agenda.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/keen-hawking-my20oq
 * **Update**: [Routines](architectuur/routines.md) - sessie op claude/keen-hawking-my20oq

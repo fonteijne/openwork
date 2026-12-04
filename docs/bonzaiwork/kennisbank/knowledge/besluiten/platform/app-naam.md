@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-opus-5-5, at: 2026-12-04T14:25:03.558Z}
 status: draft
 ---
 # App-naam BonzaiWork
