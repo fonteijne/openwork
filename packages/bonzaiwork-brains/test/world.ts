@@ -19,7 +19,7 @@ export type World = {
   seed(files: Record<string, string>, message?: string): Promise<void>;
   /** Raw git in a scratch clone (for force-pushes and other things BonzaiWork never does). */
   raw(args: readonly string[], cwd?: string): Promise<GitResult>;
-  user(name: string, options?: { mode?: BrainMode; git?: Git; retryDelaysMs?: number[]; sizeLimitBytes?: number; proposals?: ProposalService; busy?: () => Promise<boolean> }): Promise<User>;
+  user(name: string, options?: { mode?: BrainMode; git?: Git; retryDelaysMs?: number[]; sizeLimitBytes?: number; proposals?: ProposalService; busy?: () => Promise<boolean>; legacyProjectTemplate?: boolean }): Promise<User>;
   dispose(): Promise<void>;
 };
 
@@ -73,6 +73,7 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
         ...(userOptions.sizeLimitBytes ? { sizeLimitBytes: userOptions.sizeLimitBytes } : {}),
         ...(userOptions.proposals ? { proposals: userOptions.proposals } : {}),
         ...(userOptions.busy ? { busy: userOptions.busy } : {}),
+        ...(userOptions.legacyProjectTemplate ? { legacyProjectTemplate: true } : {}),
       });
       await sync.open();
       return {

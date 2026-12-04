@@ -9,5 +9,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node", "bun-types"]
   },
-  "include": ["src", "test", "e2e"]
+  "include": ["src", "test", "e2e", "scripts"]
 }

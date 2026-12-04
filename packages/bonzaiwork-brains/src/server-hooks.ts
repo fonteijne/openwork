@@ -258,6 +258,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   // Skills and commands come from the app (managed.ts). BONZAIWORK_MANAGED_SKILLS=0 is the switch
   // back: the personal brain's own skills folder counts in every project, as before.
   const managedSkills = environment.BONZAIWORK_MANAGED_SKILLS?.trim() !== "0";
+  // New project brains start from the shared PARACODE starter (templates/project-brain/, pulled from
+  // fonteijne/project-brain-template). BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0 is the switch back to the
+  // old OKF/ICM team template.
+  const legacyProjectTemplate = environment.BONZAIWORK_PROJECT_BRAIN_TEMPLATE?.trim() === "0";
   let managed: ManagedFolders | null = null;
   let markStarted = () => {};
   const started = new Promise<void>((resolve) => { markStarted = resolve; });
@@ -271,7 +275,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), skillsInBrain: !managedSkills });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), skillsInBrain: !managedSkills, legacyProjectTemplate });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */

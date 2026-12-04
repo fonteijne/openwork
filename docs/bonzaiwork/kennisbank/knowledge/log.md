@@ -1,6 +1,9 @@
 # Logboek
 
 ## 2026-12-04
+* **Update**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/serene-cori-dlsz2u
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/serene-cori-dlsz2u
+* **Creation**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/serene-cori-dlsz2u
 * **Removal**: Agenda - sessie op claude/relaxed-carson-81qc8q
 * **Update**: [BonzaiWork in één schema](architectuur/overzicht.md) - sessie op claude/relaxed-carson-81qc8q
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/relaxed-carson-81qc8q

@@ -255,7 +255,13 @@ test("een bestaand project wordt een brein: een eigen repo, of delen in een lege
   expect(published.status).toBe(200);
   expect(published.body.status).toMatchObject({ state: "synced", remote: `file://${empty}` });
   expect(await world.git.ok(["show", "main:campagne.md"], { cwd: empty })).toBe("# Campagne\n");
-  expect((await world.git.ok(["show", "main:AGENTS.md"], { cwd: empty }))).toContain("# Marketing");
+  // The folder's own AGENTS.md is not there: it is the project brain starter's router, and its
+  // validator, CI file and empty folders are shared with it.
+  expect((await world.git.ok(["show", "main:AGENTS.md"], { cwd: empty }))).toStartWith("# Shared PARACODE brain");
+  for (const path of ["_system/Registry.md", "HARNESS/harness/validate.py", ".gitlab-ci.yml", "00 Inbox/.gitkeep"]) {
+    expect((await world.git.run(["cat-file", "-e", `main:${path}`], { cwd: empty })).exitCode).toBe(0);
+  }
+  expect(published.body.status).toMatchObject({ unshared: [] });
   // The user's own plugin stays in the folder and is not shared by itself.
   expect(existsSync(join(plain, ".opencode", "plugins", "mijn.js"))).toBe(true);
   expect((await world.git.run(["show", "main:.opencode/plugins/mijn.js"], { cwd: empty })).exitCode).not.toBe(0);
@@ -277,6 +283,23 @@ test("een bestaand project wordt een brein: een eigen repo, of delen in een lege
   // Marketing may always consult Sales: only brains count, never itself.
   expect((await call("/bonzaiwork/brains/ws_m/reads", { method: "PUT", body: { brains: ["ws_s", "ws_nope", "ws_m"] } })).body).toEqual({ brains: ["ws_s"] });
   expect((await call("/bonzaiwork/brains/ws_m/reads")).body).toEqual({ brains: ["ws_s"] });
+});
+
+test("BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0: delen als nieuw brein gebruikt het oude teamsjabloon", async () => {
+  world = await createWorld();
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root, BONZAIWORK_PROJECT_BRAIN_TEMPLATE: "0" } });
+  const host = fakeHost();
+  await hooks.start(host);
+  const plain = join(world.root, "Marketing");
+  await mkdir(plain, { recursive: true });
+  await writeFile(join(plain, "campagne.md"), "# Campagne\n");
+  const empty = join(world.root, "marketing.git");
+  await world.git.ok(["init", "-q", "--bare", "-b", "main", empty], { cwd: world.root });
+  host.workspaceList = [{ id: "ws_m", path: plain }];
+  const published = await call("/bonzaiwork/brains/ws_m/publish", { method: "POST", body: { url: `file://${empty}`, name: "Marketing" } });
+  expect(published.status).toBe(200);
+  expect(await world.git.ok(["show", "main:AGENTS.md"], { cwd: empty })).toContain("# Marketing");
+  expect((await world.git.run(["cat-file", "-e", "main:_system/Registry.md"], { cwd: empty })).exitCode).not.toBe(0);
 });
 
 test("werkwijzen via de routes: lijst, invoer ontbreekt, controle door een persoon", async () => {

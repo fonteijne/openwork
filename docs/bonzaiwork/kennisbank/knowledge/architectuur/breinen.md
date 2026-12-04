@@ -14,7 +14,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-04T17:04:54.148Z}
 status: draft
 ---
 # Breinen
@@ -24,6 +24,9 @@ gedeelde kennis en werkwijzen van een team. Wat het team weet staat als OKF-bund
 het doet als ICM-werkwijzen in `workflows/`, met `AGENTS.md` als ingang. Elke gebruiker heeft daarnaast
 één **persoonlijk brein** dat in elk project meetelt, en kan in een chat lezen uit een ander brein op de
 laptop.[^plan]
+
+Een **nieuw** project-brein begint niet meer met die structuur maar met het PARACODE-sjabloon uit
+fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`).[^readme]
 
 ## Momenten
 
@@ -58,10 +61,11 @@ kopie meer van.[^herzien][^readme]
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md)
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)
+- [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)
 - [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
-[^readme]: README, beslissing S1 en "Wat er staat".
+[^readme]: README, beslissingen S1 en S2 en "Wat er staat".

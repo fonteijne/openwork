@@ -1,0 +1,9 @@
+stages:
+  - validate
+
+paracode-validate:
+  stage: validate
+  image: python:3.12-slim
+  script:
+    - python3 HARNESS/harness/validate.py
+    - python3 -m unittest discover -s HARNESS/harness/tests -v

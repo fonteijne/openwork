@@ -106,6 +106,8 @@ export type BrainSyncOptions = {
   busy?: () => Promise<boolean>;
   /** The template also writes a copy of the skills and commands into the brain (the old behaviour). */
   skillsInBrain?: boolean;
+  /** A new project brain gets the old OKF/ICM team template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
+  legacyProjectTemplate?: boolean;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
@@ -358,9 +360,10 @@ export class BrainSync {
   /**
    * Stages what goes along by itself (plan §4.3): changed or deleted files
    * that were shared already, and new Markdown. Other new files and files
-   * over the size limit are reported, never staged.
+   * over the size limit are reported, never staged; `include` names new files
+   * that go along anyway (the template BonzaiWork just wrote).
    */
-  private async stage(): Promise<{ staged: boolean; secrets?: SecretHit[] }> {
+  private async stage(include: ReadonlySet<string> = new Set()): Promise<{ staged: boolean; secrets?: SecretHit[] }> {
     const limit = this.options.sizeLimitBytes ?? SIZE_LIMIT;
     const tracked = splitNul(await this.ok(["ls-files", "-z", "--modified", "--deleted"]));
     const untrackedFiles = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
@@ -375,7 +378,7 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      if (!/\.md$/i.test(path)) unshared.push({ path, reason: "not_markdown" });
+      if (!/\.md$/i.test(path) && !include.has(path)) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
     }
@@ -397,10 +400,10 @@ export class BrainSync {
     return { staged: (await this.run(["diff", "--cached", "--quiet"])).exitCode === 1 };
   }
 
-  private async commit(message: string, actor: "ai" | "own", note: string): Promise<{ committed: boolean; blockedBy?: string }> {
+  private async commit(message: string, actor: "ai" | "own", note: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
     const content = await this.content(actor, note);
     if (content.blockedBy) return { committed: false, blockedBy: content.blockedBy };
-    const { staged, secrets } = await this.stage();
+    const { staged, secrets } = await this.stage(new Set(include));
     if (secrets?.length) {
       this.problem = { kind: "error", cause: "secret", message: SYNC_MESSAGES.secret(secrets) };
       return { committed: false, blockedBy: secrets[0].path };
@@ -1098,11 +1101,15 @@ export class BrainSync {
   setUp(input: { name: string; description: string }): Promise<{ written: string[]; status: BrainStatus }> {
     return this.lock(async () => {
       if (!await this.guard()) return { written: [], status: await this.statusNow() };
-      const result = await applyTemplate(this.record.path, { kind: this.record.kind, name: input.name, description: input.description, now: new Date(this.now()), skills: this.options.skillsInBrain });
-      await this.commit("Brein ingericht\n\nVia BonzaiWork\n", "own", "brein ingericht");
+      const result = await applyTemplate(this.record.path, { kind: this.record.kind, name: input.name, description: input.description, now: new Date(this.now()), ...this.templateOptions() });
+      await this.commit(setupMessage("Brein ingericht", result.template), "own", "brein ingericht", result.written);
       if (this.sharesByItself) await this.push();
       return { written: result.written, status: await this.statusNow() };
     });
+  }
+
+  private templateOptions(): { skills?: boolean; legacyProject?: boolean } {
+    return { skills: this.options.skillsInBrain, legacyProject: this.options.legacyProjectTemplate };
   }
 
   /** The same brain under another id (a clone gets its workspace id once registered). */
@@ -1276,8 +1283,8 @@ export class BrainSync {
   /** After publish: the first commit, trust for what was there, and the first push. */
   firstShare(input: { name: string; description: string }): Promise<BrainStatus> {
     return this.lock(async () => {
-      await applyTemplate(this.record.path, { kind: "project", name: input.name, description: input.description, now: new Date(this.now()), skills: this.options.skillsInBrain });
-      await this.commit("Brein gedeeld\n\nVia BonzaiWork\n", "own", "brein gedeeld");
+      const result = await applyTemplate(this.record.path, { kind: "project", name: input.name, description: input.description, now: new Date(this.now()), ...this.templateOptions() });
+      await this.commit(setupMessage("Brein gedeeld", result.template), "own", "brein gedeeld", result.written);
       await this.trustWhatIsThere();
       await this.push();
       return this.statusNow();
@@ -1334,6 +1341,11 @@ export class BrainSync {
       throw new BrainCloneError("unknown", remoteProblemMessage("unknown", input.platform));
     }
   }
+}
+
+/** The first commit of a brain; it names the starter a project brain was set up from. */
+function setupMessage(title: string, template: string | null): string {
+  return `${title}\n\n${template ? `Sjabloon: ${template}\n` : ""}Via BonzaiWork\n`;
 }
 
 export class BrainCloneError extends Error {
