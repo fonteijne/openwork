@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-opus-5-5, at: 2026-12-04T14:25:03.558Z}
 status: draft
 ---
 # App-naam BonzaiWork
@@ -30,7 +30,14 @@ Open beslissing O4: definitieve app-naam, `appId`, signing-certificaten en updat
 
 - Signing en de updater-host zijn nog niet besloten. Tot er een updater-hook is, kan de upstream-updater
   zich naar OpenWork "updaten"; onze UI start nooit een updatecheck en `publish` staat uit.[^readme]
-- Iconen, de eerste workspace "OpenWork Chat" en de juridische check op naam en logo (O5) staan open.[^readme]
+- De app heeft eigen iconen. Op macOS zet de UI na de start de naam in de menubalk op BonzaiWork, via
+  upstream's `__applyBrandAppName`; bij het starten staat er even "OpenWork".[^readme]
+- Vóór 'ready' blijft de naam "OpenWork": daaruit volgt het keychain-item "OpenWork Safe Storage" met de
+  LiteLLM-keys. Dat item en `userData` (`com.differentai.openwork`) blijven bewust gedeeld met OpenWork;
+  losmaken hoort bij het `appId`-besluit en betekent dat elke tester de key opnieuw invoert.[^readme] Zie
+  [Keys in de OS-keychain](keys-keychain-proxy.md).
+- De eerste workspace "OpenWork Chat", andere upstream-teksten met "OpenWork" en de juridische check op
+  naam en logo (O5) staan open.[^readme]
 
 [^referentie]: Referentie §8 (O4, O5).
 [^readme]: README, "Genomen beslissingen" (O4) en "Bevindingen" (Updater, Branding).

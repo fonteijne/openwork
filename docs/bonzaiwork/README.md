@@ -19,7 +19,8 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 | O3 | De LiteLLM-URL wordt **in de build ingebakken** (`BONZAIWORK_LITELLM_BASE_URL` bij het bouwen). Onboarding vraagt alleen de key. | gebruiker |
 | O2 | Transcriptie loopt **via een Whisper-model in LiteLLM** (`/v1/audio/transcriptions`). Whisper doet geen diarization: de splitsing "ik versus de anderen" komt uit de aparte sporen (mic en systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte stap. De proxyroute stuurt `audio/transcriptions` al door. | gebruiker |
 | S1 | **Skills en commando's komen uit de app**, niet uit een brein, en een persoonlijk brein begint schoon (geen bestaande notitiemap meer). `BONZAIWORK_MANAGED_SKILLS=0` zet de oude opzet terug. Zie [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md). | gebruiker |
-| A1 | **Eén begrip "Agent"**: wat "Jouw brein" en "Persoonlijke agent" heette, heet in de app "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail, Slack, rondes). "Brein" blijft de naam voor een gedeeld projectbrein. In code, routes en tools (`persoonlijk_brein_*`, `kind: "personal"`) is niets hernoemd; bestaande projecten houden hun naam. | gebruiker |
+| A1 | **Eén begrip "Agent"**: wat "Jouw brein" en "Persoonlijke agent" heette, heet in de app "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail, Slack, rondes); sinds de nieuwe UI (V2) heet dat laatste "Agent (Voor jou en Taken)". "Brein" blijft de naam voor een gedeeld projectbrein. In code, routes en tools (`persoonlijk_brein_*`, `kind: "personal"`) is niets hernoemd; bestaande projecten houden hun naam. | gebruiker |
+| V2 | **Nieuwe UI** naar de schetsen, als volledige vervanging (geen flag): sessies als tabbladen, zijbalk met Vastgemaakt en Recente sessies, Voor jou, Taken, Gesprekken. Zie [`ui-v2.md`](./ui-v2.md); wat op server-routes wacht staat in [`ontbrekende-server-routes.md`](./ontbrekende-server-routes.md). | gebruiker |
 | O1 | Nog open. Beide `KeyResolver`s zijn gebouwd. De build kiest met `BONZAIWORK_KEY_MODE=user\|workspace`; de standaard is `user`. | – |
 
 ## Wat er staat
@@ -30,8 +31,11 @@ apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electr
   desktop-main/main.ts           zet env + keychain-store, laadt daarna de ONGEWIJZIGDE upstream main.mjs
   desktop-main/presence-source.ts  focus en systeem-idle uit Electron voor de agenda
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
-  src/features/brain/            breinen in de UI (statuspil, kaarten, instellingen, ophalen)
-  src/features/agenda/           agenda in de UI (pil, paneel, tijdlijn, export, Bridge-post); zie docs/bonzaiwork/agenda.md
+  scripts/make-icons.mjs         maakt de app-iconen uit public/favicon.svg; --check in de CI (zie "Branding")
+  resources/icons/               de app-iconen voor macOS, Windows en Linux (gegenereerd en gecommit)
+  src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op BonzaiWork (zie "Branding")
+  src/features/brain/            breinen in de UI (statusregel, kaarten, instellingen, ophalen, de Agent-pagina)
+  src/features/agenda/           agenda in de UI (statusregel onderin de zijbalk, paneel, tijdlijn, export, Bridge-post); zie docs/bonzaiwork/agenda.md
 packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, ingebakken settings
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
 packages/bonzaiwork-brains/      project-breinen en het persoonlijke brein: git/ssh, sync, OKF/ICM, routes, MCP
@@ -43,9 +47,12 @@ docs/bonzaiwork/agenda-manager-plan.md         implementatieplan van die agenda-
 docs/bonzaiwork/overdracht-agenda-manager.md   overdracht om de agenda-MVP (fase 1 en 2) te bouwen, met startprompt en stand per fase
 docs/bonzaiwork/agenda.md                      de agenda zoals gebouwd: bediening, demo, headless testen, eerste test na de MVP
 docs/bonzaiwork/persoonlijk-brein-herzien-onderzoek.md   onderzoek: het persoonlijke brein schoon opzetten, skills uit de app, een bestaand brein wordt een project
+docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, schermen, waar oude functies naartoe zijn, screenshots
+docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
 docs/bonzaiwork/adoptie-roadmap.html          projectroadmap voor de invoering: fases van pilot tot uitrol, adoptie, meetings per fase (open in de browser)
 docs/bonzaiwork/release-notes.md               wat testgebruikers bij de volgende build moeten weten en doen; hoort bij het promoveren naar main
 docs/bonzaiwork/persoonlijke-agent-plan.md     de persoonlijke agent op Vandaag zoals gebouwd: taken, deadlines, mail, Slack, rondes, instellingen, wat niet tegen het echte is getest
+docs/bonzaiwork/mobiele-app-plan.md            plan (voorstel) voor de iPhone-app: alleen de UI, via Tailscale verbonden met de Mac; besluiten, koppelen, fasen
 packages/bonzaiwork-routines/    routineplanner in het serverproces: opslag, schema, runs als chat, breinen per routine
 packages/bonzaiwork-agenda/      agenda: meting per kwartier (beurten, aanwezigheid), correcties, boekdocument voor Bridge; ./model voor de UI
 packages/bonzaiwork-today/       persoonlijke agent op Vandaag: taakindex over de breinen, Start hier, kaarten voor mail/Slack/beloftes/afspraken, de tools en rondes van de agent; ./model voor de UI
@@ -154,8 +161,8 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
    `/bonzaiwork/status.defaultModel` (ingebakken `BONZAIWORK_DEFAULT_MODEL`, anders het eerste model).
 6. **Builder-config is `.mjs`, geen `.yml` (§6.A5).** electron-builder voegt arrays samen bij `extends`;
    een YAML-overlay zou hun UI naast de onze in `app-dist` zetten en hun GitHub-publish-doel houden. De
-   `.mjs` leest hun YAML in (upstream-wijzigingen komen mee) en vervangt alleen UI, entry, identiteit en
-   `publish`.
+   `.mjs` leest hun YAML in (upstream-wijzigingen komen mee) en vervangt alleen UI, entry, identiteit,
+   iconen en `publish`.
 
 ## Bevindingen voor werkstroom C (en risico's)
 
@@ -166,9 +173,71 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
 - **CDP standaard aan in verpakte builds**: upstream `main.mjs` opent de DevTools-poort (9223–9227) op
   loopback, ook in productie. Elk lokaal proces kan de app dan besturen en tokens lezen. Overweeg
   `OPENWORK_ELECTRON_REMOTE_DEBUG_PORT` dicht te zetten of hiervoor een hook te maken.
-- **Branding**: upstream maakt bij de eerste start een workspace "OpenWork Chat" aan, en iconen en
-  `NS*UsageDescription`-teksten komen van upstream (die laatste vervangt de builder-config). Dit hangt
-  samen met O5 (juridische check op naam en logo).
+- **Branding**: de app heeft eigen iconen en heet op macOS ook in de menubalk BonzaiWork. Geen van beide
+  vraagt een patch; alles staat in eigen paden. De `NS*UsageDescription`-teksten vervangt de builder-config.
+  - **Iconen**: `apps/bonzaiwork/resources/icons/` (`icon.icns`, `icon.ico`, `icon.png`, negen maten in
+    `linux/`, en `icon.svg`: de tekening op 1024 px, waarmee de check de iconen aan de bron koppelt).
+    `apps/bonzaiwork/scripts/make-icons.mjs` maakt ze uit de witte bonsai in `public/favicon.svg`
+    op de primaire kleur (#0000D2), in het macOS-raster van upstream's icoon; hoe je ze opnieuw maakt staat
+    in `apps/bonzaiwork/README.md`. De builder-config zet `mac.icon`, `win.icon` en `linux.icon` daarop en
+    vervangt upstream's runtime-iconen (venster, taakbalk, meldingen, Linux-launcher) in `extraResources`.
+    Ontbreekt er een icoon, of komt er na een upstream-sync nog een icoon van upstream (een pad naar hun
+    `resources/icons`, een andere `icon`-instelling, of iets dat uit een andere map naar `icons/` gaat), dan
+    stopt het verpakken met een fout. De CI controleert de bestanden (`make-icons.mjs --check`, zonder
+    browser) en de smoketest vergelijkt de verpakte Linux-iconen byte voor byte met de onze. Zo zien ze
+    eruit, op licht en donker: [`screenshots/app-icon/preview.png`](./screenshots/app-icon/preview.png).
+  - **Naam in de macOS-menubalk**: de bundel heet al BonzaiWork (`productName`), maar upstream's `main.mjs`
+    noemt de app bij het starten "OpenWork" (`app.setName` vóór 'ready', en bij whenReady nog eens via
+    `applyBrandAppName`). De vette naam in de menubalk volgt die naam. De UI roept daarom upstream's eigen
+    brandingcommando `__applyBrandAppName` aan met "BonzaiWork" (`apps/bonzaiwork/src/lib/native-app-name.ts`):
+    meteen bij het laden, en nog eens als de backend klaar is. Die tweede keer is er voor een klik op het
+    Dock of een tweede start tijdens het opstarten; dan kan het venster er al zijn vóór upstream de naam
+    zet. Het commando zet de naam in de menubalk, in het app-menu (About, Hide, Quit) en in de venstertitel.
+    Gevolg: bij elke start staat er even "OpenWork" in de menubalk (BonzaiWork, dan OpenWork, dan weer
+    BonzaiWork). De smoketest controleert dat het commando er nog is en "BonzaiWork" teruggeeft. Alleen op
+    macOS: op Windows herschrijft hetzelfde commando de snelkoppelingen in het Startmenu, en dat is niet
+    getest.
+  - **Waarom niet vóór 'ready'**: Electron legt de naam van het keychain-item (`<naam> Safe Storage`) vast
+    met de app-naam aan het eind van het laden. Die is "OpenWork", dus het item heet "OpenWork Safe
+    Storage", en daarmee zijn de LiteLLM-keys versleuteld. Wie de naam vóór 'ready' verandert (bijvoorbeeld
+    `app.setName` ná de import in `desktop-main/main.ts`, `OPENWORK_ELECTRON_APP_NAME` in development, of
+    een patch op `APP_NAME`), krijgt "BonzaiWork Safe Storage": bestaande keys zijn dan niet meer te lezen
+    en iedereen moet de key opnieuw invoeren. (Een `app.setName` vóór de import zet `main.mjs` meteen
+    terug, en in een verpakte build negeert `main.mjs` `OPENWORK_ELECTRON_APP_NAME`.) Een opmerking in
+    `desktop-main/main.ts` waarschuwt hiervoor. Zonder de tussenstap "OpenWork" kan het met een patch in
+    `main.mjs` die de naam pas na 'ready' uit de builder-config haalt; die vraagt ook een test op Windows.
+    De andere route zonder patch, `brandAppName` in `desktop-bootstrap.json`, heeft te veel bijwerkingen:
+    dat bestand vraagt een Den-adres en slaat de eerste workspace over.
+  - **Bewust gedeeld met OpenWork**: het keychain-item "OpenWork Safe Storage", `userData`
+    (`com.differentai.openwork`) en `~/.config/openwork/desktop-bootstrap.json` (op Windows in
+    `%LOCALAPPDATA%\openwork\`). Dat laatste bestand staat buiten `userData`: een andere `userData` maakt
+    het niet los. Losmaken betekent dat elke tester de key opnieuw invoert, en bij een andere `userData` ook de lokale stand kwijt is.
+    Dat hoort bij het O4-besluit over `appId` en signing: één migratie, met een release note "voer je key
+    opnieuw in".
+  - **Nog OpenWork** (uit upstream's `APP_NAME` of vaste tekst, dus alleen te veranderen met een patch):
+    de eerste workspace "OpenWork Chat"; foutdialogen ("OpenWork could not start"); de helpers "OpenWork
+    Computer Use.app" (eigen naam en icoon) en `openwork-dictation`; `~/Downloads/OpenWork/` (alleen
+    computer use, in onze build niet bereikbaar); Help › Docs opent openworklabs.com, en "Settings…" en
+    "Check for Updates…" in het app-menu doen niets in onze UI; op Windows en Linux de venstertitel; op
+    Windows een extra `OpenWork.lnk` en de AUMID `com.differentai.openwork`; op Linux de AppImage-vraag
+    "Add OpenWork to your applications?" en `Name=OpenWork` in het `.desktop`-bestand. Heeft een
+    OpenWork-installatie van een organisatie een eigen naam of icoon gezet (`brandAppName` in
+    `~/.config/openwork/desktop-bootstrap.json`, of `brand-icon.png` in de gedeelde `userData`), dan zet
+    upstream die bij het starten; de naam overschrijven wij daarna weer, het icoon niet.
+  - **O5** (juridische check op naam en logo): het logo van OpenWork zit niet meer in de app-iconen. Wat
+    overblijft is de naam op de plekken hierboven, en het icoon van de computer-use-helper: een cursor,
+    getekend in de stijl van het OpenWork-logo. Die helper gaat mee in onze Mac-bundel, dus hij hoort nog
+    bij O5.
+  - **Getest**: de product owner heeft een build op een Mac bekeken (2026-12-04): icoon en naam in de
+    menubalk zien er goed uit. Niet apart gemeten of gemeld: hoe lang "OpenWork" bij het starten blijft
+    staan; elke plek van het icoon (Dock, Finder op 16 px, ⌘⇥, Launchpad, DMG-venster, Over BonzaiWork);
+    of macOS 26 het icoon op een grijze plaat zet; of macOS na een update het oude icoon vasthoudt. Op
+    Windows is niets getest. In een Linux-container: een verpakte build met de smoketest, inclusief de
+    twee nieuwe controles. Nalopen op een Mac na het bouwen:
+    `plutil -p <map>/BonzaiWork.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
+    hoort BonzaiWork, BonzaiWork en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
+    Safe Storage"` (zonder `-w`) vindt het item, met `-s "BonzaiWork Safe Storage"` vindt hij niets; en
+    de key werkt zonder dat de onboarding terugkomt.
 - **Modelcatalogus**: upstream laat beide engines `models.openworklabs.com` ophalen
   (`apps/server/src/opencode-models-url.ts`). De v1-engine erft de volledige procesomgeving, inclusief
   proxy; de v2-engine leest alleen `OPENCODE_MODELS_URL`. `SERVER_ENVIRONMENT_DEFAULTS` zet daarom

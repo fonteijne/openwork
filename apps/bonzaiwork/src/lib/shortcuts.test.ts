@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chord, matchShortcut, SHORTCUTS } from "./shortcuts";
+import { chord, chordShown, matchShortcut, SHORTCUTS } from "./shortcuts";
 
 const press = (code: string, extra: Partial<Parameters<typeof matchShortcut>[0]> = {}) =>
   matchShortcut({ metaKey: false, ctrlKey: true, altKey: false, shiftKey: false, code, key: "", ...extra });
@@ -20,6 +20,11 @@ describe("shortcuts table (brief §4)", () => {
     expect(press("BracketLeft")?.id).toBe("back");
     expect(press("Digit3")?.id).toBe("project3");
     expect(press("Digit0")?.id).toBe("home");
+    expect(press("KeyW", { shiftKey: true })?.id).toBe("closeTab");
+    expect(press("KeyW")).toBeNull();
+    expect(press("BracketRight", { shiftKey: true })?.id).toBe("nextTab");
+    expect(press("BracketLeft", { shiftKey: true })?.id).toBe("prevTab");
+    expect(press("BracketLeft")?.id).toBe("back");
   });
 
   it("ignores alt and the wrong modifier", () => {
@@ -32,8 +37,21 @@ describe("shortcuts table (brief §4)", () => {
     expect(press("", { key: "k" })?.id).toBe("search");
   });
 
+  it("has no dead Details chord any more (UI v2 has no Details column)", () => {
+    expect(press("Backslash")).toBeNull();
+  });
+
+  it("shows browser-reserved tab chords only in the desktop app", () => {
+    expect(chordShown("closeTab", false)).toBe(false);
+    expect(chordShown("nextTab", false)).toBe(false);
+    expect(chordShown("prevTab", false)).toBe(false);
+    expect(chordShown("closeTab", true)).toBe(true);
+    expect(chordShown("search", false)).toBe(true);
+  });
+
   it("formats chords for the platform", () => {
     expect(chord("search")).toBe("Ctrl+K");
     expect(chord("newProject")).toBe("Ctrl+Shift+N");
+    expect(chord("closeTab")).toBe("Ctrl+Shift+W");
   });
 });

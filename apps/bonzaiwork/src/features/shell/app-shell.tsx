@@ -7,20 +7,22 @@ import type { Backend } from "~/backend/types";
 import { PAGE_TITLE } from "~/components/top-bar";
 import { Sheet } from "~/components/ui/overlay";
 import { copy } from "~/copy";
-import { goBack, goForward, navigate, type Route } from "~/lib/router";
+import { goBack, goForward, isSessionRoute, navigate, type Route } from "~/lib/router";
 import { inOverlay, matchShortcut, PARK_EVENT, PROJECT_SLOTS, SEEN_ALL_EVENT, type ShortcutId } from "~/lib/shortcuts";
-import { DESKTOP, SMALL_UP, useMediaQuery, WIDE } from "~/lib/use-media";
+import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
+import { cn } from "~/lib/cn";
 import { useOpenedOnce } from "~/lib/use-opened-once";
 
 import { useAgendaPresence } from "../agenda/presence";
 import { ParkDialog } from "../today/park-dialog";
-import { BottomTabs } from "./bottom-tabs";
 import { useSidebarProjects } from "../projects/use-listed-projects";
+import { closeSessionTab, stepSessionTab } from "./session-tabs";
 import { Sidebar } from "./sidebar";
+import { TabBar } from "./tab-bar";
+import { ActiveSessionTab, useTabsHousekeeping } from "./tab-sync";
 import { useUi } from "./ui-store";
 
 const CommandPalette = lazy(() => import("./command-palette").then((module) => ({ default: module.CommandPalette })));
-const NewChatPicker = lazy(() => import("./new-chat-picker").then((module) => ({ default: module.NewChatPicker })));
 const NewProjectDialog = lazy(() => import("../projects/new-project-dialog").then((module) => ({ default: module.NewProjectDialog })));
 // The agenda panel is its own chunk: closed means not loaded (agenda plan §7.6).
 const AgendaPanelHost = lazy(() => import("../agenda/agenda-panel").then((module) => ({ default: module.AgendaPanelHost })));
@@ -36,7 +38,7 @@ function EngineBanner() {
   if (state === "ready") return null;
   if (state === "failed") {
     return (
-      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-red-3 px-4 py-2 text-xs font-semibold text-red-11">
+      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-red-3 px-4 py-2 text-xs font-semibold text-red-11">
         <span>{engine.error()}</span>
         <button type="button" className="rounded-full px-2 py-0.5 underline underline-offset-2 hover:bg-red-11/10" onClick={() => engine.retry()}>
           {copy.boot.retry}
@@ -45,7 +47,7 @@ function EngineBanner() {
     );
   }
   return (
-    <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-border bg-electric-3 px-4 py-2 text-xs font-semibold text-electric-11">
+    <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-electric-3 px-4 py-2 text-xs font-semibold text-electric-11">
       <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
       {copy.boot.engineStarting}
     </div>
@@ -74,21 +76,28 @@ function useShortcuts(route: Route, projectId: string | null) {
           ui.setPalette(true);
           return;
         case "newChat":
-          // The picker asks where the chat starts; the open project is its first row.
-          ui.setNewChat(true);
+          // "Nieuw gesprek" (#/nieuw), in the open project when there is one (spec §10.5).
+          ui.setNewChat(true, projectId);
+          return;
+        case "closeTab":
+          if (isSessionRoute(route)) closeSessionTab(route.chatId, route);
+          return;
+        case "nextTab":
+          stepSessionTab(route, 1);
+          return;
+        case "prevTab":
+          stepSessionTab(route, -1);
           return;
         case "newProject":
           if (!readOnly) ui.setNewProject(true);
           return;
         case "switchProject":
-          if (projectId) ui.setSwitcher(true);
-          else ui.setPalette(true);
+          // The switcher where the page has one (project home and tabs); in a session, on "Nieuw
+          // gesprek" and outside a project the palette lists the projects instead.
+          ui.openSwitcher(route);
           return;
         case "agenda":
           ui.toggleAgenda(wide);
-          return;
-        case "details":
-          if (projectId) ui.toggleDetails(wide);
           return;
         case "sidebar":
           if (desktop) ui.toggleSidebar();
@@ -132,21 +141,21 @@ function useShortcuts(route: Route, projectId: string | null) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [route.name, projectId, readOnly, pinned, desktop, wide]);
+  }, [route, projectId, readOnly, pinned, desktop, wide]);
 }
 
-/** Sidebar column on desktop (collapsible), a drawer below that; a tab bar on phones; pages fill the rest. */
+/**
+ * The window (spec §3, sketch 02): the tab bar across the top, the stone sidebar (a drawer below
+ * 1024px) and the page in a white card. Overlays (palette, dialogs, agenda) mount here once opened.
+ */
 export function AppShell(props: { route: Route; projectId: string | null; children: ReactNode }) {
   const desktop = useMediaQuery(DESKTOP);
-  const smallUp = useMediaQuery(SMALL_UP);
   const collapsed = useUi((state) => state.sidebarCollapsed);
   const drawerOpen = useUi((state) => state.drawerOpen);
   const setDrawer = useUi((state) => state.setDrawer);
   const paletteOpened = useOpenedOnce(useUi((state) => state.paletteOpen));
-  const newChatOpened = useOpenedOnce(useUi((state) => state.newChatOpen));
   const newProjectOpen = useUi((state) => state.newProjectOpen);
   const setNewProject = useUi((state) => state.setNewProject);
-  const setSidecarSheet = useUi((state) => state.setSidecarSheet);
   const newProjectOpened = useOpenedOnce(newProjectOpen);
   const feedbackOpen = useUi((state) => state.feedbackOpen);
   const setFeedback = useUi((state) => state.setFeedback);
@@ -155,19 +164,23 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   const agendaOpened = useOpenedOnce(useUi((state) => state.agendaOpen));
   const rememberProject = useUi((state) => state.rememberProject);
   const routeKey = JSON.stringify(props.route);
+  const sidebarShown = desktop && !collapsed;
   useAgendaPresence(props.projectId);
   useShortcuts(props.route, props.projectId);
+  useTabsHousekeeping();
 
-  // The new-chat picker and the palette start from the project the person worked in last (brief §5).
+  // "Nieuw gesprek" and the palette start from the project the person worked in last (brief §5).
   useEffect(() => {
     if (props.projectId) rememberProject(props.projectId);
   }, [props.projectId, rememberProject]);
 
-  // Navigating closes the drawer; the details sheet too, on phones (the 1024–1279 panel stays, brief §4).
+  // Navigating closes the drawer and a switcher whose page is gone (it must never open by itself on
+  // the next project page). Crossing the desktop breakpoint closes them too, so a drawer left open
+  // on a narrow window does not come back by itself after a resize.
   useEffect(() => {
     setDrawer(false);
-    if (!desktop) setSidecarSheet(false);
-  }, [routeKey, desktop, setDrawer, setSidecarSheet]);
+    useUi.getState().setSwitcher(false);
+  }, [routeKey, desktop, setDrawer]);
 
   // A route change that leaves focus nowhere (the drawer's trigger left with the old page) puts it
   // on the new page's heading, so a screen reader hears where it landed. Focus someone placed on
@@ -188,37 +201,44 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   }, [routeKey]);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
-      {desktop ? (
-        collapsed ? null : (
-          <aside className="flex w-64 shrink-0 flex-col border-e border-border" aria-label={copy.appName}>
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-shell text-foreground">
+      {isSessionRoute(props.route) ? <ActiveSessionTab route={props.route} /> : null}
+      <TabBar route={props.route} projectId={props.projectId} desktop={desktop} sidebarShown={sidebarShown} />
+      <div className="flex min-h-0 flex-1">
+        {desktop ? (
+          sidebarShown ? (
+            <aside className="flex w-64 shrink-0 flex-col" aria-label={copy.ui2.shell.sidebarLabel}>
+              <Sidebar route={props.route} projectId={props.projectId} />
+            </aside>
+          ) : null
+        ) : (
+          <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.ui2.shell.sidebarLabel} className="bg-shell pt-[env(safe-area-inset-top)]">
             <Sidebar route={props.route} projectId={props.projectId} />
-          </aside>
-        )
-      ) : (
-        <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.appName}>
-          <Sidebar route={props.route} projectId={props.projectId} />
-        </Sheet>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <EngineBanner />
-        <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
-        {smallUp ? null : <BottomTabs route={props.route} />}
+          </Sheet>
+        )}
+        {/* The content card: inset from the window's right and bottom edge; edge to edge on phones. */}
+        <div
+          data-content-card=""
+          className={cn(
+            "flex min-w-0 flex-1 overflow-hidden bg-background sm:mb-2 sm:me-2 sm:rounded-window sm:shadow-card",
+            !sidebarShown && "sm:ms-2",
+          )}
+        >
+          <div className="flex min-w-0 flex-1 flex-col">
+            <EngineBanner />
+            <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
+          </div>
+          {agendaOpened ? (
+            <Suspense fallback={null}>
+              <AgendaPanelHost projectId={props.projectId} />
+            </Suspense>
+          ) : null}
+        </div>
       </div>
-      {agendaOpened ? (
-        <Suspense fallback={null}>
-          <AgendaPanelHost projectId={props.projectId} />
-        </Suspense>
-      ) : null}
       <ParkDialog />
       {paletteOpened ? (
         <Suspense fallback={null}>
           <CommandPalette route={props.route} projectId={props.projectId} />
-        </Suspense>
-      ) : null}
-      {newChatOpened ? (
-        <Suspense fallback={null}>
-          <NewChatPicker projectId={props.projectId} />
         </Suspense>
       ) : null}
       {newProjectOpened ? (

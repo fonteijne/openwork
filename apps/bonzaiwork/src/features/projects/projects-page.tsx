@@ -7,12 +7,13 @@ import { keys, projectHasKey, useAttention, usePersonalBrain, useProjects, useSt
 import type { AttentionItem, Project, ProjectSummary } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { ProjectIcon } from "~/components/project-icon";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
-import { EmptyState, Skeleton } from "~/components/ui/misc";
+import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
+import { Input } from "~/components/ui/field";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -154,7 +155,7 @@ function SpendValue(props: { projectId: string }) {
   return <span className={cn("shrink-0 text-xs tabular-nums text-subtle-foreground", nearBudget && "font-medium text-warning-foreground")}>{formatMoney(usage.data.spend, usage.data.currency)}</span>;
 }
 
-const SECOND_LINK = "relative z-10 truncate text-xs text-electric-11 underline-offset-2 hover:underline";
+const SECOND_LINK = "relative z-10 truncate text-electric-11 underline-offset-2 hover:underline";
 
 /** The second line: the thing that needs the person as a real link, else chats · last activity. */
 function SecondLine(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
@@ -180,15 +181,27 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
       </a>
     );
   }
-  if (project.archivedAt) return <span className="truncate text-xs text-muted-foreground">{copy.projects.archivedAt(relativeTime(project.archivedAt, props.now))}</span>;
-  if (!summary) return <Skeleton className="my-1 h-3 w-32" />;
+  if (project.archivedAt) return <span className="truncate">{copy.projects.archivedAt(relativeTime(Math.min(project.archivedAt, props.now), props.now))}</span>;
+  if (!summary) return <Skeleton className="inline-block h-3 w-32 align-middle" />;
   const chats = summary.chatCount ? copy.projects.chats(summary.chatCount) : copy.projects.noChats;
-  return <span className="truncate text-xs text-muted-foreground">{summary.lastActivityAt ? copy.projects.activity(chats, relativeTime(summary.lastActivityAt, props.now)) : chats}</span>;
+  // `now` is floored to the minute (stable rows): activity within this minute must not read as the future ("over 1 minuut").
+  return <span className="truncate">{summary.lastActivityAt ? copy.projects.activity(chats, relativeTime(Math.min(summary.lastActivityAt, props.now), props.now)) : chats}</span>;
+}
+
+/** "Bakkerij Van Dijk · Projectteam · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
+function MetaRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
+  const { project } = props;
+  return (
+    <MetaLine
+      className="text-muted-foreground"
+      parts={[project.client, copy.ui2.global.projects.visibility[project.visibility], <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
+    />
+  );
 }
 
 /**
- * One compact row (S2, 44–48px): tile · name · second line; StatusChip (icon + word, V2/C5), spend
- * and the ⋯ menu on the right. The row's own link opens the one waiting chat when exactly one
+ * One compact row (S2, 44–48px): tile · name (+ pin) · second line; StatusChip (icon + word, V2/C5),
+ * spend and the ⋯ menu on the right, each in a fixed-width cell. The row's own link opens the one waiting chat when exactly one
  * waits (assessment I-3), otherwise the project. Memoized: summaries and spend arrive one project
  * at a time and should repaint only their own row.
  */
@@ -197,21 +210,30 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; summary: 
   const chip = projectStatus(props.hasKey, summary, need);
   const target: Route = props.waiting.length === 1 && props.waiting[0] ? { name: "project", projectId: project.id, chatId: props.waiting[0] } : { name: "project", projectId: project.id, chatId: null };
   return (
-    <li className="group/row relative flex min-h-11 items-center gap-3 border-b border-border py-1.5 last:border-b-0" data-testid="project-row">
-      <ProjectIcon icon={project.icon} color={project.color} size="md" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <a
-          href={href(target)}
-          data-testid="workspace-item"
-          className="truncate text-sm font-medium text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
-          {project.name}
-        </a>
-        <SecondLine project={project} summary={summary} need={need} now={props.now} />
+    <li className="group/row relative flex min-h-16 items-center gap-3 border-b border-border px-2 py-2.5 transition-colors duration-100 hover:bg-hover sm:gap-4 sm:px-3" data-testid="project-row">
+      <ProjectIcon icon={project.icon} color={project.color} size="lg" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <a
+            href={href(target)}
+            data-testid="workspace-item"
+            className="truncate text-lg text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          >
+            {project.name}
+          </a>
+          {project.pinned ? <Pin role="img" aria-label={copy.projects.pinned} className="size-3.5 shrink-0 text-subtle-foreground" /> : null}
+        </div>
+        <MetaRow project={project} summary={summary} need={need} now={props.now} />
       </div>
-      {project.pinned ? <Pin role="img" aria-label={copy.projects.pinned} className="size-3.5 shrink-0 text-subtle-foreground" /> : null}
-      <StatusChip status={chip} label={chip === "locked" ? copy.shell.status.locked : undefined} className="shrink-0" />
-      {props.showSpend ? <SpendValue projectId={project.id} /> : null}
+      {/* Fixed trailing cells from `sm` up, so the status words and amounts line up down the list. */}
+      <div className="flex shrink-0 justify-end max-sm:empty:hidden sm:w-28">
+        <StatusChip status={chip} label={chip === "locked" ? copy.shell.status.locked : undefined} />
+      </div>
+      {props.showSpend ? (
+        <div className="flex shrink-0 justify-end max-sm:empty:hidden sm:w-20">
+          <SpendValue projectId={project.id} />
+        </div>
+      ) : null}
       <div className="relative z-10 shrink-0">
         <ProjectActions project={project} />
       </div>
@@ -221,13 +243,13 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; summary: 
 
 function SkeletonRows(props: { count: number }) {
   return (
-    <ul className="border-t border-border" aria-busy="true" aria-label={copy.common.loading}>
+    <ul aria-busy="true" aria-label={copy.common.loading}>
       {Array.from({ length: props.count }, (_, index) => (
-        <li key={index} className="flex min-h-11 items-center gap-3 border-b border-border py-1.5">
-          <Skeleton className="size-7 shrink-0 rounded-md" />
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Skeleton className="h-3.5 w-40 max-w-full" />
-            <Skeleton className="h-3 w-56 max-w-full" />
+        <li key={index} className="flex min-h-16 items-center gap-4 border-b border-border px-3 py-2.5">
+          <Skeleton className="size-10 shrink-0 rounded-lg" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Skeleton className="h-5 w-48 max-w-full" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
           </div>
         </li>
       ))}
@@ -281,7 +303,7 @@ export function ProjectsPage() {
 
   const searchable = active.length > SEARCHABLE_FROM;
   const needle = searchable ? query.trim().toLowerCase() : "";
-  const matches = (project: Project) => !needle || project.name.toLowerCase().includes(needle) || (project.description ?? "").toLowerCase().includes(needle);
+  const matches = (project: Project) => !needle || project.name.toLowerCase().includes(needle) || (project.description ?? "").toLowerCase().includes(needle) || (project.client ?? "").toLowerCase().includes(needle);
   const activity = (project: Project) => summaryById.get(project.id)?.lastActivityAt ?? 0;
   const byName = (a: Project, b: Project) => a.name.localeCompare(b.name, "nl");
   const order = (a: Project, b: Project) => {
@@ -296,7 +318,7 @@ export function ProjectsPage() {
   const showSpend = wide && backend.capabilities.usage && status.data?.keyMode === "workspace";
 
   const renderList = (list: Project[]) => (
-    <ul className="border-t border-border">
+    <ul>
       {list.map((project) => (
         <ProjectRow
           key={project.id}
@@ -312,85 +334,82 @@ export function ProjectsPage() {
     </ul>
   );
 
+  const searchRow = searchable ? (
+    <div className="flex flex-wrap items-center gap-3 pt-2">
+      <label className="relative min-w-0 flex-1 basis-72">
+        <span className="sr-only">{copy.projects.searchPlaceholder}</span>
+        <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-subtle-foreground" />
+        <Input size="lg" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.projects.searchPlaceholder} className="ps-11" data-testid="projects-search" />
+      </label>
+      {/* Native: two options need no popup, and phones get their own picker. */}
+      <div className="relative shrink-0">
+        <select
+          value={sort}
+          onChange={(event) => setSort(event.target.value === "name" ? "name" : "activity")}
+          aria-label={copy.projects.sortLabel}
+          className="h-12 min-w-44 appearance-none rounded-lg bg-surface-soft ps-4 pe-10 text-base text-foreground ring-1 ring-inset ring-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[16px]"
+        >
+          <option value="activity">{copy.projects.sortActivity}</option>
+          <option value="name">{copy.projects.sortName}</option>
+        </select>
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute end-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle-foreground" />
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TopBar
-        actions={
-          <Button variant="primary" size="sm" onClick={() => setNewProject(true)} disabled={readOnly} data-testid="new-workspace">
-            <Plus />
-            <span className="max-sm:sr-only">{copy.projects.new}</span>
-          </Button>
-        }
-      >
-        <PageTitle>{copy.projects.title}</PageTitle>
-      </TopBar>
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-16 sm:px-6 sm:pt-6">
-          {projects.isLoading ? (
-            <SkeletonRows count={4} />
-          ) : projects.isError ? (
-            <EmptyState
-              title={copy.errors.network}
-              action={
-                <Button variant="secondary" onClick={() => void projects.refetch()}>
-                  {copy.boot.retry}
-                </Button>
-              }
-            />
-          ) : active.length === 0 && archived.length === 0 ? (
-            // One invitation, no explanation (C6, P2).
-            <EmptyState
-              icon={<FolderPlus />}
-              title={copy.projects.emptyTitle}
-              action={
-                <Button variant="primary" size="lg" onClick={() => setNewProject(true)} disabled={readOnly}>
-                  <Plus />
-                  {copy.projects.new}
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              {searchable ? (
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-0 flex-1 basis-56">
-                    <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-subtle-foreground" />
-                    <input
-                      type="search"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder={copy.projects.searchPlaceholder}
-                      aria-label={copy.projects.searchPlaceholder}
-                      className="h-8 w-full rounded-full bg-background ps-8 pe-3.5 text-sm ring-1 ring-inset ring-input placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[16px] pointer-coarse:h-10"
-                    />
-                  </div>
-                  {/* Native: two options need no popup, and phones get their own picker. */}
-                  <div className="relative shrink-0">
-                    <select
-                      value={sort}
-                      onChange={(event) => setSort(event.target.value === "name" ? "name" : "activity")}
-                      aria-label={copy.projects.sortLabel}
-                      className="h-8 min-w-36 appearance-none rounded-full bg-background ps-3.5 pe-8 text-sm text-foreground ring-1 ring-inset ring-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[16px] pointer-coarse:h-10"
-                    >
-                      <option value="activity">{copy.projects.sortActivity}</option>
-                      <option value="name">{copy.projects.sortName}</option>
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle-foreground" />
-                  </div>
-                </div>
-              ) : null}
-
-              {settling ? <SkeletonRows count={Math.min(rows.length, 8)} /> : null}
-              {!settling && rows.length === 0 && needle ? <p className="py-10 text-center text-sm text-muted-foreground">{copy.projects.noMatches(query)}</p> : null}
-              {!settling && rows.length ? <section aria-label={copy.nav.projects}>{renderList(rows)}</section> : null}
-              {archived.length ? (
-                // The archive as a collapsed tail (S3): label only, rows below when opened.
-                <Disclosure label={copy.projects.archivedCount(archived.length)} size="sm" className="mt-6" panelClassName="ps-0 pt-2 opacity-80" testId="projects-archived">
-                  {renderList(archived)}
-                </Disclosure>
-              ) : null}
-            </>
-          )}
+      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="projects-page">
+        <div className="mx-auto w-full max-w-5xl">
+          <PageHeader
+            title={copy.projects.title}
+            actions={
+              <Button variant="primary" size="lg" onClick={() => setNewProject(true)} disabled={readOnly} data-testid="new-workspace" aria-label={copy.projects.new}>
+                <Plus />
+                <span className="max-sm:sr-only">{copy.projects.new}</span>
+              </Button>
+            }
+          >
+            {!projects.isLoading && !projects.isError && active.length + archived.length > 0 ? searchRow : null}
+          </PageHeader>
+          <div className="px-4 pb-16 sm:px-8">
+            {projects.isLoading ? (
+              <SkeletonRows count={4} />
+            ) : projects.isError ? (
+              <EmptyState
+                title={copy.errors.network}
+                action={
+                  <Button variant="secondary" onClick={() => void projects.refetch()}>
+                    {copy.boot.retry}
+                  </Button>
+                }
+              />
+            ) : active.length === 0 && archived.length === 0 ? (
+              // One invitation, no explanation (C6, P2).
+              <EmptyState
+                icon={<FolderPlus />}
+                title={copy.projects.emptyTitle}
+                action={
+                  <Button variant="primary" size="lg" onClick={() => setNewProject(true)} disabled={readOnly}>
+                    <Plus />
+                    {copy.projects.new}
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                {settling ? <SkeletonRows count={Math.min(rows.length, 8)} /> : null}
+                {!settling && rows.length === 0 && needle ? <p className="py-10 text-center text-base text-muted-foreground">{copy.projects.noMatches(query)}</p> : null}
+                {!settling && rows.length ? <section aria-label={copy.nav.projects}>{renderList(rows)}</section> : null}
+                {archived.length ? (
+                  // The archive as a collapsed tail (S3): label only, rows below when opened.
+                  <Disclosure label={copy.projects.archivedCount(archived.length)} size="md" className="mt-8" panelClassName="ps-0 pt-2 opacity-80" testId="projects-archived">
+                    {renderList(archived)}
+                  </Disclosure>
+                ) : null}
+              </>
+            )}
+          </div>
         </div>
       </main>
     </div>

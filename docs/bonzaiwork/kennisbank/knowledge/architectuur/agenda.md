@@ -8,7 +8,10 @@ sources:
   - id: plan
     resource: ../references/agenda-manager-plan.md
     title: "Agenda-manager: implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: uiv2
+    resource: ../references/ui-v2.md
+    title: "De nieuwe UI (v2)"
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
 status: draft
 ---
 # Agenda
@@ -26,11 +29,12 @@ packages/bonzaiwork-agenda (serverproces):
   quarters.ts   meting → kwartier          overview.ts  blokken en totalen per Bridge-post
   booking-doc.ts het boekdocument          store.ts     <userData>/bonzaiwork/agenda/*.json
   routes.ts     /bonzaiwork/agenda/*
-apps/bonzaiwork: pil, paneel (⌘J), tijdlijn, Bridge-post per project, export
+apps/bonzaiwork: statusregel in de zijbalk, paneel (⌘J), tijdlijn, Bridge-post per project, export
 ```
 
 Naar §3 van het plan. De UI rekent met `@bonzaiwork/agenda/model`, net als de server. Er verandert geen
-upstream-bestand.[^plan]
+upstream-bestand.[^plan] Sinds de nieuwe UI staat de agenda als statusregel onder in de zijbalk, niet meer als pil in
+de bovenbalk.[^uiv2]
 
 ## Besluiten
 
@@ -38,3 +42,4 @@ upstream-bestand.[^plan]
 - [Een boekdocument in plaats van zelf boeken](../besluiten/functies/agenda-boekdocument.md)
 
 [^plan]: Agendaplan §0, §1 en §3.
+[^uiv2]: UI v2, "Opbouw van het venster" en "Bewust anders dan DESIGN.md".

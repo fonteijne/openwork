@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "De app opent op Vandaag"
-description: "De startpagina is Vandaag: wat op je wacht, wat loopt, wat gebeurde terwijl je weg was en je werkdag; projecten zijn containers met tabbladen."
+description: "Vervangen door UI v2 (V2-1, V2-3): de app opende op Vandaag; nu op Voor jou."
 tags: [ui, vandaag, navigatie]
 decision_id: kennisbank/vandaag-als-start
 decision_status: genomen
@@ -12,10 +12,14 @@ sources:
   - id: app
     resource: ../../references/app-readme.md
     title: "README van de BonzaiWork-app"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
-status: draft
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+status: deprecated
 ---
 # De app opent op Vandaag
+
+> **Vervangen** door de nieuwe UI (v2): de app opent nu op **Voor jou** (`#/`), de taken staan op Taken. Zie
+> [De nieuwe UI vervangt de oude volledig](../platform/ui-v2-volledige-vervanging.md) (V2-1) en
+> [De zijbalk](zijbalk-voor-jou.md) (V2-3).
 
 ## Context
 

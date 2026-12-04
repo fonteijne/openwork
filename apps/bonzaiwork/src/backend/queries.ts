@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Brain, Project } from "./types";
+import type { AppStatus, AttentionItem, Backend, Brain, Chat, Page, Project } from "./types";
 
 export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 
@@ -49,6 +50,17 @@ export const keys = {
   todaySettings: ["today", "settings"] as const,
   /** Recent chats across projects; the limit is appended, so this prefix refreshes every size. */
   recent: ["recent-chats"] as const,
+  recordings: (projectId: string | null) => ["recordings", projectId ?? "all"] as const,
+  /** Every recording list (all, per project): a review or a new link changes several. */
+  allRecordings: ["recordings"] as const,
+  recording: (recordingId: string) => ["recording", recordingId] as const,
+  members: (projectId: string) => ["members", projectId] as const,
+  links: (projectId: string) => ["links", projectId] as const,
+  clients: ["clients"] as const,
+  /** The first page of one project's sessions, for the cross-project history (`useAllSessions`). */
+  sessions: (projectId: string) => ["sessions", projectId] as const,
+  /** Every project's sessions page: refresh after pinning, archiving or renaming a session. */
+  allSessions: ["sessions"] as const,
 };
 
 export function useStatus() {
@@ -68,16 +80,6 @@ export function useProject(projectId: string): { project: Project | null; isLoad
     isLoading: projects.isLoading,
     isError: projects.isError,
   };
-}
-
-export function useSummary(projectId: string, options: { poll?: boolean } = {}) {
-  const backend = useBackend();
-  return useQuery({
-    queryKey: keys.summary(projectId),
-    queryFn: () => backend.projects.summary(projectId),
-    staleTime: 10_000,
-    refetchInterval: options.poll ? 20_000 : false,
-  });
 }
 
 export function useUsage(projectId: string) {
@@ -280,4 +282,130 @@ export function useTodaySettings() {
 export function useRefreshToday() {
   const refresh = useRefresh();
   return () => refresh(keys.today, keys.brains);
+}
+
+/** Recorded meetings, newest first; null: all of them. Off where the backend has none. */
+export function useRecordings(projectId: string | null) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.recordings(projectId),
+    queryFn: () => backend.recordings.list(projectId),
+    enabled: backend.capabilities.recordings,
+    // A recording that is still being processed turns into a report on the server.
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+  });
+}
+
+/** One recording with its transcript. */
+export function useRecording(recordingId: string | null) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.recording(recordingId ?? "none"),
+    queryFn: () => backend.recordings.get(recordingId ?? ""),
+    enabled: Boolean(recordingId) && backend.capabilities.recordings,
+    staleTime: 10_000,
+  });
+}
+
+/** The project's team. Empty where the backend has no members (the UI shows "Alleen jij"). */
+export function useMembers(projectId: string) {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.members(projectId), queryFn: () => backend.members.list(projectId), enabled: backend.capabilities.members, staleTime: 60_000 });
+}
+
+/** The project's links, newest first. */
+export function useLinks(projectId: string) {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.links(projectId), queryFn: () => backend.links.list(projectId), enabled: backend.capabilities.links !== false, staleTime: 30_000 });
+}
+
+/** Every client used before, for the "Klant" suggestions. */
+export function useClients() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.clients, queryFn: () => backend.clients.list(), staleTime: 60_000 });
+}
+
+/** The project's files (same cache as the files tab and the reader). */
+export function useProjectFiles(projectId: string) {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.files(projectId), queryFn: () => backend.config.files(projectId), staleTime: 15_000 });
+}
+
+export type AllSessions = {
+  /** Top-level sessions (archived included, sub-tasks left out), newest first; undefined until the first project answered. */
+  data: Chat[] | undefined;
+  /** No project has answered yet. */
+  isLoading: boolean;
+  /** Every project failed (or the project list did). */
+  isError: boolean;
+  /** Projects whose sessions could not be read; their sessions are missing from `data`. */
+  failedProjectIds: string[];
+  /** Some project has older sessions than its first page: they are not in `data` (pinned ones are). */
+  hasOlder: boolean;
+};
+
+/**
+ * One project's first page with its pinned sessions that fall outside it added (newest first), so
+ * Vastgemaakt keeps a pinned session however many newer ones the project collects (live-2).
+ */
+export function withPinned(page: Page<Chat>, pinned: readonly Chat[]): Page<Chat> {
+  const known = new Set(page.items.map((chat) => chat.id));
+  const extra = pinned.filter((chat) => !known.has(chat.id));
+  if (!extra.length) return page;
+  return { ...page, items: [...page.items, ...extra].sort((a, b) => b.updatedAt - a.updatedAt) };
+}
+
+/** A project's first page of sessions plus its pinned sessions beyond that page. */
+async function sessionsWithPinned(backend: Backend, projectId: string): Promise<Page<Chat>> {
+  const page = await backend.chats.list(projectId, null);
+  // Without older pages every pinned session is already on this one.
+  if (page.nextCursor === null) return page;
+  const pinned = await backend.chats.pinned(projectId, page.items.map((chat) => chat.id)).catch(() => []);
+  return withPinned(page, pinned);
+}
+
+/**
+ * Sessions across every unarchived project except the personal agent, for `#/sessies` and the
+ * pinned sessions in the sidebar: the first page of `chats.list` per project (live: the newest 60
+ * sessions, sub-tasks included) plus every pinned session beyond it, merged and sorted by
+ * `updatedAt`. Older pages are not read; `hasOlder` says when a project has them.
+ */
+export function useAllSessions(): AllSessions {
+  const backend = useBackend();
+  const projects = useProjects();
+  const brains = useBrains();
+  const personal = new Set((brains.data ?? []).filter((brain) => brain.status.kind === "personal").map((brain) => brain.projectId));
+  const listed = (projects.data ?? []).filter((project) => project.archivedAt === null && !personal.has(project.id));
+  const listedKey = listed.map((project) => project.id).join("\n");
+  const projectsReady = projects.data !== undefined;
+  // Stable while the project set is: the merged list keeps its identity between renders.
+  const combine = useCallback(
+    (results: UseQueryResult<Page<Chat>>[]): AllSessions => {
+      const ids = listedKey ? listedKey.split("\n") : [];
+      const failedProjectIds = ids.flatMap((id, index) => (results[index]?.isError ? [id] : []));
+      const answered = results.filter((result) => result.data !== undefined);
+      const data = projectsReady && (answered.length > 0 || ids.length === 0)
+        ? answered.flatMap((result) => result.data?.items ?? []).filter((chat) => !chat.parentId).sort((a, b) => b.updatedAt - a.updatedAt)
+        : undefined;
+      return {
+        data,
+        isLoading: projects.isLoading || (ids.length > 0 && answered.length === 0 && failedProjectIds.length < ids.length),
+        isError: projects.isError || (ids.length > 0 && failedProjectIds.length === ids.length),
+        failedProjectIds,
+        hasOlder: answered.some((result) => (result.data?.nextCursor ?? null) !== null),
+      };
+    },
+    [listedKey, projectsReady, projects.isLoading, projects.isError],
+  );
+  return useQueries({
+    queries: listed.map((project) => ({
+      queryKey: keys.sessions(project.id),
+      queryFn: (): Promise<Page<Chat>> => sessionsWithPinned(backend, project.id),
+      refetchInterval: 30_000,
+      refetchOnWindowFocus: true,
+      staleTime: 10_000,
+    })),
+    combine,
+  });
 }

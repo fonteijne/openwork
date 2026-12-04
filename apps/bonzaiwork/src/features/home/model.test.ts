@@ -1,22 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Project, Routine } from "~/backend/types";
+import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 
-import { attentionKey, awayRows, defaultProjectId, lastUserText, nextRoutine, projectNeed } from "./model";
-
-const project = (id: string, pinned = false): Project => ({
-  id,
-  name: id,
-  path: `/p/${id}`,
-  description: null,
-  color: "jade",
-  icon: "folder",
-  pinned,
-  archivedAt: null,
-  key: { hasKey: true, keyHint: "…1234" },
-  defaultModel: null,
-  allowedModels: null,
-});
+import { attentionKey, awayRows, lastUserText, nextRoutine } from "./model";
 
 const chat = (id: string, projectId: string, updatedAt: number, extra: Partial<Chat> = {}): Chat => ({
   id,
@@ -66,16 +52,6 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
 
 const entry = (commit: string, author: string, at: number): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [] });
 
-describe("defaultProjectId", () => {
-  it("prefers the project used last when it is still listed", () => {
-    expect(defaultProjectId("b", [project("a", true), project("b")])).toBe("b");
-  });
-  it("falls back to the first pinned project, then the first", () => {
-    expect(defaultProjectId("gone", [project("a"), project("b", true)])).toBe("b");
-    expect(defaultProjectId(null, [project("a"), project("b")])).toBe("a");
-    expect(defaultProjectId(null, [])).toBeNull();
-  });
-});
 
 describe("attentionKey", () => {
   it("keys a routine by its reason, so a missed and a failed run are two cards", () => {
@@ -129,16 +105,9 @@ describe("nextRoutine", () => {
     expect(nextRoutine([routine("a", "active", 300), soonest, routine("c", "inactive", 100), routine("d", "active", 50)], 100)).toBe(soonest);
     expect(nextRoutine([], 100)).toBeNull();
   });
-});
-
-describe("projectNeed", () => {
-  it("returns the first card of that project, never a proposal", () => {
-    const items: AttentionItem[] = [
-      { kind: "proposal", proposal: { id: "x", preference: "p", reason: null, at: 1 }, at: 1 },
-      { kind: "chat_failed", projectId: "p", chatId: "c", chatTitle: "c", error: { kind: "unknown", detail: null }, at: 1 },
-    ];
-    expect(projectNeed("p", items)?.kind).toBe("chat_failed");
-    expect(projectNeed("q", items)).toBeNull();
+  it("skips a run that is already past (the Updates tab's 'Volgende' line uses it too)", () => {
+    expect(nextRoutine([routine("late", "active", 500), routine("past", "active", 50), routine("off", "inactive", 200)], 100)?.id).toBe("late");
+    expect(nextRoutine([routine("none", "active", null)], 100)).toBeNull();
   });
 });
 

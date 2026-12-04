@@ -3,9 +3,16 @@
 /*
  * BonzaiWork visual system. Token names follow OpenWork's DESIGN.md (V1-V4):
  * semantic vars (--background, --muted, --border, --primary, ...) over color
- * scales. BonzaiWork's own look: ink neutrals, a warm sand for the sidebar and
- * soft surfaces, and one electric blue for the primary action and focus.
- * Pill-shaped controls, generous 24px cards, hardly any shadow.
+ * scales. BonzaiWork's own look (UI v2): a warm stone window shell (tab bar and
+ * sidebar) around one white content card, sand for document cards and the
+ * project band, ink neutrals, and one electric blue for the primary action,
+ * links and focus. Pill-shaped controls, generous 24px cards, hardly any shadow.
+ *
+ * Type scale: xs..xl keep V1's compact body sizes; 2xl/3xl/4xl are the v2
+ * display sizes from the product owner's sketches (24/32/40px). That exceeds
+ * DESIGN.md V1 (headings <= 20px) on purpose. Keep the t-shirt names: cn()
+ * (tailwind-merge) knows them as font sizes; a custom name would be read as a
+ * color and dropped next to a text color.
  */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -20,6 +27,10 @@
 
   /* Sand (warm surfaces) and electric blue (the one accent). */
   --sand-1: #fcfaf9; --sand-2: #f8f3f0; --sand-3: #f2e9e4; --sand-4: #ebdfd8; --sand-5: #e3d4cb;
+  /* sand-6: the project header band and the callout in documents. Text on it: foreground or muted-foreground (subtle is below AA). */
+  --sand-6: #ddcfc1;
+  /* Stone (UI v2): the window shell (tab bar, sidebar) and filled pills on the white card. */
+  --stone-2: #f1f0ec; --stone-3: #e9e8e2; --stone-4: #e0ded7;
   --electric-3: #ebebfc; --electric-9: #0000d2; --electric-10: #0000a8; --electric-11: #0000d2;
   /* Readable on the dark toast and tooltip in both themes. */
   --electric-on-ink: #a3a3ff;
@@ -58,13 +69,17 @@
   --warning-foreground: var(--amber-11);
   --selection: rgba(0, 0, 210, 0.14);
   --backdrop: rgba(35, 35, 35, 0.4);
+  /* The window shell behind the content card, and the soft fill for panels, inputs and info boxes inside it. */
+  --shell: var(--stone-3);
+  --surface-soft: var(--ink-2);
 
-  --dls-sidebar: var(--sand-3);
+  --dls-sidebar: var(--shell);
   --dls-hover: rgba(35, 35, 35, 0.05);
   --dls-active: rgba(35, 35, 35, 0.08);
   --dls-user-bubble: var(--sand-3);
   --dls-radius: 16px;
   --dls-radius-lg: 24px;
+  --dls-radius-dialog: 32px;
   --radius: 0.625rem;
   --dls-card-shadow: 0 0 0 1px rgba(35, 35, 35, 0.06);
   --dls-shell-shadow: 0 20px 80px rgba(0, 0, 0, 0.12);
@@ -90,12 +105,17 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --ink-1: #111111; --ink-2: #181818; --ink-3: #1f1f1f; --ink-4: #272727;
-  --ink-5: #303030; --ink-6: #3b3b3b; --ink-7: #484848; --ink-8: #5c5c5c;
+  /* The low steps sit a little higher than a plain near-black ramp, so the content card (ink-2) lifts off the
+     near-black shell by about the same lightness step as white off stone in light (sketch intent). */
+  --ink-1: #141414; --ink-2: #1c1c1c; --ink-3: #232323; --ink-4: #2b2b2b;
+  --ink-5: #343434; --ink-6: #3f3f3f; --ink-7: #4b4b4b; --ink-8: #5e5e5e;
   --ink-9: #8d8d8d; --ink-10: #a6a6a6; --ink-11: #c0b9b3; --ink-12: #f2e9e4;
 
   /* Warm dark sand: the sidebar and the user bubble keep their hue. */
   --sand-1: #1d1a18; --sand-2: #241f1c; --sand-3: #2b2521; --sand-4: #352e29; --sand-5: #403832;
+  --sand-6: #4a4038;
+  /* Warm dark stone: pills one clear step above the page (ink-2); stone-4 also clears the dialog surface (ink-4). */
+  --stone-2: #252421; --stone-3: #302e2b; --stone-4: #3d3a36;
   /* Saturated electric for surfaces (white text reads at 5.6:1), a light electric for text and the ring. */
   --electric-3: #1f1f5a; --electric-9: #4a4aff; --electric-10: #6060ff; --electric-11: #b0b0ff;
 
@@ -132,8 +152,11 @@
   --warning-foreground: var(--amber-11);
   --selection: rgba(74, 74, 255, 0.35);
   --backdrop: rgba(0, 0, 0, 0.6);
+  /* The shell is a warm near-black well below the page, so the content card (ink-2 + card ring) lifts off it as in light. */
+  --shell: #0a0908;
+  --surface-soft: var(--ink-3);
 
-  --dls-sidebar: var(--sand-3);
+  --dls-sidebar: var(--shell);
   --dls-hover: rgba(242, 233, 228, 0.07);
   --dls-active: rgba(242, 233, 228, 0.12);
   --dls-user-bubble: var(--sand-3);
@@ -165,6 +188,16 @@
   --text-lg--line-height: 1.45;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.3;
+  /* UI v2 display sizes (sketches): source titles and document h2; question and answer headline; page titles. */
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.3;
+  --text-2xl--letter-spacing: -0.02em;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.2;
+  --text-3xl--letter-spacing: -0.025em;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 1.1;
+  --text-4xl--letter-spacing: -0.025em;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -186,6 +219,8 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning-foreground: var(--warning-foreground);
   --color-sidebar: var(--dls-sidebar);
+  --color-shell: var(--shell);
+  --color-surface-soft: var(--surface-soft);
   --color-hover: var(--dls-hover);
   --color-active: var(--dls-active);
   --color-user-bubble: var(--dls-user-bubble);
@@ -212,8 +247,13 @@
   --color-sand-3: var(--sand-3);
   --color-sand-4: var(--sand-4);
   --color-sand-5: var(--sand-5);
+  --color-sand-6: var(--sand-6);
+  --color-stone-2: var(--stone-2);
+  --color-stone-3: var(--stone-3);
+  --color-stone-4: var(--stone-4);
   --color-electric-3: var(--electric-3);
   --color-electric-9: var(--electric-9);
+  --color-electric-10: var(--electric-10);
   --color-electric-11: var(--electric-11);
   --color-electric-on-ink: var(--electric-on-ink);
   --color-backdrop: var(--backdrop);
@@ -242,6 +282,8 @@
   --radius-xl: calc(var(--radius) + 0.5rem);
   --radius-shell: var(--dls-radius);
   --radius-window: var(--dls-radius-lg);
+  /* Hero dialogs (new project). cn() keeps unknown radius names next to rounded-window, so use one or the other, never both. */
+  --radius-dialog: var(--dls-radius-dialog);
 
   --shadow-card: var(--dls-card-shadow);
   --shadow-shell: var(--dls-shell-shadow);
@@ -307,19 +349,16 @@
  * Window chrome in the desktop shell. Its preload marks <html> with
  * .openwork-electron and the platform; the window draws its own title bar:
  * macOS traffic lights top-left (x 20, y 18), a 40px control overlay
- * top-right elsewhere. Headers move the window; their controls stay clickable.
+ * top-right elsewhere. UI v2: the top tab bar (`tabs`) is the title bar at
+ * every width; onboarding, which has no shell, keeps its own `strip`. Other
+ * `data-titlebar` values left on inner headers do nothing any more. Empty bar
+ * space moves the window; its links and buttons stay clickable.
  */
-.openwork-electron [data-titlebar] { app-region: drag; user-select: none; }
-.openwork-electron [data-titlebar] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
-.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="sidebar"] { padding-inline-start: 84px; }
-@media (max-width: 1023px) {
-  /* The sidebar is a drawer here, so the page header is top-left. */
-  .openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="page"] { padding-inline-start: 84px; }
-}
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="sidecar"] { padding-inline-end: 148px; }
-/* The page header reaches the top-right corner, unless a pinned sidecar sits beside it. */
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="page"] { padding-inline-end: 148px; }
-:is(.openwork-platform-windows, .openwork-platform-linux) [data-sidecar-pinned] [data-titlebar="page"] { padding-inline-end: 1rem; }
+.openwork-electron :is([data-titlebar="tabs"], [data-titlebar="strip"]) { app-region: drag; user-select: none; }
+.openwork-electron [data-titlebar="tabs"] :is(a, button, input, select, textarea, label, [role="button"], [tabindex]) { app-region: no-drag; }
+/* --titlebar-start: the bar's start padding, so its first cluster can end where the sidebar ends. */
+.openwork-platform-mac:not([data-window-fullscreen="true"]) [data-titlebar="tabs"] { --titlebar-start: 84px; padding-inline-start: 84px; }
+:is(.openwork-platform-windows, .openwork-platform-linux) [data-titlebar="tabs"] { padding-inline-end: 148px; }
 
 /* Project colors (a token, never a free hex: frontend-contract §7.1). */
 [data-project-color="sage"] { --project-solid: var(--ink-10); --project-soft: var(--ink-3); --project-ink: var(--ink-11); }
@@ -397,6 +436,74 @@
   white-space: nowrap;
 }
 .bw-prose th { font-weight: 600; }
+
+/*
+ * UI v2 answer and document prose: use together with .bw-prose (`bw-prose bw-prose-lg`). 16px body,
+ * big headings from the sketches (the first # or ## of an answer is its headline), ordered lists with
+ * electric zero-padded numbers ("01") in a hanging column, and a blockquote as a sand callout
+ * ("Bewuste keuzes"). Text on the callout stays foreground/muted-foreground (AA on sand-6).
+ */
+.bw-prose-lg {
+  font-size: var(--text-lg);
+  line-height: 1.65;
+}
+.bw-prose-lg p,
+.bw-prose-lg ul,
+.bw-prose-lg ol,
+.bw-prose-lg pre,
+.bw-prose-lg table { margin: 0.75em 0; }
+.bw-prose-lg h1,
+.bw-prose-lg h2,
+.bw-prose-lg h3,
+.bw-prose-lg h4 { font-weight: 600; margin: 1.4em 0 0.5em; }
+.bw-prose-lg h1 { font-size: var(--text-3xl); line-height: var(--text-3xl--line-height); letter-spacing: var(--text-3xl--letter-spacing); margin-top: 1.1em; }
+.bw-prose-lg h2 { font-size: var(--text-2xl); line-height: var(--text-2xl--line-height); letter-spacing: var(--text-2xl--letter-spacing); }
+.bw-prose-lg h3 { font-size: var(--text-xl); line-height: var(--text-xl--line-height); letter-spacing: -0.01em; }
+.bw-prose-lg h4 { font-size: 1em; line-height: 1.45; }
+.bw-prose-lg > :first-child { margin-top: 0; }
+.bw-prose-lg li { margin: 0.4em 0; }
+/* Top-level ordered lists: "01", "02" in electric, left-aligned in a hanging column. counter(list-item) honours <ol start>. */
+.bw-prose-lg > ol,
+.bw-prose-lg > blockquote > ol { list-style: none; padding-inline-start: 2.5rem; }
+.bw-prose-lg > ol > li,
+.bw-prose-lg > blockquote > ol > li { position: relative; }
+.bw-prose-lg > ol > li::before,
+.bw-prose-lg > blockquote > ol > li::before {
+  content: counter(list-item, decimal-leading-zero);
+  position: absolute;
+  inset-inline-start: -2.5rem;
+  color: var(--electric-11);
+  font-size: 0.875em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* The li's line box (1.65 x its size) at this smaller size, so the number sits on the text's first line. */
+  line-height: calc(1.65em / 0.875);
+}
+.bw-prose-lg pre { font-size: var(--text-base); }
+.bw-prose-lg table { font-size: var(--text-base); }
+/* The callout: flat sand-6 on the page or the soft document panel (no hairline, no shadow: V3). */
+.bw-prose-lg blockquote {
+  margin: 1.25em 0;
+  padding: 1.25rem 1.5rem;
+  border: 0;
+  border-radius: var(--radius-shell);
+  background: var(--sand-6);
+  color: var(--foreground);
+}
+.bw-prose-lg blockquote > :first-child { margin-top: 0; }
+.bw-prose-lg blockquote > :last-child { margin-bottom: 0; }
+.bw-prose-lg blockquote p { margin: 0.5em 0; }
+.bw-prose-lg blockquote :is(h1, h2, h3, h4) { font-size: 1em; line-height: 1.45; letter-spacing: 0; margin: 0 0 0.5em; }
+.bw-prose-lg blockquote code { background: rgba(35, 35, 35, 0.08); }
+[data-theme="dark"] .bw-prose-lg blockquote code { background: rgba(242, 233, 228, 0.1); }
+.bw-prose-lg blockquote li::marker { color: var(--muted-foreground); }
+/* An answer's own first heading is its headline (sketch 02: "Begin met drie kernflows"), as big as the question above it. */
+.bw-answer > :is(h1, h2):first-child {
+  font-size: var(--text-3xl);
+  line-height: var(--text-3xl--line-height);
+  letter-spacing: var(--text-3xl--letter-spacing);
+  margin-bottom: 0.35em;
+}
 
 /* V6: shimmer only on the step that is running now. */
 @keyframes bw-shimmer {

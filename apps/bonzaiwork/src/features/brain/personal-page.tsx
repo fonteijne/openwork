@@ -1,18 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { BookOpen, FolderOpen, MessageSquarePlus } from "lucide-react";
+import { BookOpen, FolderOpen, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrains, useProjects, useRoutines, useStatus } from "~/backend/queries";
 import type { Brain, Project, RemoteCheck, RoutineInput } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
-import { PageTitle, TopBar } from "~/components/top-bar";
+import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/field";
-import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
+import { Locked, Row, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { href, navigate } from "~/lib/router";
@@ -30,20 +30,24 @@ import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
 import { TypedFolder, usePersonalSetup } from "./personal-setup";
+import { BrainPageSections, BrainSection } from "./section";
 
 const PREFERENCES = "_meta/voorkeuren.md";
 
 /** At most this many chats on the page; the full list lives under "Jouw brein" in the sidebar. */
 const MAX_CHATS = 5;
 
+/** The app's one page column (as Sessies, Instellingen): the title starts where every other page title starts. */
 function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TopBar actions={props.actions}>
-        <PageTitle>{copy.shell.brain}</PageTitle>
-      </TopBar>
-      <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.brain.personal.label}>
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 pt-5 pb-16 sm:px-6">{props.children}</div>
+      <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.brain.personal.label} data-testid="personal-page">
+        <div className={PAGE_COLUMN}>
+          <PageHeader title={copy.shell.brain} actions={props.actions} />
+          <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">
+            <BrainPageSections.Provider value>{props.children}</BrainPageSections.Provider>
+          </div>
+        </div>
       </main>
     </div>
   );
@@ -101,7 +105,7 @@ function PreferencesSection(props: { brain: Brain; readOnly: boolean }) {
     [teamKey],
   );
   return (
-    <Section title={copy.brain.personal.preferences}>
+    <BrainSection title={copy.brain.personal.preferences}>
       <Row
         label={hasPreferences ? copy.brain.personal.preferencesRow : <span className="font-normal text-muted-foreground">{copy.brain.personal.preferencesNone}</span>}
         action={
@@ -130,7 +134,7 @@ function PreferencesSection(props: { brain: Brain; readOnly: boolean }) {
       />
       <RoutineEditor open={planning} onOpenChange={setPlanning} routine={null} projectId={props.brain.projectId} template={template} onSaved={() => void routines.refetch()} />
       <FilePreview projectId={props.brain.projectId} chatId={null} path={preview} onClose={() => setPreview(null)} />
-    </Section>
+    </BrainSection>
   );
 }
 
@@ -206,9 +210,9 @@ function startChat(projectId: string) {
 
 function NewChatButton(props: { projectId: string }) {
   return (
-    <Button variant="primary" size="sm" data-testid="brain-new-chat" onClick={() => startChat(props.projectId)}>
-      <MessageSquarePlus />
-      {copy.chatList.newChat}
+    <Button variant="primary" size="lg" data-testid="brain-new-chat" onClick={() => startChat(props.projectId)}>
+      <Plus />
+      {copy.ui2.shell.newSession}
     </Button>
   );
 }
@@ -226,7 +230,7 @@ function ChatsSection(props: { project: Project }) {
     [chats],
   );
   return (
-    <Section title={copy.brain.personal.chats}>
+    <BrainSection title={copy.brain.personal.chats}>
       {chatsState === "loading" && !recent.length ? (
         <div className="flex flex-col gap-3 py-3" aria-busy="true">
           <Skeleton className="h-4 w-72" />
@@ -241,7 +245,7 @@ function ChatsSection(props: { project: Project }) {
       ) : (
         <Row label={<span className="font-normal text-muted-foreground">{copy.brain.personal.chatsNone}</span>} />
       )}
-    </Section>
+    </BrainSection>
   );
 }
 
@@ -256,7 +260,7 @@ function DisconnectRow(props: { brain: Brain; readOnly: boolean }) {
   const disconnect = async () => {
     await run("disconnect", () => brains.unregister(props.brain.projectId), copy.brain.personal.disconnected);
     setOpen(false);
-    // The project shows up between the others again, and Vandaag loses its rounds.
+    // The project shows up between the others again, and Voor jou loses its rounds.
     await Promise.all([client.invalidateQueries({ queryKey: keys.projects }), client.invalidateQueries({ queryKey: keys.today })]);
   };
   return (
@@ -302,8 +306,8 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
         </ProjectRuntimeProvider>
       ) : null}
       <PreferencesSection brain={brain} readOnly={props.readOnly} />
-      {/* One agent: what it does on Vandaag is set in the app settings, reached from here. */}
-      <Section title={copy.today.settings.group}>
+      {/* One agent: what it does on Voor jou and Taken is set in the app settings, reached from here. */}
+      <BrainSection title={copy.today.settings.group}>
         <Row
           label={copy.today.settings.onPage}
           action={
@@ -312,13 +316,13 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
             </Button>
           }
         />
-      </Section>
+      </BrainSection>
       <KnowledgeSection projectId={brain.projectId} readOnly={props.readOnly} onOpen={setPreview} />
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />
-      <Section title={copy.brain.personal.privacy}>
+      <BrainSection title={copy.brain.personal.privacy}>
         <ExcludedRow key={brain.status.excluded.join(",")} brain={brain} readOnly={props.readOnly} />
         <PrivateRepoRow brain={brain} readOnly={props.readOnly} />
-      </Section>
+      </BrainSection>
       <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
         <div className="border-t border-border">
           <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{brain.path}</code>} action={<OpenFolderButton path={brain.path} />} />
@@ -346,9 +350,9 @@ export function PersonalPage() {
   if (!backend.capabilities.brains) {
     return (
       <Shell>
-        <Section title={copy.brain.personalTitle}>
+        <BrainSection title={copy.brain.personalTitle}>
           <Row label={copy.brain.personalTitle} value={<Locked>{copy.brain.locked}</Locked>} />
-        </Section>
+        </BrainSection>
       </Shell>
     );
   }
