@@ -10,6 +10,17 @@ nog niet in `main` (`main` staat op `fbaaf397`, 2 november 2026, fonteijne/openw
 
 ## Volgende release
 
+### Doen bij het installeren: de oude app eerst weghalen (Mac)
+
+BonzaiWork heeft een eigen icoon (zie "Eigen icoon en naam" hieronder). Haal op een Mac eerst de oude app
+weg, anders kan macOS het oude icoon blijven tonen:
+
+1. Sluit BonzaiWork af (⌘Q).
+2. Haal hem uit het Dock (rechtsklik → Opties → Verwijder uit Dock) en verwijder hem uit Programma's.
+3. Installeer de nieuwe en zet die weer in het Dock.
+
+Je projecten, sessies en key blijven bewaard: die staan niet in de app zelf.
+
 ### Doen na het bijwerken: je agent schoon opzetten
 
 Je persoonlijke brein heet nu **Agent** en begint voortaan leeg, in een map die BonzaiWork zelf maakt. Had
@@ -112,6 +123,14 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   kopie meer van.
 - **"Vraag de agent"** op de kaart "Bijwerken is gestopt": start een chat die het probleem in het brein oplost.
 
+**Eigen icoon en naam**
+
+- **Een eigen icoon.** BonzaiWork heeft nu zijn eigen icoon, de bonsai op blauw, in plaats van dat van
+  OpenWork: in het Dock, in Finder, bij ⌘⇥ en bij het installeren.
+- **BonzaiWork in de menubalk.** Op een Mac staat in de menubalk en in het app-menu nu BonzaiWork. Bij het
+  starten staat er nog even "OpenWork"; zodra het venster geladen is, wordt dat BonzaiWork.
+- **Je key blijft werken.** Je hoeft hem niet opnieuw in te voeren.
+
 ### Opgelost
 
 - De eerste beurt in een net aangemaakt brein werd niet vastgelegd of gedeeld.
@@ -164,3 +183,11 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Niet getest op macOS**: de verpakte build met echte LiteLLM voor `v0.18.64` tot en met `v0.18.66`; de
   laatste stand die daar wel op getest is, is `v0.18.63`. Op Windows is niets getest
   ([`windows.md`](./windows.md)).
+- **Icoon en naam niet op een Mac getest** (alleen de verpakte Linux-build met de smoketest): niet hoe
+  lang "OpenWork" bij het starten in de menubalk staat, niet of macOS 26 het icoon op een grijze plaat zet,
+  en niet of macOS na het bijwerken een oud icoon vasthoudt. Hoe je het op een Mac controleert, staat in de
+  [README](./README.md) onder "Branding".
+- **Keychain en app-gegevens blijven gedeeld met OpenWork**, met opzet: het keychain-item heet nog
+  "OpenWork Safe Storage" en de gegevens staan nog in `~/Library/Application Support/com.differentai.openwork`.
+  Een eigen naam daarvoor betekent dat iedereen de key opnieuw moet invoeren; dat komt mee met het
+  besluit over `appId` en signing (O4).

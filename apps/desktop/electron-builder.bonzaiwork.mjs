@@ -2,7 +2,7 @@
 // `extends` unions arrays, so a YAML overlay could not replace upstream's UI
 // in app-dist or drop its GitHub publish target. This file reads upstream's
 // config as-is (later upstream changes still apply) and swaps only what is
-// BonzaiWork's: the UI, the Electron entry, identity, and update feed.
+// BonzaiWork's: the UI, the Electron entry, identity, icons and update feed.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,13 @@ const publishUrl = process.env.BONZAIWORK_PUBLISH_URL?.trim();
 const withOurUi = (resources) => (resources ?? []).map((entry) =>
   isObject(entry) && entry.from === "../app/dist" ? { ...entry, from: "../bonzaiwork/dist" } : entry);
 
+// Our icons (apps/bonzaiwork/scripts/make-icons.mjs), relative to this directory like upstream's.
+const icons = "../bonzaiwork/resources/icons";
+// Upstream's runtime icons (window, taskbar, notifications, Linux launcher) become ours.
+const OUR_ICONS = new Map([["resources/icons/icon.png", `${icons}/icon.png`], ["resources/icons/linux", `${icons}/linux`]]);
+const withOurIcons = (resources) => (resources ?? []).map((entry) =>
+  isObject(entry) && OUR_ICONS.has(entry.from) ? { ...entry, from: OUR_ICONS.get(entry.from) } : entry);
+
 const config = {
   ...upstream,
   // O4: final appId and signing identity are still open.
@@ -58,12 +65,31 @@ const config = {
   // No update feed until O4 names one; never OpenWork's GitHub releases.
   publish: publishUrl ? [{ provider: "generic", url: publishUrl }] : null,
   artifactName: "bonzaiwork-${os}-${arch}-${version}.${ext}",
-  linux: { ...upstream.linux, executableName: "bonzaiwork" },
+  linux: { ...upstream.linux, executableName: "bonzaiwork", icon: `${icons}/linux`, extraResources: withOurIcons(upstream.linux?.extraResources) },
   mac: {
     ...upstream.mac,
+    icon: `${icons}/icon.icns`,
     extendInfo: Object.fromEntries(Object.entries(upstream.mac?.extendInfo ?? {})
       .map(([key, value]) => [key, typeof value === "string" ? value.replaceAll("OpenWork", productName) : value])),
   },
+  win: { ...upstream.win, icon: `${icons}/icon.ico`, extraResources: withOurIcons(upstream.win?.extraResources) },
 };
+
+// An upstream sync that adds or moves an icon must fail here, not ship OpenWork's art. Fails on: a missing
+// icon of ours; any path into upstream's resources/icons; an `icon`/`…Icon` key that is not ours; and
+// anything copied to icons/ (where main.mjs finds its runtime icons) from elsewhere than our folder, so a
+// moved upstream source folder fails too (then map it in OUR_ICONS).
+for (const file of ["icon.icns", "icon.ico", "icon.png", ...[16, 24, 32, 48, 64, 96, 128, 256, 512].map((size) => `linux/${size}x${size}.png`)]) {
+  if (!existsSync(join(here, icons, file))) throw new Error(`BonzaiWork icon missing: ${file} (pnpm --filter @bonzaiwork/app icons)`);
+}
+const isOurs = (path) => typeof path === "string" && path.startsWith(`${icons}/`);
+JSON.stringify(config, (key, value) => {
+  if (typeof value === "string" && /^(\.\/)?resources\/icons\b/.test(value)) throw new Error(`OpenWork icon in the BonzaiWork build (${key}: ${value})`);
+  if (typeof value === "string" && /icon$/i.test(key) && !isOurs(value)) throw new Error(`Icon not from ${icons} in the BonzaiWork build (${key}: ${value})`);
+  if (isObject(value) && typeof value.to === "string" && /^(\.\/)?icons(\/|$)/.test(value.to) && !isOurs(value.from)) {
+    throw new Error(`Runtime icon not from ${icons} in the BonzaiWork build (${String(value.from)} -> ${value.to}); map it in OUR_ICONS`);
+  }
+  return value;
+});
 
 export default config;

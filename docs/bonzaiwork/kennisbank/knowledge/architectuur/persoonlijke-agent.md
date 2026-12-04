@@ -1,14 +1,20 @@
 ---
 type: System
 title: "Persoonlijke agent"
-description: "Taken, mail, Slack, beloftes en afspraken op Vandaag, elk met de eerste stap al gedaan; de agent leest en stelt voor, de gebruiker verstuurt."
-tags: [vandaag, agent, taken]
+description: "Taken, mail, Slack, beloftes en afspraken op Voor jou en Taken, elk met de eerste stap al gedaan; de agent leest en stelt voor, de gebruiker verstuurt."
+tags: [vandaag, voor-jou, agent, taken]
 resource: ../../../../../packages/bonzaiwork-today
 sources:
   - id: plan
     resource: ../references/persoonlijke-agent-plan.md
     title: Persoonlijke agent op Vandaag
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: uiv2
+    resource: ../references/ui-v2.md
+    title: "De nieuwe UI (v2)"
+  - id: routes
+    resource: ../references/ontbrekende-server-routes.md
+    title: "Ontbrekende server-routes"
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
 status: draft
 ---
 # Persoonlijke agent
@@ -16,6 +22,11 @@ status: draft
 Vandaag toonde eerst alleen wat op je wacht van agents. De persoonlijke agent voegt toe wat op je wacht
 van de wereld: taken, mail, Slack, afspraken en beloftes. Het doel is **uitvoeren omzetten in
 beoordelen**: elk item komt binnen met de eerste stap al gedaan.[^plan]
+
+Sinds de nieuwe UI heet Vandaag **Voor jou** (`#/`): daar staan de kaarten, "Start hier" en de taken voor vandaag.
+De to-do's staan op **Taken** (`#/taken`). In de instellingen heet het "Agent (Voor jou en Taken)". De UI-code staat
+in `apps/bonzaiwork/src/features/home/`, `tasks/` en `today/`.[^uiv2] Live toont Taken alleen eigen open to-do's met
+een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
 
 ## Opbouw
 
@@ -36,3 +47,5 @@ De koppelingen met Microsoft 365 en Slack zijn alleen tegen nagebouwde tegenhang
 - [Alleen de gebruiker verstuurt](../besluiten/functies/alleen-gebruiker-verstuurt.md)
 
 [^plan]: Plan persoonlijke agent, status, §0, §1 en §7.
+[^uiv2]: UI v2, "Schermen", "Waar oude functies naartoe zijn" en "Code".
+[^routes]: Ontbrekende server-routes, "Taken".

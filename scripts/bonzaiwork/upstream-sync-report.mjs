@@ -30,9 +30,12 @@ if (!args.base || !args.head) {
 // Upstream files our layer leans on without patching them. A change here does
 // not conflict, but can still break the packaged app or the LiteLLM-only policy.
 const WATCH = [
-  ["apps/desktop/electron/main.mjs", "de BonzaiWork-entry laadt deze ongewijzigd (`desktop-main/main.ts`)"],
+  ["apps/desktop/electron/main.mjs", "de BonzaiWork-entry laadt deze ongewijzigd (`desktop-main/main.ts`); de UI roept `__applyBrandAppName` aan voor de naam in de macOS-menubalk (`src/lib/native-app-name.ts`)"],
+  ["apps/desktop/electron/brand-app-name.mjs", "zet de naam in de macOS-menubalk, het app-menu en de venstertitel voor `__applyBrandAppName`"],
+  ["apps/desktop/electron/preload.mjs", "`meta.platform` en `invokeDesktop`: de naam in de macOS-menubalk (`src/lib/native-app-name.ts`) en de desktopbrug"],
   ["apps/desktop/electron/updater.mjs", "updater-feed staat op upstream (werkstroom C)"],
   ["apps/desktop/electron-builder.yml", "`electron-builder.bonzaiwork.mjs` leest deze in"],
+  ["apps/desktop/electron-builder.base.yml", "iconen en `extraResources`: `electron-builder.bonzaiwork.mjs` vervangt de icoonpaden"],
   ["apps/desktop/package.json", "verpakken van de desktop-app"],
   ["apps/server/src/openwork-runtime-config.ts", "provider-mirror; de gate verhuisde hier al eens naartoe"],
   ["apps/server/src/opencode-models-url.ts", "modelcatalogus-URL (geen verkeer naar openworklabs.com)"],

@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "build:electron-entry": "node ./scripts/build-electron-entry.mjs",
     "package": "node ./scripts/package.mjs",
+    "icons": "node ./scripts/make-icons.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

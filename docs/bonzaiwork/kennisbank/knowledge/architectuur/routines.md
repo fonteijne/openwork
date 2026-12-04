@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Routines"
-description: "Een prompt die op een schema in een project draait en een nieuwe chat oplevert; de planner draait in het serverproces, dus alleen als de app open is."
+description: "Een prompt die op een schema in een project draait en een nieuwe sessie oplevert; de planner draait in het serverproces, dus alleen als de app open is."
 tags: [routines, planner]
 resource: ../../../../../packages/bonzaiwork-routines
 sources:
@@ -14,13 +14,16 @@ sources:
   - id: code
     resource: ../../../../../packages/bonzaiwork-routines/src/routines.ts
     title: routines.ts
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: uiv2
+    resource: ../references/ui-v2.md
+    title: "De nieuwe UI (v2)"
+generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
 status: draft
 ---
 # Routines
 
-Een routine is een prompt die op een schema in een project draait en een nieuwe chat oplevert; een
-lokale variant van een automation.[^contract] De planner (`packages/bonzaiwork-routines`) draait in
+Een routine is een prompt die op een schema in een project draait en een nieuwe
+[sessie](../begrippen/sessie.md) oplevert; een lokale variant van een automation.[^contract] De planner (`packages/bonzaiwork-routines`) draait in
 het serverproces: opslag, schema, runs als chat, en breinen per routine.[^readme]
 
 ## Gedrag
@@ -31,6 +34,8 @@ het serverproces: opslag, schema, runs als chat, en breinen per routine.[^readme
   engine dan voor die breinen, en alleen voor zijn eigen runs.[^code]
 - De routes staan in contract §7.4 (`/bonzaiwork/routines`); zonder die routes toont de UI de
   vergrendelde staat.[^contract]
+- In de UI staan de routines van een project in het tabblad Updates (het oude `#/p/:id/routines` komt daar uit), en
+  alle routines op `#/routines`, via het gebruikersmenu.[^uiv2]
 
 ## Zie ook
 
@@ -40,3 +45,4 @@ het serverproces: opslag, schema, runs als chat, en breinen per routine.[^readme
 [^contract]: Frontend-contract §2 (Routine), §5.6, §7.4 en §8 (R1).
 [^readme]: README, "Wat er staat".
 [^code]: Commentaar bovenaan `routines.ts`.
+[^uiv2]: UI v2, "Opbouw van het venster", "Schermen" en "Waar oude functies naartoe zijn".

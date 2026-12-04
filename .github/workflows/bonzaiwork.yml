@@ -91,6 +91,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @openwork/types build
 
+      - name: App icons complete and generated from their source (no browser needed)
+        run: node apps/bonzaiwork/scripts/make-icons.mjs --check
+
       - name: Typecheck (upstream surfaces we patch or import, and our code)
         run: |
           pnpm --filter openwork-server typecheck

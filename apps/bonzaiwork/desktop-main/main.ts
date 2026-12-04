@@ -78,4 +78,7 @@ registerPresenceSource(new ElectronPresenceSource());
 const upstreamMain = [join(here, "..", "electron", "main.mjs"), join(here, "..", "..", "desktop", "electron", "main.mjs")]
   .find((candidate) => existsSync(candidate));
 if (!upstreamMain) throw new Error("The OpenWork desktop shell (electron/main.mjs) was not found.");
+// Never rename the app here (app.setName, OPENWORK_ELECTRON_APP_NAME) or await non-I/O work before this
+// import: the name at the end of loading fixes the keychain item ("OpenWork Safe Storage") holding the
+// LiteLLM keys. The visible name changes after "ready" (src/lib/native-app-name.ts).
 await import(pathToFileURL(upstreamMain).href);

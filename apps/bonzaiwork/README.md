@@ -23,7 +23,19 @@ pnpm --filter @bonzaiwork/app dev          # http://localhost:5183 (demo, zonder
 pnpm --filter @bonzaiwork/app typecheck
 pnpm --filter @bonzaiwork/app test         # vitest: router, tabbladen, planning, markdown, v2-engine, serverfouten, …
 pnpm --filter @bonzaiwork/app build        # dist/, relatieve paden voor file:// in Electron
+pnpm --filter @bonzaiwork/app icons        # app-iconen opnieuw maken in resources/icons/ (zie hieronder)
 ```
+
+**App-iconen.** `scripts/make-icons.mjs` maakt alle iconen (`icon.icns`, `icon.ico`, `icon.png`, `linux/` en
+`icon.svg`, de tekening op 1024 px) uit de witte bonsai in `public/favicon.svg` op `--primary` uit
+`src/styles.css`. Pas je een van die twee of de tekening in het script aan, draai dan `icons` en commit de
+uitvoer: het verpakken gebruikt alleen de gecommitte bestanden en maakt nooit zelf iconen. Het script heeft
+Chromium nodig (`pnpm --filter @bonzaiwork/app exec playwright-core install chromium`, of
+`PLAYWRIGHT_BROWSERS_PATH` naar een geïnstalleerde). De CI draait
+`node apps/bonzaiwork/scripts/make-icons.mjs --check`; dat heeft geen browser nodig en faalt als er een bestand
+ontbreekt of niet klopt, of als `icon.svg` niet meer bij de favicon, de kleur of de tekening in het script past
+(ook die voor 16, 24 en 32 px). De PNG-, ICO- en ICNS-bestanden vergelijkt de check alleen met elkaar, niet met
+de bron: draai daarom altijd `icons`, en pas de bestanden nooit met de hand aan.
 
 ## Twee backends, één interface
 
@@ -130,7 +142,8 @@ src/
                          koppelen
     feedback/            dialoog Feedback sturen
   lib/                   router, sneltoetsen (één tabel), opmaak (nl-NL), planning (DST), tools in woorden,
-                         markdown, breakpoints (`use-media.ts`), idle, lazy modules
+                         markdown, breakpoints (`use-media.ts`), idle, lazy modules, de app-naam in de
+                         macOS-menubalk (`native-app-name.ts`, zie docs/bonzaiwork/README.md "Branding")
 ```
 
 Routes (hash, zodat de build ook vanaf `file://` werkt), uit `src/lib/router.ts`:

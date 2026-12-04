@@ -2,9 +2,12 @@
 
 * [Agenda-manager: implementatieplan](agenda-manager-plan.md) - De agenda die per kwartier je werkdag bijhoudt: besluiten A1–A9, architectuur, boekdocument voor Bridge.
 * [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
+* [De nieuwe UI (v2)](ui-v2.md) - De volledige vervanging van de UI: besluiten V2-1–V2-6, tabbalk met sessies, zijbalk, schermen en routes, waar oude functies naartoe zijn, code.
 * [Feedback sturen](feedback.md) - De knop Feedback sturen: redirect naar een GitHub-issueformulier, screenshot en opgeschoonde logs lokaal.
 * [Frontend-contract](frontend-contract.md) - Per scherm en functie wat de backend al kan, hoe de UI hem aanspreekt en welke BonzaiWork-routes erbij komen.
+* [Mobiele app (iPhone): implementatieplan](mobiele-app-plan.md) - Voorstel, niet gebouwd: een iPhone-app met alleen de UI, via Tailscale Serve en een poortwachter naar de server op je Mac. K1, K2 en TestFlight (K9) zijn de opdracht van de product owner, de rest voorstel of open; open vragen KV1–KV13.
 * [Onderzoek: het persoonlijke brein herzien](persoonlijk-brein-herzien-onderzoek.md) - Waarom het persoonlijke brein schoon begint en skills uit de app komen (R1–R4).
+* [Ontbrekende server-routes](ontbrekende-server-routes.md) - Functies van de nieuwe UI die op een server-route wachten: wat live nu doet, welke capability, en welke route of welk contract nodig is.
 * [PATCHES.md](patches.md) - Elk upstream-bestand dat de fork wijzigt of toevoegt, met reden, soort en upstream-kandidaat.
 * [Persoonlijke agent op Vandaag](persoonlijke-agent-plan.md) - Taken, mail, Slack en rondes op Vandaag: besluiten T1–T11 en wat niet tegen het echte is getest.
 * [Plan: voorkeursmodellen](plan-voorkeursmodellen.md) - Voorkeursmodellen in de build en per project: besluiten B1–B7.

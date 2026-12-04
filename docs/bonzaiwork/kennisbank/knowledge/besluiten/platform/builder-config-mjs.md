@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Builder-config als .mjs"
-description: "De electron-builder-config is apps/desktop/electron-builder.bonzaiwork.mjs: hij leest upstream's YAML en vervangt alleen UI, entry, identiteit en publish."
+description: "De electron-builder-config is apps/desktop/electron-builder.bonzaiwork.mjs: hij leest upstream's YAML en vervangt alleen UI, entry, identiteit, iconen en publish."
 tags: [build, electron, upstream]
 decision_id: readme/afwijking-6
 decision_status: genomen
@@ -29,14 +29,18 @@ electron-builder voegt arrays samen bij `extends`: een YAML-overlay zou hun UI n
 ## Besluit
 
 Een eigen `apps/desktop/electron-builder.bonzaiwork.mjs` die hun YAML inleest en alleen UI, entry,
-identiteit en `publish` vervangt.[^readme]
+identiteit, iconen en `publish` vervangt.[^readme]
 
 ## Gevolgen
 
 - Upstream-wijzigingen in de builder-config komen vanzelf mee.
 - Het is een nieuw bestand in een eigen pad; het staat niet in `PATCHES.md`.
 - Het meeleveren van git (dugite) voor de breinen gaat via dit bestand, zonder patch.[^breinen]
+- De iconen komen uit `apps/bonzaiwork/resources/icons` (gemaakt door
+  `apps/bonzaiwork/scripts/make-icons.mjs`). De config stopt met een fout als er een icoon ontbreekt, of als
+  er na een upstream-sync nog een icoon van upstream in zit (een pad naar hun `resources/icons`, een andere
+  `icon`-instelling, of iets dat uit een andere map naar `icons/` gaat).[^readme]
 
 [^referentie]: Referentie §6, werkstroom A.
-[^readme]: README, "Afwijkingen" punt 6.
+[^readme]: README, "Afwijkingen" punt 6 en "Bevindingen" (Branding).
 [^breinen]: Breinenplan §3 (bestandenlijst).
