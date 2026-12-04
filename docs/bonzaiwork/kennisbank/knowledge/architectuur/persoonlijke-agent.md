@@ -14,7 +14,7 @@ sources:
   - id: routes
     resource: ../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-opus-5-5, at: 2026-12-04T16:21:03.000Z}
 status: draft
 ---
 # Persoonlijke agent
@@ -35,6 +35,8 @@ een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
 - Taken zijn Markdown-checkboxen in het persoonlijke brein en in project-breinen; de server indexeert ze
   zonder model.
 - Outlook, agenda en Slack lopen via lokale koppelingen, niet via de OpenWork-cloud.
+- De eigen Slack-to-do's staan als aparte lijst op Taken en worden daar in Slack afgevinkt, via het
+  Slack-script en Slacks interne `saved.*`-methodes (er is geen openbare API).[^plan]
 - Alles staat uit tot de gebruiker het per onderdeel aanzet; `BONZAIWORK_TODAY=0` zet het voor een
   installatie uit.[^plan]
 
@@ -45,7 +47,8 @@ De koppelingen met Microsoft 365 en Slack zijn alleen tegen nagebouwde tegenhang
 - [Taken als Markdown-checkbox in de breinen](../besluiten/functies/taken-als-checkbox.md)
 - [De agent kiest één taak](../besluiten/functies/agent-kiest-taak.md)
 - [Alleen de gebruiker verstuurt](../besluiten/functies/alleen-gebruiker-verstuurt.md)
+- [Slack-to-do's als eigen lijst op Taken](../besluiten/functies/slack-todos-op-vandaag.md)
 
-[^plan]: Plan persoonlijke agent, status, §0, §1 en §7.
+[^plan]: Plan persoonlijke agent, status, §0, §1 (T12), §3.1 en §7.
 [^uiv2]: UI v2, "Schermen", "Waar oude functies naartoe zijn" en "Code".
 [^routes]: Ontbrekende server-routes, "Taken".

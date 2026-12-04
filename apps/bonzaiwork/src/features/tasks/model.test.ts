@@ -14,7 +14,7 @@ const meetingRow = (bucket: UpcomingBucket): UpcomingRow => ({ kind: "meeting", 
 const view = (upcoming: UpcomingRow[], extra: Partial<TodayView> = {}): TodayView => ({
   enabled: true, blocked: null, handles: [], start: null, upcoming, items: [], plan: null, focus: null, cleanup: [], counts: { mine: upcoming.length, backlog: 0, inbox: 0 },
   done: [], sent: [], close: null, connectors: { calendar: { state: "off", detail: null, checkedAt: null }, mail: { state: "off", detail: null, checkedAt: null }, slack: { state: "off", detail: null, checkedAt: null } },
-  rounds: [], ...extra,
+  rounds: [], slackTodos: null, ...extra,
 });
 
 describe("Taken: de emmers", () => {

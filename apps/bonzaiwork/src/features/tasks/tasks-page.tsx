@@ -2,25 +2,32 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { Flag, Hourglass, ListChecks, Lock, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { useProjects, useToday, useTodaySettings } from "~/backend/queries";
-import type { DoneEntry, Project, TodayView } from "~/backend/types";
+import { useProjects, useRefreshToday, useToday, useTodaySettings } from "~/backend/queries";
+import { localDate } from "~/backend/types";
+import type { DoneEntry, Project, SlackTodo, SlackTodos, TodayView } from "~/backend/types";
+import { ExternalLink } from "~/components/external-link";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
+import { toast } from "~/components/ui/toast";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
+import { errorText } from "~/lib/errors";
 import { formatTime } from "~/lib/format";
 import { href, navigate } from "~/lib/router";
 
 import { SectionHeading } from "../home/attention-section";
-import { formatDay } from "../today/model";
+import { formatDay, slackTodoLate, slackTodosShown } from "../today/model";
 import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection, TodayBlocked, useTodayAction } from "../today/today-sections";
 import { bucketTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
 
 const t = copy.ui2.home.tasks;
+const s = copy.today.slackTodos;
+/** A to-do ticked off in Slack stands in "Klaar vandaag" under this prefix (bonzaiwork-today `setSlackTodoDone`). */
+const SLACK_DONE = "slack-todo:";
 
 const ROW = "flex min-h-14 items-center gap-3 border-b border-border py-2";
 /** A tick that is older than this no longer moves focus when its row leaves (a later poll, not the tick). */
@@ -148,7 +155,12 @@ function DoneItem(props: { entry: DoneEntry }) {
       <Checkbox
         checked
         disabled={busy}
-        onCheckedChange={() => void act(() => backend.today.setDone(entry.todoId, false), t.reopened)}
+        onCheckedChange={() =>
+          void act(
+            () => (entry.todoId.startsWith(SLACK_DONE) ? backend.today.setSlackTodoDone(entry.todoId.slice(SLACK_DONE.length), false) : backend.today.setDone(entry.todoId, false)),
+            entry.todoId.startsWith(SLACK_DONE) ? s.reopened : t.reopened,
+          )
+        }
         label={t.reopen(entry.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
@@ -159,6 +171,90 @@ function DoneItem(props: { entry: DoneEntry }) {
       </Checkbox>
       <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>
     </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// To-do's in Slack
+// ---------------------------------------------------------------------------
+
+function SlackTodoItem(props: { todo: SlackTodo; today: string; onTick: () => void; rowRef: (element: HTMLLIElement | null) => void }) {
+  const backend = useBackend();
+  const refresh = useRefreshToday();
+  const { busy, act } = useTodayAction();
+  const { todo } = props;
+  const late = slackTodoLate(todo, props.today);
+  // Ticking off is undone in one click (P8); the toast says what happened in the button's words (C2).
+  const reopen = () =>
+    void backend.today.setSlackTodoDone(todo.id, false).then(
+      () => {
+        toast(s.reopened);
+        return refresh();
+      },
+      (failure: unknown) => toast(errorText(failure), { tone: "error" }),
+    );
+  const tick = () => {
+    props.onTick();
+    void act(async () => {
+      await backend.today.setSlackTodoDone(todo.id, true);
+      toast(s.done, { action: { label: s.undo, onClick: reopen } });
+    });
+  };
+  return (
+    <li ref={props.rowRef} className={ROW} data-testid="today-slack-todo">
+      <Checkbox checked={false} disabled={busy} onCheckedChange={tick} label={s.checkOff(todo.text)} className="min-w-0 flex-1 px-0 text-base">
+        <span className="flex min-w-0 flex-col" title={todo.text}>
+          <span className="truncate text-foreground">{todo.text}</span>
+          <MetaLine parts={[s.from(todo.author, todo.channel)]} />
+        </span>
+      </Checkbox>
+      {todo.due || todo.link ? (
+        <span className="flex shrink-0 flex-col items-end gap-0.5 text-sm">
+          {todo.due ? <span className={late ? "font-medium text-warning-foreground" : "text-subtle-foreground"}>{late ? `${formatDay(todo.due)} · ${t.lateSuffix}` : formatDay(todo.due)}</span> : null}
+          <ExternalLink url={todo.link} label={s.open} ariaLabel={s.openLabel(todo.text)} className="text-subtle-foreground" />
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * The person's own Slack To-dos, to tick off on Taken: ticking off happens in Slack too. Without
+ * to-dos the section is not shown; a list that cannot be read says why and where to look (C6).
+ */
+export function SlackTodosSection(props: { todos: SlackTodos }) {
+  const { items, error } = props.todos;
+  const keys = useMemo(() => items.map((todo) => todo.id), [items]);
+  const focus = useTickFocus(keys);
+  if (!items.length && !error) return null;
+  const today = localDate(Date.now());
+  const { first, more } = slackTodosShown(items);
+  const rows = (list: readonly SlackTodo[]) => (
+    <ul className="border-t border-border">
+      {list.map((todo) => (
+        <SlackTodoItem key={todo.id} todo={todo} today={today} onTick={() => focus.onTick(todo.id)} rowRef={(element) => focus.rowRef(todo.id, element)} />
+      ))}
+    </ul>
+  );
+  return (
+    <section aria-labelledby="tasks-slack" data-testid="tasks-slack-todos">
+      <SectionHeading id="tasks-slack" title={s.title} count={items.length || undefined} />
+      {error ? (
+        <p className="mb-3 text-sm text-muted-foreground" data-testid="today-slack-todos-error">
+          {items.length ? `${s.stale} · ` : null}
+          {s.failed(error)}{" "}
+          <a href={href({ name: "settings", group: "agent" })} className="font-semibold text-electric-11 underline-offset-4 hover:underline">
+            {s.openSettings}
+          </a>
+        </p>
+      ) : null}
+      {first.length ? rows(first) : null}
+      {more.length ? (
+        <Disclosure label={copy.home.more(more.length)} panelClassName="ps-0 pt-0">
+          {rows(more)}
+        </Disclosure>
+      ) : null}
+    </section>
   );
 }
 
@@ -236,6 +332,7 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
   const keys = useMemo(() => groups.flatMap((group) => group.rows.map((row) => row.key)), [groups]);
   const focus = useTickFocus(keys);
   const unlisted = unlistedCount(view);
+  const slack = Boolean(view.slackTodos && (view.slackTodos.items.length || view.slackTodos.error));
   return (
     <div className="flex flex-col gap-10">
       {view.focus ? <FocusLine focus={view.focus} projects={props.projects} /> : null}
@@ -245,11 +342,12 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
       {groups.map((group) => (
         <Bucket key={group.bucket} group={group} projects={props.projects} startId={view.start?.todo.id ?? null} onTick={focus.onTick} rowRef={focus.rowRef} />
       ))}
-      {!view.start && groups.length === 0 ? (
+      {!view.start && groups.length === 0 && !slack ? (
         <EmptyState className="rounded-shell bg-surface-soft" icon={<ListChecks />} title={t.emptyTitle} body={t.emptyBody} />
       ) : groups.length === 0 ? (
         <p className="text-base text-muted-foreground">{t.nothingDated}</p>
       ) : null}
+      {view.slackTodos ? <SlackTodosSection todos={view.slackTodos} /> : null}
       {unlisted || view.done.length ? (
         <div className="flex flex-col gap-3">
           {unlisted ? (

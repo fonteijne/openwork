@@ -90,6 +90,10 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
     klik op de kaart;
   - drie rondes per werkdag (ochtend, tussendoor, avond), en vanaf een uur voor het einde van je werkdag
     een kaart die de dag afsluit.
+- **Je Slack-to-do's op Taken** (staat uit; Instellingen → Agent (Voor jou en Taken) → "To-do's uit Slack op
+  Taken", met Slack aan). Je eigen to-do's uit Slack staan in een eigen lijst op Taken, onder je andere
+  to-do's. Vink je er een af, dan is hij ook in Slack afgevinkt; "Ongedaan maken" in de melding zet hem terug.
+  Je Slack-script moet de nieuwe opdrachten `todos` en `todo_done` kennen: werk het bij.
 - **Een gedachte parkeren** kan vanaf elke pagina (sneltoets of het palet); hij komt in de inbox van je agent.
 - **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent" (in het menu onder je naam:
   "Jouw agent"); de instellingen voor taken, mail, Slack en de rondes heten "Agent (Voor jou en Taken)". Een

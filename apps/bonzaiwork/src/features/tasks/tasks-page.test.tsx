@@ -72,6 +72,38 @@ describe("Taken", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe(second);
   });
 
+  it("toont de to-do's uit Slack op Taken, en zet een afgevinkte weer open vanuit Klaar vandaag", async () => {
+    const backend = demo();
+    const slackDone = vi.spyOn(backend.today, "setSlackTodoDone");
+    const brainDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    const slackRows = () => host.querySelectorAll('[data-testid="today-slack-todo"]');
+    expect(host.querySelector('[data-testid="tasks-slack-todos"]')).not.toBeNull();
+    const before = slackRows().length;
+    expect(before).toBeGreaterThan(0);
+    const text = slackRows()[0]?.querySelector("[title]")?.getAttribute("title") ?? "";
+    await act(async () => {
+      slackRows()[0]?.querySelector<HTMLElement>('[role="checkbox"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(slackRows().length).toBe(before - 1);
+    const id = slackDone.mock.calls[0]?.[0];
+    expect(slackDone).toHaveBeenCalledWith(id, true);
+    await act(async () => {
+      host.querySelector<HTMLElement>('[data-testid="tasks-done"]')?.click();
+    });
+    const reopen = host.querySelector<HTMLElement>(`[aria-label="${copy.ui2.home.tasks.reopen(text)}"]`);
+    expect(reopen).not.toBeNull();
+    await act(async () => {
+      reopen?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    // A Slack To-do opens again in Slack, not as a brain task.
+    expect(slackDone).toHaveBeenLastCalledWith(id, false);
+    expect(brainDone).not.toHaveBeenCalled();
+    expect(slackRows().length).toBe(before);
+  });
+
   it("is zichtbaar op slot zonder agent op de server, met de reden (P4)", async () => {
     const backend = demo();
     await render({ ...backend, capabilities: { ...backend.capabilities, today: false } });
