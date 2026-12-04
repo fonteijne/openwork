@@ -49,6 +49,7 @@ docs/bonzaiwork/agenda.md                      de agenda zoals gebouwd: bedienin
 docs/bonzaiwork/persoonlijk-brein-herzien-onderzoek.md   onderzoek: het persoonlijke brein schoon opzetten, skills uit de app, een bestaand brein wordt een project
 docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, schermen, waar oude functies naartoe zijn, screenshots
 docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
+docs/bonzaiwork/adoptie-roadmap.html          projectroadmap voor de invoering: fases van pilot tot uitrol, adoptie, meetings per fase (open in de browser)
 docs/bonzaiwork/release-notes.md               wat testgebruikers bij de volgende build moeten weten en doen; hoort bij het promoveren naar main
 docs/bonzaiwork/persoonlijke-agent-plan.md     de persoonlijke agent op Vandaag zoals gebouwd: taken, deadlines, mail, Slack, rondes, instellingen, wat niet tegen het echte is getest
 docs/bonzaiwork/mobiele-app-plan.md            plan (voorstel) voor de iPhone-app: alleen de UI, via Tailscale verbonden met de Mac; besluiten, koppelen, fasen
