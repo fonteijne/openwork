@@ -109,9 +109,9 @@ describe("ChoicePills", () => {
 describe("Switch", () => {
   it("keeps the 32x20 track but grows its hit area to 44x44 on touch screens", () => {
     const onCheckedChange = vi.fn();
-    act(() => root.render(<Switch checked={false} onCheckedChange={onCheckedChange} label="Werkdag bijhouden" />));
+    act(() => root.render(<Switch checked={false} onCheckedChange={onCheckedChange} label="Gearchiveerd tonen" />));
     const control = host.querySelector<HTMLElement>("[role='switch']");
-    expect(control?.getAttribute("aria-label")).toBe("Werkdag bijhouden");
+    expect(control?.getAttribute("aria-label")).toBe("Gearchiveerd tonen");
     const classes = control?.className.split(" ") ?? [];
     expect(classes).toEqual(expect.arrayContaining(["h-5", "w-8", "relative", "after:absolute", "pointer-coarse:after:-inset-x-1.5", "pointer-coarse:after:-inset-y-3"]));
     act(() => control?.click());

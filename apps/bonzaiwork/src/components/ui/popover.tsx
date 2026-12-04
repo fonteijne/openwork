@@ -4,7 +4,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { cn } from "~/lib/cn";
 
 /**
- * A small anchored surface (project pill, look picker, "Kies post"; brief §12) on Base UI
+ * A small anchored surface (project pill, look picker; brief §12) on Base UI
  * (DESIGN.md S7): portals out of the layout, anchors to its trigger, flips to the side with
  * room, caps to `--available-height` and scrolls inside, closes on an outside press and esc, and
  * returns focus to the trigger. Pass `open`/`onOpenChange` to control it (close after a choice).

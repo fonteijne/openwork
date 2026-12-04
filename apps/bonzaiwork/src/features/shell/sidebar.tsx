@@ -17,7 +17,6 @@ import { cn } from "~/lib/cn";
 import { href, isSessionRoute, type Route } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
-import { AgendaStatusRow } from "../agenda/agenda-status-row";
 import { useForYouCount } from "../home/visible";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "./ui-store";
@@ -107,8 +106,8 @@ function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | nul
 
 /**
  * The stone sidebar (sketch 02, spec §3): brand, "Nieuw gesprek", the four places with their
- * badges, what the person pinned (projects and sessions), the recent sessions, and at the foot the
- * agenda row, Instellingen and the person's menu.
+ * badges, what the person pinned (projects and sessions), the recent sessions, and at the foot
+ * Instellingen and the person's menu.
  */
 export function Sidebar(props: { route: Route; projectId: string | null }) {
   const backend = useBackend();
@@ -261,7 +260,6 @@ export function Sidebar(props: { route: Route; projectId: string | null }) {
       </div>
 
       <div className="flex shrink-0 flex-col gap-px px-2 pt-1 pb-3">
-        <AgendaStatusRow />
         <NavRow href={href({ name: "settings" })} icon={<Settings />} label={t.settings} active={route.name === "settings"} />
         <UserMenu />
       </div>

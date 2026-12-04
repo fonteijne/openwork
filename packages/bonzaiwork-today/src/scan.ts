@@ -53,6 +53,11 @@ export function todoId(brainId: string, path: string, text: string, occurrence: 
   return occurrence > 1 ? `${hash}-${occurrence}` : hash;
 }
 
+/** Whether a stored id has the shape `todoId` gives: a to-do in a brain, not one from somewhere else. */
+export function isTodoId(value: string): boolean {
+  return /^[0-9a-f]{12}(-\d+)?$/.test(value);
+}
+
 type FileTodo = Omit<Todo, "mine" | "brainName" | "brainKind">;
 
 function todosInText(brainId: string, path: string, text: string): FileTodo[] {

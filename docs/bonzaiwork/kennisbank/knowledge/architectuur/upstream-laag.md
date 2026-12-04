@@ -14,7 +14,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
 # Upstream-laag
@@ -37,7 +37,7 @@ Boven ±10 gepatchte bestanden herzien we de aanpak.[^patches]
 
 `apps/bonzaiwork/desktop-main/main.ts` zet de omgeving (`BONZAIWORK_*`, `OPENWORK_SERVER_HOOKS`, de
 uitschakelaars voor gratis en gehoste modellen), registreert de keychain-store en de
-aanwezigheidsbron, en laadt daarna de **ongewijzigde** upstream `main.mjs`. De builder-config
+diagnosebron, en laadt daarna de **ongewijzigde** upstream `main.mjs`. De builder-config
 (`apps/desktop/electron-builder.bonzaiwork.mjs`) leest de YAML van upstream in en vervangt alleen UI,
 entry, identiteit en `publish`.[^readme]
 

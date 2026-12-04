@@ -98,7 +98,7 @@ export const Composer = forwardRef<
     setCommand(null);
     setSkills([]);
   }, [props.project.id, props.chatId]);
-  // A first message sent from elsewhere (Voor jou, the agenda) that did not go out comes back here.
+  // A first message sent from elsewhere (Voor jou, Vandaag) that did not go out comes back here.
   useEffect(() => {
     const restored = (event: Event) => {
       if (!(event instanceof CustomEvent)) return;

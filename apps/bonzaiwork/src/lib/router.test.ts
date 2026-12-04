@@ -95,7 +95,7 @@ describe("routes (brief §3)", () => {
     expect(parse("#/bestaat-niet")).toEqual({ name: "not-found" });
     expect(parse("#/p/x/onbekend")).toEqual({ name: "not-found" });
     expect(href({ name: "settings" })).toBe("#/instellingen");
-    expect(href({ name: "settings", group: "agenda" })).toBe("#/instellingen/agenda");
+    expect(href({ name: "settings", group: "agent" })).toBe("#/instellingen/agent");
   });
 
   it("has the v2 app pages: Voor jou, Taken, Gesprekken, Sessies and Nieuw gesprek", () => {

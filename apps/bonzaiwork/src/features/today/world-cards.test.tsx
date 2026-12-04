@@ -16,11 +16,11 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 type MessageItem = Extract<DayItem, { kind: "message" }>;
 
 const withReply: MessageItem = {
-  kind: "message", key: "slack:C1:1.0", source: "slack", title: "Terugkoppeling over Michiel", from: "Elies Goes", at: Date.now() - 44 * 60_000,
-  why: "Elies vraagt of je nog op Michiel hebt gereageerd", link: null, reply: { via: "slack", channel: "C1", threadTs: "1.0" },
-  draft: "Ja, ik bel hem vandaag.",
+  kind: "message", key: "mail:1", source: "mail", title: "Offerte akkoord?", from: "Robin de Vries", at: Date.now() - 44 * 60_000,
+  why: "Robin wacht op je akkoord voor de offerte", link: null, reply: { via: "mail", messageId: "1" },
+  draft: "Ja, akkoord. Ik stuur hem vandaag.",
 };
-const withoutReply: MessageItem = { ...withReply, key: "slack:C2:2.0", reply: null, draft: null };
+const withoutReply: MessageItem = { ...withReply, key: "mail:2", reply: null, draft: null };
 
 let host: HTMLElement;
 let root: Root;
@@ -44,7 +44,7 @@ function setup(item: MessageItem) {
 }
 
 const button = (label: string) => Array.from(host.querySelectorAll("button")).find((candidate) => candidate.textContent?.startsWith(label)) ?? null;
-const card = () => host.querySelector<HTMLElement>('[data-testid="attention-world-slack"]');
+const card = () => host.querySelector<HTMLElement>('[data-testid="attention-world-mail"]');
 const press = (target: Element, key: string) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 const click = async (target: HTMLElement) => act(async () => void target.click());
 
@@ -59,7 +59,7 @@ afterEach(() => {
   host.remove();
 });
 
-describe("the Slack card with a reply", () => {
+describe("the mail card with a reply", () => {
   it("offers Afgehandeld only after the reply is opened, as the only way to close it besides Versturen and Later", () => {
     setup(withReply);
     expect(button(copy.today.message.handled)).toBeNull();
@@ -112,7 +112,7 @@ describe("the Slack card with a reply", () => {
   });
 });
 
-describe("the Slack card without a reply", () => {
+describe("the mail card without a reply", () => {
   it("keeps Gelezen as its one way to finish and has no Afgehandeld", () => {
     setup(withoutReply);
     expect(button(copy.today.message.seen)).not.toBeNull();

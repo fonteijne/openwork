@@ -34,7 +34,6 @@ const KNOWN_LABELS: Record<string, string> = {
   "google-drive": "Google Drive",
   mailchimp: "Mailchimp",
   "exact-online": "Exact Online",
-  slack: "Slack",
   gmail: "Gmail",
 };
 

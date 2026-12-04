@@ -19,7 +19,7 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 | O3 | De LiteLLM-URL wordt **in de build ingebakken** (`BONZAIWORK_LITELLM_BASE_URL` bij het bouwen). Onboarding vraagt alleen de key. | gebruiker |
 | O2 | Transcriptie loopt **via een Whisper-model in LiteLLM** (`/v1/audio/transcriptions`). Whisper doet geen diarization: de splitsing "ik versus de anderen" komt uit de aparte sporen (mic en systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte stap. De proxyroute stuurt `audio/transcriptions` al door. | gebruiker |
 | S1 | **Skills en commando's komen uit de app**, niet uit een brein, en een persoonlijk brein begint schoon (geen bestaande notitiemap meer). `BONZAIWORK_MANAGED_SKILLS=0` zet de oude opzet terug. Zie [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md). | gebruiker |
-| A1 | **Eén begrip "Agent"**: wat "Jouw brein" en "Persoonlijke agent" heette, heet in de app "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail, Slack, rondes); sinds de nieuwe UI (V2) heet dat laatste "Agent (Voor jou en Taken)". "Brein" blijft de naam voor een gedeeld projectbrein. In code, routes en tools (`persoonlijk_brein_*`, `kind: "personal"`) is niets hernoemd; bestaande projecten houden hun naam. | gebruiker |
+| A1 | **Eén begrip "Agent"**: wat "Jouw brein" en "Persoonlijke agent" heette, heet in de app "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail, rondes); sinds de nieuwe UI (V2) heet dat laatste "Agent (Voor jou en Taken)". "Brein" blijft de naam voor een gedeeld projectbrein. In code, routes en tools (`persoonlijk_brein_*`, `kind: "personal"`) is niets hernoemd; bestaande projecten houden hun naam. | gebruiker |
 | V2 | **Nieuwe UI** naar de schetsen, als volledige vervanging (geen flag): sessies als tabbladen, zijbalk met Vastgemaakt en Recente sessies, Voor jou, Taken, Gesprekken. Zie [`ui-v2.md`](./ui-v2.md); wat op server-routes wacht staat in [`ontbrekende-server-routes.md`](./ontbrekende-server-routes.md). | gebruiker |
 | O1 | Nog open. Beide `KeyResolver`s zijn gebouwd. De build kiest met `BONZAIWORK_KEY_MODE=user\|workspace`; de standaard is `user`. | – |
 
@@ -29,34 +29,27 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electron-entry
   src/                           projecten, chats, routines, instellingen (zie apps/bonzaiwork/README.md)
   desktop-main/main.ts           zet env + keychain-store, laadt daarna de ONGEWIJZIGDE upstream main.mjs
-  desktop-main/presence-source.ts  focus en systeem-idle uit Electron voor de agenda
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
   scripts/make-icons.mjs         maakt de app-iconen uit public/favicon.svg; --check in de CI (zie "Branding")
   resources/icons/               de app-iconen voor macOS, Windows en Linux (gegenereerd en gecommit)
   src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op BonzaiWork (zie "Branding")
   src/features/brain/            breinen in de UI (statusregel, kaarten, instellingen, ophalen, de Agent-pagina)
-  src/features/agenda/           agenda in de UI (statusregel onderin de zijbalk, paneel, tijdlijn, export, Bridge-post); zie docs/bonzaiwork/agenda.md
 packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, ingebakken settings
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
 packages/bonzaiwork-brains/      project-breinen en het persoonlijke brein: git/ssh, sync, OKF/ICM, routes, MCP
 docs/bonzaiwork/kennisbank/      kennisbank (OKF): architectuur, besluiten, eisen en begrippen; controle: scripts/bonzaiwork/kennisbank.ts
 docs/bonzaiwork/windows.md       wat op Windows anders loopt en nog niet getest is, en regels daarvoor
 docs/bonzaiwork/overdracht-project-breinen.md   overdracht: wat er staat, wat nog open is, waar je op let
-docs/bonzaiwork/agenda-manager-onderzoek.md    onderzoek: agenda-agent die per kwartier je werkdag bijhoudt
-docs/bonzaiwork/agenda-manager-plan.md         implementatieplan van die agenda-agent: regels, bestanden, routes, prompts, fasen
-docs/bonzaiwork/overdracht-agenda-manager.md   overdracht om de agenda-MVP (fase 1 en 2) te bouwen, met startprompt en stand per fase
-docs/bonzaiwork/agenda.md                      de agenda zoals gebouwd: bediening, demo, headless testen, eerste test na de MVP
 docs/bonzaiwork/persoonlijk-brein-herzien-onderzoek.md   onderzoek: het persoonlijke brein schoon opzetten, skills uit de app, een bestaand brein wordt een project
 docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, schermen, waar oude functies naartoe zijn, screenshots
 docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
 docs/bonzaiwork/adoptie-roadmap.html          projectroadmap voor de invoering: fases van pilot tot uitrol, adoptie, meetings per fase (open in de browser)
 docs/bonzaiwork/release-notes.md               wat testgebruikers bij de volgende build moeten weten en doen; hoort bij het promoveren naar main
-docs/bonzaiwork/persoonlijke-agent-plan.md     de persoonlijke agent op Vandaag zoals gebouwd: taken, deadlines, mail, Slack, rondes, instellingen, wat niet tegen het echte is getest
+docs/bonzaiwork/persoonlijke-agent-plan.md     de persoonlijke agent op Vandaag zoals gebouwd: taken, deadlines, mail, rondes, instellingen, wat niet tegen het echte is getest
 docs/bonzaiwork/mobiele-app-plan.md            plan (voorstel) voor de iPhone-app: alleen de UI, via Tailscale verbonden met de Mac; besluiten, koppelen, fasen
 packages/bonzaiwork-routines/    routineplanner in het serverproces: opslag, schema, runs als chat, breinen per routine
-packages/bonzaiwork-agenda/      agenda: meting per kwartier (beurten, aanwezigheid), correcties, boekdocument voor Bridge; ./model voor de UI
-packages/bonzaiwork-today/       persoonlijke agent op Vandaag: taakindex over de breinen, Start hier, kaarten voor mail/Slack/beloftes/afspraken, de tools en rondes van de agent; ./model voor de UI
-packages/bonzaiwork-server-hooks/  combineert de server-hooks van litellm, brains, routines, agenda, today en feedback
+packages/bonzaiwork-today/       persoonlijke agent op Vandaag: taakindex over de breinen, Start hier, kaarten voor mail/beloftes/afspraken, de tools en rondes van de agent; ./model voor de UI
+packages/bonzaiwork-server-hooks/  combineert de server-hooks van litellm, brains, routines, today en feedback
 scripts/bonzaiwork/fetch-git.mjs   meegeleverde git ophalen en uitdunnen (→ apps/bonzaiwork/resources/git)
 packages/bonzaiwork-feedback/    "Feedback sturen": screenshot, opgeschoonde logs, opslaan in Downloads (feedback.md)
 apps/server/src/downstream-hooks.ts   het aanhaakpunt in de server (nieuw bestand)
@@ -72,7 +65,6 @@ Electron main (BonzaiWork-entry)
   ├─ env: BONZAIWORK_* (ingebakken), OPENWORK_DISABLE_FREE_INFERENCE/HOSTED_MODELS=1,
   │       OPENWORK_SERVER_HOOKS=<bundel>/server-hooks.js
   ├─ registerKeyStore(SafeStorageKeyStore)      ← OS-keychain, in hetzelfde proces als de server
-  ├─ registerPresenceSource(ElectronPresenceSource) ← focus en idle voor de agenda, zelfde patroon
   └─ import upstream electron/main.mjs          ← start in-process openwork-server
         └─ openwork-server laadt OPENWORK_SERVER_HOOKS
              ├─ allowedProviderIds = ["litellm"]

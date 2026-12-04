@@ -9,11 +9,10 @@ import { Sheet } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { goBack, goForward, isSessionRoute, navigate, type Route } from "~/lib/router";
 import { inOverlay, matchShortcut, PARK_EVENT, PROJECT_SLOTS, SEEN_ALL_EVENT, type ShortcutId } from "~/lib/shortcuts";
-import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
+import { DESKTOP, useMediaQuery } from "~/lib/use-media";
 import { cn } from "~/lib/cn";
 import { useOpenedOnce } from "~/lib/use-opened-once";
 
-import { useAgendaPresence } from "../agenda/presence";
 import { ParkDialog } from "../today/park-dialog";
 import { useSidebarProjects } from "../projects/use-listed-projects";
 import { closeSessionTab, stepSessionTab } from "./session-tabs";
@@ -24,8 +23,6 @@ import { useUi } from "./ui-store";
 
 const CommandPalette = lazy(() => import("./command-palette").then((module) => ({ default: module.CommandPalette })));
 const NewProjectDialog = lazy(() => import("../projects/new-project-dialog").then((module) => ({ default: module.NewProjectDialog })));
-// The agenda panel is its own chunk: closed means not loaded (agenda plan §7.6).
-const AgendaPanelHost = lazy(() => import("../agenda/agenda-panel").then((module) => ({ default: module.AgendaPanelHost })));
 const FeedbackDialog = lazy(() => import("../feedback/feedback-dialog").then((module) => ({ default: module.FeedbackDialog })));
 const ShortcutsSheet = lazy(() => import("./shortcuts-sheet").then((module) => ({ default: module.ShortcutsSheet })));
 
@@ -56,11 +53,10 @@ function EngineBanner() {
 
 /**
  * The one window listener for the shortcuts table (brief §4, S6). Chords are inert while focus is
- * in an overlay, except the agenda and the shortcuts sheet, which toggle from anywhere.
+ * in an overlay, except the shortcuts sheet, which toggles from anywhere.
  */
 function useShortcuts(route: Route, projectId: string | null) {
   const desktop = useMediaQuery(DESKTOP);
-  const wide = useMediaQuery(WIDE);
   const status = useStatus();
   const readOnly = status.data?.readOnly ?? false;
   const { pinned } = useSidebarProjects();
@@ -95,9 +91,6 @@ function useShortcuts(route: Route, projectId: string | null) {
           // The switcher where the page has one (project home and tabs); in a session, on "Nieuw
           // gesprek" and outside a project the palette lists the projects instead.
           ui.openSwitcher(route);
-          return;
-        case "agenda":
-          ui.toggleAgenda(wide);
           return;
         case "sidebar":
           if (desktop) ui.toggleSidebar();
@@ -135,18 +128,18 @@ function useShortcuts(route: Route, projectId: string | null) {
       if (event.defaultPrevented) return;
       const found = matchShortcut(event);
       if (!found) return;
-      if (inOverlay(event.target) && found.id !== "agenda" && found.id !== "shortcuts") return;
+      if (inOverlay(event.target) && found.id !== "shortcuts") return;
       event.preventDefault();
       run(found.id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [route, projectId, readOnly, pinned, desktop, wide]);
+  }, [route, projectId, readOnly, pinned, desktop]);
 }
 
 /**
  * The window (spec §3, sketch 02): the tab bar across the top, the stone sidebar (a drawer below
- * 1024px) and the page in a white card. Overlays (palette, dialogs, agenda) mount here once opened.
+ * 1024px) and the page in a white card. Overlays (palette, dialogs) mount here once opened.
  */
 export function AppShell(props: { route: Route; projectId: string | null; children: ReactNode }) {
   const desktop = useMediaQuery(DESKTOP);
@@ -161,11 +154,9 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   const setFeedback = useUi((state) => state.setFeedback);
   const feedbackOpened = useOpenedOnce(feedbackOpen);
   const shortcutsOpened = useOpenedOnce(useUi((state) => state.shortcutsOpen));
-  const agendaOpened = useOpenedOnce(useUi((state) => state.agendaOpen));
   const rememberProject = useUi((state) => state.rememberProject);
   const routeKey = JSON.stringify(props.route);
   const sidebarShown = desktop && !collapsed;
-  useAgendaPresence(props.projectId);
   useShortcuts(props.route, props.projectId);
   useTabsHousekeeping();
 
@@ -228,11 +219,6 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
             <EngineBanner />
             <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
           </div>
-          {agendaOpened ? (
-            <Suspense fallback={null}>
-              <AgendaPanelHost projectId={props.projectId} />
-            </Suspense>
-          ) : null}
         </div>
       </div>
       <ParkDialog />

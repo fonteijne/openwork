@@ -7,7 +7,6 @@ import {
   ArrowRight,
   CalendarClock,
   Check,
-  Clock,
   FolderPlus,
   Inbox,
   Keyboard,
@@ -44,7 +43,7 @@ import { chordLabel } from "~/lib/platform";
 import { APP_SETTINGS_GROUPS, canGoBack, canGoForward, goBack, goForward, isSessionRoute, navigate, SETTINGS_GROUPS, type Route } from "~/lib/router";
 import { PARK_EVENT, chord, PROJECT_SLOTS, shownChord } from "~/lib/shortcuts";
 import { setTheme } from "~/lib/theme";
-import { DESKTOP, useMediaQuery, WIDE } from "~/lib/use-media";
+import { DESKTOP, useMediaQuery } from "~/lib/use-media";
 
 import { useStartSession } from "../chat/first-message";
 import { useSidebarProjects } from "../projects/use-listed-projects";
@@ -141,10 +140,8 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
   const setShortcuts = useUi((state) => state.setShortcuts);
   const setSwitcher = useUi((state) => state.setSwitcher);
   const toggleSidebar = useUi((state) => state.toggleSidebar);
-  const toggleAgenda = useUi((state) => state.toggleAgenda);
   const lastProjectId = useUi((state) => state.lastProjectId);
   const startSession = useStartSession();
-  const wide = useMediaQuery(WIDE);
   const desktop = useMediaQuery(DESKTOP);
   const status = useStatus();
   const projects = useProjects();
@@ -397,7 +394,6 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         : []),
       ...(readOnly ? [] : [{ id: "new-project", group: "actions" as const, label: copy.shell.newProject, shortcut: chord("newProject"), icon: <FolderPlus />, primary: true, run: () => { close(); setNewProject(true); } }]),
       ...(props.route.name !== "home" ? [{ id: "go-home", group: "actions" as const, label: copy.palette.goHome, shortcut: chord("home"), icon: <Inbox />, primary: true, run: () => go({ name: "home" }) }] : []),
-      { id: "agenda", group: "actions", label: copy.shell.agenda, shortcut: chord("agenda"), icon: <Clock />, primary: true, run: () => { close(); toggleAgenda(wide); } },
       // After the palette has closed and given focus back, so the dialog's own focus is not undone.
       ...(backend.capabilities.today ? [{ id: "park", group: "actions" as const, label: copy.shell.shortcuts.park, shortcut: chord("park"), icon: <Inbox />, run: () => { close(); window.setTimeout(() => window.dispatchEvent(new Event(PARK_EVENT)), 80); } }] : []),
       // Only where the page has a switcher to open (project home and tabs); elsewhere the project rows above are the way.
@@ -419,7 +415,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       { id: "theme", group: "actions", label: copy.palette.toggleTheme, icon: <Moon />, run: () => { close(); setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); } },
     ];
     return [...out, ...actions];
-  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route, query, wide, desktop, tabs]);
+  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route, query, desktop, tabs]);
 
   const tokens = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query]);
   const typed = tokens.length > 0;

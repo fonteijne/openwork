@@ -36,12 +36,12 @@ describe("externalLinkHref", () => {
 
 describe("webLinkHref", () => {
   it("takes web pages, the links the desktop shell would take over", () => {
-    expect(webLinkHref("https://team.slack.com/archives/C1/p1700000000000100")).toBe("https://team.slack.com/archives/C1/p1700000000000100");
+    expect(webLinkHref("https://example.com/archives/C1/p1700000000000100")).toBe("https://example.com/archives/C1/p1700000000000100");
     expect(webLinkHref(" http://example.com ")).toBe("http://example.com/");
   });
 
   it("leaves mail, anchors, files and other schemes alone", () => {
-    for (const other of ["mailto:party@example.com", "#kop", "./notities.md", "slack://channel?id=C1", "javascript:alert(1)", "", null, undefined]) {
+    for (const other of ["mailto:party@example.com", "#kop", "./notities.md", "zoommtg://zoom.us/join", "javascript:alert(1)", "", null, undefined]) {
       expect(webLinkHref(other)).toBeNull();
     }
   });

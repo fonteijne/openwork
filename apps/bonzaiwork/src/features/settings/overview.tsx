@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, projectHasKey, useAgendaSettings, useStatus, useUsage } from "~/backend/queries";
+import { keys, modelName, projectHasKey, useStatus, useUsage } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
-import { PostLine } from "~/features/agenda/bridge-post-field";
 import { href, type SettingsGroup } from "~/lib/router";
 
 import { visibilityLabel } from "../project/frame";
@@ -35,11 +34,9 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
   const connections = useQuery({ queryKey: keys.connections(project.id), queryFn: () => backend.config.connections(project.id), enabled: group !== "toegang" });
   const runMode = useQuery({ queryKey: keys.runMode(project.id), queryFn: () => backend.config.runMode(project.id), enabled: group !== "toegang" });
   const usage = useUsage(project.id);
-  const agenda = useAgendaSettings(backend.capabilities.agenda && group !== "project");
 
   const models = status.data?.models ?? [];
   const lines = (instructions.data ?? "").split("\n").filter((line) => line.trim()).length;
-  const post = agenda.data?.projects.find((entry) => entry.workspaceId === project.id)?.bridgePost ?? null;
 
   return (
     // Open on the tab's landing (the overview is the answer there, S3); folded to one row once a
@@ -82,7 +79,6 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
         ) : null}
         {group !== "project" ? (
           <>
-            {backend.capabilities.agenda ? <OverviewRow label={copy.settings.overviewRows.post} value={agenda.data ? <PostLine post={post} className="min-w-0 truncate text-muted-foreground" /> : "…"} href={link("project")} openLabel={open("project")} /> : null}
             <OverviewRow label={copy.ui2.project.settings.client} value={project.client ?? copy.ui2.project.settings.clientEmpty} href={link("project")} openLabel={open("project")} />
             <OverviewRow label={copy.ui2.project.visibility.label} value={visibilityLabel(project.visibility)} href={link("project")} openLabel={open("project")} />
             <OverviewRow label={copy.settings.overviewRows.folder} value={<span title={project.path}>{folderName(project.path)}</span>} href={link("project")} openLabel={open("project")} />

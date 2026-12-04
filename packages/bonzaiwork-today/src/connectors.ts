@@ -1,14 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { randomUUID } from "node:crypto";
 
 import type { Meeting } from "./types.ts";
 
 /**
- * The two local connections (plan §3, T8): the MS365 MCP server the person already runs (stdio, or
- * an address on their own machine such as a container on localhost) and their Slack CLI.
- * BonzaiWork starts them itself (or connects) and offers the agent a small, read-only set of
- * tools on top; a reply is only ever sent here, after the person's click (T7). Nothing goes
- * through the OpenWork cloud (E6).
+ * The local connection (plan §3, T8): the MS365 MCP server the person already runs (stdio, or an
+ * address on their own machine such as a container on localhost). BonzaiWork starts it itself (or
+ * connects) and offers the agent a small, read-only set of tools on top; a reply is only ever sent
+ * here, after the person's click (T7). Nothing goes through the OpenWork cloud (E6).
  */
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null);
@@ -422,82 +420,5 @@ export function createMs365(options: { command: () => string; environment?: Node
       return `${found.length} ${found.length === 1 ? "afspraak" : "afspraken"} in de komende 24 uur`;
     },
     dispose: () => client.dispose(),
-  };
-}
-
-// --- Slack: the person's own CLI -----------------------------------------------------
-
-export type SlackCli = ReturnType<typeof createSlackCli>;
-
-const SLACK_OUTPUT_LIMIT = 24_000;
-
-export function createSlackCli(options: { command: () => string; environment?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; timeoutMs?: number }) {
-  function run(args: readonly string[], input: string | null): Promise<{ code: number; stdout: string; stderr: string }> {
-    const [file, ...base] = splitCommand(options.command());
-    if (!file) return Promise.reject(new ConnectorError("not_configured", "Er is geen Slack-script ingesteld."));
-    return new Promise((resolve, reject) => {
-      const platform = options.platform ?? process.platform;
-      const child = spawn(file, [...base, ...args], { env: options.environment ?? process.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: platform === "win32" });
-      let stdout = "";
-      let stderr = "";
-      const timer = setTimeout(() => { child.kill(); reject(new ConnectorError("timeout", "Het Slack-script antwoordde niet op tijd.")); }, options.timeoutMs ?? 60_000);
-      timer.unref?.();
-      child.stdout.setEncoding("utf8").on("data", (chunk: string) => { if (stdout.length < 2_000_000) stdout += chunk; });
-      child.stderr.setEncoding("utf8").on("data", (chunk: string) => { if (stderr.length < 20_000) stderr += chunk; });
-      child.on("error", (error) => { clearTimeout(timer); reject(new ConnectorError("failed", `Het Slack-script start niet: ${error.message}`)); });
-      child.on("close", (code) => { clearTimeout(timer); resolve({ code: code ?? 1, stdout, stderr }); });
-      child.stdin.on("error", () => undefined);
-      child.stdin.end(input ?? "");
-    });
-  }
-
-  /** A read command's output for the agent: the script's own JSON, cut where it gets long. */
-  async function read(args: readonly string[], limit = SLACK_OUTPUT_LIMIT): Promise<string> {
-    const result = await run(args, null);
-    if (result.code !== 0) {
-      const reason = (result.stderr || result.stdout).trim().slice(0, 600);
-      if (args[0] === "todos" && /Unknown command/i.test(reason)) throw new ConnectorError("not_configured", "Dit Slack-script kent nog geen to-do's. Werk het script bij.");
-      throw new ConnectorError("refused", reason || "Het Slack-script gaf een fout.");
-    }
-    const text = result.stdout.trim();
-    return text.length > limit ? `${text.slice(0, limit)}\n… (ingekort)` : text;
-  }
-
-  return {
-    unreads: (limit: number, mentionsOnly: boolean) => read(["unreads", "--json", "--limit", String(Math.max(1, Math.min(limit, 30))), ...(mentionsOnly ? ["--mentions-only"] : [])]),
-    history: (channel: string, since: string | null, limit: number) => read(["history", channel, "--json", ...(since ? ["--since", since] : ["--limit", String(Math.max(1, Math.min(limit, 50)))])]),
-    thread: (url: string) => read(["get_thread", url, "--json"]),
-    search: (query: string, limit: number) => read(["search", query, "--json", "--limit", String(Math.max(1, Math.min(limit, 20)))]),
-    /** Posts in a thread, or as a new message when there is no thread. Only after the person's click (T7). */
-    async send(channel: string, threadTs: string | null, text: string): Promise<void> {
-      // The same id on a retry lets Slack drop the double.
-      const id = randomUUID();
-      const args = threadTs
-        ? ["reply", channel, threadTs, "--text-stdin", "--client-msg-id", id, "--json"]
-        : ["post_message", channel, "--text-stdin", "--client-msg-id", id, "--json"];
-      const result = await run(args, text);
-      const answer = record(parseJson(result.stdout.trim()));
-      if (result.code !== 0 || answer?.ok === false) {
-        throw new ConnectorError("refused", (str(answer, "error") ?? result.stderr.trim().slice(0, 600)) || "Slack nam het bericht niet aan.");
-      }
-    },
-    /** The person's own open To-dos, as the script's JSON (`slack todos --json`). */
-    todos: (limit: number) => read(["todos", "--json", "--limit", String(Math.max(1, Math.min(limit, 200)))], Number.POSITIVE_INFINITY),
-    /** Ticks off one of the person's own To-dos (or opens it again). Only after the person's click. */
-    async todoDone(id: string, done: boolean): Promise<void> {
-      const result = await run(["todo_done", id, ...(done ? [] : ["--reopen"]), "--json"], null);
-      const answer = record(parseJson(result.stdout.trim()));
-      if (result.code !== 0 || answer?.ok !== true) {
-        const reason = (result.stderr.trim() || result.stdout.trim()).replace(/^Error:\s*/, "").slice(0, 600);
-        // An older script without the command: say what to do instead of argparse's own words.
-        if (/Unknown command/i.test(reason)) throw new ConnectorError("not_configured", "Dit Slack-script kent nog geen to-do's. Werk het script bij.");
-        throw new ConnectorError("refused", reason || "Slack nam het afvinken niet aan.");
-      }
-    },
-    async check(): Promise<string> {
-      const result = await run(["check_access", "--quiet"], null);
-      if (result.code !== 0) throw new ConnectorError("refused", result.stderr.trim().slice(0, 300) || "Slack is niet bereikbaar; de sessie is mogelijk verlopen.");
-      return "verbonden";
-    },
   };
 }

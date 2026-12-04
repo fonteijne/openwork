@@ -30,10 +30,9 @@ afterEach(() => {
 });
 
 describe("startSession", () => {
-  it("makes the session, remembers the project, tells the agenda and opens the session", async () => {
+  it("makes the session, remembers the project and opens the session", async () => {
     const backend = demo();
     const project = await firstProject(backend);
-    const presence = vi.spyOn(backend.agenda, "reportPresence");
     const create = vi.spyOn(backend.chats, "create");
     const { remembered, opened, deps: d } = deps();
 
@@ -42,7 +41,6 @@ describe("startSession", () => {
     expect(create).toHaveBeenCalledWith(project.id, { model: "model-a" });
     const chat = await create.mock.results[0]?.value;
     expect(remembered).toEqual([project.id]);
-    expect(presence).toHaveBeenCalledWith({ projectId: project.id, name: project.name });
     expect(opened).toEqual([{ name: "project", projectId: project.id, chatId: chat.id }]);
   });
 

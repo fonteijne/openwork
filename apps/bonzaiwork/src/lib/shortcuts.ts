@@ -17,7 +17,6 @@ export type ShortcutId =
   | "newChat"
   | "newProject"
   | "switchProject"
-  | "agenda"
   | "sidebar"
   | "settings"
   | "back"
@@ -54,7 +53,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
   define("newProject", copy.shell.shortcuts.newProject, "KeyN", "N", true),
   define("switchProject", copy.shell.shortcuts.switchProject, "KeyP", "P", true),
   ...PROJECT_SLOTS.map((slot) => define(`project${slot}`, copy.shell.shortcuts.project(slot), `Digit${slot}`, String(slot))),
-  define("agenda", copy.shell.shortcuts.agenda, "KeyJ", "J"),
   define("sidebar", copy.shell.shortcuts.sidebar, "Slash", "/"),
   define("settings", copy.shell.shortcuts.settings, "Comma", ","),
   define("back", copy.shell.shortcuts.back, "BracketLeft", "["),
@@ -114,14 +112,10 @@ export function isEditable(target: EventTarget | null): boolean {
   return target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
-/**
- * Focus is inside a modal dialog, menu or list popup: the window's chords stay out of the way. A
- * non-modal panel (`data-nonmodal`) leaves the page usable, so ⌘K still opens the palette from
- * inside it (S6: one action, one home).
- */
+/** Focus is inside a modal dialog, menu or list popup: the window's chords stay out of the way. */
 export function inOverlay(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return target.closest('[role="dialog"]:not([data-nonmodal]), [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
+  return target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]') !== null;
 }
 
 /** The page's composer takes focus ("Nieuwe chat", after the ⌘N picker): the page that owns a composer listens. */

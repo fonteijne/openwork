@@ -12,7 +12,7 @@ sources:
   - id: app
     resource: ../../references/app-readme.md
     title: "README van de BonzaiWork-app"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: deprecated
 ---
 # De app opent op Vandaag
@@ -29,7 +29,7 @@ weg was, wat deed ik vandaag*.[^overhaul]
 ## Besluit
 
 - De app opent op **Vandaag** (`#/`): één composer die werk start in elk project, daaronder **Voor jou**
-  (elke open beslissing, ter plekke te beantwoorden), **Bezig**, **Terwijl je weg was** en de werkdag.
+  (elke open beslissing, ter plekke te beantwoorden), **Bezig** en **Terwijl je weg was**.
 - Projecten zijn containers met tabbladen; de zijbalk heeft op elk scherm dezelfde vorm.
 - Focusregel: het eerste wat jou nodig heeft is het focale element; is er niets, dan de
   composer.[^overhaul]

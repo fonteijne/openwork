@@ -1,19 +1,19 @@
 import { cleanupPrompt, startPrompt } from "./agent.ts";
-import { ConnectorError, type MailSummary, type Ms365, type SlackCli } from "./connectors.ts";
+import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
+import { openableLink } from "./link.ts";
 import { isDate, ownHandles, type TeamMember } from "./notation.ts";
 import { localDate, meetingIsNear, pickStart, rankTodos, upcomingRows, visibleItems } from "./rank.ts";
 import { addTodo, parkThought, readInbox, readTeam, removeInboxEntry, scanBrain, setTodoDone, type BrainFolder, type InboxEntry } from "./scan.ts";
-import { isSlackMemberId, isSlackTodoId, isSlackWebLink, openableLink, parseSlackMessageId, parseSlackTodos, slackPermalink, slackWorkspaceIn } from "./slack.ts";
 import { readSettings, type TodayStore } from "./store.ts";
 import {
-  MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DueKind, type Focus, type Meeting, type PlanBlock, type ReplyTarget, type SlackTodo, type SlackTodos, type StartReason,
+  MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DueKind, type Focus, type Meeting, type PlanBlock, type StartReason,
   type TodaySettings, type Todo, type TodayView,
 } from "./types.ts";
 
 /**
  * Everything Vandaag does, for the routes and for the agent's tools alike (plan §2–§5): the index
- * over the brains, the choosing, the cards, and the two actions that reach the outside world
- * (a reply by mail or Slack), which only run on the person's click.
+ * over the brains, the choosing, the cards, and the one action that reaches the outside world
+ * (a reply by mail), which only runs on the person's click.
  */
 export type Author = { name: string; email: string };
 
@@ -25,7 +25,6 @@ export type TodayDeps = {
   /** BonzaiWork changed a file in this brain outside a chat: record it (and share it as the brain's mode says). */
   changed(brainId: string): Promise<void>;
   ms365: Ms365;
-  slack: SlackCli;
   now(): number;
   /** `BONZAIWORK_TODAY=0`: the feature is off whatever the settings say. */
   killed: boolean;
@@ -41,13 +40,7 @@ export class TodayError extends Error {
 
 const MEETINGS_EVERY_MS = 5 * 60_000;
 const MEETING_HORIZON_MS = 8 * 24 * 60 * 60_000;
-/** The Slack script takes seconds per run: the To-dos are read in the background, not on every poll of Vandaag. */
-const SLACK_TODOS_EVERY_MS = 2 * 60_000;
-/** The first read waits this long before Vandaag shows without the list. */
-const SLACK_TODOS_FIRST_WAIT_MS = 6_000;
-const SLACK_TODOS_LIMIT = 100;
 const OFF: ConnectorStatus = { state: "off", detail: null, checkedAt: null };
-const senderIsId = (field: string) => `${field} is een Slack-id; daar kan de gebruiker niets mee. Zoek de naam op (in de draad met slack_draad of met slack_zoeken) en geef die naam. Vind je geen naam, laat ${field} dan leeg.`;
 
 type Scan = { brains: BrainFolder[]; todos: Todo[]; handles: string[]; cleanup: CleanupCandidate[]; inbox: InboxEntry[] };
 
@@ -56,55 +49,22 @@ export function createTodayService(deps: TodayDeps) {
   let meetings: Meeting[] = [];
   let meetingsAt = 0;
   let meetingsLoading: Promise<void> | null = null;
-  const status: { calendar: ConnectorStatus; mail: ConnectorStatus; slack: ConnectorStatus } = { calendar: OFF, mail: OFF, slack: OFF };
-  /** The last list of Slack To-dos that was read; null until one was read since the setting went on. */
-  let slackTodos: SlackTodo[] | null = null;
-  let slackTodosError: string | null = null;
-  let slackTodosAt = 0;
-  let slackTodosLoading: Promise<void> | null = null;
-  /** Ticked here, with when: a read that started earlier still lists them, so they stay hidden until a later read. */
-  const ticked = new Map<string, number>();
+  const status: { calendar: ConnectorStatus; mail: ConnectorStatus } = { calendar: OFF, mail: OFF };
 
   const settings = (): TodaySettings => ({ ...store.state.settings, enabled: store.state.settings.enabled && !deps.killed });
   const enabled = () => settings().enabled;
   const fail = (error: unknown): ConnectorStatus => ({ state: "error", detail: error instanceof Error ? error.message : String(error), checkedAt: deps.now() });
 
-  function connector(kind: "calendar" | "mail" | "slack"): ConnectorStatus {
+  function connector(kind: "calendar" | "mail"): ConnectorStatus {
     const current = settings();
     if (!current.enabled || !current[kind]) return OFF;
-    const command = kind === "slack" ? current.slackCommand : current.ms365Command;
-    if (!command.trim()) return { state: "not_configured", detail: null, checkedAt: null };
+    if (!current.ms365Command.trim()) return { state: "not_configured", detail: null, checkedAt: null };
     return status[kind].state === "off" ? { state: "ok", detail: null, checkedAt: null } : status[kind];
   }
 
-  /** Remembers the workspace host from a message link, so a card can link to its message (plan §4). */
-  async function learnSlackWorkspace(text: string): Promise<void> {
-    const workspace = slackWorkspaceIn(text);
-    if (!workspace || workspace === store.state.slackWorkspace) return;
-    store.state.slackWorkspace = workspace;
-    await store.save();
-  }
-
-  /**
-   * A link that opens the Slack message in the browser: the agent's own when it is a web address on
-   * Slack, otherwise the permalink built from the channel and timestamp in the id. Never `slack://`
-   * (it does nothing without the desktop app) and never a made-up address; null when neither works.
-   */
-  async function slackLink(given: string | null, id: string, channel: string | null, threadTs: string | null): Promise<string | null> {
-    const link = openableLink(given);
-    if (link && isSlackWebLink(link)) {
-      await learnSlackWorkspace(link);
-      return link;
-    }
-    const message = parseSlackMessageId(id);
-    const workspace = store.state.slackWorkspace;
-    if (!message || !workspace) return null;
-    return slackPermalink(workspace, channel ?? message.channel, message.ts, threadTs);
-  }
-
-  function requireConnector(kind: "calendar" | "mail" | "slack"): void {
+  function requireConnector(kind: "calendar" | "mail"): void {
     const state = connector(kind).state;
-    const name = kind === "calendar" ? "de agenda" : kind === "mail" ? "mail" : "Slack";
+    const name = kind === "calendar" ? "de agenda" : "mail";
     if (state === "off") throw new TodayError(409, "connector_off", `De koppeling met ${name} staat uit. De gebruiker zet haar aan bij Instellingen → Agent op Vandaag.`);
     if (state === "not_configured") throw new TodayError(409, "connector_not_configured", `De koppeling met ${name} is nog niet ingesteld.`);
   }
@@ -142,80 +102,6 @@ export function createTodayService(deps: TodayDeps) {
     return meetingsLoading;
   }
 
-  /** Slack To-dos on Vandaag: the setting, Slack itself, and a script to run. */
-  function slackTodosOn(): boolean {
-    const current = settings();
-    return current.enabled && current.slack && current.slackTodos && Boolean(current.slackCommand.trim());
-  }
-
-  /** The person's own Slack To-dos, refreshed in the background like the calendar. */
-  function refreshSlackTodos(force = false): Promise<void> {
-    if (!slackTodosOn()) {
-      slackTodos = null;
-      slackTodosError = null;
-      slackTodosAt = 0;
-      return Promise.resolve();
-    }
-    if (slackTodosLoading) return slackTodosLoading;
-    if (!force && deps.now() - slackTodosAt < SLACK_TODOS_EVERY_MS) return Promise.resolve();
-    const startedAt = deps.now();
-    slackTodosLoading = deps.slack.todos(SLACK_TODOS_LIMIT)
-      .then((output) => {
-        slackTodos = parseSlackTodos(output);
-        slackTodosError = null;
-        // This list was read after these were ticked: it is right about them now.
-        for (const [id, at] of ticked) if (at < startedAt) ticked.delete(id);
-        status.slack = { state: "ok", detail: null, checkedAt: deps.now() };
-        const link = slackTodos.find((todo) => todo.link)?.link;
-        if (link) return learnSlackWorkspace(link);
-      })
-      .catch((error: unknown) => {
-        slackTodosError = error instanceof Error ? error.message : String(error);
-        deps.log("warn", "Slack To-dos not read", { error: slackTodosError });
-      })
-      .finally(() => { slackTodosAt = deps.now(); slackTodosLoading = null; });
-    return slackTodosLoading;
-  }
-
-  /** What Vandaag shows of the Slack To-dos: soonest due date first, then the newest. */
-  async function slackTodosView(): Promise<SlackTodos | null> {
-    if (!slackTodosOn()) {
-      void refreshSlackTodos();
-      return null;
-    }
-    const loading = refreshSlackTodos();
-    // The very first time, wait a little so the list is there when Vandaag opens.
-    if (slackTodos === null && slackTodosError === null) {
-      await Promise.race([loading, new Promise<void>((resolve) => { setTimeout(resolve, SLACK_TODOS_FIRST_WAIT_MS).unref?.(); })]);
-    }
-    const shown = (slackTodos ?? []).filter((todo) => !ticked.has(todo.id));
-    shown.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || b.createdAt - a.createdAt);
-    return { items: shown, error: slackTodosError };
-  }
-
-  /** The person ticked a Slack To-do on Taken (or opened it again): only their own list changes. */
-  async function setSlackTodoDone(id: string, done: boolean): Promise<void> {
-    if (!isSlackTodoId(id)) throw new TodayError(400, "invalid_slack_todo", "Dit is geen to-do uit Slack.");
-    if (!slackTodosOn()) throw new TodayError(409, "slack_todos_off", "To-do's uit Slack staan uit. Zet ze aan bij Instellingen → Agent (Voor jou en Taken).");
-    const todo = slackTodos?.find((entry) => entry.id === id);
-    try {
-      await deps.slack.todoDone(id, done);
-    } catch (error) {
-      throw new TodayError(502, "slack_todo_failed", `Afvinken in Slack lukte niet: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const key = `slack-todo:${id}`;
-    store.state.done = store.state.done.filter((entry) => entry.todoId !== key);
-    if (done) {
-      ticked.set(id, deps.now());
-      store.state.done.push({ todoId: key, text: todo?.text || "To-do in Slack", brainName: "Slack", at: deps.now() });
-    } else {
-      ticked.delete(id);
-      void refreshSlackTodos(true);
-    }
-    await store.save();
-    deps.log("info", "Slack To-do changed from Taken", { done });
-  }
-
   function items(now: number): DayItem[] {
     const stored = visibleItems(store.current(now), now);
     const shown = new Set(stored.map((item) => item.key));
@@ -230,7 +116,7 @@ export function createTodayService(deps: TodayDeps) {
   async function view(): Promise<TodayView> {
     const now = deps.now();
     const today = localDate(now);
-    const base = { handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: { calendar: OFF, mail: OFF, slack: OFF }, rounds: [], slackTodos: null };
+    const base = { handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: { calendar: OFF, mail: OFF }, rounds: [] };
     if (!enabled()) return { enabled: false, blocked: null, ...base };
     store.prune(now, today);
     const found = await scan();
@@ -261,9 +147,8 @@ export function createTodayService(deps: TodayDeps) {
         open: mine.filter((entry) => entry.reason === "overdue" || entry.reason === "today" || entry.reason === "waiting_due").map((entry) => entry.todo).slice(0, 5),
         candidates: mine.map((entry) => entry.todo).slice(0, 3),
       } : null,
-      connectors: { calendar: connector("calendar"), mail: connector("mail"), slack: connector("slack") },
+      connectors: { calendar: connector("calendar"), mail: connector("mail") },
       rounds: deps.rounds(),
-      slackTodos: await slackTodosView(),
     };
   }
 
@@ -344,12 +229,11 @@ export function createTodayService(deps: TodayDeps) {
     if (found.kind !== "message" || !found.reply) throw new TodayError(409, "no_reply", "Op deze kaart is geen antwoord te versturen.");
     const body = (text ?? found.draft ?? "").trim();
     if (!body) throw new TodayError(400, "empty_reply", "Schrijf eerst een antwoord.");
-    requireConnector(found.reply.via);
+    requireConnector("mail");
     try {
-      if (found.reply.via === "mail") await deps.ms365.reply(found.reply.messageId, body);
-      else await deps.slack.send(found.reply.channel, found.reply.threadTs, body);
+      await deps.ms365.reply(found.reply.messageId, body);
     } catch (error) {
-      status[found.reply.via] = fail(error);
+      status.mail = fail(error);
       throw new TodayError(502, "send_failed", `Versturen lukte niet: ${error instanceof Error ? error.message : String(error)}`);
     }
     store.state.sent.push({ key, via: found.reply.via, title: found.title, to: found.from, at: deps.now() });
@@ -380,31 +264,27 @@ export function createTodayService(deps: TodayDeps) {
 
   async function checkConnectors(): Promise<TodayView["connectors"]> {
     const current = settings();
-    const run = async (kind: "calendar" | "mail" | "slack", check: () => Promise<string>) => {
+    const run = async (kind: "calendar" | "mail", check: () => Promise<string>) => {
       if (connector(kind).state === "off" || connector(kind).state === "not_configured") { status[kind] = OFF; return; }
       status[kind] = await check().then((detail): ConnectorStatus => ({ state: "ok", detail, checkedAt: deps.now() })).catch(fail);
     };
     await Promise.all([
       run("calendar", () => deps.ms365.check()),
       run("mail", async () => `${(await deps.ms365.unread(5)).length} ongelezen (van de nieuwste 5)`),
-      run("slack", () => deps.slack.check()),
     ]);
     if (current.calendar) void refreshMeetings(true);
-    return { calendar: connector("calendar"), mail: connector("mail"), slack: connector("slack") };
+    return { calendar: connector("calendar"), mail: connector("mail") };
   }
 
   const today = () => localDate(deps.now());
 
   return {
-    settings, enabled, view, scan, add, setDone, setSlackTodoDone, refreshSlackTodos, startFocus, send, acceptCommitment, later, checkConnectors, refreshMeetings, requireConnector, brainNamed,
+    settings, enabled, view, scan, add, setDone, startFocus, send, acceptCommitment, later, checkConnectors, refreshMeetings, requireConnector, brainNamed,
 
     async setSettings(patch: unknown): Promise<TodaySettings> {
       const before = store.state.settings;
       store.state.settings = readSettings(patch, before);
       if (before.ms365Command !== store.state.settings.ms365Command) { deps.ms365.dispose(); meetingsAt = 0; status.calendar = OFF; status.mail = OFF; }
-      if (before.slackCommand !== store.state.settings.slackCommand) status.slack = OFF;
-      // Another script, or the list just turned on: read it again now, not in two minutes.
-      if (before.slackCommand !== store.state.settings.slackCommand || !before.slackTodos || !before.slack) { slackTodos = null; slackTodosError = null; slackTodosAt = 0; }
       await store.save();
       return settings();
     },
@@ -467,18 +347,14 @@ export function createTodayService(deps: TodayDeps) {
 
     // --- what only the agent's tools use ---------------------------------------------
 
-    async reportMessage(input: { source: "mail" | "slack"; id: string; title: string; from: string; why: string; draft: string | null; link: string | null; channel: string | null; threadTs: string | null }): Promise<string> {
-      requireConnector(input.source);
+    async reportMessage(input: { id: string; title: string; from: string; why: string; draft: string | null; link: string | null }): Promise<string> {
+      requireConnector("mail");
       if (!input.id.trim() || !input.why.trim()) throw new TodayError(400, "invalid_item", "Geef de id van het bericht en waarom het de gebruiker nodig heeft.");
       const from = input.from.trim().slice(0, 120);
-      if (input.source === "mail" && !from) throw new TodayError(400, "invalid_item", "Geef de afzender van de mail in van.");
-      // An id like U020WN463K3 tells the person nothing (the card reads "Slack van U020…").
-      if (isSlackMemberId(from)) throw new TodayError(400, "sender_is_id", senderIsId("van"));
-      const reply: ReplyTarget | null = input.source === "mail" ? { via: "mail", messageId: input.id } : input.channel ? { via: "slack", channel: input.channel, threadTs: input.threadTs } : null;
-      const link = input.source === "slack" ? await slackLink(input.link, input.id, input.channel, input.threadTs) : openableLink(input.link);
+      if (!from) throw new TodayError(400, "invalid_item", "Geef de afzender van de mail in van.");
       const result = store.report({
-        kind: "message", key: `${input.source}:${input.id}`, source: input.source, title: input.title.trim().slice(0, 200) || (input.source === "mail" ? "(geen onderwerp)" : "Slack"),
-        from, why: input.why.replace(/\s+/g, " ").trim().slice(0, 300), draft: input.draft?.trim().slice(0, 6000) || null, link, reply, at: deps.now(),
+        kind: "message", key: `mail:${input.id}`, source: "mail", title: input.title.trim().slice(0, 200) || "(geen onderwerp)",
+        from, why: input.why.replace(/\s+/g, " ").trim().slice(0, 300), draft: input.draft?.trim().slice(0, 6000) || null, link: openableLink(input.link), reply: { via: "mail", messageId: input.id }, at: deps.now(),
       });
       await store.save();
       return result === "dismissed" ? "De gebruiker heeft dit bericht al afgehandeld; er komt geen nieuwe kaart." : result === "updated" ? "De kaart is bijgewerkt." : "De kaart staat bij de gebruiker.";
@@ -494,13 +370,12 @@ export function createTodayService(deps: TodayDeps) {
       return "De voorbereiding staat klaar; de kaart verschijnt een halfuur voor de afspraak.";
     },
 
-    async proposeCommitment(input: { text: string; who: "mine" | "theirs"; person: string | null; due: string | null; source: "mail" | "slack" | "notes"; sourceId: string; brain: string | null; link: string | null }): Promise<string> {
+    async proposeCommitment(input: { text: string; who: "mine" | "theirs"; person: string | null; due: string | null; source: "mail" | "notes"; sourceId: string; brain: string | null; link: string | null }): Promise<string> {
       const text = input.text.replace(/\s+/g, " ").trim().slice(0, 300);
       if (!text || !input.sourceId.trim()) throw new TodayError(400, "invalid_item", "Geef de belofte in één zin en de id van het bericht waar ze staat.");
       if (input.due && !isDate(input.due)) throw new TodayError(400, "invalid_date", "Gebruik een datum als 2026-11-20.");
-      if (input.person && isSlackMemberId(input.person)) throw new TodayError(400, "sender_is_id", senderIsId("persoon"));
       const brain = input.brain ? brainNamed((await scan()).brains, input.brain) : null;
-      const link = input.source === "slack" ? await slackLink(input.link, input.sourceId, null, null) : openableLink(input.link);
+      const link = openableLink(input.link);
       const result = store.report({
         kind: "commitment", key: `belofte:${input.source}:${input.sourceId}:${text.toLowerCase().slice(0, 60)}`, source: input.source, text, who: input.who,
         person: input.person?.trim().slice(0, 80) || null, due: input.due, brainId: brain?.kind === "project" ? brain.id : null, link, at: deps.now(),
@@ -556,20 +431,6 @@ export function createTodayService(deps: TodayDeps) {
     async mail(id: string): Promise<MailSummary | null> {
       requireConnector("mail");
       return deps.ms365.message(id);
-    },
-
-    /** `asked`: the channel or link the agent passed, which may show the workspace too. */
-    async slackRead(read: (cli: SlackCli) => Promise<string>, asked: string | null = null): Promise<string> {
-      requireConnector("slack");
-      try {
-        const found = await read(deps.slack);
-        status.slack = { state: "ok", detail: null, checkedAt: deps.now() };
-        await learnSlackWorkspace(`${asked ?? ""}\n${found}`);
-        return found;
-      } catch (error) {
-        status.slack = fail(error);
-        throw new TodayError(502, "slack_failed", error instanceof ConnectorError ? error.message : "Slack is niet te lezen.");
-      }
     },
 
     async inbox(): Promise<InboxEntry[]> {

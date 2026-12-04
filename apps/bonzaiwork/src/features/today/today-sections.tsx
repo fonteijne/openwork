@@ -49,7 +49,6 @@ function useStartChat() {
     const chat = await backend.chats.create(project.id, { model, title: start.title });
     // The chat is the person's object (P11): it opens with the first step already asked for.
     sendFirstMessage(backend, chat, { text: start.prompt, model, agent: null, attachments: [], command: null, skills: [] });
-    if (backend.capabilities.agenda) void backend.agenda.reportPresence({ projectId: project.id, name: project.name });
     return { project, chatId: chat.id };
   };
 }

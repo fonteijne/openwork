@@ -92,7 +92,6 @@ function serviceName(id: string): string {
     gitlab: "GitLab",
     linear: "Linear",
     notion: "Notion",
-    slack: "Slack",
     google: "Google",
     gmail: "Gmail",
     gdrive: "Google Drive",

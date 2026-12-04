@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { number, readFocus, readItem, readPlan, readSettings, record, text } from "./read.ts";
+import { isTodoId } from "./scan.ts";
 import { DEFAULT_SETTINGS, type DayItem, type DayPlan, type DoneEntry, type Focus, type SentEntry, type TodaySettings } from "./types.ts";
 
 export { readSettings };
@@ -32,8 +33,6 @@ export type TodayState = {
   steps: Record<string, Step>;
   plan: DayPlan | null;
   focus: Focus | null;
-  /** The Slack workspace host (`team.slack.com`), learned from a message link the script or the agent gave; builds card links. */
-  slackWorkspace: string | null;
 };
 
 const KEEP_DISMISSED_MS = 45 * 24 * 60 * 60_000;
@@ -44,7 +43,7 @@ const MAX_SEEN = 1000;
 const times = (value: unknown): Record<string, number> => Object.fromEntries(Object.entries(record(value) ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === "number"));
 
 export function emptyState(): TodayState {
-  return { settings: { ...DEFAULT_SETTINGS }, items: [], dismissed: {}, later: {}, seen: {}, done: [], sent: [], closed: "", pinned: null, skips: { date: "", ids: [] }, steps: {}, plan: null, focus: null, slackWorkspace: null };
+  return { settings: { ...DEFAULT_SETTINGS }, items: [], dismissed: {}, later: {}, seen: {}, done: [], sent: [], closed: "", pinned: null, skips: { date: "", ids: [] }, steps: {}, plan: null, focus: null };
 }
 
 export function parseState(raw: string): TodayState {
@@ -59,14 +58,15 @@ export function parseState(raw: string): TodayState {
     dismissed: times(stored.dismissed),
     later: times(stored.later),
     seen: times(stored.seen),
+    // Only to-dos in a brain are ticked off here; an entry for anything else no longer opens and falls away.
     done: list("done").flatMap((entry): DoneEntry[] => {
       const todoId = text(entry, "todoId");
-      return todoId ? [{ todoId, text: text(entry, "text") ?? "", brainName: text(entry, "brainName") ?? "", at: number(entry, "at") ?? 0 }] : [];
+      return todoId && isTodoId(todoId) ? [{ todoId, text: text(entry, "text") ?? "", brainName: text(entry, "brainName") ?? "", at: number(entry, "at") ?? 0 }] : [];
     }),
     sent: list("sent").flatMap((entry): SentEntry[] => {
       const key = text(entry, "key");
       const via = text(entry, "via");
-      return key && (via === "mail" || via === "slack") ? [{ key, via, title: text(entry, "title") ?? "", to: text(entry, "to") ?? "", at: number(entry, "at") ?? 0 }] : [];
+      return key && via === "mail" ? [{ key, via, title: text(entry, "title") ?? "", to: text(entry, "to") ?? "", at: number(entry, "at") ?? 0 }] : [];
     }),
     closed: text(stored, "closed") ?? "",
     pinned: text(stored.pinned, "todoId") ? { todoId: text(stored.pinned, "todoId") ?? "", after: text(stored.pinned, "after") ?? "" } : null,
@@ -78,7 +78,6 @@ export function parseState(raw: string): TodayState {
     })),
     plan: readPlan(stored.plan),
     focus: readFocus(stored.focus),
-    slackWorkspace: text(stored, "slackWorkspace"),
   };
 }
 

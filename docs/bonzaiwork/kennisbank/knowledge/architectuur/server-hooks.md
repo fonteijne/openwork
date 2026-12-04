@@ -17,14 +17,14 @@ sources:
   - id: breinen
     resource: ../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
 # Server-hooks
 
 De server laadt bij het starten het bestand uit `OPENWORK_SERVER_HOOKS`. De build bundelt
 `packages/bonzaiwork-server-hooks` daarvoor als `server-hooks.js`; `createCombinedHooks` voegt de hooks
-van litellm, breinen, routines, agenda, today en feedback samen.[^readme][^feedback]
+van litellm, breinen, routines, today en feedback samen.[^readme][^feedback]
 
 ## Wat een hook kan
 
@@ -53,7 +53,6 @@ leest.[^feedback]
 | `@bonzaiwork/litellm` | proxy, keys, status, provider-gate ([LiteLLM-laag](litellm-laag.md)) |
 | `@bonzaiwork/brains` | `/bonzaiwork/brains/*`, sync, MCP "breinen" ([Breinen](breinen.md)) |
 | `@bonzaiwork/routines` | planner en `/bonzaiwork/routines` ([Routines](routines.md)) |
-| `@bonzaiwork/agenda` | meting en `/bonzaiwork/agenda/*` ([Agenda](agenda.md)) |
 | `@bonzaiwork/today` | taakindex, kaarten, rondes ([Persoonlijke agent](persoonlijke-agent.md)) |
 | `@bonzaiwork/feedback` | `/bonzaiwork/feedback/*` ([Feedback](feedback.md)) |
 
