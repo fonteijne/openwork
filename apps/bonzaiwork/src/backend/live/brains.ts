@@ -121,7 +121,11 @@ function readProposals(value: unknown): PreferenceProposal[] {
   return list(value, "proposals").flatMap((entry) => {
     const id = str(entry, "id");
     const preference = str(entry, "preference");
-    return id && preference ? [{ id, preference, reason: str(entry, "reason") ?? null, at: num(entry, "at") ?? 0 }] : [];
+    const rawFile = str(entry, "file");
+    const file = rawFile === "USER.md" || rawFile === "SOUL.md" ? rawFile : null;
+    // A change to a file this app does not know is left out, never shown as a preference.
+    if (rawFile && !file) return [];
+    return id && preference ? [{ id, preference, reason: str(entry, "reason") ?? null, at: num(entry, "at") ?? 0, file, replaces: file ? str(entry, "replaces") ?? null : null }] : [];
   });
 }
 

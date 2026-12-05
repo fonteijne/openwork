@@ -3,40 +3,50 @@ import { dirname, join } from "node:path";
 
 import { appendLog, renderIndexes } from "./okf.ts";
 import { isManagedSource } from "./managed.ts";
+import { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 import { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
 import { TEMPLATE_FILES } from "./template-files.ts";
 
 /**
  * The brain templates.
  *
- * A project brain starts from the shared PARACODE starter in `templates/project-brain/`, a copy of
- * fonteijne/project-brain-template (scripts/pull-project-brain-template.ts). Its files are written
+ * A new brain starts from a starter, a copy of a template repository bundled with the app
+ * (scripts/pull-brain-template.ts): a project brain from the shared PARACODE starter in
+ * `templates/project-brain/` (fonteijne/project-brain-template), the personal brain of the main
+ * agent from `templates/personal-brain/` (fonteijne/bonzaiwork-brain). A starter's files are written
  * as they are: no placeholders, no OKF bundle. `legacyProject` gives the old team template instead
- * (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0).
+ * (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0), `legacyPersonal` the old personal template
+ * (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0).
  *
- * The personal brain, and the old team template (plan §6.1, §6.6, §6.7): `AGENTS.md` as the ICM
- * entry, `_meta/`, `_templates/`, an OKF bundle in `knowledge/` and `workflows/`.
+ * The old personal and team templates (plan §6.1, §6.6, §6.7): `AGENTS.md` as the ICM entry,
+ * `_meta/`, `_templates/`, an OKF bundle in `knowledge/` and `workflows/`.
  *
  * Writes only what is missing: an existing file is never replaced, an existing `AGENTS.md` gets
  * the routing added below it. The skills and commands are not part of a brain: the app ships them
- * to every project (managed.ts). `skills: true` is the old behaviour, a copy in the brain itself.
+ * to every project (managed.ts). `skills: true` is the old behaviour, a copy in the brain itself;
+ * a starter never gets one.
  */
 export type TemplateKind = "project" | "personal";
 
-export type TemplateOptions = { skills?: boolean; legacyProject?: boolean };
+export type TemplateOptions = { skills?: boolean; legacyProject?: boolean; legacyPersonal?: boolean };
 
-const PROJECT_BRAIN = "project-brain/";
+/** Where each kind's starter lives under templates/, and which repository it was pulled from. */
+const STARTERS: Record<TemplateKind, { folder: string; source: { repository: string; commit: string } }> = {
+  project: { folder: "project-brain/", source: PROJECT_BRAIN_TEMPLATE },
+  personal: { folder: "personal-brain/", source: PERSONAL_BRAIN_TEMPLATE },
+};
 
-function usesProjectBrain(kind: TemplateKind, options: TemplateOptions): boolean {
-  return kind === "project" && !options.legacyProject;
+function usesStarter(kind: TemplateKind, options: TemplateOptions): boolean {
+  return kind === "project" ? !options.legacyProject : !options.legacyPersonal;
 }
 
 /** Where each template file goes in a brain of this kind. */
 export function templateTargets(kind: TemplateKind, options: TemplateOptions = {}): Map<string, string> {
   const targets = new Map<string, string>();
+  const starter = STARTERS[kind].folder;
   for (const source of TEMPLATE_FILES.keys()) {
-    if (usesProjectBrain(kind, options)) {
-      if (source.startsWith(PROJECT_BRAIN)) targets.set(source.slice(PROJECT_BRAIN.length), source);
+    if (usesStarter(kind, options)) {
+      if (source.startsWith(starter)) targets.set(source.slice(starter.length), source);
       continue;
     }
     if (!options.skills && isManagedSource(source)) continue;
@@ -47,10 +57,16 @@ export function templateTargets(kind: TemplateKind, options: TemplateOptions = {
   return targets;
 }
 
+/** `<repository>@<commit>`: which starter a brain of this kind is set up from, for its first commit. */
+export function brainTemplateLabel(kind: TemplateKind): string {
+  const { repository, commit } = STARTERS[kind].source;
+  const name = repository.replace(/\.git$/, "").split("/").filter(Boolean).at(-1) ?? `${kind}-brain-template`;
+  return `${name}@${commit.slice(0, 12)}`;
+}
+
 /** `project-brain-template@<commit>`: which starter a project brain was set up from, for its first commit. */
 export function projectBrainTemplateLabel(): string {
-  const name = PROJECT_BRAIN_TEMPLATE.repository.replace(/\.git$/, "").split("/").filter(Boolean).at(-1) ?? "project-brain-template";
-  return `${name}@${PROJECT_BRAIN_TEMPLATE.commit.slice(0, 12)}`;
+  return brainTemplateLabel("project");
 }
 
 function fill(text: string, values: Record<string, string>): string {
@@ -59,11 +75,11 @@ function fill(text: string, values: Record<string, string>): string {
 
 const ROUTING_HEADING = "## Waar alles staat";
 
-/** `template`: the starter a project brain came from (null for the personal and the old team template). */
+/** `template`: the starter a brain came from (null for the old personal and team templates). */
 export type TemplateResult = { written: string[]; extendedAgents: boolean; template: string | null };
 
 export async function applyTemplate(root: string, input: { kind: TemplateKind; name: string; description: string; now: Date } & TemplateOptions): Promise<TemplateResult> {
-  if (usesProjectBrain(input.kind, input)) return applyProjectBrain(root);
+  if (usesStarter(input.kind, input)) return applyStarter(root, input.kind);
   const written: string[] = [];
   let extendedAgents = false;
   const values = { name: input.name.trim() || "Brein", description: input.description.trim() || "Waar dit brein over gaat en voor wie." };
@@ -100,13 +116,13 @@ export async function applyTemplate(root: string, input: { kind: TemplateKind; n
 }
 
 /**
- * The PARACODE starter, file for file. An existing `AGENTS.md` stays and gets the starter's router
- * below it (once: its first line marks it), so the agent still finds the Registry and HARNESS.
+ * A starter, file for file. An existing `AGENTS.md` stays and gets the starter's router below it
+ * (once: its first line marks it), so the agent still finds the Registry and HARNESS.
  */
-async function applyProjectBrain(root: string): Promise<TemplateResult> {
+async function applyStarter(root: string, kind: TemplateKind): Promise<TemplateResult> {
   const written: string[] = [];
   let extendedAgents = false;
-  for (const [target, source] of templateTargets("project")) {
+  for (const [target, source] of templateTargets(kind)) {
     const content = TEMPLATE_FILES.get(source) ?? "";
     const path = join(root, target);
     const existing = await readFile(path, "utf8").catch(() => null);
@@ -122,5 +138,5 @@ async function applyProjectBrain(root: string): Promise<TemplateResult> {
     await writeFile(path, content);
     written.push(target);
   }
-  return { written: written.sort(), extendedAgents, template: projectBrainTemplateLabel() };
+  return { written: written.sort(), extendedAgents, template: brainTemplateLabel(kind) };
 }

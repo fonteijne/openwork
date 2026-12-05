@@ -123,6 +123,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
   let stopActivity: (() => void) | null = null;
   const live = new Map<string, { run: RoutineRun; routine: Routine }>();
   let ticking = false;
+  let loaded = false;
   let saving: Promise<void> = Promise.resolve();
 
   async function load(): Promise<void> {
@@ -427,9 +428,15 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       return routine ? start(routine, "manual", now()) : null;
     },
     systemRoutines: (prefix: string) => routines.filter((routine) => routine.system?.startsWith(prefix)).map(view),
+    /**
+     * Whether the stored routines are loaded. Before that a system routine must not be made: its
+     * save would write a file without the user's own routines.
+     */
+    started: () => loaded,
     async start(next: RoutinesHost) {
       host = next;
       await load();
+      loaded = true;
       // Missed while closed: recorded at the next tick, never run late (R1).
       for (const routine of routines) if (routine.state === "active" && routine.nextRunAt === null) schedule(routine, now());
       stopActivity = next.onSessionActivity(onActivity);

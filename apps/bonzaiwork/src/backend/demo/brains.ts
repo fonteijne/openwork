@@ -18,6 +18,7 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat").
  * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
  * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
+ * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream.
  */
 
 const MIN = 60_000;
@@ -100,7 +101,14 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
       ],
     },
     author: { name: "Jij", email: "jij@voorbeeld.nl" },
-    proposals: state === "voorkeur" ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN }] : [],
+    proposals: state === "voorkeur"
+      ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN, file: null, replaces: null }]
+      : state === "dromen"
+        ? [
+          { id: "ident-demo-user", preference: "- Werkt vier dagen; op vrijdag geen afspraken.", reason: "Zei je in de chat Weekplanning.", at: now - 6 * 60 * MIN, file: "USER.md", replaces: "- Werkt fulltime." },
+          { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in Offerte Bakker.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
+        ]
+        : [],
     verified: {},
   };
 }

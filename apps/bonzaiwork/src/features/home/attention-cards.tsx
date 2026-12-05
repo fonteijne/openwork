@@ -542,12 +542,20 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
 // Preference proposal (brains plan §7.3)
 // ---------------------------------------------------------------------------
 
+/** One line for the card's title: a change to USER.md or SOUL.md may hold a heading and a list. */
+function oneLine(text: string): string {
+  const lines = text.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  return (lines.length ? lines : [text.trim()]).map((line) => line.replace(/^[-*]\s+/, "")).join(" ");
+}
+
 function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "proposal" }>; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const backend = useBackend();
   const { busy, act } = useCardAction(props.onResolved);
   const { proposal } = props.item;
+  // A preference, or a change to USER.md or SOUL.md from the nightly dream (S4); the full change is on the Agent page.
+  const kind = proposal.file ? copy.attention.identity.title[proposal.file] : copy.attention.proposal.title;
   const decide = (decision: "accept" | "reject") =>
-    void act(() => backend.brains.decide(proposal.id, decision, null), decision === "accept" ? { title: copy.attention.proposal.added } : undefined);
+    void act(() => backend.brains.decide(proposal.id, decision, null), decision === "accept" ? { title: proposal.file ? copy.attention.identity.updated : copy.attention.proposal.added } : undefined);
   return (
     <Callout
       ref={props.cardRef}
@@ -557,13 +565,14 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
       onKeyDown={cardKeys({ enter: () => decide("accept"), escape: () => decide("reject") })}
       keyShortcuts="Enter Escape"
       testId="attention-proposal"
-      label={copy.attention.proposal.title}
+      label={kind}
       decision
       icon={<UserRoundPen />}
-      title={proposal.preference}
+      title={proposal.file ? oneLine(proposal.preference) : proposal.preference}
+      chip={proposal.file ?? undefined}
       state={
         <>
-          {copy.attention.proposal.title}
+          {kind}
           {proposal.reason ? ` · ${proposal.reason}` : null}
           {" · "}
           {relativeTime(proposal.at)}
@@ -572,7 +581,7 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
       actions={
         <>
           <Button {...primary(props.isFocal)} disabled={busy} onClick={() => decide("accept")}>
-            {copy.attention.proposal.add}
+            {proposal.file ? copy.attention.identity.update : copy.attention.proposal.add}
             <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={() => decide("reject")}>

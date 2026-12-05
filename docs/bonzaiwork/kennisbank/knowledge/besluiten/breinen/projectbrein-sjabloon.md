@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Een nieuw projectbrein begint met het PARACODE-sjabloon"
-description: "Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein houdt zijn eigen sjabloon."
+description: "Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein heeft sinds S3 een eigen sjabloon."
 tags: [breinen, sjabloon]
 decision_id: readme/S2
 decision_status: genomen
@@ -13,7 +13,7 @@ sources:
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
 status: draft
-generated: {by: claude-code, at: 2026-12-04T17:04:54.148Z}
+generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
 ---
 # Een nieuw projectbrein begint met het PARACODE-sjabloon
 
@@ -30,7 +30,8 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
 - De app haalt het sjabloon niet op: een kopie staat in `packages/bonzaiwork-brains/templates/project-brain/`
   en gaat mee in de build. Bijwerken doet een ontwikkelaar met `pnpm --filter @bonzaiwork/brains template:pull`.
   Een brein werkt nooit bij vanuit het sjabloon.[^readme]
-- Het persoonlijke brein houdt zijn eigen sjabloon.[^readme]
+- Het persoonlijke brein houdt zijn eigen sjabloon.[^readme] Sinds S3 is dat het sjabloon uit
+  fonteijne/bonzaiwork-brain: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](persoonlijk-brein-sjabloon.md).
 - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` zet het oude OKF/ICM-teamsjabloon terug.[^readme]
 
 ## Gevolgen

@@ -377,6 +377,12 @@ export const copy = {
       reject: "Weigeren",
       added: "Toegevoegd",
     },
+    // A change to USER.md or SOUL.md from the nightly dream.
+    identity: {
+      title: { "USER.md": "Bijwerken wie je bent", "SOUL.md": "Bijwerken hoe je agent werkt" },
+      update: "Bijwerken",
+      updated: "Bijgewerkt",
+    },
   },
 
   onboarding: {
@@ -1266,6 +1272,17 @@ export const copy = {
       state: "Telt daarna mee in elk project · later te verwijderen bij je agent",
       yourBrain: "Agent",
       rejected: "Geweigerd",
+    },
+    // A change to USER.md or SOUL.md from the nightly dream (S4): one card per change.
+    identity: {
+      label: { "USER.md": "Voorstel voor wie je bent", "SOUL.md": "Voorstel voor hoe je agent werkt" },
+      title: { "USER.md": "Bijwerken wie je bent", "SOUL.md": "Bijwerken hoe je agent werkt" },
+      state: "Telt daarna mee in elke chat · later aan te passen bij je agent",
+      now: "Nu",
+      becomes: "Wordt",
+      added: "Komt erbij",
+      update: "Bijwerken",
+      updated: (file: string) => `${file} bijgewerkt`,
     },
     workflow: {
       label: "Controle van een werkwijze",

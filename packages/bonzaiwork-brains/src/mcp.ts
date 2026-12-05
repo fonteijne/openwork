@@ -2,14 +2,17 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
-import { brainPath, PREFERENCES_FILE } from "./personal.ts";
+import { DREAM_NAME, DREAM_READ_TOOL } from "./dream.ts";
+import { brainPath, IDENTITY_FILES, INSTRUCTION_FILES, type IdentityFile } from "./personal.ts";
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
 /**
  * The local MCP server "breinen" (plan §5.2, §7.3), for the engine only:
  * loopback, a local token, Markdown only, writes only in the personal brain
  * and never in its instructions. Other brains on this laptop are read-only;
- * brein_zoeken and brein_lezen ask the user first (engine `ask` rule).
+ * brein_zoeken and brein_lezen ask the user first (engine `ask` rule). The
+ * instructions change only through a card: voorkeur_voorstellen for a
+ * preference, identiteit_voorstellen for `USER.md` and `SOUL.md`.
  */
 export type TeamBrain = { id: string; name: string; description: string; root: string; lastSyncAt: number | null };
 
@@ -19,7 +22,10 @@ export type PersonalAccess = {
   excluded(): readonly string[];
   /** A tool changed this file: the next quiet moment records it as the AI's. */
   wrote(path: string): void;
-  propose(preference: string, reason: string | null): Promise<string>;
+  /** A card for the user: a preference, or with `target` a change to `USER.md` or `SOUL.md`. */
+  propose(text: string, reason: string | null, target?: { file: IdentityFile; replaces: string | null }): Promise<string>;
+  /** The chats since the previous dream (dream.ts); refused outside a dream run. */
+  dreamChats?(): Promise<{ ok: true; text: string } | { ok: false; reason: string }>;
   /** The project brains on this laptop. */
   teamBrains(): Promise<TeamBrain[]>;
   /** Brings a brain up to date before it is read, when it is quiet; never waits long. */
@@ -32,22 +38,24 @@ type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: bo
 const PROTOCOL_VERSION = "2025-06-18";
 const MAX_READ = 512 * 1024;
 const MAX_WRITE = 256 * 1024;
+/** One change to `USER.md` or `SOUL.md`: these go into every chat, so a proposal stays small. */
+const MAX_IDENTITY = 8 * 1024;
 
 const str = { type: "string" };
 export const BRAIN_TOOLS = [
   {
     name: "persoonlijk_brein_lezen",
     description: "Lees één Markdown-bestand uit het persoonlijke brein van de gebruiker. Geeft de inhoud en de versie die je meegeeft bij bewerken.",
-    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, bijvoorbeeld knowledge/index.md" } }, required: ["pad"] },
+    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of knowledge/index.md)" } }, required: ["pad"] },
   },
   {
     name: "persoonlijk_brein_zoeken",
-    description: "Zoek in het persoonlijke brein. Begin met knowledge/index.md als je de weg wilt volgen; dit zoekt op woorden in titels, beschrijvingen en tekst.",
+    description: "Zoek in het persoonlijke brein op woorden in titels, beschrijvingen en tekst. Waar alles staat, zegt de AGENTS.md van het brein (in je instructies).",
     inputSchema: { type: "object", properties: { vraag: { ...str, description: "Waar je naar zoekt" } }, required: ["vraag"] },
   },
   {
     name: "persoonlijk_brein_schrijven",
-    description: "Maak een nieuwe notitie in het persoonlijke brein (alleen .md). Nieuwe kennis als concept in knowledge/ volgens _meta/schema.md. Bestaat het bestand al, gebruik dan persoonlijk_brein_bewerken.",
+    description: "Maak een nieuwe notitie in het persoonlijke brein (alleen .md), op de plek en in de vorm die de AGENTS.md van het brein (in je instructies) voorschrijft. Bestaat het bestand al, gebruik dan persoonlijk_brein_bewerken.",
     inputSchema: { type: "object", properties: { pad: str, inhoud: str }, required: ["pad", "inhoud"] },
   },
   {
@@ -75,6 +83,25 @@ export const BRAIN_TOOLS = [
     description: "Stel een voorkeur van de gebruiker voor ('samenvattingen altijd in drie punten'). De gebruiker ziet een kaart en beslist; schrijf voorkeuren nooit zelf.",
     inputSchema: { type: "object", properties: { voorkeur: str, reden: str }, required: ["voorkeur"] },
   },
+  {
+    name: "identiteit_voorstellen",
+    description: "Stel een wijziging voor in USER.md (wie de gebruiker is) of SOUL.md (wie jij bent) van het persoonlijke brein. De gebruiker ziet een kaart met de oude en de nieuwe tekst en beslist; schrijf deze bestanden nooit zelf.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        bestand: { ...str, enum: [...IDENTITY_FILES] },
+        nieuw: { ...str, description: "De nieuwe tekst" },
+        oud: { ...str, description: "De passage die vervangen wordt, precies zoals hij nu in het bestand staat; leeg om aan het eind toe te voegen" },
+        reden: { ...str, description: "Eén zin: waar dit uit blijkt" },
+      },
+      required: ["bestand", "nieuw"],
+    },
+  },
+  {
+    name: DREAM_READ_TOOL,
+    description: `Alleen voor de droomronde ("${DREAM_NAME}"): de chats van de gebruiker sinds de vorige droomronde, in alle projecten, met wat de gebruiker en de AI schreven. Werkt niet in een andere chat.`,
+    inputSchema: { type: "object", properties: {} },
+  },
 ];
 
 export function contentVersion(content: string): string {
@@ -87,8 +114,10 @@ const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }
 /** The instruction files go into every chat: only the user changes them (plan §7.3). */
 function isInstructionFile(path: string): boolean {
   const lower = path.toLowerCase();
-  return lower === "agents.md" || lower === PREFERENCES_FILE.toLowerCase();
+  return INSTRUCTION_FILES.some((file) => file.toLowerCase() === lower);
 }
+
+const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => file.toLowerCase() === path.trim().toLowerCase()) ?? null;
 
 async function search(root: string, excluded: readonly string[], query: string): Promise<string> {
   const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 1);
@@ -169,6 +198,10 @@ const TEAM_TOOLS = new Set(["breinen_lijst", "brein_zoeken", "brein_lezen"]);
 export async function callBrainTool(access: PersonalAccess, name: string, args: Json): Promise<ToolResult> {
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]) : "");
   if (TEAM_TOOLS.has(name)) return teamTool(access, name, text);
+  if (name === DREAM_READ_TOOL) {
+    const read = access.dreamChats ? await access.dreamChats() : { ok: false as const, reason: "Dromen is er niet op deze laptop." };
+    return read.ok ? ok(read.text) : refuse(read.reason);
+  }
   const root = access.root();
   if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan op de pagina Agent.");
   if (name === "persoonlijk_brein_zoeken") return ok(await search(root, access.excluded(), text("vraag")));
@@ -178,6 +211,21 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     await access.propose(preference.slice(0, 2000), text("reden").trim().slice(0, 1000) || null);
     return ok("Het voorstel staat bij de gebruiker. Ga door met de taak; schrijf de voorkeur niet zelf.");
   }
+  if (name === "identiteit_voorstellen") {
+    const file = identityFile(text("bestand"));
+    if (!file) return refuse(`Kies ${IDENTITY_FILES.join(" of ")}.`);
+    const next = text("nieuw").trim();
+    if (!next) return refuse("Geef de nieuwe tekst.");
+    if (Buffer.byteLength(next) > MAX_IDENTITY) return refuse("Dit voorstel is te lang; stel het in delen voor.");
+    const old = text("oud").trim() ? text("oud") : null;
+    if (old !== null) {
+      const current = await readFile(join(root, file), "utf8").catch(() => null);
+      const count = current === null ? 0 : current.split(old).length - 1;
+      if (count !== 1) return refuse(count === 0 ? `De passage staat niet (meer) precies zo in ${file}. Lees ${file} opnieuw met persoonlijk_brein_lezen.` : "De passage staat er vaker in; neem meer tekst mee zodat hij uniek is.");
+    }
+    await access.propose(next, text("reden").trim().slice(0, 1000) || null, { file, replaces: old });
+    return ok(`Het voorstel voor ${file} staat bij de gebruiker. Schrijf ${file} niet zelf.`);
+  }
   const checked = await brainPath(root, text("pad"), access.excluded());
   if (!checked.ok) return refuse(checked.reason);
   const current = await readFile(checked.absolute, "utf8").catch(() => null);
@@ -186,7 +234,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     if (Buffer.byteLength(current) > MAX_READ) return refuse(`${checked.path} is te groot om in één keer te lezen.`);
     return ok(`versie: ${contentVersion(current)}\n\n${current}`);
   }
-  if (isInstructionFile(checked.path)) return refuse(`${checked.path} gaat mee in elke chat; stel een wijziging voor met voorkeur_voorstellen.`);
+  if (isInstructionFile(checked.path)) return refuse(`${checked.path} gaat mee in elke chat; stel een wijziging voor met ${identityFile(checked.path) ? "identiteit_voorstellen" : "voorkeur_voorstellen"}.`);
   if (name === "persoonlijk_brein_schrijven") {
     if (current !== null) return refuse(`${checked.path} bestaat al. Lees hem en gebruik persoonlijk_brein_bewerken.`);
     const content = text("inhoud");

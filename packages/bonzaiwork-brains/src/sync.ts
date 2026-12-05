@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { checkContract, contentWarnings, isStageContract } from "./icm.ts";
 import { describeConcept, isConceptPath, isKnowledgePath, isReserved, KNOWLEDGE, mergeLogs, planKnowledge, renderIndexes, withVerified, type ConceptView, type StagedChange } from "./okf.ts";
-import { applyTemplate } from "./template.ts";
+import { applyTemplate, type TemplateOptions } from "./template.ts";
 import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import type { ProposalService } from "./proposals.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
@@ -108,6 +108,8 @@ export type BrainSyncOptions = {
   skillsInBrain?: boolean;
   /** A new project brain gets the old OKF/ICM team template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
   legacyProjectTemplate?: boolean;
+  /** A new personal brain gets the old OKF/ICM template, not the bonzaiwork-brain starter (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0). */
+  legacyPersonalTemplate?: boolean;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
@@ -1108,8 +1110,8 @@ export class BrainSync {
     });
   }
 
-  private templateOptions(): { skills?: boolean; legacyProject?: boolean } {
-    return { skills: this.options.skillsInBrain, legacyProject: this.options.legacyProjectTemplate };
+  private templateOptions(): TemplateOptions {
+    return { skills: this.options.skillsInBrain, legacyProject: this.options.legacyProjectTemplate, legacyPersonal: this.options.legacyPersonalTemplate };
   }
 
   /** The same brain under another id (a clone gets its workspace id once registered). */
@@ -1343,7 +1345,7 @@ export class BrainSync {
   }
 }
 
-/** The first commit of a brain; it names the starter a project brain was set up from. */
+/** The first commit of a brain; it names the starter the brain was set up from. */
 function setupMessage(title: string, template: string | null): string {
   return `${title}\n\n${template ? `Sjabloon: ${template}\n` : ""}Via BonzaiWork\n`;
 }
