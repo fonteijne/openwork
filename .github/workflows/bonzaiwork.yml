@@ -129,7 +129,7 @@ jobs:
         run: |
           node scripts/bonzaiwork/fetch-git.mjs
           cd packages/bonzaiwork-brains
-          BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" bun test test/sync.test.ts test/okf.test.ts test/personal.test.ts test/project-brain-template.test.ts test/personal-brain-template.test.ts
+          BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" bun test test/sync.test.ts test/okf.test.ts test/personal.test.ts test/project-brain-template.test.ts test/personal-brain-template.test.ts test/dream.test.ts
           BONZAIWORK_GIT_DIRECTORY="$GITHUB_WORKSPACE/apps/bonzaiwork/resources/git" pnpm e2e
 
       - name: PATCHES.md lists every changed upstream file

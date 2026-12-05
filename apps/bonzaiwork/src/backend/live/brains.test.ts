@@ -94,3 +94,23 @@ describe("brains client", () => {
     expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" }, existingFolder: false });
   });
 });
+
+describe("proposals", () => {
+  it("reads a preference and a change to USER.md or SOUL.md; an unknown file is left out", async () => {
+    const { brains } = client({
+      "/bonzaiwork/brains/proposals": {
+        proposals: [
+          { id: "pref_1", preference: "Kort.", reason: null, at: 1 },
+          { id: "ident_1", preference: "- Werkt vier dagen.", reason: "Zei je in Weekplanning", at: 2, file: "USER.md", replaces: "- Werkt fulltime." },
+          { id: "ident_2", preference: "- Antwoord eerst.", reason: null, at: 3, file: "SOUL.md", replaces: null },
+          { id: "ident_3", preference: "x", reason: null, at: 4, file: "AGENTS.md", replaces: null },
+        ],
+      },
+    });
+    expect(await brains.proposals()).toEqual([
+      { id: "pref_1", preference: "Kort.", reason: null, at: 1, file: null, replaces: null },
+      { id: "ident_1", preference: "- Werkt vier dagen.", reason: "Zei je in Weekplanning", at: 2, file: "USER.md", replaces: "- Werkt fulltime." },
+      { id: "ident_2", preference: "- Antwoord eerst.", reason: null, at: 3, file: "SOUL.md", replaces: null },
+    ]);
+  });
+});

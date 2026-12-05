@@ -12,7 +12,7 @@ const soon: DayItem = { kind: "meeting", key: "meeting:m", meeting, prep: null, 
 describe("de kaarten van de wereld in Voor jou", () => {
   it("staan na wat een agent stilzet en vóór mislukte chats; de afspraak eerst, dan berichten, dan beloftes", () => {
     const items: AttentionItem[] = [
-      { kind: "proposal", proposal: { id: "p", preference: "x", reason: null, at: 1 }, at: 1 },
+      { kind: "proposal", proposal: { id: "p", preference: "x", reason: null, at: 1, file: null, replaces: null }, at: 1 },
       { kind: "chat_failed", projectId: "a", chatId: "c", chatTitle: "Chat", error: { kind: "unknown", detail: null }, at: 99 },
       { kind: "brain", projectId: "a", state: "conflict", at: 3 },
     ];

@@ -28,7 +28,7 @@ export const APP_RULES = `# Werken in BonzaiWork
 - BonzaiWork haalt vóór je beurt de nieuwste versie van een brein op en deelt je wijzigingen erna. Voer zelf nooit git uit en schrijf niets in een map \`.git\`.
 - Teamkennis hoort in het projectbrein, persoonlijke voorkeuren in het persoonlijke brein. Weet je niet waar iets hoort, vraag het.
 - Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`_meta/voorkeuren.md\`.
-- \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent".
+- \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent". Een wijziging in \`USER.md\` of \`SOUL.md\` stel je voor met \`identiteit_voorstellen\`.
 - Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
 - Kijk alleen in een ander brein als de gebruiker erom vraagt. Denk je dat een ander brein helpt, stel het dan in één zin voor en wacht op antwoord.
 - Uit een ander brein (\`breinen_lijst\`, \`brein_zoeken\`, \`brein_lezen\`) lees je alleen. Wat je gebruikt, zet je in het huidige project met de bron erbij (brein en pad); een ander brein pas je nooit aan.
@@ -53,6 +53,7 @@ export const PREFERENCES_FILE = "_meta/voorkeuren.md";
  * preferences. Last, so a file that grows is the one cut at N6, not the router or the preferences.
  */
 export const IDENTITY_FILES = ["SOUL.md", "USER.md"] as const;
+export type IdentityFile = (typeof IDENTITY_FILES)[number];
 
 /** What goes into every chat, in this order; only the user changes these files (plan §7.3). */
 export const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", PREFERENCES_FILE, ...IDENTITY_FILES];

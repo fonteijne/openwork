@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Voorkeuren alleen via een voorstelkaart"
-description: "De AI kan AGENTS.md, _meta/voorkeuren.md, SOUL.md en USER.md van het persoonlijke brein niet zelf schrijven; voorkeur_voorstellen toont altijd een kaart."
+description: "De AI kan AGENTS.md, _meta/voorkeuren.md, SOUL.md en USER.md van het persoonlijke brein niet zelf schrijven; voorkeur_voorstellen en identiteit_voorstellen tonen altijd een kaart."
 tags: [breinen, beveiliging, prompt-injectie]
 decision_id: kennisbank/voorkeuren-via-kaart
 decision_status: genomen
@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-code, at: 2026-12-05T11:37:46.690Z}
+generated: {by: claude-code, at: 2026-12-05T12:19:47.133Z}
 status: draft
 ---
 # Voorkeuren alleen via een voorstelkaart
@@ -30,7 +30,9 @@ die bestanden doet, gaat gewoon mee.[^breinen]
 
 - Andere bestanden in het persoonlijke brein blijven op allow; die gaan niet vanzelf in elke chat.[^breinen]
 - `SOUL.md` en `USER.md` van het bonzaiwork-brain-sjabloon gaan wel in elke chat en vallen dus onder dit
-  besluit: de brein-tools weigeren ze, net als `AGENTS.md` ([S3](persoonlijk-brein-sjabloon.md)).
+  besluit: de brein-tools weigeren ze, net als `AGENTS.md` ([S3](persoonlijk-brein-sjabloon.md)). Een
+  wijziging erin stelt de AI voor met `identiteit_voorstellen`: een kaart met wat er nu staat en wat het
+  wordt, elke nacht gevuld door de droom ([S4](dromen.md)).
 - `edit:_meta/voorkeuren.md` kan als deny in de engine; `edit:AGENTS.md` niet, omdat dat elk `AGENTS.md`
   in elk project zou dichtzetten. Bash blijft een omweg.[^breinen]
 

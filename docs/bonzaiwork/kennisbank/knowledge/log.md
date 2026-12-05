@@ -1,8 +1,10 @@
 # Logboek
 
 ## 2026-12-05
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy
 * **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/sweet-turing-9gtnyy
 * **Update**: [Voorkeuren alleen via een voorstelkaart](besluiten/breinen/voorkeuren-via-kaart.md) - sessie op claude/sweet-turing-9gtnyy
+* **Creation**: [De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor](besluiten/breinen/dromen.md) - sessie op claude/sweet-turing-9gtnyy
 
 ## 2026-12-04
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy

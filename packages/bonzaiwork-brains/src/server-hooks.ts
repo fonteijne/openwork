@@ -4,10 +4,11 @@ import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
+import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
 import { writeManaged, type ManagedFolders } from "./managed.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
-import { composeInstructions, isCloudFolder, PREFERENCES_FILE } from "./personal.ts";
+import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
 import { applyTemplate } from "./template.ts";
 import { listWorkflows, modelCheckPrompt, newRun, recordCheck, startStage } from "./workflows.ts";
@@ -36,6 +37,8 @@ export type EnginePermission = { action: string; resource: string; effect: "allo
 export const ENGINE_PERMISSIONS: readonly EnginePermission[] = [
   { action: "breinen_brein_zoeken", resource: "*", effect: "ask" },
   { action: "breinen_brein_lezen", resource: "*", effect: "ask" },
+  // Every chat of the user: only the dream's own chat is answered by the server (dream.ts).
+  { action: DREAM_READ_ACTION, resource: "*", effect: "ask" },
 ];
 
 export type BrainsHost = {
@@ -59,8 +62,12 @@ export type BrainsHost = {
   log: Log;
 };
 
-/** A preference the AI proposed with voorkeur_voorstellen; the user decides on a card (plan §7.3). */
-export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number };
+/**
+ * A card the user decides on (plan §7.3): a preference the AI proposed with voorkeur_voorstellen
+ * (`file` null), or a change to `USER.md` or `SOUL.md` from identiteit_voorstellen. `preference` is
+ * the proposed text; `replaces` the passage it replaces, or null to add it at the end.
+ */
+export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number; file: IdentityFile | null; replaces: string | null };
 
 export type BrainsRoute = {
   method: string;
@@ -94,6 +101,12 @@ export type BrainsHooksOptions = {
   /** Tests only. */
   allowFileProtocol?: boolean;
   ssh?: Partial<SshOptions>;
+  /** The routines (@bonzaiwork/routines): the nightly dream is one (dream.ts). */
+  routines?: DreamRoutines;
+  /** The zone the dream's night is in; the laptop's own by default. */
+  timezone?: string;
+  /** How long after the start a night missed while the app was closed is dreamt (default 2 min). */
+  dreamCatchUpAfterMs?: number;
 };
 
 /** Plan §7.4, laag 1: the AI runs no git and writes nothing in .git (fase 0 §6.4). */
@@ -186,6 +199,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let folderReloadTimer: ReturnType<typeof setInterval> | null = null;
   let reloading: Promise<void> | null = null;
   let readsTimer: ReturnType<typeof setInterval> | null = null;
+  let startedAt = Date.now();
 
   /**
    * A folder the engine has open keeps the policies it was built with. When the closed folders
@@ -253,6 +267,20 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let personalWarning: string | null = null;
   const proposalsFile = join(stateDirectory, "proposals.json");
   let proposals: PreferenceProposal[] = [];
+  // The nightly dream (dream.ts): proposes changes to USER.md and SOUL.md from the day's chats.
+  // BONZAIWORK_DREAMING=0 is the switch off: the routine goes and its tool refuses.
+  const dreaming = createDreaming({
+    file: join(stateDirectory, "dreams.json"),
+    killed: environment.BONZAIWORK_DREAMING?.trim() === "0",
+    routines: options.routines ?? null,
+    host: () => host,
+    personal: () => personal()?.snapshot.id ?? null,
+    personalConnected: () => (ready ? registry.brains.some((brain) => brain.kind === "personal") : null),
+    timezone: options.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Amsterdam"),
+    now: () => Date.now(),
+    catchUpFrom: () => startedAt + (options.dreamCatchUpAfterMs ?? 2 * 60_000),
+    log: (level, message, fields) => log(level, message, fields),
+  });
 
   let ready = false;
   // Skills and commands come from the app (managed.ts). BONZAIWORK_MANAGED_SKILLS=0 is the switch
@@ -379,8 +407,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         const preference: unknown = Reflect.get(item, "preference");
         const reason: unknown = Reflect.get(item, "reason");
         const at: unknown = Reflect.get(item, "at");
+        const file: unknown = Reflect.get(item, "file");
+        const replaces: unknown = Reflect.get(item, "replaces");
+        const identity = IDENTITY_FILES.find((name) => name === file) ?? null;
+        // A change to a file this version does not know is dropped, never applied to the preferences.
+        if (file !== undefined && file !== null && !identity) return [];
         return typeof id === "string" && typeof preference === "string"
-          ? [{ id, preference, reason: typeof reason === "string" ? reason : null, at: typeof at === "number" ? at : Date.now() }] : [];
+          ? [{ id, preference, reason: typeof reason === "string" ? reason : null, at: typeof at === "number" ? at : Date.now(), file: identity, replaces: identity && typeof replaces === "string" ? replaces : null }] : [];
       }) : [];
     } catch {
       proposals = [];
@@ -412,22 +445,49 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     root: () => personal()?.snapshot.path ?? null,
     excluded: () => personal()?.snapshot.excluded ?? [],
     wrote: () => { personalDirty = true; },
-    propose: async (preference, reason) => {
-      const proposal = { id: `pref_${randomBytes(6).toString("hex")}`, preference, reason, at: Date.now() };
+    propose: async (preference, reason, target) => {
+      const file = target?.file ?? null;
+      const replaces = target?.replaces ?? null;
+      // The same change twice (a dream that read the same chat again) is one card.
+      const same = proposals.find((item) => item.file === file && item.replaces === replaces && item.preference === preference);
+      if (same) return same.id;
+      const proposal: PreferenceProposal = { id: `${file ? "ident" : "pref"}_${randomBytes(6).toString("hex")}`, preference, reason, at: Date.now(), file, replaces };
       proposals = [...proposals, proposal];
       await saveProposals();
       return proposal.id;
     },
+    dreamChats: () => dreaming.read(),
   };
 
-  /** Accepted: the preference goes into _meta/voorkeuren.md and counts from the next turn. */
+  /**
+   * Accepted: a preference goes into _meta/voorkeuren.md, a change to USER.md or SOUL.md replaces
+   * its passage (or is added at the end); either counts from the next turn.
+   */
   async function decide(id: string, decision: "accept" | "reject", edited: string | null): Promise<Response> {
     const proposal = proposals.find((item) => item.id === id);
     if (!proposal) return failure(404, "proposal_not_found", "Proposal not found.");
     proposals = proposals.filter((item) => item.id !== id);
     await saveProposals();
     const own = personal();
-    if (decision === "accept" && own) {
+    if (decision === "accept" && own && proposal.file) {
+      const file = join(own.snapshot.path, proposal.file);
+      const current = await readFile(file, "utf8").catch(() => null);
+      const next = (edited ?? proposal.preference).trim();
+      let content: string;
+      if (proposal.replaces !== null) {
+        // The user (or another card) changed the passage since: never write over that.
+        if (current === null || current.split(proposal.replaces).length !== 2) {
+          const message = `${proposal.file} is veranderd sinds dit voorstel; het voorstel is vervallen.`;
+          return failure(409, "proposal_stale", message, { userMessage: message, proposals });
+        }
+        content = current.replace(proposal.replaces, () => next);
+      } else {
+        content = current === null ? `${next}\n` : `${current.trimEnd()}\n\n${next}\n`;
+      }
+      await writeFile(file, content);
+      if (!chatsWriteIn(own.snapshot)) await own.share();
+      await refreshGlobalContext();
+    } else if (decision === "accept" && own) {
       const file = join(own.snapshot.path, PREFERENCES_FILE);
       const current = await readFile(file, "utf8").catch(() => "# Mijn voorkeuren\n");
       const line = `- ${(edited ?? proposal.preference).replace(/\s+/g, " ").trim()}`;
@@ -474,6 +534,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     }
     for (const workspaceId of running.keys()) await pruneRunning(workspaceId).catch(() => undefined);
     await refreshPolicies();
+    await dreaming.reconcile().catch((error: unknown) => log("warn", "Dream routine not reconciled", { error: String(error) }));
   }
 
   // --- the Stop hook (plan §3.3) ---------------------------------------------
@@ -486,6 +547,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   function onActivity(activity: SessionActivity): void {
+    dreaming.onActivity(activity);
     // Every project counts: a chat anywhere may write in the personal brain.
     if (!syncs.has(activity.workspaceId) && !personal() && !registry.reads(activity.workspaceId).length) return;
     const set = running.get(activity.workspaceId) ?? new Set<string>();
@@ -802,6 +864,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /** Answers brain-read questions in running chats of projects that may consult those brains. */
   async function answerProjectReads(): Promise<void> {
+    await dreaming.answerQuestions().catch((error: unknown) => log("warn", "dream question not answered", { error: String(error) }));
     if (!host?.engineRequest) return;
     for (const [workspaceId, allowed] of Object.entries(registry.allReads)) {
       for (const sessionId of running.get(workspaceId) ?? []) {
@@ -1076,8 +1139,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     /** Tests: the tools without the engine. */
     personalAccess: access,
+    /** Tests: the nightly dream without the clock. */
+    dreaming,
     async start(next: BrainsHost) {
       host = next;
+      startedAt = Date.now();
       try {
         git = await createGit({
           gitDirectory, stateDirectory: join(stateDirectory, "git"), environment, platform,
@@ -1087,6 +1153,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await registry.load();
         ready = true;
         await loadProposals();
+        await dreaming.load();
         if (managedSkills) {
           managed = await writeManaged(join(stateDirectory, "managed"))
             .catch((error: unknown) => { log("error", "Managed skills not written", { error: String(error) }); return null; });

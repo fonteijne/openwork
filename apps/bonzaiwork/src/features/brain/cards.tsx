@@ -4,7 +4,7 @@ import { CircleAlert, GitMerge, ShieldQuestion, UserRoundPen } from "lucide-reac
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention } from "~/backend/queries";
-import type { PreferenceProposal, TrustItem } from "~/backend/types";
+import type { IdentityFile, PreferenceProposal, TrustItem } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Chip } from "~/components/ui/chip";
@@ -201,8 +201,94 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   );
 }
 
+/**
+ * S4: a change the nightly dream proposes to USER.md or SOUL.md. It only enters every chat after
+ * the user says so, optionally reworded; the card shows what stands there now and what it becomes.
+ */
+function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: IdentityFile }; className?: string }) {
+  const { proposal } = props;
+  const backend = useBackend();
+  const client = useQueryClient();
+  const refreshAttention = useRefreshAttention();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(proposal.preference);
+  const [busy, setBusy] = useState(false);
+  const decide = async (decision: "accept" | "reject") => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await backend.brains.decide(proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
+      toast(decision === "accept" ? copy.brain.identity.updated(proposal.file) : copy.brain.proposal.rejected);
+    } catch (failure) {
+      toast(errorText(failure), { tone: "error" });
+    } finally {
+      setBusy(false);
+      await client.invalidateQueries({ queryKey: keys.proposals });
+      await refreshAttention();
+    }
+  };
+  const canUpdate = !busy && (!editing || text.trim().length > 0);
+  return (
+    <Callout
+      className={props.className}
+      testId="brain-identity-proposal"
+      label={copy.brain.identity.label[proposal.file]}
+      decision
+      tabIndex={0}
+      onKeyDown={cardKeys({ enter: () => { if (canUpdate) void decide("accept"); }, escape: () => void decide("reject") })}
+      icon={<UserRoundPen />}
+      title={copy.brain.identity.title[proposal.file]}
+      chip={proposal.file}
+      state={proposal.reason ? `${proposal.reason} · ${copy.brain.identity.state}` : copy.brain.identity.state}
+      actions={
+        <>
+          <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>
+            {copy.brain.identity.update}
+            <Kbd>⏎</Kbd>
+          </Button>
+          {editing ? null : (
+            <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
+              {copy.brain.proposalEdit}
+            </Button>
+          )}
+          <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
+            {copy.brain.proposalReject}
+            <Kbd>esc</Kbd>
+          </Button>
+        </>
+      }
+      link={<a href={href({ name: "brain" })}>{copy.brain.proposal.yourBrain}</a>}
+    >
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        {proposal.replaces !== null ? (
+          <>
+            <dt className="text-muted-foreground">{copy.brain.identity.now}</dt>
+            <dd className="min-w-0">
+              <del className="whitespace-pre-wrap break-words text-muted-foreground">{proposal.replaces}</del>
+            </dd>
+          </>
+        ) : null}
+        <dt className="text-muted-foreground">{proposal.replaces !== null ? copy.brain.identity.becomes : copy.brain.identity.added}</dt>
+        <dd className="min-w-0">
+          {editing ? (
+            <Textarea aria-label={copy.brain.identity.title[proposal.file]} value={text} onChange={(event) => setText(event.target.value)} rows={3} autoFocus />
+          ) : (
+            <ins className="whitespace-pre-wrap break-words text-foreground no-underline">{proposal.preference}</ins>
+          )}
+        </dd>
+      </dl>
+    </Callout>
+  );
+}
+
 /** Plan §7.3: a preference only enters every chat after the user says so, optionally reworded. */
 export function ProposalCard(props: { proposal: PreferenceProposal; className?: string }) {
+  const { file } = props.proposal;
+  if (file) return <IdentityProposalCard proposal={{ ...props.proposal, file }} className={props.className} />;
+  return <PreferenceProposalCard proposal={props.proposal} className={props.className} />;
+}
+
+function PreferenceProposalCard(props: { proposal: PreferenceProposal; className?: string }) {
   const backend = useBackend();
   const client = useQueryClient();
   const refreshAttention = useRefreshAttention();

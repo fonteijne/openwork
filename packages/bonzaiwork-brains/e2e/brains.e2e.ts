@@ -71,7 +71,10 @@ async function startLiteLLM(): Promise<{ server: Server; url: string }> {
     // Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md): the agent's own tools, and a round's first step.
     const todoTool = tools.find((name) => /(^|_)taak_toevoegen$/.test(name));
     const mailTool = tools.find((name) => /(^|_)mail_ongelezen$/.test(name));
-    if (userText.includes("VANDAAGTAAK") && todoTool) call(todoTool, { tekst: "E2E-taak nalopen", datum: "2026-12-01" });
+    // The nightly dream (dream.ts): its round, or an ordinary chat that tries the same tool.
+    const dreamTool = tools.find((name) => /(^|_)dromen_chats_lezen$/.test(name));
+    if ((userText.includes("droomronde") || userText.includes("DROOMLEES")) && dreamTool) call(dreamTool, {});
+    else if (userText.includes("VANDAAGTAAK") && todoTool) call(todoTool, { tekst: "E2E-taak nalopen", datum: "2026-12-01" });
     else if ((userText.includes("VANDAAGMAIL") || userText.includes("tussenronde")) && mailTool) call(mailTool, {});
     else if (readPath && tools.includes("read")) call("read", { path: readPath });
     else if (writePath && tools.includes("write")) call("write", { path: writePath, content: "VAN-BUITEN\n" });
@@ -379,6 +382,31 @@ async function main() {
     check("a round starts", roundRun.status === 200, JSON.stringify(roundRun.body).slice(0, 200));
     const roundRead = await waitFor("round read mail", async () => toolResults.find((result) => result.includes("Geen nieuwe ongelezen mail sinds de vorige ronde")) ?? null, 45_000).catch(() => null);
     check("the agent's own round reads mail without a click, and only what is new", roundRead !== null, toolResults.slice(-2).join(" | ").slice(0, 300));
+
+    // The nightly dream (dream.ts): a routine in the personal brain's project that reads every chat.
+    const dreamRoutine = await waitFor("dream routine", async () => {
+      const listed = await api(`/bonzaiwork/routines?workspaceId=${encodeURIComponent(personalId)}`, { headers: owner });
+      return list(listed.body.items).map(record).find((item) => text(item.system) === "brein.dromen") ?? null;
+    }, 30_000).catch(() => null);
+    const dreamSchedule = record(dreamRoutine?.schedule);
+    check("the dream is a nightly routine in the personal brain's project, on gpt-6-luna", dreamRoutine !== null && text(dreamRoutine.model) === "gpt-6-luna" && dreamSchedule.hour === 3 && list(dreamSchedule.daysOfWeek).length === 7, JSON.stringify(dreamRoutine).slice(0, 300));
+    if (dreamRoutine) {
+      // The stand-in has one model: the user picks it on the Routines page.
+      await api(`/bonzaiwork/routines/${text(dreamRoutine.id)}`, { method: "PATCH", headers: host, body: { model: "e2e-model" } });
+      const dreamRun = await api(`/bonzaiwork/routines/${text(dreamRoutine.id)}/run`, { method: "POST", headers: host, body: {} });
+      check("the dream starts", dreamRun.status === 200, JSON.stringify(dreamRun.body).slice(0, 200));
+      const dreamt = await waitFor("dream read the chats", async () => toolResults.find((result) => result.includes("Chats van")) ?? null, 45_000).catch(() => null);
+      check("the dream reads the chats of every project without a click", dreamt !== null && dreamt.includes("SCHRIJF het offerteproces op") && dreamt.includes("ANDERBREIN wat is er nieuw") && !dreamt.includes("doet een tussenronde"), (dreamt ?? toolResults.slice(-1).join("")).slice(0, 300));
+      const covered = await waitFor("dream progress", async () => (existsSync(join(home, "bonzaiwork", "dreams.json")) ? true : null), 30_000).catch(() => null);
+      check("a dream that ended well counts its chats as read", covered !== null);
+    }
+    await fetch(`${engine}/api/session/${todoChat}/prompt`, { method: "POST", headers: owner, body: JSON.stringify({ text: "DROOMLEES lees al mijn chats", delivery: "steer" }) });
+    const dreamAsked = await waitFor("permission to read the chats", async () => {
+      const response = await fetch(`${engine}/api/session/${todoChat}/permission`, { headers: owner });
+      return list(record(await response.json()).data).map(record).find((item) => text(item.action) === "breinen_dromen_chats_lezen") ?? null;
+    }, 30_000).catch(() => null);
+    check("reading every chat asks first outside the dream", dreamAsked !== null, JSON.stringify(dreamAsked).slice(0, 200));
+    if (dreamAsked) await fetch(`${engine}/api/session/${todoChat}/permission/${text(dreamAsked.id)}/reply`, { method: "POST", headers: owner, body: JSON.stringify({ decision: "reject", reply: "reject" }) });
     await log.flush();
   } catch (error) {
     // A timeout is a failure too: keep the folder and show the server's side of it (CI keeps nothing).

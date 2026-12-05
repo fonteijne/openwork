@@ -8,7 +8,7 @@ import { prepareEngineHistoryDatabase } from "./engine-history.ts";
 
 /**
  * The one module openwork-server loads (OPENWORK_SERVER_HOOKS): the
- * LiteLLM-only policy, brains, routines, Vandaag and the feedback routes side by side,
+ * LiteLLM-only policy, brains (with the nightly dream), routines, Vandaag and the feedback routes side by side,
  * and the engine's own chat history (engine-history.ts).
  * The host type is what they need from apps/server/src/downstream-hooks.ts,
  * structurally.
@@ -26,9 +26,10 @@ export type CombinedHooks = {
 
 export function createCombinedHooks(options: { litellm?: ServerHooksOptions; brains?: BrainsHooksOptions; routines?: RoutinesOptions; today?: TodayOptions; feedback?: FeedbackRoutesOptions; environment?: NodeJS.ProcessEnv } = {}): CombinedHooks {
   const litellm = createServerHooks(options.litellm);
-  const brains = createBrainsServerHooks(options.brains);
   // A routine may read the brains it names without a click (brains plan §5.2).
-  const routines = createRoutinesHooks({ answerBrainReads: brains.answerBrainReads, ...options.routines });
+  const routines = createRoutinesHooks({ answerBrainReads: (workspaceId, sessionId, allowed) => brains.answerBrainReads(workspaceId, sessionId, allowed), ...options.routines });
+  // The nightly dream is a routine in the personal brain's project (brains dream.ts).
+  const brains = createBrainsServerHooks({ routines, ...options.brains });
   // The personal agent on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md): to-dos in the brains, its rounds as routines.
   const today = createTodayHooks({ brains: brains.todayAccess, routines, ...options.today });
   // "Feedback sturen" (docs/bonzaiwork/feedback.md).

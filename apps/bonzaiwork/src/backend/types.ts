@@ -524,7 +524,14 @@ export type ConceptView = {
   sources: { id: string | null; title: string | null; resource: string | null }[];
 };
 
-export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number };
+/** The files of the personal brain that say who the user is and who the agent is (in every chat). */
+export type IdentityFile = "USER.md" | "SOUL.md";
+/**
+ * A card the user decides on (brains plan §7.3): a preference (`file` null), or a change to
+ * `USER.md` or `SOUL.md` from the nightly dream. `preference` is the proposed text; `replaces` the
+ * passage it replaces, or null when it is added at the end.
+ */
+export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number; file: IdentityFile | null; replaces: string | null };
 
 export type HistoryAuthor = { name: string; email: string };
 
