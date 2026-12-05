@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "App-naam BonzaiWork"
-description: "App-naam BonzaiWork, prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. Signing en updater-host staan nog open."
+description: "App-naam BonzaiWork, prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. macOS-signing met ons Developer ID is besloten; de updater-host staat nog open."
 tags: [naam, build, distributie]
 decision_id: referentie/O4
 decision_status: voorlopig
@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-12-04T14:25:03.558Z}
+generated: {by: claude-code, at: 2026-12-05T11:38:06.468Z}
 status: draft
 ---
 # App-naam BonzaiWork
@@ -28,8 +28,10 @@ Open beslissing O4: definitieve app-naam, `appId`, signing-certificaten en updat
 
 ## Gevolgen
 
-- Signing en de updater-host zijn nog niet besloten. Tot er een updater-hook is, kan de upstream-updater
-  zich naar OpenWork "updaten"; onze UI start nooit een updatecheck en `publish` staat uit.[^readme]
+- Signing op macOS is besloten: alleen ons Developer ID, genotariseerd
+  ([macOS-builds alleen met ons Developer ID](macos-developer-id.md)). De updater-host is nog niet besloten.
+  Tot er een updater-hook is, kan de upstream-updater zich naar OpenWork "updaten"; onze UI start nooit een
+  updatecheck en `publish` staat uit.[^readme]
 - De app heeft eigen iconen. Op macOS zet de UI na de start de naam in de menubalk op BonzaiWork, via
   upstream's `__applyBrandAppName`; bij het starten staat er even "OpenWork".[^readme]
 - Vóór 'ready' blijft de naam "OpenWork": daaruit volgt het keychain-item "OpenWork Safe Storage" met de

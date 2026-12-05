@@ -4,6 +4,7 @@
 * [De nieuwe UI (v2)](ui-v2.md) - De volledige vervanging van de UI: besluiten V2-1–V2-6, tabbalk met sessies, zijbalk, schermen en routes, waar oude functies naartoe zijn, code.
 * [Feedback sturen](feedback.md) - De knop Feedback sturen: redirect naar een GitHub-issueformulier, screenshot en opgeschoonde logs lokaal.
 * [Frontend-contract](frontend-contract.md) - Per scherm en functie wat de backend al kan, hoe de UI hem aanspreekt en welke BonzaiWork-routes erbij komen.
+* [macOS: tekenen en notariseren](macos-signing.md) - BonzaiWork voor macOS tekenen met het Developer ID van ons Apple Developer-account en notariseren: besluiten MS1–MS3, eenmalig instellen, de workaround opruimen, bouwen, controles, wat nog niet getest is.
 * [Mobiele app (iPhone): implementatieplan](mobiele-app-plan.md) - Voorstel, niet gebouwd: een iPhone-app met alleen de UI, via Tailscale Serve en een poortwachter naar de server op je Mac. K1, K2 en TestFlight (K9) zijn de opdracht van de product owner, de rest voorstel of open; open vragen KV1–KV13.
 * [Onderzoek: het persoonlijke brein herzien](persoonlijk-brein-herzien-onderzoek.md) - Waarom het persoonlijke brein schoon begint en skills uit de app komen (R1–R4).
 * [Ontbrekende server-routes](ontbrekende-server-routes.md) - Functies van de nieuwe UI die op een server-route wachten: wat live nu doet, welke capability, en welke route of welk contract nodig is.

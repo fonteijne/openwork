@@ -7,7 +7,10 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: signing
+    resource: ../references/macos-signing.md
+    title: "macOS: tekenen en notariseren"
+generated: {by: claude-code, at: 2026-12-05T11:38:06.468Z}
 status: draft
 ---
 # Releasestroom
@@ -43,9 +46,17 @@ niet op `main`. Raakt een wijziging alleen documentatie, dan slaan de jobs over
 `git push origin <geteste-sha>:main` (alleen fast-forward). De release notes onder "Volgende release"
 in `release-notes.md` gaan mee met de build.[^readme]
 
+## Uitbrengen op macOS
+
+Een build om te delen maak je lokaal op een Mac met `package.mjs --mac dmg zip`: getekend met ons
+Developer ID, genotariseerd en gestapeld, en daarna gecontroleerd zoals Gatekeeper dat doet. Eenmalig
+instellen (certificaat in Xcode, `notarytool`-profiel) en de controles staan in de bron.[^signing]
+
 ## Besluiten
 
+- [macOS-builds alleen met ons Developer ID, genotariseerd](../besluiten/platform/macos-developer-id.md)
 - [Upstream-releases mergen, niet dev](../besluiten/platform/releases-mergen.md)
 - [Upstream-workflows staan uit](../besluiten/platform/upstream-workflows-uit.md)
 
 [^readme]: README, "CI", "Branches", "Promoveren naar main" en "Upstream automatisch syncen".
+[^signing]: macos-signing.md, §2–§4.

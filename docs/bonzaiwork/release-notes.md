@@ -21,6 +21,16 @@ weg, anders kan macOS het oude icoon blijven tonen:
 
 Je projecten, sessies en key blijven bewaard: die staan niet in de app zelf.
 
+### Getekend door Apple: geen waarschuwing meer bij installeren (Mac)
+
+BonzaiWork voor Mac is nu getekend met ons eigen Apple Developer-account en door Apple gecontroleerd
+(genotariseerd). Je krijgt bij het openen geen melding meer dat macOS de ontwikkelaar niet kan controleren,
+en "Open toch" of het `xattr`-commando zijn niet meer nodig.
+
+Eén keer bij de eerste start kan macOS vragen of BonzaiWork "OpenWork Safe Storage" in je sleutelhanger mag
+gebruiken: de app is anders getekend dan de vorige. Kies **Sta altijd toe** (*Always Allow*); anders kan
+BonzaiWork je key niet lezen. Daarna vraagt hij het niet meer.
+
 ### Doen na het bijwerken: je agent schoon opzetten
 
 Je persoonlijke brein heet nu **Agent** en begint voortaan leeg, in een map die BonzaiWork zelf maakt. Had
@@ -181,6 +191,10 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   apart gemeten: hoe lang "OpenWork" bij het starten in de menubalk staat, of macOS 26 het icoon op een
   grijze plaat zet, en of macOS na het bijwerken een oud icoon vasthoudt. Hoe je het op een Mac controleert,
   staat in de [README](./README.md) onder "Branding".
+- **Tekenen op macOS** gaat voortaan met het Developer ID van ons Apple Developer-account, met notarisatie,
+  lokaal op een Mac. Eenmalig instellen en het zelfgemaakte certificaat opruimen: zie
+  [`macos-signing.md`](./macos-signing.md). Een mac-build zonder dat certificaat stopt. Deze build is de
+  eerste die zo gemaakt wordt; loop de lijst in §6 daar na voordat je hem deelt.
 - **Keychain en app-gegevens blijven gedeeld met OpenWork**, met opzet: het keychain-item heet nog
   "OpenWork Safe Storage" en de gegevens staan nog in `~/Library/Application Support/com.differentai.openwork`.
   Een eigen naam daarvoor betekent dat iedereen de key opnieuw moet invoeren; dat komt mee met het

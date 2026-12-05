@@ -1,5 +1,11 @@
 # Logboek
 
+## 2026-12-05
+* **Creation**: [macOS: tekenen en notariseren](references/macos-signing.md) - sessie op claude/gallant-dirac-q3lo1d
+* **Update**: [Releasestroom](architectuur/release-stroom.md) - sessie op claude/gallant-dirac-q3lo1d
+* **Update**: [App-naam BonzaiWork](besluiten/platform/app-naam.md) - sessie op claude/gallant-dirac-q3lo1d
+* **Creation**: [macOS-builds alleen met ons Developer ID, genotariseerd](besluiten/platform/macos-developer-id.md) - sessie op claude/gallant-dirac-q3lo1d
+
 ## 2026-12-04
 * **Update**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/serene-cori-dlsz2u
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/serene-cori-dlsz2u

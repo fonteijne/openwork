@@ -2,13 +2,17 @@
 // `extends` unions arrays, so a YAML overlay could not replace upstream's UI
 // in app-dist or drop its GitHub publish target. This file reads upstream's
 // config as-is (later upstream changes still apply) and swaps only what is
-// BonzaiWork's: the UI, the Electron entry, identity, icons and update feed.
+// BonzaiWork's: the UI, the Electron entry, identity, icons, update feed and
+// macOS signing.
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { afterSignMac } from "../bonzaiwork/scripts/mac-signing.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
 const load = (name) => YAML.parse(readFileSync(join(here, name), "utf8"));
 
 function isObject(value) {
@@ -36,6 +40,10 @@ function resolveExtends(name) {
 const upstream = resolveExtends("electron-builder.yml");
 const productName = "BonzaiWork";
 const publishUrl = process.env.BONZAIWORK_PUBLISH_URL?.trim();
+// Upstream's afterSign (a path relative to this directory, like electron-builder resolves it) still runs
+// first; ours follows it (apps/bonzaiwork/scripts/mac-signing.mjs).
+const upstreamAfterSignModule = typeof upstream.afterSign === "string" ? require(join(here, upstream.afterSign)) : null;
+const upstreamAfterSign = typeof upstreamAfterSignModule === "function" ? upstreamAfterSignModule : upstreamAfterSignModule?.default ?? null;
 
 const withOurUi = (resources) => (resources ?? []).map((entry) =>
   isObject(entry) && entry.from === "../app/dist" ? { ...entry, from: "../bonzaiwork/dist" } : entry);
@@ -49,7 +57,7 @@ const withOurIcons = (resources) => (resources ?? []).map((entry) =>
 
 const config = {
   ...upstream,
-  // O4: final appId and signing identity are still open.
+  // O4: the final appId is still open. macOS signing is settled: docs/bonzaiwork/macos-signing.md.
   appId: "nl.bonzaiwork.desktop",
   productName,
   protocols: [],
@@ -65,9 +73,16 @@ const config = {
   // No update feed until O4 names one; never OpenWork's GitHub releases.
   publish: publishUrl ? [{ provider: "generic", url: publishUrl }] : null,
   artifactName: "bonzaiwork-${os}-${arch}-${version}.${ext}",
+  // Every mac build must be signed with our Developer ID; a build to share is notarized and stapled too.
+  afterSign: (context) => afterSignMac(context, { upstreamAfterSign }),
   linux: { ...upstream.linux, executableName: "bonzaiwork", icon: `${icons}/linux`, extraResources: withOurIcons(upstream.linux?.extraResources) },
   mac: {
     ...upstream.mac,
+    // Only a Developer ID Application certificate (package.mjs pins it as CSC_NAME): "distribution" keeps
+    // electron-builder from falling back to an Apple Development certificate, and forceCodeSigning from
+    // building unsigned (afterSign, and so our check, does not run for an unsigned app).
+    type: "distribution",
+    forceCodeSigning: true,
     icon: `${icons}/icon.icns`,
     extendInfo: Object.fromEntries(Object.entries(upstream.mac?.extendInfo ?? {})
       .map(([key, value]) => [key, typeof value === "string" ? value.replaceAll("OpenWork", productName) : value])),
