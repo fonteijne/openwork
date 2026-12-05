@@ -1,5 +1,9 @@
 # Logboek
 
+## 2026-12-05
+* **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/sweet-turing-9gtnyy
+* **Update**: [Voorkeuren alleen via een voorstelkaart](besluiten/breinen/voorkeuren-via-kaart.md) - sessie op claude/sweet-turing-9gtnyy
+
 ## 2026-12-04
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy
 * **Update**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/sweet-turing-9gtnyy

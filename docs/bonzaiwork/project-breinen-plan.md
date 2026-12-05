@@ -707,8 +707,8 @@ nieuw; `stale_after` voor tijdgevoelig; `deprecated` in plaats van verwijderen; 
 > **Bijgewerkt (december 2026):** een nieuw persoonlijk brein (de hoofdagent) begint met het sjabloon uit
 > fonteijne/bonzaiwork-brain (README, besluit S3): `AGENTS.md` als router, `SOUL.md`, `USER.md`,
 > `_system/`, `HARNESS/` en `00 Inbox/` tot `31 People/`, zonder `knowledge/` en `workflows/`. De persoonlijke
-> instructies blijven `AGENTS.md` + `_meta/voorkeuren.md`; `_meta/voorkeuren.md` komt er bij de eerste
-> geaccepteerde voorkeur. Wat hieronder staat geldt voor bestaande persoonlijke breinen en met
+> instructies zijn `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, binnen N6;
+> `_meta/voorkeuren.md` komt er bij de eerste geaccepteerde voorkeur. Wat hieronder staat geldt voor bestaande persoonlijke breinen en met
 > `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`.
 
 Dezelfde opbouw (`AGENTS.md`, `_meta/`, `knowledge/`, en `workflows/` voor eigen werkwijzen), met deze

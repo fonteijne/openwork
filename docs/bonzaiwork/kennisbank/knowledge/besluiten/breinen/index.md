@@ -10,4 +10,4 @@
 * [Skills komen uit de app](skills-uit-de-app.md) - De OKF- en ICM-skills en de commando's levert de app via de config-map van de engine; een brein krijgt geen kopie en het persoonlijke brein begint schoon.
 * [Synchronisatie is code, geen instructie](sync-is-code.md) - De AI doet geen git: BonzaiWork werkt een brein bij en legt het vast op vaste momenten, zoals hooks in Claude Code. De AI mag zelf geen git uitvoeren.
 * [Vertrouwen per gebruiker](vertrouwen-per-gebruiker.md) - Wat een gedeeld brein kan uitvoeren (MCP's, plugins, agents, commando's met shell, scripts) laadt pas na akkoord van elke gebruiker zelf.
-* [Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md) - De AI kan AGENTS.md en _meta/voorkeuren.md van het persoonlijke brein niet zelf schrijven; voorkeur_voorstellen toont altijd een kaart.
+* [Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md) - De AI kan AGENTS.md, _meta/voorkeuren.md, SOUL.md en USER.md van het persoonlijke brein niet zelf schrijven; voorkeur_voorstellen toont altijd een kaart.

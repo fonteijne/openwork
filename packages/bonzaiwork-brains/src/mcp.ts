@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
-import { brainPath, PREFERENCES_FILE } from "./personal.ts";
+import { brainPath, INSTRUCTION_FILES } from "./personal.ts";
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
 /**
@@ -87,7 +87,7 @@ const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }
 /** The instruction files go into every chat: only the user changes them (plan §7.3). */
 function isInstructionFile(path: string): boolean {
   const lower = path.toLowerCase();
-  return lower === "agents.md" || lower === PREFERENCES_FILE.toLowerCase();
+  return INSTRUCTION_FILES.some((file) => file.toLowerCase() === lower);
 }
 
 async function search(root: string, excluded: readonly string[], query: string): Promise<string> {

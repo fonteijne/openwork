@@ -344,7 +344,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /**
    * Instructions and skills in every chat (plan §5.1; fase 0 §5): app rules
-   * plus the personal AGENTS.md and preferences, and the personal skills.
+   * plus the personal AGENTS.md, preferences, SOUL.md and USER.md, and the personal skills.
    * Returns whether the engine got something new.
    */
   async function refreshGlobalContext(): Promise<boolean> {

@@ -28,6 +28,7 @@ export const APP_RULES = `# Werken in BonzaiWork
 - BonzaiWork haalt vóór je beurt de nieuwste versie van een brein op en deelt je wijzigingen erna. Voer zelf nooit git uit en schrijf niets in een map \`.git\`.
 - Teamkennis hoort in het projectbrein, persoonlijke voorkeuren in het persoonlijke brein. Weet je niet waar iets hoort, vraag het.
 - Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`_meta/voorkeuren.md\`.
+- \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent".
 - Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
 - Kijk alleen in een ander brein als de gebruiker erom vraagt. Denk je dat een ander brein helpt, stel het dan in één zin voor en wacht op antwoord.
 - Uit een ander brein (\`breinen_lijst\`, \`brein_zoeken\`, \`brein_lezen\`) lees je alleen. Wat je gebruikt, zet je in het huidige project met de bron erbij (brein en pad); een ander brein pas je nooit aan.
@@ -47,13 +48,22 @@ export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
 
 export const PREFERENCES_FILE = "_meta/voorkeuren.md";
 
+/**
+ * Who the agent is and who the user is (the bonzaiwork-brain starter): in every chat, like the
+ * preferences. Last, so a file that grows is the one cut at N6, not the router or the preferences.
+ */
+export const IDENTITY_FILES = ["SOUL.md", "USER.md"] as const;
+
+/** What goes into every chat, in this order; only the user changes these files (plan §7.3). */
+export const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", PREFERENCES_FILE, ...IDENTITY_FILES];
+
 export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean };
 
-/** App rules plus the personal `AGENTS.md` and preferences, cut at N6 rather than dropped. */
+/** App rules plus the personal `AGENTS.md`, preferences, `SOUL.md` and `USER.md`, cut at N6 rather than dropped. */
 export async function composeInstructions(personalRoot: string | null): Promise<GlobalInstructions> {
   if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false };
   const read = (path: string) => readFile(join(personalRoot, path), "utf8").catch(() => "");
-  const parts = [await read("AGENTS.md"), await read(PREFERENCES_FILE)].map((part) => part.trim()).filter(Boolean);
+  const parts = (await Promise.all(INSTRUCTION_FILES.map(read))).map((part) => part.trim()).filter(Boolean);
   let personal = parts.join("\n\n");
   const personalBytes = Buffer.byteLength(personal);
   const truncated = personalBytes > PERSONAL_INSTRUCTIONS_LIMIT;

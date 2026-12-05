@@ -12,7 +12,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
+generated: {by: claude-code, at: 2026-12-05T11:37:46.690Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
@@ -34,9 +34,11 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   en gaat mee in de build. Bijwerken doet een ontwikkelaar met
   `pnpm --filter @bonzaiwork/brains template:pull:personal`. Een brein werkt nooit bij vanuit het sjabloon, en
   BonzaiWork schrijft nooit naar die repository.[^readme]
-- De persoonlijke instructies in elke chat blijven `AGENTS.md` + `_meta/voorkeuren.md`, met erboven dat paden
-  daarin paden in het persoonlijke brein zijn. `SOUL.md` en `USER.md` leest de agent zelf, zoals de router zegt;
-  `SOUL.md` mag hij bijwerken.[^readme]
+- `SOUL.md` (wie de agent is) en `USER.md` (wie de gebruiker is) gaan mee in elke sessie, in elk project ook in
+  een projectbrein: de persoonlijke instructies zijn `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`,
+  in die volgorde binnen 32 KiB, met erboven dat paden daarin paden in het persoonlijke brein zijn. Daarmee zijn
+  het instructiebestanden: de AI past ze niet zelf aan ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)).
+  Hoe ze automatisch bijgewerkt worden, ligt nog open.[^readme]
 - Een brein waarvan de `AGENTS.md` met de kop van de router begint ("AGENTS.md — …"), heet naar zijn map.
 - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` zet het oude persoonlijke sjabloon terug; `BONZAIWORK_MANAGED_SKILLS=0`,
   de oude opzet als geheel, ook.[^readme]
@@ -57,9 +59,11 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
 - Het sjabloon ophalen bij het aanmaken van een agent: de repository is privé, dus elke gebruiker zou er toegang
   toe moeten hebben, en een nieuwe agent zou internet nodig hebben.
 - Ophalen bij het bouwen: elke build-machine heeft dan toegang nodig, en het sjabloon gaat toch mee in de app.
-- `SOUL.md` en `USER.md` in elke chat: dan worden het instructiebestanden die de AI niet zelf mag schrijven
-  ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)), terwijl het sjabloon zegt dat de agent
-  `SOUL.md` bijwerkt.
+- `SOUL.md` en `USER.md` alleen laten lezen als de router het zegt, zodat de agent `SOUL.md` zelf kan bijwerken:
+  de identiteit moet in elke sessie staan, ook in een projectbrein, en een bestand dat in elke chat gaat mag de
+  AI niet vrij schrijven.
+- `SOUL.md` en `USER.md` in elke chat én vrij schrijfbaar voor de AI: tekst die de AI ergens leest, zou dan
+  blijvend in elke chat kunnen komen.
 
 Zie [Breinen](../../architectuur/breinen.md).
 

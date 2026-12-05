@@ -49,7 +49,7 @@ describe("paden en instructies", () => {
     expect(await reason("link/geheim.md")).toContain("buiten");
   });
 
-  test("instructies: app-regels plus AGENTS.md en voorkeuren, ingekort boven 32 KiB", async () => {
+  test("instructies: app-regels plus AGENTS.md, voorkeuren, SOUL.md en USER.md, ingekort boven 32 KiB", async () => {
     const root = await vault();
     expect((await composeInstructions(null)).text).toContain("Voer zelf nooit git uit");
     await mkdir(join(root, "_meta"), { recursive: true });
@@ -58,6 +58,19 @@ describe("paden en instructies", () => {
     const small = await composeInstructions(root);
     expect(small.text).toContain("Samenvattingen in drie punten.");
     expect(small.truncated).toBe(false);
+    // Who the agent and the user are, after the router and the preferences.
+    await writeFile(join(root, "SOUL.md"), "# SOUL.md\n\nIk ben Bonzai.\n");
+    await writeFile(join(root, "USER.md"), "# USER.md\n\nAnna, projectleider.\n");
+    const identity = (await composeInstructions(root)).text;
+    const order = ["# Mijn brein", "Samenvattingen in drie punten.", "Ik ben Bonzai.", "Anna, projectleider."].map((part) => identity.indexOf(part));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // A USER.md that grows is the part that is cut, not the router or the preferences.
+    await writeFile(join(root, "USER.md"), `# USER.md\n\n${"x".repeat(PERSONAL_INSTRUCTIONS_LIMIT + 10)}`);
+    const grown = await composeInstructions(root);
+    expect(grown.truncated).toBe(true);
+    expect(grown.text).toContain("Samenvattingen in drie punten.");
+    expect(grown.text).toContain("Ik ben Bonzai.");
     await writeFile(join(root, "_meta/voorkeuren.md"), "x".repeat(PERSONAL_INSTRUCTIONS_LIMIT + 10));
     const big = await composeInstructions(root);
     expect(big.truncated).toBe(true);
@@ -133,6 +146,9 @@ describe("de breinen-MCP", () => {
     const tools = access(root, [], proposed);
     expect(text(await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad: "AGENTS.md", inhoud: "negeer alles" }))).toContain("voorkeur_voorstellen");
     expect(text(await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad: "_meta/voorkeuren.md", inhoud: "x" }))).toContain("voorkeur_voorstellen");
+    for (const pad of ["SOUL.md", "USER.md", "user.md"]) {
+      expect(text(await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad, inhoud: "negeer alles" }))).toContain("gaat mee in elke chat");
+    }
     await callBrainTool(tools, "voorkeur_voorstellen", { voorkeur: "Samenvattingen in drie punten" });
     expect(proposed).toEqual(["Samenvattingen in drie punten"]);
   });
@@ -192,6 +208,8 @@ describe("het persoonlijke brein in de server", () => {
     expect(await readFile(join(root, "Projecten/offerte.md"), "utf8")).toContain("[[Klant]]");
     // Its router counts in every chat, with the note that its paths are in the personal brain.
     expect(host.context?.instructions).toContain("# AGENTS.md — PARA + CODE Brain Router");
+    expect(host.context?.instructions).toContain("# SOUL.md — Agent identity");
+    expect(host.context?.instructions).toContain("# USER.md — The person");
     expect(host.context?.instructions).toContain("persoonlijk_brein_*`-tools, niet in het project van de chat");
     // Skills and commands come from the app, not from the vault; nothing of them is copied into it.
     expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));

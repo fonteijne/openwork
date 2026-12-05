@@ -66,11 +66,12 @@ pnpm --filter @bonzaiwork/brains template:pull:personal
 
 Wat de app ermee doet:
 
-- De `AGENTS.md` van het persoonlijke brein gaat, zoals altijd, met `_meta/voorkeuren.md` mee in elke chat, met
-  de zin erboven dat paden daarin paden in het persoonlijke brein zijn (buiten "Mijn agent" via de
-  `persoonlijk_brein_*`-tools). `SOUL.md` en `USER.md` gaan niet vanzelf mee: de router zegt de agent ze aan het
-  begin te lezen, en de agent mag `SOUL.md` bijwerken. Alleen `AGENTS.md` en `_meta/voorkeuren.md` zijn
-  instructiebestanden die de AI niet zelf aanpast.
+- In elke chat, in elk project (ook in een projectbrein), gaan `AGENTS.md`, `_meta/voorkeuren.md`, `SOUL.md` en
+  `USER.md` van het persoonlijke brein mee, in die volgorde en samen hooguit 32 KiB; wat groeit staat achteraan en
+  wordt als eerste ingekort. Erboven staat dat paden daarin paden in het persoonlijke brein zijn (buiten
+  "Mijn agent" via de `persoonlijk_brein_*`-tools). Alle vier zijn instructiebestanden: de AI past ze niet zelf
+  aan (de brein-tools weigeren, de app-regels zeggen het); de gebruiker wel. Hoe `SOUL.md` en `USER.md`
+  automatisch bijgewerkt worden, ligt nog open.
 - Het sjabloon heeft geen `_meta/voorkeuren.md`; dat bestand komt er bij de eerste geaccepteerde voorkeur.
   De HARNESS-controle (`validate.py`) kijkt alleen in de inhoudsmappen van het Registry en stoort zich niet aan
   `_meta/` of `taken.md`.

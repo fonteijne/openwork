@@ -157,7 +157,8 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
 - **Een nieuwe agent begint met het BonzaiWork-brein** ("Maak je agent"): `AGENTS.md` als router, `SOUL.md`
   (wie de agent is), `USER.md` (wie jij bent; vul die zelf in), `_system/Registry.md`, `HARNESS/` met
-  werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. Geen `knowledge/` en geen
+  werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. `SOUL.md` en `USER.md` gaan mee in
+  elke sessie, in elk project; de AI past ze niet zelf aan. Geen `knowledge/` en geen
   `_meta/voorkeuren.md` meer vooraf: dat laatste komt er bij je eerste geaccepteerde voorkeur, en een
   gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet. De kennislijst op de
   pagina Agent blijft in zo'n brein leeg.
