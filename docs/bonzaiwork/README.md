@@ -15,7 +15,7 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 | # | Beslissing | Bron |
 |---|---|---|
 | M1 | **Voorkeursmodellen** (`gpt-6-luna`, `glm-5`, `glm-4.7-flash`, `qwen3.8-27b`, `gemini-3.8-flash`) zitten in de build: `PREFERRED_MODEL_IDS` in `@bonzaiwork/policy`, te overschrijven met `BONZAIWORK_PREFERRED_MODELS` (komma-gescheiden). Nieuwe projecten starten met alleen deze modellen. Zie [`plan-voorkeursmodellen.md`](./plan-voorkeursmodellen.md). | gebruiker (fonteijne/openwork#7) |
-| O4 | App-naam **BonzaiWork**, mapnaam/prefix `bonzaiwork` (zoals `openwork`). `appId` voorlopig `nl.bonzaiwork.desktop`; signing en updater-host staan nog open. | gebruiker / voorlopig |
+| O4 | App-naam **BonzaiWork**, mapnaam/prefix `bonzaiwork` (zoals `openwork`). `appId` voorlopig `nl.bonzaiwork.desktop`. macOS-builds worden getekend met het **Developer ID van ons Apple Developer-account** en genotariseerd, lokaal op een Mac; geen zelfgemaakt certificaat of ad-hoc-handtekening meer. Zie [`macos-signing.md`](./macos-signing.md). De updater-host staat nog open. | gebruiker / voorlopig (appId, updater-host) |
 | O3 | De LiteLLM-URL wordt **in de build ingebakken** (`BONZAIWORK_LITELLM_BASE_URL` bij het bouwen). Onboarding vraagt alleen de key. | gebruiker |
 | O2 | Transcriptie loopt **via een Whisper-model in LiteLLM** (`/v1/audio/transcriptions`). Whisper doet geen diarization: de splitsing "ik versus de anderen" komt uit de aparte sporen (mic en systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte stap. De proxyroute stuurt `audio/transcriptions` al door. | gebruiker |
 | S1 | **Skills en commando's komen uit de app**, niet uit een brein, en een persoonlijk brein begint schoon (geen bestaande notitiemap meer). `BONZAIWORK_MANAGED_SKILLS=0` zet de oude opzet terug. Zie [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md). | gebruiker |
@@ -31,6 +31,7 @@ apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electr
   src/                           projecten, chats, routines, instellingen (zie apps/bonzaiwork/README.md)
   desktop-main/main.ts           zet env + keychain-store, laadt daarna de ONGEWIJZIGDE upstream main.mjs
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
+  scripts/mac-signing.mjs        macOS: alleen ons Developer ID, notariseren en controleren (zie macos-signing.md)
   scripts/make-icons.mjs         maakt de app-iconen uit public/favicon.svg; --check in de CI (zie "Branding")
   resources/icons/               de app-iconen voor macOS, Windows en Linux (gegenereerd en gecommit)
   src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op BonzaiWork (zie "Branding")
@@ -39,6 +40,7 @@ packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, i
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
 packages/bonzaiwork-brains/      project-breinen en het persoonlijke brein: git/ssh, sync, OKF/ICM, routes, MCP
 docs/bonzaiwork/kennisbank/      kennisbank (OKF): architectuur, besluiten, eisen en begrippen; controle: scripts/bonzaiwork/kennisbank.ts
+docs/bonzaiwork/macos-signing.md macOS: tekenen met ons Developer ID en notariseren; eenmalig instellen, bouwen, controleren
 docs/bonzaiwork/windows.md       wat op Windows anders loopt en nog niet getest is, en regels daarvoor
 docs/bonzaiwork/overdracht-project-breinen.md   overdracht: wat er staat, wat nog open is, waar je op let
 docs/bonzaiwork/persoonlijk-brein-herzien-onderzoek.md   onderzoek: het persoonlijke brein schoon opzetten, skills uit de app, een bestaand brein wordt een project
@@ -372,6 +374,10 @@ pnpm install --frozen-lockfile
 BONZAIWORK_LITELLM_BASE_URL=<litellm-url> node apps/bonzaiwork/scripts/package.mjs --dir --mac
 ```
 
+Een mac-build tekent met het Developer ID uit je sleutelhanger en stopt zonder dat certificaat; eenmalig
+instellen staat in [`macos-signing.md`](./macos-signing.md). Een build om te delen (`--mac dmg zip`) wordt
+daar ook genotariseerd.
+
 ### Promoveren naar `main`
 
 Zijn de CI en je test op `nightly` akkoord, zet `main` dan op precies die commit:
@@ -474,7 +480,9 @@ Gebruik voor development een lokale LiteLLM (§7: geen tweede provider, ook niet
 
 ## Volgende stappen
 
-1. O1 beslissen (keys per gebruiker of per project) en O4 afronden (appId, signing, updater-host).
+1. O1 beslissen (keys per gebruiker of per project) en O4 afronden (appId, updater-host). macOS-signing
+   staat ([`macos-signing.md`](./macos-signing.md)); nog te doen: een eerste echte build op een Mac (§6
+   daar) en tekenen in GitHub Actions.
 2. Werkstroom C afmaken: updater-hook, CDP-poort, Den-/docs-URL's, branding (O5).
 3. Upstream-PR's voorstellen: `downstream-hooks.ts` + de drie hooks, en los daarvan de
    `experimental.policies`-afdwinging voor hun eigen "Only models you provide" (zelfde gat).

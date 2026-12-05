@@ -1,7 +1,7 @@
 # Decision
 
 * [Alleen de v2-engine](alleen-engine-v2.md) - De UI praat uitsluitend met /workspace/:id/opencode2; het model wordt per gesprek gekozen, met defaultModel uit /bonzaiwork/status.
-* [App-naam BonzaiWork](app-naam.md) - App-naam BonzaiWork, prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. Signing en updater-host staan nog open.
+* [App-naam BonzaiWork](app-naam.md) - App-naam BonzaiWork, prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. macOS-signing met ons Developer ID is besloten; de updater-host staat nog open.
 * [Builder-config als .mjs](builder-config-mjs.md) - De electron-builder-config is apps/desktop/electron-builder.bonzaiwork.mjs: hij leest upstream's YAML en vervangt alleen UI, entry, identiteit, iconen en publish.
 * [Claude Code-integratie niet met een eigen route weigeren](claude-agent-niet-weigeren.md) - De ingebouwde claude-agent-provider blijft dicht via de engine-policy en OPENCODE_CLAUDE_PATH; geen nieuwe hook om /opencode2/api/integration/* te weigeren.
 * [De app heet pas na 'ready' BonzaiWork](naam-pas-na-ready.md) - Op macOS zet de UI de naam in de menubalk na de start op BonzaiWork, via upstream's eigen brandingcommando; vóór 'ready' blijft de naam OpenWork, zodat de bewaarde LiteLLM-keys leesbaar blijven.
@@ -16,6 +16,7 @@
 * [Keys in de OS-keychain, injectie in de proxy](keys-keychain-proxy.md) - LiteLLM virtual keys staan versleuteld met safeStorage; de loopback-proxy voegt ze toe. Nooit in config, env, logs of foutmeldingen.
 * [LiteLLM is de enige provider](litellm-enige-provider.md) - Alleen provider litellm, afgedwongen in de provider-gate én in de engine-policies; geen tweede of fallback-provider, ook niet voor development.
 * [LiteLLM-URL in de build](litellm-url-ingebakken.md) - De LiteLLM-URL wordt bij het bouwen ingebakken (BONZAIWORK_LITELLM_BASE_URL); de onboarding vraagt alleen de key.
+* [macOS-builds alleen met ons Developer ID, genotariseerd](macos-developer-id.md) - Een mac-build tekent alleen met het Developer ID Application-certificaat van ons Apple Developer-account; dmg en zip worden genotariseerd met een notarytool-profiel in de sleutelhanger. Geen zelfgemaakt certificaat, ad hoc of Apple Development meer.
 * [Project is een workspace](project-is-workspace.md) - Een BonzaiWork-project is een lokale OpenWork-workspace (één map); projectmetadata en overzichtsdata komen als dunne BonzaiWork-laag eromheen.
 * [Transcriptie via Whisper in LiteLLM](transcriptie-via-litellm.md) - Meeting-transcriptie loopt via een Whisper-model achter LiteLLM; de splitsing ik/anderen komt uit aparte audiosporen, niet uit diarization.
 * [Upstream-releases mergen, niet dev](releases-mergen.md) - In nightly mergen we gepubliceerde upstream-releases via upstream-sync/<tag>-PR's; dev is alleen een spiegel ter referentie. Nooit rebasen op upstream.
