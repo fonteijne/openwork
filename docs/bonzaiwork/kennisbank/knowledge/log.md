@@ -1,10 +1,10 @@
 # Logboek
 
 ## 2026-12-07
-* **Update**: [Skills komen uit de app](besluiten/breinen/skills-uit-de-app.md) - sessie op claude/sweet-turing-9gtnyy
-* **Creation**: [Plan: skills in drie lagen](references/skills-in-drie-lagen.md) - sessie op claude/sweet-turing-9gtnyy
-* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy
 * **Creation**: [De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor](besluiten/breinen/dromen.md) - sessie op claude/sweet-turing-9gtnyy
+* **Creation**: [Plan: skills in drie lagen](references/skills-in-drie-lagen.md) - sessie op claude/sweet-turing-9gtnyy
+* **Update**: [Skills komen uit de app](besluiten/breinen/skills-uit-de-app.md) - sessie op claude/sweet-turing-9gtnyy
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy
 
 ## 2026-12-05
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sweet-turing-9gtnyy

@@ -10,7 +10,7 @@ sources:
     resource: ../../references/readme.md
     title: "BonzaiWork README"
 status: draft
-generated: {by: claude-code, at: 2026-12-07T09:11:48.957Z}
+generated: {by: claude-code, at: 2026-12-07T11:19:01.143Z}
 ---
 # De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor
 
@@ -38,6 +38,9 @@ wat de gebruiker in chats laat zien.[^readme]
 - Het hulpmiddel dat alle chats leest, werkt alleen tijdens een droom en vraagt in elke andere chat eerst
   toestemming. `BONZAIWORK_DREAMING=0` zet dromen uit voor de hele installatie; de schakelaar toont dan een
   slot.[^readme]
+- `identiteit_voorstellen` valt niet onder de schakelaar. Ook met dromen uit stelt de AI in een gewone chat
+  een wijziging in `USER.md` of `SOUL.md` voor als de gebruiker erom vraagt; zelf schrijven mag hij die
+  bestanden niet.[^readme]
 
 ## Gevolgen
 
@@ -53,6 +56,8 @@ wat de gebruiker in chats laat zien.[^readme]
 
 - Dromen standaard aan: de droom stuurt de woorden van alle chats, ook gedeelde projectchats, naar een model.
   Dat kiest de gebruiker zelf, met uitleg erbij.
+- `identiteit_voorstellen` ook achter de schakelaar: met dromen uit zou een gebruiker dan in geen enkele chat
+  `USER.md` of `SOUL.md` kunnen laten bijwerken, behalve met de hand.
 - De vlag in het Den-register (`packages/features`): BonzaiWork houdt zijn eigen schakelaars, zodat het register
   niet gepatcht hoeft te worden, net als Voor jou.
 
