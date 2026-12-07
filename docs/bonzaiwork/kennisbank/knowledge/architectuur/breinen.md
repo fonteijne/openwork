@@ -17,7 +17,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-code, at: 2026-12-04T17:04:54.148Z}
+generated: {by: claude-fable-5-1, at: 2026-12-07T12:37:04.612Z}
 status: draft
 ---
 # Breinen

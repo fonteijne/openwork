@@ -1,7 +1,13 @@
 # Logboek
 
+## 2026-12-07
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/paracode-harnas
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/paracode-harnas
+* **Creation**: [Mijn agent begint uit bonzaiwork-brain; een bestaand persoonlijk brein stapt vanzelf over](besluiten/breinen/agent-brein-sjabloon.md) - sessie op claude/paracode-harnas
+* **Creation**: [BonzaiWork-onderdelen met versie: PARACODE-commando's, skill brein-mensen en de agent Agent](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/paracode-harnas
+* **Creation**: [Plan: BonzaiWork-onderdelen en het agent-brein](references/brein-harnas-plan.md) - sessie op claude/paracode-harnas
+
 ## 2026-12-04
-* **Creation**: [BonzaiWork-onderdelen met versie](besluiten/breinen/bonzaiwork-onderdelen.md), [Mijn agent begint uit bonzaiwork-brain](besluiten/breinen/agent-brein-sjabloon.md), [Plan: BonzaiWork-onderdelen en het agent-brein](references/brein-harnas-plan.md); **Update**: [Breinen](architectuur/breinen.md), [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie fase 3 van brein-harnas-plan (P1–P3)
 * **Update**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/serene-cori-dlsz2u
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/serene-cori-dlsz2u
 * **Creation**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/serene-cori-dlsz2u

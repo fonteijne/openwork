@@ -1,7 +1,6 @@
 # Reference
 
-* [Plan: BonzaiWork-onderdelen en het agent-brein](brein-harnas-plan.md) - Ontwerp en stand van de BonzaiWork-onderdelen: verouderd-kaart, eigen skills, teamrepo, agent Agent, dagelijkse verwerking, overstap van het oude persoonlijke brein.
-* [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, S2, P1–P3, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
+* [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
 * [De nieuwe UI (v2)](ui-v2.md) - De volledige vervanging van de UI: besluiten V2-1–V2-6, tabbalk met sessies, zijbalk, schermen en routes, waar oude functies naartoe zijn, code.
 * [Feedback sturen](feedback.md) - De knop Feedback sturen: redirect naar een GitHub-issueformulier, screenshot en opgeschoonde logs lokaal.
 * [Frontend-contract](frontend-contract.md) - Per scherm en functie wat de backend al kan, hoe de UI hem aanspreekt en welke BonzaiWork-routes erbij komen.
@@ -10,6 +9,7 @@
 * [Ontbrekende server-routes](ontbrekende-server-routes.md) - Functies van de nieuwe UI die op een server-route wachten: wat live nu doet, welke capability, en welke route of welk contract nodig is.
 * [PATCHES.md](patches.md) - Elk upstream-bestand dat de fork wijzigt of toevoegt, met reden, soort en upstream-kandidaat.
 * [Persoonlijke agent op Vandaag](persoonlijke-agent-plan.md) - Taken, mail, Slack en rondes op Vandaag: besluiten T1–T11 en wat niet tegen het echte is getest.
+* [Plan: BonzaiWork-onderdelen en het agent-brein](brein-harnas-plan.md) - Ontwerp en stand van de BonzaiWork-onderdelen (fase 1–2 op OKF in #36, fase 3 op PARACODE op nightly): versiebeheer met de verouderd-kaart, eigen skills, teamrepo, agent Agent, dagelijkse verwerking, overstap van het oude persoonlijke brein.
 * [Plan: voorkeursmodellen](plan-voorkeursmodellen.md) - Voorkeursmodellen in de build en per project: besluiten B1–B7.
 * [Project-breinen: fase 0](project-breinen-fase0.md) - Metingen op de echte engine die de breinen-aanpak onderbouwen: git meeleveren, SSH-fouten, Stop-hook, wat een gedeelde repo kan uitvoeren.
 * [Project-breinen: implementatieplan](project-breinen-plan.md) - Breinen als git-repo's: sync als code, git en SSH, modi, conflicten, OKF en ICM, veiligheid; besluiten B1–B6, N1–N6, I1–I3.
