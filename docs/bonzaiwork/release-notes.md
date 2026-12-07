@@ -21,32 +21,22 @@ weg, anders kan macOS het oude icoon blijven tonen:
 
 Je projecten, sessies en key blijven bewaard: die staan niet in de app zelf.
 
-### Doen na het bijwerken: je agent schoon opzetten
+### Na het bijwerken: je agent stapt vanzelf over
 
-Je persoonlijke brein heet nu **Agent** en begint voortaan leeg, in een map die BonzaiWork zelf maakt. Had
-je een eigen notitiemap gekoppeld (bijvoorbeeld een Obsidian-vault), dan blijft die werken zoals hij was,
-maar hij stapt niet vanzelf over. Overstappen doe je zelf, één keer:
+Je persoonlijke brein heet nu **Agent** en begint met een nieuw, leeg brein in een map die BonzaiWork zelf
+maakt ("Mijn agent"). Had je al een persoonlijk brein (ook een gekoppelde notitiemap), dan doet BonzaiWork
+bij de eerste start dit, één keer:
 
-1. **Agent → Technische details → Loskoppelen.** De map blijft staan met alles erin en wordt een gewoon
-   project met de naam die het al had.
-2. **Agent → "Maak je agent".** Er komt een nieuwe map "Mijn agent" naast je projecten.
-3. **Kopieer wat mee moet** van de oude map naar "Mijn agent": `_meta/voorkeuren.md`, en als je de agent
-   op Voor jou en Taken gebruikt ook `taken.md` en `inbox.md`. Zonder deze stap is de AI je voorkeuren kwijt
-   en staan je open taken niet meer op Taken.
+1. Je oude brein wordt een **gewoon project** met de naam "<naam> (tot <datum>)". Alles blijft staan: de map,
+   de geschiedenis, een gekoppelde privérepo. Je kunt er gewoon in chatten en lezen.
+2. Op de Agent-pagina staat "Maak je agent". Daarna neemt BonzaiWork je open taken (`taken.md`) en inbox
+   (`inbox.md`) over, en biedt de rij **"Overnemen uit je vorige brein"** aan: een sessie met je agent die je
+   oude brein leest en voorstelt wat hij overneemt (voorkeuren als voorstelkaart, mensen en kennis als
+   concepten).
 
-Let op voordat je loskoppelt:
-
-- **Uitgesloten mappen gaan open.** Had je mappen uitgesloten (bijvoorbeeld `Dagboek/`), dan kan de AI
-  daar na het loskoppelen in komen als je in dat project chat. Zet ze eerst buiten de map als dat niet mag.
-- **Een gekoppelde privérepo stopt.** BonzaiWork deelt de map na het loskoppelen niet meer met die repo, en
-  houdt er geen geschiedenis meer van bij ("Zet deze notitie terug" werkt daar niet meer).
-- **De rondes van de agent** verdwijnen tot er een nieuwe agent is; hun rungeschiedenis begint
-  opnieuw.
-- Niet terwijl er een chat loopt: BonzaiWork weigert dan en zegt het.
-
-Er is geen knop die dit in één keer doet. Die is gebouwd en bewust niet meegenomen
-(fonteijne/openwork#45, gesloten): voor het huidige aantal testgebruikers woog het risico in de
-synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
+Je voorkeuren staan voortaan in `USER.md` van Mijn agent, onder "Voorkeuren"; de AI schrijft daar alleen na
+jouw akkoord op de kaart. Uitgesloten mappen van je oude brein blijven uitgesloten zolang het project
+bestaat. Loskoppelen (Agent → Technische details) bestaat nog steeds.
 
 ### Nieuw
 
@@ -110,9 +100,29 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 
 **Breinen**
 
-- **Skills en commando's zitten in de app.** `/verwerk`, `/vastleggen`, `/onderhoud` en `/werkwijze` en de
-  bijbehorende skills werken in elk project en gaan mee met een update. Een nieuw brein krijgt er geen
-  kopie meer van.
+- **De onderdelen van BonzaiWork zitten in de app, met een versie.** De commando's `/capture`, `/triage`,
+  `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` en `/onthoud`, de skill
+  `brein-mensen` en de agent "Agent" werken in elk project en gaan mee met een update. Elk commando volgt de
+  werkwijze in `HARNESS/vault/` van het brein waarin je werkt. Een brein krijgt er geen kopie van.
+- **Je agent heeft een eigen brein met een eigen karakter.** Mijn agent begint met `SOUL.md` (wie de agent is)
+  en `USER.md` (wie jij bent, met je voorkeuren), in dezelfde PARACODE-indeling als een projectbrein. De agent
+  "Agent" staat in de agent-kiezer van elke sessie en is standaard in Mijn agent.
+- **Eigen skills voor overal.** Agent → "Werkwijzen en skills" toont wat in elk project meetelt (Van BonzaiWork,
+  Van je team, Van jou), met Nieuwe skill. In de werkwijzen van een project staat "Overal gebruiken": de skill
+  verhuist naar Mijn agent en werkt in elk project, ook op een tweede laptop via je privérepo.
+- **Een brein dat achterloopt op zijn sjabloon** (een nieuwe versie van een werkwijze in `HARNESS/vault/`, een
+  nieuw bestand in het sjabloon, een oude kopie van een teamskill) toont een kaart op Instellingen › Brein,
+  en voor Mijn agent op de Agent-pagina: per bestand **Bijwerken**, **Toevoegen**, en als jullie het zelf
+  aanpasten **Verschillen bekijken**, **Versie van BonzaiWork overnemen** of **Zo laten**. Niets wordt stil
+  overschreven; bijwerken is één wijziging die je team ook ziet.
+- **Skills van je team.** Instellingen → Breinen: koppel één repo met skills, commando's en agents voor het
+  hele team (alleen lezen, elke 10 minuten bijgewerkt). Onderdelen die iets kunnen uitvoeren vragen eerst
+  "Toestaan".
+- **Dagelijkse verwerking.** Op de Agent-pagina: één keer inplannen, daarna leest je agent elke werkdag om
+  17:30 de sessies van die dag en legt vast wat ook buiten het project telt (mensen, besluiten, projecten);
+  voorkeuren stelt hij voor. Alleen Mijn agent mag je sessies lezen; een projectbrein krijgt dat geweigerd.
+- **BonzaiWork controleert een PARACODE-brein** vóór het deelt (verplichte velden, typen, datums, plaats van
+  een notitie) en zegt het in de sessie als iets niet klopt; het blokkeert niet.
 - **"Vraag de agent"** op de kaart "Bijwerken is gestopt": start een chat die het probleem in het brein oplost.
 
 **Eigen icoon en naam**
@@ -156,9 +166,11 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   `knowledge/` en `workflows/`. Bestaande breinen veranderen niet. De knop "Brein inrichten", de
   nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
 - **Een bestaande notitiemap kiezen kan niet meer** bij het maken van een agent.
-- **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.
-- Een brein dat nog een oude kopie van de skills in zijn repo heeft, blijft in dat project die oude versie
-  gebruiken. Wil je de versie uit de app, haal de map `.opencode/skills` dan zelf uit de repo.
+- **De OKF-commando's zijn weg**: `/verwerk`, `/vastleggen`, `/onderhoud` en `/werkwijze` en de skills `okf-*`
+  en `icm-architect` zijn vervangen door de PARACODE-commando's hierboven. Een oud brein met `knowledge/` werkt
+  nog, maar de commando's gaan uit van `HARNESS/vault/`.
+- Een brein dat nog een oude kopie van skills in zijn repo heeft, blijft in dat project die kopie gebruiken.
+  Komt de kopie uit de skills van je team, dan toont de kaart "Bijwerken" of "Uit het project halen".
 - Bestaande projecten houden hun naam: een al aangemaakt "Mijn brein" heet niet vanzelf "Mijn agent".
 - Je agent staat niet meer tussen de projecten in de zijbalk; hij heeft zijn eigen pagina.
 - De breinpil in de bovenbalk is weg: het brein staat onder Instellingen › Brein van het project.
@@ -168,8 +180,10 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Upstream**: OpenWork `v0.18.64`, `v0.18.65` en `v0.18.66` zijn meegenomen (`main` stond op een stand
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
-  - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
-  - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
+  - `BONZAIWORK_HARNESS=0`: de BonzaiWork-onderdelen uit (geen commando's, skill of agent uit de app, geen
+    verouderd-kaart, geen teamrepo); vervangt `BONZAIWORK_MANAGED_SKILLS=0`;
+  - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon
+    en een nieuw Mijn agent het oude persoonlijke sjabloon; een bestaand persoonlijk brein stapt dan niet over;
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
 - **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie

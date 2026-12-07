@@ -177,3 +177,56 @@ shell-opdrachten hebben geen toestemming nodig.
 
 BonzaiWork levert zijn eigen git mee (git 2.56, zonder HTTPS-ondersteuning); collega's hoeven git niet te
 installeren. Alleen SSH moet er zijn; dat zit standaard in macOS, Windows 10/11 en Linux.
+
+## 8. Het sjabloon en de onderdelen van BonzaiWork
+
+Een nieuw brein begint met een kopie van het PARACODE-sjabloon
+([fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template); voor Mijn agent
+[fonteijne/bonzaiwork-brain](https://github.com/fonteijne/bonzaiwork-brain)). De eerste commit heet
+"Sjabloon: <naam>@<commit>"; dat is de inrichtversie. Daarna werkt BonzaiWork het brein **nooit stil bij**.
+
+Komt er een nieuwe app-versie met een nieuwer sjabloon, dan vergelijkt BonzaiWork per bestuurd bestand
+(`AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `HARNESS/**`, `_system/Registry.md`, `_system/templates/*.md`) wat
+in het brein staat met de huidige en eerdere sjabloonversies, en toont op Instellingen › Brein een kaart:
+
+| Staat van het bestand | Wat de kaart biedt |
+|---|---|
+| Gelijk aan een oudere sjabloonversie | **Bijwerken**: één commit "Sjabloon bijgewerkt naar <naam>@<commit>" die je collega's na hun volgende bijwerking zien |
+| Door jullie aangepast sinds de inrichting | **Verschillen bekijken**, **Versie van BonzaiWork overnemen** (jullie versie blijft in de geschiedenis en kan terug met "Zet terug") of **Zo laten** (per gebruiker, tot de volgende sjabloonversie) |
+| Nieuw in het sjabloon | **Toevoegen** |
+
+Notities in de inhoudsmappen (`00 Inbox/` tot `31 People/`) raakt dit nooit. Vóór elke bijwerking controleert
+BonzaiWork een PARACODE-brein zoals `HARNESS/harness/validate.py` dat doet (verplichte velden, typen, datums,
+plaats van een notitie) en meldt afwijkingen in de sessie; het blokkeert niet. Python hoeft niet geïnstalleerd
+te zijn.
+
+De commando's (`/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`,
+`/onthoud`), de skill `brein-mensen` en de agent "Agent" komen uit de app zelf
+(`packages/bonzaiwork-harness`) en staan niet in de repo. Elk commando volgt de werkwijze in `HARNESS/vault/`
+van het brein: pas die aan als je team iets anders wil, niet het commando.
+
+## 9. Skills voor je team in één repo
+
+Wil je team eigen skills, commando's of agents die in **elk** project gelden, zet ze dan in één aparte repo
+en laat elke collega die koppelen bij Instellingen → Breinen → "Skills van je team". BonzaiWork haalt hem
+alleen-lezen op en werkt hem elke 10 minuten bij; niemand schrijft er vanuit de app in.
+
+Indeling:
+
+```
+harness.json            { "version": "1.2.0", "items": { "skill:<naam>": { "versions": { "1.2.0": "<sha256>" } } } }
+skills/<naam>/SKILL.md  (plus bestanden die de skill nodig heeft)
+commands/<naam>.md
+agents/<naam>.md
+```
+
+- Maak of ververs `harness.json` met `node packages/bonzaiwork-harness/scripts/manifest.mjs --root <map>` na
+  elke wijziging, en verhoog `version`. Oude vingerafdrukken blijven staan: zo herkent BonzaiWork een
+  ongewijzigde kopie van een eerdere versie in een projectbrein en biedt daar "Bijwerken" of "Uit het project
+  halen" aan.
+- Bij dezelfde naam wint een skill in het project, dan een eigen skill van de collega, dan de teamrepo, dan
+  BonzaiWork zelf.
+- Agents en commando's die shell-opdrachten uitvoeren komen pas mee nadat elke collega "Toestaan" koos (§6).
+  `opencode.json` en plugins uit deze repo worden nooit gebruikt.
+- Bescherm de hoofdbranch zoals bij een brein (§3); wie de repo beheert, werkt er in een editor of via een
+  pull request in.

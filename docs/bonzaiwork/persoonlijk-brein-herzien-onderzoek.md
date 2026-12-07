@@ -22,7 +22,7 @@ zijn hiermee niet aangeraakt: na loskoppelen is de map geen brein meer.
   geen kopie meer. De skills werken in het brein van het project en anders in het persoonlijke brein.
 - *Schoon persoonlijk brein* (§4.1): "Kies je bestaande notitiemap" is weg; een persoonlijk brein begint
   in een map die BonzaiWork maakt.
-- *Terug*: `BONZAIWORK_MANAGED_SKILLS=0` geeft de oude opzet (skills uit het persoonlijke brein, een
+- *Terug*: `BONZAIWORK_HARNESS=0` (tot fase 3 van `brein-harnas-plan.md`: `BONZAIWORK_MANAGED_SKILLS=0`) geeft de oude opzet (skills uit het persoonlijke brein, een
   kopie in elk nieuw brein, en de keuze voor een bestaande map).
 
 **Stap 3 en 4: gebouwd, niet meegenomen.** Het omzetten in één klik staat in fonteijne/openwork#45, die is

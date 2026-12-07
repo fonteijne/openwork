@@ -1,6 +1,7 @@
 # Reference
 
-* [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
+* [Plan: BonzaiWork-onderdelen en het agent-brein](brein-harnas-plan.md) - Ontwerp en stand van de BonzaiWork-onderdelen: verouderd-kaart, eigen skills, teamrepo, agent Agent, dagelijkse verwerking, overstap van het oude persoonlijke brein.
+* [BonzaiWork README](readme.md) - Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, S2, P1–P3, A1), afwijkingen van de referentie, CI, branches en upstream-sync.
 * [De nieuwe UI (v2)](ui-v2.md) - De volledige vervanging van de UI: besluiten V2-1–V2-6, tabbalk met sessies, zijbalk, schermen en routes, waar oude functies naartoe zijn, code.
 * [Feedback sturen](feedback.md) - De knop Feedback sturen: redirect naar een GitHub-issueformulier, screenshot en opgeschoonde logs lokaal.
 * [Frontend-contract](frontend-contract.md) - Per scherm en functie wat de backend al kan, hoe de UI hem aanspreekt en welke BonzaiWork-routes erbij komen.

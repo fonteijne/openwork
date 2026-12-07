@@ -472,7 +472,8 @@ type BrainStatus = {
   error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log
   pendingTrust: { path: string; kind: "config" | "plugin" | "agent" | "command" | "script"; mcpServers: string[] }[];
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];             // OKF/ICM-structuur (Nederlands)
+  warnings: string[];             // PARACODE-controle (oud brein: OKF/ICM), Nederlands
+  outdated: OutdatedItem[];       // wat achterloopt: sjabloonbestanden en kopieën van teamskills (zie "BonzaiWork-onderdelen")
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
   proposal: { branch: string; url: string | null; manual: boolean } | null; // "via voorstel"
 };
@@ -508,7 +509,7 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/setup` | host | `{ name, description }`: breinsjabloon in een lege repo, daarna delen |
 | `GET /bonzaiwork/brains/:workspaceId/concept?path=` | client | `{ concept }`: OKF-type, status, verlopen, schrijver, nakijkers, vertrouwensniveau, bronnen |
 | `POST /bonzaiwork/brains/:workspaceId/verify` | host | `{ path }`: "Klopt" vastleggen in de notitie |
-| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_MANAGED_SKILLS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
+| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_HARNESS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
@@ -518,6 +519,63 @@ regel onder de beurt, "Uit een gedeeld brein" in Nieuw project, onboardingstap "
 Projectinstellingen → Brein, Instellingen → Breinen, en de OKF-gegevens boven een kennisnotitie.
 Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 [`brein-beheer.md`](./brein-beheer.md).
+
+#### BonzaiWork-onderdelen en sjabloonversies (brein-harnas-plan, fase 3)
+
+`Capabilities.harness` gaat aan als `GET /bonzaiwork/harness` antwoordt (uit met `BONZAIWORK_HARNESS=0` op
+de server; dan `404 harness_off`). Server: `packages/bonzaiwork-harness` (de onderdelen),
+`packages/bonzaiwork-brains/src/harness.ts` (bronnen, voorrang, verouderd) en `template.ts`/`template-versions.json`
+(de twee sjabloonrepo's); UI-client: `apps/bonzaiwork/src/backend/live/brains.ts`.
+
+```ts
+type HarnessItemKind = "skill" | "command" | "agent" | "template";
+type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "repo" | "personal"; version: string | null; description: string };
+type TeamRepo = { remote: string | null; version: string | null; status: BrainStatus };   // "Skills van je team", alleen lezen
+type HarnessInfo = {
+  version: string; items: HarnessItem[]; personal: string | null;
+  previous: { workspaceId: string; at: number | null } | null;   // het brein van vóór de overstap (P2)
+  repo: TeamRepo | null;
+  prompts: { daily: string | null };   // de opdracht van de routine "Dagelijkse verwerking"
+};
+// In BrainStatus:
+type OutdatedItem = {
+  kind: HarnessItemKind; name: string;      // kind "template": name is het pad, bijv. "HARNESS/vault/capture.md"
+  from: string | null; to: string;          // versies (onderdelen) of datums van de sjabloonversie (template)
+  modified: boolean;                        // het team veranderde het bestand zelf: nooit stil overschrijven
+  missing: boolean;                         // het sjabloon heeft dit bestand, het brein niet ("Toevoegen")
+};
+```
+
+| Route | Auth | Doel |
+|---|---|---|
+| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd, teamrepo, eigen), Mijn agent, en het vorige brein (P2) |
+| `GET /bonzaiwork/brains/:workspaceId/harness/diff?kind=&name=` | client | `{ diff }`: het bestand in het brein tegen de sjabloon- of bronversie (unified diff) |
+| `POST /bonzaiwork/brains/:workspaceId/harness/update` | host | `{ items: [{ kind, name }] }`: "Bijwerken" / "Toevoegen" / "Versie van BonzaiWork overnemen"; één commit ("Sjabloon bijgewerkt naar <naam>@<commit>" voor sjabloonbestanden), daarna `{ changed, status }` |
+| `POST /bonzaiwork/brains/:workspaceId/harness/remove` | host | `{ items }`: "Uit het project halen", alleen voor skill/command-kopieën (`400` voor `template`, `409` buiten een projectbrein) |
+| `POST /bonzaiwork/brains/:workspaceId/harness/dismiss` | host | `{ items }`: "Zo laten", per gebruiker, tot een nieuwere versie |
+| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee; `move` haalt hem uit het project) |
+| `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project |
+| `PUT /bonzaiwork/harness/repo` | host | `{ url }`: "Skills van je team" koppelen (clone in de app-gegevens, alleen lezen; `409 repo_exists`); antwoord `{ repo }` |
+| `DELETE /bonzaiwork/harness/repo` | host | loskoppelen; de map gaat weg, kopieën in projectbreinen blijven |
+| `POST /bonzaiwork/harness/repo/trust` | host | `{ paths }`: onderdelen uit de teamrepo die iets kunnen uitvoeren toestaan |
+| `POST /bonzaiwork/harness/repo/update` | host | nu ophalen (gebeurt ook elke 10 minuten) |
+
+Het agent-brein: `PUT /bonzaiwork/brains/:workspaceId { kind: "personal" }` richt de map in met het sjabloon uit
+`fonteijne/bonzaiwork-brain` (`SOUL.md`, `USER.md`, `taken.md`, `inbox.md`, PARACODE-mappen) en neemt `taken.md`
+en `inbox.md` van het vorige brein over. `AGENTS.md`, `SOUL.md`, `USER.md` en `_meta/voorkeuren.md` zijn voor de
+engine beschermd; een geaccepteerd voorstel (`POST /bonzaiwork/brains/proposals/:id`) komt in `USER.md` onder
+`## Voorkeuren`.
+
+De breinen-MCP heeft `gesprekken_lezen({ sinds, tot?, project? })`: de eigen sessies van de gebruiker in alle
+lokale projecten als tekst. De engine vraagt eerst (`breinen_gesprekken_lezen: ask`); de server beantwoordt die
+vraag zelf: toestaan in de workspace van Mijn agent, weigeren elders. De UI toont voor deze actie geen kaart.
+
+Schermen: Agent → "Werkwijzen en skills" (Van BonzaiWork <versie> / Van je team / Van jou), de rij "Dagelijkse
+verwerking", na de overstap "Je vorige brein staat als project" met "Overnemen uit je vorige brein"; de kaart
+"<n> onderdelen van BonzaiWork in dit brein zijn verouderd" op Instellingen › Brein van een project, op de
+Agent-pagina voor Mijn agent, en als stil aandachtsitem op Voor jou; "Overal gebruiken" in Projectinstellingen →
+Agent → Werkwijzen; Instellingen → Breinen → "Skills van je team"; de agent "Agent" in de agent-kiezer (standaard in
+Mijn agent). Schermafbeeldingen: `screenshots/harnas-*.png`.
 
 ---
 

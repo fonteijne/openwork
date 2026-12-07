@@ -5,6 +5,9 @@ description: "Git-repo's met gedeelde kennis (OKF) en werkwijzen (ICM); BonzaiWo
 tags: [breinen, git, okf, icm]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
+  - id: harnas
+    resource: ../references/brein-harnas-plan.md
+    title: "Plan: BonzaiWork-onderdelen en het agent-brein"
   - id: plan
     resource: ../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
@@ -26,7 +29,10 @@ het doet als ICM-werkwijzen in `workflows/`, met `AGENTS.md` als ingang. Elke ge
 laptop.[^plan]
 
 Een **nieuw** project-brein begint niet meer met die structuur maar met het PARACODE-sjabloon uit
-fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`).[^readme]
+fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`); Mijn agent begint
+met fonteijne/bonzaiwork-brain (`templates/agent-brain/`, met `SOUL.md` en `USER.md`). Per opgehaalde
+sjablooncommit bewaart `template-versions.json` de vingerafdruk van elk bestuurd bestand, zodat een brein dat
+achterloopt een kaart krijgt (Bijwerken, Toevoegen, Verschillen bekijken, Zo laten) en nooit stil bijwerkt.[^readme][^harnas]
 
 ## Momenten
 
@@ -43,15 +49,20 @@ Naar §2 van het plan.[^plan] Het einde van een beurt komt uit de eventstream va
 ## Code
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
-pull/commit/push, conflicten), `okf.ts` en `icm.ts` (wat BonzaiWork vóór een commit en bij een run zelf
-afdwingt), `routes.ts`, `mcp.ts` (MCP "breinen") en `secrets.ts`. De UI staat in
+pull/commit/push, conflicten), `paracode.ts` (de controle van een PARACODE-brein vóór een commit; `okf.ts` en
+`icm.ts` voor oude breinen), `harness.ts` (de BonzaiWork-onderdelen in de config-map, verouderde
+sjabloonbestanden en kopieën), `template.ts` (de twee sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen",
+met `gesprekken_lezen` voor Mijn agent) en `secrets.ts`. `packages/bonzaiwork-harness` bevat de onderdelen zelf. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
-## Skills uit de app
+## De BonzaiWork-onderdelen
 
-De skills `okf-*` en `icm-architect` en de commando's `/verwerk`, `/vastleggen`, `/onderhoud` en
-`/werkwijze` levert de app zelf, via de config-map van de engine in elk project. Een brein krijgt er geen
-kopie meer van.[^herzien][^readme]
+De commando's `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`
+en `/onthoud`, de skill `brein-mensen` en de agent "Agent" levert de app zelf, via de config-map van de engine
+in elk project (junction per skill, kopie per commando en agent). Elk commando routeert naar `HARNESS/vault/`
+van het brein. Een brein krijgt er geen kopie van. Daarnaast tellen een teamrepo ("Skills van je team",
+alleen lezen) en de eigen skills in Mijn agent mee; bij dezelfde naam wint project, dan eigen, dan team, dan
+BonzaiWork. `BONZAIWORK_HARNESS=0` zet het uit.[^herzien][^readme][^harnas]
 
 ## Besluiten
 
@@ -65,7 +76,10 @@ kopie meer van.[^herzien][^readme]
 - [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
+- [BonzaiWork-onderdelen met versie](../besluiten/breinen/bonzaiwork-onderdelen.md)
+- [Mijn agent begint uit bonzaiwork-brain; een bestaand persoonlijk brein stapt vanzelf over](../besluiten/breinen/agent-brein-sjabloon.md)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
-[^readme]: README, beslissingen S1 en S2 en "Wat er staat".
+[^readme]: README, beslissingen S1, S2 en P1–P3 en "Wat er staat".
+[^harnas]: Plan BonzaiWork-onderdelen, fase 3.
