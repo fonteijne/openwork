@@ -1,8 +1,9 @@
 # Skills in drie lagen: BonzaiWork, project en persoonlijk
 
-Stand: 7 december 2026. Dit is een plan voor later, geen bouwopdracht. Het hoort niet bij
-fonteijne/openwork#59 (het bonzaiwork-brain-sjabloon en dromen) en er is niets van gebouwd. Wat nog
-gemeten moet worden, staat als **[VERIFIEER]**.
+Stand: 7 december 2026. Dit is een plan voor later, geen bouwopdracht: het staat in [`to-do/`](./README.md)
+tot het gebouwd is. Het is vastgelegd in fonteijne/openwork#59 (het bonzaiwork-brain-sjabloon en dromen),
+maar hoort niet bij wat die PR bouwt, en er is niets van gebouwd. Wat nog gemeten moet worden, staat als
+**[VERIFIEER]**.
 
 ## Waarom
 
@@ -38,7 +39,7 @@ Nu werken de eerste twee. De derde werkt alleen in het project "Mijn agent" zelf
   bij kan.
 - Chats mogen de config-map niet lezen of schrijven (`closedFolders`). `managedSkillFolders` staat lezen
   van `<config-map>/skills/*` wel toe, ná de deny, zodat een skill zijn bijlagen kan lezen. Gemeten in
-  [fase 0 §5.1](./project-breinen-fase0.md): de skill-tool geeft het pad via de link, niet het doel.
+  [fase 0 §5.1](../project-breinen-fase0.md): de skill-tool geeft het pad via de link, niet het doel.
 
 ### Projectskills
 
@@ -66,7 +67,7 @@ Nu werken de eerste twee. De derde werkt alleen in het project "Mijn agent" zelf
 - In een ander project is de map van het brein van de agent dicht (`closedFolders`). Een chat daar komt
   er alleen bij via de `persoonlijk_brein_*`-tools.
 - Dit is bewust zo gelaten in besluit S1: vraag V4 in
-  [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md) ("Mogen eigen
+  [`persoonlijk-brein-herzien-onderzoek.md`](../persoonlijk-brein-herzien-onderzoek.md) ("Mogen eigen
   skills van de gebruiker in de altijd-geladen laag?") kreeg "Nu niet. Later een map in het persoonlijke
   brein die de app na controle naast de beheerde skills zet". Dit plan is dat "later".
 
@@ -117,13 +118,13 @@ Nu werken de eerste twee. De derde werkt alleen in het project "Mijn agent" zelf
   schakelaar en de uitschakeling.
 - E2e tegen de echte engine: een persoonlijke skill is te zien en te laden in een ander project; een
   projectskill met dezelfde naam wint; een persoonlijke skill leest zijn bijlage.
-- Windows: de junction en de paden (zie [`windows.md`](./windows.md)). **[VERIFIEER]**
+- Windows: de junction en de paden (zie [`windows.md`](../windows.md)). **[VERIFIEER]**
 
 ## Bronnen
 
-- [`README.md`](./README.md), "Genomen beslissingen": S1 (skills uit de app), S2 en S3 (de sjablonen).
-- [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md) §4.2 en vraag V4.
-- [`project-breinen-fase0.md`](./project-breinen-fase0.md) §5.1 (gemeten op OpenCode 2.2.6).
+- [`README.md`](../README.md), "Genomen beslissingen": S1 (skills uit de app), S2 en S3 (de sjablonen).
+- [`persoonlijk-brein-herzien-onderzoek.md`](../persoonlijk-brein-herzien-onderzoek.md) §4.2 en vraag V4.
+- [`project-breinen-fase0.md`](../project-breinen-fase0.md) §5.1 (gemeten op OpenCode 2.2.6).
 - Code: `packages/bonzaiwork-brains/src/managed.ts`, `server-hooks.ts` (`refreshGlobalContext`,
   `closedFolders`, `managedSkillFolders`), `trust.ts`; `apps/server/src/downstream-hooks.ts`
   (`setEngineGlobalContext`).

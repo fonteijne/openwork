@@ -8,6 +8,9 @@ hoe het geverifieerd is, waar we van de referentie afwijken en wat er nog openst
 [`kennisbank/`](./kennisbank/AGENTS.md) (begin bij [`kennisbank/knowledge/index.md`](./kennisbank/knowledge/index.md)).
 Claude Code-sessies houden hem bij via een hook (`.claude/settings.json`); controle met `bun scripts/bonzaiwork/kennisbank.ts`.
 
+**Nog te doen:** plannen die besproken zijn maar nog niet gebouwd, staan in [`to-do/`](./to-do/README.md).
+Kijk daar bij het plannen van werk; een plan gaat eruit zodra het gebouwd is.
+
 Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fonteijne/openwork#37. Getest op Linux (CI, stand-in LiteLLM). De test op macOS arm64 met echte LiteLLM is voor deze release (en voor `v0.18.64` en `v0.18.65`) nog niet gedaan; de laatste stand die daar wel op getest is, is `2aa4481` (`v0.18.63`).
 
 ## Genomen beslissingen
@@ -44,7 +47,7 @@ docs/bonzaiwork/kennisbank/      kennisbank (OKF): architectuur, besluiten, eise
 docs/bonzaiwork/windows.md       wat op Windows anders loopt en nog niet getest is, en regels daarvoor
 docs/bonzaiwork/overdracht-project-breinen.md   overdracht: wat er staat, wat nog open is, waar je op let
 docs/bonzaiwork/persoonlijk-brein-herzien-onderzoek.md   onderzoek: het persoonlijke brein schoon opzetten, skills uit de app, een bestaand brein wordt een project
-docs/bonzaiwork/skills-in-drie-lagen.md        plan (later): BonzaiWork-, project- en persoonlijke skills; wat nu werkt, wat ontbreekt, open vragen
+docs/bonzaiwork/to-do/                         plannen die nog niet gebouwd zijn (lijst in to-do/README.md), nu: skills in drie lagen
 docs/bonzaiwork/ui-v2.md                       de nieuwe UI (v2): besluiten, schermen, waar oude functies naartoe zijn, screenshots
 docs/bonzaiwork/ontbrekende-server-routes.md   functies van de nieuwe UI die op een server-route wachten: wat de app nu doet en wat nodig is
 docs/bonzaiwork/adoptie-roadmap.html          projectroadmap voor de invoering: fases van pilot tot uitrol, adoptie, meetings per fase (open in de browser)
