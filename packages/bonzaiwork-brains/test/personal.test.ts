@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { callBrainTool, contentVersion, handleMcpRequest, type PersonalAccess, type TeamBrain } from "../src/mcp.ts";
 import { brainPath, composeInstructions, isCloudFolder, PERSONAL_INSTRUCTIONS_LIMIT } from "../src/personal.ts";
-import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
+import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
 
 const cleanup: string[] = [];
@@ -75,7 +75,7 @@ describe("paden en instructies", () => {
 describe("de breinen-MCP", () => {
   const access = (root: string, wrote: string[] = [], proposed: string[] = [], team: TeamBrain[] = [], refreshed: string[] = []): PersonalAccess => ({
     root: () => root, excluded: () => ["Dagboek"], wrote: (path) => wrote.push(path), propose: async (text) => { proposed.push(text); return "p"; },
-    teamBrains: async () => team, refresh: async (id) => { refreshed.push(id); },
+    teamBrains: async () => team, refresh: async (id) => { refreshed.push(id); }, conversations: async () => [],
   });
   const text = (result: { content: Array<{ text: string }> }) => result.content.map((part) => part.text).join("");
 
@@ -156,7 +156,7 @@ describe("het persoonlijke brein in de server", () => {
     const state = await mkdtemp(join(tmpdir(), "state-"));
     cleanup.push(state);
     const listeners = new Set<(activity: SessionActivity) => void>();
-    const host: BrainsHost & { mcp: Record<string, unknown>; context: { instructions: string | null; skillsDirectory: string | null } | null } = {
+    const host: BrainsHost & { mcp: Record<string, unknown>; context: EngineGlobalContext | null } = {
       port: 4242, readOnly: false, mcp: {}, context: null,
       workspaces: () => [{ id: "ws_mijn", path: root }, { id: "ws_ander", path: join(state, "ander") }],
       reloadEngineProviders: async () => {},
@@ -167,7 +167,8 @@ describe("het persoonlijke brein in de server", () => {
       setEngineGlobalContext: async (input) => { host.context = input; },
       log: () => {},
     };
-    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    // The old personal template (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0): OKF, _meta/voorkeuren.md.
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state, BONZAIWORK_PROJECT_BRAIN_TEMPLATE: "0" } });
     await hooks.start(host);
     expect(JSON.stringify(host.mcp)).toContain("/bonzaiwork/brains/mcp");
     expect(host.context?.instructions).toContain("Voer zelf nooit git uit");
@@ -187,9 +188,9 @@ describe("het persoonlijke brein in de server", () => {
     expect(existsSync(join(state, "history", "ws_mijn.git"))).toBe(true);
     expect(existsSync(join(root, "_meta/voorkeuren.md"))).toBe(true);
     expect(await readFile(join(root, "Projecten/offerte.md"), "utf8")).toContain("[[Klant]]");
-    // Skills and commands come from the app, not from the vault; nothing of them is copied into it.
-    expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));
-    expect(existsSync(join(root, ".opencode"))).toBe(false);
+    expect(Object.keys(host.context?.skills ?? {})).toEqual(expect.arrayContaining(["brein-mensen"]));
+    expect(Object.keys(host.context?.commands ?? {})).toEqual(expect.arrayContaining(["onthoud", "capture", "session-close"]));
+    expect(Object.keys(host.context?.agents ?? {})).toEqual(["agent"]);
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:Dagboek/*", "edit:_meta/voorkeuren.md"]));
 
     const git = await createGit({ stateDirectory: join(state, "check") });
@@ -257,7 +258,7 @@ describe("het persoonlijke brein in de server", () => {
     cleanup.push(state);
     const listeners = new Set<(activity: SessionActivity) => void>();
     let live: string[] = [];
-    const host: BrainsHost & { context: { instructions: string | null; skillsDirectory: string | null } | null } = {
+    const host: BrainsHost & { context: EngineGlobalContext | null } = {
       port: 4242, readOnly: false, context: null,
       workspaces: () => [{ id: "ws_mijn", path: root }, { id: "ws_ander", path: join(state, "ander") }],
       reloadEngineProviders: async () => {},
@@ -281,12 +282,28 @@ describe("het persoonlijke brein in de server", () => {
     const brain = { workspaceId: "ws_mijn" };
     await call("PUT", "/bonzaiwork/brains/settings", {}, { name: "Anna", email: "anna@example.invalid" });
     await call("PUT", "/bonzaiwork/brains/:workspaceId", brain, { kind: "personal", excluded: ["Dagboek"] });
-    await writeFile(join(root, "_meta/voorkeuren.md"), "# Mijn voorkeuren\n\n- Altijd in drie punten\n");
+    // Mijn agent is the agent brain: USER.md counts in every chat, SOUL.md is the agent's prompt.
+    expect(existsSync(join(root, "USER.md"))).toBe(true);
+    await writeFile(join(root, "USER.md"), "# USER.md\n\n## Wie ik ben\n\nAnna, verkoop.\n\n## Voorkeuren\n\n- Altijd in drie punten\n");
+    await writeFile(join(root, "SOUL.md"), "# SOUL.md\n\nIk ben Anna's agent.\n");
     await call("POST", "/bonzaiwork/brains/:workspaceId/pull", brain, {});
     expect(host.context?.instructions).toContain("Altijd in drie punten");
+    expect(host.context?.instructions).toContain("Anna, verkoop.");
+    expect(host.context?.agents.agent).toContain("Ik ben Anna's agent.");
+    expect(host.context?.agents.agent).toContain("mode: primary");
     expect(hooks.todayAccess.personalConnected()).toBe(true);
     const resources = () => hooks?.enginePolicies().map((policy) => policy.resource) ?? [];
-    expect(resources()).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:_meta/voorkeuren.md", `read:${root}/*`]));
+    expect(resources()).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:USER.md", "edit:SOUL.md", "edit:AGENTS.md", `read:${root}/*`]));
+    // A learned preference goes under `## Voorkeuren` of USER.md; the tools never write the protected files.
+    await callBrainTool(hooks.personalAccess, "voorkeur_voorstellen", { voorkeur: "Eerst de conclusie", reden: "zei je net" });
+    const proposalId = String((await call("GET", "/bonzaiwork/brains/proposals", {})).body.proposals[0].id);
+    await call("POST", "/bonzaiwork/brains/proposals/:proposalId", { proposalId }, { decision: "accept" });
+    expect(await readFile(join(root, "USER.md"), "utf8")).toContain("## Voorkeuren\n\n- Eerst de conclusie\n- Altijd in drie punten\n");
+    expect(host.context?.instructions).toContain("Eerst de conclusie");
+    for (const pad of ["USER.md", "SOUL.md", "AGENTS.md"]) {
+      const refusedEdit = await callBrainTool(hooks.personalAccess, "persoonlijk_brein_schrijven", { pad, inhoud: "x" });
+      expect(refusedEdit.isError).toBe(true);
+    }
 
     // Never while a chat runs: any chat may be writing in the personal brain.
     live = ["ses_1"];
@@ -305,14 +322,15 @@ describe("het persoonlijke brein in de server", () => {
     expect((await call("GET", "/bonzaiwork/brains", {})).body.brains).toEqual([]);
     expect(host.context?.instructions).toContain("Voer zelf nooit git uit");
     expect(host.context?.instructions).not.toContain("Altijd in drie punten");
-    expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));
+    expect(Object.keys(host.context?.skills ?? {})).toContain("brein-mensen");
     expect(resources()).not.toContain("read:Dagboek/*");
-    expect(resources()).not.toContain("edit:_meta/voorkeuren.md");
+    expect(resources()).not.toContain("edit:USER.md");
     expect(resources()).not.toContain(`read:${root}/*`);
     expect((await callBrainTool(hooks.personalAccess, "persoonlijk_brein_lezen", { pad: "AGENTS.md" })).isError).toBe(true);
     // Nothing is deleted: the notes, the template files and the history are all still there.
     expect(await readFile(join(root, "Projecten/offerte.md"), "utf8")).toContain("[[Klant]]");
-    expect(existsSync(join(root, "_meta/voorkeuren.md"))).toBe(true);
+    expect(existsSync(join(root, "USER.md"))).toBe(true);
+    expect(existsSync(join(root, "_system/Registry.md"))).toBe(true);
     const git = await createGit({ stateDirectory: join(state, "check") });
     const history = () => git.ok(["log", "--format=%s", "--name-only"], { cwd: root, gitDir: join(state, "history", "ws_mijn.git"), workTree: root });
     const before = await history();

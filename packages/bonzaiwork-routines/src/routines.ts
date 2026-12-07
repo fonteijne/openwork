@@ -388,6 +388,8 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
     answerBrainQuestions,
     /** The running chats of routines BonzaiWork keeps itself, for the questions only they may skip. */
     liveSystemRuns: () => [...live].flatMap(([sessionId, { routine }]) => (routine.system ? [{ sessionId, workspaceId: routine.workspaceId, system: routine.system }] : [])),
+    /** A chat a routine started (brein-harnas-plan §2.2): the daily review never reads its own chats. */
+    isRoutineChat: (sessionId: string) => live.has(sessionId) || runs.some((run) => run.chatId === sessionId),
     /**
      * Creates a routine BonzaiWork keeps itself, or brings its prompt, name, brains and project up
      * to date. An existing one keeps the schedule, model and on/off the user chose.

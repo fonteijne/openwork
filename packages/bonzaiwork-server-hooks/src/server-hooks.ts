@@ -29,6 +29,8 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
   const brains = createBrainsServerHooks(options.brains);
   // A routine may read the brains it names without a click (brains plan §5.2).
   const routines = createRoutinesHooks({ answerBrainReads: brains.answerBrainReads, ...options.routines });
+  // The daily review of Mijn agent must not read its own routine chats (brein-harnas-plan §2.2).
+  brains.setRoutineCheck(routines.isRoutineChat);
   // The personal agent on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md): to-dos in the brains, its rounds as routines.
   const today = createTodayHooks({ brains: brains.todayAccess, routines, ...options.today });
   // "Feedback sturen" (docs/bonzaiwork/feedback.md).

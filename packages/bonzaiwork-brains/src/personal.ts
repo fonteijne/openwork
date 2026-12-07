@@ -27,8 +27,9 @@ export const APP_RULES = `# Werken in BonzaiWork
 
 - BonzaiWork haalt vóór je beurt de nieuwste versie van een brein op en deelt je wijzigingen erna. Voer zelf nooit git uit en schrijf niets in een map \`.git\`.
 - Teamkennis hoort in het projectbrein, persoonlijke voorkeuren in het persoonlijke brein. Weet je niet waar iets hoort, vraag het.
-- Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`_meta/voorkeuren.md\`.
-- Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
+- Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`USER.md\` of \`_meta/voorkeuren.md\`.
+- Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las. Dat brein volgt PARACODE: lees er eerst \`AGENTS.md\` en volg de werkwijze in \`HARNESS/vault/\`; \`_system/Registry.md\` bepaalt typen, velden en mappen.
+- Mensen (\`31 People/\`), projecten (\`10 Projects/\`) en besluiten (ADR's) die ook buiten dit project tellen horen in het persoonlijke brein; het commando \`/onthoud\` legt ze uit een gesprek vast, de agent "Agent" beheert ze.
 - Kijk alleen in een ander brein als de gebruiker erom vraagt. Denk je dat een ander brein helpt, stel het dan in één zin voor en wacht op antwoord.
 - Uit een ander brein (\`breinen_lijst\`, \`brein_zoeken\`, \`brein_lezen\`) lees je alleen. Wat je gebruikt, zet je in het huidige project met de bron erbij (brein en pad); een ander brein pas je nooit aan.
 - Een taak schrijf je als afvinkregel: \`- [ ] wat er moet gebeuren @naam 📅 JJJJ-MM-DD\`. \`@naam\` is wie het doet (in een gedeeld brein; weet je het niet, laat hem weg), \`📅\` een deadline, \`⏳\` een datum waarop de eigenaar op iemand anders wacht. Verzin geen datum.
@@ -39,15 +40,32 @@ export const APP_RULES = `# Werken in BonzaiWork
 /** N6: what goes into every chat, at most. */
 export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
 
+/** The old personal template's preferences file (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
 export const PREFERENCES_FILE = "_meta/voorkeuren.md";
+/** The agent brain (bonzaiwork-brain): who the person is and how they want to work; in every chat. */
+export const USER_FILE = "USER.md";
+/** The agent brain: who the agent is; the prompt of the agent "Agent". */
+export const SOUL_FILE = "SOUL.md";
+/** Files only the user changes, never a tool (plan §7.3): relative to the personal brain. */
+export const PROTECTED_FILES: readonly string[] = ["AGENTS.md", SOUL_FILE, USER_FILE, PREFERENCES_FILE];
 
-export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean };
+export function isProtectedFile(path: string): boolean {
+  const lower = path.replace(/\\/g, "/").replace(/^\.\/+/, "").toLowerCase();
+  return PROTECTED_FILES.some((file) => file.toLowerCase() === lower);
+}
 
-/** App rules plus the personal `AGENTS.md` and preferences, cut at N6 rather than dropped. */
+export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean; /** `SOUL.md` of the agent brain, when it has one. */ soul: string | null };
+
+/**
+ * App rules plus what the personal brain says about the person: `USER.md` (agent brain), or the
+ * old template's `AGENTS.md` and preferences; cut at N6 rather than dropped.
+ */
 export async function composeInstructions(personalRoot: string | null): Promise<GlobalInstructions> {
-  if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false };
+  if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false, soul: null };
   const read = (path: string) => readFile(join(personalRoot, path), "utf8").catch(() => "");
-  const parts = [await read("AGENTS.md"), await read(PREFERENCES_FILE)].map((part) => part.trim()).filter(Boolean);
+  const user = await read(USER_FILE);
+  const soul = (await read(SOUL_FILE)).trim() || null;
+  const parts = (user.trim() ? [user] : [await read("AGENTS.md"), await read(PREFERENCES_FILE)]).map((part) => part.trim()).filter(Boolean);
   let personal = parts.join("\n\n");
   const personalBytes = Buffer.byteLength(personal);
   const truncated = personalBytes > PERSONAL_INSTRUCTIONS_LIMIT;
@@ -56,7 +74,7 @@ export async function composeInstructions(personalRoot: string | null): Promise<
     personal += "\n\n[Ingekort: de persoonlijke instructies zijn groter dan 32 KiB. Vraag de gebruiker ze in te korten.]";
   }
   const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${personal}\n` : APP_RULES;
-  return { text, personalBytes, truncated };
+  return { text, personalBytes, truncated, soul };
 }
 
 export type PathCheck = { ok: true; path: string; absolute: string } | { ok: false; reason: string };

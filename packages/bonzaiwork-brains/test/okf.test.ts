@@ -90,17 +90,22 @@ describe("sjabloon", () => {
     }
     await walk(root);
     expect([...TEMPLATE_FILES.keys()].sort()).toEqual(files.filter((file) => file !== "vendor/README.md").sort());
-    // Skills and commands are shipped by the app, not written into a brain (managed.ts).
+    // Skills and commands are shipped by the app (the BonzaiWork-onderdelen), not written into a brain; the old templates still carry them.
     expect([...templateTargets("project").keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
-    expect([...templateTargets("project", { skills: true, legacyProject: true }).keys()]).toContain(".opencode/skills/icm-architect/SKILL.md");
-    expect([...templateTargets("personal").keys()]).toContain("_meta/voorkeuren.md");
-    // A project brain is the PARACODE starter (templates/project-brain/), file for file, and nothing else.
-    const project = templateTargets("project", { skills: true });
-    expect([...project.keys()].sort()).toEqual([...TEMPLATE_FILES.keys()].filter((path) => path.startsWith("project-brain/")).map((path) => path.slice("project-brain/".length)).sort());
-    expect(project.get("_system/Registry.md")).toBe("project-brain/_system/Registry.md");
-    expect(project.has("_meta/schema.md")).toBe(false);
-    expect([...templateTargets("personal").keys()].some((path) => path.startsWith("_system/") || path.startsWith("HARNESS/"))).toBe(false);
-    expect([...templateTargets("project", { legacyProject: true }).keys()]).toContain("_meta/schema.md");
+    expect([...templateTargets("personal").keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
+    expect([...templateTargets("project", { legacy: true }).keys()]).toContain(".opencode/skills/icm-architect/SKILL.md");
+    expect([...templateTargets("personal", { legacy: true }).keys()]).toContain("_meta/voorkeuren.md");
+    // A project brain is the PARACODE starter (templates/project-brain/), file for file, and nothing else; the
+    // personal brain is the agent brain (templates/agent-brain/).
+    for (const [kind, starter] of [["project", "project-brain"], ["personal", "agent-brain"]] as const) {
+      const targets = templateTargets(kind);
+      expect([...targets.keys()].sort()).toEqual([...TEMPLATE_FILES.keys()].filter((path) => path.startsWith(`${starter}/`)).map((path) => path.slice(starter.length + 1)).sort());
+      expect(targets.get("_system/Registry.md")).toBe(`${starter}/_system/Registry.md`);
+      expect(targets.has("_meta/schema.md")).toBe(false);
+    }
+    expect(templateTargets("personal").has("SOUL.md")).toBe(true);
+    expect(templateTargets("project").has("SOUL.md")).toBe(false);
+    expect([...templateTargets("project", { legacy: true }).keys()]).toContain("_meta/schema.md");
     for (const [path, content] of TEMPLATE_FILES) if (path.includes("commands/")) expect(content).not.toMatch(/!`/);
   });
 
@@ -108,7 +113,7 @@ describe("sjabloon", () => {
     const root = await mkdtemp(join(tmpdir(), "tpl-"));
     await writeFile(join(root, "AGENTS.md"), "# Mijn vault\n\nEigen regels.\n");
     await writeFile(join(root, "Dagboek.md"), "privé");
-    const result = await applyTemplate(root, { kind: "personal", name: "Mijn brein", description: "", now: new Date("2026-10-30T10:00:00Z") });
+    const result = await applyTemplate(root, { kind: "personal", name: "Mijn brein", description: "", now: new Date("2026-10-30T10:00:00Z"), legacy: true });
     expect(result.extendedAgents).toBe(true);
     const agents = await readFile(join(root, "AGENTS.md"), "utf8");
     expect(agents.startsWith("# Mijn vault\n\nEigen regels.\n\n## Waar alles staat")).toBe(true);
@@ -116,7 +121,7 @@ describe("sjabloon", () => {
     expect(result.written).toContain("knowledge/index.md");
     expect(await readFile(join(root, "knowledge/index.md"), "utf8")).toContain('okf_version: "0.2"');
     expect(await readFile(join(root, "knowledge/log.md"), "utf8")).toContain("## 2026-10-30");
-    expect((await applyTemplate(root, { kind: "personal", name: "x", description: "", now: new Date() })).written).toEqual([]);
+    expect((await applyTemplate(root, { kind: "personal", name: "x", description: "", now: new Date(), legacy: true })).written).toEqual([]);
     await rm(root, { recursive: true, force: true });
   });
 });
@@ -126,7 +131,7 @@ describe("OKF in de sync", () => {
     const w = await createWorld({ empty: true });
     const scratch = join(w.root, "tpl");
     await mkdir(scratch, { recursive: true });
-    await applyTemplate(scratch, { kind: "project", name: "Sales", description: "Kennis van sales.", now: new Date("2026-10-29T09:00:00Z"), legacyProject: true });
+    await applyTemplate(scratch, { kind: "project", name: "Sales", description: "Kennis van sales.", now: new Date("2026-10-29T09:00:00Z"), legacy: true });
     const files: Record<string, string> = {};
     async function walk(dir: string) {
       for (const entry of await readdir(dir, { withFileTypes: true })) {

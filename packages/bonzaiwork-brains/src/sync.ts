@@ -4,12 +4,14 @@ import { dirname, join } from "node:path";
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { checkContract, contentWarnings, isStageContract } from "./icm.ts";
 import { describeConcept, isConceptPath, isKnowledgePath, isReserved, KNOWLEDGE, mergeLogs, planKnowledge, renderIndexes, withVerified, type ConceptView, type StagedChange } from "./okf.ts";
-import { applyTemplate } from "./template.ts";
+import { applyTemplate, parseTemplateLabel, type TemplateOptions } from "./template.ts";
 import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import type { ProposalService } from "./proposals.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { findTrustItems, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem } from "./trust.ts";
+import { isTextFile, type OutdatedItem } from "./harness.ts";
+import { checkParacode, isParacodeBrain } from "./paracode.ts";
+import { findTrustItems, isPersonalHarnessPath, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem, type TrustLayout } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4): fetch and update before a turn,
@@ -81,6 +83,8 @@ export type BrainStatus = {
   excluded: string[];
   /** "Via voorstel": the open merge or pull request; `manual` when the user opens it from the link. */
   proposal: Proposal | null;
+  /** Project brain: copies of harness items that are older than the harness (brein-harnas-plan H3). */
+  outdated: OutdatedItem[];
 };
 
 export type Author = { name: string; email: string };
@@ -104,10 +108,12 @@ export type BrainSyncOptions = {
   proposals?: ProposalService;
   /** True while a chat may write in this folder: background work waits (plan §4.2). */
   busy?: () => Promise<boolean>;
-  /** The template also writes a copy of the skills and commands into the brain (the old behaviour). */
-  skillsInBrain?: boolean;
-  /** A new project brain gets the old OKF/ICM team template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
+  /** A new brain gets the old OKF/ICM template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
   legacyProjectTemplate?: boolean;
+  /** Which copies of BonzaiWork-onderdelen or template files in the folder are outdated (brein-harnas-plan H3, fase 3). */
+  inspect?: (record: BrainRecord, origin: { setup: string | null }) => Promise<OutdatedItem[]>;
+  /** Where risky parts live in this repository: a brain (`.opencode/`), or a team repository of skills (root). */
+  trustLayout?: TrustLayout;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
@@ -310,7 +316,7 @@ export class BrainSync {
         this.log("warn", "brain has a file name sparse-checkout cannot exclude", { ref: source });
         return false;
       }
-      const found = await findTrustItems(entries, (blob) => this.ok(["cat-file", "-p", blob]));
+      const found = await findTrustItems(entries, (blob) => this.ok(["cat-file", "-p", blob]), this.options.trustLayout);
       for (const item of found) if (!items.has(item.path) || source === ref) items.set(item.path, item);
     }
     this.pending = untrusted([...items.values()], this.record.trusted);
@@ -378,7 +384,9 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      if (!/\.md$/i.test(path) && !include.has(path)) unshared.push({ path, reason: "not_markdown" });
+      // A personal brain's own skills and commands travel with their text files (brein-harnas-plan §1.4).
+      const ownSkillFile = this.record.kind === "personal" && isPersonalHarnessPath(path) && await isTextFile(join(this.record.path, path));
+      if (!/\.md$/i.test(path) && !include.has(path) && !ownSkillFile) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
     }
@@ -504,6 +512,12 @@ export class BrainSync {
     const readable = await Promise.all(changed.filter((change) => change.status !== "D" && (change.path === "AGENTS.md" || isKnowledgePath(change.path)))
       .map(async (change) => ({ path: change.path, content: await readFile(join(this.record.path, change.path), "utf8").catch(() => "") })));
     this.warnings.push(...contentWarnings(readable).map((warning) => `${warning.path}: ${warning.warning}`));
+    // PARACODE (fase 3): the starter's own rules on the notes this turn changed; a warning, never a block.
+    if (await isParacodeBrain(this.record.path)) {
+      const notes = await Promise.all(changed.filter((change) => change.status !== "D" && /\.md$/i.test(change.path))
+        .map(async (change) => ({ path: change.path, content: await readFile(join(this.record.path, change.path), "utf8").catch(() => "") })));
+      this.warnings.push(...(await checkParacode(this.record.path, notes)).map((warning) => `${warning.path}: ${warning.warning}`));
+    }
     return {};
   }
 
@@ -811,6 +825,22 @@ export class BrainSync {
     });
   }
 
+  /**
+   * The user updates or removes harness copies on the Brein tab (brein-harnas-plan H3): `apply`
+   * changes the folder, then one commit of the user's own, shared like any other change.
+   */
+  applyHarness(message: string, apply: () => Promise<string[]>): Promise<{ changed: string[]; status: BrainStatus }> {
+    return this.lock(async () => {
+      if (this.record.mode === "read_only" || !await this.guard()) return { changed: [], status: await this.statusNow() };
+      const changed = await apply();
+      if (changed.length) {
+        await this.commit(`${message}\n\nVia BonzaiWork\n`, "own", message);
+        if (this.sharesByItself) await this.push();
+      }
+      return { changed, status: await this.statusNow() };
+    });
+  }
+
   /** "Wijzigingen delen" (manual mode), "Opnieuw proberen", and the offline retry. */
   share(): Promise<BrainStatus> {
     return this.lock(async () => {
@@ -1108,8 +1138,20 @@ export class BrainSync {
     });
   }
 
-  private templateOptions(): { skills?: boolean; legacyProject?: boolean } {
-    return { skills: this.options.skillsInBrain, legacyProject: this.options.legacyProjectTemplate };
+  private templateOptions(): TemplateOptions {
+    return { legacy: this.options.legacyProjectTemplate };
+  }
+
+  private setupCommit: { commit: string | null } | null = null;
+
+  /** The starter named in the brain's first commit ("Sjabloon: <name>@<commit>"), read once. */
+  private async setupTemplate(): Promise<string | null> {
+    if (this.setupCommit) return this.setupCommit.commit;
+    if (!await this.hasCommit("HEAD")) return null;
+    const roots = (await this.run(["rev-list", "--max-parents=0", "HEAD"])).stdout.trim().split(/\s+/).filter(Boolean);
+    const message = roots.length ? (await this.run(["log", "-1", "--format=%B", roots[roots.length - 1]])).stdout : "";
+    this.setupCommit = { commit: parseTemplateLabel(message)?.commit ?? null };
+    return this.setupCommit.commit;
   }
 
   /** The same brain under another id (a clone gets its workspace id once registered). */
@@ -1174,6 +1216,7 @@ export class BrainSync {
       warnings: this.warnings,
       excluded: [...this.record.excluded],
       proposal: this.record.proposal ?? null,
+      outdated: this.options.inspect ? await this.options.inspect(this.record, { setup: await this.setupTemplate() }).catch(() => []) : [],
     };
   }
 
@@ -1220,7 +1263,7 @@ export class BrainSync {
   /** What is in the folder now is the user's own: it counts as trusted (it ran before BonzaiWork anyway). */
   private async trustWhatIsThere(): Promise<void> {
     if (!await this.hasCommit("HEAD")) return;
-    const items = await findTrustItems(await this.treeEntries("HEAD"), (blob) => this.ok(["cat-file", "-p", blob]));
+    const items = await findTrustItems(await this.treeEntries("HEAD"), (blob) => this.ok(["cat-file", "-p", blob]), this.options.trustLayout);
     await this.persist({ trusted: { ...this.record.trusted, ...Object.fromEntries(items.map((item) => [item.path, item.blob])) } });
   }
 
