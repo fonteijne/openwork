@@ -1,6 +1,7 @@
 # Logboek
 
 ## 2026-12-07
+* **Creation**: [Plannen die nog niet gebouwd zijn staan in docs/bonzaiwork/to-do/](besluiten/platform/to-do-map.md) - sessie op claude/sweet-turing-9gtnyy
 * **Creation**: [Plan: skills in drie lagen](references/skills-in-drie-lagen.md) - sessie op claude/sweet-turing-9gtnyy
 * **Creation**: [De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor](besluiten/breinen/dromen.md) - sessie op claude/sweet-turing-9gtnyy
 * **Update**: [Skills komen uit de app](besluiten/breinen/skills-uit-de-app.md) - sessie op claude/sweet-turing-9gtnyy
