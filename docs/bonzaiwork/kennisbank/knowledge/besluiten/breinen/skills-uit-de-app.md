@@ -12,7 +12,10 @@ sources:
   - id: herzien
     resource: ../../references/persoonlijk-brein-herzien-onderzoek.md
     title: "Onderzoek: het persoonlijke brein herzien"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: lagen
+    resource: ../../references/skills-in-drie-lagen.md
+    title: "Plan: skills in drie lagen"
+generated: {by: claude-code, at: 2026-12-07T11:18:03.968Z}
 status: draft
 ---
 # Skills komen uit de app
@@ -35,9 +38,12 @@ brein stond, en een bestaande notitiemap paste niet in OKF.[^herzien]
 
 - Bestaande kopieën in teamrepo's blijven staan: BonzaiWork verwijdert niets uit een gedeelde repo.[^herzien]
 - Eigen skills van de gebruiker vallen buiten de altijd-geladen laag; dat is een versmalling.[^herzien]
+  Persoonlijke skills in het brein van de agent tellen daardoor alleen in "Mijn agent". Hoe ze later in
+  elk project kunnen meetellen, naast de BonzaiWork- en projectskills, staat open in het plan.[^lagen]
 - Een bestaand persoonlijk brein wordt een gewoon project.[^herzien]
 
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^readme]: README, "Genomen beslissingen" (S1).
 [^herzien]: Onderzoek persoonlijk brein §3 en §4.1–§4.3; draait de besluiten N1 en N4 van het breinenplan om (§1).
+[^lagen]: Plan skills in drie lagen, "Hoe het nu werkt" en "Open vragen"; nog niet gebouwd.
