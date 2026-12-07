@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
 
-import { startModel, useAttention, useBrains, useComposerEntries, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
+import { useBackend } from "~/backend/context";
+import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
@@ -129,10 +130,10 @@ function ProjectAttention(props: { project: Project }) {
 }
 
 // ---------------------------------------------------------------------------
-// A chat row, still used by Jouw brein's chat list
+// A chat row, still used by Mijn agent's chat list
 // ---------------------------------------------------------------------------
 
-/** One chat to continue: title and preview, status and time (Jouw brein). */
+/** One chat to continue: title and preview, status and time (Mijn agent). */
 export function ChatRow(props: { project: Project; chat: Chat }) {
   const { chat } = props;
   return (
@@ -353,6 +354,13 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   const smallUp = useMediaQuery(SMALL_UP);
   const startSession = useStartSession();
   const { project } = props;
+  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the picker can still change it.
+  const backend = useBackend();
+  const personal = usePersonalBrain();
+  const brainAgent = backend.capabilities.harness && personal?.projectId === project.id;
+  useEffect(() => {
+    if (brainAgent) setAgent((current) => current ?? "agent");
+  }, [brainAgent]);
   const blocked = chatBlocked(status.data, project);
   const effectiveModel = model ?? startModel(status.data, project);
 

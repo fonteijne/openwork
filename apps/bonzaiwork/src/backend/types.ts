@@ -66,6 +66,8 @@ export type Capabilities = {
   sharing: boolean;
   /** Where project links live: on the server, on this device only, or nowhere. */
   links: "server" | "device" | false;
+  /** The BonzaiWork-onderdelen (brein-harnas-plan): the app's skills, commands and the agent "Agent" in every project, own skills in Mijn agent. */
+  harness: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -294,7 +296,7 @@ export type AttentionItem =
       model: string | null;
       at: number;
     }
-  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error"; at: number }
+  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error" | "outdated"; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
   /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
@@ -476,6 +478,42 @@ export type BrainStatus = {
   warnings: string[];
   excluded: string[];
   proposal: BrainProposal | null;
+  /** Project brain: copies of BonzaiWork's own parts that are older than this app ships (brein-harnas-plan H3). */
+  outdated: OutdatedItem[];
+};
+
+/** `template`: a file of the brain's PARACODE starter (its name is the path in the brain). */
+export type HarnessItemKind = "skill" | "command" | "agent" | "template";
+
+/** A copy of a harness item in a project brain that is older than the harness. */
+export type OutdatedItem = {
+  kind: HarnessItemKind;
+  name: string;
+  /** The version the copy is or came from; null when unknown. */
+  from: string | null;
+  to: string;
+  /** The team changed the copy: taking the new version drops their changes (they stay in the history). */
+  modified: boolean;
+  /** `template` only: the starter has this file now and the brain never had it ("Toevoegen"). */
+  missing: boolean;
+};
+
+/** One part of what counts in every project: from BonzaiWork itself, the team's repository, or the user's own (Mijn agent). */
+export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "repo" | "personal"; version: string | null; description: string };
+
+/** The team's repository of skills (brein-harnas-plan §2.1): read-only, no project of its own. */
+export type TeamRepo = { remote: string | null; version: string | null; status: BrainStatus };
+
+export type HarnessInfo = {
+  version: string;
+  items: HarnessItem[];
+  /** The personal brain's project id, when there is one. */
+  personalId: string | null;
+  /** The personal brain from before the harness, now an ordinary brain project (H5). */
+  previous: { projectId: string; at: number | null } | null;
+  repo: TeamRepo | null;
+  /** Prompts the harness ships for routines the app plans (the daily review of Mijn agent). */
+  prompts: { daily: string | null };
 };
 
 export type Brain = { projectId: string; path: string; status: BrainStatus };
@@ -781,6 +819,25 @@ export interface Backend {
     author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null; existingFolder: boolean }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
+    /** The harness: what counts in every project now, and the brain from before it (brein-harnas-plan). */
+    harness(): Promise<HarnessInfo>;
+    /** "Verschillen bekijken": the project's copy against the shipped version, as a unified diff. */
+    harnessDiff(projectId: string, kind: HarnessItemKind, name: string): Promise<string>;
+    /** "Bijwerken" / "Harnasversie overnemen": the shipped version replaces the copy, in one commit. */
+    harnessUpdate(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
+    /** "Uit het project halen": the copy goes; BonzaiWork provides the part from then on. */
+    harnessRemove(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
+    /** "Zo laten": not again for this harness version. */
+    harnessDismiss(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
+    /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
+    adoptSkill(personalId: string, fromProjectId: string, name: string, move: boolean): Promise<void>;
+    savePersonalSkill(personalId: string, input: { name: string; description: string; content: string }): Promise<void>;
+    removePersonalSkill(personalId: string, name: string): Promise<void>;
+    /** "Skills van je team": link a read-only repository of skills, commands and agents (brein-harnas-plan §2.1). */
+    linkTeamRepo(url: string): Promise<TeamRepo | null>;
+    unlinkTeamRepo(): Promise<void>;
+    trustTeamRepo(paths: string[]): Promise<TeamRepo | null>;
+    updateTeamRepo(): Promise<TeamRepo | null>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
   };
 

@@ -13,6 +13,8 @@ import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { navigate } from "~/lib/router";
 
+import { TeamRepoRows } from "./team-repo";
+
 /**
  * Makes the personal brain (brains plan §5.1): a project named "Mijn brein" in a new folder,
  * registered as kind personal; history lives outside the folder. An existing notes folder is only
@@ -181,6 +183,7 @@ export function BrainsAppSection() {
           </div>
         </div>
       )}
+      <TeamRepoRows readOnly={readOnly} />
       <div className="pt-3 text-sm font-medium">{copy.brain.authorTitle}</div>
       <Author />
     </Section>

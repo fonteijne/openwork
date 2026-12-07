@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpen, FolderOpen, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrains, useProjects, useRoutines, useStatus } from "~/backend/queries";
-import type { Brain, Project, RemoteCheck, RoutineInput } from "~/backend/types";
+import { keys, useBrains, useHarness, useProjects, useRoutines, useStatus } from "~/backend/queries";
+import type { Brain, HarnessInfo, Project, RemoteCheck, RoutineInput } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -25,12 +25,15 @@ import { ProjectRuntimeProvider, useProjectState } from "../project/runtime";
 import { RoutineEditor } from "../routines/routine-editor";
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard, ProposalCards } from "./cards";
+import { HarnessCard } from "./harness-card";
 import { HistorySection } from "./history";
 import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
 import { TypedFolder, usePersonalSetup } from "./personal-setup";
 import { BrainPageSections, BrainSection } from "./section";
+import { SkillsSection } from "./skills-section";
+import { useStartChat } from "./start-chat";
 
 const PREFERENCES = "_meta/voorkeuren.md";
 
@@ -53,8 +56,8 @@ function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) 
   );
 }
 
-/** No personal brain yet: one card to start a clean one (brief §8; the onboarding step is gone). */
-function SetupCard(props: { readOnly: boolean }) {
+/** No personal brain yet: one card with the two ways to start (brief §8; the onboarding step is gone). */
+function SetupCard(props: { readOnly: boolean; previous: Project | null }) {
   const setup = usePersonalSetup();
   const disabled = props.readOnly || setup.busy !== null;
   return (
@@ -63,7 +66,8 @@ function SetupCard(props: { readOnly: boolean }) {
       label={copy.brain.personal.setupTitle}
       icon={<BookOpen />}
       title={copy.brain.personal.setupTitle}
-      state={copy.brain.personal.setupState}
+      state={props.previous ? copy.brain.harness.previousBody(props.previous.name) : copy.brain.personal.setupState}
+      link={props.previous ? <a href={href({ name: "project", projectId: props.previous.id, chatId: null })}>{copy.brain.harness.previousOpen}</a> : undefined}
       actions={
         <>
           <Button variant="primary" disabled={disabled} onClick={() => void setup.createNew()}>
@@ -80,6 +84,48 @@ function SetupCard(props: { readOnly: boolean }) {
     >
       {setup.typing ? <TypedFolder value={setup.path} onChange={setup.setPath} onSubmit={() => void setup.chooseExisting()} /> : null}
     </Callout>
+  );
+}
+
+/** The daily review of Mijn agent (brein-harnas-plan §2.2): a routine the person plans once; the prompt comes from the harness. */
+function DailyRow(props: { brain: Brain; readOnly: boolean }) {
+  const backend = useBackend();
+  const harness = useHarness();
+  const routines = useRoutines(props.brain.projectId);
+  const [planning, setPlanning] = useState(false);
+  const prompt = harness.data?.prompts.daily ?? null;
+  const planned = (routines.data ?? []).find((routine) => routine.name === copy.brain.harness.daily.title && routine.state !== "archived");
+  const template = useMemo(
+    (): Partial<RoutineInput> => ({
+      name: copy.brain.harness.daily.title,
+      prompt: prompt ?? "",
+      brains: [],
+      schedule: { kind: "weekly", timezone: localTimezone(), daysOfWeek: [1, 2, 3, 4, 5], hour: 17, minute: 30 },
+    }),
+    [prompt],
+  );
+  if (!backend.capabilities.harness) return null;
+  return (
+    <>
+      <Row
+        label={copy.brain.harness.daily.title}
+        hint={copy.brain.harness.daily.hint}
+        action={
+          !backend.capabilities.routines || !prompt ? (
+            <Locked>{backend.capabilities.routines ? copy.brain.harness.daily.unavailable : copy.routines.locked}</Locked>
+          ) : planned ? (
+            <a className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={href({ name: "project-routines", projectId: props.brain.projectId, routineId: planned.id })}>
+              {copy.brain.harness.daily.planned}
+            </a>
+          ) : (
+            <Button variant="secondary" size="sm" disabled={props.readOnly} data-testid="brain-daily-plan" onClick={() => setPlanning(true)}>
+              {copy.brain.harness.daily.plan}
+            </Button>
+          )
+        }
+      />
+      <RoutineEditor open={planning} onOpenChange={setPlanning} routine={null} projectId={props.brain.projectId} template={template} onSaved={() => void routines.refetch()} />
+    </>
   );
 }
 
@@ -132,6 +178,7 @@ function PreferencesSection(props: { brain: Brain; readOnly: boolean }) {
           )
         }
       />
+      <DailyRow brain={props.brain} readOnly={props.readOnly} />
       <RoutineEditor open={planning} onOpenChange={setPlanning} routine={null} projectId={props.brain.projectId} template={template} onSaved={() => void routines.refetch()} />
       <FilePreview projectId={props.brain.projectId} chatId={null} path={preview} onClose={() => setPreview(null)} />
     </BrainSection>
@@ -286,8 +333,38 @@ function DisconnectRow(props: { brain: Brain; readOnly: boolean }) {
   );
 }
 
-function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly: boolean }) {
+/** Brein-harnas-plan H5: the brain from before the harness is a project now; the agent Brein takes over what still counts. */
+function PreviousBrainRow(props: { brain: Brain; previous: Project; readOnly: boolean }) {
+  const startChat = useStartChat(props.brain.projectId);
+  const [busy, setBusy] = useState(false);
+  return (
+    <BrainSection title={copy.brain.harness.previousTitle}>
+      <Row
+        label={copy.brain.harness.takeFromPrevious}
+        hint={copy.brain.harness.takeFromPreviousHint}
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={props.readOnly || busy}
+            data-testid="brain-previous-take"
+            onClick={() => {
+              setBusy(true);
+              void startChat({ title: copy.brain.harness.takeFromPreviousChat, prompt: copy.brain.harness.takeFromPreviousPrompt(props.previous.name) }).finally(() => setBusy(false));
+            }}
+          >
+            {copy.brain.harness.takeFromPreviousAction}
+          </Button>
+        }
+      />
+      <Row label={props.previous.name} action={<a className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: props.previous.id, chatId: null })}>{copy.brain.harness.previousOpen}</a>} />
+    </BrainSection>
+  );
+}
+
+function PersonalBrain(props: { brain: Brain; project: Project | null; previous: Project | null; readOnly: boolean }) {
   const { brain } = props;
+  const backend = useBackend();
   const chip = brainChip(brain.status);
   const [preview, setPreview] = useState<string | null>(null);
   return (
@@ -298,6 +375,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <StatusChip status={chip.status} label={chip.label} className="text-sm" />
         </div>
         <BrainAttentionCard projectId={brain.projectId} link={false} />
+        {backend.capabilities.harness ? <HarnessCard projectId={brain.projectId} link={false} /> : null}
         <ProposalCards all />
       </div>
       {props.project ? (
@@ -305,6 +383,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <ChatsSection project={props.project} />
         </ProjectRuntimeProvider>
       ) : null}
+      {props.previous ? <PreviousBrainRow brain={brain} previous={props.previous} readOnly={props.readOnly} /> : null}
       <PreferencesSection brain={brain} readOnly={props.readOnly} />
       {/* One agent: what it does on Voor jou and Taken is set in the app settings, reached from here. */}
       <BrainSection title={copy.today.settings.group}>
@@ -317,6 +396,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           }
         />
       </BrainSection>
+      {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
       <KnowledgeSection projectId={brain.projectId} readOnly={props.readOnly} onOpen={setPreview} />
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />
       <BrainSection title={copy.brain.personal.privacy}>
@@ -344,9 +424,11 @@ export function PersonalPage() {
   const status = useStatus();
   const brains = useBrains();
   const projects = useProjects();
+  const harness = useHarness();
   const readOnly = status.data?.readOnly ?? false;
   const personal = (brains.data ?? []).find((brain) => brain.status.kind === "personal") ?? null;
   const project = personal ? ((projects.data ?? []).find((candidate) => candidate.id === personal.projectId) ?? null) : null;
+  const previous = usePreviousBrain(harness.data ?? null, projects.data ?? [], readOnly);
   if (!backend.capabilities.brains) {
     return (
       <Shell>
@@ -368,7 +450,24 @@ export function PersonalPage() {
   }
   return (
     <Shell actions={project ? <NewChatButton projectId={project.id} /> : undefined}>
-      {personal ? <PersonalBrain brain={personal} project={project} readOnly={readOnly} /> : <SetupCard readOnly={readOnly} />}
+      {personal ? <PersonalBrain brain={personal} project={project} previous={previous} readOnly={readOnly} /> : <SetupCard readOnly={readOnly} previous={previous} />}
     </Shell>
   );
+}
+
+/**
+ * The brain from before the harness (H5): its project, renamed once to "<naam> (tot <datum>)" so
+ * the list says what it is. The rename happens here, not on the server: names are the app's.
+ */
+function usePreviousBrain(harness: HarnessInfo | null, projects: readonly Project[], readOnly: boolean): Project | null {
+  const backend = useBackend();
+  const previousId = harness?.previous?.projectId ?? null;
+  const at = harness?.previous?.at ?? null;
+  const previous = previousId ? (projects.find((candidate) => candidate.id === previousId) ?? null) : null;
+  useEffect(() => {
+    if (!previous || readOnly || /\(tot [^)]+\)$/.test(previous.name)) return;
+    const date = new Date(at ?? Date.now()).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
+    void backend.projects.update(previous.id, { name: copy.brain.harness.previousName(previous.name, date) }).catch(() => undefined);
+  }, [backend, previous, at, readOnly]);
+  return previous;
 }

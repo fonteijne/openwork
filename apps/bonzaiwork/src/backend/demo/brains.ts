@@ -6,7 +6,9 @@ import {
   type BrainState,
   type BrainStatus,
   type ConceptView,
+  type HarnessInfo,
   type HistoryAuthor,
+  type TeamRepo,
   type PreferenceProposal,
   type TrustItem,
   type Workflow,
@@ -17,7 +19,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
 /**
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat").
  * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
- * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
+ * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig,
+ * verouderd (older copies of BonzaiWork's parts), vorig-brein (the brain from before the agent), teamskills (a linked team repository).
  */
 
 const MIN = 60_000;
@@ -34,6 +37,10 @@ type DemoBrains = {
   /** Workflow stage states per project: the demo has no folder to read them from. */
   stages?: Record<string, WorkflowStage["state"][]>;
   reads?: Record<string, string[]>;
+  /** The user's own skills in Mijn agent (brein-harnas-plan §1.4). */
+  ownSkills?: Array<{ name: string; description: string; content: string }>;
+  /** The team's repository of skills (§2.1): linked, with parts that wait for trust. */
+  teamRepo?: { remote: string; trusted: boolean } | null;
 };
 
 const DEMO_WORKFLOW: Omit<Workflow, "stages"> & { stages: Array<Omit<WorkflowStage, "state" | "failure" | "missing">> } = {
@@ -67,12 +74,44 @@ const SWITCHES: Record<string, Partial<BrainStatus>> = {
   achter: { state: "behind", behind: 2 },
   "niet-gedeeld": { state: "synced", unshared: [{ path: "offerte-van-dijk.pptx", reason: "not_markdown" }, { path: "scan-contract.md", reason: "too_large" }] },
   bezig: { state: "syncing" },
+  // Brein-harnas-plan H3: an unchanged copy from an older app, and one the team changed.
+  verouderd: {
+    outdated: [
+      { kind: "skill", name: "brein-mensen", from: "1.0.0", to: "1.2.0", modified: false, missing: false },
+      { kind: "command", name: "onthoud", from: "1.0.0", to: "1.2.0", modified: true, missing: false },
+      // Fase 3: files of the PARACODE starter, per file, dated by the pull.
+      { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: "2026-12-04", modified: false, missing: false },
+      { kind: "template", name: "_system/Registry.md", from: "2026-11-01", to: "2026-12-04", modified: true, missing: false },
+      { kind: "template", name: "HARNESS/vault/review.md", from: null, to: "2026-12-04", modified: false, missing: true },
+    ],
+  },
 };
+
+const DEMO_HARNESS_VERSION = "1.2.0";
+const DEMO_TEAM_ITEMS: HarnessInfo["items"] = [
+  { kind: "skill", name: "offerte-check", source: "repo", version: "2.1.0", description: "Een offerte controleren op ons kortingsbeleid en de huisstijl." },
+  { kind: "skill", name: "brein-mensen", source: "repo", version: "2.1.0", description: "Onze manier om mensen bij te houden: met functie, organisatie en laatste contact." },
+  { kind: "command", name: "offerte", source: "repo", version: "2.1.0", description: "Een offerte volgens ons sjabloon" },
+  { kind: "agent", name: "verkoop", source: "repo", version: "2.1.0", description: "Verkoopagent met onze prijslijst" },
+];
+const DEMO_DAILY_PROMPT = "Dit is de dagelijkse verwerking van mijn agent. Roep gesprekken_lezen aan voor de laatste 24 uur en volg capture → triage → review → session-close uit HARNESS/vault/ van mijn brein: mensen in 31 People/, projecten in 10 Projects/, besluiten als ADR. Voorkeuren stel je voor met voorkeur_voorstellen. Sluit af met drie regels: nieuw, bijgewerkt, voorstellen.";
+const DEMO_HARNESS: HarnessInfo["items"] = [
+  { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iemand opzoeken of bijwerken in 31 People van een brein." },
+  { kind: "command", name: "capture", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iets vastleggen in de inbox van het brein" },
+  { kind: "command", name: "triage", source: "bundled", version: DEMO_HARNESS_VERSION, description: "De inbox van het brein verwerken" },
+  { kind: "command", name: "retrieve", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een vraag beantwoorden uit het brein, met bronnen" },
+  { kind: "command", name: "review", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Het brein nalopen op verouderde en losse notities" },
+  { kind: "command", name: "record-decision", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een besluit vastleggen als ADR" },
+  { kind: "command", name: "express", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een stuk schrijven uit wat het brein weet" },
+  { kind: "command", name: "session-close", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Dit gesprek afsluiten: journaal, taken, open punten" },
+  { kind: "command", name: "onthoud", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Leg uit dit gesprek vast wat ook buiten dit project telt" },
+  { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
+];
 
 function base(now: number, path: string, kind: BrainStatus["kind"], remote: string | null): BrainStatus & { path: string } {
   return {
     path, kind, state: remote ? "synced" : "local_only", mode: "auto", remote, branch: "main", ahead: 0, behind: 0,
-    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null,
+    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null, outdated: [],
   };
 }
 
@@ -102,6 +141,8 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
     author: { name: "Jij", email: "jij@voorbeeld.nl" },
     proposals: state === "voorkeur" ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN }] : [],
     verified: {},
+    ownSkills: [{ name: "klantmail-schrijven", description: "Een klantmail in mijn toon, kort en zonder jargon", content: "# Klantmail\n\n1. Begin met de kern.\n2. Eén vraag per mail.\n" }],
+    teamRepo: state === "teamskills" ? { remote: "git@gitlab.com:bonzai-demo/skills.git", trusted: false } : null,
   };
 }
 
@@ -129,6 +170,12 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     Object.assign(brain(projectId), patch);
     save();
     return view(projectId);
+  };
+  const teamRepoView = (): TeamRepo | null => {
+    const repo = state.teamRepo;
+    if (!repo) return null;
+    const status = base(Date.now(), `${input.home}/.bonzaiwork/harness-repo`, "project", repo.remote);
+    return { remote: repo.remote, version: "2.1.0", status: { ...status, mode: "read_only", lastSyncAt: Date.now() - 4 * MIN, state: repo.trusted ? "synced" : "needs_trust", pendingTrust: repo.trusted ? [] : [{ path: "agents/verkoop.md", kind: "agent", mcpServers: [] }] } };
   };
   const settled = (projectId: string): Partial<BrainStatus> => {
     const current = brain(projectId);
@@ -347,6 +394,72 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" }, existingFolder: false }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },
     proposals: async () => structuredClone(state.proposals),
+    async harness() {
+      await later(80);
+      const personal = Object.entries(state.brains).find(([, entry]) => entry.kind === "personal")?.[0] ?? null;
+      const own = (state.ownSkills ?? []).map((skill) => ({ kind: "skill" as const, name: skill.name, source: "personal" as const, version: null, description: skill.description }));
+      const team = state.teamRepo ? DEMO_TEAM_ITEMS.filter((item) => item.kind !== "agent" || state.teamRepo?.trusted) : [];
+      const previous = switchState === "vorig-brein" ? { projectId: DEMO_BRAINS.offertes, at: Date.now() - 60 * MIN } : null;
+      const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.name === item.name) && !team.some((entry) => entry.name === item.name)), ...team, ...own];
+      return { version: DEMO_HARNESS_VERSION, items, personalId: personal, previous, repo: teamRepoView(), prompts: { daily: DEMO_DAILY_PROMPT } };
+    },
+    async linkTeamRepo(url) {
+      await later(900);
+      state.teamRepo = { remote: url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git"), trusted: false };
+      save();
+      return teamRepoView();
+    },
+    async unlinkTeamRepo() {
+      await later(300);
+      state.teamRepo = null;
+      save();
+    },
+    async trustTeamRepo() {
+      await later(300);
+      if (state.teamRepo) state.teamRepo = { ...state.teamRepo, trusted: true };
+      save();
+      return teamRepoView();
+    },
+    async updateTeamRepo() {
+      await later(600);
+      return teamRepoView();
+    },
+    async harnessDiff(_projectId, kind, name) {
+      await later(120);
+      return `--- a/${kind === "skill" ? `${name}/SKILL.md` : `${name}.md`}\n+++ b/${kind === "skill" ? `${name}/SKILL.md` : `${name}.md`}\n ---\n name: ${name}\n-harness: ${name}@1.0.0\n+harness: ${name}@${DEMO_HARNESS_VERSION}\n ---\n-3. Antwoord met links.\n+3. Antwoord met links naar de concepten die je gebruikte en noem de status.\n`;
+    },
+    async harnessUpdate(projectId, items) {
+      await later(400);
+      const current = brain(projectId);
+      const left = current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name));
+      state.history[projectId] = [{ commit: Date.now().toString(36).slice(-7), author: state.author?.name ?? "Jij", at: Date.now(), title: `BonzaiWork-onderdelen bijgewerkt naar ${DEMO_HARNESS_VERSION}`, chatId: null, files: items.map((item) => (item.kind === "skill" ? `.opencode/skills/${item.name}/SKILL.md` : `.opencode/commands/${item.name}.md`)) }, ...(state.history[projectId] ?? [])];
+      return set(projectId, { outdated: left, lastSyncAt: Date.now() });
+    },
+    async harnessRemove(projectId, items) {
+      await later(400);
+      const current = brain(projectId);
+      return set(projectId, { outdated: current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name)), lastSyncAt: Date.now() });
+    },
+    async harnessDismiss(projectId, items) {
+      await later(80);
+      const current = brain(projectId);
+      return set(projectId, { outdated: current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name)) });
+    },
+    async adoptSkill(_personalId, _fromProjectId, name, _move) {
+      await later(300);
+      state.ownSkills = [...(state.ownSkills ?? []).filter((skill) => skill.name !== name), { name, description: "Overgenomen uit een project", content: "# Overgenomen\n" }];
+      save();
+    },
+    async savePersonalSkill(_personalId, input) {
+      await later(200);
+      state.ownSkills = [...(state.ownSkills ?? []).filter((skill) => skill.name !== input.name), input];
+      save();
+    },
+    async removePersonalSkill(_personalId, name) {
+      await later(200);
+      state.ownSkills = (state.ownSkills ?? []).filter((skill) => skill.name !== name);
+      save();
+    },
     async decide(proposalId) {
       await later();
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);
