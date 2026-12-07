@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "BonzaiWork README"
-description: "Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, S2, P1–P3, A1), afwijkingen van de referentie, CI, branches en upstream-sync."
+description: "Wat er gebouwd is, de genomen beslissingen (M1, O2–O4, S1, A1), afwijkingen van de referentie, CI, branches en upstream-sync."
 resource: ../../../README.md
 generated: {by: claude-opus-5-5, at: "2026-11-17T12:00:00+01:00"}
 status: stable
