@@ -268,7 +268,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const proposalsFile = join(stateDirectory, "proposals.json");
   let proposals: PreferenceProposal[] = [];
   // The nightly dream (dream.ts): proposes changes to USER.md and SOUL.md from the day's chats.
-  // BONZAIWORK_DREAMING=0 is the switch off: the routine goes and its tool refuses.
+  // Off until the user turns it on in Instellingen → Agent (stored in dreams.json);
+  // BONZAIWORK_DREAMING=0 turns it off for the whole installation: the routine goes and its tool refuses.
   const dreaming = createDreaming({
     file: join(stateDirectory, "dreams.json"),
     killed: environment.BONZAIWORK_DREAMING?.trim() === "0",
@@ -996,6 +997,19 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: async (_request, params) => {
         const job = jobs.get(params.jobId);
         return job ? json(jobView(params.jobId, job)) : failure(404, "job_not_found", "Job not found.");
+      },
+    },
+    // Before /:workspaceId, which would take "dreaming" for a workspace id.
+    { method: "GET", path: "/bonzaiwork/brains/dreaming", auth: "client", handle: async () => json(dreaming.view()) },
+    {
+      method: "PUT", path: "/bonzaiwork/brains/dreaming", auth: "host-token",
+      handle: async (request) => {
+        const body = await readBody(request);
+        if (typeof body?.enabled !== "boolean") return failure(400, "invalid_body", "Send enabled: true or false.");
+        if (body.enabled && dreaming.view().killed) {
+          return failure(409, "dreaming_killed", "Dreaming is turned off for this installation (BONZAIWORK_DREAMING=0).", { userMessage: "Dromen is uitgezet voor deze installatie." });
+        }
+        return json(await dreaming.setEnabled(body.enabled));
       },
     },
     { method: "GET", path: "/bonzaiwork/brains/settings", auth: "client", handle: (request) => settings(request) },

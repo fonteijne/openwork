@@ -1,8 +1,8 @@
 ---
 type: Decision
 title: "De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor"
-description: "Een routine in Mijn agent leest elke nacht de chats van alle projecten sinds de vorige droom en maakt per wijziging in USER.md of SOUL.md een kaart; zonder klik verandert er niets."
-tags: [breinen, persoonlijk-brein, routines, dromen]
+description: "Staat uit tot de gebruiker het aanzet in Instellingen → Agent; dan leest een routine in Mijn agent elke nacht de chats van alle projecten sinds de vorige droom en maakt per wijziging in USER.md of SOUL.md een kaart; zonder klik verandert er niets."
+tags: [breinen, persoonlijk-brein, routines, dromen, feature-flag]
 decision_id: readme/S4
 decision_status: genomen
 sources:
@@ -10,7 +10,7 @@ sources:
     resource: ../../references/readme.md
     title: "BonzaiWork README"
 status: draft
-generated: {by: claude-code, at: 2026-12-05T12:19:47.133Z}
+generated: {by: claude-code, at: 2026-12-07T09:11:48.957Z}
 ---
 # De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor
 
@@ -23,8 +23,12 @@ wat de gebruiker in chats laat zien.[^readme]
 
 ## Besluit
 
-- Een routine die BonzaiWork zelf bijhoudt, "Agent: dromen", draait elke nacht om 03:00 in het project
-  "Mijn agent", met `gpt-6-luna`. Tijd, model en aan/uit kiest de gebruiker op de pagina Routines.[^readme]
+- Dromen staat uit tot de gebruiker het aanzet: de schakelaar "Je agent droomt 's nachts" in Instellingen →
+  Agent → Dromen, met in één alinea wat de droom doet. De server bewaart de schakelaar, zodat aan of uit geen
+  release nodig heeft (T10).[^readme]
+- Staat hij aan, dan draait een routine die BonzaiWork zelf bijhoudt, "Agent: dromen", elke nacht om 03:00 in
+  het project "Mijn agent", met `gpt-6-luna`. Tijd en model kiest de gebruiker op de pagina Routines, waar de
+  routine ook te pauzeren is; de schakelaar uit haalt hem weg.[^readme]
 - De droom leest alle chats sinds de vorige droom, in alle projecten, ook die met een projectbrein: wat de
   gebruiker en de AI schreven, zonder hulpmiddelen, subtaken of de eigen rondes van de agent.[^readme]
 - Elke wijziging is een kaart (`identiteit_voorstellen`) met wat er nu staat en wat het wordt; de gebruiker
@@ -32,7 +36,8 @@ wat de gebruiker in chats laat zien.[^readme]
 - Een nacht waarin de app dicht was, droomt hij één keer zodra de app weer open is. Wat gelezen is, telt pas
   als de droom goed afloopt.[^readme]
 - Het hulpmiddel dat alle chats leest, werkt alleen tijdens een droom en vraagt in elke andere chat eerst
-  toestemming. `BONZAIWORK_DREAMING=0` zet dromen uit.[^readme]
+  toestemming. `BONZAIWORK_DREAMING=0` zet dromen uit voor de hele installatie; de schakelaar toont dan een
+  slot.[^readme]
 
 ## Gevolgen
 
@@ -45,6 +50,11 @@ wat de gebruiker in chats laat zien.[^readme]
 - Een droom leest hooguit 48 KB; de rest leest de volgende.
 
 ## Niet gekozen
+
+- Dromen standaard aan: de droom stuurt de woorden van alle chats, ook gedeelde projectchats, naar een model.
+  Dat kiest de gebruiker zelf, met uitleg erbij.
+- De vlag in het Den-register (`packages/features`): BonzaiWork houdt zijn eigen schakelaars, zodat het register
+  niet gepatcht hoeft te worden, net als Voor jou.
 
 - `USER.md` en `SOUL.md` door de droom zelf laten schrijven: tekst uit een chat of een document zou dan zonder
   klik in elke volgende chat staan.

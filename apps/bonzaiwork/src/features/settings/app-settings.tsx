@@ -21,6 +21,7 @@ import { APP_SETTINGS_GROUPS, href, navigate, type AppSettingsGroup } from "~/li
 import { readLocal, writeLocal } from "~/lib/storage";
 import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 
+import { DreamingSection } from "../brain/dreaming-settings";
 import { BrainsAppSection } from "../brain/personal-setup";
 import { AgentAppSection } from "../today/agent-settings";
 import { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER } from "../projects/new-project-dialog";
@@ -338,6 +339,7 @@ function GroupContent(props: { group: AppSettingsGroup; anchorProjectId: string 
       return (
         <>
           <AgentAppSection />
+          <DreamingSection />
           <RoutinesLinkSection />
         </>
       );

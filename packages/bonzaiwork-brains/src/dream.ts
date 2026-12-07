@@ -17,6 +17,11 @@ import { dirname, posix } from "node:path";
  * Reading every chat is a strong right. The tool that does it answers only while a dream run is
  * live, asks the user first in any other chat (engine `ask` rule), and is answered by the server
  * only in the dream's own chat.
+ *
+ * Off until the user turns it on (Instellingen → Agent → "Je agent droomt 's nachts"), like every
+ * new behaviour (decision T10): the switch is stored in dreams.json, so it outlives a restart and
+ * needs no release. BONZAIWORK_DREAMING=0 turns it off for a whole installation; the switch then
+ * shows a lock.
  */
 export const DREAM_SYSTEM = "brein.dromen";
 export const DREAM_NAME = "Agent: dromen";
@@ -45,7 +50,10 @@ export type DreamRoutines = {
   ensureSystem(spec: { system: string; workspaceId: string; name: string; prompt: string; schedule: DreamSchedule; model: string | null; brains: string[] }): Promise<unknown>;
   removeSystem(prefix: string): Promise<void>;
   runSystem(system: string): Promise<unknown>;
-  systemRoutines(prefix: string): Array<{ system: string | null; name: string; state: string; lastRun: { status: string; skippedReason?: string | null } | null }>;
+  systemRoutines(prefix: string): Array<{
+    system: string | null; name: string; state: string; lastRun: { status: string; skippedReason?: string | null } | null;
+    id?: string; model?: string | null; nextRunAt?: number | null;
+  }>;
   liveSystemRuns(): Array<{ sessionId: string; workspaceId: string; system: string }>;
 };
 
@@ -247,8 +255,23 @@ export async function readChats(input: {
 
 export type Dreaming = ReturnType<typeof createDreaming>;
 
+export type DreamingView = {
+  /** The user's switch (default off). */
+  enabled: boolean;
+  /** BONZAIWORK_DREAMING=0: off for this installation, whatever the switch says. */
+  killed: boolean;
+  /** The routines run on this server: without them there is nothing to switch. */
+  available: boolean;
+  /** Whether a personal brain is connected; null while the brains are still starting. */
+  personal: boolean | null;
+  /** Up to when the dreams have read (ISO), or null before the first good dream. */
+  coveredUntil: string | null;
+  /** The routine on the Routines page, where the user picks its time and model; null while off. */
+  routine: { id: string; state: string; model: string | null; nextRunAt: number | null } | null;
+};
+
 export function createDreaming(options: {
-  /** dreams.json in the state folder: how far the dreams have read. */
+  /** dreams.json in the state folder: the user's switch and how far the dreams have read. */
   file: string;
   /** BONZAIWORK_DREAMING=0. */
   killed: boolean;
@@ -266,33 +289,39 @@ export function createDreaming(options: {
 }) {
   const { routines, now, log } = options;
   let coveredUntil: number | null = null;
+  /** The user's switch: off until turned on. */
+  let enabled = false;
   /** What the running dream read: recorded once its chat ends well. */
   let pending: { sessionId: string; until: number } | null = null;
+  /** Off for any reason: no routine, the tool refuses, no question is answered. */
+  const off = () => options.killed || !enabled;
 
   async function load(): Promise<void> {
     const stored = record(await readFile(options.file, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null));
     coveredUntil = number(stored, "coveredUntil");
+    enabled = stored?.enabled === true;
   }
 
   async function save(): Promise<void> {
     await mkdir(dirname(options.file), { recursive: true });
     const temporary = `${options.file}.tmp-${randomBytes(4).toString("hex")}`;
-    await writeFile(temporary, `${JSON.stringify({ version: 1, coveredUntil }, null, 2)}\n`, { mode: 0o600 });
+    await writeFile(temporary, `${JSON.stringify({ version: 1, enabled, coveredUntil }, null, 2)}\n`, { mode: 0o600 });
     await rename(temporary, options.file);
   }
 
   const liveRun = () => routines?.liveSystemRuns().find((run) => run.system === DREAM_SYSTEM) ?? null;
 
   /**
-   * Brings the routine in line: there with a personal brain, gone without one or when switched off.
-   * A routine the user deleted on the Routines page comes back; turning it off there is the way to
-   * stop it. A night that was missed while the app was closed runs once now.
+   * Brings the routine in line: there with a personal brain while dreaming is on, gone without one
+   * or when it is off. A routine the user deleted on the Routines page comes back while the switch
+   * is on; the switch (or pausing the routine) is the way to stop it. A night that was missed while
+   * the app was closed runs once now.
    */
   async function reconcile(): Promise<void> {
     const host = options.host();
     if (!routines || !host || host.readOnly || !routines.started()) return;
     const exists = () => routines.systemRoutines(DREAM_SYSTEM).length > 0;
-    if (options.killed) {
+    if (off()) {
       if (exists()) await routines.removeSystem(DREAM_SYSTEM);
       return;
     }
@@ -314,6 +343,7 @@ export function createDreaming(options: {
   /** The tool: the chats since the previous dream, only while a dream runs. */
   async function read(): Promise<{ ok: true; text: string } | { ok: false; reason: string }> {
     if (options.killed) return { ok: false, reason: "Dromen staat uit op deze laptop." };
+    if (!enabled) return { ok: false, reason: "Dromen staat uit. De gebruiker zet het aan in Instellingen → Agent." };
     const run = liveRun();
     const host = options.host();
     if (!run || !host?.engineRequest) return { ok: false, reason: `Dit hulpmiddel werkt alleen in de droomronde (de routine "${DREAM_NAME}").` };
@@ -342,7 +372,7 @@ export function createDreaming(options: {
     const run = liveRun();
     const host = options.host();
     const request = host?.engineRequest?.bind(host);
-    if (!run || !request || options.killed) return 0;
+    if (!run || !request || off()) return 0;
     const session = encodeURIComponent(run.sessionId);
     const pendingQuestions = await request(run.workspaceId, "GET", `/api/session/${session}/permission`).catch(() => null);
     let answered = 0;
@@ -357,12 +387,35 @@ export function createDreaming(options: {
     return answered;
   }
 
+  function view(): DreamingView {
+    const routine = routines?.systemRoutines(DREAM_SYSTEM).find((entry) => entry.system === DREAM_SYSTEM);
+    return {
+      enabled, killed: options.killed, available: Boolean(routines),
+      personal: options.personalConnected(),
+      coveredUntil: coveredUntil === null ? null : new Date(coveredUntil).toISOString(),
+      routine: routine?.id ? { id: routine.id, state: routine.state, model: routine.model ?? null, nextRunAt: routine.nextRunAt ?? null } : null,
+    };
+  }
+
+  /** The switch in Instellingen → Agent: stored, then the routine follows right away. */
+  async function setEnabled(next: boolean): Promise<DreamingView> {
+    if (next !== enabled) {
+      enabled = next;
+      await save();
+      log("info", next ? "Dreaming turned on" : "Dreaming turned off");
+    }
+    await reconcile();
+    return view();
+  }
+
   return {
     load,
     reconcile,
     read,
     onActivity,
     answerQuestions,
+    view,
+    setEnabled,
     /** Tests and the Agent page: up to when the dreams have read. */
     coveredUntil: () => coveredUntil,
   };

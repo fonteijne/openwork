@@ -383,7 +383,13 @@ async function main() {
     const roundRead = await waitFor("round read mail", async () => toolResults.find((result) => result.includes("Geen nieuwe ongelezen mail sinds de vorige ronde")) ?? null, 45_000).catch(() => null);
     check("the agent's own round reads mail without a click, and only what is new", roundRead !== null, toolResults.slice(-2).join(" | ").slice(0, 300));
 
-    // The nightly dream (dream.ts): a routine in the personal brain's project that reads every chat.
+    // The nightly dream (dream.ts): off until the user turns it on in Instellingen → Agent; then a
+    // routine in the personal brain's project that reads every chat.
+    const dreamingOff = await api("/bonzaiwork/brains/dreaming", { headers: owner });
+    const routinesBefore = await api(`/bonzaiwork/routines?workspaceId=${encodeURIComponent(personalId)}`, { headers: owner });
+    check("dreaming is off until the user turns it on", record(dreamingOff.body).enabled === false && !list(routinesBefore.body.items).map(record).some((item) => text(item.system) === "brein.dromen"), JSON.stringify(dreamingOff.body).slice(0, 200));
+    const dreamingOn = await api("/bonzaiwork/brains/dreaming", { method: "PUT", headers: host, body: { enabled: true } });
+    check("the switch turns dreaming on, and the routine is there at once", dreamingOn.status === 200 && record(dreamingOn.body).enabled === true && text(record(record(dreamingOn.body).routine).id) !== "", JSON.stringify(dreamingOn.body).slice(0, 200));
     const dreamRoutine = await waitFor("dream routine", async () => {
       const listed = await api(`/bonzaiwork/routines?workspaceId=${encodeURIComponent(personalId)}`, { headers: owner });
       return list(listed.body.items).map(record).find((item) => text(item.system) === "brein.dromen") ?? null;
@@ -397,7 +403,7 @@ async function main() {
       check("the dream starts", dreamRun.status === 200, JSON.stringify(dreamRun.body).slice(0, 200));
       const dreamt = await waitFor("dream read the chats", async () => toolResults.find((result) => result.includes("Chats van")) ?? null, 45_000).catch(() => null);
       check("the dream reads the chats of every project without a click", dreamt !== null && dreamt.includes("SCHRIJF het offerteproces op") && dreamt.includes("ANDERBREIN wat is er nieuw") && !dreamt.includes("doet een tussenronde"), (dreamt ?? toolResults.slice(-1).join("")).slice(0, 300));
-      const covered = await waitFor("dream progress", async () => (existsSync(join(home, "bonzaiwork", "dreams.json")) ? true : null), 30_000).catch(() => null);
+      const covered = await waitFor("dream progress", async () => (text(record((await api("/bonzaiwork/brains/dreaming", { headers: owner })).body).coveredUntil) ? true : null), 30_000).catch(() => null);
       check("a dream that ended well counts its chats as read", covered !== null);
     }
     await fetch(`${engine}/api/session/${todoChat}/prompt`, { method: "POST", headers: owner, body: JSON.stringify({ text: "DROOMLEES lees al mijn chats", delivery: "steer" }) });

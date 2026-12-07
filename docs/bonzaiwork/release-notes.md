@@ -162,12 +162,13 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   `_meta/voorkeuren.md` meer vooraf: dat laatste komt er bij je eerste geaccepteerde voorkeur, en een
   gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet. De kennislijst op de
   pagina Agent blijft in zo'n brein leeg.
-- **Je agent droomt elke nacht.** Om 03:00 leest de routine "Agent: dromen" je chats van die dag, in alle
+- **Je agent kan elke nacht dromen.** Dit staat uit tot je het aanzet: Instellingen → Agent → Dromen, "Je agent
+  droomt 's nachts". Daar staat ook wat de droom doet. Aan: om 03:00 leest de routine "Agent: dromen" je chats van die dag, in alle
   projecten, en stelt voor wat er in `USER.md` (wie jij bent) of `SOUL.md` (hoe je agent werkt) bij moet. Elk
   voorstel is een kaart op Voor jou en op de pagina Agent, met wat er nu staat en wat het wordt: Bijwerken,
   Aanpassen of Weigeren. Zonder jouw klik verandert er niets. Stond je laptop 's nachts uit, dan droomt hij één
   keer zodra je BonzaiWork weer opent. De routine staat op de pagina Routines: daar kies je een ander tijdstip
-  of model (standaard `gpt-6-luna`), of zet je hem uit. Een agent zonder `USER.md` of `SOUL.md` (een bestaande)
+  of model (standaard `gpt-6-luna`), of pauzeer je hem. Zet je de schakelaar uit, dan verdwijnt de routine. Een agent zonder `USER.md` of `SOUL.md` (een bestaande)
   krijgt dat bestand bij het eerste voorstel dat je accepteert. Uitzetten voor iedereen op een laptop:
   `BONZAIWORK_DREAMING=0`.
 - **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.

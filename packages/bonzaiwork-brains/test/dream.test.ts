@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -160,7 +159,7 @@ describe("identiteit_voorstellen", () => {
   });
 });
 
-type FakeRoutine = { system: string; workspaceId: string; name: string; prompt: string; model: string | null; brains: string[]; schedule: unknown; state: string; lastRun: { status: string; skippedReason?: string | null } | null };
+type FakeRoutine = { id?: string; nextRunAt?: number | null; system: string; workspaceId: string; name: string; prompt: string; model: string | null; brains: string[]; schedule: unknown; state: string; lastRun: { status: string; skippedReason?: string | null } | null };
 
 function fakeRoutines() {
   const state = { loaded: true, routines: [] as FakeRoutine[], live: [] as Array<{ sessionId: string; workspaceId: string; system: string }>, ran: [] as string[], removed: [] as string[] };
@@ -169,7 +168,7 @@ function fakeRoutines() {
     ensureSystem: async (spec) => {
       const existing = state.routines.find((routine) => routine.system === spec.system);
       if (existing) Object.assign(existing, { prompt: spec.prompt, name: spec.name, workspaceId: spec.workspaceId, brains: spec.brains });
-      else state.routines.push({ ...spec, state: "active", lastRun: null });
+      else state.routines.push({ ...spec, id: `rtn_${state.routines.length + 1}`, nextRunAt: null, state: "active", lastRun: null });
     },
     removeSystem: async (prefix) => {
       state.removed.push(prefix);
@@ -188,7 +187,8 @@ function fakeRoutines() {
 
 type Context = { instructions: string | null; skillsDirectory: string | null };
 
-async function dreamWorld(environment: Record<string, string> = {}) {
+/** A personal brain with chats in two projects; dreaming is switched on unless `on` is false. */
+async function dreamWorld(environment: Record<string, string> = {}, on = true) {
   const state = await temp("state-");
   const vault = join(state, "Mijn agent");
   const now = Date.now();
@@ -219,11 +219,42 @@ async function dreamWorld(environment: Record<string, string> = {}) {
   };
   const registered = await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_mijn" }, { kind: "personal" });
   expect(registered.status).toBe(200);
+  if (on) expect((await call("PUT", "/bonzaiwork/brains/dreaming", {}, { enabled: true })).status).toBe(200);
   const activity = (value: SessionActivity) => { for (const listener of listeners) listener(value); };
   return { state, vault, host, engine, fake, call, activity, hooks };
 }
 
 describe("de nachtelijke droom", () => {
+  test("staat uit tot de gebruiker hem aanzet, en de schakelaar blijft bewaard", async () => {
+    const { state, host, fake, call, hooks: current } = await dreamWorld({}, false);
+    expect((await call("GET", "/bonzaiwork/brains/dreaming", {})).body).toEqual({ enabled: false, killed: false, available: true, personal: true, coveredUntil: null, routine: null });
+    await current.dreaming.reconcile();
+    expect(fake.state.routines).toEqual([]);
+    // Off, even a dream run that is somehow live reads nothing and gets no answer.
+    fake.state.live = [{ sessionId: "ses_droom", workspaceId: "ws_mijn", system: DREAM_SYSTEM }];
+    expect(text(await callBrainTool(current.personalAccess, "dromen_chats_lezen", {}))).toContain("Instellingen → Agent");
+    expect(await current.dreaming.answerQuestions()).toBe(0);
+    fake.state.live = [];
+
+    expect((await call("PUT", "/bonzaiwork/brains/dreaming", {}, { enabled: "ja" })).status).toBe(400);
+    // On: the routine is there at once, not at the next round.
+    const turnedOn = await call("PUT", "/bonzaiwork/brains/dreaming", {}, { enabled: true });
+    expect(turnedOn.body).toMatchObject({ enabled: true, killed: false, routine: { id: "rtn_1", state: "active", model: DREAM_MODEL } });
+    expect(fake.state.routines.map((routine) => routine.system)).toEqual([DREAM_SYSTEM]);
+    expect(JSON.parse(await readFile(join(state, "dreams.json"), "utf8"))).toEqual({ version: 1, enabled: true, coveredUntil: null });
+
+    current.stop();
+    hooks = createBrainsServerHooks({ stateDirectory: state, routines: fake.routines, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    await hooks.start(host);
+    expect(hooks.dreaming.view().enabled).toBe(true);
+
+    // Off again: the routine goes.
+    const turnedOff = await hooks.routes.find((route) => route.method === "PUT" && route.path === "/bonzaiwork/brains/dreaming")
+      ?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ enabled: false }) }), {});
+    expect(await turnedOff?.json()).toMatchObject({ enabled: false });
+    expect(fake.state.routines).toEqual([]);
+  });
+
   test("een routine in Mijn agent, elke nacht om drie uur, met gpt-6-luna", async () => {
     const { fake, hooks: current } = await dreamWorld();
     await current.dreaming.reconcile();
@@ -307,8 +338,10 @@ describe("de nachtelijke droom", () => {
     await callBrainTool(current.personalAccess, "dromen_chats_lezen", {});
     activity({ workspaceId: "ws_mijn", sessionId: "ses_droom", state: "idle", outcome: "succeeded" });
     const covered = current.dreaming.coveredUntil();
-    for (let attempt = 0; attempt < 100 && !existsSync(join(state, "dreams.json")); attempt += 1) await Bun.sleep(10);
-    expect(JSON.parse(await readFile(join(state, "dreams.json"), "utf8"))).toEqual({ version: 1, coveredUntil: covered });
+    // Turning dreaming on already wrote the file: wait for the progress in it.
+    const stored = () => readFile(join(state, "dreams.json"), "utf8").then((raw): unknown => JSON.parse(raw));
+    for (let attempt = 0; attempt < 100 && JSON.stringify(await stored()).includes('"coveredUntil":null'); attempt += 1) await Bun.sleep(10);
+    expect(await stored()).toEqual({ version: 1, enabled: true, coveredUntil: covered });
     current.stop();
     hooks = createBrainsServerHooks({ stateDirectory: state, routines: fake.routines, environment: { PATH: process.env.PATH ?? "", HOME: state } });
     await hooks.start(host);
@@ -341,8 +374,12 @@ describe("de nachtelijke droom", () => {
     expect(fake.state.routines).toEqual([]);
   });
 
-  test("BONZAIWORK_DREAMING=0: geen routine, en het hulpmiddel weigert", async () => {
-    const { fake, hooks: current } = await dreamWorld({ BONZAIWORK_DREAMING: "0" });
+  test("BONZAIWORK_DREAMING=0: geen routine, de schakelaar zit op slot, en het hulpmiddel weigert", async () => {
+    const { fake, call, hooks: current } = await dreamWorld({ BONZAIWORK_DREAMING: "0" }, false);
+    const refused = await call("PUT", "/bonzaiwork/brains/dreaming", {}, { enabled: true });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ code: "dreaming_killed", userMessage: "Dromen is uitgezet voor deze installatie." });
+    expect((await call("GET", "/bonzaiwork/brains/dreaming", {})).body).toMatchObject({ enabled: false, killed: true });
     fake.state.routines.push({ system: DREAM_SYSTEM, workspaceId: "ws_mijn", name: DREAM_NAME, prompt: "", model: null, brains: [], schedule: null, state: "active", lastRun: null });
     await current.dreaming.reconcile();
     expect(fake.state.routines).toEqual([]);

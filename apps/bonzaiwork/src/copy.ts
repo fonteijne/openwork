@@ -1099,6 +1099,22 @@ export const copy = {
   },
 
   brain: {
+    // The nightly dream's switch in Instellingen → Agent (README S4): what it does for the person (I4).
+    dreaming: {
+      group: "Dromen",
+      enable: "Je agent droomt 's nachts",
+      about: "Elke nacht leest je agent de chats van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
+      killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
+      unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
+      needsAgent: "Maak eerst je agent aan",
+      read: "Gelezen",
+      readUntil: (when: string) => `Chats tot ${when}`,
+      notYet: "Nog niet gedroomd",
+      schedule: "Tijd en model",
+      next: (when: string, model: string | null) => (model ? `Volgende ${when} · ${model}` : `Volgende ${when}`),
+      paused: "Gepauzeerd",
+      change: "Aanpassen",
+    },
     // Status pill (brains plan §8.2). No git words: "ophalen", "delen", "geschiedenis" (C3).
     states: {
       synced: (when: string | null) => (when ? `Bijgewerkt ${when}` : "Bijgewerkt"),

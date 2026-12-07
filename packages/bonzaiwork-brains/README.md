@@ -88,9 +88,18 @@ Wat de app ermee doet:
 Elke nacht kijkt de agent terug op de chats van de dag en stelt voor wat er in `USER.md` (wie de gebruiker is)
 en `SOUL.md` (wie de agent is) bij moet (besluit S4). `src/dream.ts`:
 
+- **Uit tot de gebruiker het aanzet** (T10). De schakelaar "Je agent droomt 's nachts" staat in Instellingen →
+  Agent → Dromen (`apps/bonzaiwork/src/features/brain/dreaming-settings.tsx`), met wat de droom doet. De server
+  bewaart hem in `dreams.json` (`enabled`, standaard `false`), dus hij overleeft een herstart en heeft geen
+  release nodig. `GET /bonzaiwork/brains/dreaming` (client) geeft `{ enabled, killed, available, personal,
+  coveredUntil, routine }`; `PUT` met `{ enabled }` (host-token, niet op een alleen-lezen apparaat) bewaart de
+  schakelaar en brengt de routine meteen in orde. Uit: geen routine, het hulpmiddel weigert en geen vraag wordt
+  beantwoord, net als bij `BONZAIWORK_DREAMING=0`.
+
 - **Een routine die BonzaiWork zelf bijhoudt**, `brein.dromen` ("Agent: dromen"), in het project van het
-  persoonlijke brein: elke dag om 03:00 in de tijdzone van de laptop, met `gpt-6-luna`. Tijd, model en aan/uit
-  zijn van de gebruiker (pagina Routines); een routine die de gebruiker verwijdert, komt terug. Zonder
+  persoonlijke brein, zolang dromen aan staat: elke dag om 03:00 in de tijdzone van de laptop, met `gpt-6-luna`.
+  Tijd, model en pauzeren zijn van de gebruiker (pagina Routines); een routine die de gebruiker verwijdert, komt
+  terug zolang de schakelaar aan staat. Zonder
   persoonlijk brein is er geen routine. De brains-hooks krijgen de routines van de gecombineerde hooks
   (`@bonzaiwork/server-hooks`) en maken de routine pas als de routines van schijf geladen zijn (`started()`):
   anders zou de eerste opslag de eigen routines van de gebruiker overschrijven.
@@ -113,7 +122,8 @@ en `SOUL.md` (wie de agent is) bij moet (besluit S4). `src/dream.ts`:
   geschiedenis en zet de instructies opnieuw; staat de passage er dan niet meer precies zo, dan vervalt de
   kaart (409 `proposal_stale`) en blijft het bestand zoals de gebruiker het liet. Bestaat het bestand nog niet
   (een agent van vóór S3), dan begint het met het voorstel.
-- `BONZAIWORK_DREAMING=0` haalt de routine weg en laat het hulpmiddel weigeren.
+- `BONZAIWORK_DREAMING=0` haalt de routine weg en laat het hulpmiddel weigeren, wat de schakelaar ook zegt; de
+  schakelaar toont dan een slot en `PUT` met `enabled: true` geeft 409 `dreaming_killed`.
 
 ## Windows
 

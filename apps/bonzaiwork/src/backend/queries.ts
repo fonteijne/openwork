@@ -32,6 +32,7 @@ export const keys = {
   brainCandidate: (projectId: string) => ["brains", projectId, "candidate"] as const,
   concept: (projectId: string, path: string) => ["brains", projectId, "concept", path] as const,
   proposals: ["brain-proposals"] as const,
+  dreaming: ["brain-dreaming"] as const,
   brainAuthor: ["brain-author"] as const,
   workflows: (projectId: string) => ["workflows", projectId] as const,
   reads: (projectId: string) => ["brain-reads", projectId] as const,
@@ -245,6 +246,12 @@ export function useToday() {
     staleTime: 5_000,
     placeholderData: (previous) => previous,
   });
+}
+
+/** The nightly dream's switch (Instellingen → Agent). */
+export function useDreaming() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.dreaming, queryFn: () => backend.brains.dreaming(), enabled: backend.capabilities.brains, staleTime: 30_000 });
 }
 
 export function useTodaySettings() {

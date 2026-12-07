@@ -535,6 +535,24 @@ export type PreferenceProposal = { id: string; preference: string; reason: strin
 
 export type HistoryAuthor = { name: string; email: string };
 
+/**
+ * Dromen (docs/bonzaiwork/README.md, S4): every night the agent reads the day's chats in every
+ * project and proposes changes to USER.md and SOUL.md as cards. Off until the user turns it on.
+ */
+export type DreamingSettings = {
+  enabled: boolean;
+  /** Turned off for this installation (BONZAIWORK_DREAMING=0): the switch shows a lock (P4). */
+  killed: boolean;
+  /** This server can dream (it runs routines and knows the switch). */
+  available: boolean;
+  /** Whether the person has an agent (personal brain); null while the server is starting. */
+  personal: boolean | null;
+  /** Up to when the dreams have read the chats; null before the first good dream. */
+  coveredUntil: number | null;
+  /** The routine "Agent: dromen" on the Routines page, where its time and model are chosen. */
+  routine: { id: string; paused: boolean; model: string | null; nextRunAt: number | null } | null;
+};
+
 // ---------------------------------------------------------------------------
 // App settings
 // ---------------------------------------------------------------------------
@@ -789,6 +807,9 @@ export interface Backend {
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
+    /** The switch for the nightly dream, in Instellingen → Agent. */
+    dreaming(): Promise<DreamingSettings>;
+    setDreaming(enabled: boolean): Promise<DreamingSettings>;
   };
 
   settings: {

@@ -14,7 +14,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-code, at: 2026-12-05T12:19:47.133Z}
+generated: {by: claude-code, at: 2026-12-07T09:11:59.126Z}
 status: draft
 ---
 # Breinen
@@ -32,8 +32,9 @@ fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router
 `_system/` en `HARNESS/`. De app haalt geen van beide op; `scripts/pull-brain-template.ts` werkt de kopieën
 bij.[^readme]
 
-Elke nacht om 03:00 droomt de agent: een routine in "Mijn agent" leest de chats van alle projecten sinds de
-vorige droom en stelt per wijziging in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
+Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
+03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
+in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
 
 ## Momenten
 
