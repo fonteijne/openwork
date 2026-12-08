@@ -137,6 +137,8 @@ function readTeamRepo(value: unknown): TeamRepo | null {
 }
 
 function readHarness(value: unknown): HarnessInfo {
+  const previous = field(value, "previous");
+  const previousId = str(previous, "workspaceId");
   return {
     version: str(value, "version") ?? "",
     items: list(value, "items").flatMap((item): HarnessItem[] => {
@@ -146,6 +148,7 @@ function readHarness(value: unknown): HarnessInfo {
       return itemKind && name ? [{ kind: itemKind, name, source: source === "personal" ? "personal" : source === "repo" ? "repo" : "bundled", version: str(item, "version") ?? null, description: str(item, "description") ?? "" }] : [];
     }),
     personalId: str(value, "personal") ?? null,
+    previous: previousId ? { projectId: previousId, at: num(previous, "at") ?? null } : null,
     repo: readTeamRepo(field(value, "repo")),
   };
 }

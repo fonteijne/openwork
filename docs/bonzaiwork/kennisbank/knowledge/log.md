@@ -1,6 +1,10 @@
 # Logboek
 
 ## 2026-12-08
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/overstap-brein
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/overstap-brein
+* **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/overstap-brein
+* **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/overstap-brein
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/teamskills
 * **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/teamskills
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sjabloonversies

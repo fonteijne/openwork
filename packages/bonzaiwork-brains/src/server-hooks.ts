@@ -14,6 +14,7 @@ import {
 } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
+import { isParacodeBrain } from "./paracode.ts";
 import { answerBrainReads } from "./answers.ts";
 import { brainTemplateLabel } from "./template.ts";
 import { isTemplateItem } from "./template-items.ts";
@@ -360,6 +361,73 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const personal = (): BrainSync | undefined => [...syncs.values()].find((sync) => sync.snapshot.kind === "personal");
 
   /**
+   * Brein-harnas-plan H5, fase 4 PR D (P2), once: the personal brain from before the agent brain (the
+   * old template with `_meta/voorkeuren.md`) becomes an ordinary brain project. Same folder, history
+   * (`gitDir` outside it), private repository and excluded folders; nothing is removed. Mijn agent then
+   * starts afresh from the bonzaiwork-brain starter. A personal brain that already is a PARACODE
+   * brain stays what it is.
+   */
+  async function migratePersonal(): Promise<void> {
+    const current = registry.brains.find((record) => record.kind === "personal") ?? null;
+    const previous = current && !await isParacodeBrain(current.path) ? current : null;
+    if (previous) await registry.upsert({ ...previous, kind: "project" });
+    await registry.setHarness({ ...registry.harness, migratedAt: Date.now(), previousPersonal: previous?.id ?? null });
+    if (previous) log("info", "The personal brain from before the agent brain is a project now", { brain: previous.id });
+  }
+
+  /** What moves from the previous personal brain into the new one (Vandaag's files, today/scan.ts). */
+  const CARRIED: ReadonlyArray<[file: string, heading: string]> = [["taken.md", "Taken"], ["inbox.md", "Inbox"]];
+
+  /**
+   * PR D: the tasks and inbox of the previous personal brain move into the new one, once, when it is
+   * made. They move rather than copy: open lines without owner in a project brain count as team
+   * backlog on Taken, so a copy would show every task twice. The old brain records the move as the
+   * user's own commit (its history keeps the old text), and the new brain may read the old one
+   * without asking, for "Overnemen uit je vorige brein".
+   */
+  async function carryOverPersonal(fresh: BrainSync): Promise<void> {
+    const { previousPersonal, carriedAt } = registry.harness;
+    const old = previousPersonal ? syncs.get(previousPersonal) : undefined;
+    if (!old || carriedAt !== null) return;
+    if (chatsWriteIn(old.snapshot)) {
+      log("info", "Tasks and inbox not moved yet: a chat runs in the previous brain", { brain: old.id });
+      return;
+    }
+    // What the user changed since the last turn goes into the history first.
+    await old.recordOwn().catch((error: unknown) => log("warn", "Open changes of the previous brain not recorded", { error: String(error) }));
+    const moved = new Map<string, string>();
+    let applied = false;
+    const date = new Date().toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
+    await old.applyHarness("Taken en inbox verhuisd naar Mijn agent", async () => {
+      applied = true;
+      const changed: string[] = [];
+      for (const [file, heading] of CARRIED) {
+        const text = await readFile(join(old.snapshot.path, file), "utf8").catch(() => "");
+        const body = text.replace(/^#[^\n]*\n+/, "").trim();
+        if (!body) continue;
+        moved.set(file, body);
+        await writeFile(join(old.snapshot.path, file), `# ${heading}\n\nVerhuisd naar Mijn agent op ${date}.\n`);
+        changed.push(file);
+      }
+      return changed;
+    });
+    if (!applied) {
+      log("warn", "Tasks and inbox not moved: the previous brain is read-only or needs repair", { brain: old.id });
+      return;
+    }
+    for (const [file, heading] of CARRIED) {
+      const body = moved.get(file);
+      if (!body) continue;
+      // The starter's file is a heading at most; the old lines go below it.
+      const current = await readFile(join(fresh.snapshot.path, file), "utf8").catch(() => "");
+      await writeFile(join(fresh.snapshot.path, file), `${current.trimEnd() || `# ${heading}`}\n\n${body}\n`);
+    }
+    await registry.setReads(fresh.id, [...registry.reads(fresh.id), old.id]);
+    await registry.setHarness({ ...registry.harness, carriedAt: Date.now() });
+    if (moved.size) log("info", "Tasks and inbox moved from the previous personal brain", { files: [...moved.keys()] });
+  }
+
+  /**
    * Other brains only through the brains MCP (plan §5.2, fase 0 §6.6): without a rule the AI reads
    * and writes any folder outside its project with read/write/edit. Every brain folder, the personal
    * brain and the engine's config folder get a deny with the absolute path; inside a folder the
@@ -392,7 +460,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     // Excluded folders and the preferences file (plan §5.1.1, §7.3). Paths are relative to the
     // project folder and count in every project (fase 0 §6.4); grep and bash still get past.
     const own = personal();
-    const folders = own ? own.snapshot.excluded : [];
+    // Also the brain from before the agent brain (PR D): its excluded folders stay closed.
+    const folders = [...new Set([...syncs.values()].flatMap((sync) => sync.snapshot.excluded))];
     const escape = (path: string) => path.replace(/[*?]/g, "");
     return [
       ...BASE_ENGINE_POLICIES,
@@ -724,9 +793,14 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function decide(id: string, decision: "accept" | "reject", edited: string | null): Promise<Response> {
     const proposal = proposals.find((item) => item.id === id);
     if (!proposal) return failure(404, "proposal_not_found", "Proposal not found.");
+    const own = personal();
+    if (decision === "accept" && !own) {
+      // Between the switch-over of the old brain (PR D) and "Maak je agent": the card stays.
+      const userMessage = "Maak eerst je agent; het voorstel blijft staan.";
+      return failure(409, "personal_missing", "There is no personal brain to write in.", { userMessage, proposals });
+    }
     proposals = proposals.filter((item) => item.id !== id);
     await saveProposals();
-    const own = personal();
     if (decision === "accept" && own && proposal.file) {
       const file = join(own.snapshot.path, proposal.file);
       const current = await readFile(file, "utf8").catch(() => null);
@@ -1018,10 +1092,15 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       sync = await activate(created.snapshot, workspace.path);
       // The starter, in a first commit that names it ("Sjabloon: …"): the template check reads that later.
       await sync.setUp({ name: text(body, "name") || "Mijn agent", description: "" });
+      await carryOverPersonal(sync);
       if (!chatsWriteIn(sync.snapshot)) await sync.share();
       await refreshGlobalContext();
     } else if (!sync) {
       return failure(400, "invalid_body", "Send the jobId of a clone, or kind personal.");
+    } else if (kind === "personal" && sync.snapshot.kind !== "personal") {
+      // The brain from before the agent brain (PR D), or any project brain: it does not become the agent's.
+      const userMessage = "Deze map is al een brein; maak je agent in een nieuwe map.";
+      return failure(409, "brain_exists", "This folder is a brain already.", { userMessage });
     } else if (sync.snapshot.mode !== mode) {
       await sync.setMode(mode);
     }
@@ -1245,6 +1324,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           version: HARNESS_VERSION,
           items: harnessItemsView.map(({ kind, name, source, version, description }) => ({ kind, name, source, version, description })),
           personal: personal()?.snapshot.id ?? null,
+          // The brain from before the agent brain, while it is still a brain (PR D).
+          previous: registry.harness.previousPersonal && syncs.has(registry.harness.previousPersonal)
+            ? { workspaceId: registry.harness.previousPersonal, at: registry.harness.migratedAt } : null,
           repo: await repoView(),
         });
       },
@@ -1447,6 +1529,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await ensureKnownHosts(sshOptions.knownHostsFile);
         await registry.load();
         ready = true;
+        // Once, with the agent brain's starter in use; with the old personal template kept, later.
+        if (!legacyPersonalTemplate && registry.harness.migratedAt === null) await migratePersonal();
         if (harnessEnabled && registry.harness.repo) {
           harnessRepo = new BrainSync({ git, record: { ...registry.harness.repo, path: repoRoot, mode: "read_only" }, author, save: (next) => registry.setHarness({ ...registry.harness, repo: next }), log, platform, trustLayout: "harness" });
           await harnessRepo.open().catch((error: unknown) => log("warn", "team skills repository could not be opened", { error: String(error) }));

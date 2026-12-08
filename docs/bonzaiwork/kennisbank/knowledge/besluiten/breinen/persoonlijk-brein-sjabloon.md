@@ -12,7 +12,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T19:58:12.898Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
@@ -52,7 +52,8 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   de geschiedenis.
 - De `AGENTS.md`, `CLAUDE.md` en `SOUL.md` van het sjabloon spreken nog van een proefbrein in een grotere vault
   (`paracode-brain/`); ze gaan mee zoals ze in de repository staan.
-- Bestaande persoonlijke breinen veranderen niet.
+- Een bestaand persoonlijk brein op het oude sjabloon stapt bij de eerste start over naar een project; zie
+  [Een bestaand persoonlijk brein wordt een project](overstap-persoonlijk-brein.md) (P2).
 
 ## Niet gekozen
 

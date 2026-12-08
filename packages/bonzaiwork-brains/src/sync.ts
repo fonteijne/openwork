@@ -182,6 +182,12 @@ export class BrainSync {
   get untrustedMcpServers(): string[] { return [...new Set(this.pending.flatMap((item) => item.mcpServers ?? []))].sort(); }
 
   private get gitDir(): string { return this.record.gitDir ?? join(this.record.path, ".git"); }
+  /**
+   * The user's own folder with its history outside it (`initLocal`: a personal brain, or the one
+   * from before the agent brain that became a project, fase 4 PR D). Its rules stay whatever its
+   * kind: Markdown only, excluded folders, own skill scripts, nothing in it is someone else's code.
+   */
+  private get ownFolder(): boolean { return this.record.gitDir !== null; }
 
   private opts(extra: Partial<GitRunOptions> = {}): GitRunOptions {
     return {
@@ -302,9 +308,9 @@ export class BrainSync {
    * checkout, fast-forward and rebase.
    */
   private async applyTrust(ref: string): Promise<boolean> {
-    // A personal brain is the user's own folder: nothing in it is someone else's code, until it has
-    // a remote: then what comes from there is checked like any shared brain (review #5).
-    if (this.record.kind === "personal" && !this.record.remote) {
+    // The user's own folder: nothing in it is someone else's code, until it has a remote: then what
+    // comes from there is checked like any shared brain (review #5).
+    if (this.ownFolder && !this.record.remote) {
       this.pending = [];
       return true;
     }
@@ -331,7 +337,7 @@ export class BrainSync {
   private async writeLocalExcludes(): Promise<void> {
     const file = join(this.gitDir, "info", "exclude");
     await mkdir(dirname(file), { recursive: true });
-    const extra = this.record.kind === "personal" ? personalExcludes(this.record.excluded) : [];
+    const extra = this.ownFolder ? personalExcludes(this.record.excluded) : [];
     await writeFile(file, withLocalExcludes(await readFile(file, "utf8").catch(() => ""), extra));
   }
 
@@ -386,8 +392,8 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      // A personal brain's own skills and commands travel with their text files (brein-harnas-plan §1.4).
-      const ownSkillFile = this.record.kind === "personal" && isPersonalHarnessPath(path) && await isTextFile(join(this.record.path, path));
+      // The user's own skills and commands travel with their text files (brein-harnas-plan §1.4).
+      const ownSkillFile = this.ownFolder && isPersonalHarnessPath(path) && await isTextFile(join(this.record.path, path));
       if (!/\.md$/i.test(path) && !include.has(path) && !ownSkillFile) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
