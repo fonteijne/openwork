@@ -1,6 +1,8 @@
 # Logboek
 
 ## 2026-12-08
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/teamskills
+* **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/teamskills
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/sjabloonversies
 * **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/sjabloonversies
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/onderdelen-skills
