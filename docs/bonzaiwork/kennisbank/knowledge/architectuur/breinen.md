@@ -17,7 +17,7 @@ sources:
   - id: harnas
     resource: ../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
-generated: {by: claude-code, at: 2026-12-07T09:11:59.126Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
 status: draft
 ---
 # Breinen
