@@ -508,7 +508,7 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/setup` | host | `{ name, description }`: breinsjabloon in een lege repo, daarna delen |
 | `GET /bonzaiwork/brains/:workspaceId/concept?path=` | client | `{ concept }`: OKF-type, status, verlopen, schrijver, nakijkers, vertrouwensniveau, bronnen |
 | `POST /bonzaiwork/brains/:workspaceId/verify` | host | `{ path }`: "Klopt" vastleggen in de notitie |
-| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_MANAGED_SKILLS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
+| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_HARNESS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
@@ -518,6 +518,34 @@ regel onder de beurt, "Uit een gedeeld brein" in Nieuw project, onboardingstap "
 Projectinstellingen → Brein, Instellingen → Breinen, en de OKF-gegevens boven een kennisnotitie.
 Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 [`brein-beheer.md`](./brein-beheer.md).
+
+#### De BonzaiWork-onderdelen en eigen skills (brein-harnas-plan, fase 4 PR A)
+
+`Capabilities.harness` gaat aan als `GET /bonzaiwork/harness` antwoordt (uit met `BONZAIWORK_HARNESS=0` op
+de server; dan `404 harness_off`). Server: `packages/bonzaiwork-harness` (de onderdelen, `harness.json`) en
+`packages/bonzaiwork-brains/src/harness.ts` (bronnen en voorrang: eigen skills van Mijn agent winnen van de
+meegeleverde; een projectskill wint in de engine van beide); UI-client: `apps/bonzaiwork/src/backend/live/brains.ts`.
+
+```ts
+type HarnessItemKind = "skill" | "command" | "agent";
+type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
+type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | null };   // personal: de workspace van Mijn agent
+```
+
+| Route | Auth | Doel |
+|---|---|---|
+| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd en eigen) en welke workspace Mijn agent is |
+| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project en legt dat vast in dat brein) |
+| `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
+
+De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
+Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als tekstbestanden mee
+in zijn geschiedenis, ook zonder `.md`-extensie.
+
+Schermen: Agent → "Werkwijzen en skills" (Van BonzaiWork <versie> / Van jou; Nieuwe skill, Bewerken, Verwijderen),
+"Overal gebruiken" in Projectinstellingen → Agent → Werkwijzen, herkomst-chips in Instellingen → Voor alle
+projecten, de agent "Agent" in de agent-kiezer (standaard in Mijn agent). Schermafbeeldingen:
+`screenshots/onderdelen-*.png`.
 
 ---
 

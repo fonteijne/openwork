@@ -185,7 +185,7 @@ function fakeRoutines() {
   return { routines, state };
 }
 
-type Context = { instructions: string | null; skillsDirectory: string | null };
+type Context = { instructions: string | null; skills: Record<string, string> };
 
 /** A personal brain with chats in two projects; dreaming is switched on unless `on` is false. */
 async function dreamWorld(environment: Record<string, string> = {}, on = true) {

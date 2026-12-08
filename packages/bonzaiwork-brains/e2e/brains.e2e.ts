@@ -287,21 +287,23 @@ async function main() {
     const personalRead = await ask(engine, sessionId, `LEESPAD|${join(personalFolder, "AGENTS.md")}|`);
     check("the personal brain is closed to other projects too", personalRead.includes("Blocked by configuration policy"), personalRead.slice(0, 160));
 
-    // 6b. Skills and commands come from the app (managed.ts): in every project, with readable attachments.
+    // 6b. Skills and commands come from the app (harness.ts): in every project, with readable attachments.
     const at = `location%5Bdirectory%5D=${encodeURIComponent(personalFolder)}`;
     const named = async (path: string) => list(record(await (await fetch(`${personalEngineUrl}${path}?${at}`, { headers: owner })).json()).data).map(record);
-    const skills = await waitFor("managed skills", async () => {
+    const skills = await waitFor("bundled skills", async () => {
       const found = await named("/api/skill");
-      return found.some((skill) => skill.name === "okf-query") ? found : null;
+      return found.some((skill) => skill.name === "brein-mensen") ? found : null;
     }, 30_000);
-    const architect = skills.find((skill) => skill.name === "icm-architect");
-    check("the app's skills are in a project that has none of its own", ["okf-ingest", "okf-query", "okf-lint", "icm-architect"].every((name) => skills.some((skill) => skill.name === name)), skills.map((skill) => text(skill.name)).join(","));
-    check("… and are not copied into the personal brain", !existsSync(join(personalFolder, ".opencode", "skills")));
+    const people = skills.find((skill) => skill.name === "brein-mensen");
+    check("the app's skill is in a project that has none of its own", people !== undefined, skills.map((skill) => text(skill.name)).join(","));
+    check("… and is not copied into the personal brain", !existsSync(join(personalFolder, ".opencode", "skills", "brein-mensen")));
     const commands = (await named("/api/command")).map((command) => text(command.name));
-    check("the app's commands are there too", ["verwerk", "vastleggen", "onderhoud", "werkwijze"].every((name) => commands.includes(name)), commands.join(","));
-    const attachment = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(dirname(text(architect?.path)), "references", "core.md")}|`);
-    check("a skill's attachment is readable although the config folder is closed", !attachment.includes("Blocked by configuration policy") && attachment.includes("core.md"), attachment.slice(0, 160));
-    const closedConfig = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(dirname(text(architect?.path)), "..", "..", "opencode.json")}|`);
+    check("the app's commands are there too", ["capture", "triage", "retrieve", "review", "record-decision", "express", "session-close", "onthoud"].every((name) => commands.includes(name)), commands.join(","));
+    const agents = (await named("/api/agent")).map((agent) => text(agent.name));
+    check("the agent Agent is there", agents.includes("agent"), agents.join(","));
+    const attachment = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(dirname(text(people?.path)), "SKILL.md")}|`);
+    check("a skill's file is readable although the config folder is closed", !attachment.includes("Blocked by configuration policy") && attachment.includes("brein-mensen"), attachment.slice(0, 160));
+    const closedConfig = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(dirname(text(people?.path)), "..", "..", "opencode.json")}|`);
     check("… and the rest of the config folder stays closed", closedConfig.includes("Blocked by configuration policy"), closedConfig.slice(0, 160));
 
     // 7. A routine reads the brains it names without a click; another routine waits (plan §5.2).

@@ -216,14 +216,15 @@ function failedChatStore(host: string) {
 const AGENT_NAMES: Record<string, { name: string; description: string }> = {
   build: { name: "Uitvoeren", description: "Werkt direct in je bestanden" },
   plan: { name: "Plannen", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
+  agent: { name: "Agent", description: "Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd" },
 };
 
 export async function createLiveBackend(): Promise<Backend> {
   // whenStarting: a request that meets "engine not running" waits for engineReady() (below).
   const connection: Connection = { ...(await resolveConnection()), whenStarting: () => engineReady() };
-  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer] = await Promise.all([
+  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer] = await Promise.all([
     probe(connection, "/bonzaiwork/projects"), probe(connection, "/bonzaiwork/routines"), probe(connection, "/bonzaiwork/brains"),
-    probe(connection, "/bonzaiwork/today/settings"),
+    probe(connection, "/bonzaiwork/today/settings"), probe(connection, "/bonzaiwork/harness"),
   ]);
   const meta: MetaStore = metaOnServer ? serverMetaStore(connection) : deviceMetaStore(new URL(connection.baseUrl).host);
   const desktop = hasDesktopBridge();
@@ -243,6 +244,7 @@ export async function createLiveBackend(): Promise<Backend> {
     members: false,
     sharing: false,
     links: metaOnServer ? "server" : "device",
+    harness: brainsOnServer && harnessOnServer,
   };
 
   const workspaces = new Map<string, Workspace>();
@@ -1004,11 +1006,22 @@ export async function createLiveBackend(): Promise<Backend> {
         return { skill: { name: str(item, "name") ?? name, description: str(item, "description") ?? "", scope: str(item, "scope") === "global" ? "global" : "project", error: str(item, "error") ?? null }, content: str(payload, "content") ?? "" };
       },
       async saveSkill(scopeId, input) {
-        if (scopeId === "global") throw unsupported("Skills voor alle projecten bewerken");
+        // Skills for every project live in Mijn agent (brein-harnas-plan §1.4).
+        if (scopeId === "global") {
+          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
+          if (!personalId) throw unsupported("Skills voor alle projecten bewerken");
+          await brains.savePersonalSkill(personalId, input);
+          return;
+        }
         await req(`/workspace/${enc(scopeId)}/skills`, { method: "POST", body: { name: input.name, content: input.content, description: input.description } });
       },
       async removeSkill(scopeId, name) {
-        if (scopeId === "global") throw unsupported("Skills voor alle projecten verwijderen");
+        if (scopeId === "global") {
+          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
+          if (!personalId) throw unsupported("Skills voor alle projecten verwijderen");
+          await brains.removePersonalSkill(personalId, name);
+          return;
+        }
         await req(`/workspace/${enc(scopeId)}/skills/${enc(name)}`, { method: "DELETE" });
       },
       async commands(projectId, scope) {

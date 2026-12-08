@@ -66,6 +66,8 @@ export type Capabilities = {
   sharing: boolean;
   /** Where project links live: on the server, on this device only, or nowhere. */
   links: "server" | "device" | false;
+  /** The BonzaiWork-onderdelen (brein-harnas-plan): the app's skills, commands and the agent "Agent" in every project, own skills in Mijn agent. */
+  harness: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -478,6 +480,18 @@ export type BrainStatus = {
   proposal: BrainProposal | null;
 };
 
+export type HarnessItemKind = "skill" | "command" | "agent";
+
+/** One part of what counts in every project: from BonzaiWork itself, or the user's own (Mijn agent). */
+export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
+
+export type HarnessInfo = {
+  version: string;
+  items: HarnessItem[];
+  /** The personal brain's project id, when there is one. */
+  personalId: string | null;
+};
+
 export type Brain = { projectId: string; path: string; status: BrainStatus };
 
 export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
@@ -806,6 +820,12 @@ export interface Backend {
     author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null; existingFolder: boolean }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
+    /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */
+    harness(): Promise<HarnessInfo>;
+    /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
+    adoptSkill(personalId: string, fromProjectId: string, name: string, move: boolean): Promise<void>;
+    savePersonalSkill(personalId: string, input: { name: string; description: string; content: string }): Promise<void>;
+    removePersonalSkill(personalId: string, name: string): Promise<void>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
     /** The switch for the nightly dream, in Instellingen → Agent. */
     dreaming(): Promise<DreamingSettings>;

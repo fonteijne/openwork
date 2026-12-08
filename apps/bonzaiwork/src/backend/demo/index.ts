@@ -57,6 +57,7 @@ const CAPABILITIES: Capabilities = {
   members: true,
   sharing: true,
   links: "server",
+  harness: true,
 };
 
 const MIN = 60_000;

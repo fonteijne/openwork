@@ -3,7 +3,7 @@ import { Popover } from "@base-ui/react/popover";
 import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectModels, startModel, useAgents, useBrainAuthor, useRefreshAttention, useStatus } from "~/backend/queries";
+import { projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -186,6 +186,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
   /** Model and werkwijze picked in the ⋯ menu, kept per session on this device. */
   const [stored, setStored] = useState<{ chatId: string; choice: SessionChoice }>(() => ({ chatId: props.chatId, choice: readChoice(props.chatId) }));
+  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the ⋯ menu can still change it.
+  const personal = usePersonalBrain();
+  const brainAgent = backend.capabilities.harness && personal?.projectId === props.project.id;
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
   /** A message typed with ⌘⏎ while the agent ran: sent when the turn ends (T5). */
@@ -222,7 +225,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
   const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models, agents.data ?? null);
-  const agent = choice.agent;
+  const agent = choice.agent ?? (brainAgent && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null);
   const model = choice.model ?? chat?.model ?? startModel(status.data, project);
   const choose = (patch: Partial<SessionChoice>) => {
     const next = { ...(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId)), ...patch };

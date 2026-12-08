@@ -9,7 +9,8 @@ import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import type { ProposalService } from "./proposals.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { findTrustItems, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem } from "./trust.ts";
+import { isTextFile } from "./harness.ts";
+import { findTrustItems, isPersonalHarnessPath, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4): fetch and update before a turn,
@@ -104,8 +105,6 @@ export type BrainSyncOptions = {
   proposals?: ProposalService;
   /** True while a chat may write in this folder: background work waits (plan §4.2). */
   busy?: () => Promise<boolean>;
-  /** The template also writes a copy of the skills and commands into the brain (the old behaviour). */
-  skillsInBrain?: boolean;
   /** A new project brain gets the old OKF/ICM team template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
   legacyProjectTemplate?: boolean;
   /** A new personal brain gets the old OKF/ICM template, not the bonzaiwork-brain starter (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0). */
@@ -380,7 +379,9 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      if (!/\.md$/i.test(path) && !include.has(path)) unshared.push({ path, reason: "not_markdown" });
+      // A personal brain's own skills and commands travel with their text files (brein-harnas-plan §1.4).
+      const ownSkillFile = this.record.kind === "personal" && isPersonalHarnessPath(path) && await isTextFile(join(this.record.path, path));
+      if (!/\.md$/i.test(path) && !include.has(path) && !ownSkillFile) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
     }
@@ -1111,7 +1112,7 @@ export class BrainSync {
   }
 
   private templateOptions(): TemplateOptions {
-    return { skills: this.options.skillsInBrain, legacyProject: this.options.legacyProjectTemplate, legacyPersonal: this.options.legacyPersonalTemplate };
+    return { legacyProject: this.options.legacyProjectTemplate, legacyPersonal: this.options.legacyPersonalTemplate };
   }
 
   /** The same brain under another id (a clone gets its workspace id once registered). */

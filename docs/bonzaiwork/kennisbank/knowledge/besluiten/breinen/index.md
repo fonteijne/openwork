@@ -1,6 +1,7 @@
 # Decision
 
 * [Alleen SSH met de sleutels die er al zijn](alleen-ssh.md) - Clone, fetch en push gaan altijd via de SSH van het systeem met BatchMode; geen HTTPS, tokens of wachtwoorden, en de app leest geen sleutels.
+* [BonzaiWork-onderdelen met versie en skills in drie lagen](bonzaiwork-onderdelen.md) - De OKF/ICM-skills en -commando's zijn vervangen door PARACODE-commando's, de skill brein-mensen en de agent Agent uit @bonzaiwork/harness met een versie; de eigen skills en commando's van Mijn agent tellen in elk project mee, met voorrang project > eigen > BonzaiWork.
 * [De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor](dromen.md) - Staat uit tot de gebruiker het aanzet in Instellingen → Agent; dan leest een routine in Mijn agent elke nacht de chats van alle projecten sinds de vorige droom en maakt per wijziging in USER.md of SOUL.md een kaart; zonder klik verandert er niets.
 * [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](persoonlijk-brein-sjabloon.md) - Het brein van de hoofdagent (Mijn agent) krijgt bij het aanmaken het sjabloon uit fonteijne/bonzaiwork-brain, als kopie in de app; projectbreinen houden het PARACODE-sjabloon.
 * [Een nieuw projectbrein begint met het PARACODE-sjabloon](projectbrein-sjabloon.md) - Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein heeft sinds S3 een eigen sjabloon.

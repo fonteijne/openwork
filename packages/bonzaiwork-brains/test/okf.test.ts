@@ -89,19 +89,21 @@ describe("sjabloon", () => {
       }
     }
     await walk(root);
-    expect([...TEMPLATE_FILES.keys()].sort()).toEqual(files.filter((file) => file !== "vendor/README.md").sort());
-    // Skills and commands are shipped by the app, not written into a brain (managed.ts).
-    expect([...templateTargets("project").keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
-    expect([...templateTargets("project", { skills: true, legacyProject: true }).keys()]).toContain(".opencode/skills/icm-architect/SKILL.md");
+    expect([...TEMPLATE_FILES.keys()].sort()).toEqual(files.sort());
+    // Skills and commands are shipped by the app (@bonzaiwork/harness), never written into a brain: not by a starter, not by the old templates.
+    for (const options of [{}, { legacyProject: true }, { legacyPersonal: true }]) {
+      expect([...templateTargets("project", options).keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
+      expect([...templateTargets("personal", options).keys()].filter((path) => path.startsWith(".opencode/"))).toEqual([]);
+    }
     expect([...templateTargets("personal", { legacyPersonal: true }).keys()]).toContain("_meta/voorkeuren.md");
     // A project brain is the PARACODE starter (templates/project-brain/), file for file, and nothing else.
-    const project = templateTargets("project", { skills: true });
+    const project = templateTargets("project");
     expect([...project.keys()].sort()).toEqual([...TEMPLATE_FILES.keys()].filter((path) => path.startsWith("project-brain/")).map((path) => path.slice("project-brain/".length)).sort());
     expect(project.get("_system/Registry.md")).toBe("project-brain/_system/Registry.md");
     expect(project.has("_meta/schema.md")).toBe(false);
     expect([...templateTargets("personal", { legacyPersonal: true }).keys()].some((path) => path.startsWith("_system/") || path.startsWith("HARNESS/"))).toBe(false);
     // A personal brain is the bonzaiwork-brain starter (templates/personal-brain/), file for file, and nothing else.
-    const personal = templateTargets("personal", { skills: true });
+    const personal = templateTargets("personal");
     expect([...personal.keys()].sort()).toEqual([...TEMPLATE_FILES.keys()].filter((path) => path.startsWith("personal-brain/")).map((path) => path.slice("personal-brain/".length)).sort());
     expect(personal.get("SOUL.md")).toBe("personal-brain/SOUL.md");
     expect(personal.has("_meta/voorkeuren.md")).toBe(false);

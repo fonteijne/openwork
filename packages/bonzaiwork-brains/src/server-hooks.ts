@@ -1,12 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
+import { HARNESS_VERSION } from "@bonzaiwork/harness";
+
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
-import { writeManaged, type ManagedFolders } from "./managed.ts";
+import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
@@ -52,7 +54,11 @@ export type BrainsHost = {
   followSessions?(workspaceId: string): Promise<boolean>;
   sessionInfo(sessionId: string): Promise<{ id: string; title: string | null; parentId: string | null } | null>;
   updateEngineMcp(servers: Record<string, Record<string, unknown> | null>): Promise<boolean>;
-  setEngineGlobalContext(input: { instructions: string | null; skillsDirectory: string | null; commandsDirectory?: string | null }): Promise<void>;
+  /**
+   * What counts in every chat of every project (plan §5.1; brein-harnas-plan §1.2): the global
+   * instructions, one junction per skill, and command and agent files as copies (fase 0 E4).
+   */
+  setEngineGlobalContext(input: EngineGlobalContext): Promise<void>;
   /** OPENCODE_CONFIG_DIR: the global instructions; closed to the ordinary tools like a brain. */
   engineConfigDirectory?: string;
   /** Rebuilds the engine's loaded folders with the current config and registers their MCPs again. */
@@ -60,6 +66,16 @@ export type BrainsHost = {
   /** A call to a workspace's engine through the server's own proxy (downstream-hooks.ts). */
   engineRequest?(workspaceId: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
   log: Log;
+};
+
+export type EngineGlobalContext = {
+  instructions: string | null;
+  /** Skill name → folder (a junction in `<OPENCODE_CONFIG_DIR>/skills/<name>`). */
+  skills: Record<string, string>;
+  /** Command name → content of `<OPENCODE_CONFIG_DIR>/command/<name>.md`. */
+  commands: Record<string, string>;
+  /** Agent name → content of `<OPENCODE_CONFIG_DIR>/agent/<name>.md`. */
+  agents: Record<string, string>;
 };
 
 /**
@@ -107,6 +123,8 @@ export type BrainsHooksOptions = {
   timezone?: string;
   /** How long after the start a night missed while the app was closed is dreamt (default 2 min). */
   dreamCatchUpAfterMs?: number;
+  /** The BonzaiWork-onderdelen (brein-harnas-plan): shipped skills, commands and the agent "Agent" in every project. BONZAIWORK_HARNESS=0 turns it off. */
+  harness?: boolean;
 };
 
 /** Plan §7.4, laag 1: the AI runs no git and writes nothing in .git (fase 0 §6.4). */
@@ -180,6 +198,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const quietMs = options.quietMs ?? (Number(environment.BONZAIWORK_TEST_QUIET_MS) || 15_000);
   const allowFileProtocol = options.allowFileProtocol ?? environment.BONZAIWORK_TEST_FILE_REMOTES === "1";
   const prepareTimeoutMs = options.prepareTimeoutMs ?? 5_000;
+  // The BonzaiWork-onderdelen come from the app (harness.ts). BONZAIWORK_HARNESS=0 is the switch
+  // back to the old setup as a whole: the personal brain's own skills folder counts in every
+  // project, nothing else, and a new personal brain gets the old OKF/ICM template.
+  const harnessEnabled = options.harness ?? environment.BONZAIWORK_HARNESS?.trim() !== "0";
   const sshOptions: SshOptions = { knownHostsFile: join(stateDirectory, "known_hosts"), platform, environment, ...options.ssh };
   const registry = new BrainRegistry(join(stateDirectory, "brains.json"));
 
@@ -284,19 +306,17 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   });
 
   let ready = false;
-  // Skills and commands come from the app (managed.ts). BONZAIWORK_MANAGED_SKILLS=0 is the switch
-  // back: the personal brain's own skills folder counts in every project, as before.
-  const managedSkills = environment.BONZAIWORK_MANAGED_SKILLS?.trim() !== "0";
+  /** What the engine's config folder holds now, for `GET /bonzaiwork/harness`. */
+  let harnessItemsView: HarnessView[] = [];
   // New project brains start from the shared PARACODE starter (templates/project-brain/, pulled from
   // fonteijne/project-brain-template). BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0 is the switch back to the
   // old OKF/ICM team template.
   const legacyProjectTemplate = environment.BONZAIWORK_PROJECT_BRAIN_TEMPLATE?.trim() === "0";
   // A new personal brain (the main agent's) starts from the bonzaiwork-brain starter
   // (templates/personal-brain/, pulled from fonteijne/bonzaiwork-brain). BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0
-  // is the switch back to the old OKF/ICM personal template, and so is BONZAIWORK_MANAGED_SKILLS=0:
+  // is the switch back to the old OKF/ICM personal template, and so is BONZAIWORK_HARNESS=0:
   // that is the old setup of skills and the personal brain as a whole.
-  const legacyPersonalTemplate = environment.BONZAIWORK_PERSONAL_BRAIN_TEMPLATE?.trim() === "0" || !managedSkills;
-  let managed: ManagedFolders | null = null;
+  const legacyPersonalTemplate = environment.BONZAIWORK_PERSONAL_BRAIN_TEMPLATE?.trim() === "0" || !harnessEnabled;
   let markStarted = () => {};
   const started = new Promise<void>((resolve) => { markStarted = resolve; });
   const whenStarted = (handle: BrainsRoute["handle"]): BrainsRoute["handle"] => async (request, params) => {
@@ -309,7 +329,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), skillsInBrain: !managedSkills, legacyProjectTemplate, legacyPersonalTemplate });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), legacyProjectTemplate, legacyPersonalTemplate });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
@@ -343,7 +363,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    */
   function managedSkillFolders(): string[] {
     const config = host?.engineConfigDirectory;
-    if (!managedSkills || !config) return [];
+    if (!harnessEnabled || !config) return [];
     const clean = config.replace(/[*?]/g, "").replace(/[\\/]+$/, "");
     return clean.includes("\\") ? [`${clean}\\skills\\*`, `${clean.replace(/\\/g, "/")}/skills/*`] : [`${clean}/skills/*`];
   }
@@ -372,8 +392,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /**
-   * Instructions and skills in every chat (plan §5.1; fase 0 §5): app rules
-   * plus the personal AGENTS.md, preferences, SOUL.md and USER.md, and the personal skills.
+   * Instructions, skills, commands and the agent in every chat (plan §5.1; fase 0 §5; brein-harnas-plan
+   * §1.3): app rules plus the personal AGENTS.md, preferences, SOUL.md and USER.md; the shipped
+   * BonzaiWork-onderdelen and then the user's own skills and commands from the personal brain (a
+   * later source wins a name). The agent "Agent" speaks with the personal brain's `SOUL.md`.
    * Returns whether the engine got something new.
    */
   async function refreshGlobalContext(): Promise<boolean> {
@@ -381,14 +403,97 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const root = personal()?.snapshot.path ?? null;
     const instructions = await composeInstructions(root);
     personalWarning = instructions.truncated ? "Je persoonlijke instructies zijn groter dan 32 KiB en worden ingekort meegestuurd. Maak ze korter." : null;
-    const own = root && (await stat(join(root, ".opencode", "skills")).catch(() => null))?.isDirectory() ? join(root, ".opencode", "skills") : null;
-    const skills = managedSkills ? managed?.skills ?? null : own;
-    const commands = managedSkills ? managed?.commands ?? null : null;
-    const signature = JSON.stringify([instructions.text, skills, commands]);
+    let context: EngineGlobalContext;
+    if (harnessEnabled) {
+      const soul = root ? (await readFile(join(root, "SOUL.md"), "utf8").catch(() => "")).trim() || null : null;
+      const composed = await composeHarness({ stateDirectory, personalRoot: root, soul });
+      harnessItemsView = composed.items;
+      context = { instructions: instructions.text, skills: composed.skills, commands: composed.commands, agents: composed.agents };
+    } else {
+      // Without the harness: only the user's own skills, as before (plan §5.1).
+      const skills: Record<string, string> = {};
+      if (root) for (const item of await personalItems(root)) if (item.kind === "skill") skills[item.name] = item.path;
+      harnessItemsView = [];
+      context = { instructions: instructions.text, skills, commands: {}, agents: {} };
+    }
+    // A changed skill behind an existing junction is included through its modification time.
+    const stamps = await Promise.all(Object.values(context.skills).map((folder) => skillStamp(folder)));
+    const signature = JSON.stringify([context, stamps]);
     if (signature === globalContext) return false;
-    await host.setEngineGlobalContext({ instructions: instructions.text, skillsDirectory: skills, commandsDirectory: commands });
+    await host.setEngineGlobalContext(context);
     globalContext = signature;
     return true;
+  }
+
+  /** Newest modification time in a skill folder (a few levels of files is enough). */
+  async function skillStamp(folder: string): Promise<number> {
+    let newest = 0;
+    async function walk(dir: string, depth: number): Promise<void> {
+      for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) { if (depth < 3) await walk(path, depth + 1); continue; }
+        const info = await stat(path).catch(() => null);
+        if (info && info.mtimeMs > newest) newest = info.mtimeMs;
+      }
+    }
+    await walk(folder, 0);
+    return newest;
+  }
+
+  const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+  /** After the user changed their own skills: recorded in the personal brain's history and live in the engine. */
+  async function personalChanged(own: BrainSync): Promise<void> {
+    if (!chatsWriteIn(own.snapshot)) await own.share();
+    else personalDirty = true;
+    await refreshGlobalContext();
+  }
+
+  /** Brein-harnas-plan §1.4: the user's own skills in the personal brain, from the Agent page or "Overal gebruiken" in a project. */
+  async function personalSkill(request: Request, workspaceId: string, name: string): Promise<Response> {
+    const own = known(workspaceId);
+    if (!own || own.snapshot.kind !== "personal") return failure(404, "not_personal_brain", "Only the personal brain holds your own skills.");
+    if (!SKILL_NAME.test(name)) return failure(400, "invalid_name", "A skill name is lowercase letters, digits and hyphens.");
+    const folder = join(own.snapshot.path, ".opencode", "skills", name);
+    if (request.method === "DELETE") {
+      await rm(folder, { recursive: true, force: true });
+      await personalChanged(own);
+      return json({ ok: true, status: await own.status() });
+    }
+    const body = (await readBody(request)) ?? {};
+    const content = text(body, "content") ?? "";
+    const description = (text(body, "description") ?? "").replace(/\s+/g, " ");
+    if (!content) return failure(400, "invalid_body", "Send content (and a description).");
+    const file = content.startsWith("---") ? content : `---\nname: ${name}\ndescription: ${description || name}\n---\n\n${content.trimEnd()}\n`;
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "SKILL.md"), file);
+    await personalChanged(own);
+    return json({ ok: true, status: await own.status() });
+  }
+
+  /** "Overal gebruiken": a project's skill goes to the personal brain; with `move` it leaves the project. */
+  async function adoptSkill(request: Request, workspaceId: string): Promise<Response> {
+    const own = known(workspaceId);
+    if (!own || own.snapshot.kind !== "personal") return failure(404, "not_personal_brain", "Only the personal brain holds your own skills.");
+    const body = (await readBody(request)) ?? {};
+    const name = text(body, "name") ?? "";
+    const fromId = text(body, "fromWorkspaceId") ?? "";
+    const from = host?.workspaces().find((workspace) => workspace.id === fromId);
+    if (!from || !SKILL_NAME.test(name)) return failure(400, "invalid_body", "Send fromWorkspaceId and the skill name.");
+    const source = join(from.path, ".opencode", "skills", name);
+    if (!await readFile(join(source, "SKILL.md"), "utf8").catch(() => null)) return failure(404, "skill_not_found", "That project has no skill of that name.");
+    const target = join(own.snapshot.path, ".opencode", "skills", name);
+    await rm(target, { recursive: true, force: true });
+    // Text files only: a skill's scripts and notes travel, a stray binary does not (N5 stays for the rest).
+    await cp(source, target, { recursive: true, filter: async (path) => (await stat(path)).isDirectory() || isTextFile(path) });
+    if (body.move === true) {
+      await rm(source, { recursive: true, force: true });
+      // A project brain records the move as the user's own change, like a to-do ticked on Vandaag.
+      const project = known(fromId);
+      if (project && project.snapshot.kind === "project" && !chatsWriteIn(project.snapshot)) await project.recordOwn();
+    }
+    await personalChanged(own);
+    return json({ ok: true, status: await own.status() });
   }
 
   async function saveProposals(): Promise<void> {
@@ -756,7 +861,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`), excluded,
         author, save: (next) => registry.upsert(next), log, platform,
       });
-      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), skills: !managedSkills, legacyPersonal: legacyPersonalTemplate });
+      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), legacyPersonal: legacyPersonalTemplate });
       await registry.upsert(created.snapshot);
       created.dispose();
       sync = await activate(created.snapshot, workspace.path);
@@ -971,7 +1076,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
       await registry.setAuthor({ name, email });
     }
-    return json({ author: registry.author, suggested: registry.author ? null : suggestedAuthor(environment), managedSkills });
+    return json({ author: registry.author, suggested: registry.author ? null : suggestedAuthor(environment), managedSkills: harnessEnabled });
   }
 
   const mcpRoutes = ["POST", "GET", "DELETE"].map((method): BrainsRoute => ({
@@ -979,6 +1084,17 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }));
 
   const routes: BrainsRoute[] = ([
+    {
+      method: "GET", path: "/bonzaiwork/harness", auth: "client",
+      handle: async () => {
+        if (!harnessEnabled) return failure(404, "harness_off", "The BonzaiWork-onderdelen are off on this server.");
+        return json({
+          version: HARNESS_VERSION,
+          items: harnessItemsView.map(({ kind, name, source, version, description }) => ({ kind, name, source, version, description })),
+          personal: personal()?.snapshot.id ?? null,
+        });
+      },
+    },
     { method: "GET", path: "/bonzaiwork/brains/proposals", auth: "client", handle: async () => json({ proposals }) },
     {
       method: "POST", path: "/bonzaiwork/brains/proposals/:proposalId", auth: "host-token",
@@ -1111,6 +1227,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         return act(params.workspaceId, async (sync) => ({ concept: await sync.concept(path) }));
       },
     },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/skills/adopt", auth: "host-token", handle: (request, params) => adoptSkill(request, params.workspaceId) },
+    { method: "PUT", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
+    { method: "DELETE", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
     {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/verify", auth: "host-token",
       handle: async (request, params) => {
@@ -1168,10 +1287,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         ready = true;
         await loadProposals();
         await dreaming.load();
-        if (managedSkills) {
-          managed = await writeManaged(join(stateDirectory, "managed"))
-            .catch((error: unknown) => { log("error", "Managed skills not written", { error: String(error) }); return null; });
-        }
         await reconcile();
         await refreshGlobalContext();
         // The engine reaches the brain tools in every project through this one entry (plan §5.2).

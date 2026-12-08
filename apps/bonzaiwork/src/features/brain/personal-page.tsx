@@ -31,6 +31,7 @@ import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
 import { TypedFolder, usePersonalSetup } from "./personal-setup";
 import { BrainPageSections, BrainSection } from "./section";
+import { SkillsSection } from "./skills-section";
 
 const PREFERENCES = "_meta/voorkeuren.md";
 
@@ -288,6 +289,7 @@ function DisconnectRow(props: { brain: Brain; readOnly: boolean }) {
 
 function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly: boolean }) {
   const { brain } = props;
+  const backend = useBackend();
   const chip = brainChip(brain.status);
   const [preview, setPreview] = useState<string | null>(null);
   return (
@@ -317,6 +319,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           }
         />
       </BrainSection>
+      {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
       <KnowledgeSection projectId={brain.projectId} readOnly={props.readOnly} onOpen={setPreview} />
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />
       <BrainSection title={copy.brain.personal.privacy}>

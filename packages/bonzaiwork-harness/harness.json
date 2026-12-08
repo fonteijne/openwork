@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "items": {
+    "agent:agent": {
+      "versions": {
+        "1.0.0": "389516288c75edbb43a8d103f298d0948c9ee1e46fce874c01071701c46aa9a4"
+      }
+    },
+    "command:capture": {
+      "versions": {
+        "1.0.0": "172c9714de21488d45ef6018fd74ea0bd4c6a9e9c9bd864b5d9bb5b9df0407ec"
+      }
+    },
+    "command:express": {
+      "versions": {
+        "1.0.0": "7ccb9298a1f9ddf191c4492b217a746585ffb1d31235c42e7a422b05fc5fc069"
+      }
+    },
+    "command:onthoud": {
+      "versions": {
+        "1.0.0": "3235d165eaa61dbecf3b137fa5cc6e48dfba7af659627f1e47b46c7e0d8c3041"
+      }
+    },
+    "command:record-decision": {
+      "versions": {
+        "1.0.0": "1a51d46867ddc1b53eef899d78b284e98ec1408d1d0ecfc2b93fc3f91d983387"
+      }
+    },
+    "command:retrieve": {
+      "versions": {
+        "1.0.0": "662e693310a9b18902a453952c37bd8afe44cc5d190cf840efed8046eafc4e2f"
+      }
+    },
+    "command:review": {
+      "versions": {
+        "1.0.0": "2809a6b4002883c289927620d5679afcaa614eef882910438fbab6b06a2457a5"
+      }
+    },
+    "command:session-close": {
+      "versions": {
+        "1.0.0": "a386b6d696d4bfa6f2118577b1894c7901d8d2cafd07b6649a048210d7a3117c"
+      }
+    },
+    "command:triage": {
+      "versions": {
+        "1.0.0": "bb2e600dc4647df3db9b4310ba2b045698451c3f9454491d1ec6e6fbede82f9a"
+      }
+    },
+    "skill:brein-mensen": {
+      "versions": {
+        "1.0.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc"
+      }
+    }
+  }
+}

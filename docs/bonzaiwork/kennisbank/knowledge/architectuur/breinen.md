@@ -14,6 +14,9 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
+  - id: harnas
+    resource: ../references/brein-harnas-plan.md
+    title: "Plan: BonzaiWork-onderdelen en het agent-brein"
 generated: {by: claude-code, at: 2026-12-07T09:11:59.126Z}
 status: draft
 ---
@@ -55,11 +58,15 @@ pull/commit/push, conflicten), `okf.ts` en `icm.ts` (wat BonzaiWork vóór een c
 afdwingt), `routes.ts`, `mcp.ts` (MCP "breinen") en `secrets.ts`. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
-## Skills uit de app
+## De BonzaiWork-onderdelen en eigen skills
 
-De skills `okf-*` en `icm-architect` en de commando's `/verwerk`, `/vastleggen`, `/onderhoud` en
-`/werkwijze` levert de app zelf, via de config-map van de engine in elk project. Een brein krijgt er geen
-kopie meer van.[^herzien][^readme]
+De commando's `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`
+en `/onthoud`, de skill `brein-mensen` en de agent "Agent" levert de app zelf uit `packages/bonzaiwork-harness`
+(`harness.json` met versie en vingerafdruk per onderdeel), via de config-map van de engine in elk project. Een
+brein krijgt er geen kopie van; elk commando volgt `HARNESS/vault/` van het brein waarin de sessie loopt.
+`packages/bonzaiwork-brains/src/harness.ts` stelt die onderdelen samen met de eigen skills en commando's van Mijn
+agent (`.opencode/skills/`, `.opencode/commands/`), die zo in elk project meetellen; bij dezelfde naam wint het
+project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas]
 
 ## Besluiten
 
@@ -74,7 +81,9 @@ kopie meer van.[^herzien][^readme]
 - [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
+- [BonzaiWork-onderdelen met versie en skills in drie lagen](../besluiten/breinen/bonzaiwork-onderdelen.md)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
-[^readme]: README, beslissingen S1, S2 en S3 en "Wat er staat".
+[^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
+[^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.

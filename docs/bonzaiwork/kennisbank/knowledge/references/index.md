@@ -9,6 +9,7 @@
 * [Ontbrekende server-routes](ontbrekende-server-routes.md) - Functies van de nieuwe UI die op een server-route wachten: wat live nu doet, welke capability, en welke route of welk contract nodig is.
 * [PATCHES.md](patches.md) - Elk upstream-bestand dat de fork wijzigt of toevoegt, met reden, soort en upstream-kandidaat.
 * [Persoonlijke agent op Vandaag](persoonlijke-agent-plan.md) - Taken, mail, Slack en rondes op Vandaag: besluiten T1–T11 en wat niet tegen het echte is getest.
+* [Plan: BonzaiWork-onderdelen en het agent-brein](brein-harnas-plan.md) - Het plan en de stand van de BonzaiWork-onderdelen (skills, commando's, agent) en het persoonlijke agent-brein: fase 1–3 in #36 en #61, fase 4 als kleine PR's op nightly.
 * [Plan: skills in drie lagen](skills-in-drie-lagen.md) - BonzaiWork-, project- en persoonlijke skills: wat nu werkt, waarom persoonlijke skills alleen in Mijn agent tellen, een schets en de open vragen. Nog niet gebouwd.
 * [Plan: voorkeursmodellen](plan-voorkeursmodellen.md) - Voorkeursmodellen in de build en per project: besluiten B1–B7.
 * [Project-breinen: fase 0](project-breinen-fase0.md) - Metingen op de echte engine die de breinen-aanpak onderbouwen: git meeleveren, SSH-fouten, Stop-hook, wat een gedeelde repo kan uitvoeren.
