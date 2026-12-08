@@ -1,6 +1,11 @@
 # Logboek
 
 ## 2026-12-08
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/dromen-vastleggen
+* **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/dromen-vastleggen
+* **Creation**: [De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor](besluiten/breinen/dromen.md) - sessie op claude/dromen-vastleggen
+* **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/dromen-vastleggen
+* **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/dromen-vastleggen
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/onderdelen-skills
 * **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/onderdelen-skills
 * **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/onderdelen-skills

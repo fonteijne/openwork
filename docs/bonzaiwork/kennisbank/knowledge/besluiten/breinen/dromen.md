@@ -13,7 +13,7 @@ sources:
     resource: ../../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
 status: draft
-generated: {by: claude-code, at: 2026-12-07T11:19:01.143Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T21:50:39.141Z}
 ---
 # De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor
 
