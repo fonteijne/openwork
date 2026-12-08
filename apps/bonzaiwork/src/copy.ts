@@ -1103,7 +1103,7 @@ export const copy = {
     dreaming: {
       group: "Dromen",
       enable: "Je agent droomt 's nachts",
-      about: "Elke nacht leest je agent de chats van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
+      about: "Elke nacht leest je agent de chats van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou; pas na jouw klik staat het in USER.md of SOUL.md. Mensen, projecten en besluiten die blijven, zet hij als concept in je agent.",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
       needsAgent: "Maak eerst je agent aan",

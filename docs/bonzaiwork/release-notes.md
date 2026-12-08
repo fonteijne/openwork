@@ -175,7 +175,11 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   droomt 's nachts". Daar staat ook wat de droom doet. Aan: om 03:00 leest de routine "Agent: dromen" je chats van die dag, in alle
   projecten, en stelt voor wat er in `USER.md` (wie jij bent) of `SOUL.md` (hoe je agent werkt) bij moet. Elk
   voorstel is een kaart op Voor jou en op de pagina Agent, met wat er nu staat en wat het wordt: Bijwerken,
-  Aanpassen of Weigeren. Zonder jouw klik verandert er niets. Stond je laptop 's nachts uit, dan droomt hij één
+  Aanpassen of Weigeren. Zonder jouw klik verandert er niets in die twee bestanden. Mensen, projecten en besluiten
+  die blijven, zet de droom als concept in je agent: een profiel in `31 People/`, een bijgewerkte stand op een
+  bestaande projecthub (of een zaadje in `00 Inbox/` als die er niet is) en een besluit als ADR met de status
+  `proposed`, hooguit vijf per nacht, met de chat erbij waaruit het blijkt. Een concept is als zodanig herkenbaar
+  (`status: draft`) en kan gewoon weg. Stond je laptop 's nachts uit, dan droomt hij één
   keer zodra je BonzaiWork weer opent. De routine staat op de pagina Routines: daar kies je een ander tijdstip
   of model (standaard `gpt-6-luna`), of pauzeer je hem. Zet je de schakelaar uit, dan verdwijnt de routine. Een agent zonder `USER.md` of `SOUL.md` (een bestaande)
   krijgt dat bestand bij het eerste voorstel dat je accepteert. Uitzetten voor iedereen op een laptop:

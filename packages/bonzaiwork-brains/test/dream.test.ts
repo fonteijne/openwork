@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DREAM_MODEL, DREAM_NAME, DREAM_READ_ACTION, DREAM_SYSTEM, promptWords, readChats, type DreamRoutines } from "../src/dream.ts";
+import { DREAM_MODEL, DREAM_NAME, DREAM_PROMPT, DREAM_READ_ACTION, DREAM_SYSTEM, promptWords, readChats, type DreamRoutines } from "../src/dream.ts";
 import { callBrainTool, type PersonalAccess } from "../src/mcp.ts";
 import { createBrainsServerHooks, ENGINE_PERMISSIONS, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 
@@ -265,6 +265,16 @@ describe("de nachtelijke droom", () => {
     expect(fake.state.routines[0]?.prompt).toContain("identiteit_voorstellen");
     expect(fake.state.routines[0]?.prompt).toContain("dromen_chats_lezen");
     expect(fake.state.ran).toEqual([]);
+  });
+
+  test("de droom legt mensen, projecten en besluiten als concept vast, naast de kaarten (PR E)", () => {
+    for (const expected of [
+      "identiteit_voorstellen", "dromen_chats_lezen", "persoonlijk_brein_zoeken", "persoonlijk_brein_schrijven", "persoonlijk_brein_bewerken",
+      "31 People/", "10 Projects/", "00 Inbox/", "Resources/ADRs/", "decision_status: proposed", "status: draft",
+      "Hooguit vijf notities", "nooit in een projectbrein", "maak nooit zelf een hub", "niets privé",
+    ]) expect(DREAM_PROMPT).toContain(expected);
+    // USER.md and SOUL.md stay cards: the dream never writes them itself.
+    expect(DREAM_PROMPT).toContain("nooit zelf: de gebruiker beslist per voorstel");
   });
 
   test("geen routine voordat de routines geladen zijn", async () => {

@@ -17,7 +17,7 @@ sources:
   - id: harnas
     resource: ../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T21:50:39.141Z}
 status: draft
 ---
 # Breinen
@@ -36,8 +36,9 @@ fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router
 bij.[^readme]
 
 Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
-03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
-in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
+03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom, stelt per wijziging
+in `USER.md` of `SOUL.md` een kaart voor en legt mensen (`31 People/`), projecten en besluiten (ADR's) als concept
+in Mijn agent vast ([S4](../besluiten/breinen/dromen.md)).[^readme]
 
 ## Momenten
 

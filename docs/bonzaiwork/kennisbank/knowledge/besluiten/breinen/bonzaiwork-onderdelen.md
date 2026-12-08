@@ -15,7 +15,7 @@ sources:
   - id: lagen
     resource: ../../references/skills-in-drie-lagen.md
     title: "Plan: skills in drie lagen"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T21:50:39.141Z}
 status: draft
 ---
 # BonzaiWork-onderdelen met versie en skills in drie lagen

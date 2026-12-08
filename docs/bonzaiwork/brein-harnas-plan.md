@@ -280,7 +280,7 @@ controleert `type` alleen op niet-leeg; `teamBrains()` filtert op `kind === "pro
   `packages/bonzaiwork-harness/scripts/manifest.mjs` werkt ook op een repo-map met `--root`), wat collega's zien,
   branch-bescherming zoals bij een brein.
 
-### 2.2 Dagelijkse verwerking
+### 2.2 Dagelijkse verwerking (opgegaan in dromen, fase 4 PR E)
 
 **Zo ziet een dag eruit.** De gebruiker werkt in zijn projecten; niets gebeurt extra. Om 17:30 start de bestaande
 routineplanner een nieuwe chat in Jouw brein met de agent Brein en de vaste opdracht uit het harnas. De agent vraagt
@@ -563,11 +563,18 @@ kennisbank `agent-brein-sjabloon.md`. Tests: "migration"-blok uit `test/harness.
 
 ### 4.5 PR E: dromen legt ook mensen, projecten en besluiten vast
 
-Branch vanaf `nightly` (onafhankelijk). Alleen `DREAM_PROMPT` in `dream.ts` (+ test op de tekst): na stap 3 één
-stap "leg wat blijvend is over mensen, projecten en besluiten vast in het brein volgens `HARNESS/vault/capture.md`
-en `record-decision.md`: `31 People/`, `10 Projects/`, ADR, `status: draft`, de chat als bron; hooguit vijf per
-ronde", met dezelfde regels (niets over gezondheid enz., geen geheimen). Geen nieuwe vlag: valt onder de
-droomschakelaar (S4). Docs: README S4 één zin, release notes, kennisbank `dromen.md`.
+**Stand 08-12: gebouwd op branch `claude/dromen-vastleggen` vanaf `nightly`, onafhankelijk van B–D.** Alleen
+`DREAM_PROMPT` in `dream.ts` (+ test op de tekst in `test/dream.test.ts`): een stap 5 "leg vast wat blijvend is over
+mensen, projecten en besluiten" volgens `HARNESS/vault/capture.md`, `note-create.md` en `record-decision.md`: mensen
+→ `31 People/<Naam>.md` (alleen werk, geen voornaam-alleen); projecten → een bestaande hub bijwerken, anders een
+zaadje in `00 Inbox/` (nooit zelf een hub of map); besluiten → ADR `decision_status: proposed`/`status: draft`, in
+de hub of `30 Resources/ADRs/`; eerst zoeken, dan bijwerken, nooit dubbel; `status: draft`, datums, `summary`, alleen
+Registry-tags, de chat als bron (project · titel · datum, uit de digest); hooguit vijf notities per ronde naast
+hooguit vijf voorstellen; alleen met `persoonlijk_brein_*` in Mijn agent, nooit in een projectbrein. `USER.md`/
+`SOUL.md` blijven kaarten. Geen nieuwe vlag: valt onder de droomschakelaar (S4) en `BONZAIWORK_DREAMING=0`. De
+uitleg bij de schakelaar (`copy.brain.dreaming.about`) noemt het. Docs: README S4, release notes, kennisbank
+`dromen.md` en `breinen.md`, `packages/bonzaiwork-brains/README.md`. Niet in E: `01 Journal/`-blokken per droom,
+hubs of mappen maken, `_system/Index.md` bijwerken, een bronschema `bonzaiwork://chat/<id>`.
 
 ### 4.6 Buiten de PR's
 
