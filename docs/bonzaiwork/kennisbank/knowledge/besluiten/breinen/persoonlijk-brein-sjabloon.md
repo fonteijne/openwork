@@ -12,7 +12,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T19:58:12.898Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
