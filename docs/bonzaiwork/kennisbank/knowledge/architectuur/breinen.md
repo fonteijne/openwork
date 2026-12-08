@@ -14,7 +14,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-code, at: 2026-12-04T17:04:54.148Z}
+generated: {by: claude-code, at: 2026-12-07T09:11:59.126Z}
 status: draft
 ---
 # Breinen
@@ -26,7 +26,15 @@ het doet als ICM-werkwijzen in `workflows/`, met `AGENTS.md` als ingang. Elke ge
 laptop.[^plan]
 
 Een **nieuw** project-brein begint niet meer met die structuur maar met het PARACODE-sjabloon uit
-fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`).[^readme]
+fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`).[^readme] Een
+**nieuw** persoonlijk brein, het brein van de hoofdagent, begint met het sjabloon uit
+fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router, `SOUL.md`, `USER.md`,
+`_system/` en `HARNESS/`. De app haalt geen van beide op; `scripts/pull-brain-template.ts` werkt de kopieën
+bij.[^readme]
+
+Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
+03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
+in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
 
 ## Momenten
 
@@ -62,10 +70,11 @@ kopie meer van.[^herzien][^readme]
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md)
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)
 - [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)
+- [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](../besluiten/breinen/persoonlijk-brein-sjabloon.md)
 - [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
-[^readme]: README, beslissingen S1 en S2 en "Wat er staat".
+[^readme]: README, beslissingen S1, S2 en S3 en "Wat er staat".

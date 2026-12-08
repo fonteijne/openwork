@@ -87,8 +87,8 @@ describe("skills en commando's uit de app", () => {
     const response = await register?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ kind: "personal" }) }), { workspaceId: "ws_mijn" });
     expect(response?.status).toBe(200);
     expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));
-    // The template writes knowledge and preferences, and leaves the skills to the app.
-    expect(existsSync(join(vault, "_meta/voorkeuren.md"))).toBe(true);
+    // The template writes the bonzaiwork-brain starter, and leaves the skills to the app.
+    expect(existsSync(join(vault, "SOUL.md"))).toBe(true);
     expect(existsSync(join(vault, ".opencode/skills/okf-query"))).toBe(false);
     expect(existsSync(join(vault, ".opencode/commands"))).toBe(false);
 
@@ -108,6 +108,9 @@ describe("skills en commando's uit de app", () => {
 
     const register = hooks.routes.find((route) => route.method === "PUT" && route.path === "/bonzaiwork/brains/:workspaceId");
     await register?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ kind: "personal" }) }), { workspaceId: "ws_mijn" });
+    // The old setup as a whole: also the old personal template, not the bonzaiwork-brain starter.
+    expect(existsSync(join(vault, "_meta/voorkeuren.md"))).toBe(true);
+    expect(existsSync(join(vault, "SOUL.md"))).toBe(false);
     expect(existsSync(join(vault, ".opencode/skills/okf-query/SKILL.md"))).toBe(true);
     expect(existsSync(join(vault, ".opencode/commands/verwerk.md"))).toBe(true);
     expect(host.context?.skillsDirectory).toBe(join(vault, ".opencode", "skills"));

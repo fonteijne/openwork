@@ -94,3 +94,50 @@ describe("brains client", () => {
     expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" }, existingFolder: false });
   });
 });
+
+describe("proposals", () => {
+  it("reads a preference and a change to USER.md or SOUL.md; an unknown file is left out", async () => {
+    const { brains } = client({
+      "/bonzaiwork/brains/proposals": {
+        proposals: [
+          { id: "pref_1", preference: "Kort.", reason: null, at: 1 },
+          { id: "ident_1", preference: "- Werkt vier dagen.", reason: "Zei je in Weekplanning", at: 2, file: "USER.md", replaces: "- Werkt fulltime." },
+          { id: "ident_2", preference: "- Antwoord eerst.", reason: null, at: 3, file: "SOUL.md", replaces: null },
+          { id: "ident_3", preference: "x", reason: null, at: 4, file: "AGENTS.md", replaces: null },
+        ],
+      },
+    });
+    expect(await brains.proposals()).toEqual([
+      { id: "pref_1", preference: "Kort.", reason: null, at: 1, file: null, replaces: null },
+      { id: "ident_1", preference: "- Werkt vier dagen.", reason: "Zei je in Weekplanning", at: 2, file: "USER.md", replaces: "- Werkt fulltime." },
+      { id: "ident_2", preference: "- Antwoord eerst.", reason: null, at: 3, file: "SOUL.md", replaces: null },
+    ]);
+  });
+});
+
+describe("dreaming", () => {
+  it("reads the switch and the dream's routine, and turns it on with the host token", async () => {
+    const { brains, calls } = client({
+      "/bonzaiwork/brains/dreaming": {
+        enabled: true, killed: false, available: true, personal: true, coveredUntil: "2026-12-07T02:10:00.000Z",
+        routine: { id: "rtn_1", state: "active", model: "gpt-6-luna", nextRunAt: 1_800_000_000_000 },
+      },
+    });
+    expect(await brains.dreaming()).toEqual({
+      enabled: true, killed: false, available: true, personal: true, coveredUntil: Date.parse("2026-12-07T02:10:00.000Z"),
+      routine: { id: "rtn_1", paused: false, model: "gpt-6-luna", nextRunAt: 1_800_000_000_000 },
+    });
+    await brains.setDreaming(true);
+    expect(calls.at(-1)?.options).toMatchObject({ method: "PUT", body: { enabled: true }, host: true });
+  });
+
+  it("an older server without the switch: not available, never on", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/dreaming": new BackendError("not_found", "x", 404) });
+    expect(await brains.dreaming()).toEqual({ enabled: false, killed: false, available: false, personal: null, coveredUntil: null, routine: null });
+  });
+
+  it("a paused routine reads as paused", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/dreaming": { enabled: true, routine: { id: "rtn_1", state: "inactive", model: null, nextRunAt: null } } });
+    expect((await brains.dreaming()).routine).toEqual({ id: "rtn_1", paused: true, model: null, nextRunAt: null });
+  });
+});

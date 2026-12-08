@@ -16,6 +16,7 @@
 * [Keys in de OS-keychain, injectie in de proxy](keys-keychain-proxy.md) - LiteLLM virtual keys staan versleuteld met safeStorage; de loopback-proxy voegt ze toe. Nooit in config, env, logs of foutmeldingen.
 * [LiteLLM is de enige provider](litellm-enige-provider.md) - Alleen provider litellm, afgedwongen in de provider-gate én in de engine-policies; geen tweede of fallback-provider, ook niet voor development.
 * [LiteLLM-URL in de build](litellm-url-ingebakken.md) - De LiteLLM-URL wordt bij het bouwen ingebakken (BONZAIWORK_LITELLM_BASE_URL); de onboarding vraagt alleen de key.
+* [Plannen die nog niet gebouwd zijn staan in docs/bonzaiwork/to-do/](to-do-map.md) - Een besproken plan dat bewust buiten een PR blijft, komt in docs/bonzaiwork/to-do/ met een regel in de lijst daar; de README wijst er bovenaan naar, en het plan gaat eruit zodra het gebouwd is.
 * [Project is een workspace](project-is-workspace.md) - Een BonzaiWork-project is een lokale OpenWork-workspace (één map); projectmetadata en overzichtsdata komen als dunne BonzaiWork-laag eromheen.
 * [Transcriptie via Whisper in LiteLLM](transcriptie-via-litellm.md) - Meeting-transcriptie loopt via een Whisper-model achter LiteLLM; de splitsing ik/anderen komt uit aparte audiosporen, niet uit diarization.
 * [Upstream-releases mergen, niet dev](releases-mergen.md) - In nightly mergen we gepubliceerde upstream-releases via upstream-sync/<tag>-PR's; dev is alleen een spiegel ter referentie. Nooit rebasen op upstream.

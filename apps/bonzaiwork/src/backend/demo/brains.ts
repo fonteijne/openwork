@@ -6,6 +6,7 @@ import {
   type BrainState,
   type BrainStatus,
   type ConceptView,
+  type DreamingSettings,
   type HistoryAuthor,
   type PreferenceProposal,
   type TrustItem,
@@ -18,6 +19,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat").
  * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
  * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
+ * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
+ * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation.
  */
 
 const MIN = 60_000;
@@ -34,6 +37,8 @@ type DemoBrains = {
   /** Workflow stage states per project: the demo has no folder to read them from. */
   stages?: Record<string, WorkflowStage["state"][]>;
   reads?: Record<string, string[]>;
+  /** The nightly dream's switch (off until turned on). */
+  dreaming?: { enabled: boolean; coveredUntil: number | null };
 };
 
 const DEMO_WORKFLOW: Omit<Workflow, "stages"> & { stages: Array<Omit<WorkflowStage, "state" | "failure" | "missing">> } = {
@@ -100,8 +105,16 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
       ],
     },
     author: { name: "Jij", email: "jij@voorbeeld.nl" },
-    proposals: state === "voorkeur" ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN }] : [],
+    proposals: state === "voorkeur"
+      ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN, file: null, replaces: null }]
+      : state === "dromen"
+        ? [
+          { id: "ident-demo-user", preference: "- Werkt vier dagen; op vrijdag geen afspraken.", reason: "Zei je in de chat Weekplanning.", at: now - 6 * 60 * MIN, file: "USER.md", replaces: "- Werkt fulltime." },
+          { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in Offerte Bakker.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
+        ]
+        : [],
     verified: {},
+    dreaming: state === "dromen" ? { enabled: true, coveredUntil: now - 6 * 60 * MIN } : { enabled: false, coveredUntil: null },
   };
 }
 
@@ -115,6 +128,20 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
   const state: DemoBrains = valid(stored) ? stored : seed(input.now, input.home, switchState);
   const save = () => writeLocalJson(key, state);
   const jobs = new Map<string, { url: string; path: string }>();
+
+  /** Like the server: the routine "Agent: dromen" exists while dreaming is on, next at 03:00. */
+  const dreamingView = (): DreamingSettings => {
+    const killed = switchState === "dromen-slot";
+    const enabled = !killed && Boolean(state.dreaming?.enabled);
+    const next = new Date(input.now);
+    next.setHours(3, 0, 0, 0);
+    if (next.getTime() <= input.now) next.setDate(next.getDate() + 1);
+    return {
+      enabled, killed, available: true, personal: true,
+      coveredUntil: state.dreaming?.coveredUntil ?? null,
+      routine: enabled ? { id: "r-dromen", paused: false, model: "gpt-6-luna", nextRunAt: next.getTime() } : null,
+    };
+  };
 
   const brain = (projectId: string) => {
     const found = state.brains[projectId];
@@ -347,6 +374,14 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" }, existingFolder: false }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },
     proposals: async () => structuredClone(state.proposals),
+    dreaming: async () => dreamingView(),
+    async setDreaming(enabled) {
+      await later();
+      if (switchState === "dromen-slot") throw new BackendError("dreaming_killed", "Dromen is uitgezet voor deze installatie.", 409);
+      state.dreaming = { enabled, coveredUntil: state.dreaming?.coveredUntil ?? null };
+      save();
+      return dreamingView();
+    },
     async decide(proposalId) {
       await later();
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);

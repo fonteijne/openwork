@@ -524,9 +524,34 @@ export type ConceptView = {
   sources: { id: string | null; title: string | null; resource: string | null }[];
 };
 
-export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number };
+/** The files of the personal brain that say who the user is and who the agent is (in every chat). */
+export type IdentityFile = "USER.md" | "SOUL.md";
+/**
+ * A card the user decides on (brains plan §7.3): a preference (`file` null), or a change to
+ * `USER.md` or `SOUL.md` from the nightly dream. `preference` is the proposed text; `replaces` the
+ * passage it replaces, or null when it is added at the end.
+ */
+export type PreferenceProposal = { id: string; preference: string; reason: string | null; at: number; file: IdentityFile | null; replaces: string | null };
 
 export type HistoryAuthor = { name: string; email: string };
+
+/**
+ * Dromen (docs/bonzaiwork/README.md, S4): every night the agent reads the day's chats in every
+ * project and proposes changes to USER.md and SOUL.md as cards. Off until the user turns it on.
+ */
+export type DreamingSettings = {
+  enabled: boolean;
+  /** Turned off for this installation (BONZAIWORK_DREAMING=0): the switch shows a lock (P4). */
+  killed: boolean;
+  /** This server can dream (it runs routines and knows the switch). */
+  available: boolean;
+  /** Whether the person has an agent (personal brain); null while the server is starting. */
+  personal: boolean | null;
+  /** Up to when the dreams have read the chats; null before the first good dream. */
+  coveredUntil: number | null;
+  /** The routine "Agent: dromen" on the Routines page, where its time and model are chosen. */
+  routine: { id: string; paused: boolean; model: string | null; nextRunAt: number | null } | null;
+};
 
 // ---------------------------------------------------------------------------
 // App settings
@@ -782,6 +807,9 @@ export interface Backend {
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
+    /** The switch for the nightly dream, in Instellingen → Agent. */
+    dreaming(): Promise<DreamingSettings>;
+    setDreaming(enabled: boolean): Promise<DreamingSettings>;
   };
 
   settings: {

@@ -11,6 +11,7 @@ import {
   type BrainState,
   type BrainStatus,
   type ConceptView,
+  type DreamingSettings,
   type PreferenceProposal,
   type RemoteCheck,
   type RemoteProblem,
@@ -121,8 +122,28 @@ function readProposals(value: unknown): PreferenceProposal[] {
   return list(value, "proposals").flatMap((entry) => {
     const id = str(entry, "id");
     const preference = str(entry, "preference");
-    return id && preference ? [{ id, preference, reason: str(entry, "reason") ?? null, at: num(entry, "at") ?? 0 }] : [];
+    const rawFile = str(entry, "file");
+    const file = rawFile === "USER.md" || rawFile === "SOUL.md" ? rawFile : null;
+    // A change to a file this app does not know is left out, never shown as a preference.
+    if (rawFile && !file) return [];
+    return id && preference ? [{ id, preference, reason: str(entry, "reason") ?? null, at: num(entry, "at") ?? 0, file, replaces: file ? str(entry, "replaces") ?? null : null }] : [];
   });
+}
+
+/** An older server without the switch answers 404: then dreaming is not available. */
+export function readDreaming(value: unknown): DreamingSettings {
+  const routine = field(value, "routine");
+  const id = str(routine, "id");
+  const at = str(value, "coveredUntil");
+  const covered = at ? Date.parse(at) : Number.NaN;
+  return {
+    enabled: bool(value, "enabled") === true,
+    killed: bool(value, "killed") === true,
+    available: bool(value, "available") !== false,
+    personal: bool(value, "personal") ?? null,
+    coveredUntil: Number.isFinite(covered) ? covered : null,
+    routine: id ? { id, paused: str(routine, "state") !== "active" && str(routine, "state") !== "needs_attention", model: str(routine, "model") ?? null, nextRunAt: num(routine, "nextRunAt") ?? null } : null,
+  };
 }
 
 const STAGE_STATES: readonly WorkflowStage["state"][] = ["waiting", "ready", "check", "done", "failed"];
@@ -257,5 +278,14 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
     decide: async (proposalId, decision, text) => void (await req(`/bonzaiwork/brains/proposals/${enc(proposalId)}`, { method: "POST", body: { decision, ...(text ? { text } : {}) }, ...host })),
+    async dreaming() {
+      try {
+        return readDreaming(await req("/bonzaiwork/brains/dreaming"));
+      } catch (error) {
+        if (error instanceof BackendError && error.status === 404) return { enabled: false, killed: false, available: false, personal: null, coveredUntil: null, routine: null };
+        throw error;
+      }
+    },
+    setDreaming: async (enabled) => readDreaming(await req("/bonzaiwork/brains/dreaming", { method: "PUT", body: { enabled }, ...host })),
   };
 }

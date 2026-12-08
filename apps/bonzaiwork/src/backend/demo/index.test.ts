@@ -37,7 +37,7 @@ describe("demo attention.list", () => {
 
 describe("sortAttention", () => {
   it("keeps the kinds in brief order and the newest first within a kind", () => {
-    const proposal = { id: "x", preference: "Kort.", reason: null, at: 50 };
+    const proposal = { id: "x", preference: "Kort.", reason: null, at: 50, file: null, replaces: null };
     const request = { id: "p", chatId: "c", action: "edit", resources: [], canAlways: false, message: null, scope: null };
     const items: AttentionItem[] = [
       { kind: "proposal", proposal, at: 50 },
