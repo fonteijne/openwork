@@ -36,7 +36,7 @@ async function listFiles(root: string, dir = root): Promise<string[]> {
   return found.sort();
 }
 
-type Context = { instructions: string | null; skillsDirectory: string | null };
+type Context = { instructions: string | null; skills: Record<string, string> };
 
 function fakeHost(workspaces: Array<{ id: string; path: string }>): BrainsHost & { context: Context | null } {
   const host: BrainsHost & { context: Context | null } = {

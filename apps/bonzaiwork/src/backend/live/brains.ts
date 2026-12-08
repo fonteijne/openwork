@@ -12,6 +12,9 @@ import {
   type BrainStatus,
   type ConceptView,
   type DreamingSettings,
+  type HarnessInfo,
+  type HarnessItem,
+  type HarnessItemKind,
   type PreferenceProposal,
   type RemoteCheck,
   type RemoteProblem,
@@ -116,6 +119,20 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
       files: strings(field(entry, "files")),
     }] : [];
   });
+}
+
+const ITEM_KINDS: readonly HarnessItemKind[] = ["skill", "command", "agent"];
+
+function readHarness(value: unknown): HarnessInfo {
+  return {
+    version: str(value, "version") ?? "",
+    items: list(value, "items").flatMap((item): HarnessItem[] => {
+      const itemKind = ITEM_KINDS.find((entry) => entry === str(item, "kind"));
+      const name = str(item, "name");
+      return itemKind && name ? [{ kind: itemKind, name, source: str(item, "source") === "personal" ? "personal" : "bundled", version: str(item, "version") ?? null, description: str(item, "description") ?? "" }] : [];
+    }),
+    personalId: str(value, "personal") ?? null,
+  };
 }
 
 function readProposals(value: unknown): PreferenceProposal[] {
@@ -277,6 +294,10 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     },
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
+    harness: async () => readHarness(await req("/bonzaiwork/harness")),
+    adoptSkill: async (personalId, fromProjectId, name, move) => void (await req(`${brain(personalId)}/skills/adopt`, { method: "POST", body: { fromWorkspaceId: fromProjectId, name, move }, ...host })),
+    savePersonalSkill: async (personalId, input) => void (await req(`${brain(personalId)}/skills/${enc(input.name)}`, { method: "PUT", body: { description: input.description, content: input.content }, ...host })),
+    removePersonalSkill: async (personalId, name) => void (await req(`${brain(personalId)}/skills/${enc(name)}`, { method: "DELETE", ...host })),
     decide: async (proposalId, decision, text) => void (await req(`/bonzaiwork/brains/proposals/${enc(proposalId)}`, { method: "POST", body: { decision, ...(text ? { text } : {}) }, ...host })),
     async dreaming() {
       try {

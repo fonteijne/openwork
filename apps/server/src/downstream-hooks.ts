@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isAbsolute, join } from "node:path";
 
@@ -82,11 +82,12 @@ export type DownstreamServerHost = {
   /** MCP entries in the engine-global runtime config (null removes one); every workspace gets them. */
   updateEngineMcp(servers: Record<string, Record<string, unknown> | null>): Promise<boolean>;
   /**
-   * Instructions, a skills folder and a commands folder that count in every
-   * conversation of every workspace, sub-tasks included: `AGENTS.md`, `skills/`
-   * and `commands/` in the engine's own config folder, which the engine watches.
+   * What counts in every conversation of every workspace, sub-tasks included:
+   * `AGENTS.md`, one junction per skill in `skills/`, and command and agent
+   * files as copies in `command/` and `agent/` of the engine's own config
+   * folder, which the engine watches (a changed file behind a link it does not see).
    */
-  setEngineGlobalContext(input: { instructions: string | null; skillsDirectory: string | null; commandsDirectory?: string | null }): Promise<void>;
+  setEngineGlobalContext(input: { instructions: string | null; skills: Record<string, string>; commands: Record<string, string>; agents: Record<string, string> }): Promise<void>;
   /** The engine's own config folder (OPENCODE_CONFIG_DIR), where the global instructions live. */
   engineConfigDirectory: string;
   /**
@@ -535,25 +536,43 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
       await Promise.all(localWorkspaces().map((workspace) => engine.syncWorkspaceMcp?.(workspace.id, workspace.path)
         .catch((error: unknown) => log("warn", "MCP not registered again after a folder rebuild", { workspace: workspace.id, error: error instanceof Error ? error.message : String(error) }))));
     },
-    setEngineGlobalContext: async ({ instructions, skillsDirectory, commandsDirectory }) => {
+    setEngineGlobalContext: async ({ instructions, skills, commands, agents }) => {
       const directory = engineConfigDirectory(config);
       await mkdir(directory, { recursive: true, mode: 0o700 });
-      const agents = join(directory, "AGENTS.md");
-      if (instructions === null) await rm(agents, { force: true });
-      else await writeFileAtomic(agents, instructions);
-      const links: Array<[string, string | null]> = [["skills", skillsDirectory], ["commands", commandsDirectory ?? null]];
-      for (const [name, target] of links) {
-        const link = join(directory, name);
-        const existing = await lstat(link).catch(() => null);
-        if (existing && !existing.isSymbolicLink()) {
-          log("warn", "Engine folder is not a link; left as it is", { path: link });
-          continue;
+      const agentsFile = join(directory, "AGENTS.md");
+      if (instructions === null) await rm(agentsFile, { force: true });
+      else await writeFileAtomic(agentsFile, instructions);
+      // skills/: a real folder with one junction per skill (a junction needs no rights on Windows).
+      // An older install linked the whole folder, and a `commands` folder next to it; those links make way.
+      const skillsDir = join(directory, "skills");
+      const existing = await lstat(skillsDir).catch(() => null);
+      if (existing?.isSymbolicLink()) await rm(skillsDir, { force: true });
+      const oldCommands = await lstat(join(directory, "commands")).catch(() => null);
+      if (oldCommands?.isSymbolicLink()) await rm(join(directory, "commands"), { force: true });
+      await mkdir(skillsDir, { recursive: true, mode: 0o700 });
+      for (const entry of await readdir(skillsDir, { withFileTypes: true }).catch(() => [])) {
+        const path = join(skillsDir, entry.name);
+        if (!entry.isSymbolicLink()) { log("warn", "Engine skills folder holds something that is not a link; left as it is", { path }); continue; }
+        // Every link is made afresh: a skill whose content changed is then noticed too.
+        await rm(path, { force: true });
+      }
+      for (const [name, target] of Object.entries(skills)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(name)) continue;
+        await symlink(target, join(skillsDir, name), "junction").catch((error: unknown) => log("warn", "Engine skill link not made", { name, error: error instanceof Error ? error.message : String(error) }));
+      }
+      // command/ and agent/: copies; what is not in the input goes, so a removed harness item leaves the engine too.
+      for (const [folder, files] of [["command", commands], ["agent", agents]] as const) {
+        const dir = join(directory, folder);
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+        const wanted = new Set(Object.keys(files).filter((name) => /^[a-z0-9][a-z0-9-]{0,63}$/i.test(name)).map((name) => `${name}.md`));
+        for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+          if (entry.isFile() && entry.name.endsWith(".md") && !wanted.has(entry.name)) await rm(join(dir, entry.name), { force: true });
         }
-        // The same target again: leave the link, so the engine's file watcher sees nothing.
-        if (existing && target && await readlink(link).catch(() => null) === target) continue;
-        if (existing) await rm(link, { force: true });
-        // A junction needs no rights on Windows; elsewhere this is a symlink.
-        if (target) await symlink(target, link, "junction");
+        for (const [name, content] of Object.entries(files)) {
+          if (!wanted.has(`${name}.md`)) continue;
+          const file = join(dir, `${name}.md`);
+          if (await readFile(file, "utf8").catch(() => null) !== content) await writeFileAtomic(file, content);
+        }
       }
     },
   };

@@ -15,7 +15,7 @@ sources:
   - id: lagen
     resource: ../../references/skills-in-drie-lagen.md
     title: "Plan: skills in drie lagen"
-generated: {by: claude-code, at: 2026-12-07T11:18:03.968Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
 status: draft
 ---
 # Skills komen uit de app
@@ -37,13 +37,15 @@ brein stond, en een bestaande notitiemap paste niet in OKF.[^herzien]
 ## Gevolgen
 
 - Bestaande kopieën in teamrepo's blijven staan: BonzaiWork verwijdert niets uit een gedeelde repo.[^herzien]
-- Eigen skills van de gebruiker vallen buiten de altijd-geladen laag; dat is een versmalling.[^herzien]
-  Persoonlijke skills in het brein van de agent tellen daardoor alleen in "Mijn agent". Hoe ze later in
-  elk project kunnen meetellen, naast de BonzaiWork- en projectskills, staat open in het plan.[^lagen]
+- Eigen skills van de gebruiker vielen eerst buiten de altijd-geladen laag; dat was een versmalling.[^herzien]
+  Sinds [P1](./bonzaiwork-onderdelen.md) tellen ze in elk project mee, naast de BonzaiWork- en projectskills,
+  zoals het plan schetste.[^lagen]
+- De schakelaar heet sinds P1 `BONZAIWORK_HARNESS=0`; de set uit de app bestaat uit PARACODE-commando's, de skill
+  `brein-mensen` en de agent "Agent" (P1).
 - Een bestaand persoonlijk brein wordt een gewoon project.[^herzien]
 
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^readme]: README, "Genomen beslissingen" (S1).
 [^herzien]: Onderzoek persoonlijk brein §3 en §4.1–§4.3; draait de besluiten N1 en N4 van het breinenplan om (§1).
-[^lagen]: Plan skills in drie lagen, "Hoe het nu werkt" en "Open vragen"; nog niet gebouwd.
+[^lagen]: Plan skills in drie lagen, "Hoe het nu werkt" en "Open vragen"; gebouwd in fase 4 PR A (P1).

@@ -10,9 +10,11 @@ Zo werkt deze map:
 - **Klaar:** is het gebouwd, verplaats het plan dan naar `docs/bonzaiwork/` (of verwijder het als de
   uitleg in de code en de kennisbank staat) en haal de regel hier weg. Wat besloten is, komt in de
   README onder "Genomen beslissingen".
+  Verwijst de kennisbank ernaar (`kennisbank/knowledge/references/` is onveranderlijk), dan blijft het
+  bestand staan met bovenaan één regel dat het gebouwd is en waar het besluit staat.
 
 ## Lijst
 
 | Plan | Waarover | Vastgelegd |
 |---|---|---|
-| [Skills in drie lagen](./skills-in-drie-lagen.md) | BonzaiWork-, project- en persoonlijke skills: persoonlijke skills tellen nu alleen in "Mijn agent" en moeten in elk project meetellen | 7 december 2026, fonteijne/openwork#59 |
+| (leeg) | | |

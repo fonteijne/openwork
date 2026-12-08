@@ -1,5 +1,12 @@
 # Logboek
 
+## 2026-12-08
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/onderdelen-skills
+* **Creation**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/onderdelen-skills
+* **Creation**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/onderdelen-skills
+* **Update**: [Skills komen uit de app](besluiten/breinen/skills-uit-de-app.md) - sessie op claude/onderdelen-skills
+* **Creation**: [Plan: BonzaiWork-onderdelen en het agent-brein](references/brein-harnas-plan.md) - sessie op claude/onderdelen-skills
+
 ## 2026-12-07
 * **Creation**: [Plannen die nog niet gebouwd zijn staan in docs/bonzaiwork/to-do/](besluiten/platform/to-do-map.md) - sessie op claude/sweet-turing-9gtnyy
 * **Creation**: [Plan: skills in drie lagen](references/skills-in-drie-lagen.md) - sessie op claude/sweet-turing-9gtnyy

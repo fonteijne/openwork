@@ -1,0 +1,186 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { HARNESS_VERSION } from "@bonzaiwork/harness";
+
+import { composeHarness, personalItems, withSoul } from "../src/harness.ts";
+import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
+import { createGit } from "../src/git.ts";
+
+/**
+ * Brein-harnas-plan fase 4 PR A: the BonzaiWork-onderdelen in the engine's config
+ * folder (bundled, then the user's own), the agent "Agent" with the personal
+ * brain's SOUL.md, and the user's own skills in the personal brain (§1.4).
+ */
+let hooks: BrainsServerHooks | undefined;
+const cleanup: string[] = [];
+afterEach(async () => {
+  hooks?.stop();
+  hooks = undefined;
+  for (const dir of cleanup.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+type FakeHost = BrainsHost & { context: EngineGlobalContext | null; workspaceList: Array<{ id: string; path: string }>; listeners: Set<(activity: SessionActivity) => void> };
+function fakeHost(): FakeHost {
+  const host: FakeHost = {
+    port: 4242, readOnly: false, context: null, workspaceList: [], listeners: new Set(),
+    workspaces: () => host.workspaceList,
+    reloadEngineProviders: async () => {},
+    onSessionActivity: (listener) => { host.listeners.add(listener); return () => host.listeners.delete(listener); },
+    runningSessions: async () => [],
+    sessionInfo: async (id) => ({ id, title: "Chat", parentId: null }),
+    updateEngineMcp: async () => true,
+    setEngineGlobalContext: async (input) => { host.context = input; },
+    log: () => {},
+  };
+  return host;
+}
+
+function caller(current: BrainsServerHooks) {
+  return async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const pathname = path.split("?")[0];
+    const route = current.routes.find((candidate) => candidate.method === method && new RegExp(`^${candidate.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`).test(pathname));
+    if (!route) throw new Error(`no route ${method} ${path}`);
+    const names = [...route.path.matchAll(/:([a-zA-Z]+)/g)].map((match) => match[1]);
+    const values = new RegExp(`^${route.path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`).exec(pathname)?.slice(1) ?? [];
+    const response = await route.handle(new Request(`http://local${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), Object.fromEntries(names.map((name, index) => [name, values[index]])));
+    return { status: response.status, body: await response.json() };
+  };
+}
+
+describe("de BonzaiWork-onderdelen in de config-map", () => {
+  test("meegeleverd plus eigen skills, eigen wint bij dezelfde naam; commando's en agent als tekst", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = await mkdtemp(join(tmpdir(), "harnas-personal-"));
+    cleanup.push(state, personal);
+    await mkdir(join(personal, ".opencode/skills/brein-mensen"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/brein-mensen/SKILL.md"), "---\nname: brein-mensen\ndescription: Mijn eigen versie\n---\n# Eigen\n");
+    await mkdir(join(personal, ".opencode/skills/mijn-samenvatting"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "---\nname: mijn-samenvatting\ndescription: Samenvatten zoals ik het wil\n---\n# Samenvatting\n");
+    // A folder without SKILL.md is not a skill.
+    await mkdir(join(personal, ".opencode/skills/leeg"), { recursive: true });
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/dagstart.md"), "---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    const composed = await composeHarness({ stateDirectory: state, personalRoot: personal, soul: "# SOUL\n\nIk ben jouw agent.\n" });
+    expect(composed.version).toBe(HARNESS_VERSION);
+    expect(composed.skills["brein-mensen"]).toBe(join(personal, ".opencode/skills/brein-mensen"));
+    expect(composed.skills["mijn-samenvatting"]).toBe(join(personal, ".opencode/skills/mijn-samenvatting"));
+    expect(composed.skills.leeg).toBeUndefined();
+    expect(composed.commands.onthoud).toContain("$ARGUMENTS");
+    expect(composed.commands.capture).toContain("HARNESS/vault/capture.md");
+    expect(composed.commands.dagstart).toBe("---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    // The agent "Agent": our frontmatter, the personal brain's SOUL.md as its words.
+    expect(composed.agents.agent).toContain("mode: primary");
+    expect(composed.agents.agent).toContain("Ik ben jouw agent.");
+    expect(composed.agents.agent).not.toContain("Je bent de agent van de gebruiker");
+    expect(withSoul("---\nmode: primary\n---\nBUNDEL\n", null)).toBe("---\nmode: primary\n---\nBUNDEL\n");
+    expect(withSoul("---\nmode: primary\n---\nBUNDEL\n", "  ")).toBe("---\nmode: primary\n---\nBUNDEL\n");
+    const views = composed.items.map((item) => `${item.kind}:${item.name}:${item.source}`);
+    expect(views).toContain("skill:brein-mensen:personal");
+    expect(views).not.toContain("skill:brein-mensen:bundled");
+    expect(views).toContain("command:capture:bundled");
+    expect(views).toContain("command:dagstart:personal");
+    expect(views).toContain("agent:agent:bundled");
+    expect(views.some((view) => view.startsWith("template:"))).toBe(false);
+    expect((await personalItems(personal)).map((item) => item.description)).toContain("Samenvatten zoals ik het wil");
+    // Without a personal brain the bundle's skill counts, with the shipped agent text; an older materialized version is cleaned up.
+    await mkdir(join(state, "harness", "0.0.1"), { recursive: true });
+    const plain = await composeHarness({ stateDirectory: state, personalRoot: null });
+    expect(plain.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
+    expect(existsSync(join(plain.skills["brein-mensen"], "SKILL.md"))).toBe(true);
+    expect(plain.agents.agent).toContain("Je bent de agent van de gebruiker");
+    expect(existsSync(join(state, "harness", "0.0.1"))).toBe(false);
+  });
+
+  test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en staat in de geschiedenis", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn brein");
+    const project = join(state, "Offertes");
+    cleanup.push(state);
+    await mkdir(join(project, ".opencode/skills/offerte-check"), { recursive: true });
+    await writeFile(join(project, ".opencode/skills/offerte-check/SKILL.md"), "---\nname: offerte-check\ndescription: Een offerte controleren\n---\n# Controle\n");
+    await writeFile(join(project, ".opencode/skills/offerte-check/check.py"), "print('ok')\n");
+    await writeFile(join(project, ".opencode/skills/offerte-check/logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]));
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }, { id: "ws_offertes", path: project }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    // Before a personal brain: the bundle alone.
+    expect(host.context?.commands.capture).toContain("HARNESS/vault/capture.md");
+    expect(host.context?.agents.agent).toContain("Je bent de agent van de gebruiker");
+    expect((await call("GET", "/bonzaiwork/harness")).body).toMatchObject({ version: HARNESS_VERSION, personal: null });
+    await mkdir(personal, { recursive: true });
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    // Mijn agent is the bonzaiwork-brain starter: SOUL.md is the agent's prompt, and goes into every chat too.
+    expect(existsSync(join(personal, "SOUL.md"))).toBe(true);
+    const soul = (await readFile(join(personal, "SOUL.md"), "utf8")).trim();
+    expect(host.context?.agents.agent).toContain(soul.split("\n").at(-1) ?? "");
+    expect(host.context?.agents.agent).toContain("mode: primary");
+    expect(host.context?.instructions).toContain("# SOUL.md");
+    // The harness route: what counts now.
+    const listed = await call("GET", "/bonzaiwork/harness");
+    expect(listed.body).toMatchObject({ version: HARNESS_VERSION, personal: "ws_mijn" });
+    const items = listed.body.items as Array<{ kind: string; name: string; source: string; version: string | null }>;
+    expect(items).toContainEqual(expect.objectContaining({ kind: "skill", name: "brein-mensen", source: "bundled", version: HARNESS_VERSION }));
+    expect(items.some((item) => item.kind === "agent" && item.name === "agent")).toBe(true);
+
+    // "Overal gebruiken" with move: text files travel, the binary stays behind, the project loses its copy.
+    const adopted = await call("POST", "/bonzaiwork/brains/ws_mijn/skills/adopt", { fromWorkspaceId: "ws_offertes", name: "offerte-check", move: true });
+    expect(adopted.status).toBe(200);
+    expect(existsSync(join(personal, ".opencode/skills/offerte-check/check.py"))).toBe(true);
+    expect(existsSync(join(personal, ".opencode/skills/offerte-check/logo.png"))).toBe(false);
+    expect(existsSync(join(project, ".opencode/skills/offerte-check"))).toBe(false);
+    expect(host.context?.skills["offerte-check"]).toBe(join(personal, ".opencode/skills/offerte-check"));
+    expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "offerte-check", source: "personal", version: null }));
+    const git = await createGit({ stateDirectory: join(state, "check") });
+    const history = () => git.ok(["log", "--format=%s", "--name-only"], { cwd: personal, gitDir: join(state, "history", "ws_mijn.git"), workTree: personal });
+    expect(await history()).toContain(".opencode/skills/offerte-check/check.py");
+    expect(await history()).toContain(".opencode/skills/offerte-check/SKILL.md");
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/skills/adopt", { fromWorkspaceId: "ws_offertes", name: "bestaat-niet" })).status).toBe(404);
+    expect((await call("POST", "/bonzaiwork/brains/ws_offertes/skills/adopt", { fromWorkspaceId: "ws_mijn", name: "offerte-check" })).status).toBe(404);
+
+    // A new skill from the Agent page, then removed.
+    const saved = await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/mijn-samenvatting", { description: "Samenvatten zoals ik het wil", content: "# Samenvatting\n\n1. Drie punten.\n" });
+    expect(saved.status).toBe(200);
+    expect(await readFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "utf8")).toBe("---\nname: mijn-samenvatting\ndescription: Samenvatten zoals ik het wil\n---\n\n# Samenvatting\n\n1. Drie punten.\n");
+    expect(Object.keys(host.context?.skills ?? {})).toContain("mijn-samenvatting");
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/Fout Naam", { content: "x" })).status).toBe(400);
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/leeg", {})).status).toBe(400);
+    expect((await call("PUT", "/bonzaiwork/brains/ws_offertes/skills/x", { content: "x" })).status).toBe(404);
+    expect((await call("DELETE", "/bonzaiwork/brains/ws_mijn/skills/mijn-samenvatting")).status).toBe(200);
+    expect(existsSync(join(personal, ".opencode/skills/mijn-samenvatting"))).toBe(false);
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("mijn-samenvatting");
+    // The personal brain holds no copies of the BonzaiWork-onderdelen: the app provides them.
+    expect(existsSync(join(personal, ".opencode/skills/brein-mensen"))).toBe(false);
+    expect(existsSync(join(personal, ".opencode/commands/capture.md"))).toBe(false);
+    // The own skill is readable inside the closed config folder; the config folder itself stays closed.
+    expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${personal}/*`);
+  });
+
+  test("BONZAIWORK_HARNESS=0: alleen de eigen skills, geen commando's of agent, de route is er niet", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn brein");
+    cleanup.push(state);
+    await mkdir(join(personal, ".opencode/skills/eigen"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/eigen/SKILL.md"), "---\nname: eigen\ndescription: Eigen\n---\n");
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state, BONZAIWORK_HARNESS: "0" } });
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    expect((await call("GET", "/bonzaiwork/harness")).status).toBe(404);
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    // The old setup as a whole: the old personal template, the own skills folder, nothing shipped.
+    expect(existsSync(join(personal, "_meta/voorkeuren.md"))).toBe(true);
+    expect(existsSync(join(personal, "SOUL.md"))).toBe(false);
+    expect(host.context?.skills).toEqual({ eigen: join(personal, ".opencode/skills/eigen") });
+    expect(host.context?.commands).toEqual({});
+    expect(host.context?.agents).toEqual({});
+    expect((await call("GET", "/bonzaiwork/brains/settings")).body.managedSkills).toBe(false);
+    expect(existsSync(join(state, "harness"))).toBe(false);
+  });
+});

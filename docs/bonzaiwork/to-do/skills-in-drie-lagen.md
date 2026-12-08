@@ -1,5 +1,9 @@
 # Skills in drie lagen: BonzaiWork, project en persoonlijk
 
+> **Gebouwd** (8 december 2026, fase 4 PR A van [`brein-harnas-plan.md`](../brein-harnas-plan.md) §4.1; besluit P1 in de
+> [README](../README.md)). De antwoorden op de open vragen staan bij P1. Dit document blijft staan omdat de kennisbank ernaar
+> verwijst; het beschrijft de stand van vóór die PR.
+
 Stand: 7 december 2026. Dit is een plan voor later, geen bouwopdracht: het staat in [`to-do/`](./README.md)
 tot het gebouwd is. Het is vastgelegd in fonteijne/openwork#59 (het bonzaiwork-brain-sjabloon en dromen),
 maar hoort niet bij wat die PR bouwt, en er is niets van gebouwd. Wat nog gemeten moet worden, staat als

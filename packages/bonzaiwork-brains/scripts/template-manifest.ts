@@ -1,7 +1,6 @@
 /**
  * Writes src/template-files.ts from templates/: every file there is bundled as text
- * (`with { type: "text" }`), except vendor/README.md, which only documents the vendored skills.
- * test/okf.test.ts checks that the manifest is complete.
+ * (`with { type: "text" }`). test/okf.test.ts checks that the manifest is complete.
  *
  *   bun scripts/template-manifest.ts
  */
@@ -11,7 +10,7 @@ import { join, relative, sep } from "node:path";
 const PACKAGE = join(import.meta.dir, "..");
 const TEMPLATES = join(PACKAGE, "templates");
 const MANIFEST = join(PACKAGE, "src/template-files.ts");
-const SKIPPED = new Set(["vendor/README.md"]);
+const SKIPPED = new Set<string>();
 
 async function listFiles(dir: string): Promise<string[]> {
   const found: string[] = [];

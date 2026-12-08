@@ -110,9 +110,18 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 
 **Breinen**
 
-- **Skills en commando's zitten in de app.** `/verwerk`, `/vastleggen`, `/onderhoud` en `/werkwijze` en de
-  bijbehorende skills werken in elk project en gaan mee met een update. Een nieuw brein krijgt er geen
-  kopie meer van.
+- **De onderdelen van BonzaiWork zitten in de app, met een versie.** De commando's `/capture`, `/triage`,
+  `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` en `/onthoud`, de skill `brein-mensen`
+  en de agent "Agent" werken in elk project en gaan mee met een update. Een nieuw brein krijgt er geen kopie
+  van. Elk commando volgt de werkwijze in `HARNESS/vault/` van het brein waarin je werkt; de oude
+  `/verwerk`, `/vastleggen`, `/onderhoud` en `/werkwijze` zijn weg.
+- **Je eigen skills werken overal.** Op de pagina Agent staat "Werkwijzen en skills": wat van BonzaiWork komt
+  (met versie) en wat van jou is. Daar maak, bewerk en verwijder je eigen skills; ze tellen meteen in elk
+  project. Bij een skill van een project staat onder Werkwijzen "Overal gebruiken": kopiëren of verhuizen naar
+  je agent. Bij dezelfde naam wint het project, dan jouw skill, dan die van BonzaiWork. Je eigen skills en
+  commando's (ook scripts erin) gaan mee in de geschiedenis van je agent en komen zo mee op een tweede laptop.
+- **De agent "Agent"** staat in de agent-kiezer en is de standaard in Mijn agent. Zijn karakter is `SOUL.md`
+  van je agent.
 - **"Vraag de agent"** op de kaart "Bijwerken is gestopt": start een chat die het probleem in het brein oplost.
 
 **Eigen icoon en naam**
@@ -171,9 +180,9 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   of model (standaard `gpt-6-luna`), of pauzeer je hem. Zet je de schakelaar uit, dan verdwijnt de routine. Een agent zonder `USER.md` of `SOUL.md` (een bestaande)
   krijgt dat bestand bij het eerste voorstel dat je accepteert. Uitzetten voor iedereen op een laptop:
   `BONZAIWORK_DREAMING=0`.
-- **Eigen skills in de map van je agent** (`.opencode/skills`) tellen niet meer mee in andere projecten.
-- Een brein dat nog een oude kopie van de skills in zijn repo heeft, blijft in dat project die oude versie
-  gebruiken. Wil je de versie uit de app, haal de map `.opencode/skills` dan zelf uit de repo.
+- Een brein dat nog een oude kopie van skills of commando's in zijn repo heeft, blijft in dat project die
+  oude versie gebruiken (het project wint). Wil je de versie uit de app, haal de map `.opencode/skills` of
+  `.opencode/commands` dan zelf uit de repo.
 - Bestaande projecten houden hun naam: een al aangemaakt "Mijn brein" heet niet vanzelf "Mijn agent".
 - Je agent staat niet meer tussen de projecten in de zijbalk; hij heeft zijn eigen pagina.
 - De breinpil in de bovenbalk is weg: het brein staat onder Instellingen › Brein van het project.
@@ -183,10 +192,11 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Upstream**: OpenWork `v0.18.64`, `v0.18.65` en `v0.18.66` zijn meegenomen (`main` stond op een stand
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
-  - `BONZAIWORK_MANAGED_SKILLS=0`: de oude opzet van skills en het persoonlijke brein;
+  - `BONZAIWORK_HARNESS=0`: de oude opzet van skills en het persoonlijke brein (geen onderdelen uit de app,
+    geen eigen skills in elk project, geen agent "Agent"); vervangt `BONZAIWORK_MANAGED_SKILLS=0`;
   - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
   - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`: een nieuwe agent krijgt weer het oude persoonlijke sjabloon
-    (`BONZAIWORK_MANAGED_SKILLS=0` doet dat ook);
+    (`BONZAIWORK_HARNESS=0` doet dat ook);
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
 - **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie

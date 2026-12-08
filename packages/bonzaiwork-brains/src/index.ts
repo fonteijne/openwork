@@ -6,7 +6,7 @@ export {
 } from "./ssh.ts";
 export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
-export { commandRunsShell, findTrustItems, mcpServerNames, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
+export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
 export {
   BrainCloneError, BrainSync, type Author, type BrainKind, type BrainMode, type BrainRecord, type BrainState,
   type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
@@ -24,3 +24,4 @@ export { checkContract, contentWarnings, isStageContract } from "./icm.ts";
 export { applyTemplate, brainTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
 export { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 export { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
+export { composeHarness, isTextFile, materializeHarness, personalItems, withSoul, type ComposedHarness, type HarnessSource, type HarnessView } from "./harness.ts";

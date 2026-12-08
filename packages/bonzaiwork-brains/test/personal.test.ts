@@ -1,3 +1,5 @@
+import { HARNESS_VERSION } from "@bonzaiwork/harness";
+
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -172,7 +174,7 @@ describe("het persoonlijke brein in de server", () => {
     const state = await mkdtemp(join(tmpdir(), "state-"));
     cleanup.push(state);
     const listeners = new Set<(activity: SessionActivity) => void>();
-    const host: BrainsHost & { mcp: Record<string, unknown>; context: { instructions: string | null; skillsDirectory: string | null } | null } = {
+    const host: BrainsHost & { mcp: Record<string, unknown>; context: { instructions: string | null; skills: Record<string, string>; commands: Record<string, string> } | null } = {
       port: 4242, readOnly: false, mcp: {}, context: null,
       workspaces: () => [{ id: "ws_mijn", path: root }, { id: "ws_ander", path: join(state, "ander") }],
       reloadEngineProviders: async () => {},
@@ -212,7 +214,8 @@ describe("het persoonlijke brein in de server", () => {
     expect(host.context?.instructions).toContain("# USER.md — The person");
     expect(host.context?.instructions).toContain("persoonlijk_brein_*`-tools, niet in het project van de chat");
     // Skills and commands come from the app, not from the vault; nothing of them is copied into it.
-    expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));
+    expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
+    expect(host.context?.commands.capture).toContain("HARNESS/vault/capture.md");
     expect(existsSync(join(root, ".opencode"))).toBe(false);
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:Dagboek/*", "edit:_meta/voorkeuren.md"]));
 
@@ -284,7 +287,7 @@ describe("het persoonlijke brein in de server", () => {
     cleanup.push(state);
     const listeners = new Set<(activity: SessionActivity) => void>();
     let live: string[] = [];
-    const host: BrainsHost & { context: { instructions: string | null; skillsDirectory: string | null } | null } = {
+    const host: BrainsHost & { context: { instructions: string | null; skills: Record<string, string>; commands: Record<string, string> } | null } = {
       port: 4242, readOnly: false, context: null,
       workspaces: () => [{ id: "ws_mijn", path: root }, { id: "ws_ander", path: join(state, "ander") }],
       reloadEngineProviders: async () => {},
@@ -333,7 +336,7 @@ describe("het persoonlijke brein in de server", () => {
     expect((await call("GET", "/bonzaiwork/brains", {})).body.brains).toEqual([]);
     expect(host.context?.instructions).toContain("Voer zelf nooit git uit");
     expect(host.context?.instructions).not.toContain("Altijd in drie punten");
-    expect(host.context?.skillsDirectory).toBe(join(state, "managed", "skills"));
+    expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
     expect(resources()).not.toContain("read:Dagboek/*");
     expect(resources()).not.toContain("edit:_meta/voorkeuren.md");
     expect(resources()).not.toContain(`read:${root}/*`);

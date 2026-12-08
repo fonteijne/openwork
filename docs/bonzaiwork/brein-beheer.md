@@ -177,3 +177,12 @@ shell-opdrachten hebben geen toestemming nodig.
 
 BonzaiWork levert zijn eigen git mee (git 2.56, zonder HTTPS-ondersteuning); collega's hoeven git niet te
 installeren. Alleen SSH moet er zijn; dat zit standaard in macOS, Windows 10/11 en Linux.
+
+## 8. De onderdelen van BonzaiWork
+
+De commando's (`/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`,
+`/onthoud`), de skill `brein-mensen` en de agent "Agent" komen uit de app zelf
+(`packages/bonzaiwork-harness`, met een versie) en staan niet in de repo. Elk commando volgt de werkwijze in
+`HARNESS/vault/` van het brein waarin de sessie loopt: pas die aan als je team iets anders wil, niet het commando.
+Staat er toch een skill of commando met dezelfde naam in de repo (`.opencode/skills/`, `.opencode/commands/`),
+dan wint die van het project; wil je de versie uit de app, haal de kopie dan uit de repo.

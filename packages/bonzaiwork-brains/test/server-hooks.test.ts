@@ -15,7 +15,7 @@ afterEach(async () => {
 
 type FakeHost = BrainsHost & {
   emit(activity: SessionActivity): void; reloads: number; running: string[]; workspaceList: Array<{ id: string; path: string }>; followed: string[];
-  mcp: Record<string, Record<string, unknown> | null>; context: { instructions: string | null; skillsDirectory: string | null } | null;
+  mcp: Record<string, Record<string, unknown> | null>; context: { instructions: string | null; skills: Record<string, string> } | null;
 };
 
 function fakeHost(): FakeHost {

@@ -12,7 +12,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-code, at: 2026-12-05T12:19:47.133Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
@@ -40,7 +40,7 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   het instructiebestanden: de AI past ze niet zelf aan ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)).
   Bijwerken gaat via een kaart, elke nacht voorgesteld door de droom ([S4](dromen.md)).[^readme]
 - Een brein waarvan de `AGENTS.md` met de kop van de router begint ("AGENTS.md — …"), heet naar zijn map.
-- `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` zet het oude persoonlijke sjabloon terug; `BONZAIWORK_MANAGED_SKILLS=0`,
+- `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` zet het oude persoonlijke sjabloon terug; `BONZAIWORK_HARNESS=0` (eerder `BONZAIWORK_MANAGED_SKILLS=0`),
   de oude opzet als geheel, ook.[^readme]
 
 ## Gevolgen

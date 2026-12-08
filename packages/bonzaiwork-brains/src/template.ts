@@ -2,7 +2,6 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { appendLog, renderIndexes } from "./okf.ts";
-import { isManagedSource } from "./managed.ts";
 import { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 import { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
 import { TEMPLATE_FILES } from "./template-files.ts";
@@ -22,13 +21,13 @@ import { TEMPLATE_FILES } from "./template-files.ts";
  * `_meta/`, `_templates/`, an OKF bundle in `knowledge/` and `workflows/`.
  *
  * Writes only what is missing: an existing file is never replaced, an existing `AGENTS.md` gets
- * the routing added below it. The skills and commands are not part of a brain: the app ships them
- * to every project (managed.ts). `skills: true` is the old behaviour, a copy in the brain itself;
- * a starter never gets one.
+ * the routing added below it. Skills and commands are not part of a template: the app provides
+ * the BonzaiWork-onderdelen to every project (harness.ts), the user's own live in the personal
+ * brain under `.opencode/`.
  */
 export type TemplateKind = "project" | "personal";
 
-export type TemplateOptions = { skills?: boolean; legacyProject?: boolean; legacyPersonal?: boolean };
+export type TemplateOptions = { legacyProject?: boolean; legacyPersonal?: boolean };
 
 /** Where each kind's starter lives under templates/, and which repository it was pulled from. */
 const STARTERS: Record<TemplateKind, { folder: string; source: { repository: string; commit: string } }> = {
@@ -49,10 +48,8 @@ export function templateTargets(kind: TemplateKind, options: TemplateOptions = {
       if (source.startsWith(starter)) targets.set(source.slice(starter.length), source);
       continue;
     }
-    if (!options.skills && isManagedSource(source)) continue;
     if (source.startsWith("common/")) targets.set(source.slice("common/".length), source);
     else if (source.startsWith(kind === "project" ? "team/" : "personal/")) targets.set(source.slice(source.indexOf("/") + 1), source);
-    else if (source.startsWith("vendor/")) targets.set(`.opencode/skills/${source.slice("vendor/".length)}`, source);
   }
   return targets;
 }

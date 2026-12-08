@@ -7,6 +7,7 @@ import {
   type BrainStatus,
   type ConceptView,
   type DreamingSettings,
+  type HarnessInfo,
   type HistoryAuthor,
   type PreferenceProposal,
   type TrustItem,
@@ -39,7 +40,24 @@ type DemoBrains = {
   reads?: Record<string, string[]>;
   /** The nightly dream's switch (off until turned on). */
   dreaming?: { enabled: boolean; coveredUntil: number | null };
+  /** The user's own skills in Mijn agent (brein-harnas-plan §1.4). */
+  ownSkills?: Array<{ name: string; description: string; content: string }>;
 };
+
+const DEMO_HARNESS_VERSION = "1.0.0";
+/** The BonzaiWork-onderdelen as the app ships them (packages/bonzaiwork-harness). */
+const DEMO_HARNESS: HarnessInfo["items"] = [
+  { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iemand opzoeken of bijwerken in 31 People van een brein." },
+  { kind: "command", name: "capture", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iets vastleggen in de inbox van het brein" },
+  { kind: "command", name: "triage", source: "bundled", version: DEMO_HARNESS_VERSION, description: "De inbox van het brein verwerken" },
+  { kind: "command", name: "retrieve", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een vraag beantwoorden uit het brein, met bronnen" },
+  { kind: "command", name: "review", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Het brein nalopen op verouderde en losse notities" },
+  { kind: "command", name: "record-decision", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een besluit vastleggen als ADR" },
+  { kind: "command", name: "express", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een stuk schrijven uit wat het brein weet" },
+  { kind: "command", name: "session-close", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Dit gesprek afsluiten: journaal, taken, open punten" },
+  { kind: "command", name: "onthoud", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Leg uit dit gesprek vast wat ook buiten dit project telt" },
+  { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
+];
 
 const DEMO_WORKFLOW: Omit<Workflow, "stages"> & { stages: Array<Omit<WorkflowStage, "state" | "failure" | "missing">> } = {
   name: "offerte-maken",
@@ -115,6 +133,7 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
         : [],
     verified: {},
     dreaming: state === "dromen" ? { enabled: true, coveredUntil: now - 6 * 60 * MIN } : { enabled: false, coveredUntil: null },
+    ownSkills: [{ name: "klantmail-schrijven", description: "Een klantmail in mijn toon, kort en zonder jargon", content: "# Klantmail\n\n1. Begin met de kern.\n2. Eén vraag per mail.\n" }],
   };
 }
 
@@ -374,6 +393,29 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" }, existingFolder: false }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },
     proposals: async () => structuredClone(state.proposals),
+    async harness() {
+      await later(80);
+      const personal = Object.entries(state.brains).find(([, entry]) => entry.kind === "personal")?.[0] ?? null;
+      const own = (state.ownSkills ?? []).map((skill) => ({ kind: "skill" as const, name: skill.name, source: "personal" as const, version: null, description: skill.description }));
+      // Like the server: the user's own skill wins a name clash with the bundle.
+      const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own];
+      return { version: DEMO_HARNESS_VERSION, items, personalId: personal };
+    },
+    async adoptSkill(_personalId, _fromProjectId, name, _move) {
+      await later(300);
+      state.ownSkills = [...(state.ownSkills ?? []).filter((skill) => skill.name !== name), { name, description: "Overgenomen uit een project", content: "# Overgenomen\n" }];
+      save();
+    },
+    async savePersonalSkill(_personalId, input) {
+      await later(200);
+      state.ownSkills = [...(state.ownSkills ?? []).filter((skill) => skill.name !== input.name), input];
+      save();
+    },
+    async removePersonalSkill(_personalId, name) {
+      await later(200);
+      state.ownSkills = (state.ownSkills ?? []).filter((skill) => skill.name !== name);
+      save();
+    },
     dreaming: async () => dreamingView(),
     async setDreaming(enabled) {
       await later();

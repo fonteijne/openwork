@@ -20,6 +20,7 @@
     "template:pull:personal": "bun scripts/pull-brain-template.ts personal"
   },
   "dependencies": {
+    "@bonzaiwork/harness": "workspace:*",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
