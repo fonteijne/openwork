@@ -207,3 +207,40 @@ De commando's (`/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`
 `HARNESS/vault/` van het brein waarin de sessie loopt: pas die aan als je team iets anders wil, niet het commando.
 Staat er toch een skill of commando met dezelfde naam in de repo (`.opencode/skills/`, `.opencode/commands/`),
 dan wint die van het project; wil je de versie uit de app, haal de kopie dan uit de repo.
+
+Staat zo'n kopie in de repo van een projectbrein (bijvoorbeeld uit de tijd dat BonzaiWork ze nog in elk brein
+schreef, of overgenomen uit de teamrepo van §9), dan herkent BonzaiWork hem aan de regel `harness: <naam>@<versie>`
+in de frontmatter of aan de vingerafdruk van een eerder geleverde versie. Is hij ouder dan wat BonzaiWork nu levert,
+dan staat hij op dezelfde kaart: ongewijzigd met **Bijwerken** (één commit "BonzaiWork-onderdelen bijgewerkt naar
+<versie>", of "Skills van je team bijgewerkt naar <versie>" als de teamrepo hem levert) of **Uit het project halen**
+(één commit "BonzaiWork-onderdelen uit het project gehaald; BonzaiWork levert ze"; daarna werkt het onderdeel
+alleen nog in BonzaiWork en blijft het vanzelf actueel); door jullie aangepast met **Verschillen bekijken**,
+**Versie van BonzaiWork overnemen** of **Zo laten**. Een eigen skill met toevallig dezelfde naam, zonder die regel
+en zonder bekende vingerafdruk, laat de kaart met rust.
+
+## 9. Skills voor je team in één repo
+
+Wil je team eigen skills, commando's of agents die in **elk** project gelden, zet ze dan in één aparte repo
+en laat elke collega die koppelen bij Instellingen → Breinen → "Skills van je team". BonzaiWork haalt hem
+alleen-lezen op (`<state>/harness-repo/`, geen project in de zijbalk) en werkt hem elke 10 minuten bij, of
+meteen met "Nu bijwerken"; niemand schrijft er vanuit de app in.
+
+Indeling:
+
+```
+harness.json            { "version": "1.2.0", "items": { "skill:<naam>": { "versions": { "1.2.0": "<sha256>" } } } }
+skills/<naam>/SKILL.md  (plus bestanden die de skill nodig heeft)
+commands/<naam>.md
+agents/<naam>.md
+```
+
+- Maak of ververs `harness.json` met `node packages/bonzaiwork-harness/scripts/manifest.mjs --root <map>` na
+  elke wijziging, en verhoog `version`. Oude vingerafdrukken blijven staan: zo herkent BonzaiWork een
+  ongewijzigde kopie van een eerdere versie in een projectbrein en biedt daar "Bijwerken" of "Uit het project
+  halen" aan (§8). Een onderdeel dat je weghaalt, blijft in `harness.json` staan met `removed: true`.
+- Bij dezelfde naam wint een skill in het project, dan een eigen skill van de collega, dan de teamrepo, dan
+  BonzaiWork zelf. De chip bij een onderdeel zegt waar het vandaan komt ("Van je team 1.2.0").
+- Agents en commando's die shell-opdrachten uitvoeren komen pas mee nadat elke collega "Toestaan" koos (§6);
+  de kaart staat onder de rij "Skills van je team". `opencode.json` en plugins uit deze repo worden nooit gebruikt.
+- Bescherm de hoofdbranch zoals bij een brein (§3); wie de repo beheert, werkt er in een editor of via een
+  pull request in. "Loskoppelen" haalt de kopie van de app weg; kopieën in projectbreinen blijven staan.

@@ -20,7 +20,7 @@ import { attempt, humanize, NAME_PATTERN, slugify } from "./shared";
 export type MethodScope = "project" | "global";
 
 /** Where a method for every project comes from (brein-harnas-plan): BonzaiWork itself, or the user's own brain. */
-type Origin = { source: "bundled" | "personal"; version: string | null } | null;
+type Origin = { source: "bundled" | "repo" | "personal"; version: string | null } | null;
 
 /** A skill or a command as one list item: a title people read, when it applies, how it starts. */
 type Method =
@@ -62,7 +62,7 @@ export function useMethods(projectId: string | null, scope: MethodScope) {
 function OriginChip(props: { origin: Origin }) {
   if (!props.origin) return null;
   if (props.origin.source === "personal") return <Chip tone="accent">{copy.brain.harness.fromYou}</Chip>;
-  return <Chip>{copy.brain.harness.fromBonzai(props.origin.version)}</Chip>;
+  return <Chip>{props.origin.source === "repo" ? copy.brain.harness.fromTeam(props.origin.version) : copy.brain.harness.fromBonzai(props.origin.version)}</Chip>;
 }
 
 /**

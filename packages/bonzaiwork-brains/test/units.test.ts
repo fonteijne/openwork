@@ -44,6 +44,13 @@ describe("vertrouwen", () => {
     expect(riskKind(".opencode/commands/x.md")).toBe("command");
     expect(riskKind("_tools/check.sh")).toBe("script");
     expect(riskKind(".opencode/skills/x/SKILL.md")).toBeNull();
+    // A team repository of skills (PR C) holds agents/ and commands/ at its root.
+    expect(riskKind("agents/verkoop.md")).toBeNull();
+    expect(riskKind("agents/verkoop.md", "harness")).toBe("agent");
+    expect(riskKind("commands/offerte.md", "harness")).toBe("command");
+    expect(riskKind("plugins/x.js", "harness")).toBe("plugin");
+    expect(riskKind(".opencode/agents/a.md", "harness")).toBe("agent");
+    expect(riskKind("skills/x/SKILL.md", "harness")).toBeNull();
     expect(commandRunsShell("Uit: !`git log`")).toBe(true);
     expect(commandRunsShell("Gebruik `code` en een !")).toBe(false);
   });

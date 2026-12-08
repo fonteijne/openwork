@@ -19,7 +19,9 @@ type RegistryFile = {
    * it stopped (its private repository, excluded folders, what was shared).
    */
   formerPersonal: BrainRecord | null;
-  /** Per brain: template files the user chose to leave as they are ("Zo laten"), keyed `template:<path>`, with the template version (pull date) that was declined. */
+  /** BonzaiWork-onderdelen beyond the bundle: the team's repository of skills (brein-harnas-plan §2.1, fase 4 PR C). */
+  harness: { repo: BrainRecord | null };
+  /** Per brain: items the user chose to leave as they are ("Zo laten"), keyed `template:<path>` or `<kind>:<name>`, with the version that was declined. */
   dismissed: Record<string, Record<string, string>>;
 };
 
@@ -70,6 +72,10 @@ function readAuthor(value: unknown): Author | null {
     ? { name: value.name, email: value.email } : null;
 }
 
+function readHarness(value: unknown): RegistryFile["harness"] {
+  return { repo: isRecord(value) ? readRecord(value.repo) : null };
+}
+
 function readDismissed(value: unknown): Record<string, Record<string, string>> {
   const dismissed: Record<string, Record<string, string>> = {};
   if (isRecord(value)) {
@@ -83,7 +89,7 @@ function readDismissed(value: unknown): Record<string, Record<string, string>> {
 }
 
 export class BrainRegistry {
-  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null, dismissed: {} };
+  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null, harness: { repo: null }, dismissed: {} };
   private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly file: string) {}
@@ -100,8 +106,16 @@ export class BrainRegistry {
       brains: Array.isArray(parsed.brains) ? parsed.brains.flatMap((entry) => readRecord(entry) ?? []) : [],
       reads: readReads(parsed.reads),
       formerPersonal: readRecord(parsed.formerPersonal),
+      harness: readHarness(parsed.harness),
       dismissed: readDismissed(parsed.dismissed),
     };
+  }
+
+  /** The team's repository of skills (fase 4 PR C); not a brain in `brains`, so nothing in the sidebar. */
+  get harness(): RegistryFile["harness"] { return this.data.harness; }
+  setHarness(harness: RegistryFile["harness"]): Promise<void> {
+    this.data = { ...this.data, harness };
+    return this.flush();
   }
 
   get author(): Author | null { return this.data.author; }

@@ -134,6 +134,42 @@ describe("proposals", () => {
   });
 });
 
+describe("skills van je team (PR C)", () => {
+  it("reads the team repository and items from it; the repo's actions go to the host with their timeouts", async () => {
+    const { brains, calls } = client({
+      "/bonzaiwork/harness/repo": { repo: { remote: "git@gitlab.com:team/skills.git", version: "2.1.0", status: { state: "needs_trust", kind: "project", mode: "read_only", pendingTrust: [{ path: "agents/verkoop.md", kind: "agent" }] } } },
+      "/bonzaiwork/harness": {
+        version: "1.2.0", personal: "w9",
+        items: [
+          { kind: "skill", name: "offerte-check", source: "repo", version: "2.1.0", description: "Controle" },
+          { kind: "skill", name: "brein-mensen", source: "bundled", version: "1.2.0", description: "Mensen" },
+          { kind: "skill", name: "klantmail", source: "personal", version: null, description: "" },
+        ],
+        repo: { remote: "git@gitlab.com:team/skills.git", version: "2.1.0", status: { state: "synced", kind: "project", mode: "read_only" } },
+      },
+    });
+    const info = await brains.harness();
+    expect(info.items.map((item) => [item.name, item.source])).toEqual([["offerte-check", "repo"], ["brein-mensen", "bundled"], ["klantmail", "personal"]]);
+    expect(info.repo).toMatchObject({ remote: "git@gitlab.com:team/skills.git", version: "2.1.0", status: { state: "synced", mode: "read_only" } });
+    const linked = await brains.linkTeamRepo("git@gitlab.com:team/skills.git");
+    expect(linked).toMatchObject({ version: "2.1.0", status: { state: "needs_trust", pendingTrust: [{ path: "agents/verkoop.md", kind: "agent" }] } });
+    expect(calls.at(-1)?.options).toMatchObject({ method: "PUT", body: { url: "git@gitlab.com:team/skills.git" }, host: true, timeoutMs: 180_000 });
+    await brains.unlinkTeamRepo();
+    expect(calls.at(-1)?.options).toMatchObject({ method: "DELETE", host: true });
+  });
+
+  it("without a team repository the harness says null", async () => {
+    const { brains } = client({ "/bonzaiwork/harness": { version: "1.2.0", items: [], personal: null, repo: null } });
+    expect((await brains.harness()).repo).toBeNull();
+  });
+
+  it("uit het project halen posts the copies to the host", async () => {
+    const { brains, calls } = client({ "/bonzaiwork/brains/w1/harness/remove": { changed: [".opencode/commands/onthoud.md"], status: { state: "synced", outdated: [] } } });
+    expect(await brains.harnessRemove("w1", [{ kind: "command", name: "onthoud" }])).toMatchObject({ state: "synced", outdated: [] });
+    expect(calls.at(-1)?.options).toMatchObject({ method: "POST", body: { items: [{ kind: "command", name: "onthoud" }] }, host: true, timeoutMs: 120_000 });
+  });
+});
+
 describe("dreaming", () => {
   it("reads the switch and the dream's routine, and turns it on with the host token", async () => {
     const { brains, calls } = client({

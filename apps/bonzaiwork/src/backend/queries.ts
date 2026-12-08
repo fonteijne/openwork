@@ -148,7 +148,8 @@ export function usePersonalBrain(): Brain | null {
 /** The BonzaiWork-onderdelen: what counts in every project (brein-harnas-plan); refreshed with the brains. */
 export function useHarness() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.harness, queryFn: () => backend.brains.harness(), enabled: backend.capabilities.harness, staleTime: 10_000 });
+  // Also the team repository's state: the server updates it every ten minutes (PR C).
+  return useQuery({ queryKey: keys.harness, queryFn: () => backend.brains.harness(), enabled: backend.capabilities.harness, staleTime: 10_000, refetchInterval: 30_000 });
 }
 
 export function useBrainHistory(projectId: string, enabled = true) {

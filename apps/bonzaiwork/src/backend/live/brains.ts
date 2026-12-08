@@ -16,6 +16,7 @@ import {
   type HarnessItem,
   type HarnessItemKind,
   type OutdatedItem,
+  type TeamRepo,
   type PreferenceProposal,
   type RemoteCheck,
   type RemoteProblem,
@@ -130,15 +131,22 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
 
 const ITEM_KINDS: readonly HarnessItemKind[] = ["skill", "command", "agent", "template"];
 
+function readTeamRepo(value: unknown): TeamRepo | null {
+  const status = readBrainStatus(field(value, "status"));
+  return rec(value) && status ? { remote: str(value, "remote") ?? null, version: str(value, "version") ?? null, status } : null;
+}
+
 function readHarness(value: unknown): HarnessInfo {
   return {
     version: str(value, "version") ?? "",
     items: list(value, "items").flatMap((item): HarnessItem[] => {
       const itemKind = ITEM_KINDS.find((entry) => entry === str(item, "kind"));
       const name = str(item, "name");
-      return itemKind && name ? [{ kind: itemKind, name, source: str(item, "source") === "personal" ? "personal" : "bundled", version: str(item, "version") ?? null, description: str(item, "description") ?? "" }] : [];
+      const source = str(item, "source");
+      return itemKind && name ? [{ kind: itemKind, name, source: source === "personal" ? "personal" : source === "repo" ? "repo" : "bundled", version: str(item, "version") ?? null, description: str(item, "description") ?? "" }] : [];
     }),
     personalId: str(value, "personal") ?? null,
+    repo: readTeamRepo(field(value, "repo")),
   };
 }
 
@@ -304,10 +312,15 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     harness: async () => readHarness(await req("/bonzaiwork/harness")),
     harnessDiff: async (projectId, kind, name) => str(await req(`${brain(projectId)}/harness/diff?kind=${enc(kind)}&name=${enc(name)}`), "diff") ?? "",
     harnessUpdate: async (projectId, items) => requireStatus(await req(`${brain(projectId)}/harness/update`, { method: "POST", body: { items }, ...host, timeoutMs: 120_000 })),
+    harnessRemove: async (projectId, items) => requireStatus(await req(`${brain(projectId)}/harness/remove`, { method: "POST", body: { items }, ...host, timeoutMs: 120_000 })),
     harnessDismiss: async (projectId, items) => requireStatus(await req(`${brain(projectId)}/harness/dismiss`, { method: "POST", body: { items }, ...host })),
     adoptSkill: async (personalId, fromProjectId, name, move) => void (await req(`${brain(personalId)}/skills/adopt`, { method: "POST", body: { fromWorkspaceId: fromProjectId, name, move }, ...host })),
     savePersonalSkill: async (personalId, input) => void (await req(`${brain(personalId)}/skills/${enc(input.name)}`, { method: "PUT", body: { description: input.description, content: input.content }, ...host })),
     removePersonalSkill: async (personalId, name) => void (await req(`${brain(personalId)}/skills/${enc(name)}`, { method: "DELETE", ...host })),
+    linkTeamRepo: async (url) => readTeamRepo(field(await req("/bonzaiwork/harness/repo", { method: "PUT", body: { url }, ...host, timeoutMs: 180_000 }), "repo")),
+    unlinkTeamRepo: async () => void (await req("/bonzaiwork/harness/repo", { method: "DELETE", ...host })),
+    trustTeamRepo: async (paths) => readTeamRepo(field(await req("/bonzaiwork/harness/repo/trust", { method: "POST", body: { paths }, ...host }), "repo")),
+    updateTeamRepo: async () => readTeamRepo(field(await req("/bonzaiwork/harness/repo/update", { method: "POST", ...host, timeoutMs: 120_000 }), "repo")),
     decide: async (proposalId, decision, text) => void (await req(`/bonzaiwork/brains/proposals/${enc(proposalId)}`, { method: "POST", body: { decision, ...(text ? { text } : {}) }, ...host })),
     async dreaming() {
       try {

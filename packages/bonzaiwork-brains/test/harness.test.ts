@@ -4,27 +4,38 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { HARNESS_VERSION, itemFingerprint } from "@bonzaiwork/harness";
+import { HARNESS_VERSION, harnessItems, itemFingerprint, readStamp, stampedFiles, type HarnessItem } from "@bonzaiwork/harness";
 
-import { composeHarness, currentTemplate, outdatedItems, outdatedTemplateFiles, personalItems, templateFile, unifiedDiff, withSoul } from "../src/harness.ts";
+import { composeHarness, currentTemplate, outdatedItems, outdatedTemplateFiles, personalItems, readTeamHarness, templateFile, unifiedDiff, updateItems, withSoul } from "../src/harness.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
 import { TEMPLATE_FILES } from "../src/template-files.ts";
 import { brainTemplateLabel, templateTargets } from "../src/template.ts";
+import { createWorld, type World } from "./world.ts";
 
 /**
  * Brein-harnas-plan fase 4 PR A: the BonzaiWork-onderdelen in the engine's config
  * folder (bundled, then the user's own), the agent "Agent" with the personal
  * brain's SOUL.md, and the user's own skills in the personal brain (§1.4).
  * PR B: outdated files of a PARACODE starter and the card's routes.
+ * PR C: the team's repository of skills (§2.1) and outdated copies in a project brain (H3).
  */
+let world: World | undefined;
 let hooks: BrainsServerHooks | undefined;
 const cleanup: string[] = [];
 afterEach(async () => {
   hooks?.stop();
   hooks = undefined;
+  await world?.dispose();
+  world = undefined;
   for (const dir of cleanup.splice(0)) await rm(dir, { recursive: true, force: true });
 });
+
+const bundled = (kind: HarnessItem["kind"], name: string): HarnessItem => {
+  const item = harnessItems().find((entry) => entry.kind === kind && entry.name === name);
+  if (!item) throw new Error(`${kind} ${name} ontbreekt in de BonzaiWork-onderdelen`);
+  return item;
+};
 
 type FakeHost = BrainsHost & { context: EngineGlobalContext | null; workspaceList: Array<{ id: string; path: string }>; listeners: Set<(activity: SessionActivity) => void> };
 function fakeHost(): FakeHost {
@@ -256,9 +267,12 @@ describe("verouderde sjabloonbestanden (PR B)", () => {
     const diff = await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=template&name=HARNESS%2Fvault%2Fsession-close.md");
     expect(diff.status).toBe(200);
     expect(String(diff.body.diff)).toContain("-# Eigen afsluiting");
-    expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=skill&name=brein-mensen")).status).toBe(400);
+    expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=skill&name=brein-mensen")).status).toBe(404);
+    expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=plugin&name=x")).status).toBe(400);
     expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=template&name=HARNESS%2Fvault%2Fbestaat-niet.md")).status).toBe(404);
-    expect(hooks.routes.some((route) => route.path.endsWith("/harness/remove"))).toBe(false);
+    // Mijn agent holds no copies of BonzaiWork-onderdelen (PR C): a copy action there is refused.
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/remove", { items: [{ kind: "skill", name: "brein-mensen" }] })).status).toBe(409);
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "skill", name: "brein-mensen" }] })).status).toBe(409);
     expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "../buiten.md" }] })).status).toBe(400);
     expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "taken.md" }] })).status).toBe(400);
     expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "SOUL.md" }] })).status).toBe(400);
@@ -278,5 +292,193 @@ describe("verouderde sjabloonbestanden (PR B)", () => {
     expect(dismissed.status).toBe(200);
     expect(dismissed.body.changed).toEqual([]);
     expect(JSON.parse(await readFile(join(state, "brains.json"), "utf8")).dismissed).toEqual({ ws_mijn: { "template:HARNESS/vault/capture.md": "2026-12-04" } });
+  });
+});
+
+describe("verouderde kopieën in een projectbrein (PR C, H3)", () => {
+  test("aangepast met stempel telt, zonder stempel niet, actueel niet; Mijn agent nooit", async () => {
+    const root = await mkdtemp(join(tmpdir(), "harnas-brain-"));
+    cleanup.push(root);
+    // Current copy, as an older template wrote it.
+    await mkdir(join(root, ".opencode/commands"), { recursive: true });
+    await writeFile(join(root, ".opencode/commands/onthoud.md"), stampedFiles(bundled("command", "onthoud")).get("onthoud.md") ?? "");
+    // A copy the team changed, stamped with an older version.
+    await mkdir(join(root, ".opencode/skills/brein-mensen"), { recursive: true });
+    await writeFile(join(root, ".opencode/skills/brein-mensen/SKILL.md"), "---\nname: brein-mensen\ndescription: Onze eigen mensen\nharness: brein-mensen@0.9.0\n---\n# Onze mensen\n");
+    // A command of the team's own with a BonzaiWork name but no stamp: not ours.
+    await writeFile(join(root, ".opencode/commands/triage.md"), "---\ndescription: Van het team\n---\nEigen.\n");
+    // A command the team changed, stamped older.
+    await writeFile(join(root, ".opencode/commands/capture.md"), "---\ndescription: Capture\nharness: capture@0.9.0\n---\nAnders.\n");
+    expect(await outdatedItems(root, { kind: "project" })).toEqual([
+      { kind: "command", name: "capture", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false },
+      { kind: "skill", name: "brein-mensen", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false },
+    ]);
+    expect(await outdatedItems(root, { kind: "project", dismissed: { "skill:brein-mensen": HARNESS_VERSION } })).toEqual([{ kind: "command", name: "capture", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false }]);
+    // Mijn agent never holds copies of BonzaiWork-onderdelen: its own skills are its own.
+    expect(await outdatedItems(root, { kind: "personal" })).toEqual([]);
+  });
+
+  test("bijwerken geeft één commit die de ander na bijwerken ziet; uit het project halen; zo laten; sjabloonbestand nooit weg", async () => {
+    world = await createWorld();
+    const item = bundled("skill", "brein-mensen");
+    // The team's copy: changed by them, from an older version.
+    await world.seed({ ".opencode/skills/brein-mensen/SKILL.md": "---\nname: brein-mensen\ndescription: Onze versie\nharness: brein-mensen@0.9.0\n---\n# Onze versie\n", ".opencode/commands/onthoud.md": "---\ndescription: Onthoud\nharness: onthoud@0.9.0\n---\nOns onthouden.\n" });
+    hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-a"), allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+    const host = fakeHost();
+    await hooks.start(host);
+    const call = caller(hooks);
+    const folder = join(world.root, "A");
+    const cloned = await call("POST", "/bonzaiwork/brains/clone", { url: world.url, folderPath: folder });
+    const jobId = String(cloned.body.jobId);
+    for (let attempt = 0; attempt < 200 && (await call("GET", `/bonzaiwork/brains/jobs/${jobId}`)).body.state === "running"; attempt += 1) await Bun.sleep(20);
+    host.workspaceList = [{ id: "ws_a", path: folder }];
+    const registered = await call("PUT", "/bonzaiwork/brains/ws_a", { jobId, mode: "auto" });
+    expect(registered.status).toBe(200);
+    const status = registered.body.status;
+    expect(status).toMatchObject({ kind: "project" });
+    expect((status as { outdated: unknown[] }).outdated).toEqual([
+      { kind: "command", name: "onthoud", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false },
+      { kind: "skill", name: "brein-mensen", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false },
+    ]);
+
+    // "Verschillen bekijken".
+    const diff = await call("GET", "/bonzaiwork/brains/ws_a/harness/diff?kind=skill&name=brein-mensen");
+    expect(diff.status).toBe(200);
+    expect(String(diff.body.diff)).toContain("-# Onze versie");
+    expect(String(diff.body.diff)).toContain(`+harness: brein-mensen@${HARNESS_VERSION}`);
+
+    // "Zo laten" hides the command for this version only.
+    const dismissed = await call("POST", "/bonzaiwork/brains/ws_a/harness/dismiss", { items: [{ kind: "command", name: "onthoud" }] });
+    expect((dismissed.body.status as { outdated: unknown[] }).outdated).toEqual([{ kind: "skill", name: "brein-mensen", from: "0.9.0", to: HARNESS_VERSION, modified: true, missing: false }]);
+
+    // "Versie van BonzaiWork overnemen": one commit, shared; the other user sees it after an update.
+    const updated = await call("POST", "/bonzaiwork/brains/ws_a/harness/update", { items: [{ kind: "skill", name: "brein-mensen" }] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.changed).toEqual([".opencode/skills/brein-mensen/SKILL.md"]);
+    expect((updated.body.status as { outdated: unknown[] }).outdated).toEqual([]);
+    const copy = await readFile(join(folder, ".opencode/skills/brein-mensen/SKILL.md"), "utf8");
+    expect(copy).toBe(stampedFiles(item).get("SKILL.md") ?? "");
+    expect(readStamp(copy)).toEqual({ name: "brein-mensen", version: HARNESS_VERSION });
+    expect(await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).toBe(`BonzaiWork-onderdelen bijgewerkt naar ${HARNESS_VERSION}\n`);
+    const other = await world.user("B");
+    await other.sync.prepareTurn();
+    expect(await readFile(join(other.path, ".opencode/skills/brein-mensen/SKILL.md"), "utf8")).toBe(copy);
+    expect((await other.sync.status()).outdated).toEqual([]);
+    // The team's version is in the history: "Zet deze notitie terug" still reaches it.
+    const history = await call("GET", "/bonzaiwork/brains/ws_a/history");
+    const entries = history.body.entries;
+    expect(Array.isArray(entries) && entries[0]).toMatchObject({ files: [".opencode/skills/brein-mensen/SKILL.md"] });
+
+    // "Uit het project halen": the copy goes, BonzaiWork provides it; one commit.
+    const removed = await call("POST", "/bonzaiwork/brains/ws_a/harness/remove", { items: [{ kind: "command", name: "onthoud" }] });
+    expect(removed.body.changed).toEqual([".opencode/commands/onthoud.md"]);
+    expect(existsSync(join(folder, ".opencode/commands/onthoud.md"))).toBe(false);
+    expect(await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).toBe("BonzaiWork-onderdelen uit het project gehaald; BonzaiWork levert ze\n");
+    await other.sync.prepareTurn();
+    expect(existsSync(join(other.path, ".opencode/commands/onthoud.md"))).toBe(false);
+    // A template file is updated or left as it is, never removed.
+    expect((await call("POST", "/bonzaiwork/brains/ws_a/harness/remove", { items: [{ kind: "template", name: "HARNESS/vault/capture.md" }] })).status).toBe(400);
+  });
+});
+
+describe("skills van je team (PR C)", () => {
+  test("een teamrepo levert skills in elk project, een agent pas na Toestaan, een nieuwe versie na bijwerken, en verouderde kopieën kennen de teamversie", async () => {
+    world = await createWorld({ empty: true });
+    const skill = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`;
+    const manifest = (version: string, items: Record<string, Map<string, string>>) => JSON.stringify({ version, items: Object.fromEntries(Object.entries(items).map(([key, files]) => [key, { versions: { [version]: itemFingerprint(files) } }])) });
+    const offerteCheck = new Map([["SKILL.md", skill("offerte-check", "Een offerte controleren op ons beleid")]]);
+    const teamOwn = new Map([["SKILL.md", skill("brein-mensen", "Onze eigen manier om mensen bij te houden")]]);
+    await world.seed({
+      "harness.json": manifest("2.0.0", { "skill:offerte-check": offerteCheck, "skill:brein-mensen": teamOwn }),
+      "skills/offerte-check/SKILL.md": offerteCheck.get("SKILL.md") ?? "",
+      "skills/brein-mensen/SKILL.md": teamOwn.get("SKILL.md") ?? "",
+      "agents/verkoop.md": "---\ndescription: Verkoopagent\nmode: primary\n---\nVERKOOP\n",
+      "commands/offerte.md": "---\ndescription: Offerte\n---\nMaak een offerte. $ARGUMENTS\n",
+    }, "team 2.0.0");
+    const state = join(world.root, "state");
+    hooks = createBrainsServerHooks({ stateDirectory: state, allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+    const host = fakeHost();
+    const project = join(world.root, "Offertes");
+    await mkdir(join(project, ".opencode/skills/offerte-check"), { recursive: true });
+    host.workspaceList = [{ id: "ws_offertes", path: project }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    expect((await call("GET", "/bonzaiwork/harness")).body.repo).toBeNull();
+    expect((await call("DELETE", "/bonzaiwork/harness/repo")).status).toBe(404);
+    expect((await call("PUT", "/bonzaiwork/harness/repo", { url: "niet een link" })).status).toBe(400);
+
+    // Link: skills and the command count at once; the agent waits for trust.
+    const linked = await call("PUT", "/bonzaiwork/harness/repo", { url: world.url });
+    expect(linked.status).toBe(200);
+    const repo = linked.body.repo as { remote: string; version: string; status: { state: string; pendingTrust: Array<{ path: string; kind: string }> } };
+    expect(repo.version).toBe("2.0.0");
+    expect(repo.status.pendingTrust.map((entry) => `${entry.kind}:${entry.path}`)).toEqual(["agent:agents/verkoop.md"]);
+    expect(host.context?.skills["offerte-check"]).toBe(join(state, "harness-repo", "skills", "offerte-check"));
+    expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness-repo", "skills", "brein-mensen"));
+    expect(host.context?.commands.offerte).toContain("Maak een offerte.");
+    expect(host.context?.agents.verkoop).toBeUndefined();
+    const items = (await call("GET", "/bonzaiwork/harness")).body.items as Array<{ kind: string; name: string; source: string; version: string | null }>;
+    expect(items.find((entry) => entry.name === "offerte-check")).toMatchObject({ source: "repo", version: "2.0.0" });
+    expect(items.find((entry) => entry.name === "brein-mensen")).toMatchObject({ source: "repo" });
+    expect(items.find((entry) => entry.name === "capture")).toMatchObject({ source: "bundled", kind: "command" });
+    expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${join(state, "harness-repo")}/*`);
+    expect((await call("PUT", "/bonzaiwork/harness/repo", { url: world.url })).status).toBe(409);
+
+    // Trust the agent: it is in the engine's config now.
+    const trusted = await call("POST", "/bonzaiwork/harness/repo/trust", { paths: ["agents/verkoop.md"] });
+    expect((trusted.body.repo as { status: { pendingTrust: unknown[] } }).status.pendingTrust).toEqual([]);
+    expect(host.context?.agents.verkoop).toContain("VERKOOP");
+
+    // The team ships 2.1.0: after an update every project has it; the project's old copy is outdated against the team version.
+    const offerteCheck2 = new Map([["SKILL.md", skill("offerte-check", "Een offerte controleren op ons beleid, ook de korting")]]);
+    await writeFile(join(project, ".opencode/skills/offerte-check/SKILL.md"), stampedFiles({ kind: "skill", name: "offerte-check", files: offerteCheck, description: "" }, "2.0.0").get("SKILL.md") ?? "");
+    // The manifest keeps every version's fingerprint (scripts/manifest.mjs --root does the same), so an old copy is still recognised.
+    const manifest21 = JSON.parse(manifest("2.1.0", { "skill:offerte-check": offerteCheck2, "skill:brein-mensen": teamOwn })) as { items: Record<string, { versions: Record<string, string> }> };
+    manifest21.items["skill:offerte-check"].versions["2.0.0"] = itemFingerprint(offerteCheck);
+    await world.seed({ "harness.json": JSON.stringify(manifest21), "skills/offerte-check/SKILL.md": offerteCheck2.get("SKILL.md") ?? "" }, "team 2.1.0");
+    const updated = await call("POST", "/bonzaiwork/harness/repo/update");
+    expect((updated.body.repo as { version: string }).version).toBe("2.1.0");
+    expect(await readFile(join(state, "harness-repo", "skills", "offerte-check", "SKILL.md"), "utf8")).toContain("ook de korting");
+    const team = await readTeamHarness(join(state, "harness-repo"));
+    expect(await outdatedItems(project, { kind: "project", repo: team })).toEqual([{ kind: "skill", name: "offerte-check", from: "2.0.0", to: "2.1.0", modified: false, missing: false }]);
+    expect(await updateItems(project, [{ kind: "skill", name: "offerte-check" }], team)).toEqual([".opencode/skills/offerte-check/SKILL.md"]);
+    expect(readStamp(await readFile(join(project, ".opencode/skills/offerte-check/SKILL.md"), "utf8"))).toEqual({ name: "offerte-check", version: "2.1.0" });
+
+    // Unlink: the bundle's brein-mensen is back, the folder is gone.
+    expect((await call("DELETE", "/bonzaiwork/harness/repo")).body.repo).toBeNull();
+    expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
+    expect(host.context?.skills["offerte-check"]).toBeUndefined();
+    expect(existsSync(join(state, "harness-repo"))).toBe(false);
+  });
+
+  test("een gedeeld projectbrein met een kopie van een teamskill: Bijwerken noemt de teamversie in de commit", async () => {
+    // Two repositories: the team's skills, and a project brain that holds an old copy of one of them.
+    const team = await createWorld({ empty: true });
+    cleanup.push(team.root);
+    const files = new Map([["SKILL.md", "---\nname: offerte-check\ndescription: Controle\n---\n# v2\n"]]);
+    const old = new Map([["SKILL.md", "---\nname: offerte-check\ndescription: Controle\n---\n# v1\n"]]);
+    const manifest = { version: "2.0.0", items: { "skill:offerte-check": { versions: { "1.0.0": itemFingerprint(old), "2.0.0": itemFingerprint(files) } } } };
+    await team.seed({ "harness.json": JSON.stringify(manifest), "skills/offerte-check/SKILL.md": files.get("SKILL.md") ?? "" }, "team 2.0.0");
+    world = await createWorld();
+    await world.seed({ ".opencode/skills/offerte-check/SKILL.md": stampedFiles({ kind: "skill", name: "offerte-check", files: old, description: "" }, "1.0.0").get("SKILL.md") ?? "" });
+    const state = join(world.root, "state");
+    hooks = createBrainsServerHooks({ stateDirectory: state, allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+    const host = fakeHost();
+    await hooks.start(host);
+    const call = caller(hooks);
+    expect((await call("PUT", "/bonzaiwork/harness/repo", { url: team.url })).status).toBe(200);
+    const folder = join(world.root, "Offertes");
+    const cloned = await call("POST", "/bonzaiwork/brains/clone", { url: world.url, folderPath: folder });
+    const jobId = String(cloned.body.jobId);
+    for (let attempt = 0; attempt < 200 && (await call("GET", `/bonzaiwork/brains/jobs/${jobId}`)).body.state === "running"; attempt += 1) await Bun.sleep(20);
+    host.workspaceList = [{ id: "ws_offertes", path: folder }];
+    const registered = await call("PUT", "/bonzaiwork/brains/ws_offertes", { jobId, mode: "auto" });
+    expect(registered.status).toBe(200);
+    expect((registered.body.status as { outdated: unknown[] }).outdated).toEqual([{ kind: "skill", name: "offerte-check", from: "1.0.0", to: "2.0.0", modified: false, missing: false }]);
+    const updated = await call("POST", "/bonzaiwork/brains/ws_offertes/harness/update", { items: [{ kind: "skill", name: "offerte-check" }] });
+    expect(updated.status).toBe(200);
+    expect(readStamp(await readFile(join(folder, ".opencode/skills/offerte-check/SKILL.md"), "utf8"))).toEqual({ name: "offerte-check", version: "2.0.0" });
+    expect((updated.body.status as { outdated: unknown[] }).outdated).toEqual([]);
+    expect(await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).toBe("Skills van je team bijgewerkt naar 2.0.0\n");
   });
 });

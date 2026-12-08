@@ -551,6 +551,14 @@ Branch vanaf `nightly` ná A. Geen nieuwe vlag: de kaart valt onder `BONZAIWORK_
 
 ### 4.3 PR C: Skills van je team (teamrepo)
 
+**Stand 08-12: gebouwd op branch `claude/teamskills` vanaf `claude/sjabloonversies` (PR naar `nightly` zodra B
+gemerged is).** Afwijkingen van de opzet van fase 2/3: de commit van "Bijwerken" noemt de teamversie ("Skills van je
+team bijgewerkt naar <versie>") als de teamrepo elke kopie levert, anders de bundelversie; `registry.harness` kent
+alleen `repo` (de velden voor de overstap komen met PR D); `providedBy` in `harness.ts` geeft de bron van een
+onderdeel voor die commit; het linkveld heet "Link naar de repository"; `dismiss` houdt het `to` van PR B.
+Tests: twee blokken in `test/harness.test.ts` (kopieën in een gedeeld brein, teamrepo met een tweede wereld als
+projectbrein), `riskKind` met layout `harness` in `units.test.ts`, `manifest.mjs --root` in het harness-pakket.
+
 Branch vanaf `nightly` ná B. `registry.harness.repo`, `harnessRepo` in `server-hooks.ts` (clone in
 `<state>/harness-repo/`, 10-min fetch, closedFolders, trust), `source: "repo"` in `composeHarness`, routes
 `PUT`/`DELETE /bonzaiwork/harness/repo`, `…/repo/trust`, `…/repo/update`, `outdatedCopies` + route `harness/remove`
