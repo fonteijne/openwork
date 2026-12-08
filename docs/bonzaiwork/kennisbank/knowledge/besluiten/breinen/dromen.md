@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "De agent droomt elke nacht en stelt wijzigingen in USER.md en SOUL.md voor"
-description: "Staat uit tot de gebruiker het aanzet in Instellingen → Agent; dan leest een routine in Mijn agent elke nacht de chats van alle projecten sinds de vorige droom en maakt per wijziging in USER.md of SOUL.md een kaart; zonder klik verandert er niets."
+description: "Staat uit tot de gebruiker het aanzet in Instellingen → Agent; dan leest een routine in Mijn agent elke nacht de chats van alle projecten sinds de vorige droom, maakt per wijziging in USER.md of SOUL.md een kaart (zonder klik verandert daar niets) en legt mensen, projecten en besluiten als concept in Mijn agent vast."
 tags: [breinen, persoonlijk-brein, routines, dromen, feature-flag]
 decision_id: readme/S4
 decision_status: genomen
@@ -9,6 +9,9 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
+  - id: plan
+    resource: ../../references/brein-harnas-plan.md
+    title: "Plan: BonzaiWork-onderdelen en het agent-brein"
 status: draft
 generated: {by: claude-code, at: 2026-12-07T11:19:01.143Z}
 ---
@@ -41,6 +44,12 @@ wat de gebruiker in chats laat zien.[^readme]
 - `identiteit_voorstellen` valt niet onder de schakelaar. Ook met dromen uit stelt de AI in een gewone chat
   een wijziging in `USER.md` of `SOUL.md` voor als de gebruiker erom vraagt; zelf schrijven mag hij die
   bestanden niet.[^readme]
+- Wat blijvend is over mensen, projecten en besluiten legt de droom zelf vast als concept (`status: draft`) in Mijn
+  agent, volgens de werkwijzen van het brein: een profiel in `31 People/`, een bijgewerkte stand op een bestaande hub
+  in `10 Projects/` (anders een zaadje in `00 Inbox/`, nooit zelf een hub), een ADR met `decision_status: proposed`.
+  Hooguit vijf notities per nacht, eerst zoeken en dan bijwerken, met de chat als bron (project, titel, datum); alleen
+  werk, niets privé; nooit in een projectbrein. Dit vervangt de aparte dagelijkse verwerking uit fase 2 van het plan
+  (fase 4 PR E).[^readme][^plan]
 
 ## Gevolgen
 
@@ -51,6 +60,9 @@ wat de gebruiker in chats laat zien.[^readme]
 - Een agent zonder `USER.md` of `SOUL.md` (van vóór S3) krijgt dat bestand bij het eerste geaccepteerde
   voorstel.
 - Een droom leest hooguit 48 KB; de rest leest de volgende.
+- Wat de droom over mensen, projecten en besluiten vastlegt, is een concept in het eigen brein en geen klik-stap zoals
+  bij `USER.md`/`SOUL.md`: het brein is de notitiemap van de gebruiker, waar de AI in elke chat al schrijft; een
+  concept is herkenbaar en kan gewoon weg, en de Stop-hook legt het vast in de geschiedenis van Mijn agent.
 
 ## Niet gekozen
 
@@ -65,7 +77,10 @@ wat de gebruiker in chats laat zien.[^readme]
   klik in elke volgende chat staan.
 - Alleen de chats in "Mijn agent" lezen: het meeste werk gebeurt in projecten.
 - Gemiste nachten overslaan, zoals bij andere routines.
+- Een aparte dagelijkse verwerking naast dromen (fase 2 van het plan, met een eigen leestool `gesprekken_lezen` en een
+  tweede routine): één routine en één leestool die alle chats leest (besluit 08-12).
 
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^readme]: README, "Genomen beslissingen" (S4).
+[^plan]: Plan BonzaiWork-onderdelen, fase 4 §4.5 (PR E) en §2.2.

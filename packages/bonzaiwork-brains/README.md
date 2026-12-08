@@ -88,7 +88,8 @@ Wat de app ermee doet:
 ## Dromen
 
 Elke nacht kijkt de agent terug op de chats van de dag en stelt voor wat er in `USER.md` (wie de gebruiker is)
-en `SOUL.md` (wie de agent is) bij moet (besluit S4). `src/dream.ts`:
+en `SOUL.md` (wie de agent is) bij moet (besluit S4); wat blijvend is over mensen, projecten en besluiten legt hij
+zelf als concept vast in Mijn agent (`31 People/`, `10 Projects/`, ADR's; alleen de prompt, fase 4 PR E). `src/dream.ts`:
 
 - **Uit tot de gebruiker het aanzet** (T10). De schakelaar "Je agent droomt 's nachts" staat in Instellingen →
   Agent → Dromen (`apps/bonzaiwork/src/features/brain/dreaming-settings.tsx`), met wat de droom doet. De server
