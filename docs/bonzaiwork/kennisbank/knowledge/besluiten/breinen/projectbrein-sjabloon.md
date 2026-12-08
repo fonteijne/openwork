@@ -13,7 +13,7 @@ sources:
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
 status: draft
-generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
+generated: {by: claude-fable-5-1, at: 2026-12-08T17:36:47.413Z}
 ---
 # Een nieuw projectbrein begint met het PARACODE-sjabloon
 
