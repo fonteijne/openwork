@@ -1,7 +1,14 @@
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { brainPaths, HARNESS_VERSION, harnessItems, type HarnessItemKind } from "@bonzaiwork/harness";
+import { brainPaths, HARNESS_VERSION, harnessItems, itemFingerprint, itemKey, type HarnessItemKind } from "@bonzaiwork/harness";
+
+import { isParacodeBrain } from "./paracode.ts";
+import { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
+import { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
+import { TEMPLATE_FILES } from "./template-files.ts";
+import { isTemplateItem, type BrainTemplateTarget, type TemplateVersion, type TemplateVersions } from "./template-items.ts";
+import versionsJson from "./template-versions.json" with { type: "json" };
 
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md §1.3, fase 4 PR A): the
@@ -31,6 +38,29 @@ export type ComposedHarness = {
   commands: Record<string, string>;
   /** Agent name → file content for `<OPENCODE_CONFIG_DIR>/agent/<name>.md`. */
   agents: Record<string, string>;
+};
+
+export type OutdatedItem = {
+  kind: HarnessItemKind;
+  /** The item's name; for `template` the file's path in the brain. */
+  name: string;
+  /** The shipped version the copy is (unchanged), or the version its stamp says (changed); null: unknown. For `template`: the pull date. */
+  from: string | null;
+  to: string;
+  /** The team changed the copy: no shipped version matches it. */
+  modified: boolean;
+  /** `template` only: the starter has this file now and the brain never had it ("Toevoegen"). */
+  missing: boolean;
+};
+
+
+/** What the brain knows about where it came from, for the template check. */
+export type BrainOrigin = {
+  kind: "project" | "personal";
+  /** "Zo laten" per item key (`template:<path>`), for the version named. */
+  dismissed?: Readonly<Record<string, string>>;
+  /** The short commit of the starter in the brain's first commit ("Sjabloon: …@<commit>"), when known. */
+  setup?: string | null;
 };
 
 function frontmatterDescription(content: string): string {
@@ -136,4 +166,120 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
   }
   items.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   return { version: HARNESS_VERSION, items, skills, commands, agents };
+}
+
+const TEMPLATE_VERSIONS: TemplateVersions = versionsJson;
+const CURRENT_COMMIT: Record<BrainTemplateTarget, string> = { "project-brain": PROJECT_BRAIN_TEMPLATE.commit, "personal-brain": PERSONAL_BRAIN_TEMPLATE.commit };
+
+/** The starter a brain of this kind came from. */
+export const templateTarget = (kind: "project" | "personal"): BrainTemplateTarget => (kind === "project" ? "project-brain" : "personal-brain");
+
+/** Every version of a starter the app ever baked in, oldest first; the current one is last unless the json says otherwise. */
+export function templateVersions(target: BrainTemplateTarget): TemplateVersion[] {
+  return TEMPLATE_VERSIONS[target] ?? [];
+}
+
+/** The baked version: the one `template:pull` recorded for the commit in `<target>-template.ts`. */
+export function currentTemplate(target: BrainTemplateTarget): TemplateVersion | null {
+  const versions = templateVersions(target);
+  return versions.find((version) => version.commit === CURRENT_COMMIT[target]) ?? versions.at(-1) ?? null;
+}
+
+/** The baked content of a governed template file, or null when the starter has no such file. */
+export function templateFile(target: BrainTemplateTarget, path: string): string | null {
+  return isTemplateItem(path) ? TEMPLATE_FILES.get(`${target}/${path}`) ?? null : null;
+}
+
+const fileFingerprint = (path: string, content: string): string => itemFingerprint(new Map([[path, content]]));
+
+/**
+ * Which template files in a PARACODE brain are older than the baked starter, per file: equal to an
+ * older version → "Bijwerken"; changed by the team, and the starter changed it since the version the
+ * brain started from → the card says so ("Verschillen bekijken", "Sjabloonversie overnemen", "Zo
+ * laten"); new in the starter → "Toevoegen". A file the team changed that the starter did not change
+ * since is theirs and never shows. Without a known starting version the previous baked version is
+ * the base, so nothing shows until the app bakes in a newer starter.
+ */
+export async function outdatedTemplateFiles(root: string, target: BrainTemplateTarget, options: { dismissed?: Readonly<Record<string, string>>; setup?: string | null; /** Tests: the baked versions, oldest first, the current one last. */ versions?: TemplateVersion[] } = {}): Promise<OutdatedItem[]> {
+  const dismissed = options.dismissed ?? {};
+  const setup = options.setup ?? null;
+  const versions = options.versions ?? templateVersions(target);
+  const current = options.versions ? options.versions.at(-1) ?? null : currentTemplate(target);
+  if (!current || !await isParacodeBrain(root)) return [];
+  const started = setup ? versions.find((version) => version.commit.startsWith(setup)) ?? null : null;
+  const base = started ?? versions[versions.indexOf(current) - 1] ?? null;
+  const outdated: OutdatedItem[] = [];
+  for (const [path, fingerprint] of Object.entries(current.files)) {
+    const content = await readFile(join(root, path), "utf8").catch(() => null);
+    if (content !== null && fileFingerprint(path, content) === fingerprint) continue;
+    if (dismissed[itemKey("template", path)] === current.pulledOn) continue;
+    if (content === null) {
+      // Never there: the starter grew. Removed by the team on purpose: theirs.
+      if (!base || path in base.files) continue;
+      outdated.push({ kind: "template", name: path, from: null, to: current.pulledOn, modified: false, missing: true });
+      continue;
+    }
+    const actual = fileFingerprint(path, content);
+    const older = versions.find((version) => version.files[path] === actual);
+    if (older) {
+      outdated.push({ kind: "template", name: path, from: older.pulledOn, to: current.pulledOn, modified: false, missing: false });
+      continue;
+    }
+    if (!base || base.files[path] === fingerprint) continue;
+    outdated.push({ kind: "template", name: path, from: started?.pulledOn ?? null, to: current.pulledOn, modified: true, missing: false });
+  }
+  return outdated;
+}
+
+/**
+ * Everything in a brain that is older than what BonzaiWork provides now: the files of its PARACODE
+ * starter (project brains and Mijn agent), minus "Zo laten" for that version. Copies of team skills
+ * (brein-harnas-plan fase 4 PR C) come here too.
+ */
+export async function outdatedItems(root: string, origin: BrainOrigin): Promise<OutdatedItem[]> {
+  const files = await outdatedTemplateFiles(root, templateTarget(origin.kind), { dismissed: origin.dismissed ?? {}, setup: origin.setup ?? null });
+  return files.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+}
+
+/** Writes the baked version of these template files into the brain. Returns the paths written. */
+export async function updateTemplateFiles(root: string, target: BrainTemplateTarget, paths: readonly string[]): Promise<string[]> {
+  const written: string[] = [];
+  for (const path of paths) {
+    const content = templateFile(target, path);
+    if (content === null) continue;
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), content);
+    written.push(path);
+  }
+  return written;
+}
+
+/** The brain's file and the baked one, for "Verschillen bekijken" of a template file. */
+export async function templateFileVersions(root: string, target: BrainTemplateTarget, path: string): Promise<{ copy: Map<string, string>; shipped: Map<string, string>; to: string } | null> {
+  const shipped = templateFile(target, path);
+  const current = currentTemplate(target);
+  if (shipped === null || !current) return null;
+  const copy = await readFile(join(root, path), "utf8").catch(() => null);
+  return { copy: new Map(copy === null ? [] : [[path, copy]]), shipped: new Map([[path, shipped]]), to: current.pulledOn };
+}
+
+
+export function unifiedDiff(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): string {
+  const out: string[] = [];
+  for (const path of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    const a = (before.get(path) ?? "").split("\n");
+    const b = (after.get(path) ?? "").split("\n");
+    if (a.join("\n") === b.join("\n")) continue;
+    out.push(`--- ${before.has(path) ? `a/${path}` : "/dev/null"}`, `+++ ${after.has(path) ? `b/${path}` : "/dev/null"}`);
+    const table: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+    for (let i = a.length - 1; i >= 0; i -= 1) {
+      for (let j = b.length - 1; j >= 0; j -= 1) table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) { out.push(` ${a[i]}`); i += 1; j += 1; } else if (i < a.length && (j >= b.length || table[i + 1][j] >= table[i][j + 1])) { out.push(`-${a[i]}`); i += 1; } else { out.push(`+${b[j]}`); j += 1; }
+    }
+  }
+  return out.join("\n");
 }

@@ -2,18 +2,21 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { HARNESS_VERSION } from "@bonzaiwork/harness";
+import { HARNESS_VERSION, itemFingerprint } from "@bonzaiwork/harness";
 
-import { composeHarness, personalItems, withSoul } from "../src/harness.ts";
+import { composeHarness, currentTemplate, outdatedItems, outdatedTemplateFiles, personalItems, templateFile, unifiedDiff, withSoul } from "../src/harness.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
+import { TEMPLATE_FILES } from "../src/template-files.ts";
+import { brainTemplateLabel, templateTargets } from "../src/template.ts";
 
 /**
  * Brein-harnas-plan fase 4 PR A: the BonzaiWork-onderdelen in the engine's config
  * folder (bundled, then the user's own), the agent "Agent" with the personal
  * brain's SOUL.md, and the user's own skills in the personal brain (§1.4).
+ * PR B: outdated files of a PARACODE starter and the card's routes.
  */
 let hooks: BrainsServerHooks | undefined;
 const cleanup: string[] = [];
@@ -182,5 +185,98 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(host.context?.agents).toEqual({});
     expect((await call("GET", "/bonzaiwork/brains/settings")).body.managedSkills).toBe(false);
     expect(existsSync(join(state, "harness"))).toBe(false);
+  });
+});
+
+describe("verouderde sjabloonbestanden (PR B)", () => {
+  test("per bestand: gelijk aan een oudere versie, door het team veranderd sinds de startversie, nieuw in het sjabloon; eigen wijzigingen tellen niet", async () => {
+    const root = await mkdtemp(join(tmpdir(), "paracode-brain-"));
+    cleanup.push(root);
+    const current = currentTemplate("project-brain");
+    if (!current) throw new Error("geen ingebakken projectbrein-sjabloon");
+    for (const [target, source] of templateTargets("project")) {
+      await mkdir(join(root, dirname(target)), { recursive: true });
+      await writeFile(join(root, target), TEMPLATE_FILES.get(source) ?? "");
+    }
+    // As baked: nothing to report, whatever the brain's starting version.
+    expect(await outdatedTemplateFiles(root, "project-brain")).toEqual([]);
+    expect(await outdatedItems(root, { kind: "project", setup: current.commit.slice(0, 12) })).toEqual([]);
+    // A file the team changed, with only one baked version: theirs, nothing newer exists.
+    await writeFile(join(root, "HARNESS/vault/capture.md"), "# Onze capture\n");
+    expect(await outdatedTemplateFiles(root, "project-brain")).toEqual([]);
+    // An older baked version in the record: a brain on it is outdated per file.
+    const oldCapture = "# Capture, vorige versie\n";
+    const olderFiles: Record<string, string> = { ...current.files, "HARNESS/vault/capture.md": itemFingerprint(new Map([["HARNESS/vault/capture.md", oldCapture]])) };
+    delete olderFiles["HARNESS/vault/review.md"];
+    const older = { commit: "abcdef1234567890abcdef1234567890abcdef12", pulledOn: "2026-11-01", files: olderFiles };
+    const versions = [older, current];
+    await writeFile(join(root, "HARNESS/vault/capture.md"), oldCapture);
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions })).toEqual([
+      { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: current.pulledOn, modified: false, missing: false },
+    ]);
+    // Changed by the team since the version it started from: the card says so; "Zo laten" hides it for this version.
+    await writeFile(join(root, "HARNESS/vault/capture.md"), "# Onze capture\n");
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions, setup: "abcdef123456" })).toEqual([
+      { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: current.pulledOn, modified: true, missing: false },
+    ]);
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions, setup: "abcdef123456", dismissed: { "template:HARNESS/vault/capture.md": current.pulledOn } })).toEqual([]);
+    // Started from the current version: the team's change is theirs.
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions, setup: current.commit.slice(0, 12) })).toEqual([]);
+    // A file the starter gained since the older version, missing in the brain: "Toevoegen". Removed by the team on purpose: theirs.
+    await rm(join(root, "HARNESS/vault/review.md"));
+    await rm(join(root, "HARNESS/vault/triage.md"));
+    await writeFile(join(root, "HARNESS/vault/capture.md"), templateFile("project-brain", "HARNESS/vault/capture.md") ?? "");
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions, setup: "abcdef123456" })).toEqual([
+      { kind: "template", name: "HARNESS/vault/review.md", from: null, to: current.pulledOn, modified: false, missing: true },
+    ]);
+    // Not a PARACODE brain: nothing.
+    await rm(join(root, "_system/Registry.md"));
+    expect(await outdatedTemplateFiles(root, "project-brain", { versions, setup: "abcdef123456" })).toEqual([]);
+    // The diff the card shows: line based, with context.
+    expect(unifiedDiff(new Map([["x.md", "a\nb\nc\n"]]), new Map([["x.md", "a\nB\nc\n"]]))).toBe("--- a/x.md\n+++ b/x.md\n a\n-b\n+B\n c\n ");
+    expect(unifiedDiff(new Map([["x.md", "same\n"]]), new Map([["x.md", "same\n"]]))).toBe("");
+  });
+
+  test("in Mijn agent: Bijwerken schrijft het ingebakken bestand met één commit; verschillen leesbaar; alleen sjabloonbestanden", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn agent");
+    cleanup.push(state);
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    await mkdir(personal, { recursive: true });
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    const baked = templateFile("personal-brain", "HARNESS/vault/session-close.md") ?? "";
+    expect(baked).not.toBe("");
+    await writeFile(join(personal, "HARNESS/vault/session-close.md"), "# Eigen afsluiting\n");
+    // The user's version is recorded first (as a turn or the quiet moment would); the update is a commit of its own.
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/sync")).status).toBe(200);
+    const diff = await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=template&name=HARNESS%2Fvault%2Fsession-close.md");
+    expect(diff.status).toBe(200);
+    expect(String(diff.body.diff)).toContain("-# Eigen afsluiting");
+    expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=skill&name=brein-mensen")).status).toBe(400);
+    expect((await call("GET", "/bonzaiwork/brains/ws_mijn/harness/diff?kind=template&name=HARNESS%2Fvault%2Fbestaat-niet.md")).status).toBe(404);
+    expect(hooks.routes.some((route) => route.path.endsWith("/harness/remove"))).toBe(false);
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "../buiten.md" }] })).status).toBe(400);
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "taken.md" }] })).status).toBe(400);
+    expect((await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "SOUL.md" }] })).status).toBe(400);
+    const updated = await call("POST", "/bonzaiwork/brains/ws_mijn/harness/update", { items: [{ kind: "template", name: "HARNESS/vault/session-close.md" }] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.changed).toEqual(["HARNESS/vault/session-close.md"]);
+    expect(await readFile(join(personal, "HARNESS/vault/session-close.md"), "utf8")).toBe(baked);
+    const git = await createGit({ stateDirectory: join(state, "check") });
+    const where = { cwd: personal, gitDir: join(state, "history", "ws_mijn.git"), workTree: personal };
+    const log = await git.ok(["log", "--format=%s"], where);
+    expect(log.split("\n")).toContain(`Sjabloon bijgewerkt naar ${brainTemplateLabel("personal")}`);
+    expect(log.split("\n").at(-2)).toBe("Brein ingericht");
+    expect(await git.ok(["show", "HEAD:HARNESS/vault/session-close.md"], where)).toBe(baked);
+    expect(await git.ok(["log", "--format=%B", "--max-parents=0"], where)).toContain(`Sjabloon: ${brainTemplateLabel("personal")}`);
+    // "Zo laten" is remembered per brain for this template version.
+    const dismissed = await call("POST", "/bonzaiwork/brains/ws_mijn/harness/dismiss", { items: [{ kind: "template", name: "HARNESS/vault/capture.md", to: "2026-12-04" }] });
+    expect(dismissed.status).toBe(200);
+    expect(dismissed.body.changed).toEqual([]);
+    expect(JSON.parse(await readFile(join(state, "brains.json"), "utf8")).dismissed).toEqual({ ws_mijn: { "template:HARNESS/vault/capture.md": "2026-12-04" } });
   });
 });

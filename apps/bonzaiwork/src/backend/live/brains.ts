@@ -15,6 +15,7 @@ import {
   type HarnessInfo,
   type HarnessItem,
   type HarnessItemKind,
+  type OutdatedItem,
   type PreferenceProposal,
   type RemoteCheck,
   type RemoteProblem,
@@ -74,6 +75,12 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
       const branch = str(proposal, "branch");
       return branch ? { branch, url: str(proposal, "url") ?? null, manual: field(proposal, "manual") === true } : null;
     })(),
+    outdated: list(value, "outdated").flatMap((item): OutdatedItem[] => {
+      const itemKind = ITEM_KINDS.find((entry) => entry === str(item, "kind"));
+      const name = str(item, "name");
+      const to = str(item, "to");
+      return itemKind && name && to ? [{ kind: itemKind, name, from: str(item, "from") ?? null, to, modified: field(item, "modified") === true, missing: field(item, "missing") === true }] : [];
+    }),
   };
 }
 
@@ -121,7 +128,7 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
   });
 }
 
-const ITEM_KINDS: readonly HarnessItemKind[] = ["skill", "command", "agent"];
+const ITEM_KINDS: readonly HarnessItemKind[] = ["skill", "command", "agent", "template"];
 
 function readHarness(value: unknown): HarnessInfo {
   return {
@@ -295,6 +302,9 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
     harness: async () => readHarness(await req("/bonzaiwork/harness")),
+    harnessDiff: async (projectId, kind, name) => str(await req(`${brain(projectId)}/harness/diff?kind=${enc(kind)}&name=${enc(name)}`), "diff") ?? "",
+    harnessUpdate: async (projectId, items) => requireStatus(await req(`${brain(projectId)}/harness/update`, { method: "POST", body: { items }, ...host, timeoutMs: 120_000 })),
+    harnessDismiss: async (projectId, items) => requireStatus(await req(`${brain(projectId)}/harness/dismiss`, { method: "POST", body: { items }, ...host })),
     adoptSkill: async (personalId, fromProjectId, name, move) => void (await req(`${brain(personalId)}/skills/adopt`, { method: "POST", body: { fromWorkspaceId: fromProjectId, name, move }, ...host })),
     savePersonalSkill: async (personalId, input) => void (await req(`${brain(personalId)}/skills/${enc(input.name)}`, { method: "PUT", body: { description: input.description, content: input.content }, ...host })),
     removePersonalSkill: async (personalId, name) => void (await req(`${brain(personalId)}/skills/${enc(name)}`, { method: "DELETE", ...host })),

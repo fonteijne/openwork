@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { PERSONAL_BRAIN_TEMPLATE } from "../src/personal-brain-template.ts";
+import { createGit } from "../src/git.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks } from "../src/server-hooks.ts";
 import { TEMPLATE_FILES } from "../src/template-files.ts";
 import { applyTemplate, brainTemplateLabel, templateTargets } from "../src/template.ts";
@@ -88,6 +89,22 @@ describe("persoonlijk-brein-sjabloon", () => {
     expect(response?.status).toBe(200);
     expect(await readFile(join(vault, "AGENTS.md"), "utf8")).toStartWith("# AGENTS.md — PARA + CODE Brain Router");
     expect(await hooks.todayAccess.brains()).toEqual([expect.objectContaining({ id: "ws_mijn", name: "Mijn agent", description: "", kind: "personal" })]);
+  });
+
+  test("Mijn agent krijgt het sjabloon in één commit die het sjabloon noemt", async () => {
+    const state = await temp("state-");
+    const vault = join(state, "Mijn agent");
+    const host = fakeHost([{ id: "ws_mijn", path: vault }]);
+    hooks = createBrainsServerHooks({ stateDirectory: state, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    await hooks.start(host);
+    const register = hooks.routes.find((route) => route.method === "PUT" && route.path === "/bonzaiwork/brains/:workspaceId");
+    const response = await register?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ kind: "personal" }) }), { workspaceId: "ws_mijn" });
+    expect(response?.status).toBe(200);
+    const git = await createGit({ stateDirectory: join(state, "check") });
+    const where = { cwd: vault, gitDir: join(state, "history", "ws_mijn.git"), workTree: vault };
+    expect((await git.ok(["log", "--format=%s"], where)).trim().split("\n")).toEqual(["Brein ingericht"]);
+    expect(await git.ok(["log", "-1", "--format=%B"], where)).toContain(`Sjabloon: ${brainTemplateLabel("personal")}`);
+    expect(await git.ok(["show", "HEAD:SOUL.md"], where)).toBe(starter.get("SOUL.md") ?? "");
   });
 
   test("BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0: een nieuw persoonlijk brein krijgt het oude sjabloon", async () => {

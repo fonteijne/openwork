@@ -1,0 +1,80 @@
+{
+  "project-brain": [
+    {
+      "commit": "7466b05764d2528c312e3381dd961586d98b2160",
+      "pulledOn": "2026-12-04",
+      "files": {
+        "AGENTS.md": "27489050e23441ddb06fa70185c252ad48c60673e56f7948084ebaa9a92066d5",
+        "ARCHITECTURE.md": "79f3a1f910256f70e2320191c24069c222afc40b59ab27f0611e0c0a6bc50b9c",
+        "CLAUDE.md": "cc893ccda0cd4127af8247c73b5c1aed34c89927ee5c9474331d87acbed88961",
+        "HARNESS/AGENTS.md": "f983601b26aba39a9b009344fb6ddd1794024d705fa059ca75a4100677da7821",
+        "HARNESS/MAP.md": "12a6441c7ae65fe509e376022043e497278ab25df69e2f2e01520111778189d5",
+        "HARNESS/harness/__init__.py": "5888946a05d501b7b025ce8860ca5f70f5ceff4e22a00bc55f674279de7d5df9",
+        "HARNESS/harness/tests/__init__.py": "6e6f2d99507252d80b6a3b0bd2255e8f7d5496728d07b123617d20c8a3de1fc4",
+        "HARNESS/harness/tests/test_validate.py": "c33a3c4ca83e84a7ffe24f16b7a69b56cf24cc8a9bb14e4baf33bb4bb4eddd7a",
+        "HARNESS/harness/validate.py": "301bacdc2c9914d3418163523a607c00b17967283edb484b1ebbde4c0e4a7a22",
+        "HARNESS/vault/area-create.md": "2a37a4e8009c89a9e4c9b89bf7e27a85812ff3ae9acd59e36eae5464327fb3f9",
+        "HARNESS/vault/capture.md": "921cbeb042b76769cee888e938ecb1dd2bc1f08d2af8d532bef52e54121ffc63",
+        "HARNESS/vault/express.md": "e87161ba260f1ee55fb3cd53da5f936b5542c463ea9b616648c4d80e82daf8ac",
+        "HARNESS/vault/note-create.md": "1c3c4bce8e7926b78ad57e9d98fb8dab63e0353c3063e65c5dba2e3fb8f7dd11",
+        "HARNESS/vault/note-update.md": "9b9d46e919dfe73c3fe2ee1f2013fc87c0b03f577c6a542fecbd87cf2081a44a",
+        "HARNESS/vault/project-create.md": "a2aa15eefd714a9c93aa4f06225f051aadc9eb75e04d0d7ad1991ecdb17eb241",
+        "HARNESS/vault/record-decision.md": "ef2c075e30969c9290abb48b7f01e523bfb01ff1692d7b987c53e1b384abe509",
+        "HARNESS/vault/retrieve.md": "d8a7fcdeb34272395862b5f8907dfd26559579b368446cfc4184cd7b96cc2adf",
+        "HARNESS/vault/review.md": "9f31893d21ea61184aae2ae044909a77bb5e98a7e5404850d9a5451839193419",
+        "HARNESS/vault/session-close.md": "5819a46dc174237f79b6f2309cfb43f7055315dfb37da0646c83fbb7e40a5c5d",
+        "HARNESS/vault/triage.md": "3ae86626da9a736e95ebd46594886f8f7cde20678b8fdb570ef3d557da2820a5",
+        "_system/Registry.md": "d5bf43263b6279b076d3047965128aef939586b53e4ca7c1df7933f97df318eb",
+        "_system/templates/Area.md": "05f9ad7228d4d76e6d7ed942e3e28fee60a1961f45250a22e3887a74fcc2c7c5",
+        "_system/templates/Decision.md": "2e5c045e365a953fb9c9a79720db1f24512e4025caefd4308209564b37c0a765",
+        "_system/templates/Journal.md": "2d7868bf191a7a321642a88b3b1d839dbf00ab4abafa9f36384c54cedee8a92f",
+        "_system/templates/Meeting.md": "1b5e8cc0e13f775560624d5ebae1b754f93feaa525d1444cd8e1b6245456d04e",
+        "_system/templates/Output.md": "6b25c9e9761869c54dd316baf6365785a7943e75847497f6c7be6c008f985b0c",
+        "_system/templates/Person.md": "f78566b6f9e9e29ef8baef5ed5db4a31720f325b50d615f91868c0e544c8288a",
+        "_system/templates/Project.md": "ac6d54cbf41c74729e0f72b5f1292995198588713343ec4d30f0dfafa288accc",
+        "_system/templates/Resource.md": "b21b471f0b31f1699bb4478dab7f7d0ab8b1a73ec67b6ad600565211f5fb797c",
+        "_system/templates/Seed.md": "60229a186ca4c114a48b1aa117246942a01d3ea59282e49ce0d74783cd8072c2",
+        "_system/templates/Source.md": "d2cea4eb1390703e9cb6442caca7129b5e4d1f4f419c93d99e40e3e1a63acfa6"
+      }
+    }
+  ],
+  "personal-brain": [
+    {
+      "commit": "4ddcdaa44a3ad026f6fc1e6590876e7ff843fd2d",
+      "pulledOn": "2026-12-04",
+      "files": {
+        "AGENTS.md": "ddf62ae38bd4c28f2e111ffb530fb564d3fade8edde2fcafe265c35b562f5034",
+        "ARCHITECTURE.md": "516c4df852a9c1378e5b6ab72a2b777196c253c961e2cbdfdc09616a8c2cb8c0",
+        "CLAUDE.md": "8dc39510d9115660fe15927483718b61e73d772b1e9e4e77f5d9dcb9614251a3",
+        "HARNESS/AGENTS.md": "c42fa76277ac1ee22f106534c18dddc7d83f6cc14566c2bf3661dde9e89a2944",
+        "HARNESS/MAP.md": "66e401201d6e340d3b7ba395a58519ee7b98d087e0482844a04656f35de95b09",
+        "HARNESS/harness/__init__.py": "5888946a05d501b7b025ce8860ca5f70f5ceff4e22a00bc55f674279de7d5df9",
+        "HARNESS/harness/tests/__init__.py": "6e6f2d99507252d80b6a3b0bd2255e8f7d5496728d07b123617d20c8a3de1fc4",
+        "HARNESS/harness/tests/test_validate.py": "c33a3c4ca83e84a7ffe24f16b7a69b56cf24cc8a9bb14e4baf33bb4bb4eddd7a",
+        "HARNESS/harness/validate.py": "301bacdc2c9914d3418163523a607c00b17967283edb484b1ebbde4c0e4a7a22",
+        "HARNESS/vault/area-create.md": "0fb67000ac81c940d9710aa5fe83bf5297dc81325e01dc58d64fc467d8490438",
+        "HARNESS/vault/capture.md": "c84a9a7920cf6d8c43f7fba95398dd8191889dfae976b12d35b0dbb2a759784e",
+        "HARNESS/vault/express.md": "157efd545b7ff65620ad3add5a29694b89e2904645bbaef3114bc17a661de711",
+        "HARNESS/vault/note-create.md": "406d0a96c3c7edbea08bac7fe2f382bcf9609630d984d3bdefd969e67f77b62a",
+        "HARNESS/vault/note-update.md": "316a8eb71d11a1a24419d9cd077e20ee1322ec885326462bd7bf93c193eaf2ef",
+        "HARNESS/vault/project-create.md": "e71ab9e2c88a016ed702966a75bce1b2ce98a570bd8961efcab120f0a344e9a4",
+        "HARNESS/vault/record-decision.md": "4d06035de2d96cabb36e0f41653b33f68dfb10eb336c5588a29655c68ac5f53a",
+        "HARNESS/vault/retrieve.md": "6668a6a610c12c937065aa25888dcee358d1c12ad40c048ba6dc3c899fbdc999",
+        "HARNESS/vault/review.md": "86a7b5be9fcb484496909967df710789888dbb8ebcc58eebf9a14b068c7f6a97",
+        "HARNESS/vault/session-close.md": "be35f977ea0cdd7cfc6dd1c6fe8ec0689b326446f8261424981038c4a0acc9eb",
+        "HARNESS/vault/triage.md": "4187c85ad7b0de6f2fd61eebb64b40fa0aaa0ccdbce37ea9c7c05de38180727a",
+        "_system/Registry.md": "85c2d5ab1a3ad4f56249bbaa63f54c9effd421c9367898d50586b686837ba2bf",
+        "_system/templates/Area.md": "d2697172a89ad14041f7269d6d5b0be81d8cf7f990c2cc2b3d40bee07763e81f",
+        "_system/templates/Decision.md": "2e5c045e365a953fb9c9a79720db1f24512e4025caefd4308209564b37c0a765",
+        "_system/templates/Journal.md": "36342a95638464230442f7cdb8e775d432c679ce9cfffd21418ae5f398d3e34f",
+        "_system/templates/Meeting.md": "c21c43801864d43ca7c59c207372cdc7a0478fa5724c54472a00a90efde22ffa",
+        "_system/templates/Output.md": "c274d9cb4704e9c4589a65e7bacb6aebe5a42beeaaffb7bc81883f6c3548c31d",
+        "_system/templates/Person.md": "b5c842021b8347a09abebfdab19ecc4b29d9feef61d7ce824984fd24cd27c7e2",
+        "_system/templates/Project.md": "c26f9409b2bc5eaa1c47320526fc7374e36eb363b91eb1a2607618a98e3fc478",
+        "_system/templates/Resource.md": "88f0ea2c550880266c50a296914e9e0b27884b0d54a8eb67f298c528043ffa0b",
+        "_system/templates/Seed.md": "34343b99ab3ae528ae8c01b8ffe11ea9fbebbef6ec117abccb6643407740f7a5",
+        "_system/templates/Source.md": "d2cea4eb1390703e9cb6442caca7129b5e4d1f4f419c93d99e40e3e1a63acfa6"
+      }
+    }
+  ]
+}

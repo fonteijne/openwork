@@ -19,6 +19,8 @@ type RegistryFile = {
    * it stopped (its private repository, excluded folders, what was shared).
    */
   formerPersonal: BrainRecord | null;
+  /** Per brain: template files the user chose to leave as they are ("Zo laten"), keyed `template:<path>`, with the template version (pull date) that was declined. */
+  dismissed: Record<string, Record<string, string>>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,8 +70,20 @@ function readAuthor(value: unknown): Author | null {
     ? { name: value.name, email: value.email } : null;
 }
 
+function readDismissed(value: unknown): Record<string, Record<string, string>> {
+  const dismissed: Record<string, Record<string, string>> = {};
+  if (isRecord(value)) {
+    for (const [brain, items] of Object.entries(value)) {
+      if (!isRecord(items)) continue;
+      const entries = Object.entries(items).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+      if (entries.length) dismissed[brain] = Object.fromEntries(entries);
+    }
+  }
+  return dismissed;
+}
+
 export class BrainRegistry {
-  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null };
+  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null, dismissed: {} };
   private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly file: string) {}
@@ -86,6 +100,7 @@ export class BrainRegistry {
       brains: Array.isArray(parsed.brains) ? parsed.brains.flatMap((entry) => readRecord(entry) ?? []) : [],
       reads: readReads(parsed.reads),
       formerPersonal: readRecord(parsed.formerPersonal),
+      dismissed: readDismissed(parsed.dismissed),
     };
   }
 
@@ -117,7 +132,15 @@ export class BrainRegistry {
   }
 
   remove(id: string): Promise<void> {
-    this.data = { ...this.data, brains: this.data.brains.filter((brain) => brain.id !== id) };
+    const { [id]: _gone, ...dismissed } = this.data.dismissed;
+    this.data = { ...this.data, brains: this.data.brains.filter((brain) => brain.id !== id), dismissed };
+    return this.flush();
+  }
+
+  /** "Zo laten" per template file (`template:<path>` → the template version declined). */
+  dismissed(brainId: string): Readonly<Record<string, string>> { return this.data.dismissed[brainId] ?? {}; }
+  dismiss(brainId: string, items: Readonly<Record<string, string>>): Promise<void> {
+    this.data = { ...this.data, dismissed: { ...this.data.dismissed, [brainId]: { ...this.data.dismissed[brainId], ...items } } };
     return this.flush();
   }
 

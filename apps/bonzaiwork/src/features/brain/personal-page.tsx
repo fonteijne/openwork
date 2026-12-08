@@ -25,6 +25,7 @@ import { ProjectRuntimeProvider, useProjectState } from "../project/runtime";
 import { RoutineEditor } from "../routines/routine-editor";
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard, ProposalCards } from "./cards";
+import { HarnessCard } from "./harness-card";
 import { HistorySection } from "./history";
 import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
@@ -319,6 +320,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           }
         />
       </BrainSection>
+      {backend.capabilities.harness ? <HarnessCard projectId={brain.projectId} link={false} /> : null}
       {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
       <KnowledgeSection projectId={brain.projectId} readOnly={props.readOnly} onOpen={setPreview} />
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />

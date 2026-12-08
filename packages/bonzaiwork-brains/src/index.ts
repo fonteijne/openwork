@@ -21,7 +21,9 @@ export {
   type ConceptView, type TrustTier,
 } from "./okf.ts";
 export { checkContract, contentWarnings, isStageContract } from "./icm.ts";
-export { applyTemplate, brainTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
+export { applyTemplate, brainTemplateLabel, parseTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
 export { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 export { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
-export { composeHarness, isTextFile, materializeHarness, personalItems, withSoul, type ComposedHarness, type HarnessSource, type HarnessView } from "./harness.ts";
+export { composeHarness, currentTemplate, isTextFile, materializeHarness, outdatedItems, outdatedTemplateFiles, personalItems, templateFile, templateFileVersions, templateTarget, templateVersions, unifiedDiff, updateTemplateFiles, withSoul, type BrainOrigin, type ComposedHarness, type HarnessSource, type HarnessView, type OutdatedItem } from "./harness.ts";
+export { checkNote, checkParacode, isParacodeBrain, readSchema, type ParacodeSchema, type ParacodeWarning } from "./paracode.ts";
+export { isTemplateItem, type BrainTemplateTarget, type TemplateVersion, type TemplateVersions } from "./template-items.ts";

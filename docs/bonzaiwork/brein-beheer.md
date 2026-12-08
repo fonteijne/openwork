@@ -178,7 +178,28 @@ shell-opdrachten hebben geen toestemming nodig.
 BonzaiWork levert zijn eigen git mee (git 2.56, zonder HTTPS-ondersteuning); collega's hoeven git niet te
 installeren. Alleen SSH moet er zijn; dat zit standaard in macOS, Windows 10/11 en Linux.
 
-## 8. De onderdelen van BonzaiWork
+## 8. Het sjabloon en de onderdelen van BonzaiWork
+
+Een nieuw brein begint met een kopie van het PARACODE-sjabloon
+([fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template); voor Mijn agent
+[fonteijne/bonzaiwork-brain](https://github.com/fonteijne/bonzaiwork-brain)). De eerste commit heet
+"Sjabloon: <naam>@<commit>"; dat is de inrichtversie. Daarna werkt BonzaiWork het brein **nooit stil bij**.
+
+Komt er een nieuwe app-versie met een nieuwer sjabloon, dan vergelijkt BonzaiWork per bestuurd bestand
+(`AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `HARNESS/**`, `_system/Registry.md`, `_system/templates/*`) wat
+in het brein staat met de huidige en eerdere sjabloonversies, en toont op Instellingen › Brein een kaart:
+
+| Staat van het bestand | Wat de kaart biedt |
+|---|---|
+| Gelijk aan een oudere sjabloonversie | **Bijwerken**: één commit "Sjabloon bijgewerkt naar <naam>@<commit>" die je collega's na hun volgende bijwerking zien |
+| Door jullie aangepast sinds de inrichting | **Verschillen bekijken**, **Versie van BonzaiWork overnemen** (jullie versie blijft in de geschiedenis en kan terug met "Zet terug") of **Zo laten** (per gebruiker, tot de volgende sjabloonversie) |
+| Nieuw in het sjabloon | **Toevoegen** |
+
+Een bestand dat jullie zelf weghaalden, of veranderden terwijl het sjabloon het niet veranderde, laat de kaart met
+rust. Notities in de inhoudsmappen (`00 Inbox/` tot `31 People/`) raakt dit nooit. Een alleen-lezen brein toont
+de kaart niet (er is niets vast te leggen). Vóór elke vastlegging controleert BonzaiWork een PARACODE-brein zoals
+`HARNESS/harness/validate.py` dat doet (verplichte velden, typen, datums, plaats van een notitie) en meldt
+afwijkingen in de sessie; het blokkeert niet. Python hoeft niet geïnstalleerd te zijn.
 
 De commando's (`/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`,
 `/onthoud`), de skill `brein-mensen` en de agent "Agent" komen uit de app zelf

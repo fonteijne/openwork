@@ -1,13 +1,13 @@
 # BonzaiWork Brein: harnas + persoonlijk brein (volgende iteratie)
 
-Status: **beslissingen H1–H7 genomen (09-11-2026); fase 0, 1 en 2 gebouwd in fonteijne/openwork#36, fase 3 in #61 (gesloten, zie fase 4); fase 4 PR A gebouwd op `nightly`**, uitkomsten in [`project-breinen-fase0.md`](./project-breinen-fase0.md) §9 en hieronder verwerkt. Bouwt voort op
+Status: **beslissingen H1–H7 genomen (09-11-2026); fase 0, 1 en 2 gebouwd in fonteijne/openwork#36, fase 3 in #61 (gesloten, zie fase 4); fase 4 PR A gemerged (#62) en PR B gebouwd op `nightly`**, uitkomsten in [`project-breinen-fase0.md`](./project-breinen-fase0.md) §9 en hieronder verwerkt. Bouwt voort op
 [`project-breinen-plan.md`](./project-breinen-plan.md); metingen komen in [`project-breinen-fase0.md`](./project-breinen-fase0.md) §9.
 
 ## Context
 
 > **Stand 08-12.** Fase 1 en 2 (hieronder) zijn gebouwd op OKF/ICM in fonteijne/openwork#36; fase 3 zette ze
 > over op `nightly` met het PARACODE-sjabloon (#61). Omdat #59 intussen een deel dubbel bouwde, is #61 gesloten en
-> landen de unieke delen in kleine PR's (fase 4); PR A (de BonzaiWork-onderdelen en skills in drie lagen) is gebouwd. Namen uit fase 1–2 ("Jouw brein", agent "Brein",
+> landen de unieke delen in kleine PR's (fase 4); PR A (de BonzaiWork-onderdelen en skills in drie lagen) is gemerged, PR B (sjabloonversies, verouderd-kaart, PARACODE-controle) gebouwd. Namen uit fase 1–2 ("Jouw brein", agent "Brein",
 > "harnas") heten sinds fase 3 "Agent"/"Mijn agent", agent "Agent" en "BonzaiWork-onderdelen" (P3).
 
 BonzaiWork heeft nu **projectbreinen** (teamrepo's via SSH, OKF/ICM, sync per beurt) en één **persoonlijk brein**
@@ -524,6 +524,12 @@ Branch `claude/onderdelen-skills` vanaf `origin/nightly`. Vlag `BONZAIWORK_HARNE
   `legacyPersonal`-vlaggen.
 
 ### 4.2 PR B: sjabloonversies, de verouderd-kaart en de PARACODE-controle
+
+**Stand 08-12: gebouwd op branch `claude/sjabloonversies` (PR naar `nightly`).** Afwijkingen van de opzet
+hieronder: geen H3-kopieën (`outdatedCopies`, route `remove`) – die horen bij PR C; het inrichten van Mijn agent
+loopt nu via `sync.setUp` zodat de wortelcommit "Sjabloon: <label>" draagt (bestaande agent-breinen zonder label
+vallen terug op de versie vóór de huidige); `dismiss` neemt per item `to` mee; `template-versions.json` kent beide
+sjablonen met één entry elk (`project-brain` 7466b057…, `personal-brain` 4ddcdaa4…, beide 2026-12-04).
 
 Branch vanaf `nightly` ná A. Geen nieuwe vlag: de kaart valt onder `BONZAIWORK_HARNESS`.
 

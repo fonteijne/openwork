@@ -4,15 +4,16 @@ import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
-import { HARNESS_VERSION } from "@bonzaiwork/harness";
+import { HARNESS_VERSION, itemKey } from "@bonzaiwork/harness";
 
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
-import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
+import { composeHarness, currentTemplate, isTextFile, outdatedItems, personalItems, templateFileVersions, templateTarget, unifiedDiff, updateTemplateFiles, type HarnessView } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
-import { applyTemplate } from "./template.ts";
+import { brainTemplateLabel } from "./template.ts";
+import { isTemplateItem } from "./template-items.ts";
 import { listWorkflows, modelCheckPrompt, newRun, recordCheck, startStage } from "./workflows.ts";
 import { remoteProblemMessage } from "./messages.ts";
 import { BrainRegistry } from "./registry.ts";
@@ -329,7 +330,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), legacyProjectTemplate, legacyPersonalTemplate });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), legacyProjectTemplate, legacyPersonalTemplate,
+      inspect: (current, origin) => (harnessEnabled ? outdatedItems(current.path, { kind: current.kind, dismissed: registry.dismissed(current.id), setup: origin.setup }) : Promise.resolve([])) });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
@@ -472,6 +474,57 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /** "Overal gebruiken": a project's skill goes to the personal brain; with `move` it leaves the project. */
+  type ItemRef = { kind: "template"; name: string };
+
+  /** A valid item reference: for now only `template`, a governed path inside the brain. */
+  function itemRef(kind: unknown, rawName: unknown): ItemRef | null {
+    const name = typeof rawName === "string" ? rawName.trim().replace(/\\/g, "/") : "";
+    if (kind !== "template") return null;
+    return isTemplateItem(name) && !name.split("/").some((part) => part === "..") ? { kind: "template", name } : null;
+  }
+
+  function itemRefs(body: Record<string, unknown>): ItemRef[] {
+    const items = Array.isArray(body.items) ? body.items : [];
+    return items.flatMap((item): ItemRef[] => {
+      if (!isRecord(item)) return [];
+      const ref = itemRef(item.kind, item.name);
+      return ref ? [ref] : [];
+    });
+  }
+
+  /**
+   * Brein-harnas-plan fase 4 PR B: "Bijwerken"/"Toevoegen" and "Zo laten" for the files of a brain's
+   * PARACODE starter (project brains and Mijn agent). Never silent: one commit of the user's own.
+   */
+  async function harnessAction(request: Request, workspaceId: string, action: "update" | "dismiss"): Promise<Response> {
+    const sync = known(workspaceId);
+    if (!sync) return notABrain();
+    const items = itemRefs((await readBody(request)) ?? {});
+    if (!items.length) return failure(400, "invalid_body", "Send items: [{ kind: \"template\", name }].");
+    const target = templateTarget(sync.snapshot.kind);
+    if (action === "dismiss") {
+      // "Zo laten" for the version that provides the file now (the baked starter's pull date).
+      const current = await sync.status();
+      const fallback = currentTemplate(target)?.pulledOn ?? HARNESS_VERSION;
+      await registry.dismiss(workspaceId, Object.fromEntries(items.map((item) => [itemKey(item.kind, item.name), current.outdated.find((entry) => entry.kind === item.kind && entry.name === item.name)?.to ?? fallback])));
+      return json({ changed: [], status: await sync.status() });
+    }
+    const result = await sync.applyHarness(`Sjabloon bijgewerkt naar ${brainTemplateLabel(sync.snapshot.kind)}`, () => updateTemplateFiles(sync.snapshot.path, target, items.map((item) => item.name)));
+    await refreshPolicies();
+    return json(result);
+  }
+
+  async function harnessDiff(request: Request, workspaceId: string): Promise<Response> {
+    const sync = known(workspaceId);
+    if (!sync) return notABrain();
+    const url = new URL(request.url);
+    const ref = itemRef(url.searchParams.get("kind"), url.searchParams.get("name"));
+    if (!ref) return failure(400, "invalid_item", "Send kind and name.");
+    const versions = await templateFileVersions(sync.snapshot.path, templateTarget(sync.snapshot.kind), ref.name);
+    if (!versions) return failure(404, "item_not_found", "The starter has no such file.");
+    return json({ kind: ref.kind, name: ref.name, to: versions.to, diff: unifiedDiff(versions.copy, versions.shipped) });
+  }
+
   async function adoptSkill(request: Request, workspaceId: string): Promise<Response> {
     const own = known(workspaceId);
     if (!own || own.snapshot.kind !== "personal") return failure(404, "not_personal_brain", "Only the personal brain holds your own skills.");
@@ -861,10 +914,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`), excluded,
         author, save: (next) => registry.upsert(next), log, platform,
       });
-      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), legacyPersonal: legacyPersonalTemplate });
       await registry.upsert(created.snapshot);
       created.dispose();
       sync = await activate(created.snapshot, workspace.path);
+      // The starter, in a first commit that names it ("Sjabloon: …"): the template check reads that later.
+      await sync.setUp({ name: text(body, "name") || "Mijn agent", description: "" });
       if (!chatsWriteIn(sync.snapshot)) await sync.share();
       await refreshGlobalContext();
     } else if (!sync) {
@@ -1227,6 +1281,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         return act(params.workspaceId, async (sync) => ({ concept: await sync.concept(path) }));
       },
     },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/harness/update", auth: "host-token", handle: (request, params) => harnessAction(request, params.workspaceId, "update") },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/harness/dismiss", auth: "host-token", handle: (request, params) => harnessAction(request, params.workspaceId, "dismiss") },
+    { method: "GET", path: "/bonzaiwork/brains/:workspaceId/harness/diff", auth: "client", handle: (request, params) => harnessDiff(request, params.workspaceId) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/skills/adopt", auth: "host-token", handle: (request, params) => adoptSkill(request, params.workspaceId) },
     { method: "PUT", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
     { method: "DELETE", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
