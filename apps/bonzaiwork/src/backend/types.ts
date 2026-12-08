@@ -296,7 +296,7 @@ export type AttentionItem =
       model: string | null;
       at: number;
     }
-  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error"; at: number }
+  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error" | "outdated"; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
   /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
@@ -478,9 +478,25 @@ export type BrainStatus = {
   warnings: string[];
   excluded: string[];
   proposal: BrainProposal | null;
+  /** Files of the brain's starter that are older than this app ships (brein-harnas-plan fase 4 PR B). */
+  outdated: OutdatedItem[];
 };
 
-export type HarnessItemKind = "skill" | "command" | "agent";
+/** `template`: a file of the brain's PARACODE starter (its name is the path in the brain). */
+export type HarnessItemKind = "skill" | "command" | "agent" | "template";
+
+/** A file in a brain that is older than the version BonzaiWork ships. */
+export type OutdatedItem = {
+  kind: HarnessItemKind;
+  name: string;
+  /** The version the brain's file is or came from (for a starter file: the pull date); null when unknown. */
+  from: string | null;
+  to: string;
+  /** The team changed the file: taking the new version drops their changes (they stay in the history). */
+  modified: boolean;
+  /** New in the starter; the brain does not have it yet ("Toevoegen"). */
+  missing: boolean;
+};
 
 /** One part of what counts in every project: from BonzaiWork itself, or the user's own (Mijn agent). */
 export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
@@ -822,6 +838,12 @@ export interface Backend {
     proposals(): Promise<PreferenceProposal[]>;
     /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */
     harness(): Promise<HarnessInfo>;
+    /** "Verschillen bekijken": the brain's file against the version BonzaiWork ships, as a unified diff. */
+    harnessDiff(projectId: string, kind: HarnessItemKind, name: string): Promise<string>;
+    /** "Bijwerken" / "Versie van BonzaiWork overnemen": the shipped version replaces the file, in one commit. */
+    harnessUpdate(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
+    /** "Zo laten": not again for this template version. */
+    harnessDismiss(projectId: string, items: Array<{ kind: HarnessItemKind; name: string; to: string }>): Promise<BrainStatus>;
     /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
     adoptSkill(personalId: string, fromProjectId: string, name: string, move: boolean): Promise<void>;
     savePersonalSkill(personalId: string, input: { name: string; description: string; content: string }): Promise<void>;

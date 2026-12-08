@@ -527,9 +527,13 @@ de server; dan `404 harness_off`). Server: `packages/bonzaiwork-harness` (de ond
 meegeleverde; een projectskill wint in de engine van beide); UI-client: `apps/bonzaiwork/src/backend/live/brains.ts`.
 
 ```ts
-type HarnessItemKind = "skill" | "command" | "agent";
+type HarnessItemKind = "skill" | "command" | "agent" | "template";   // template: een bestand van het sjabloon van het brein (fase 4 PR B)
 type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
 type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | null };   // personal: de workspace van Mijn agent
+// Een bestand van het sjabloon dat ouder is dan deze app meelevert; name is het pad in het brein, from/to zijn pull-datums.
+type OutdatedItem = { kind: HarnessItemKind; name: string; from: string | null; to: string; modified: boolean; missing: boolean };
+// BrainStatus krijgt erbij:
+//   outdated: OutdatedItem[]   // leeg met BONZAIWORK_HARNESS=0, in een brein zonder PARACODE-sjabloon, en na "Zo laten" voor deze versie
 ```
 
 | Route | Auth | Doel |
@@ -537,6 +541,9 @@ type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | n
 | `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd en eigen) en welke workspace Mijn agent is |
 | `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project en legt dat vast in dat brein) |
 | `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
+| `GET /bonzaiwork/brains/:workspaceId/harness/diff?kind=template&name=<pad>` | client | "Verschillen bekijken": `{ kind, name, to, diff }`, unified diff van het bestand in het brein tegen de versie uit de app. `400 invalid_item` (geen sjabloonbestand), `404 item_not_found` |
+| `POST /bonzaiwork/brains/:workspaceId/harness/update` | host | `{ items: [{ kind: "template", name }] }`: "Bijwerken", "Toevoegen" en "Versie van BonzaiWork overnemen": de versie uit de app vervangt het bestand, in één eigen commit "Sjabloon bijgewerkt naar <naam>@<commit>" (gedeeld als het brein zichzelf deelt); `{ changed, status }`. `400 invalid_body`; alleen-lezen brein: niets |
+| `POST /bonzaiwork/brains/:workspaceId/harness/dismiss` | host | `{ items: [{ kind: "template", name, to }] }`: "Zo laten", per brein en gebruiker in `brains.json` tot een nieuwere sjabloonversie; `{ changed: [], status }` |
 
 De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
 Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als tekstbestanden mee
@@ -546,6 +553,18 @@ Schermen: Agent → "Werkwijzen en skills" (Van BonzaiWork <versie> / Van jou; N
 "Overal gebruiken" in Projectinstellingen → Agent → Werkwijzen, herkomst-chips in Instellingen → Voor alle
 projecten, de agent "Agent" in de agent-kiezer (standaard in Mijn agent). Schermafbeeldingen:
 `screenshots/onderdelen-*.png`.
+
+**Sjabloonversies en de verouderd-kaart (fase 4 PR B).** De server kent per sjabloon (`project-brain`,
+`personal-brain`) elke opgehaalde commit met een vingerafdruk per bestuurd bestand
+(`packages/bonzaiwork-brains/src/template-versions.json`) en leest de inrichtversie uit de eerste commit van het
+brein ("Sjabloon: <naam>@<commit>"). `BrainStatus.outdated` noemt per bestand of het gelijk is aan een oudere
+versie (`modified: false`), door het team veranderd sinds de inrichtversie (`modified: true`) of nieuw in het
+sjabloon (`missing: true`); een bestand dat het team zelf weghaalde of veranderde zonder dat het sjabloon
+veranderde, telt niet. De kaart (`features/brain/harness-card.tsx`, `testId="brain-harness"`) staat op
+Projectinstellingen → Brein en op Agent; het aandachtsitem `{ kind: "brain", state: "outdated" }` op Voor jou is
+geen beslissing (geen blokkade). Demo: `?brein=verouderd`. Schermafbeeldingen: `screenshots/verouderd-*.png`.
+Daarnaast levert `BrainStatus.warnings` in een PARACODE-brein de afwijkingen van het Registry-schema
+(`paracode.ts`) als "<pad>: <tekst>", zoals de OKF-waarschuwingen in een oud brein.
 
 ---
 

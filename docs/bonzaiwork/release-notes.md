@@ -122,6 +122,15 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   commando's (ook scripts erin) gaan mee in de geschiedenis van je agent en komen zo mee op een tweede laptop.
 - **De agent "Agent"** staat in de agent-kiezer en is de standaard in Mijn agent. Zijn karakter is `SOUL.md`
   van je agent.
+- **Een nieuwer sjabloon komt als kaart, nooit stil.** Krijgt een app-versie een nieuwer sjabloon voor breinen,
+  dan staat op Instellingen › Brein van een projectbrein (en op Agent voor je eigen agent) een kaart met per
+  bestand wat er is: **Bijwerken** of **Toevoegen** (één wijziging die je collega's na hun volgende bijwerking
+  zien), of als jullie het bestand zelf aanpasten **Verschillen bekijken**, **Versie van BonzaiWork overnemen**
+  (met bevestiging; jullie versie blijft in de geschiedenis) of **Zo laten** (per gebruiker, tot de volgende
+  sjabloonversie). Ook als stil aandachtsitem op Voor jou. Je notities raakt dit nooit.
+- **Controle op het PARACODE-schema.** Vóór BonzaiWork een wijziging in een brein vastlegt, controleert het de
+  gewijzigde notities tegen het schema van `_system/Registry.md` (verplichte velden, typen, datums, plaats) en
+  meldt afwijkingen als waarschuwing in de sessie. Het blokkeert niets en Python hoeft niet geïnstalleerd te zijn.
 - **"Vraag de agent"** op de kaart "Bijwerken is gestopt": start een chat die het probleem in het brein oplost.
 
 **Eigen icoon en naam**
@@ -193,7 +202,8 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_HARNESS=0`: de oude opzet van skills en het persoonlijke brein (geen onderdelen uit de app,
-    geen eigen skills in elk project, geen agent "Agent"); vervangt `BONZAIWORK_MANAGED_SKILLS=0`;
+    geen eigen skills in elk project, geen agent "Agent", geen kaart voor een verouderd sjabloon); vervangt
+    `BONZAIWORK_MANAGED_SKILLS=0`;
   - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
   - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`: een nieuwe agent krijgt weer het oude persoonlijke sjabloon
     (`BONZAIWORK_HARNESS=0` doet dat ook);

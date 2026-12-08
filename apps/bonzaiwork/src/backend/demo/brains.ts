@@ -21,7 +21,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
  * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
  * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
- * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation.
+ * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation,
+ * `?brein=verouderd` a project brain whose starter files are older than the app ships.
  */
 
 const MIN = 60_000;
@@ -90,12 +91,20 @@ const SWITCHES: Record<string, Partial<BrainStatus>> = {
   achter: { state: "behind", behind: 2 },
   "niet-gedeeld": { state: "synced", unshared: [{ path: "offerte-van-dijk.pptx", reason: "not_markdown" }, { path: "scan-contract.md", reason: "too_large" }] },
   bezig: { state: "syncing" },
+  // Brein-harnas-plan fase 4 PR B: files of the PARACODE starter, per file, dated by the pull.
+  verouderd: {
+    outdated: [
+      { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: "2026-12-04", modified: false, missing: false },
+      { kind: "template", name: "_system/Registry.md", from: "2026-11-01", to: "2026-12-04", modified: true, missing: false },
+      { kind: "template", name: "HARNESS/vault/review.md", from: null, to: "2026-12-04", modified: false, missing: true },
+    ],
+  },
 };
 
 function base(now: number, path: string, kind: BrainStatus["kind"], remote: string | null): BrainStatus & { path: string } {
   return {
     path, kind, state: remote ? "synced" : "local_only", mode: "auto", remote, branch: "main", ahead: 0, behind: 0,
-    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null,
+    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null, outdated: [],
   };
 }
 
@@ -400,6 +409,22 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       // Like the server: the user's own skill wins a name clash with the bundle.
       const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own];
       return { version: DEMO_HARNESS_VERSION, items, personalId: personal };
+    },
+    async harnessDiff(_projectId, _kind, name) {
+      await later(120);
+      return `--- a/${name}\n+++ b/${name}\n # ${name.split("/").at(-1)?.replace(/\.md$/, "") ?? name}\n \n-Leg vast wat je hoort, zonder te ordenen.\n+Leg vast wat je hoort, zonder te ordenen. Noem de bron en de datum.\n+Een vraag die open blijft, gaat als taak in de inbox.\n `;
+    },
+    async harnessUpdate(projectId, items) {
+      await later(400);
+      const current = brain(projectId);
+      const left = current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name));
+      state.history[projectId] = [{ commit: Date.now().toString(36).slice(-7), author: state.author?.name ?? "Jij", at: Date.now(), title: "Sjabloon bijgewerkt naar project-brain-template@7466b05764d2", chatId: null, files: items.map((item) => item.name) }, ...(state.history[projectId] ?? [])];
+      return set(projectId, { outdated: left, lastSyncAt: Date.now() });
+    },
+    async harnessDismiss(projectId, items) {
+      await later(80);
+      const current = brain(projectId);
+      return set(projectId, { outdated: current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name)) });
     },
     async adoptSkill(_personalId, _fromProjectId, name, _move) {
       await later(300);

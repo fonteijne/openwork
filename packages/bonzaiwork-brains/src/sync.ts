@@ -4,12 +4,13 @@ import { dirname, join } from "node:path";
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { checkContract, contentWarnings, isStageContract } from "./icm.ts";
 import { describeConcept, isConceptPath, isKnowledgePath, isReserved, KNOWLEDGE, mergeLogs, planKnowledge, renderIndexes, withVerified, type ConceptView, type StagedChange } from "./okf.ts";
-import { applyTemplate, type TemplateOptions } from "./template.ts";
+import { applyTemplate, parseTemplateLabel, type TemplateOptions } from "./template.ts";
 import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import type { ProposalService } from "./proposals.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { isTextFile } from "./harness.ts";
+import { isTextFile, type OutdatedItem } from "./harness.ts";
+import { checkParacode, isParacodeBrain } from "./paracode.ts";
 import { findTrustItems, isPersonalHarnessPath, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem } from "./trust.ts";
 
 /**
@@ -82,6 +83,8 @@ export type BrainStatus = {
   excluded: string[];
   /** "Via voorstel": the open merge or pull request; `manual` when the user opens it from the link. */
   proposal: Proposal | null;
+  /** Files of the brain's PARACODE starter that are older than the baked one, or new in it (brein-harnas-plan fase 4 PR B). */
+  outdated: OutdatedItem[];
 };
 
 export type Author = { name: string; email: string };
@@ -109,6 +112,8 @@ export type BrainSyncOptions = {
   legacyProjectTemplate?: boolean;
   /** A new personal brain gets the old OKF/ICM template, not the bonzaiwork-brain starter (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0). */
   legacyPersonalTemplate?: boolean;
+  /** Which template files in the folder are outdated (brein-harnas-plan fase 4 PR B); `setup` is the starter commit of the first commit. */
+  inspect?: (record: BrainRecord, origin: { setup: string | null }) => Promise<OutdatedItem[]>;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
@@ -507,6 +512,12 @@ export class BrainSync {
     const readable = await Promise.all(changed.filter((change) => change.status !== "D" && (change.path === "AGENTS.md" || isKnowledgePath(change.path)))
       .map(async (change) => ({ path: change.path, content: await readFile(join(this.record.path, change.path), "utf8").catch(() => "") })));
     this.warnings.push(...contentWarnings(readable).map((warning) => `${warning.path}: ${warning.warning}`));
+    // PARACODE (fase 4 PR B): the starter's own rules on the notes this turn changed; a warning, never a block.
+    if (await isParacodeBrain(this.record.path)) {
+      const notes = await Promise.all(changed.filter((change) => change.status !== "D" && /\.md$/i.test(change.path))
+        .map(async (change) => ({ path: change.path, content: await readFile(join(this.record.path, change.path), "utf8").catch(() => "") })));
+      this.warnings.push(...(await checkParacode(this.record.path, notes)).map((warning) => `${warning.path}: ${warning.warning}`));
+    }
     return {};
   }
 
@@ -815,6 +826,22 @@ export class BrainSync {
   }
 
   /** "Wijzigingen delen" (manual mode), "Opnieuw proberen", and the offline retry. */
+  /**
+   * The user updates template files from the card on the Brein tab (brein-harnas-plan fase 4 PR B):
+   * `apply` changes the folder, then one commit of the user's own, shared like any other change.
+   */
+  applyHarness(message: string, apply: () => Promise<string[]>): Promise<{ changed: string[]; status: BrainStatus }> {
+    return this.lock(async () => {
+      if (this.record.mode === "read_only" || !await this.guard()) return { changed: [], status: await this.statusNow() };
+      const changed = await apply();
+      if (changed.length) {
+        await this.commit(`${message}\n\nVia BonzaiWork\n`, "own", message);
+        if (this.sharesByItself) await this.push();
+      }
+      return { changed, status: await this.statusNow() };
+    });
+  }
+
   share(): Promise<BrainStatus> {
     return this.lock(async () => {
       if (this.record.mode === "read_only" || !await this.guard()) return this.statusNow();
@@ -1111,6 +1138,18 @@ export class BrainSync {
     });
   }
 
+  private setupCommit: { commit: string | null } | null = null;
+
+  /** The starter named in the brain's first commit ("Sjabloon: <name>@<commit>"), read once. */
+  private async setupTemplate(): Promise<string | null> {
+    if (this.setupCommit) return this.setupCommit.commit;
+    if (!await this.hasCommit("HEAD")) return null;
+    const roots = (await this.run(["rev-list", "--max-parents=0", "HEAD"])).stdout.trim().split(/\s+/).filter(Boolean);
+    const message = roots.length ? (await this.run(["log", "-1", "--format=%B", roots[roots.length - 1]])).stdout : "";
+    this.setupCommit = { commit: parseTemplateLabel(message)?.commit ?? null };
+    return this.setupCommit.commit;
+  }
+
   private templateOptions(): TemplateOptions {
     return { legacyProject: this.options.legacyProjectTemplate, legacyPersonal: this.options.legacyPersonalTemplate };
   }
@@ -1177,6 +1216,7 @@ export class BrainSync {
       warnings: this.warnings,
       excluded: [...this.record.excluded],
       proposal: this.record.proposal ?? null,
+      outdated: this.options.inspect ? await this.options.inspect(this.record, { setup: await this.setupTemplate() }).catch(() => []) : [],
     };
   }
 

@@ -17,7 +17,9 @@ Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna dee
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` geeft het oude teamsjabloon. Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` (of `BONZAIWORK_HARNESS=0`) geeft het oude persoonlijke sjabloon. Zie "Persoonlijk-brein-sjabloon" hieronder |
 | `src/template.ts`, `templates/` | De oude sjablonen (persoonlijk en team), zonder skills of commando's: die komen sinds P1 uit `@bonzaiwork/harness`. `src/template-files.ts` wordt gegenereerd met `bun scripts/template-manifest.ts` |
-| `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. `BONZAIWORK_HARNESS=0` zet het uit (en daarmee ook het oude persoonlijke sjabloon) |
+| `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Daarnaast de verouderd-kaart: `outdatedTemplateFiles`/`outdatedItems` vergelijken de bestuurde sjabloonbestanden van een brein met `template-versions.json` (per bestand: gelijk aan een oudere versie, door het team veranderd sinds de inrichtversie, of nieuw), `updateTemplateFiles` schrijft de versie uit de app, `unifiedDiff` maakt "Verschillen bekijken". `BONZAIWORK_HARNESS=0` zet het uit (en daarmee ook het oude persoonlijke sjabloon) |
+| `src/template-items.ts`, `src/template-versions.json` | Welke sjabloonbestanden BonzaiWork bestuurt (`isTemplateItem`: `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `HARNESS/**`, `_system/Registry.md`, `_system/templates/*`; nooit `SOUL.md`/`USER.md`) en per sjabloon elke opgehaalde commit met pull-datum en vingerafdruk per bestand. `template:pull` schrijft het bij; `-- --record` fingerprint de kopie opnieuw zonder op te halen |
+| `src/paracode.ts` | TypeScript-port van de kern van `HARNESS/harness/validate.py`: het schema uit `_system/Registry.md` (verplichte velden, typen, enums, datums, mappen per type), per gewijzigde notitie vóór een commit; waarschuwingen in `BrainStatus.warnings`, nooit een blokkade. Python is niet nodig |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
@@ -42,9 +44,12 @@ pnpm --filter @bonzaiwork/brains template:pull
 ```
 
 Met `-- --ref <branch|tag|commit>` haal je een andere stand op. Het script (`scripts/pull-brain-template.ts`)
-vervangt `templates/project-brain/` door de bestanden van die commit, legt de commit vast en maakt
-`src/template-files.ts` opnieuw. Alleen rommel van een bestandsbeheerder (`.DS_Store`, `Thumbs.db`) blijft
-weg. Lees de diff na voor je commit: deze repository is openbaar, en alles uit het sjabloon gaat mee in de app.
+vervangt `templates/project-brain/` door de bestanden van die commit, legt de commit vast, maakt
+`src/template-files.ts` opnieuw en zet de commit met een vingerafdruk per bestuurd bestand in
+`src/template-versions.json` (dat is wat de verouderd-kaart in een bestaand brein vergelijkt; met
+`-- --record` alleen die stap, zonder ophalen). Alleen rommel van een bestandsbeheerder (`.DS_Store`,
+`Thumbs.db`) blijft weg. Lees de diff na voor je commit: deze repository is openbaar, en alles uit het sjabloon
+gaat mee in de app. Hetzelfde geldt voor `template:pull:personal` hieronder.
 
 Bestaande bestanden blijven staan; een eigen `AGENTS.md` krijgt de router van het sjabloon eronder.
 Het sjabloon heeft geen `knowledge/`: de OKF-controles en de OKF-onderdelen van de app (Klopt, de

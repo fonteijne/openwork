@@ -41,7 +41,10 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
   `.gitlab-ci.yml`, het Python-controlescript); daarna gaat alleen Markdown vanzelf mee.
 - Een nieuw projectbrein heeft geen `knowledge/`: de OKF-controles doen er niets, en "Brein inrichten",
   de nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
-- Bestaande breinen veranderen niet.
+- Bestaande breinen veranderen niet vanzelf. Komt er een app-versie met een nieuwer sjabloon, dan toont
+  BonzaiWork per bestuurd sjabloonbestand een kaart (Bijwerken, Toevoegen, Verschillen bekijken, Versie van
+  BonzaiWork overnemen, Zo laten); elke opgehaalde sjablooncommit staat daarvoor met een vingerafdruk per bestand
+  in `template-versions.json`, en de eerste commit van een brein noemt zijn inrichtversie.
 
 ## Niet gekozen
 

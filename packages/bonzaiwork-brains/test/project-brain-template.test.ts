@@ -3,9 +3,12 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
+import { currentTemplate, templateVersions } from "../src/harness.ts";
+import { PERSONAL_BRAIN_TEMPLATE } from "../src/personal-brain-template.ts";
 import { PROJECT_BRAIN_TEMPLATE } from "../src/project-brain-template.ts";
 import { TEMPLATE_FILES } from "../src/template-files.ts";
-import { applyTemplate, projectBrainTemplateLabel, templateTargets } from "../src/template.ts";
+import { isTemplateItem } from "../src/template-items.ts";
+import { applyTemplate, parseTemplateLabel, projectBrainTemplateLabel, templateTargets } from "../src/template.ts";
 import { createWorld, type World } from "./world.ts";
 
 let world: World | undefined;
@@ -38,6 +41,28 @@ describe("projectbrein-sjabloon", () => {
     expect(projectBrainTemplateLabel()).toBe(`project-brain-template@${PROJECT_BRAIN_TEMPLATE.commit.slice(0, 12)}`);
     for (const path of ["AGENTS.md", "CLAUDE.md", "_system/Registry.md", "HARNESS/MAP.md", "HARNESS/harness/validate.py", ".gitlab-ci.yml", ".gitignore", "00 Inbox/.gitkeep"]) {
       expect(starter.has(path)).toBe(true);
+    }
+  });
+
+  test("de eerste commit noemt het sjabloon; parseTemplateLabel leest het terug", () => {
+    expect(parseTemplateLabel(`Brein ingericht\n\nSjabloon: ${projectBrainTemplateLabel()}\nVia BonzaiWork\n`)).toEqual({ name: "project-brain-template", commit: PROJECT_BRAIN_TEMPLATE.commit.slice(0, 12) });
+    expect(parseTemplateLabel("Brein ingericht\n\nVia BonzaiWork\n")).toBeNull();
+    expect(parseTemplateLabel("Eigen wijzigingen\n\nSjabloon: niet een commit\n")).toBeNull();
+  });
+
+  test("template-versions.json kent beide sjablonen met een vingerafdruk per beheerd bestand", () => {
+    for (const [target, source] of [["project-brain", PROJECT_BRAIN_TEMPLATE], ["personal-brain", PERSONAL_BRAIN_TEMPLATE]] as const) {
+      const current = currentTemplate(target);
+      expect(current?.commit).toBe(source.commit);
+      expect(current?.pulledOn).toBe(source.pulledOn);
+      expect(templateVersions(target).length).toBeGreaterThan(0);
+      const governed = [...TEMPLATE_FILES.keys()].filter((path) => path.startsWith(`${target}/`)).map((path) => path.slice(target.length + 1)).filter(isTemplateItem).sort();
+      expect(Object.keys(current?.files ?? {}).sort()).toEqual(governed);
+      expect(governed).toContain("HARNESS/vault/capture.md");
+      expect(governed).toContain("_system/Registry.md");
+      expect(governed).not.toContain("SOUL.md");
+      expect(governed).not.toContain("USER.md");
+      expect(governed).not.toContain("00 Inbox/.gitkeep");
     }
   });
 

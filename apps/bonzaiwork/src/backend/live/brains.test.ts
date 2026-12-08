@@ -43,12 +43,31 @@ describe("brain status", () => {
       warnings: [],
       excluded: ["Dagboek"],
       proposal: null,
+      outdated: [],
     });
   });
 
   it("refuses an unknown state", () => {
     expect(readBrainStatus({ state: "exploded" })).toBeNull();
     expect(readBrainStatus(null)).toBeNull();
+  });
+});
+
+describe("outdated starter files", () => {
+  it("a template item keeps its path, dates and flags; an unknown kind or a missing date is dropped", () => {
+    const status = readBrainStatus({
+      state: "synced", kind: "project", mode: "auto", remote: null, branch: "main",
+      outdated: [
+        { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: "2026-12-04", modified: false, missing: false },
+        { kind: "template", name: "HARNESS/vault/review.md", from: null, to: "2026-12-04", missing: true },
+        { kind: "plugin", name: "x", to: "1.0.0" },
+        { kind: "template", name: "AGENTS.md" },
+      ],
+    });
+    expect(status?.outdated).toEqual([
+      { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: "2026-12-04", modified: false, missing: false },
+      { kind: "template", name: "HARNESS/vault/review.md", from: null, to: "2026-12-04", modified: false, missing: true },
+    ]);
   });
 });
 

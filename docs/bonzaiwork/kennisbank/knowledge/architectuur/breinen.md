@@ -35,6 +35,13 @@ fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router
 `_system/` en `HARNESS/`. De app haalt geen van beide op; `scripts/pull-brain-template.ts` werkt de kopieën
 bij.[^readme]
 
+Een bestaand brein verandert niet vanzelf mee. Elke opgehaalde sjablooncommit staat met een vingerafdruk per
+bestuurd bestand (`AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `HARNESS/**`, `_system/Registry.md`,
+`_system/templates/*`) in `template-versions.json`, en de eerste commit van een brein noemt zijn inrichtversie
+("Sjabloon: <naam>@<commit>"). Is het sjabloon in de app nieuwer, dan staat op Instellingen › Brein en op Agent een
+kaart per bestand: Bijwerken of Toevoegen (één commit), of bij een door het team aangepast bestand Verschillen
+bekijken, Versie van BonzaiWork overnemen of Zo laten. Niets wordt stil bijgewerkt; notities raakt het niet.[^readme]
+
 Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
 03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
 in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
@@ -55,7 +62,9 @@ Naar §2 van het plan.[^plan] Het einde van een beurt komt uit de eventstream va
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
 pull/commit/push, conflicten), `okf.ts` en `icm.ts` (wat BonzaiWork vóór een commit en bij een run zelf
-afdwingt), `routes.ts`, `mcp.ts` (MCP "breinen") en `secrets.ts`. De UI staat in
+afdwingt in een oud brein), `paracode.ts` (het schema van `_system/Registry.md` vóór een commit in een
+PARACODE-brein, als waarschuwing), `harness.ts` en `template-versions.json` (sjabloonversies en de
+verouderd-kaart), `routes.ts`, `mcp.ts` (MCP "breinen") en `secrets.ts`. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
 ## De BonzaiWork-onderdelen en eigen skills

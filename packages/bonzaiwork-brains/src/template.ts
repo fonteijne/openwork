@@ -66,6 +66,12 @@ export function projectBrainTemplateLabel(): string {
   return brainTemplateLabel("project");
 }
 
+/** The short commit in a first-commit label ("Sjabloon: project-brain-template@7466b05764d2"), if any. */
+export function parseTemplateLabel(message: string): { name: string; commit: string } | null {
+  const match = /^Sjabloon:\s*([\w.-]+)@([0-9a-f]{7,40})\s*$/m.exec(message);
+  return match ? { name: match[1], commit: match[2] } : null;
+}
+
 function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{\{(\w+)\}\}/g, (match, key: string) => values[key] ?? match);
 }

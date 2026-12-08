@@ -588,8 +588,10 @@ export async function createLiveBackend(): Promise<Backend> {
     }
     for (const brain of brainList) {
       const state = brain.status.state;
-      if (!live.has(brain.projectId) || (state !== "conflict" && state !== "needs_trust" && state !== "error")) continue;
-      items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
+      if (!live.has(brain.projectId)) continue;
+      if (state === "conflict" || state === "needs_trust" || state === "error") items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
+      // Older starter files: a quiet item, never a blocker (brein-harnas-plan fase 4 PR B).
+      else if (brain.status.outdated.length) items.push({ kind: "brain", projectId: brain.projectId, state: "outdated", at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     return sortAttention(items);

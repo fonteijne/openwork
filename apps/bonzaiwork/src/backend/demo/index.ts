@@ -612,8 +612,9 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const [brainList, proposals] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => [])]);
     for (const brain of brainList) {
       const brainState = brain.status.state;
-      if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "needs_trust" && brainState !== "error")) continue;
-      items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
+      if (!live.has(brain.projectId)) continue;
+      if (brainState === "conflict" || brainState === "needs_trust" || brainState === "error") items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
+      else if (brain.status.outdated.length) items.push({ kind: "brain", projectId: brain.projectId, state: "outdated", at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     return items;
