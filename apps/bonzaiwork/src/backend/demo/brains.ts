@@ -24,7 +24,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
  * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation,
  * `?brein=verouderd` a project brain whose starter files and copies of BonzaiWork's parts are older
- * than the app ships, `?brein=teamskills` a linked team repository of skills with an agent waiting for trust.
+ * than the app ships, `?brein=teamskills` a linked team repository of skills with an agent waiting for trust,
+ * `?brein=vorig-brein` the personal brain from before the agent brain, now a project, and no agent yet (PR D).
  */
 
 const MIN = 60_000;
@@ -130,7 +131,8 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
     brains: {
       [DEMO_BRAINS.service]: base(now, `${home}/Klantenservice`, "project", "git@gitlab.com:bonzai-demo/klantenservice.git"),
       [DEMO_BRAINS.offertes]: offertes,
-      [DEMO_BRAINS.personal]: { ...base(now, `${home}/Mijn agent`, "personal", null), lastSyncAt: null, excluded: ["Dagboek"] },
+      // "vorig-brein": the same folder, switched over to a project; "Maak je agent" then makes a second project, as live.
+      [DEMO_BRAINS.personal]: { ...base(now, `${home}/Mijn agent`, state === "vorig-brein" ? "project" : "personal", null), lastSyncAt: null, excluded: ["Dagboek"] },
     },
     history: {
       [DEMO_BRAINS.offertes]: [
@@ -436,7 +438,9 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       const team = state.teamRepo ? DEMO_TEAM_ITEMS.filter((item) => item.kind !== "agent" || state.teamRepo?.trusted) : [];
       const clash = (item: HarnessInfo["items"][number], list: HarnessInfo["items"]) => list.some((entry) => entry.kind === item.kind && entry.name === item.name);
       const items = [...DEMO_HARNESS.filter((item) => !clash(item, own) && !clash(item, team)), ...team.filter((item) => !clash(item, own)), ...own];
-      return { version: DEMO_HARNESS_VERSION, items, personalId: personal, repo: teamRepoView() };
+      // The brain from before the agent brain (PR D), as long as it is still a brain in the list.
+      const previous = switchState === "vorig-brein" && state.brains[DEMO_BRAINS.personal]?.kind === "project" ? { projectId: DEMO_BRAINS.personal, at: Date.now() - 60 * MIN } : null;
+      return { version: DEMO_HARNESS_VERSION, items, personalId: personal, previous, repo: teamRepoView() };
     },
     async linkTeamRepo(url) {
       await later(900);

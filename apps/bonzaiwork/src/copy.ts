@@ -1433,6 +1433,17 @@ export const copy = {
       leave: "Zo laten",
       updated: "Bijgewerkt",
       left: "Zo gelaten tot de volgende versie",
+      // The brain from before the agent brain (brein-harnas-plan H5, fase 4 PR D).
+      previousTitle: "Je vorige brein staat als project",
+      previousBody: (name: string) => `Je vorige brein staat als project ${name}, met zijn geschiedenis · je agent begint leeg en kan het oude lezen · je taken en inbox gaan mee`,
+      previousName: (name: string, date: string) => `${name} (tot ${date})`,
+      previousOpen: "Project openen",
+      takeFromPrevious: "Overnemen uit je vorige brein",
+      takeFromPreviousHint: "Je agent leest je vorige brein en stelt voor wat hij overneemt: voorkeuren, wie je bent, mensen, kennis.",
+      takeFromPreviousAction: "Starten",
+      takeFromPreviousChat: "Overnemen uit mijn vorige brein",
+      takeFromPreviousPrompt: (name: string) =>
+        `Lees mijn vorige brein "${name}" met breinen_lijst, brein_lezen en brein_zoeken: begin bij AGENTS.md, dan _meta/voorkeuren.md en knowledge/index.md. Stel elke voorkeur die je daar vindt voor met voorkeur_voorstellen; wat over mij als persoon gaat (werk, ritme, hoe ik aangesproken wil worden) stel je voor met identiteit_voorstellen voor USER.md. Neem mensen over als profiel in 31 People/ en kennis die nog klopt als notitie op de plek die _system/Registry.md voorschrijft (status: draft, met het vorige brein als bron). Staan er eigen skills of commando's in .opencode/skills/ of .opencode/commands/ van het vorige brein, noem ze dan: die neem ik zelf over met "Overal gebruiken" bij Werkwijzen van dat project; maak zelf geen skills. Wijzig niets in het vorige brein. Sluit af met wat je overnam en wat je liet staan.`,
     },
     personal: {
       label: "Je agent",

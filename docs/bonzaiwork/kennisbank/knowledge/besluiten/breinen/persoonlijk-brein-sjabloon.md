@@ -52,7 +52,8 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   de geschiedenis.
 - De `AGENTS.md`, `CLAUDE.md` en `SOUL.md` van het sjabloon spreken nog van een proefbrein in een grotere vault
   (`paracode-brain/`); ze gaan mee zoals ze in de repository staan.
-- Bestaande persoonlijke breinen veranderen niet.
+- Een bestaand persoonlijk brein op het oude sjabloon stapt bij de eerste start over naar een project; zie
+  [Een bestaand persoonlijk brein wordt een project](overstap-persoonlijk-brein.md) (P2).
 
 ## Niet gekozen
 

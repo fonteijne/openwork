@@ -161,6 +161,12 @@ describe("skills van je team (PR C)", () => {
   it("without a team repository the harness says null", async () => {
     const { brains } = client({ "/bonzaiwork/harness": { version: "1.2.0", items: [], personal: null, repo: null } });
     expect((await brains.harness()).repo).toBeNull();
+    expect((await brains.harness()).previous).toBeNull();
+  });
+
+  it("reads the brain from before the agent brain (PR D)", async () => {
+    const { brains } = client({ "/bonzaiwork/harness": { version: "1.2.0", items: [], personal: null, previous: { workspaceId: "w-oud", at: 1_700_000_000_000 }, repo: null } });
+    expect((await brains.harness()).previous).toEqual({ projectId: "w-oud", at: 1_700_000_000_000 });
   });
 
   it("uit het project halen posts the copies to the host", async () => {

@@ -35,6 +35,13 @@ fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router
 `_system/` en `HARNESS/`. De app haalt geen van beide op; `scripts/pull-brain-template.ts` werkt de kopieën
 bij.[^readme]
 
+Een **bestaand** persoonlijk brein op het oude sjabloon wordt bij de eerste start met het agent-sjabloon in gebruik
+een gewoon projectbrein ("<naam> (tot <datum>)"): zelfde map, geschiedenis buiten de map, privérepo en uitgesloten
+mappen, met de regels van een eigen map (alleen Markdown, geen vertrouwensstap). Het nieuwe Mijn agent begint leeg
+uit het sjabloon, krijgt `taken.md` en `inbox.md` van het oude brein (verhuisd, één keer) en mag het oude brein
+lezen; de pagina Agent biedt "Overnemen uit je vorige brein". Blijft uit met `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`
+([P2](../besluiten/breinen/overstap-persoonlijk-brein.md)).[^readme]
+
 Een bestaand brein verandert niet vanzelf mee. Elke opgehaalde sjablooncommit staat met een vingerafdruk per
 bestuurd bestand (`AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `HARNESS/**`, `_system/Registry.md`,
 `_system/templates/*`) in `template-versions.json`, en de eerste commit van een brein noemt zijn inrichtversie
@@ -96,8 +103,9 @@ project, dan eigen, dan team, dan BonzaiWork. Een projectbrein met een oude kopi
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
 - [BonzaiWork-onderdelen met versie en skills in drie lagen](../besluiten/breinen/bonzaiwork-onderdelen.md)
+- [Een bestaand persoonlijk brein wordt een project](../besluiten/breinen/overstap-persoonlijk-brein.md)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
-[^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
+[^readme]: README, beslissingen S1, S2, S3, P1 en P2 en "Wat er staat".
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.

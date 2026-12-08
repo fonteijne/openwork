@@ -14,7 +14,7 @@ export function useStartChat(projectId: string) {
   const runtime = useOptionalRuntime();
   const status = useStatus();
   const { project } = useProject(projectId);
-  return async (start: { title: string; prompt: string }): Promise<void> => {
+  return async (start: { title: string; prompt: string; agent?: string | null }): Promise<void> => {
     const model = startModel(status.data, project);
     if (!model) return;
     const chat = await backend.chats.create(projectId, start.title ? { model, title: start.title } : { model });
@@ -23,6 +23,6 @@ export function useStartChat(projectId: string) {
       runtime.addLocalMessage(chat.id, start.prompt, []);
     }
     navigate({ name: "project", projectId, chatId: chat.id });
-    await backend.chats.send(projectId, chat.id, { text: start.prompt, model, agent: null, attachments: [], command: null, skills: [] });
+    await backend.chats.send(projectId, chat.id, { text: start.prompt, model, agent: start.agent ?? null, attachments: [], command: null, skills: [] });
   };
 }

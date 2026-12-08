@@ -13,6 +13,7 @@ import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { navigate } from "~/lib/router";
 
+import { usePreviousBrain } from "./previous-brain";
 import { TeamRepoRows } from "./team-repo";
 
 /**
@@ -143,6 +144,8 @@ export function BrainsAppSection() {
   const personal = usePersonalBrain();
   const setup = usePersonalSetup();
   const readOnly = status.data?.readOnly ?? false;
+  // The brain from before the agent brain gets its "(tot <datum>)" name before "Maak je agent" adds a second one (PR D).
+  usePreviousBrain(readOnly);
   if (!backend.capabilities.brains) {
     return (
       <Section title={copy.settings.appSections.brains}>

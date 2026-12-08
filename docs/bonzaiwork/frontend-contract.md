@@ -485,7 +485,7 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/trust-host` | host | `{ url, fingerprints }`: onbekende host na bevestiging opslaan; `409` als de sleutel intussen anders is |
 | `POST /bonzaiwork/brains/clone` | host | `{ url, folderPath }` → `202 { jobId }`; de map moet leeg zijn of niet bestaan. Sluit de app het venster, dan gaat de clone door: de map blijft staan en kan later als bestaande map een project worden (een nieuwe clone in dezelfde map geeft `not_empty`) |
 | `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ state: "running" \| "done" \| "failed", error, problem, status }` |
-| `PUT /bonzaiwork/brains/:workspaceId` | host | registreren `{ jobId?, kind, mode?, trusted?, excluded? }` (persoonlijk zonder `jobId`: geschiedenis buiten de map plus sjabloon), of `{ mode }` wijzigen |
+| `PUT /bonzaiwork/brains/:workspaceId` | host | registreren `{ jobId?, kind, mode?, trusted?, excluded? }` (persoonlijk zonder `jobId`: geschiedenis buiten de map plus sjabloon; daarna verhuizen `taken.md` en `inbox.md` uit het vorige brein, één keer, PR D), of `{ mode }` wijzigen. `409 brain_exists` (met `userMessage`): `kind: "personal"` op een map die al een projectbrein is |
 | `DELETE /bonzaiwork/brains/:workspaceId` | host | synchronisatie uitzetten; de map blijft. Voor het persoonlijke brein is dit **loskoppelen**: `409 chat_running` zolang er een chat loopt; daarna gelden alleen de app-regels in elke chat, de rondes van de persoonlijke agent verdwijnen, en `PUT` met `kind: "personal"` op dezelfde map gaat verder met dezelfde geschiedenis en uitgesloten mappen |
 | `GET /bonzaiwork/brains/:workspaceId/status` | client | `BrainStatus` |
 | `POST /bonzaiwork/brains/:workspaceId/pull` | host | vóór een beurt: projectbrein en persoonlijk brein bijwerken (max. ~5 s), dan de globale instructies |
@@ -510,7 +510,7 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/verify` | host | `{ path }`: "Klopt" vastleggen in de notitie |
 | `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_HARNESS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
-| `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
+| `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }`. `409 personal_missing` (met `userMessage`): accepteren zonder Mijn agent; het voorstel blijft staan |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
 
 Schermen: statuspil in de projectkop, kaarten boven de composer (conflict, vertrouwen, voorkeur), één
@@ -531,7 +531,11 @@ type HarnessItemKind = "skill" | "command" | "agent" | "template";   // template
 type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "repo" | "personal"; version: string | null; description: string };
 // De teamrepo (fase 4 PR C): alleen-lezen, geen project; status is een gewone BrainStatus (pendingTrust, state).
 type TeamRepo = { remote: string | null; version: string | null; status: BrainStatus };
-type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | null; repo: TeamRepo | null };   // personal: de workspace van Mijn agent
+type HarnessInfo = {
+  version: string; items: HarnessItem[]; personal: string | null;   // personal: de workspace van Mijn agent
+  previous: { workspaceId: string; at: number | null } | null;      // het brein van vóór de overstap, zolang het een brein is (P2, PR D)
+  repo: TeamRepo | null;
+};
 // Een bestand van het sjabloon dat ouder is dan deze app meelevert (name is het pad in het brein, from/to zijn pull-datums),
 // of in een projectbrein een kopie van een skill of commando (name is de naam, from/to zijn versies van BonzaiWork of de teamrepo).
 type OutdatedItem = { kind: HarnessItemKind; name: string; from: string | null; to: string; modified: boolean; missing: boolean };
@@ -541,7 +545,7 @@ type OutdatedItem = { kind: HarnessItemKind; name: string; from: string | null; 
 
 | Route | Auth | Doel |
 |---|---|---|
-| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd, van je team en eigen), welke workspace Mijn agent is en de teamrepo (`repo`, of null) |
+| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd, van je team en eigen), welke workspace Mijn agent is, het vorige brein (`previous`, PR D) en de teamrepo (`repo`, of null) |
 | `PUT /bonzaiwork/harness/repo` | host | `{ url }`: "Skills van je team" koppelen: `parseRemote`, clone alleen-lezen naar `<state>/harness-repo/`, onderdelen die iets kunnen uitvoeren wachten op Toestaan; `{ repo }`. `400 link_invalid`, `409 repo_exists`, `409 <probleem>` bij een mislukte clone, `404 harness_off` |
 | `DELETE /bonzaiwork/harness/repo` | host | Loskoppelen: map en record weg, context opnieuw; `{ repo: null }`. `404 repo_not_found` |
 | `POST /bonzaiwork/harness/repo/trust` | host | `{ paths }`: Toestaan voor onderdelen uit de teamrepo; `{ repo }` |
@@ -586,6 +590,17 @@ geleverde vingerafdruk) op dezelfde verouderd-kaart met "Bijwerken" en "Uit het 
 `title`), of bij een aangepaste kopie met Verschillen bekijken, Versie van BonzaiWork overnemen en Zo laten. Demo:
 `?brein=teamskills` (gekoppeld, agent `verkoop` wacht op akkoord), `?brein=verouderd` (twee kopieën erbij).
 Schermafbeeldingen: `screenshots/teamskills-*.png`.
+
+**De overstap van het oude persoonlijke brein (fase 4 PR D, P2).** Bij de eerste start met het agent-sjabloon in
+gebruik wordt een persoonlijk brein zonder PARACODE-sjabloon een projectbrein (`brains.json`: `kind: "project"`,
+`harness.migratedAt`, `harness.previousPersonal`); `GET /bonzaiwork/harness` noemt het als `previous` zolang het een
+brein is. De app hernoemt dat project één keer naar "<naam> (tot <datum>)" (`features/brain/previous-brain.ts`,
+`usePreviousBrain`, op Agent en Instellingen → Breinen: overal waar "Maak je agent" staat). De inrichtkaart
+(`testId="personal-setup"`) zegt dan "Je vorige brein staat als project <naam> …" met de link "Project openen"; na
+"Maak je agent" staat op Agent de sectie "Je vorige brein staat als project" met de rij "Overnemen uit je vorige
+brein" → "Starten" (`brain-previous-take`): een sessie met de agent "Agent" (`useStartChat` met `agent: "agent"`)
+en een vaste opdracht (`copy.brain.harness.takeFromPreviousPrompt`). Demo: `?brein=vorig-brein`.
+Schermafbeeldingen: `screenshots/overstap-*.png`.
 
 ---
 

@@ -19,8 +19,12 @@ type RegistryFile = {
    * it stopped (its private repository, excluded folders, what was shared).
    */
   formerPersonal: BrainRecord | null;
-  /** BonzaiWork-onderdelen beyond the bundle: the team's repository of skills (brein-harnas-plan §2.1, fase 4 PR C). */
-  harness: { repo: BrainRecord | null };
+  /**
+   * BonzaiWork-onderdelen beyond the bundle: the team's repository of skills (brein-harnas-plan §2.1,
+   * fase 4 PR C), and the switch-over of the personal brain from before the agent brain (P2, PR D):
+   * when it ran, which brain became a project, and when its tasks and inbox moved into the new one.
+   */
+  harness: { repo: BrainRecord | null; migratedAt: number | null; previousPersonal: string | null; carriedAt: number | null };
   /** Per brain: items the user chose to leave as they are ("Zo laten"), keyed `template:<path>` or `<kind>:<name>`, with the version that was declined. */
   dismissed: Record<string, Record<string, string>>;
 };
@@ -73,7 +77,13 @@ function readAuthor(value: unknown): Author | null {
 }
 
 function readHarness(value: unknown): RegistryFile["harness"] {
-  return { repo: isRecord(value) ? readRecord(value.repo) : null };
+  const number = (field: unknown): number | null => (typeof field === "number" ? field : null);
+  return {
+    repo: isRecord(value) ? readRecord(value.repo) : null,
+    migratedAt: isRecord(value) ? number(value.migratedAt) : null,
+    previousPersonal: isRecord(value) ? stringOrNull(value.previousPersonal) : null,
+    carriedAt: isRecord(value) ? number(value.carriedAt) : null,
+  };
 }
 
 function readDismissed(value: unknown): Record<string, Record<string, string>> {
@@ -89,7 +99,7 @@ function readDismissed(value: unknown): Record<string, Record<string, string>> {
 }
 
 export class BrainRegistry {
-  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null, harness: { repo: null }, dismissed: {} };
+  private data: RegistryFile = { version: 1, author: null, brains: [], reads: {}, formerPersonal: null, harness: { repo: null, migratedAt: null, previousPersonal: null, carriedAt: null }, dismissed: {} };
   private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly file: string) {}
@@ -147,7 +157,9 @@ export class BrainRegistry {
 
   remove(id: string): Promise<void> {
     const { [id]: _gone, ...dismissed } = this.data.dismissed;
-    this.data = { ...this.data, brains: this.data.brains.filter((brain) => brain.id !== id), dismissed };
+    // The previous personal brain that is no longer a brain: nothing left to take over from.
+    const harness = this.data.harness.previousPersonal === id ? { ...this.data.harness, previousPersonal: null } : this.data.harness;
+    this.data = { ...this.data, brains: this.data.brains.filter((brain) => brain.id !== id), dismissed, harness };
     return this.flush();
   }
 

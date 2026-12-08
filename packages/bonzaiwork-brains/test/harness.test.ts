@@ -9,6 +9,7 @@ import { HARNESS_VERSION, harnessItems, itemFingerprint, readStamp, stampedFiles
 import { composeHarness, currentTemplate, outdatedItems, outdatedTemplateFiles, personalItems, readTeamHarness, templateFile, unifiedDiff, updateItems, withSoul } from "../src/harness.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
+import { callBrainTool } from "../src/mcp.ts";
 import { TEMPLATE_FILES } from "../src/template-files.ts";
 import { brainTemplateLabel, templateTargets } from "../src/template.ts";
 import { createWorld, type World } from "./world.ts";
@@ -19,6 +20,7 @@ import { createWorld, type World } from "./world.ts";
  * brain's SOUL.md, and the user's own skills in the personal brain (§1.4).
  * PR B: outdated files of a PARACODE starter and the card's routes.
  * PR C: the team's repository of skills (§2.1) and outdated copies in a project brain (H3).
+ * PR D: the switch-over of the personal brain from before the agent brain (H5, P2).
  */
 let world: World | undefined;
 let hooks: BrainsServerHooks | undefined;
@@ -480,5 +482,157 @@ describe("skills van je team (PR C)", () => {
     expect(readStamp(await readFile(join(folder, ".opencode/skills/offerte-check/SKILL.md"), "utf8"))).toEqual({ name: "offerte-check", version: "2.0.0" });
     expect((updated.body.status as { outdated: unknown[] }).outdated).toEqual([]);
     expect(await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).toBe("Skills van je team bijgewerkt naar 2.0.0\n");
+  });
+});
+
+describe("overstap van het oude persoonlijke brein (PR D, P2)", () => {
+  const env = (state: string, extra: Record<string, string> = {}) => ({ PATH: process.env.PATH ?? "", HOME: state, ...extra });
+  const turn = (host: FakeHost, workspaceId: string, sessionId: string) => {
+    for (const listener of host.listeners) listener({ workspaceId, sessionId, state: "running" });
+    for (const listener of host.listeners) listener({ workspaceId, sessionId, state: "idle", outcome: "succeeded" });
+  };
+
+  test("het brein van vóór het agent-brein wordt een project met zijn geschiedenis en regels; Mijn agent begint uit het sjabloon en de taken verhuizen één keer", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn brein");
+    cleanup.push(state);
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_oud", path: personal }];
+    // Before: the app without the BonzaiWork-onderdelen made a personal brain from the old template and recorded a turn.
+    const before = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state, { BONZAIWORK_HARNESS: "0" }) });
+    hooks = before;
+    await before.start(host);
+    const call = caller(before);
+    await mkdir(personal, { recursive: true });
+    expect((await call("PUT", "/bonzaiwork/brains/ws_oud", { kind: "personal", excluded: ["Dagboek"] })).status).toBe(200);
+    expect((await call("GET", "/bonzaiwork/harness")).status).toBe(404);
+    await writeFile(join(personal, "_meta/voorkeuren.md"), "# Mijn voorkeuren\n\n- Drie punten.\n");
+    await writeFile(join(personal, "knowledge/notitie.md"), "---\ntype: Analysis\ntitle: Notitie\n---\n# Notitie\n");
+    await writeFile(join(personal, "taken.md"), "# Taken\n\n- [ ] Offerte nabellen\n");
+    await mkdir(join(personal, "Dagboek"), { recursive: true });
+    await writeFile(join(personal, "Dagboek/geheim.md"), "# Privé\n");
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/shell.md"), "---\ndescription: Lijst de map\n---\n!`ls`\n");
+    await writeFile(join(personal, "notitie.txt"), "geen markdown\n");
+    turn(host, "ws_oud", "ses_1");
+    // The quiet moment records the turn and then refreshes the global instructions: wait for the latter.
+    for (let attempt = 0; attempt < 150 && !host.context?.instructions?.includes("Drie punten"); attempt += 1) await Bun.sleep(20);
+    expect(host.context?.instructions).toContain("Drie punten");
+    // A preference the AI proposed and the user has not decided on yet.
+    await callBrainTool(before.personalAccess, "voorkeur_voorstellen", { voorkeur: "Samenvattingen in drie punten", reden: "zei je in de klantmail" });
+    before.stop();
+
+    // After the update: the old brain is a project brain (same folder, history, local only); there is no agent yet.
+    const after = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state) });
+    hooks = after;
+    await after.start(host);
+    const callAfter = caller(after);
+    const listed = await callAfter("GET", "/bonzaiwork/brains");
+    expect(listed.body.brains).toMatchObject([{ workspaceId: "ws_oud", status: { kind: "project", state: "local_only", excluded: ["Dagboek"], pendingTrust: [] } }]);
+    const harness = await callAfter("GET", "/bonzaiwork/harness");
+    expect(harness.body.personal).toBeNull();
+    expect(harness.body.previous).toMatchObject({ workspaceId: "ws_oud" });
+    expect(host.context?.instructions).not.toContain("Drie punten");
+    // Its rules stay those of the user's own folder: the excluded folder closed, the shell command in
+    // place (no trust step for the user's own files), only Markdown in the history.
+    expect(after.enginePolicies().map((policy) => policy.resource)).toContain("read:Dagboek/*");
+    expect(existsSync(join(personal, ".opencode/commands/shell.md"))).toBe(true);
+    const git = await createGit({ stateDirectory: join(state, "check") });
+    const where = { cwd: personal, gitDir: join(state, "history", "ws_oud.git"), workTree: personal };
+    const tracked = await git.ok(["ls-files"], where);
+    expect(tracked).toContain("knowledge/notitie.md");
+    expect(tracked).not.toContain("notitie.txt");
+    expect(tracked).not.toContain("Dagboek/geheim.md");
+    const history = await callAfter("GET", "/bonzaiwork/brains/ws_oud/history");
+    expect((history.body.entries as unknown[]).length).toBeGreaterThan(1);
+    // The old folder does not become the agent's again, and the open proposal waits for the new agent.
+    const refused = await callAfter("PUT", "/bonzaiwork/brains/ws_oud", { kind: "personal" });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe("brain_exists");
+    const pending = (await callAfter("GET", "/bonzaiwork/brains/proposals")).body.proposals as Array<{ id: string }>;
+    expect(pending).toHaveLength(1);
+    const waiting = await callAfter("POST", `/bonzaiwork/brains/proposals/${pending[0].id}`, { decision: "accept" });
+    expect(waiting.status).toBe(409);
+    expect(waiting.body.code).toBe("personal_missing");
+    expect((await callAfter("GET", "/bonzaiwork/brains/proposals")).body.proposals).toHaveLength(1);
+
+    // "Maak je agent": the PARACODE starter, the tasks moved over, the old brain readable without asking.
+    const fresh = join(state, "Nieuw brein");
+    await mkdir(fresh, { recursive: true });
+    host.workspaceList = [{ id: "ws_oud", path: personal }, { id: "ws_nieuw", path: fresh }];
+    expect((await callAfter("PUT", "/bonzaiwork/brains/ws_nieuw", { kind: "personal" })).status).toBe(200);
+    expect(existsSync(join(fresh, "SOUL.md"))).toBe(true);
+    expect(await readFile(join(fresh, "taken.md"), "utf8")).toContain("- [ ] Offerte nabellen");
+    expect(await readFile(join(personal, "taken.md"), "utf8")).toContain("Verhuisd naar Mijn agent op ");
+    expect(await readFile(join(personal, "taken.md"), "utf8")).not.toContain("Offerte nabellen");
+    expect(await git.ok(["log", "-1", "--format=%s"], where)).toBe("Taken en inbox verhuisd naar Mijn agent\n");
+    expect(await git.ok(["show", "HEAD~1:taken.md"], where)).toContain("- [ ] Offerte nabellen");
+    expect((await callAfter("GET", "/bonzaiwork/brains/ws_nieuw/reads")).body.brains).toEqual(["ws_oud"]);
+    expect((await callAfter("GET", "/bonzaiwork/harness")).body).toMatchObject({ personal: "ws_nieuw", previous: { workspaceId: "ws_oud" } });
+    expect((await callAfter("POST", `/bonzaiwork/brains/proposals/${pending[0].id}`, { decision: "accept" })).status).toBe(200);
+    expect(await readFile(join(fresh, "_meta/voorkeuren.md"), "utf8")).toContain("- Samenvattingen in drie punten");
+
+    // Once: after Loskoppelen a new agent gets nothing moved again.
+    await writeFile(join(personal, "taken.md"), "# Taken\n\n- [ ] Nog een taak\n");
+    expect((await callAfter("DELETE", "/bonzaiwork/brains/ws_nieuw")).status).toBe(200);
+    const third = join(state, "Derde brein");
+    await mkdir(third, { recursive: true });
+    host.workspaceList = [...host.workspaceList, { id: "ws_derde", path: third }];
+    expect((await callAfter("PUT", "/bonzaiwork/brains/ws_derde", { kind: "personal" })).status).toBe(200);
+    expect(await readFile(join(third, "taken.md"), "utf8").catch(() => "")).not.toContain("Nog een taak");
+    expect(await readFile(join(personal, "taken.md"), "utf8")).toContain("Nog een taak");
+    after.stop();
+
+    // A third start does not migrate again.
+    const again = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state) });
+    hooks = again;
+    await again.start(host);
+    const brains = (await caller(again)("GET", "/bonzaiwork/brains")).body.brains as Array<{ workspaceId: string; status: { kind: string } }>;
+    expect(brains.find((brain) => brain.workspaceId === "ws_derde")?.status.kind).toBe("personal");
+    expect(brains.find((brain) => brain.workspaceId === "ws_oud")?.status.kind).toBe("project");
+  });
+
+  test("een persoonlijk brein dat al een agent-brein is, blijft persoonlijk", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn agent");
+    cleanup.push(state);
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }];
+    const before = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state) });
+    hooks = before;
+    await before.start(host);
+    await mkdir(personal, { recursive: true });
+    expect((await caller(before)("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    before.stop();
+    const after = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state) });
+    hooks = after;
+    await after.start(host);
+    expect((await caller(after)("GET", "/bonzaiwork/brains")).body.brains).toMatchObject([{ workspaceId: "ws_mijn", status: { kind: "personal" } }]);
+    expect((await caller(after)("GET", "/bonzaiwork/harness")).body.previous).toBeNull();
+  });
+
+  test("met het oude persoonlijke sjabloon in gebruik (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0) stapt niets over; daarna wel", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "Mijn brein");
+    cleanup.push(state);
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_oud", path: personal }];
+    const before = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state, { BONZAIWORK_HARNESS: "0" }) });
+    hooks = before;
+    await before.start(host);
+    await mkdir(personal, { recursive: true });
+    expect((await caller(before)("PUT", "/bonzaiwork/brains/ws_oud", { kind: "personal" })).status).toBe(200);
+    before.stop();
+    const kept = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state, { BONZAIWORK_PERSONAL_BRAIN_TEMPLATE: "0" }) });
+    hooks = kept;
+    await kept.start(host);
+    expect((await caller(kept)("GET", "/bonzaiwork/brains")).body.brains).toMatchObject([{ workspaceId: "ws_oud", status: { kind: "personal" } }]);
+    expect((await caller(kept)("GET", "/bonzaiwork/harness")).body).toMatchObject({ personal: "ws_oud", previous: null });
+    kept.stop();
+    const after = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: env(state) });
+    hooks = after;
+    await after.start(host);
+    expect((await caller(after)("GET", "/bonzaiwork/brains")).body.brains).toMatchObject([{ workspaceId: "ws_oud", status: { kind: "project" } }]);
+    expect((await caller(after)("GET", "/bonzaiwork/harness")).body.previous).toMatchObject({ workspaceId: "ws_oud" });
   });
 });

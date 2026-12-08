@@ -21,32 +21,31 @@ weg, anders kan macOS het oude icoon blijven tonen:
 
 Je projecten, sessies en key blijven bewaard: die staan niet in de app zelf.
 
-### Doen na het bijwerken: je agent schoon opzetten
+### Na het bijwerken: je agent stapt vanzelf over
 
-Je persoonlijke brein heet nu **Agent** en begint voortaan leeg, in een map die BonzaiWork zelf maakt. Had
-je een eigen notitiemap gekoppeld (bijvoorbeeld een Obsidian-vault), dan blijft die werken zoals hij was,
-maar hij stapt niet vanzelf over. Overstappen doe je zelf, één keer:
+Je persoonlijke brein heet nu **Agent** en begint met een nieuw, leeg brein in een map die BonzaiWork zelf maakt
+("Mijn agent"). Had je al een persoonlijk brein (ook een gekoppelde notitiemap), dan doet BonzaiWork bij de eerste
+start dit, één keer:
 
-1. **Agent → Technische details → Loskoppelen.** De map blijft staan met alles erin en wordt een gewoon
-   project met de naam die het al had.
-2. **Agent → "Maak je agent".** Er komt een nieuwe map "Mijn agent" naast je projecten.
-3. **Kopieer wat mee moet** van de oude map naar "Mijn agent": `_meta/voorkeuren.md`, en als je de agent
-   op Voor jou en Taken gebruikt ook `taken.md` en `inbox.md`. Zonder deze stap is de AI je voorkeuren kwijt
-   en staan je open taken niet meer op Taken.
+1. Je oude brein wordt een **gewoon project** met de naam "<naam> (tot <datum>)". Alles blijft staan: de map, de
+   geschiedenis, een gekoppelde privérepo, en de mappen die je had uitgesloten blijven uitgesloten. Je kunt er
+   gewoon in chatten en lezen.
+2. Op de pagina Agent staat "Maak je agent", met daarbij waar je vorige brein staat. Daarna verhuist BonzaiWork je
+   open taken (`taken.md`) en inbox (`inbox.md`) naar het nieuwe brein (in het oude blijft één regel staan waar ze
+   heen gingen; de oude tekst staat in zijn geschiedenis) en biedt de rij **"Overnemen uit je vorige brein"** aan:
+   een sessie met je agent die je oude brein leest en voorstelt wat hij overneemt (voorkeuren als voorstelkaart,
+   wie je bent als voorstel voor `USER.md`, mensen en kennis als concepten).
 
-Let op voordat je loskoppelt:
+Goed om te weten:
 
-- **Uitgesloten mappen gaan open.** Had je mappen uitgesloten (bijvoorbeeld `Dagboek/`), dan kan de AI
-  daar na het loskoppelen in komen als je in dat project chat. Zet ze eerst buiten de map als dat niet mag.
-- **Een gekoppelde privérepo stopt.** BonzaiWork deelt de map na het loskoppelen niet meer met die repo, en
-  houdt er geen geschiedenis meer van bij ("Zet deze notitie terug" werkt daar niet meer).
-- **De rondes van de agent** verdwijnen tot er een nieuwe agent is; hun rungeschiedenis begint
-  opnieuw.
-- Niet terwijl er een chat loopt: BonzaiWork weigert dan en zegt het.
-
-Er is geen knop die dit in één keer doet. Die is gebouwd en bewust niet meegenomen
-(fonteijne/openwork#45, gesloten): voor het huidige aantal testgebruikers woog het risico in de
-synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
+- Je voorkeuren komen via de voorstelkaart in `_meta/voorkeuren.md` van Mijn agent; een voorstel dat nog open
+  stond, blijft staan tot je agent er is.
+- Andere afvinkregels in notities van je oude brein tellen daarna als backlog van dat project, niet meer als "van
+  jou". Eigen skills uit je oude brein tellen pas weer overal na "Overal gebruiken" bij Werkwijzen van dat project.
+- De rondes van de agent en dromen volgen het nieuwe Mijn agent; hun rungeschiedenis begint opnieuw.
+- Een persoonlijk brein dat al het nieuwe sjabloon heeft, blijft wat het is. Loskoppelen (Agent → Technische
+  details) bestaat nog steeds. Terug naar het oude brein als agent kan niet; wie dat wil, haalt het nieuwe project
+  weg en koppelt de oude map opnieuw, nadat die als brein is losgekoppeld.
 
 ### Nieuw
 
@@ -141,6 +140,9 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Controle op het PARACODE-schema.** Vóór BonzaiWork een wijziging in een brein vastlegt, controleert het de
   gewijzigde notities tegen het schema van `_system/Registry.md` (verplichte velden, typen, datums, plaats) en
   meldt afwijkingen als waarschuwing in de sessie. Het blokkeert niets en Python hoeft niet geïnstalleerd te zijn.
+- **Je oude persoonlijke brein stapt vanzelf over.** Zie "Na het bijwerken: je agent stapt vanzelf over" hierboven:
+  een project "<naam> (tot <datum>)" met zijn geschiedenis, een leeg Mijn agent, taken en inbox mee, en de rij
+  "Overnemen uit je vorige brein" op de pagina Agent.
 - **"Vraag de agent"** op de kaart "Bijwerken is gestopt": start een chat die het probleem in het brein oplost.
 
 **Eigen icoon en naam**

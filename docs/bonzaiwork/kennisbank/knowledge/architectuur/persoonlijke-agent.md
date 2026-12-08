@@ -33,7 +33,8 @@ een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
 - `packages/bonzaiwork-today` (server): een taakindex over de breinen, "Start hier", kaarten voor mail,
   beloftes en afspraken, en de tools en rondes van de agent. `./model` deelt de logica met de UI.
 - Taken zijn Markdown-checkboxen in het persoonlijke brein en in project-breinen; de server indexeert ze
-  zonder model.
+  zonder model. Stapt een oud persoonlijk brein over naar een project (P2), dan verhuizen `taken.md` en
+  `inbox.md` naar het nieuwe Mijn agent zodra dat er is; de rondes volgen het nieuwe brein.
 - Outlook-agenda en -mail lopen via een lokale koppeling, niet via de OpenWork-cloud.
 - Alles staat uit tot de gebruiker het per onderdeel aanzet; `BONZAIWORK_TODAY=0` zet het voor een
   installatie uit.[^plan]

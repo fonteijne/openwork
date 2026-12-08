@@ -568,12 +568,24 @@ halen" op de kaart, demo `?brein=teamskills`; `brein-beheer.md` §9; kennisbank.
 
 ### 4.4 PR D: de overstap van het oude persoonlijke brein (P2)
 
-Branch vanaf `nightly` ná A. `registry.formerPersonal` + `harness.migratedAt/previousPersonal`, `migratePersonal`
-(alleen `kind: "personal"` dat geen PARACODE is, `isParacodeBrain`), `carryOverPersonal` (taken.md/inbox.md) na
-`PUT … { kind: "personal" }`, `previous` in `GET /bonzaiwork/harness`; UI: `SetupCard` met "Je vorige brein staat
-als project", `PreviousBrainRow` "Overnemen uit je vorige brein" (`useStartChat` met de PARACODE-opdracht), demo
-`?brein=vorig-brein`; release notes: "Doen na het bijwerken" vervangen door de automatische overstap; README P2;
-kennisbank `agent-brein-sjabloon.md`. Tests: "migration"-blok uit `test/harness.test.ts`. Loskoppelen blijft.
+**Stand 08-12: gebouwd op branch `claude/overstap-brein` (vanaf `claude/teamskills`; basis naar `nightly` zodra C
+gemerged is).** Server: `registry.harness` krijgt `migratedAt`, `previousPersonal` en `carriedAt`; `migratePersonal()`
+in `start()` (alleen met het agent-sjabloon in gebruik: niet met `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` of
+`BONZAIWORK_HARNESS=0`; alleen een `kind: "personal"` dat geen PARACODE is) zet het record op `kind: "project"`,
+verder niets. Het oude brein houdt de regels van een eigen map: `sync.ts` keyt `applyTrust` (geen vertrouwensstap),
+`writeLocalExcludes` (alleen Markdown, uitgesloten mappen) en de eigen skill-scripts op `ownFolder`
+(`gitDir !== null`) in plaats van op `kind`, en `enginePolicies()` sluit de uitgesloten mappen van elk open brein.
+`carryOverPersonal()` na `setUp` in `register()`: `taken.md` en `inbox.md` **verhuizen** (een kopie stond dubbel op
+Taken, want regels zonder eigenaar in een projectbrein zijn teambacklog) met `recordOwn()` + `applyHarness("Taken en
+inbox verhuisd naar Mijn agent")` binnen de lock van het oude brein, daarna `setReads(nieuw, [oud])` en `carriedAt`;
+overgeslagen met een lopende chat of een alleen-lezen/herstel-brein (dan nog niet "gebeurd"). `GET /bonzaiwork/harness`
+krijgt `previous`; `PUT … { kind: "personal" }` op een projectbrein → `409 brain_exists`; een voorstel accepteren
+zonder Mijn agent → `409 personal_missing` (het voorstel blijft). Geen rename op de server (de host kent geen
+namen): `usePreviousBrain` in de app hernoemt naar "<naam> (tot <datum>)", gemonteerd op Agent én Instellingen →
+Breinen. UI: `SetupCard` met de zin en "Project openen", `PreviousBrainRow` "Overnemen uit je vorige brein" → Starten
+(`useStartChat` met `agent: "agent"`; de opdracht noemt ook `identiteit_voorstellen` en eigen skills via "Overal
+gebruiken"), demo `?brein=vorig-brein`. Tests: `describe("overstap van het oude persoonlijke brein (PR D, P2)")` in
+`test/harness.test.ts` (drie tests), `live/brains.test.ts`. Loskoppelen blijft.
 
 ### 4.5 PR E: dromen legt ook mensen, projecten en besluiten vast
 
@@ -589,8 +601,9 @@ droomschakelaar (S4). Docs: README S4 één zin, release notes, kennisbank `drom
   (nu alleen op #61) komt met PR A mee, met deze fase 4 erin.
 - De patch voor `fonteijne/bonzaiwork-brain` (3.1) blijft nuttig zonder punt 3 (`USER.md ## Voorkeuren`) en punt 5
   (`harness.json`): zelfstandig maken, `session-close` runtime-neutraal, `taken.md`/`inbox.md`, `.gitignore`. Na
-  pushen: `pnpm --filter @bonzaiwork/brains template:pull:personal` (nieuwe commit-hash). **[VERIFIEER]** of nightly's
-  `decide()` `_meta/voorkeuren.md` aanmaakt als het sjabloon hem niet heeft.
+  pushen: `pnpm --filter @bonzaiwork/brains template:pull:personal` (nieuwe commit-hash). Geverifieerd 08-12: nightly's
+  `decide()` maakt `_meta/voorkeuren.md` aan als het ontbreekt (`# Mijn voorkeuren` + `## Geleerd`), dus het sjabloon
+  hoeft hem niet te hebben.
 - GitHub Actions draait sinds 27-11 niets meer in de repo (ook niet voor #56–#59 en de Upstream sync); zonder dat
   blijft elke PR zonder CI. Door de gebruiker na te kijken (Settings → Actions, bestedingslimiet).
 

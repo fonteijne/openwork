@@ -31,8 +31,10 @@ import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
 import { TypedFolder, usePersonalSetup } from "./personal-setup";
+import { usePreviousBrain } from "./previous-brain";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
+import { useStartChat } from "./start-chat";
 
 const PREFERENCES = "_meta/voorkeuren.md";
 
@@ -55,8 +57,11 @@ function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) 
   );
 }
 
-/** No personal brain yet: one card to start a clean one (brief §8; the onboarding step is gone). */
-function SetupCard(props: { readOnly: boolean }) {
+/**
+ * No personal brain yet: one card to start a clean one (brief §8; the onboarding step is gone). After
+ * the switch-over (PR D) its state line names the previous brain, with a link to that project.
+ */
+function SetupCard(props: { readOnly: boolean; previous: Project | null }) {
   const setup = usePersonalSetup();
   const disabled = props.readOnly || setup.busy !== null;
   return (
@@ -65,7 +70,8 @@ function SetupCard(props: { readOnly: boolean }) {
       label={copy.brain.personal.setupTitle}
       icon={<BookOpen />}
       title={copy.brain.personal.setupTitle}
-      state={copy.brain.personal.setupState}
+      state={props.previous ? copy.brain.harness.previousBody(props.previous.name) : copy.brain.personal.setupState}
+      link={props.previous ? <a href={href({ name: "project", projectId: props.previous.id, chatId: null })}>{copy.brain.harness.previousOpen}</a> : undefined}
       actions={
         <>
           <Button variant="primary" disabled={disabled} onClick={() => void setup.createNew()}>
@@ -288,7 +294,42 @@ function DisconnectRow(props: { brain: Brain; readOnly: boolean }) {
   );
 }
 
-function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly: boolean }) {
+/**
+ * Brein-harnas-plan H5 (PR D): the brain from before the agent brain is a project now; a session with
+ * the agent "Agent" reads it and proposes what to take over (preferences, who you are, people, notes).
+ */
+function PreviousBrainRow(props: { brain: Brain; previous: Project; readOnly: boolean }) {
+  const startChat = useStartChat(props.brain.projectId);
+  const [busy, setBusy] = useState(false);
+  return (
+    <BrainSection title={copy.brain.harness.previousTitle}>
+      <Row
+        label={copy.brain.harness.takeFromPrevious}
+        hint={copy.brain.harness.takeFromPreviousHint}
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={props.readOnly || busy}
+            data-testid="brain-previous-take"
+            onClick={() => {
+              setBusy(true);
+              void startChat({ title: copy.brain.harness.takeFromPreviousChat, prompt: copy.brain.harness.takeFromPreviousPrompt(props.previous.name), agent: "agent" }).finally(() => setBusy(false));
+            }}
+          >
+            {copy.brain.harness.takeFromPreviousAction}
+          </Button>
+        }
+      />
+      <Row
+        label={props.previous.name}
+        action={<a className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: props.previous.id, chatId: null })}>{copy.brain.harness.previousOpen}</a>}
+      />
+    </BrainSection>
+  );
+}
+
+function PersonalBrain(props: { brain: Brain; project: Project | null; previous: Project | null; readOnly: boolean }) {
   const { brain } = props;
   const backend = useBackend();
   const chip = brainChip(brain.status);
@@ -308,6 +349,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <ChatsSection project={props.project} />
         </ProjectRuntimeProvider>
       ) : null}
+      {props.previous ? <PreviousBrainRow brain={brain} previous={props.previous} readOnly={props.readOnly} /> : null}
       <PreferencesSection brain={brain} readOnly={props.readOnly} />
       {/* One agent: what it does on Voor jou and Taken is set in the app settings, reached from here. */}
       <BrainSection title={copy.today.settings.group}>
@@ -352,6 +394,7 @@ export function PersonalPage() {
   const readOnly = status.data?.readOnly ?? false;
   const personal = (brains.data ?? []).find((brain) => brain.status.kind === "personal") ?? null;
   const project = personal ? ((projects.data ?? []).find((candidate) => candidate.id === personal.projectId) ?? null) : null;
+  const previous = usePreviousBrain(readOnly);
   if (!backend.capabilities.brains) {
     return (
       <Shell>
@@ -373,7 +416,7 @@ export function PersonalPage() {
   }
   return (
     <Shell actions={project ? <NewChatButton projectId={project.id} /> : undefined}>
-      {personal ? <PersonalBrain brain={personal} project={project} readOnly={readOnly} /> : <SetupCard readOnly={readOnly} />}
+      {personal ? <PersonalBrain brain={personal} project={project} previous={previous} readOnly={readOnly} /> : <SetupCard readOnly={readOnly} previous={previous} />}
     </Shell>
   );
 }

@@ -509,6 +509,8 @@ export type HarnessInfo = {
   items: HarnessItem[];
   /** The personal brain's project id, when there is one. */
   personalId: string | null;
+  /** The personal brain from before the agent brain, now an ordinary brain project (brein-harnas-plan H5, PR D); `at`: when it switched over. */
+  previous: { projectId: string; at: number | null } | null;
   /** "Skills van je team": the linked repository, or null. */
   repo: TeamRepo | null;
 };

@@ -53,7 +53,8 @@ daar niet meer bij.[^plan]
 - Een projectbrein met een oude kopie van een skill of commando (stempel `harness: <naam>@<versie>` of een geleverde
   vingerafdruk) krijgt die op de verouderd-kaart: Bijwerken of Uit het project halen, en bij een aangepaste kopie
   Verschillen bekijken, Versie overnemen of Zo laten; nooit stil.[^plan]
-- Nog apart: de automatische overstap van een oud persoonlijk brein (fase 4 PR D).[^plan]
+- Een oud persoonlijk brein stapt bij de eerste start vanzelf over naar een project
+  ([P2](overstap-persoonlijk-brein.md), fase 4 PR D).[^plan]
 
 ## Niet gekozen
 
