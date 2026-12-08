@@ -478,7 +478,7 @@ export type BrainStatus = {
   warnings: string[];
   excluded: string[];
   proposal: BrainProposal | null;
-  /** Files of the brain's starter that are older than this app ships (brein-harnas-plan fase 4 PR B). */
+  /** Files of the brain's starter that are older than this app ships (brein-harnas-plan fase 4 PR B); in a project brain also copies of BonzaiWork's parts or team skills older than what BonzaiWork provides (H3, PR C). */
   outdated: OutdatedItem[];
 };
 
@@ -498,14 +498,19 @@ export type OutdatedItem = {
   missing: boolean;
 };
 
-/** One part of what counts in every project: from BonzaiWork itself, or the user's own (Mijn agent). */
-export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
+/** One part of what counts in every project: from BonzaiWork itself, the team's repository, or the user's own (Mijn agent). */
+export type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "repo" | "personal"; version: string | null; description: string };
+
+/** The team's repository of skills (brein-harnas-plan §2.1, fase 4 PR C): read-only, no project of its own. */
+export type TeamRepo = { remote: string | null; version: string | null; status: BrainStatus };
 
 export type HarnessInfo = {
   version: string;
   items: HarnessItem[];
   /** The personal brain's project id, when there is one. */
   personalId: string | null;
+  /** "Skills van je team": the linked repository, or null. */
+  repo: TeamRepo | null;
 };
 
 export type Brain = { projectId: string; path: string; status: BrainStatus };
@@ -842,12 +847,19 @@ export interface Backend {
     harnessDiff(projectId: string, kind: HarnessItemKind, name: string): Promise<string>;
     /** "Bijwerken" / "Versie van BonzaiWork overnemen": the shipped version replaces the file, in one commit. */
     harnessUpdate(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
-    /** "Zo laten": not again for this template version. */
+    /** "Uit het project halen": the copy goes; BonzaiWork (or the team's repository) provides the part from then on. */
+    harnessRemove(projectId: string, items: Array<{ kind: HarnessItemKind; name: string }>): Promise<BrainStatus>;
+    /** "Zo laten": not again for this version. */
     harnessDismiss(projectId: string, items: Array<{ kind: HarnessItemKind; name: string; to: string }>): Promise<BrainStatus>;
     /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
     adoptSkill(personalId: string, fromProjectId: string, name: string, move: boolean): Promise<void>;
     savePersonalSkill(personalId: string, input: { name: string; description: string; content: string }): Promise<void>;
     removePersonalSkill(personalId: string, name: string): Promise<void>;
+    /** "Skills van je team": link a read-only repository of skills, commands and agents (brein-harnas-plan §2.1). */
+    linkTeamRepo(url: string): Promise<TeamRepo | null>;
+    unlinkTeamRepo(): Promise<void>;
+    trustTeamRepo(paths: string[]): Promise<TeamRepo | null>;
+    updateTeamRepo(): Promise<TeamRepo | null>;
     decide(proposalId: string, decision: "accept" | "reject", text: string | null): Promise<void>;
     /** The switch for the nightly dream, in Instellingen → Agent. */
     dreaming(): Promise<DreamingSettings>;

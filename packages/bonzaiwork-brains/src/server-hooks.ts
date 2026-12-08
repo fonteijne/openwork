@@ -4,11 +4,14 @@ import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
-import { HARNESS_VERSION, itemKey } from "@bonzaiwork/harness";
+import { HARNESS_VERSION, itemKey, type HarnessItemKind } from "@bonzaiwork/harness";
 
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
-import { composeHarness, currentTemplate, isTextFile, outdatedItems, personalItems, templateFileVersions, templateTarget, unifiedDiff, updateTemplateFiles, type HarnessView } from "./harness.ts";
+import {
+  composeHarness, currentTemplate, isTextFile, itemVersions, outdatedItems, personalItems, providedBy, readTeamHarness, removeItems, templateFileVersions, templateTarget,
+  unifiedDiff, updateItems, updateTemplateFiles, type HarnessView, type TeamHarness,
+} from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
@@ -283,10 +286,24 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!sync.snapshot.remote || (await host?.runningSessions(id))?.length) continue;
       await sync.fetchOnly().catch((error: unknown) => log("warn", "periodic brain fetch failed", { brain: id, error: String(error) }));
     }
+    await updateTeamRepo();
+  }
+
+  /** The team repository has no chats: it is brought up to date (read-only, so never a commit) and the engine gets the result. */
+  async function updateTeamRepo(): Promise<BrainStatus | null> {
+    if (!harnessRepo) return null;
+    const status = await harnessRepo.prepareTurn().catch((error: unknown) => { log("warn", "team skills not updated", { error: String(error) }); return null; });
+    await refreshGlobalContext();
+    await refreshPolicies();
+    return status ?? await harnessRepo.status();
   }
   const mcpToken = `bwb_${randomBytes(32).toString("base64url")}`;
   let personalDirty = false;
   let globalContext = "";
+  /** The team's repository of skills (brein-harnas-plan §2.1, fase 4 PR C): a read-only clone in the state folder, no workspace. */
+  const repoRoot = join(stateDirectory, "harness-repo");
+  let harnessRepo: BrainSync | null = null;
+  let teamHarness: TeamHarness | null = null;
   let personalWarning: string | null = null;
   const proposalsFile = join(stateDirectory, "proposals.json");
   let proposals: PreferenceProposal[] = [];
@@ -331,7 +348,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
     return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), legacyProjectTemplate, legacyPersonalTemplate,
-      inspect: (current, origin) => (harnessEnabled ? outdatedItems(current.path, { kind: current.kind, dismissed: registry.dismissed(current.id), setup: origin.setup }) : Promise.resolve([])) });
+      inspect: (current, origin) => (harnessEnabled ? outdatedItems(current.path, { kind: current.kind, dismissed: registry.dismissed(current.id), setup: origin.setup, repo: teamHarness }) : Promise.resolve([])) });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
@@ -350,7 +367,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * grep with the path and the shell still get past.
    */
   function closedFolders(): string[] {
-    const folders = [...[...syncs.values()].map((sync) => sync.snapshot.path), ...(host?.engineConfigDirectory ? [host.engineConfigDirectory] : [])];
+    const folders = [...[...syncs.values()].map((sync) => sync.snapshot.path), ...(host?.engineConfigDirectory ? [host.engineConfigDirectory] : []), ...(harnessRepo ? [repoRoot] : [])];
     return [...new Set(folders.flatMap((folder) => {
       const clean = folder.replace(/[*?]/g, "").replace(/[\\/]+$/, "");
       // Windows paths can reach the engine with either separator.
@@ -408,7 +425,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     let context: EngineGlobalContext;
     if (harnessEnabled) {
       const soul = root ? (await readFile(join(root, "SOUL.md"), "utf8").catch(() => "")).trim() || null : null;
-      const composed = await composeHarness({ stateDirectory, personalRoot: root, soul });
+      teamHarness = harnessRepo ? await readTeamHarness(repoRoot) : null;
+      const composed = await composeHarness({ stateDirectory, personalRoot: root, repo: teamHarness, soul });
       harnessItemsView = composed.items;
       context = { instructions: instructions.text, skills: composed.skills, commands: composed.commands, agents: composed.agents };
     } else {
@@ -473,14 +491,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return json({ ok: true, status: await own.status() });
   }
 
-  /** "Overal gebruiken": a project's skill goes to the personal brain; with `move` it leaves the project. */
-  type ItemRef = { kind: "template"; name: string };
+  type ItemRef = { kind: HarnessItemKind; name: string };
+  const ITEM_KINDS: readonly HarnessItemKind[] = ["skill", "command", "agent", "template"];
 
-  /** A valid item reference: for now only `template`, a governed path inside the brain. */
+  /** A valid item reference: a skill, command or agent name, or for `template` a governed path inside the brain. */
   function itemRef(kind: unknown, rawName: unknown): ItemRef | null {
+    const found = ITEM_KINDS.find((candidate) => candidate === kind);
     const name = typeof rawName === "string" ? rawName.trim().replace(/\\/g, "/") : "";
-    if (kind !== "template") return null;
-    return isTemplateItem(name) && !name.split("/").some((part) => part === "..") ? { kind: "template", name } : null;
+    if (!found) return null;
+    if (found === "template") return isTemplateItem(name) && !name.split("/").some((part) => part === "..") ? { kind: found, name } : null;
+    return SKILL_NAME.test(name) ? { kind: found, name } : null;
   }
 
   function itemRefs(body: Record<string, unknown>): ItemRef[] {
@@ -492,24 +512,44 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     });
   }
 
+  /** The commit message of "Bijwerken" for copies: the team's version when the team provides every one, else BonzaiWork's. */
+  async function updateMessage(copies: readonly ItemRef[]): Promise<string> {
+    const provided = await Promise.all(copies.map((item) => providedBy(item.kind, item.name, teamHarness)));
+    const repoVersion = teamHarness?.manifest.version ?? null;
+    const allFromTeam = provided.length > 0 && provided.every((entry) => entry?.source === "repo");
+    return allFromTeam && repoVersion ? `Skills van je team bijgewerkt naar ${repoVersion}` : `BonzaiWork-onderdelen bijgewerkt naar ${HARNESS_VERSION}`;
+  }
+
   /**
-   * Brein-harnas-plan fase 4 PR B: "Bijwerken"/"Toevoegen" and "Zo laten" for the files of a brain's
-   * PARACODE starter (project brains and Mijn agent). Never silent: one commit of the user's own.
+   * Brein-harnas-plan fase 4 PR B and C (H3): "Bijwerken", "Uit het project halen" and "Zo laten" for
+   * outdated copies of BonzaiWork-onderdelen or team skills in a project brain, and "Bijwerken"/
+   * "Toevoegen" and "Zo laten" for the files of a brain's PARACODE starter (project brains and Mijn
+   * agent). Never silent: one commit of the user's own.
    */
-  async function harnessAction(request: Request, workspaceId: string, action: "update" | "dismiss"): Promise<Response> {
+  async function harnessAction(request: Request, workspaceId: string, action: "update" | "remove" | "dismiss"): Promise<Response> {
     const sync = known(workspaceId);
     if (!sync) return notABrain();
     const items = itemRefs((await readBody(request)) ?? {});
-    if (!items.length) return failure(400, "invalid_body", "Send items: [{ kind: \"template\", name }].");
+    if (!items.length) return failure(400, "invalid_body", "Send items: [{ kind, name }].");
+    const copies = items.filter((item) => item.kind !== "template");
+    const files = items.filter((item) => item.kind === "template").map((item) => item.name);
+    if (copies.length && sync.snapshot.kind !== "project") return failure(409, "not_project_brain", "Only a project brain holds copies of BonzaiWork-onderdelen.");
+    if (files.length && action === "remove") return failure(400, "invalid_body", "A template file is updated or left as it is, never removed.");
     const target = templateTarget(sync.snapshot.kind);
     if (action === "dismiss") {
-      // "Zo laten" for the version that provides the file now (the baked starter's pull date).
+      // "Zo laten" for the version that provides the item now (the team's, the bundle's or the baked starter's).
       const current = await sync.status();
-      const fallback = currentTemplate(target)?.pulledOn ?? HARNESS_VERSION;
-      await registry.dismiss(workspaceId, Object.fromEntries(items.map((item) => [itemKey(item.kind, item.name), current.outdated.find((entry) => entry.kind === item.kind && entry.name === item.name)?.to ?? fallback])));
+      const fallback = (kind: HarnessItemKind) => (kind === "template" ? currentTemplate(target)?.pulledOn ?? HARNESS_VERSION : teamHarness?.manifest.version ?? HARNESS_VERSION);
+      await registry.dismiss(workspaceId, Object.fromEntries(items.map((item) => [itemKey(item.kind, item.name), current.outdated.find((entry) => entry.kind === item.kind && entry.name === item.name)?.to ?? fallback(item.kind)])));
       return json({ changed: [], status: await sync.status() });
     }
-    const result = await sync.applyHarness(`Sjabloon bijgewerkt naar ${brainTemplateLabel(sync.snapshot.kind)}`, () => updateTemplateFiles(sync.snapshot.path, target, items.map((item) => item.name)));
+    const message = action === "remove"
+      ? "BonzaiWork-onderdelen uit het project gehaald; BonzaiWork levert ze"
+      : copies.length ? await updateMessage(copies) : `Sjabloon bijgewerkt naar ${brainTemplateLabel(sync.snapshot.kind)}`;
+    const result = await sync.applyHarness(message, async () => [
+      ...(action === "update" ? await updateItems(sync.snapshot.path, copies, teamHarness) : await removeItems(sync.snapshot.path, copies, teamHarness)),
+      ...(action === "update" ? await updateTemplateFiles(sync.snapshot.path, target, files) : []),
+    ]);
     await refreshPolicies();
     return json(result);
   }
@@ -520,9 +560,68 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const url = new URL(request.url);
     const ref = itemRef(url.searchParams.get("kind"), url.searchParams.get("name"));
     if (!ref) return failure(400, "invalid_item", "Send kind and name.");
-    const versions = await templateFileVersions(sync.snapshot.path, templateTarget(sync.snapshot.kind), ref.name);
-    if (!versions) return failure(404, "item_not_found", "The starter has no such file.");
+    const versions = ref.kind === "template"
+      ? await templateFileVersions(sync.snapshot.path, templateTarget(sync.snapshot.kind), ref.name)
+      : await itemVersions(sync.snapshot.path, ref.kind, ref.name, teamHarness);
+    if (!versions) return failure(404, "item_not_found", "This brain has no copy of that item.");
     return json({ kind: ref.kind, name: ref.name, to: versions.to, diff: unifiedDiff(versions.copy, versions.shipped) });
+  }
+
+  /** The team repository for `GET /bonzaiwork/harness`. */
+  async function repoView(): Promise<Record<string, unknown> | null> {
+    if (!harnessRepo) return null;
+    return { remote: harnessRepo.snapshot.remote, version: teamHarness?.manifest.version ?? null, status: await harnessRepo.status() };
+  }
+
+  /** Brein-harnas-plan §2.1 (fase 4 PR C): link, trust, update and unlink the team's repository of skills. */
+  async function teamRepo(request: Request, action: "link" | "unlink" | "trust" | "update"): Promise<Response> {
+    if (!harnessEnabled) return failure(404, "harness_off", "The BonzaiWork-onderdelen are off on this server.");
+    if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
+    if (action === "link") {
+      if (harnessRepo) return failure(409, "repo_exists", "There is a team repository already; unlink it first.");
+      const body = (await readBody(request)) ?? {};
+      const url = text(body, "url") ?? "";
+      const local = allowFileProtocol && url.startsWith("file://") ? url : null;
+      const parsed = parseRemote(url);
+      if (!local && !parsed.ok) return failure(400, "link_invalid", "This is not a repository link.");
+      const remote = local ?? (parsed.ok ? parsed.link.sshUrl : "");
+      await rm(repoRoot, { recursive: true, force: true });
+      let made: BrainSync;
+      try {
+        made = await BrainSync.clone({ git, id: "harness-repo", kind: "project", mode: "read_only", remote, path: repoRoot, author, save: (next) => registry.setHarness({ ...registry.harness, repo: next }), log, platform, trustLayout: "harness" });
+      } catch (error) {
+        await rm(repoRoot, { recursive: true, force: true });
+        if (error instanceof BrainCloneError) return failure(409, error.problem, error.message, { userMessage: error.message });
+        throw error;
+      }
+      harnessRepo = made;
+      await harnessRepo.open();
+      await registry.setHarness({ ...registry.harness, repo: harnessRepo.snapshot });
+      await refreshGlobalContext();
+      await refreshPolicies();
+      return json({ repo: await repoView() });
+    }
+    if (!harnessRepo) return failure(404, "repo_not_found", "There is no team repository.");
+    if (action === "unlink") {
+      harnessRepo.dispose();
+      harnessRepo = null;
+      teamHarness = null;
+      await rm(repoRoot, { recursive: true, force: true });
+      await registry.setHarness({ ...registry.harness, repo: null });
+      await refreshGlobalContext();
+      await refreshPolicies();
+      return json({ repo: null });
+    }
+    if (action === "trust") {
+      const body = (await readBody(request)) ?? {};
+      const paths = Array.isArray(body.paths) ? body.paths.filter((value): value is string => typeof value === "string") : [];
+      await harnessRepo.trust(paths);
+      await refreshGlobalContext();
+      await refreshPolicies();
+      return json({ repo: await repoView() });
+    }
+    await updateTeamRepo();
+    return json({ repo: await repoView() });
   }
 
   async function adoptSkill(request: Request, workspaceId: string): Promise<Response> {
@@ -1146,9 +1245,14 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           version: HARNESS_VERSION,
           items: harnessItemsView.map(({ kind, name, source, version, description }) => ({ kind, name, source, version, description })),
           personal: personal()?.snapshot.id ?? null,
+          repo: await repoView(),
         });
       },
     },
+    { method: "PUT", path: "/bonzaiwork/harness/repo", auth: "host-token", handle: (request) => teamRepo(request, "link") },
+    { method: "DELETE", path: "/bonzaiwork/harness/repo", auth: "host-token", handle: (request) => teamRepo(request, "unlink") },
+    { method: "POST", path: "/bonzaiwork/harness/repo/trust", auth: "host-token", handle: (request) => teamRepo(request, "trust") },
+    { method: "POST", path: "/bonzaiwork/harness/repo/update", auth: "host-token", handle: (request) => teamRepo(request, "update") },
     { method: "GET", path: "/bonzaiwork/brains/proposals", auth: "client", handle: async () => json({ proposals }) },
     {
       method: "POST", path: "/bonzaiwork/brains/proposals/:proposalId", auth: "host-token",
@@ -1282,6 +1386,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       },
     },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/harness/update", auth: "host-token", handle: (request, params) => harnessAction(request, params.workspaceId, "update") },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/harness/remove", auth: "host-token", handle: (request, params) => harnessAction(request, params.workspaceId, "remove") },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/harness/dismiss", auth: "host-token", handle: (request, params) => harnessAction(request, params.workspaceId, "dismiss") },
     { method: "GET", path: "/bonzaiwork/brains/:workspaceId/harness/diff", auth: "client", handle: (request, params) => harnessDiff(request, params.workspaceId) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/skills/adopt", auth: "host-token", handle: (request, params) => adoptSkill(request, params.workspaceId) },
@@ -1342,6 +1447,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await ensureKnownHosts(sshOptions.knownHostsFile);
         await registry.load();
         ready = true;
+        if (harnessEnabled && registry.harness.repo) {
+          harnessRepo = new BrainSync({ git, record: { ...registry.harness.repo, path: repoRoot, mode: "read_only" }, author, save: (next) => registry.setHarness({ ...registry.harness, repo: next }), log, platform, trustLayout: "harness" });
+          await harnessRepo.open().catch((error: unknown) => log("warn", "team skills repository could not be opened", { error: String(error) }));
+        }
         await loadProposals();
         await dreaming.load();
         await reconcile();
@@ -1368,6 +1477,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     /** Tests: stop timers and streams. */
     stop() {
       stopActivity?.();
+      harnessRepo?.dispose();
       if (reconcileTimer) clearInterval(reconcileTimer);
       if (fetchTimer) clearInterval(fetchTimer);
       if (folderReloadTimer) clearInterval(folderReloadTimer);

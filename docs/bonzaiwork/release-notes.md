@@ -128,6 +128,16 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   zien), of als jullie het bestand zelf aanpasten **Verschillen bekijken**, **Versie van BonzaiWork overnemen**
   (met bevestiging; jullie versie blijft in de geschiedenis) of **Zo laten** (per gebruiker, tot de volgende
   sjabloonversie). Ook als stil aandachtsitem op Voor jou. Je notities raakt dit nooit.
+- **Skills van je team, in één repo.** Bij Instellingen › Breinen staat "Skills van je team": koppel daar één
+  repository met skills, commando's en agents van je team, en ze tellen alleen-lezen in elk project mee, elke tien
+  minuten bijgewerkt (of meteen met "Nu bijwerken"). Onderdelen die iets kunnen uitvoeren komen pas mee na
+  "Toestaan" op de kaart onder de rij. De chip zegt "Van je team <versie>"; bij dezelfde naam wint het project,
+  dan jouw skill, dan je team, dan BonzaiWork. "Loskoppelen" vraagt om bevestiging.
+- **Een oude kopie van een skill in een projectbrein staat op de kaart.** Staat in een projectbrein nog een kopie
+  van een skill of commando die BonzaiWork of je team nu levert (herkenbaar aan `harness: <naam>@<versie>`), dan
+  biedt de kaart **Bijwerken** of **Uit het project halen** (daarna werkt het onderdeel alleen nog in BonzaiWork en
+  blijft het vanzelf actueel); een door jullie aangepaste kopie krijgt Verschillen bekijken, Versie van BonzaiWork
+  overnemen of Zo laten. Elke keuze is één wijziging die je collega's zien; nooit stil.
 - **Controle op het PARACODE-schema.** Vóór BonzaiWork een wijziging in een brein vastlegt, controleert het de
   gewijzigde notities tegen het schema van `_system/Registry.md` (verplichte velden, typen, datums, plaats) en
   meldt afwijkingen als waarschuwing in de sessie. Het blokkeert niets en Python hoeft niet geïnstalleerd te zijn.
@@ -202,13 +212,17 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   rond `v0.18.63`).
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_HARNESS=0`: de oude opzet van skills en het persoonlijke brein (geen onderdelen uit de app,
-    geen eigen skills in elk project, geen agent "Agent", geen kaart voor een verouderd sjabloon); vervangt
-    `BONZAIWORK_MANAGED_SKILLS=0`;
+    geen eigen skills in elk project, geen agent "Agent", geen kaart voor een verouderd sjabloon, geen skills van
+    je team); vervangt `BONZAIWORK_MANAGED_SKILLS=0`;
   - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
   - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`: een nieuwe agent krijgt weer het oude persoonlijke sjabloon
     (`BONZAIWORK_HARNESS=0` doet dat ook);
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
+- **Een repo met skills voor je team** heeft de indeling uit [`brein-beheer.md`](./brein-beheer.md) §9:
+  `harness.json` (maken met `node packages/bonzaiwork-harness/scripts/manifest.mjs --root <map>`, versie ophogen
+  bij elke wijziging), `skills/<naam>/SKILL.md`, `commands/<naam>.md`, `agents/<naam>.md`. BonzaiWork gebruikt
+  `opencode.json` en plugins uit die repo nooit.
 - **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie
   [`persoonlijke-agent-plan.md`](./persoonlijke-agent-plan.md)).
 - **Niet getest op macOS**: de verpakte build met echte LiteLLM voor `v0.18.64` tot en met `v0.18.66`; de

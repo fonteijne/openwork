@@ -528,9 +528,12 @@ meegeleverde; een projectskill wint in de engine van beide); UI-client: `apps/bo
 
 ```ts
 type HarnessItemKind = "skill" | "command" | "agent" | "template";   // template: een bestand van het sjabloon van het brein (fase 4 PR B)
-type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "personal"; version: string | null; description: string };
-type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | null };   // personal: de workspace van Mijn agent
-// Een bestand van het sjabloon dat ouder is dan deze app meelevert; name is het pad in het brein, from/to zijn pull-datums.
+type HarnessItem = { kind: HarnessItemKind; name: string; source: "bundled" | "repo" | "personal"; version: string | null; description: string };
+// De teamrepo (fase 4 PR C): alleen-lezen, geen project; status is een gewone BrainStatus (pendingTrust, state).
+type TeamRepo = { remote: string | null; version: string | null; status: BrainStatus };
+type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | null; repo: TeamRepo | null };   // personal: de workspace van Mijn agent
+// Een bestand van het sjabloon dat ouder is dan deze app meelevert (name is het pad in het brein, from/to zijn pull-datums),
+// of in een projectbrein een kopie van een skill of commando (name is de naam, from/to zijn versies van BonzaiWork of de teamrepo).
 type OutdatedItem = { kind: HarnessItemKind; name: string; from: string | null; to: string; modified: boolean; missing: boolean };
 // BrainStatus krijgt erbij:
 //   outdated: OutdatedItem[]   // leeg met BONZAIWORK_HARNESS=0, in een brein zonder PARACODE-sjabloon, en na "Zo laten" voor deze versie
@@ -538,12 +541,17 @@ type OutdatedItem = { kind: HarnessItemKind; name: string; from: string | null; 
 
 | Route | Auth | Doel |
 |---|---|---|
-| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd en eigen) en welke workspace Mijn agent is |
+| `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd, van je team en eigen), welke workspace Mijn agent is en de teamrepo (`repo`, of null) |
+| `PUT /bonzaiwork/harness/repo` | host | `{ url }`: "Skills van je team" koppelen: `parseRemote`, clone alleen-lezen naar `<state>/harness-repo/`, onderdelen die iets kunnen uitvoeren wachten op Toestaan; `{ repo }`. `400 link_invalid`, `409 repo_exists`, `409 <probleem>` bij een mislukte clone, `404 harness_off` |
+| `DELETE /bonzaiwork/harness/repo` | host | Loskoppelen: map en record weg, context opnieuw; `{ repo: null }`. `404 repo_not_found` |
+| `POST /bonzaiwork/harness/repo/trust` | host | `{ paths }`: Toestaan voor onderdelen uit de teamrepo; `{ repo }` |
+| `POST /bonzaiwork/harness/repo/update` | host | "Nu bijwerken": fetch en fast-forward (nooit een commit), context en policies opnieuw; `{ repo }`. De server doet dit zelf elke 10 minuten |
 | `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project en legt dat vast in dat brein) |
 | `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
-| `GET /bonzaiwork/brains/:workspaceId/harness/diff?kind=template&name=<pad>` | client | "Verschillen bekijken": `{ kind, name, to, diff }`, unified diff van het bestand in het brein tegen de versie uit de app. `400 invalid_item` (geen sjabloonbestand), `404 item_not_found` |
-| `POST /bonzaiwork/brains/:workspaceId/harness/update` | host | `{ items: [{ kind: "template", name }] }`: "Bijwerken", "Toevoegen" en "Versie van BonzaiWork overnemen": de versie uit de app vervangt het bestand, in één eigen commit "Sjabloon bijgewerkt naar <naam>@<commit>" (gedeeld als het brein zichzelf deelt); `{ changed, status }`. `400 invalid_body`; alleen-lezen brein: niets |
-| `POST /bonzaiwork/brains/:workspaceId/harness/dismiss` | host | `{ items: [{ kind: "template", name, to }] }`: "Zo laten", per brein en gebruiker in `brains.json` tot een nieuwere sjabloonversie; `{ changed: [], status }` |
+| `GET /bonzaiwork/brains/:workspaceId/harness/diff?kind=<soort>&name=<pad of naam>` | client | "Verschillen bekijken": `{ kind, name, to, diff }`, unified diff van het bestand of de kopie in het brein tegen de versie die BonzaiWork (of de teamrepo) nu levert. `400 invalid_item` (ongeldige soort of naam), `404 item_not_found` |
+| `POST /bonzaiwork/brains/:workspaceId/harness/update` | host | `{ items: [{ kind, name }] }`: "Bijwerken", "Toevoegen" en "Versie van BonzaiWork overnemen": de geleverde versie vervangt het bestand of de kopie, in één eigen commit ("Sjabloon bijgewerkt naar <naam>@<commit>", "BonzaiWork-onderdelen bijgewerkt naar <versie>" of "Skills van je team bijgewerkt naar <versie>" als de teamrepo elke kopie levert; gedeeld als het brein zichzelf deelt); `{ changed, status }`. `400 invalid_body`, `409 not_project_brain` (kopieën alleen in een projectbrein); alleen-lezen brein: niets |
+| `POST /bonzaiwork/brains/:workspaceId/harness/remove` | host | `{ items: [{ kind: "skill" \| "command", name }] }`: "Uit het project halen": de kopie gaat weg, BonzaiWork levert het onderdeel; één commit "BonzaiWork-onderdelen uit het project gehaald; BonzaiWork levert ze"; `{ changed, status }`. `400 invalid_body` (ook voor een sjabloonbestand), `409 not_project_brain` |
+| `POST /bonzaiwork/brains/:workspaceId/harness/dismiss` | host | `{ items: [{ kind, name, to }] }`: "Zo laten", per brein en gebruiker in `brains.json` tot een nieuwere versie; `{ changed: [], status }` |
 
 De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
 Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als tekstbestanden mee
@@ -565,6 +573,19 @@ Projectinstellingen → Brein en op Agent; het aandachtsitem `{ kind: "brain", s
 geen beslissing (geen blokkade). Demo: `?brein=verouderd`. Schermafbeeldingen: `screenshots/verouderd-*.png`.
 Daarnaast levert `BrainStatus.warnings` in een PARACODE-brein de afwijkingen van het Registry-schema
 (`paracode.ts`) als "<pad>: <tekst>", zoals de OKF-waarschuwingen in een oud brein.
+
+**Skills van je team (fase 4 PR C).** Instellingen → Breinen krijgt de rij "Skills van je team"
+(`features/brain/team-repo.tsx`, test-ids `team-repo-link`, `team-repo-update`, `team-repo-trust`): zonder repo
+het linkveld van een brein (`check-remote`, Koppelen pas na een geslaagde test); met repo de link, een chip
+"Versie <x>", de statuschip van een brein, "Nu bijwerken" en "Loskoppelen" (met bevestiging, P8). Wacht een agent of
+een commando met shell op akkoord, dan staat onder de rij de vertrouwenskaart (`decision`, P9) met Toestaan. De
+onderdelen uit de repo tellen alleen-lezen in elk project mee met de chip "Van je team <versie>" (Agent → Werkwijzen
+en skills, Instellingen → Voor alle projecten); voorrang project > eigen > team > BonzaiWork. `useHarness` ververst
+elke 30 s. In een projectbrein staan kopieën van skills en commando's (herkend aan `harness: <naam>@<versie>` of een
+geleverde vingerafdruk) op dezelfde verouderd-kaart met "Bijwerken" en "Uit het project halen" (stille knop, hint als
+`title`), of bij een aangepaste kopie met Verschillen bekijken, Versie van BonzaiWork overnemen en Zo laten. Demo:
+`?brein=teamskills` (gekoppeld, agent `verkoop` wacht op akkoord), `?brein=verouderd` (twee kopieën erbij).
+Schermafbeeldingen: `screenshots/teamskills-*.png`.
 
 ---
 

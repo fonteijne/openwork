@@ -65,6 +65,7 @@ export function HarnessCard(props: { projectId: string; /** Off on the Brein tab
   const unchanged = items.filter((item) => !item.modified);
   const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{copy.brain.attention.openBrain}</a>;
   const update = (list: OutdatedItem[]) => void run("harness-update", () => brains.harnessUpdate(props.projectId, list.map(ref)), copy.brain.harness.updated);
+  const remove = (item: OutdatedItem) => void run("harness-remove", () => brains.harnessRemove(props.projectId, [ref(item)]), copy.brain.harness.removedFromProject);
   const leave = (item: OutdatedItem) => void run("harness-dismiss", () => brains.harnessDismiss(props.projectId, [{ ...ref(item), to: item.to }]), copy.brain.harness.left);
   return (
     <>
@@ -108,9 +109,16 @@ export function HarnessCard(props: { projectId: string; /** Off on the Brein tab
                     </Button>
                   </>
                 ) : (
-                  <Button variant="secondary" size="sm" disabled={disabled} onClick={() => update([item])}>
-                    {item.missing ? copy.brain.harness.add : copy.brain.harness.update}
-                  </Button>
+                  <>
+                    <Button variant="secondary" size="sm" disabled={disabled} onClick={() => update([item])}>
+                      {item.missing ? copy.brain.harness.add : copy.brain.harness.update}
+                    </Button>
+                    {item.kind === "template" ? null : (
+                      <Button variant="quiet" size="sm" disabled={disabled} title={copy.brain.harness.removeFromProjectHint} onClick={() => remove(item)}>
+                        {copy.brain.harness.removeFromProject}
+                      </Button>
+                    )}
+                  </>
                 )}
               </div>
             </li>

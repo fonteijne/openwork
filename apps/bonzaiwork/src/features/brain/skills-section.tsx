@@ -105,7 +105,7 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
                   hint={item.description || undefined}
                   value={
                     <span className="flex items-center gap-1.5">
-                      <Chip>{copy.brain.harness.fromBonzai(item.version)}</Chip>
+                      <Chip>{item.source === "repo" ? copy.brain.harness.fromTeam(item.version) : copy.brain.harness.fromBonzai(item.version)}</Chip>
                       {harnessKindChip(item)}
                     </span>
                   }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import manifest from "../harness.json" with { type: "json" };
@@ -82,6 +83,37 @@ describe("het harnas", () => {
     expect(withFingerprint && shippedVersion("skill", "offerte-check", files, withFingerprint)).toBe("2.1.0");
     expect(withFingerprint && knownItem("skill", "offerte-check", withFingerprint)).toBe(true);
     expect(knownItem("skill", "offerte-check")).toBe(false);
+  });
+
+  test("manifest.mjs --root schrijft alleen harness.json van een teamrepo, houdt oude vingerafdrukken en markeert wat verdween", async () => {
+    const repo = await mkdtemp(join(tmpdir(), "teamrepo-"));
+    try {
+      await mkdir(join(repo, "skills", "offerte-check"), { recursive: true });
+      await mkdir(join(repo, "commands"), { recursive: true });
+      await writeFile(join(repo, "skills", "offerte-check", "SKILL.md"), "---\nname: offerte-check\ndescription: Controle\n---\n# v1\n");
+      await writeFile(join(repo, "commands", "offerte.md"), "---\ndescription: Offerte\n---\nMaak een offerte.\n");
+      await writeFile(join(repo, "harness.json"), JSON.stringify({ version: "1.0.0", items: {} }));
+      const first = spawnSync(process.execPath, [join(root, "scripts/manifest.mjs"), "--root", repo], { encoding: "utf8" });
+      expect(first.status, first.stderr).toBe(0);
+      const one = readManifest(JSON.parse(await readFile(join(repo, "harness.json"), "utf8")));
+      expect(one?.version).toBe("1.0.0");
+      expect(Object.keys(one?.items ?? {}).sort()).toEqual(["command:offerte", "skill:offerte-check"]);
+      expect(one?.items["skill:offerte-check"]?.versions["1.0.0"]).toBe(itemFingerprint(new Map([["SKILL.md", "---\nname: offerte-check\ndescription: Controle\n---\n# v1\n"]])));
+      // Version 2: the skill changes, the command goes. The old fingerprint stays, the command is marked removed.
+      await writeFile(join(repo, "skills", "offerte-check", "SKILL.md"), "---\nname: offerte-check\ndescription: Controle\n---\n# v2\n");
+      await rm(join(repo, "commands", "offerte.md"));
+      await writeFile(join(repo, "harness.json"), JSON.stringify({ ...one, version: "2.0.0" }));
+      const second = spawnSync(process.execPath, [join(root, "scripts/manifest.mjs"), "--root", repo], { encoding: "utf8" });
+      expect(second.status, second.stderr).toBe(0);
+      const two = readManifest(JSON.parse(await readFile(join(repo, "harness.json"), "utf8")));
+      expect(Object.keys(two?.items["skill:offerte-check"]?.versions ?? {}).sort()).toEqual(["1.0.0", "2.0.0"]);
+      expect(two?.items["skill:offerte-check"]?.versions["1.0.0"]).toBe(one?.items["skill:offerte-check"]?.versions["1.0.0"]);
+      expect(two?.items["command:offerte"]?.removed).toBe(true);
+      // Only harness.json was written: no src/files.ts in a team repository.
+      expect((await readdir(repo)).sort()).toEqual(["commands", "harness.json", "skills"]);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
   });
 
   test("versies vergelijken", () => {

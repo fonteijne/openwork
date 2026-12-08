@@ -74,8 +74,13 @@ en `/onthoud`, de skill `brein-mensen` en de agent "Agent" levert de app zelf ui
 (`harness.json` met versie en vingerafdruk per onderdeel), via de config-map van de engine in elk project. Een
 brein krijgt er geen kopie van; elk commando volgt `HARNESS/vault/` van het brein waarin de sessie loopt.
 `packages/bonzaiwork-brains/src/harness.ts` stelt die onderdelen samen met de eigen skills en commando's van Mijn
-agent (`.opencode/skills/`, `.opencode/commands/`), die zo in elk project meetellen; bij dezelfde naam wint het
-project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas]
+agent (`.opencode/skills/`, `.opencode/commands/`), die zo in elk project meetellen, en met de **teamrepo**: één
+alleen-lezen repository met `harness.json`, `skills/`, `commands/` en `agents/` die de gebruiker bij Instellingen →
+Breinen koppelt ("Skills van je team"), gekloond naar `<state>/harness-repo/` als `BrainSync` zonder workspace en
+elke tien minuten opgehaald; onderdelen die iets kunnen uitvoeren wachten op Toestaan. Bij dezelfde naam wint het
+project, dan eigen, dan team, dan BonzaiWork. Een projectbrein met een oude kopie van zo'n onderdeel (stempel
+`harness: <naam>@<versie>`) krijgt die op de verouderd-kaart met Bijwerken of Uit het project halen.
+`BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas]
 
 ## Besluiten
 

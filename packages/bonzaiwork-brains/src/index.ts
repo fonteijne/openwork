@@ -6,7 +6,7 @@ export {
 } from "./ssh.ts";
 export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
-export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
+export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind, type TrustLayout } from "./trust.ts";
 export {
   BrainCloneError, BrainSync, type Author, type BrainKind, type BrainMode, type BrainRecord, type BrainState,
   type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
@@ -24,6 +24,10 @@ export { checkContract, contentWarnings, isStageContract } from "./icm.ts";
 export { applyTemplate, brainTemplateLabel, parseTemplateLabel, projectBrainTemplateLabel, templateTargets, type TemplateKind, type TemplateOptions } from "./template.ts";
 export { PERSONAL_BRAIN_TEMPLATE } from "./personal-brain-template.ts";
 export { PROJECT_BRAIN_TEMPLATE } from "./project-brain-template.ts";
-export { composeHarness, currentTemplate, isTextFile, materializeHarness, outdatedItems, outdatedTemplateFiles, personalItems, templateFile, templateFileVersions, templateTarget, templateVersions, unifiedDiff, updateTemplateFiles, withSoul, type BrainOrigin, type ComposedHarness, type HarnessSource, type HarnessView, type OutdatedItem } from "./harness.ts";
+export {
+  composeHarness, currentTemplate, isTextFile, itemVersions, materializeHarness, outdatedItems, outdatedTemplateFiles, personalItems, providedBy, readTeamHarness, removeItems,
+  repoItems, templateFile, templateFileVersions, templateTarget, templateVersions, unifiedDiff, updateItems, updateTemplateFiles, withSoul,
+  type BrainOrigin, type ComposedHarness, type HarnessSource, type HarnessView, type OutdatedItem, type TeamHarness,
+} from "./harness.ts";
 export { checkNote, checkParacode, isParacodeBrain, readSchema, type ParacodeSchema, type ParacodeWarning } from "./paracode.ts";
 export { isTemplateItem, type BrainTemplateTarget, type TemplateVersion, type TemplateVersions } from "./template-items.ts";

@@ -10,6 +10,7 @@ import {
   type HarnessInfo,
   type HistoryAuthor,
   type PreferenceProposal,
+  type TeamRepo,
   type TrustItem,
   type Workflow,
   type WorkflowStage,
@@ -22,7 +23,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
  * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
  * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation,
- * `?brein=verouderd` a project brain whose starter files are older than the app ships.
+ * `?brein=verouderd` a project brain whose starter files and copies of BonzaiWork's parts are older
+ * than the app ships, `?brein=teamskills` a linked team repository of skills with an agent waiting for trust.
  */
 
 const MIN = 60_000;
@@ -43,9 +45,18 @@ type DemoBrains = {
   dreaming?: { enabled: boolean; coveredUntil: number | null };
   /** The user's own skills in Mijn agent (brein-harnas-plan §1.4). */
   ownSkills?: Array<{ name: string; description: string; content: string }>;
+  /** The team's repository of skills (§2.1, fase 4 PR C): linked, with parts that wait for trust. */
+  teamRepo?: { remote: string; trusted: boolean } | null;
 };
 
-const DEMO_HARNESS_VERSION = "1.0.0";
+const DEMO_HARNESS_VERSION = "1.2.0";
+/** What the team's repository ships (`?brein=teamskills`); the agent counts only after "Toestaan". */
+const DEMO_TEAM_ITEMS: HarnessInfo["items"] = [
+  { kind: "skill", name: "offerte-check", source: "repo", version: "2.1.0", description: "Een offerte controleren op ons kortingsbeleid en de huisstijl." },
+  { kind: "skill", name: "brein-mensen", source: "repo", version: "2.1.0", description: "Onze manier om mensen bij te houden: met functie, organisatie en laatste contact." },
+  { kind: "command", name: "offerte", source: "repo", version: "2.1.0", description: "Een offerte volgens ons sjabloon" },
+  { kind: "agent", name: "verkoop", source: "repo", version: "2.1.0", description: "Verkoopagent met onze prijslijst" },
+];
 /** The BonzaiWork-onderdelen as the app ships them (packages/bonzaiwork-harness). */
 const DEMO_HARNESS: HarnessInfo["items"] = [
   { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iemand opzoeken of bijwerken in 31 People van een brein." },
@@ -94,6 +105,10 @@ const SWITCHES: Record<string, Partial<BrainStatus>> = {
   // Brein-harnas-plan fase 4 PR B: files of the PARACODE starter, per file, dated by the pull.
   verouderd: {
     outdated: [
+      // Brein-harnas-plan H3 (PR C): an unchanged copy from an older app, and one the team changed.
+      { kind: "skill", name: "brein-mensen", from: "1.0.0", to: DEMO_HARNESS_VERSION, modified: false, missing: false },
+      { kind: "command", name: "onthoud", from: "1.0.0", to: DEMO_HARNESS_VERSION, modified: true, missing: false },
+      // PR B: files of the PARACODE starter, per file, dated by the pull.
       { kind: "template", name: "HARNESS/vault/capture.md", from: "2026-11-01", to: "2026-12-04", modified: false, missing: false },
       { kind: "template", name: "_system/Registry.md", from: "2026-11-01", to: "2026-12-04", modified: true, missing: false },
       { kind: "template", name: "HARNESS/vault/review.md", from: null, to: "2026-12-04", modified: false, missing: true },
@@ -143,6 +158,7 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
     verified: {},
     dreaming: state === "dromen" ? { enabled: true, coveredUntil: now - 6 * 60 * MIN } : { enabled: false, coveredUntil: null },
     ownSkills: [{ name: "klantmail-schrijven", description: "Een klantmail in mijn toon, kort en zonder jargon", content: "# Klantmail\n\n1. Begin met de kern.\n2. Eén vraag per mail.\n" }],
+    teamRepo: state === "teamskills" ? { remote: "git@gitlab.com:voorbeeld-team/skills.git", trusted: false } : null,
   };
 }
 
@@ -170,6 +186,16 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       routine: enabled ? { id: "r-dromen", paused: false, model: "gpt-6-luna", nextRunAt: next.getTime() } : null,
     };
   };
+
+  /** The team's repository for `harness().repo` (`?brein=teamskills`): read-only, the agent waits for "Toestaan". */
+  const teamRepoView = (): TeamRepo | null => {
+    const repo = state.teamRepo;
+    if (!repo) return null;
+    const status = base(Date.now(), `${input.home}/.bonzaiwork/harness-repo`, "project", repo.remote);
+    return { remote: repo.remote, version: "2.1.0", status: { ...status, mode: "read_only", lastSyncAt: Date.now() - 4 * MIN, state: repo.trusted ? "synced" : "needs_trust", pendingTrust: repo.trusted ? [] : [{ path: "agents/verkoop.md", kind: "agent", mcpServers: [] }] } };
+  };
+  /** Where a copy or a starter file lives in the brain, for the history entry. */
+  const copyPath = (item: { kind: string; name: string }) => (item.kind === "skill" ? `.opencode/skills/${item.name}/SKILL.md` : item.kind === "command" ? `.opencode/commands/${item.name}.md` : item.name);
 
   const brain = (projectId: string) => {
     const found = state.brains[projectId];
@@ -406,19 +432,53 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       await later(80);
       const personal = Object.entries(state.brains).find(([, entry]) => entry.kind === "personal")?.[0] ?? null;
       const own = (state.ownSkills ?? []).map((skill) => ({ kind: "skill" as const, name: skill.name, source: "personal" as const, version: null, description: skill.description }));
-      // Like the server: the user's own skill wins a name clash with the bundle.
-      const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own];
-      return { version: DEMO_HARNESS_VERSION, items, personalId: personal };
+      // Like the server: the team's skill wins a name clash with the bundle, the user's own wins both.
+      const team = state.teamRepo ? DEMO_TEAM_ITEMS.filter((item) => item.kind !== "agent" || state.teamRepo?.trusted) : [];
+      const clash = (item: HarnessInfo["items"][number], list: HarnessInfo["items"]) => list.some((entry) => entry.kind === item.kind && entry.name === item.name);
+      const items = [...DEMO_HARNESS.filter((item) => !clash(item, own) && !clash(item, team)), ...team.filter((item) => !clash(item, own)), ...own];
+      return { version: DEMO_HARNESS_VERSION, items, personalId: personal, repo: teamRepoView() };
     },
-    async harnessDiff(_projectId, _kind, name) {
+    async linkTeamRepo(url) {
+      await later(900);
+      state.teamRepo = { remote: url, trusted: false };
+      save();
+      return teamRepoView();
+    },
+    async unlinkTeamRepo() {
+      await later(300);
+      state.teamRepo = null;
+      save();
+    },
+    async trustTeamRepo() {
+      await later(300);
+      if (state.teamRepo) state.teamRepo = { ...state.teamRepo, trusted: true };
+      save();
+      return teamRepoView();
+    },
+    async updateTeamRepo() {
+      await later(600);
+      return teamRepoView();
+    },
+    async harnessDiff(_projectId, kind, name) {
       await later(120);
-      return `--- a/${name}\n+++ b/${name}\n # ${name.split("/").at(-1)?.replace(/\.md$/, "") ?? name}\n \n-Leg vast wat je hoort, zonder te ordenen.\n+Leg vast wat je hoort, zonder te ordenen. Noem de bron en de datum.\n+Een vraag die open blijft, gaat als taak in de inbox.\n `;
+      if (kind === "template") return `--- a/${name}\n+++ b/${name}\n # ${name.split("/").at(-1)?.replace(/\.md$/, "") ?? name}\n \n-Leg vast wat je hoort, zonder te ordenen.\n+Leg vast wat je hoort, zonder te ordenen. Noem de bron en de datum.\n+Een vraag die open blijft, gaat als taak in de inbox.\n `;
+      const file = kind === "skill" ? `${name}/SKILL.md` : `${name}.md`;
+      return `--- a/${file}\n+++ b/${file}\n ---\n name: ${name}\n-harness: ${name}@1.0.0\n+harness: ${name}@${DEMO_HARNESS_VERSION}\n ---\n-3. Antwoord met links.\n+3. Antwoord met links naar de concepten die je gebruikte en noem de status.\n`;
     },
     async harnessUpdate(projectId, items) {
       await later(400);
       const current = brain(projectId);
       const left = current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name));
-      state.history[projectId] = [{ commit: Date.now().toString(36).slice(-7), author: state.author?.name ?? "Jij", at: Date.now(), title: "Sjabloon bijgewerkt naar project-brain-template@7466b05764d2", chatId: null, files: items.map((item) => item.name) }, ...(state.history[projectId] ?? [])];
+      const copies = items.filter((item) => item.kind !== "template");
+      const title = copies.length ? `BonzaiWork-onderdelen bijgewerkt naar ${DEMO_HARNESS_VERSION}` : "Sjabloon bijgewerkt naar project-brain-template@7466b05764d2";
+      state.history[projectId] = [{ commit: Date.now().toString(36).slice(-7), author: state.author?.name ?? "Jij", at: Date.now(), title, chatId: null, files: items.map(copyPath) }, ...(state.history[projectId] ?? [])];
+      return set(projectId, { outdated: left, lastSyncAt: Date.now() });
+    },
+    async harnessRemove(projectId, items) {
+      await later(400);
+      const current = brain(projectId);
+      const left = current.outdated.filter((entry) => !items.some((item) => item.kind === entry.kind && item.name === entry.name));
+      state.history[projectId] = [{ commit: Date.now().toString(36).slice(-7), author: state.author?.name ?? "Jij", at: Date.now(), title: "BonzaiWork-onderdelen uit het project gehaald; BonzaiWork levert ze", chatId: null, files: items.map(copyPath) }, ...(state.history[projectId] ?? [])];
       return set(projectId, { outdated: left, lastSyncAt: Date.now() });
     },
     async harnessDismiss(projectId, items) {
