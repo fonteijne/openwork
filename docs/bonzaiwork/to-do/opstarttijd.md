@@ -1,40 +1,95 @@
 # Opstarttijd: review en plan
 
-Stand: 11 december 2026. Dit is een plan, geen bouwopdracht: het staat in [`to-do/`](./README.md) tot het
-gebouwd is. Alles hieronder komt uit het lezen van de code op `nightly` (`9444bd3d`); er is **niets
-gemeten op een Mac**. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
+Stand: 11 december 2026, bijgewerkt met de meting van die dag (§0). Dit is een plan, geen bouwopdracht:
+het staat in [`to-do/`](./README.md) tot het gebouwd is. De bevindingen in §2 komen uit het lezen van de
+code op `nightly` (`9444bd3d`); §0 zegt welke daarvan gemeten zijn. Wat nog gemeten moet worden, staat als
+**[VERIFIEER]**.
 
 ## Aanleiding en doel
 
-| Mac | Opstarten nu |
-|---|---|
-| M1 Pro, 32 GB | 10 tot 12 minuten |
-| M5 Max, 64 GB | 8 seconden |
+| Mac | Opstarten bij de melding | Gemeten op 11 december, zelfde build |
+|---|---|---|
+| M1 Pro, 32 GB | 10 tot 12 minuten | 592 s |
+| M5 Max, 64 GB | 8 seconden | 12 s |
 
 **Doel:** op de M1 Pro binnen 10 seconden open. "Open" betekent hier: Voor jou staat er met de echte
-projecten en recente sessies, en je kunt typen in de composer. Daarnaast: het venster met inhoud uit de
-vorige keer staat er binnen 2 seconden.
+projecten en recente sessies, en je kunt typen in de composer.
 
 ## Conclusie in het kort
 
-1. **Het verschil is geen hardware.** Een M5 Max is per kern ongeveer twee keer zo snel als een M1 Pro;
-   hier zit een factor 75 tot 90 tussen. De M1 Pro heeft dus andere gegevens of een andere omgeving
-   (projecten, breinen, netwerk, beveiliging), en de opstartcode laat de tijd daarmee oplopen.
-2. **Een vaste duur van 10 tot 12 minuten wijst op wachttijden die aflopen**, niet op rekenwerk. In het
-   opstartpad staan wachttijden zonder grens of met een grens van 60 seconden per stap (§3). Dit is een
-   afleiding, geen meting.
-3. **Alles start twee keer** (B1, bevestigd in de code). De UI vraagt bij elke start een herstart van de
-   server aan terwijl die nog opstart. De 8 seconden op de M5 Max zijn dus al twee starts; op de M1 Pro
-   verdubbelt het elke trage stap.
-4. **De server meldt zich pas als alle BonzaiWork-onderdelen klaar zijn** (B2): modellen ophalen bij
-   LiteLLM (zonder tijdslimiet), elk brein openen met git (na elkaar), routines en de agent. Tot dan
-   ziet de gebruiker alleen het skelet.
-5. **Welke stap op de M1 Pro de minuten kost, is niet vast te stellen zonder zijn logs.** Stap 0 van het
-   plan is daarom meten; dat kost één opstart en het versturen van twee logbestanden (§4).
+1. **Op de M1 Pro wacht elk programma uit de app ongeveer 10 seconden voordat het begint te draaien**
+   (gemeten). Dat geldt voor de app zelf, zijn hulpprocessen, elke `git`-aanroep en de engines. De code
+   is daar niet traag; ze wacht tot macOS het proces laat beginnen. De oorzaak daarvan is nog niet
+   aangetoond.
+2. **BonzaiWork start vóór het bruikbaar is ongeveer 60 programma's na elkaar.** Daardoor wordt 10
+   seconden bijna 10 minuten. Twee bevindingen uit de code maken dat aantal zo groot, en de meting
+   bevestigt beide: alles start twee keer (B1: 285 s voor de tweede start), en de breinen worden bij
+   elke serverstart één voor één met git geopend terwijl de server daarop wacht (B2 en B4: 263 s per
+   start, samen 89 % van de wachttijd).
+3. **Het doel van 10 seconden vraagt dat de vertraging per proces verdwijnt.** Met de vertraging is de
+   app pas na 10,8 s bij zijn eerste regel code en staat het venster er na 20 s; dat lost geen
+   codewijziging op. Zonder de vertraging zou de M1 Pro ongeveer zo snel zijn als de M5 Max, zonder
+   codewijziging. Dat is dus stap 0 (§4).
+4. **De codewijzigingen blijven nodig**, omdat ze bepalen hoe de app zich gedraagt op elke Mac die deze
+   vertraging heeft, en omdat ze de start overal halveren. Verwacht op de M1 Pro mét de vertraging:
+   van ongeveer 590 s naar ongeveer 300 s (één start), naar ongeveer 60 s (breinen op de achtergrond),
+   naar ongeveer 30 s (geen git bij een ongewijzigd brein, versiecontrole onthouden).
+5. **Niet de oorzaak** (gemeten): LiteLLM, de certificaten, het aantal projecten, Rosetta en geheugen.
 
-Verwachting: B1 en B2 oplossen (fase 1) haalt het grootste deel weg, ongeacht welke stap traag is, omdat
-geen enkele trage stap de start dan nog tegenhoudt. Of 10 seconden daarmee gehaald wordt, hangt af van
-wat de meting laat zien over de engine en de projectmappen (fase 2).
+## 0. Meting van 11 december 2026
+
+Zelfde build op beide Macs (`0.0.0-dev`, arm64, ondertekend en genotariseerd). Eén start per Mac; de
+vorige start op de M1 Pro staat in het gerouleerde log met dezelfde duur binnen een halve seconde.
+
+| Stap | M1 Pro | M5 Max | Bevinding |
+|---|---|---|---|
+| Proces gemaakt tot eerste regel code | 10,8 s | 0,3 s | vertraging per proces |
+| Venster gemaakt en getoond | 20,0 s | 0,4 s | twee rondes hulpprocessen |
+| **Serverstart, eerste keer** | **284,4 s** | **3,5 s** | B2 |
+| waarvan modellen ophalen bij LiteLLM | 20,3 s | 2,2 s | B3; de tweede keer 0,4 s |
+| waarvan breinen openen (ongeveer 26 git-aanroepen voor 5 projecten) | 263,5 s | 0,9 s | B4 |
+| waarvan `opencode --version` | 10,0 s | 0,25 s | B8; het hoofdproces staat zo lang stil |
+| waarvan beide engines starten | 10,6 s | 0,6 s | B8 |
+| **Serverstart, tweede keer (herstart door de UI)** | **285,0 s** | **3,2 s** | B1 |
+| Certificaten lezen (`ca.bundle`) | 0,33 s (de meting noemt de Mac niet) | | B8 |
+| Totaal | ± 590 s | ± 8 s | |
+
+Het verschil tussen de twee Macs buiten de app: de kopie op de M1 Pro heeft een quarantainevlag (gedownload
+met een browser), de schijf is daar 99 % vol (14 GB vrij) en de Mac was vóór de start al zwaar belast
+(load 23,9). De M5 Max heeft bijna drie keer zoveel projecten (14 tegen 5) en is 50 keer sneller.
+
+Wat de meting met de bevindingen doet:
+
+| Bevinding | Uitkomst |
+|---|---|
+| B1 dubbele start | **Bevestigd op beide Macs.** `server.restart.requested` bij elke start. De weggegooide eerste engine verklaart ook de "MCP sync failed"-fouten in beide logs. |
+| B2 server wacht op de hooks | **Bevestigd.** Het venster is er na 20 s en blijft 570 s leeg. |
+| B3 LiteLLM zonder tijdslimiet | **Niet de oorzaak.** LiteLLM antwoordt (152 modellen). De limiet blijft een verbetering, geen prioriteit. |
+| B4 breinen met git, na elkaar | **Hier hoopt de tijd zich op.** Geen aanroep faalt of raakt zijn grens van 60 s; elke aanroep start gewoon traag. |
+| B5, B6, B7 (na het eerste scherm) | Niet gemeten: de opname stopt als de app bruikbaar is. |
+| B8 certificaten | **Niet de oorzaak** (0,33 s). 3.3 vervalt. |
+| B8 engines en versiecontrole | Deels: 21 s per serverstart, alles door de vertraging per proces. Uitpakken van plugin-afhankelijkheden 0 ms, geen omzetting van geschiedenis gezien. |
+| H4 macOS-controles | **Hoofdoorzaak, mechanisme open.** De aanname "niet ondertekend" klopte niet: de build is ondertekend en genotariseerd. |
+
+Drie dingen die uit de cijfers volgen en nog niet in de meting stonden:
+
+- **Programma's van macOS zelf starten waarschijnlijk wel snel.** De certificaatstap start
+  `/usr/bin/security` en wacht op het antwoord (`apps/desktop/electron/system-ca.mjs:174`, grens 10 s);
+  die stap duurt 0,33 s. Als dat de M1 Pro is, treft de vertraging de programma's uit de
+  BonzaiWork-bundel en niet elk proces op die Mac. Dat maakt "de Mac zelf is overbelast" als hoofdoorzaak
+  onwaarschijnlijk en wijst naar een controle op de app (de quarantainevlag, of beveiligingssoftware).
+  **[VERIFIEER]** in het log van de M1 Pro: de duur van `ca.bundle`, en of de regel "system CA bundle
+  sources" een aantal groter dan 0 geeft voor `macos-keychains`; anders is het programma niet gestart en
+  zegt de duur niets. Proef 1 in §4 beslist dit hoe dan ook.
+- **`opencode --version` duurt precies 10,00 s, en dat is ook de grens** (`apps/server/src/selfhost-web.ts:94`,
+  `timeout: 10_000`). Waarschijnlijk is de controle dus afgebroken en niet geslaagd, en kan de echte
+  vertraging iets langer zijn dan 10 s. Zonder versie slaat de server het klaarzetten van de
+  plugin-afhankelijkheden over (`apps/server/src/embedded.ts:243`); de gemeten 0 ms past daarbij, maar
+  ook bij "al klaargezet". **[VERIFIEER]** of het serverlog van de M1 Pro ooit "Bundled engine
+  dependencies seeded" toont, en of de engine ze anders zelf ophaalt bij het eerste gebruik van een map.
+- **De marge is klein.** Engine v1 moet binnen 15 s klaar zijn, anders start de app niet
+  (`apps/server/src/managed-opencode.ts:305`); gemeten is 10,6 s. Wordt de vertraging een paar seconden
+  langer, dan komt er een foutscherm in plaats van een trage start.
 
 ## 1. Hoe het opstarten nu loopt
 
@@ -65,8 +120,8 @@ gebruiker ziet dus één stilstaand skelet gedurende start 1, het stoppen en sta
 
 ## 2. Bevindingen
 
-"Bevestigd" betekent: zo staat het in de code. Hoeveel tijd het op de M1 Pro kost, is bij geen enkele
-bevinding gemeten.
+"Bevestigd" betekent: zo staat het in de code. Wat de meting van 11 december per bevinding liet zien,
+staat in §0.
 
 ### B1. De server start twee keer (bevestigd)
 
@@ -128,8 +183,11 @@ naloopt, ook als er niets veranderd is. Elk commando mag 60 seconden duren voord
 (`git.ts:154`).
 
 Op een snelle schijf is dit per brein een fractie van een seconde. Het wordt traag als een processtart
-traag is (beveiligingssoftware, §3 H4), als de map in een cloudmap staat (H2) of als de repository groot
-is. Vijf commando's die tegen hun grens van 60 seconden lopen, zijn samen al vijf minuten per start.
+traag is (§3 H4), als de map in een cloudmap staat (H2) of als de repository groot is.
+
+Gemeten (§0): ongeveer 26 aanroepen voor 5 projecten, 0,9 s op de M5 Max en 263,5 s op de M1 Pro, bij
+elke serverstart. Het eerste geval is wat daar speelt: elke aanroep wacht ongeveer 10 s voordat git
+begint.
 
 ### B5. Bij de start worden alle projectmappen tegelijk in de engine geladen (bevestigd)
 
@@ -178,60 +236,99 @@ status (`sync.ts:1138`).
   10 seconden, bij elke start.
 - **Engine v1 start mee** (`apps/server/src/embedded.ts:285`, wacht tot 15 s) terwijl de BonzaiWork-UI alleen v2
   gebruikt.
-- **De app is niet ondertekend en niet genotariseerd** (`electron-builder.base.yml`: `notarize: false`;
-  besluit O4 staat open). De bundel bevat grote losse programma's (twee engines, git met tientallen
-  hulpprogramma's).
+- **Ondertekening:** de basisconfiguratie in de repo zet `notarize: false`
+  (`electron-builder.base.yml`); de gemeten build is wel ondertekend en genotariseerd. De bundel bevat
+  grote losse programma's (twee engines, git met tientallen hulpprogramma's) die elk apart gestart worden.
 
-## 3. Waarom juist de M1 Pro: hypothesen
+## 3. Waarom juist de M1 Pro
 
-Geen van deze is bevestigd. De meting in §4 kiest ertussen.
+De meting (§0) heeft de hypothesen grotendeels beslist.
 
-| # | Hypothese | Raakt | Zo zie je het in de meting |
-|---|---|---|---|
-| H1 | Veel projecten, of projecten in grote mappen | B5, B6 | Aantal projecten; engine v2 lang "starting"; veel 503's in het serverlog |
-| H2 | Een brein of project staat in iCloud, OneDrive of op een netwerkschijf | B4, B7 | Paden van de breinen; git-commando's die seconden duren |
-| H3 | LiteLLM is traag of onbereikbaar vanaf die Mac bij de start (VPN, proxy) | B3 | Tijd tussen de serverstart en de regel "LiteLLM provider configured" |
-| H4 | macOS of beveiligingssoftware controleert elk gestart programma (niet-genotariseerde app, quarantaine, EDR) | B4, B8 | `engine.version-probe` en `engine.v1.serve` duren lang; "stall"-regels; `syspolicyd` of een scanner druk in Activiteitenweergave |
-| H5 | Gegevens gedeeld met een OpenWork-installatie (`~/Library/Application Support/com.differentai.openwork`), bijvoorbeeld oude v1-geschiedenis die v2 omzet | engine v2 | `engine.v2.serve` duurt lang of faalt |
-| H6 | De sleutelhanger vraagt om toestemming of wacht (ad-hoc ondertekend: elke build is voor macOS een andere app) | LiteLLM-hook | "stall"-regel direct na de serverstart; een dialoog achter het venster |
-
-Wachttijden in het opstartpad die samen minuten kunnen worden:
-
-| Stap | Grens | Hoe vaak |
+| # | Hypothese | Uitkomst |
 |---|---|---|
-| `GET /v1/models` | geen | per key, per start |
-| git-commando in een brein | 60 s | ± 11 per brein, per start |
-| Stoppen bij de herstart: engine v2 nog bezig | 60 s + 60 s | één keer |
-| `openworkServerRestart` vanuit de UI | geen | één keer |
-| `opencode --version` | 10 s | per start |
-| Engine v1 klaar | 15 s (daarna fout) | per start |
-| Plugin-afhankelijkheden uitpakken | 300 s | alleen de eerste keer per map |
+| H1 | Veel projecten, of projecten in grote mappen | Weerlegd: 5 projecten tegen 14 op de snelle Mac |
+| H2 | Een brein of project in een cloudmap of op een netwerkschijf | Niet gezien: de git-aanroepen zijn traag bij het starten, niet bij het werken |
+| H3 | LiteLLM traag of onbereikbaar | Weerlegd |
+| H4 | macOS of beveiligingssoftware controleert elk gestart programma uit de app | **Past bij alle cijfers; mechanisme open** |
+| H5 | Gedeelde gegevens met OpenWork, omzetting van geschiedenis | Niet gezien |
+| H6 | De sleutelhanger wacht | Niet gezien |
 
-## 4. Stap 0: meten op de M1 Pro
+Wat H4 nog openlaat, en hoe stap 0 ertussen kiest:
 
-Kost één opstart. Zonder deze stap is de volgorde van fase 2 en 3 gokken.
+| Mogelijke oorzaak | Past bij | Zo zie je het |
+|---|---|---|
+| De quarantainevlag: macOS beoordeelt de app opnieuw bij elk programma dat eruit start, en onthoudt de uitkomst niet | vlag alleen op de M1 Pro; systeemprogramma's snel; steeds ongeveer dezelfde duur | Na `xattr -dr com.apple.quarantine` is de vertraging weg |
+| Een controle die online gaat en op een time-out loopt (firewall, VPN, DNS-filter) | steeds ongeveer dezelfde duur | Het systeemlog noemt de wachtende controle; met wifi uit verandert de duur |
+| Beveiligingssoftware die elke processtart moet goedkeuren | alleen programma's van buiten macOS traag | `systemextensionsctl list` toont een beveiligingsextensie; haar proces is druk tijdens de start |
+| De Mac zelf (schijf 99 % vol, load 24) | de omstandigheden | `/usr/bin/git --version` is ook traag. Onwaarschijnlijk als hoofdoorzaak, zie §0 |
 
-1. **Logs ophalen.** Start de app, wacht tot hij open is en gebruik dan "Feedback sturen", of kopieer:
-   - `~/Library/Application Support/com.differentai.openwork/logs/desktop-startup.log` (en `.1`)
-   - `~/Library/Application Support/com.differentai.openwork/logs/openwork-server.log`
+Wachttijden in het opstartpad, met wat de meting ervan liet zien:
 
-   Het eerste bestand heeft per fase een duur (`ca.bundle`, `server.start`, `engine.v1.serve`,
-   `engine.v2.serve`, `engine.version-probe`) en "stall"-regels als het hoofdproces langer dan 2 seconden
-   vastzit. Staat er `server.restart.requested`, dan is B1 daarmee op die Mac aangetoond.
-2. **Tellen:** aantal projecten (ook gearchiveerd), aantal breinen en waar ze staan (cloudmap?), grootte
-   van `bonzaiwork/opencode/opencode.db`, hoe de app geïnstalleerd is (gedownloade dmg of lokaal gebouwd),
-   of er beveiligingssoftware draait, en of OpenWork ook op die Mac staat of stond.
-3. **Drie proeven, elk één start:**
-   - Met een leeg profiel: `OPENWORK_ELECTRON_USERDATA=/tmp/bw-leeg /Applications/BonzaiWork.app/Contents/MacOS/BonzaiWork`.
-     Is dat snel, dan ligt het aan de gegevens (H1, H2, H5); blijft het traag, dan aan de omgeving
-     (H3, H4, H6). **[VERIFIEER]** of de projectenlijst en de key in dit profiel echt leeg zijn.
-   - Met wifi uit. Wordt het sneller of juist trager, dan speelt H3.
-   - Tijdens een trage start: Activiteitenweergave open, gesorteerd op CPU. Welke processen zijn druk
-     (git, opencode, `syspolicyd`, `XprotectService`, een scanner, `fileproviderd`)?
-4. **Dezelfde logs van de M5 Max**, als vergelijking en om de 8 seconden te verdelen.
+| Stap | Grens | Gemeten op de M1 Pro |
+|---|---|---|
+| `GET /v1/models` | geen | 20,3 s, daarna 0,4 s |
+| git-commando in een brein | 60 s | ± 10 s per aanroep, geen enkele raakt de grens |
+| `openworkServerRestart` vanuit de UI | geen | 285 s |
+| `opencode --version` | 10 s | 10,00 s: de grens is geraakt |
+| Engine v1 klaar | 15 s (daarna fout) | 10,6 s voor beide engines |
+| Plugin-afhankelijkheden uitpakken | 300 s | 0 ms (overgeslagen of al gedaan) |
 
-Wat de logs nu niet laten zien, en fase 1 toevoegt: de duur van elke hook apart, de duur per brein, het
-moment waarop engine v2 klaar is, en de mijlpalen in de UI (verbinding, eerste scherm, eerste sessielijst).
+## 4. Stap 0: de vertraging per proces vinden en wegnemen
+
+Vijf minuten op de M1 Pro. De eerste drie proeven staan al bij de meting; de laatste drie zijn nieuw.
+Alles leest alleen, behalve proef 3, die de downloadvlag van de app haalt.
+
+```bash
+# 1. Elk programma traag, of alleen die uit BonzaiWork? En de tweede keer: onthouden of niet?
+time /usr/bin/git --version
+time /Applications/BonzaiWork.app/Contents/Resources/git/bin/git --version
+time /Applications/BonzaiWork.app/Contents/Resources/git/bin/git --version
+```
+
+```bash
+# 2. Wat macOS zegt terwijl er een start
+/Applications/BonzaiWork.app/Contents/Resources/git/bin/git --version; log show --last 20s --style compact \
+  --predicate 'process == "syspolicyd" OR process == "amfid" OR process == "trustd" OR process == "XProtectService" OR process == "kernel"' | tail -80
+```
+
+```bash
+# 3. De vlag eraf en opnieuw meten (dit wijzigt de app-kopie)
+xattr -dr com.apple.quarantine /Applications/BonzaiWork.app
+time /Applications/BonzaiWork.app/Contents/Resources/git/bin/git --version
+```
+
+```bash
+# 4. Vóór proef 3: welke vlag staat er precies, op de app en op een programma erin?
+xattr -p com.apple.quarantine /Applications/BonzaiWork.app
+xattr -p com.apple.quarantine /Applications/BonzaiWork.app/Contents/Resources/git/bin/git
+```
+
+```bash
+# 5. Vóór proef 3: hoe lang duurt één volledige controle van de bundel?
+time codesign --verify --deep --strict /Applications/BonzaiWork.app
+spctl --assess --type execute -vv /Applications/BonzaiWork.app
+```
+
+```bash
+# 6. Draait er beveiligingssoftware die processtarts goedkeurt?
+systemextensionsctl list
+```
+
+Zo lees je het:
+
+- **Alleen de BonzaiWork-kopie is traag en proef 3 lost het op:** de quarantainevlag is de oorzaak. Start
+  BonzaiWork opnieuw; het hoort in ongeveer 10 seconden open te zijn. Duurt proef 5 ook ongeveer 10
+  seconden, dan betaalt elk gestart programma kennelijk één volledige controle van de bundel. De
+  blijvende oplossing zit dan in hoe de build verspreid wordt (3.1).
+- **Alleen de BonzaiWork-kopie is traag en proef 3 helpt niet:** het log van proef 2 noemt de controle
+  die wacht; proef 6 laat zien of er beveiligingssoftware tussen zit.
+- **`/usr/bin/git` is ook traag:** de Mac zelf. Schijfruimte vrijmaken, herstarten, opnieuw meten.
+
+Daarna opnieuw de opstarttijd meten, zonder verdere wijziging. Als de M1 Pro dan rond de 12 seconden zit
+(zoals de M5 Max), dan is het doel met fase 1 (één start) binnen bereik.
+
+Wat de logs nog niet laten zien, en fase 1 toevoegt: de duur van elke hook en elk brein apart, het aantal
+gestarte programma's, het moment waarop engine v2 klaar is, en de mijlpalen in de UI.
 
 ## 5. Verbeterpunten
 
@@ -239,7 +336,7 @@ Geen van deze punten verandert wat de gebruiker kan of ziet, behalve dat het sne
 niet achter een schakelaar. De uitzondering is 2.4 (scherm uit de vorige keer), dat wel zichtbaar ander
 gedrag is.
 
-### Fase 1: één start, en niets houdt hem tegen
+### Fase 1: één start, niets houdt hem tegen, en minder programma's starten
 
 Alles in eigen code (`apps/bonzaiwork`, `packages/bonzaiwork-*`), geen upstream-patch.
 
@@ -250,13 +347,35 @@ Alles in eigen code (`apps/bonzaiwork`, `packages/bonzaiwork-*`), geen upstream-
 | 1.3 | Modellen ophalen krijgt een limiet (voorstel: 5 s bij de start, daarna opnieuw op de achtergrond). De laatste geslaagde lijst wordt bewaard en bij de start meteen gebruikt, zodat de engine met de juiste provider start en niet herladen hoeft te worden. | `packages/bonzaiwork-litellm` | B3 |
 | 1.4 | Breinen openen tegelijk, met een maximum (voorstel: 4). `sparse-checkout set` alleen als de lijst veranderd is. Een korte limiet per commando bij het openen (voorstel: 10 s), met de status "nog niet gecontroleerd" in plaats van wachten. | `packages/bonzaiwork-brains/src/server-hooks.ts`, `sync.ts` | B4 |
 | 1.5 | De hooks krijgen een `stop`, en een nieuwe start ruimt de vorige set op. Na 1.1 komt een tweede start alleen nog voor bij een echte herstart, maar dan mag er geen oude set blijven draaien. | `apps/server/src/downstream-hooks.ts` (bestaande patch), alle `bonzaiwork-*`-hooks | B1, risico |
-| 1.6 | Meetpunten: duur per hook en per brein in het serverlog, het moment "engine v2 klaar", en de UI-mijlpalen. Ze komen mee in "Feedback sturen". | hooks, `apps/bonzaiwork/src/main.tsx` | meten |
+| 1.6 | Meetpunten: duur per hook en per brein in het serverlog, het aantal gestarte programma's, het moment "engine v2 klaar", en de UI-mijlpalen. Ze komen mee in "Feedback sturen". | hooks, `apps/bonzaiwork/src/main.tsx` | meten |
+| 1.7 | Een brein dat niet veranderd is, opent zonder git. Het brein onthoudt bij welke stand (`HEAD` en de gedeelde tak) het voor het laatst is nagelopen; staan die nog zo, dan gelden de vorige uitkomst en status. De stand zelf is uit de bestanden in `.git` te lezen, zonder programma te starten. Alleen een veranderd brein doorloopt de volledige controle. Ontwerp nog te maken: de controle op `.git/config` en vertrouwen moet even streng blijven. | `packages/bonzaiwork-brains/src/sync.ts` | B4: nu ± 5 aanroepen per project |
+| 1.8 | De breinstatus komt uit het geheugen en wordt bijgewerkt na een beurt, een fetch of een actie, niet met git bij elke oproep van de UI (elke 10 s). Op een Mac met de vertraging kost elke aanroep 10 s en raakt de rij nooit leeg. | `packages/bonzaiwork-brains/src/sync.ts` | B7 |
+| 1.9 | De versie van de engine wordt per build onthouden in plaats van bij elke start gevraagd, of zonder het hoofdproces stil te zetten. Dit is een upstream-bestand: een kleine patch of een upstream-PR. | `apps/server/src/selfhost-web.ts`, `embedded.ts` | B8: 10 s stilstand per start |
 
-Verwacht effect: op de M5 Max ruwweg een halvering. Op de M1 Pro verdwijnt de verdubbeling, en een trage
-LiteLLM of een traag brein houdt de start niet meer tegen. Past 1.2 niet in één keer, dan is 1.1 alleen
-al de moeite waard.
+Verwacht effect, uitgerekend met de cijfers uit §0:
+
+| Na | M5 Max | M1 Pro mét de vertraging | Waarom |
+|---|---|---|---|
+| nu | ± 8 s | ± 590 s | |
+| 1.1 | ± 4,5 s | ± 305 s | de tweede serverstart (3,2 s en 285 s) vervalt |
+| 1.2 en 1.4 | ± 3,5 s | ± 60 s | 263 s aan git staat niet meer in de weg; 20 s venster, 20 s modellen (1.3 haalt die weg), 21 s engines en versie |
+| 1.3, 1.7, 1.9 | ± 3 s | ± 30 s | modellen uit de vorige keer, geen versiecontrole; over blijft 20 s tot het venster en 10 s voor de engines |
+
+Die laatste 30 seconden zijn drie rondes van programma's die de app niet kan overslaan (de app zelf, de
+hulpprocessen van het venster, de engines). Verder omlaag kan alleen door stap 0. De regels voor de M1 Pro
+zijn een rekensom, geen meting.
+
+**Ook na de start [VERIFIEER]:** op een Mac met de vertraging blijft de app traag in gebruik. De UI vraagt
+elke 10 seconden de breinstatus op, en dat start twee tot drie git-programma's per brein (B7): bij 5
+breinen is dat meer dan 100 seconden werk per ronde. Vóór en na elke beurt in een chat draait een reeks
+git-aanroepen (ophalen, vastleggen, delen). 1.8 haalt het eerste weg; het tweede vraagt minder aanroepen
+per beurt en is hier nog niet uitgewerkt.
 
 ### Fase 2: niet meer laten oplopen met het aantal projecten
+
+Niet gemeten: de opname stopt bij het eerste scherm. De M5 Max doet er met 14 projecten ongeveer 4 seconden
+over (12 s tot bruikbaar, 8 s tot het einde van de serverstarts). Meet dit na fase 1 opnieuw voordat je
+hier tijd in steekt.
 
 | # | Wat | Waar | Lost op |
 |---|---|---|---|
@@ -266,20 +385,18 @@ al de moeite waard.
 | 2.4 | Het eerste scherm komt uit de vorige keer (projecten, recente sessies, status bewaard op het apparaat) en wordt daarna ververst. Zo staat er binnen 2 seconden een bruikbaar scherm, ook als de server nog start. Wat nog niet ververst is, mag niet als actueel gelden: geen acties op verouderde kaarten. | `apps/bonzaiwork/src/main.tsx`, `app.tsx` | B6, beleving |
 | 2.5 | De projectenlijst wacht niet op het standaardmodel per project; dat komt per project na, alleen waar het nodig is. | `index.ts:669` | B6 |
 | 2.6 | De taakindex onthoudt per bestand wat hij las en leest alleen opnieuw wat veranderd is (wijzigingstijd en grootte). Het interval gaat omhoog als het venster niet in beeld is. | `packages/bonzaiwork-today/src/scan.ts`, `service.ts` | B7 |
-| 2.7 | De breinstatus komt uit het geheugen en wordt bijgewerkt na een beurt, een fetch of een actie, niet met git bij elke oproep. | `packages/bonzaiwork-brains/src/sync.ts` | B7 |
 
-### Fase 3: platform, na de meting
+### Fase 3: platform
 
-Deze punten vragen een besluit of een wijziging in upstream-bestanden (`PATCHES.md`). Pak ze alleen op als
-de meting laat zien dat ze tellen.
+Deze punten vragen een besluit of een wijziging in upstream-bestanden (`PATCHES.md`).
 
 | # | Wat | Voorwaarde |
 |---|---|---|
-| 3.1 | Ondertekenen en notariseren (besluit O4). Dat haalt de controles van macOS op elk gestart programma weg. | H4 of H6 bevestigd |
-| 3.2 | Engine v1 niet starten in BonzaiWork. Vraagt een haak in upstream; kandidaat voor een upstream-PR. **[VERIFIEER]** of v2 zonder v1 start (engine-pool, auto-upgrade). | `engine.v1.serve` + `engine.version-probe` kosten samen meer dan ± 1 s |
-| 3.3 | Certificaten na het venster lezen, of de bundel van de vorige keer gebruiken en op de achtergrond verversen. | `ca.bundle` kost meer dan ± 0,5 s |
+| 3.1 | De build zo verspreiden dat een verse download de vertraging niet heeft. Wat dat is, hangt af van stap 0: een andere verpakking (bijvoorbeeld een ondertekend installatiepakket in plaats van een dmg of zip), een andere plek voor de losse programma's in de bundel, of een instructie voor testers. Elke collega die de app met een browser downloadt, krijgt de vlag. | Stap 0 wijst de quarantainevlag aan |
+| 3.2 | Engine v1 niet starten in BonzaiWork. Vraagt een haak in upstream; kandidaat voor een upstream-PR. **[VERIFIEER]** of v2 zonder v1 start (engine-pool, auto-upgrade). Scheelt één programma per start: 0,3 s op de M5 Max, tot 10 s met de vertraging. | Na fase 1, als de vertraging niet weg te krijgen is |
+| 3.3 | Vervalt: certificaten lezen kost 0,33 s. | |
 | 3.4 | De server meldt zijn adres zodra de listener staat, niet pas na de engines. De UI heeft voor het eerste scherm geen engine nodig. | na fase 1 nog niet onder de 10 s |
-| 3.5 | Eigen map voor de app-gegevens, los van OpenWork (hoort bij O4). | H5 bevestigd |
+| 3.5 | Eigen map voor de app-gegevens, los van OpenWork (hoort bij O4). | Geen reden vanuit de opstarttijd: H5 is niet gezien |
 
 ### Fase 4: zorgen dat het zo blijft
 
@@ -291,29 +408,38 @@ de meting laat zien dat ze tellen.
 
 ## 6. Tijdsbudget voor 10 seconden op de M1 Pro
 
-Schatting; de meting op de M5 Max (§4, punt 4) moet dit bijstellen.
+Dit budget geldt alleen als stap 0 de vertraging per proces wegneemt. Het uitgangspunt is de M5 Max na
+fase 1 (ongeveer 3 tot 4 seconden tot de server er is, en ongeveer 4 seconden voor het eerste scherm met
+14 projecten), met ruimte omdat de M1 Pro per kern ongeveer half zo snel is.
 
 | Tot | Budget | Nodig |
 |---|---|---|
-| Venster met scherm uit de vorige keer | 2 s | 2.4, eventueel 3.3 |
-| Server bereikbaar, echte projectenlijst | 5 s | 1.1, 1.2, 1.3, 2.5 |
-| Engine v2 klaar, sessies van de projecten in beeld | 8 s | 1.2, 2.1, 2.3 |
-| Composer bruikbaar in het startproject | 10 s | 2.2, 2.3 |
-| Overige projecten, breinstatus, taken | daarna, op de achtergrond | 1.4, 2.6, 2.7 |
+| Venster met het skelet | 1 s | stap 0 |
+| Server bereikbaar, echte projectenlijst | 5 s | stap 0, 1.1, 1.2, 1.3 |
+| Engine v2 klaar, sessies van de projecten in beeld | 8 s | 1.2, eventueel 2.1 en 2.3 |
+| Composer bruikbaar in het startproject | 10 s | eventueel 2.2 en 2.3 |
+| Breinen nagelopen, taken, overige projecten | daarna, op de achtergrond | 1.4, 1.7, 1.8, 2.6 |
+
+Blijft de vertraging, dan is de ondergrens ongeveer 30 seconden (§5, fase 1).
 
 ## 7. Open vragen
 
-1. Wat laat de meting op de M1 Pro zien (§4)? Dit bepaalt de volgorde na fase 1.
-2. Mag het eerste scherm uit de vorige keer komen (2.4), of moet alles wat in beeld staat actueel zijn?
-3. Hoeveel projecten en breinen moet de app aankunnen binnen het doel? Voorstel voor de test: 30 en 10.
-4. Wordt O4 (ondertekenen, eigen gegevensmap) nu besloten, of wachten 3.1 en 3.5 daarop?
+1. Wat veroorzaakt de vertraging per proces (stap 0, §4)?
+2. Als het de quarantainevlag is: hoe krijgen testers de build voortaan (3.1)?
+3. Is de app op de M1 Pro ook ná het opstarten traag (beurten in een chat, breinstatus)? Zie de
+   kanttekening onder fase 1.
+4. Mag het eerste scherm uit de vorige keer komen (2.4), of moet alles wat in beeld staat actueel zijn?
 5. Loopt een routine nu weleens twee keer, of verdwijnt een wijziging aan een routine (B1, bijkomend
-   risico)? Als dat voorkomt, gaat 1.1 met 1.5 voor op al het andere.
+   risico)? De "MCP sync failed"-fouten laten zien dat de dubbele start bijwerkingen heeft.
 
 ## 8. Volgorde
 
-1. Stap 0 (meten) en 1.1 tegelijk: 1.1 is klein, staat los van de meting en halveert de start overal.
-2. 1.6, 1.2, 1.3, 1.4, 1.5.
-3. Opnieuw meten op beide Macs.
-4. Fase 2 in de volgorde die de meting aanwijst; zonder aanwijzing: 2.5, 2.3, 2.2, 2.1, 2.4, 2.6, 2.7.
-5. Fase 3 alleen waar de voorwaarde geldt. Fase 4 zodra fase 1 staat.
+1. Stap 0 op de M1 Pro (vijf minuten), en 1.1 bouwen. Die twee staan los van elkaar; 1.1 halveert de
+   start op elke Mac.
+2. Opnieuw meten op de M1 Pro. Zit hij rond de 6 seconden tot de server er is, dan is het doel in zicht en
+   bepaalt een meting van het eerste scherm of fase 2 nodig is.
+3. 1.2, 1.4, 1.5 en 1.6: de breinen uit het wachtpad. Dit beschermt elke Mac waar een programma traag
+   start, ook als stap 0 voor deze ene Mac al een oplossing gaf.
+4. 1.7, 1.8, 1.9 en 1.3: minder programma's starten.
+5. 3.1 zodra stap 0 de oorzaak heeft aangewezen.
+6. Fase 2 alleen waar een nieuwe meting het aanwijst. Fase 4 zodra fase 1 staat.
