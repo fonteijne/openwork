@@ -80,7 +80,8 @@ wordt niets met een team gedeeld, en de vastlegging per beurt is er de geschiede
 ## 3. De nieuwe flow
 
 1. De gebruiker stuurt in een sessie van het project een notitie of transcript; de AI maakt notulen. Die
-   blijven privé: in de sessie, en als bestand in een map die nooit gedeeld kan worden (K3).
+   blijven privé: in de sessie, en als notitie in het persoonlijke brein van de gebruiker, onder het
+   project met dezelfde naam (K1).
 2. De gebruiker geeft `/delen` of `/share`, eventueel met een aanwijzing ("alleen de besluiten").
 3. De AI zet op een rij wat de sessie opleverde en vraagt met een vraagkaart **wat** er gedeeld wordt:
    de hele notitie, losse onderwerpen (meerkeuze) of iets anders (vrije tekst). **Waar** is in deze fase
@@ -97,17 +98,45 @@ wordt niets met een team gedeeld, en de vastlegging per beurt is er de geschiede
 
 ## 4. Ontwerpkeuzes
 
-Elke keuze heeft een advies. K1 en K2 bepalen het grootste deel van de omvang.
+Elke open keuze heeft een advies. K1 is besloten; K2 bepaalt het grootste deel van de spreiding in de
+omvang.
 
 ### K1. Waar staat werk dat nog niet gedeeld is?
 
-| | Variant | Voor | Tegen |
-|---|---|---|---|
-| A | **In dezelfde map, selectief vastleggen** (advies). De map blijft de werkmap. Niets wordt vanzelf vastgelegd; delen legt alleen de gekozen paden vast. | Kleinste ingreep. De indeling van het brein en alles wat erop leunt (Obsidian, werkwijzen, Bestanden) blijft. | Een map met niet-vastgelegd werk wordt normaal: bijwerken en conflicten moeten daarmee leren omgaan (§5.1). Geen geschiedenis voor wat niet gedeeld is. |
-| B | **Privé in het persoonlijke brein**, het projectbrein krijgt alleen wat gedeeld wordt. | Precies wat het sjabloon voorschrijft. Privéwerk heeft geschiedenis. | Niet elke gebruiker heeft een persoonlijk brein. Sessies in een project schrijven standaard in de projectmap; dat omleiden is een instructie, geen code. |
-| C | **De gedeelde map is op slot**, alleen de server schrijft erin na akkoord. | De werkmap is altijd schoon; conflicten verdwijnen bijna. | Breekt eigen bewerkingen in Obsidian, werkwijzen en routines die in het brein schrijven. Te streng voor nu. |
+**Besloten (11 december 2026): privé werk staat in het persoonlijke brein.** Het persoonlijke brein
+(het sjabloon `bonzaiwork-brain`) heeft dezelfde indeling als een projectbrein, met onder `10 Projects/`
+dezelfde projecten: `10 Projects/<Project>/Resources/Meetings/`, `ADRs/`, `Sources/` en `Notes/`. Notulen
+uit een sessie komen daar, met de `persoonlijk_brein_*`-hulpmiddelen die in elk project al werken.
+`/delen` maakt van wat daar staat een notitie op dezelfde plek in het projectbrein.
 
-Advies: **A, met de privémap uit K3.** B kan later als aanvulling voor wie een persoonlijk brein heeft.
+Waarom dit past:
+
+- Het is wat de sjablonen zelf voorschrijven: het persoonlijke brein is de plek voor eigen vastlegging en
+  privécontext, het projectbrein voor wat bewust gedeeld is (`templates/project-brain/ARCHITECTURE.md:5`).
+- Privé werk heeft er geschiedenis: het persoonlijke brein wordt per beurt vastgelegd, lokaal of naar de
+  eigen repository van de gebruiker.
+- Type, velden en map zijn in beide breinen gelijk (dezelfde Registry), dus een notitie verhuist zonder
+  vertaling. Alleen wat niet gekozen is en verwijzingen naar privénotities blijven achter.
+- `/onthoud` doet het omgekeerde al: uit een projectsessie schrijven in het persoonlijke brein.
+
+Wat er wel bij komt:
+
+- **De projectmap blijft de werkmap van git.** De AI en de gebruiker kunnen er nog steeds in schrijven,
+  dus het stoppen met vastleggen per beurt en het delen per pad (§5.1) blijven nodig. Het persoonlijke
+  brein vervangt alleen de plek voor privé werk, niet die ingreep.
+- **De hub van het project** in het persoonlijke brein moet bestaan (`10 Projects/<Project>/<Project>.md`).
+  Bestaat hij niet, dan stelt de AI voor hem te maken en wacht op akkoord, zoals `/onthoud` nu doet.
+- **Niet elke gebruiker heeft een persoonlijk brein** ("Maak je agent" is een keuze). Zonder persoonlijk
+  brein blijven notulen in de sessie en werkt `/delen` vanuit de sessie zelf (V1).
+- **Dat notulen in het persoonlijke brein komen is een instructie**, geen code. Schrijft de AI toch in de
+  projectmap, dan is dat niet gedeeld tot iemand het deelt; het staat wel op de lijst "Niet gedeeld".
+
+Niet gekozen:
+
+- **Een privémap in het project** (`_prive/`, uitgesloten van git): een tweede plek voor hetzelfde, zonder
+  geschiedenis en zonder de indeling van een brein.
+- **De gedeelde map op slot**, waarin alleen de server schrijft: breekt eigen bewerkingen in Obsidian,
+  werkwijzen en routines die in het brein schrijven.
 
 ### K2. Hoe bevestigt de gebruiker wat er gaat?
 
@@ -119,12 +148,11 @@ Advies: **A, met de privémap uit K3.** B kan later als aanvulling voor wie een 
 Advies: **beginnen met 1, daarna 2.** De hoofdprimitief op de server ("leg precies deze paden vast en
 verstuur ze") is voor beide dezelfde.
 
-### K3. Een map die nooit gedeeld kan worden
+### K3. Wat nooit gedeeld kan worden
 
-Een vaste map in het project, bijvoorbeeld `_prive/`, naast het bestaande `_bewaard/`: in
-`.git/info/exclude`, en `brein_delen` weigert paden erin. De app-regels zeggen de AI dat notulen en
-concepten uit een sessie daar komen. Het is geen toegangsregel (de map staat gewoon op de laptop), wel
-een harde garantie dat de inhoud nooit in de repository komt. Advies: **doen**, het is klein.
+`brein_delen` neemt alleen paden in de projectmap aan. Paden in het persoonlijke brein, in `_bewaard/`
+en in de inbox van een chat weigert de server, wat de AI ook vraagt. Een privénotitie komt dus alleen
+in het projectbrein als nieuwe notitie die de gebruiker heeft bevestigd, nooit als kopie van het bestand.
 
 ### K4. De modi
 
@@ -188,8 +216,8 @@ dromen (`dreams.json`, `BONZAIWORK_DREAMING=0`). Uit: alles werkt zoals nu.
   een eigen kaart, opslag en routes (K2-2).
 - `POST /bonzaiwork/brains/:id/sync` krijgt een lijst paden; `GET …/status` geeft de nieuwe lijst
   "niet gedeeld".
-- De app-regels in de globale instructies: in een projectbrein gaat werk uit een sessie naar `_prive/`,
-  en delen gaat via `/delen`.
+- De app-regels in de globale instructies: in een projectbrein gaat werk uit een sessie naar het
+  persoonlijke brein (onder het project met dezelfde naam), en delen gaat via `/delen`.
 - De schakelaar uit K6 en de standaardmodus bij registreren (`registry.ts`, nu `auto`).
 
 ### 5.3 Commando's (`packages/bonzaiwork-harness`): klein in code, middel in afstemmen
@@ -238,7 +266,8 @@ tests op het tabblad Brein; die komen erbij voor de nieuwe lijst.
 | Risico | Wat we eraan doen |
 |---|---|
 | **Niet-gekozen inhoud lekt toch**, omdat de AI een notitie schrijft waar meer in staat dan gekozen | De bevestiging gaat over de echte bestanden; een vaste proef met transcripten; de privémap kan nooit mee |
-| **Geen geschiedenis meer voor wat niet gedeeld is**: "Herstellen" werkt nu op vastleggingen per beurt | Voor nu benoemen; later een lokale geschiedenis buiten de map, zoals bij het persoonlijke brein (§8) |
+| **Geen geschiedenis voor wat in de projectmap staat en niet gedeeld is**: "Herstellen" werkt nu op vastleggingen per beurt | Privé werk staat in het persoonlijke brein en heeft daar geschiedenis (K1). Voor losse wijzigingen in de projectmap: voor nu benoemen, later een lokale geschiedenis buiten de map (§8) |
+| **De hub in het persoonlijke brein heet anders dan het project**, zodat notulen op de verkeerde plek komen | De AI zoekt de hub eerst (`project-create` stap 1) en vraagt bij twijfel; **[VERIFIEER]** hoe vaak namen uiteenlopen |
 | **Het team loopt achter**, omdat niemand meer deelt | "Niet gedeeld" zichtbaar maken (tabblad Brein, chip); eventueel later een zachte herinnering aan het eind van een sessie |
 | **Bijwerken loopt vast** op een notitie die hier gewijzigd en elders gedeeld is | De bestaande melding met "Bewaar mijn versie apart"; meten hoe vaak het voorkomt |
 | **Bestaande breinen** met vastleggingen die nog niet verstuurd zijn | De eenmalige keuze uit §5.1 |
@@ -249,7 +278,7 @@ tests op het tabblad Brein; die komen erbij voor de nieuwe lijst.
 
 Werkdagen voor één ontwikkelaar, uit het lezen van de code. De spreiding zit vooral in §5.1.
 
-| Werkpakket | Eerste versie (K1-A, K2-1) | Volledig (K2-2 erbij) |
+| Werkpakket | Eerste versie (K2-1) | Volledig (K2-2 erbij) |
 |---|---|---|
 | 0. Metingen en besluiten (de **[VERIFIEER]**-punten, V1-V6) | 1-2 | 1-2 |
 | 1. Synchronisatie: per pad, einde beurt, bijwerken, delen, overgang, tests | 5-7 | 5-7 |
@@ -286,7 +315,7 @@ Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
 
 | | Vraag | Advies |
 |---|---|---|
-| V1 | Waar staat werk dat nog niet gedeeld is (K1)? | A: dezelfde map, selectief vastleggen, met `_prive/` |
+| V1 | Wat doet een gebruiker zonder persoonlijk brein (K1)? | Notulen blijven in de sessie en `/delen` werkt vanuit de sessie; geen tweede privéplek bouwen |
 | V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
 | V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
 | V4 | Bestaande breinen: gaan ze bij de update allemaal naar "Op verzoek", of kiest het team per brein? | Allemaal, met de eenmalige uitleg; de schakelaar is de noodrem |
