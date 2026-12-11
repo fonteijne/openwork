@@ -96,6 +96,73 @@ wordt niets met een team gedeeld, en de vastlegging per beurt is er de geschiede
    bestanden vast met de naam van de sessie, en verstuurt ze: rechtstreeks, of als voorstel met een
    merge request. De sessie meldt wat er gedeeld is.
 
+## 3a. Het omgekeerde model (richting van 11 december 2026)
+
+Na de eerste versie van dit plan is een grotere richting voorgesteld. Die staat hier; §4 tot en met §7
+beschrijven nog de variant waarin de projectmap de werkmap van git blijft, en dienen als vergelijking
+tot de metingen hieronder gedaan zijn.
+
+**Het idee.** Nu draait een sessie in de map van het project, en die map is het gedeelde brein. Het
+persoonlijke brein komt erbij: vier bestanden (`AGENTS.md`, `_meta/voorkeuren.md`, `SOUL.md`, `USER.md`,
+samen hooguit 32 KiB) gaan in elke chat mee, de rest via de `persoonlijk_brein_*`-hulpmiddelen. Dat
+draait om:
+
+- **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent".
+- **Een project maken doet twee dingen:** een map onder `10 Projects/<Project>/` in het persoonlijke
+  brein (de werkmap van de sessies), en een eigen map die via git gesynchroniseerd wordt: de gedeelde
+  contextlaag van het team.
+- **De agent werkt altijd vanuit het persoonlijke brein** en krijgt het gedeelde brein van het project
+  als extra context mee.
+- **De synchronisatie van het gedeelde brein blijft** zoals hij is: steeds bijwerken.
+- **Een key per project blijft**: een project blijft een workspace, en de key hangt aan de workspace
+  (`packages/bonzaiwork-litellm/src/keys.ts`).
+
+**Wat dit oplost.** De werkmap en de gedeelde kloon zijn niet meer dezelfde map. De AI schrijft dan nooit
+in de gedeelde kloon (de engine-policies sluiten andere breinmappen nu al af, `closedFolders` in
+`server-hooks.ts`), dus die kloon is altijd schoon. Het zware en riskante deel van §5.1 (vastleggen per
+pad, bijwerken met niet-vastgelegd werk, conflicten) vervalt grotendeels: delen wordt "de server schrijft
+de gekozen notities in de kloon en legt vast en verstuurt zoals nu". Alles wat in een sessie ontstaat is
+vanzelf privé en heeft geschiedenis in het persoonlijke brein. Het is ook de opzet die de sjablonen
+beschrijven: de projectrepository naast het persoonlijke brein, niet erin.
+
+**Wat het kost.** Het projectmodel verandert, en dat raakt meer dan het delen:
+
+| Onderdeel | Wat er nu op leunt dat de sessie in het brein draait | Wat er moet komen |
+|---|---|---|
+| Instructies, skills en commando's van het team | De engine leest `AGENTS.md` en `.opencode/` uit de map waarin de sessie draait | Per project inladen uit de kloon; nu kan dat alleen globaal (config-map van de engine) of via de map zelf |
+| Lezen in het gedeelde brein | Gewone leeshulpmiddelen in de eigen map | Een uitzondering per project op de gesloten mappen, of `brein_lezen` en `brein_zoeken` zonder vraag |
+| Schrijven in het gedeelde brein | Gewone schrijfhulpmiddelen, daarna vastleggen per beurt | Alleen via `brein_delen`: de server schrijft na akkoord (K2-2 wordt de basis in plaats van de uitbreiding) |
+| Project maken en een brein van het team ophalen | De kloon wordt het project (`~/BonzaiWork/<naam>`) | Werkmap in het persoonlijke brein plus hub, de kloon op een eigen plek, en de koppeling tussen beide (`BrainRecord.path` is nu de projectmap) |
+| Bestanden, werkwijzen (`workflows/`), taken (`taken.md`), "Klopt", Updates | Werken op de projectmap als brein | Per onderdeel kiezen: werkmap, kloon of beide |
+| Bestaande projecten | De map is de kloon; chats horen bij de map; het id van een workspace is een hash van het pad (`apps/server/src/workspaces.ts`) | Naast elkaar laten bestaan of omzetten; omzetten mag geen chats kosten |
+| Projecten op een bestaande map (geen brein) | De map is het project (P1, P2) | Bepalen of die map de werkmap blijft of een extra map wordt |
+| Het persoonlijke brein | Alleen eigen notities, geschiedenis met alleen Markdown | Bevat straks al het projectwerk, ook bestanden die geen notitie zijn; en heeft het een eigen repository op afstand, dan gaat privé projectwerk daarheen |
+| Eerste start | Eén scherm: projectnaam en key | Het persoonlijke brein erbij; bestaande gebruikers krijgen het bij de update |
+
+**Besluiten die dit raakt:** [`project-is-workspace`](../kennisbank/knowledge/besluiten/platform/project-is-workspace.md)
+(de workspace wordt de map in het persoonlijke brein), B6 ("een brein is altijd een eigen project"), P1
+en P2 (waar een project staat), S3 (het persoonlijke brein is een keuze) en §5.1 van het breinenplan
+("het persoonlijke brein schrijft nooit naar een projectbrein en omgekeerd"). B3 vervalt ook hier.
+
+**Eerst meten (3 tot 5 dagen), dan pas schatten:**
+
+- **[VERIFIEER]** Kan de v2-engine per project extra instructies, skills en commando's laden uit een map
+  buiten de werkmap, met het vertrouwen per gebruiker (`trust.ts`) intact?
+- **[VERIFIEER]** Kan een workspace in een map binnen een andere workspace staan (het persoonlijke brein
+  is zelf het project "Mijn agent"), en wat leest de engine dan aan `AGENTS.md` van de mappen erboven?
+- **[VERIFIEER]** Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist?
+- **[VERIFIEER]** Kunnen engine-policies per project verschillen (lezen in de eigen kloon toestaan)?
+
+**Omvang, voorlopig.** Het synchronisatiedeel wordt kleiner (ongeveer 2 tot 3 dagen in plaats van 5 tot
+7). Daar staat het projectmodel tegenover: maken en ophalen, inladen per project, de onderdelen die op de
+projectmap werken, de eerste start, bestaande projecten, de UI en de tests. Een eerste inschatting is 30
+tot 45 werkdagen; zonder de metingen hierboven is dat een orde van grootte, geen schatting.
+
+**Een kleinere stap in dezelfde richting.** De winst zit in "werkmap en gedeelde kloon zijn twee mappen",
+niet in waar de werkmap staat. Blijft de werkmap van een bestaand project waar hij is en komt alleen de
+kloon op een eigen plek (met de hub in het persoonlijke brein als koppeling), dan blijven chats, keys en
+routines staan. Nieuwe projecten kunnen dan in het persoonlijke brein beginnen.
+
 ## 4. Ontwerpkeuzes
 
 Elke open keuze heeft een advies. Voor K1 is de richting gekozen; K2 bepaalt het grootste deel van de
@@ -315,7 +382,8 @@ Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
 
 | | Vraag | Advies |
 |---|---|---|
-| V1 | Wat doet een gebruiker zonder persoonlijk brein (K1)? | Notulen blijven in de sessie en `/delen` werkt vanuit de sessie; geen tweede privéplek bouwen |
+| V0 | Het omgekeerde model (§3a): helemaal, alleen voor nieuwe projecten, of de kleinere stap? | Eerst de metingen uit §3a; daarna kiezen |
+| V1 | Het persoonlijke brein wordt verplicht bij de eerste start. Waar komt het te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
 | V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
 | V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
 | V4 | Bestaande breinen: gaan ze bij de update allemaal naar "Op verzoek", of kiest het team per brein? | Allemaal, met de eenmalige uitleg; de schakelaar is de noodrem |
