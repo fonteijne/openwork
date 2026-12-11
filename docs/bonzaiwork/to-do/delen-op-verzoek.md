@@ -1,0 +1,305 @@
+# Delen op verzoek: van altijd synchroniseren naar `/delen`
+
+Stand: 11 december 2026. Dit is een analyse met een plan, geen bouwopdracht: er is niets van gebouwd en
+er is nog niets besloten. De getallen bij "Omvang" zijn schattingen uit het lezen van de code, geen
+metingen. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
+
+## Waarom
+
+Een projectbrein wordt nu na elke beurt vastgelegd en verstuurd. Wie in een project werkt, deelt dus
+alles wat daar als Markdown ontstaat met het hele team, zonder dat iemand ervoor kiest.
+
+Het scenario waar dit plan uit voortkomt: een projectmanager stuurt een meetingnotitie of een transcript
+in een sessie van een project en laat er notulen van maken. Een deel daarvan is gevoelig en hoort niet bij
+het team. Nu kan dat niet: wat in de map staat, gaat mee.
+
+Wat er moet komen: kennis delen is een bewuste handeling. De gebruiker geeft `/delen` (of `/share`),
+kiest wat er gedeeld wordt (de hele sessie, de hele notitie, of losse onderwerpen en passages) en waar
+het heen gaat. Wat gedeeld wordt, komt als volwaardige notitie in het projectbrein; de indeling van dat
+brein blijft zoals hij is. Dit plan gaat alleen over **projectniveau**. Delen op organisatieniveau komt
+later; §8 zegt wat het ontwerp daarvoor al regelt.
+
+## 1. Hoe het nu werkt
+
+Een project waarvan de map een git-repo is, is een brein: de projectmap **is** de werkmap van git
+([`project-is-workspace`](../kennisbank/knowledge/besluiten/platform/project-is-workspace.md), B6). Een
+sessie in dat project schrijft dus rechtstreeks in wat gedeeld wordt.
+
+Er zijn vier plekken waar iets zonder vraag naar het team gaat, alle in
+`packages/bonzaiwork-brains/src/`:
+
+| Moment | Code | Wat er gebeurt |
+|---|---|---|
+| Alle chats stil, plus 15 s | `server-hooks.ts` `finish` (:722) → `sync.ts` `finishTurn` (:791) | Alles wat gewijzigd is en alle nieuwe Markdown wordt vastgelegd; in de modus automatisch of via voorstel ook verstuurd |
+| Vlak vóór elke beurt | `server-hooks.ts` `pull` (:1032) → `prepareTurn` → `update` (:639) | Eigen wijzigingen van de gebruiker (Obsidian, Finder) worden vastgelegd als "Eigen wijzigingen" en gaan met de volgende push mee |
+| Een wijziging buiten een chat (taak afvinken, skill verplaatsen) | `todayAccess.changed` (:1257) → `recordOwn` (:808) | Vastleggen, en in automatisch ook versturen |
+| Weer online | `retry` (:670) | Versturen wat wachtte |
+
+Wat daarbij opvalt:
+
+- **Elke vastlegging veegt de hele map mee.** `stage()` (`sync.ts:367`) neemt alle gewijzigde gedeelde
+  bestanden en alle nieuwe `.md`-bestanden. Er zijn twaalf plekken die zo vastleggen (`commit`,
+  `commitOwn`), ook bij acties die over één bestand gaan, zoals "Klopt" en "Herstellen".
+- **De modus handmatig is niet wat we zoeken.** "Met de knop" legt nog steeds na elke beurt alles lokaal
+  vast; de knop "Wijzigingen delen" verstuurt daarna alles. Er valt niets te kiezen.
+- **Bijwerken leunt op een schone map.** Omdat alles steeds wordt vastgelegd, is de map vóór een `fetch`
+  altijd schoon. `integrate()` (:538) weigert een rebase zodra er iets niet is vastgelegd.
+- **De UI stuurt het delen niet aan.** De app roept alleen vóór een prompt `brains.prepare` aan
+  (`apps/bonzaiwork/src/backend/live/index.ts:837`); het delen daarna doet de server. De UI laat het
+  alleen zien ("Gedeeld met het brein", `turn-line.tsx`).
+- **Het sjabloon zegt zelf iets anders dan de app doet.** Het PARACODE-sjabloon voor een projectbrein
+  schrijft voor: privémateriaal in een persoonlijke werkruimte, alleen delen wat voor alle leden bedoeld
+  is, en geen automatische synchronisatie van een gedeelde map
+  (`templates/project-brain/README.md:31-32`, `ARCHITECTURE.md:11-13`, `AGENTS.md:42`,
+  `HARNESS/vault/capture.md:23`). Dit plan brengt de app in lijn met het sjabloon.
+- **Privé bestaat alleen als uitzondering.** De inbox van een chat (`.opencode/openwork/inbox/`) en
+  `_bewaard/` staan in `.git/info/exclude`. Uitgesloten mappen bestaan alleen in het persoonlijke brein.
+  Het sjabloon kent geen veld voor zichtbaarheid; de Registry zegt uitdrukkelijk dat mappen, tags en
+  status geen toegang regelen.
+
+Wat **niet** verandert en waar we op kunnen bouwen: de AI doet geen git
+([`sync-is-code`](../kennisbank/knowledge/besluiten/breinen/sync-is-code.md)), de geheimenscan en de
+grens van 10 MB vóór een commit, de modus via voorstel (`proposals.ts`, gebouwd), de vraagkaart van de
+engine (enkele keuze, meerkeuze en vrije tekst; `interaction-cards.tsx`), de voorstelkaart
+(`voorkeur_voorstellen`, `identiteit_voorstellen`: de AI stelt voor, de gebruiker klikt, de server
+schrijft), en commando's uit `@bonzaiwork/harness` die de composer vanzelf toont.
+
+## 2. Het principe
+
+> Bijwerken blijft vanzelf gaan. Delen gebeurt alleen op verzoek, per onderdeel.
+
+- **Ontvangen** is niet gevoelig: `fetch` bij openen, elke vijf minuten en vóór elke beurt blijft.
+- **Versturen** gebeurt alleen nadat de gebruiker heeft gekozen wat er gaat en dat heeft bevestigd.
+- **De keuze** maken de gebruiker en de AI samen in de sessie. **Het uitvoeren** blijft code: de server
+  legt precies de gekozen bestanden vast en verstuurt ze. De AI doet nog steeds geen git.
+- Wat niet gedeeld is, blijft op de laptop van de gebruiker en is als zodanig zichtbaar.
+
+Het persoonlijke brein en een brein zonder repository op afstand (`local_only`) vallen hierbuiten: daar
+wordt niets met een team gedeeld, en de vastlegging per beurt is er de geschiedenis om iets te herstellen.
+
+## 3. De nieuwe flow
+
+1. De gebruiker stuurt in een sessie van het project een notitie of transcript; de AI maakt notulen. Die
+   blijven privé: in de sessie, en als bestand in een map die nooit gedeeld kan worden (K3).
+2. De gebruiker geeft `/delen` of `/share`, eventueel met een aanwijzing ("alleen de besluiten").
+3. De AI zet op een rij wat de sessie opleverde en vraagt met een vraagkaart **wat** er gedeeld wordt:
+   de hele notitie, losse onderwerpen (meerkeuze) of iets anders (vrije tekst). **Waar** is in deze fase
+   altijd het brein van dit project; de kaart noemt het wel.
+4. De AI schrijft per gekozen onderdeel een volwaardige notitie volgens de werkwijze van het brein zelf
+   (`HARNESS/vault/note-create.md`, `_system/Registry.md`): het juiste type, de verplichte velden, de
+   juiste map, de bron erbij. Een passage wordt een notitie die op zichzelf leesbaar is. Niet-gekozen
+   onderwerpen komen er niet in voor, ook niet als verwijzing naar een privébestand.
+5. De AI biedt de notities aan met het hulpmiddel `brein_delen`. De gebruiker ziet precies wat er gaat
+   en bevestigt (K2).
+6. De server controleert (geheimen, grootte, veilige paden, niet uit de privémap), legt alleen die
+   bestanden vast met de naam van de sessie, en verstuurt ze: rechtstreeks, of als voorstel met een
+   merge request. De sessie meldt wat er gedeeld is.
+
+## 4. Ontwerpkeuzes
+
+Elke keuze heeft een advies. K1 en K2 bepalen het grootste deel van de omvang.
+
+### K1. Waar staat werk dat nog niet gedeeld is?
+
+| | Variant | Voor | Tegen |
+|---|---|---|---|
+| A | **In dezelfde map, selectief vastleggen** (advies). De map blijft de werkmap. Niets wordt vanzelf vastgelegd; delen legt alleen de gekozen paden vast. | Kleinste ingreep. De indeling van het brein en alles wat erop leunt (Obsidian, werkwijzen, Bestanden) blijft. | Een map met niet-vastgelegd werk wordt normaal: bijwerken en conflicten moeten daarmee leren omgaan (§5.1). Geen geschiedenis voor wat niet gedeeld is. |
+| B | **Privé in het persoonlijke brein**, het projectbrein krijgt alleen wat gedeeld wordt. | Precies wat het sjabloon voorschrijft. Privéwerk heeft geschiedenis. | Niet elke gebruiker heeft een persoonlijk brein. Sessies in een project schrijven standaard in de projectmap; dat omleiden is een instructie, geen code. |
+| C | **De gedeelde map is op slot**, alleen de server schrijft erin na akkoord. | De werkmap is altijd schoon; conflicten verdwijnen bijna. | Breekt eigen bewerkingen in Obsidian, werkwijzen en routines die in het brein schrijven. Te streng voor nu. |
+
+Advies: **A, met de privémap uit K3.** B kan later als aanvulling voor wie een persoonlijk brein heeft.
+
+### K2. Hoe bevestigt de gebruiker wat er gaat?
+
+| | Variant | Voor | Tegen |
+|---|---|---|---|
+| 1 | **Toestemmingskaart van de engine** (advies voor de eerste versie). De AI schrijft de notities in de map en roept `brein_delen` aan met de paden; die actie staat op `ask`, zoals `brein_lezen` nu. De kaart noemt de bestanden. | Bestaande kaart, weinig nieuwe UI. De klik is code, geen instructie. | De kaart toont paden, niet de inhoud; die staat in de sessie en in de map. |
+| 2 | **Eigen deelkaart** met voorbeeld per notitie, afvinken per notitie en "Delen". De AI geeft de inhoud mee; de server schrijft pas na akkoord. | De gebruiker ziet exact wat de laptop verlaat. Niets in de map vóór akkoord. Werkt ook naar een ander brein (§8). | Nieuwe kaart, opslag en routes; ongeveer een week extra. |
+
+Advies: **beginnen met 1, daarna 2.** De hoofdprimitief op de server ("leg precies deze paden vast en
+verstuur ze") is voor beide dezelfde.
+
+### K3. Een map die nooit gedeeld kan worden
+
+Een vaste map in het project, bijvoorbeeld `_prive/`, naast het bestaande `_bewaard/`: in
+`.git/info/exclude`, en `brein_delen` weigert paden erin. De app-regels zeggen de AI dat notulen en
+concepten uit een sessie daar komen. Het is geen toegangsregel (de map staat gewoon op de laptop), wel
+een harde garantie dat de inhoud nooit in de repository komt. Advies: **doen**, het is klein.
+
+### K4. De modi
+
+Er hoeft geen modus bij; de betekenis verschuift. Geldt voor projectbreinen met een repository op afstand.
+
+| Modus | Nu | Straks |
+|---|---|---|
+| `auto` "Na elke beurt" | standaard | vervalt voor projectbreinen (blijft alleen bestaan zolang de schakelaar uit K6 uit staat) |
+| `manual` "Met de knop" | alles lokaal vastleggen, knop verstuurt alles | **standaard**, "Op verzoek": niets vanzelf, `/delen` of een keuze op het tabblad Brein |
+| `proposal` "Als voorstel" | na elke beurt naar een branch met merge request | op verzoek naar een branch met merge request; past bij "topic branch en merge request" uit het sjabloon |
+| `read_only` | nooit | ongewijzigd |
+
+### K5. Wijzigingen buiten `/delen`
+
+- **Eigen bewerkingen** (Obsidian) en wat de AI in een gewone beurt in een gedeelde notitie verandert:
+  blijven staan als "niet gedeeld", zichtbaar op het tabblad Brein, daar aan te vinken en te delen.
+- **Een klik op iets gedeelds** (een taak afvinken in `taken.md`, "Klopt", "Herstellen", "Inrichten"):
+  open vraag V3. Advies: de klik is het verzoek, dus die ene wijziging wordt gedeeld, maar alleen dat
+  ene bestand.
+- **Routines** die in een projectbrein schrijven: het resultaat blijft niet gedeeld en de routine eindigt
+  met een verzoek om te delen dat op de gebruiker wacht (zoals R2).
+
+### K6. Achter een schakelaar
+
+Dit verandert gedrag dat gebruikers zien, dus het komt achter een schakelaar die zonder release uit kan:
+een instelling in `brains.json` met `BONZAIWORK_SHARE_ON_REQUEST=0` als noodrem, naar het voorbeeld van
+dromen (`dreams.json`, `BONZAIWORK_DREAMING=0`). Uit: alles werkt zoals nu.
+
+## 5. Impact per onderdeel
+
+### 5.1 Synchronisatie (`packages/bonzaiwork-brains/src/sync.ts`): zwaar
+
+- **Vastleggen per pad.** `stage()` en `commit()` krijgen een lijst paden in plaats van "alles". Alle
+  twaalf aanroepen worden nagelopen, naast `finishTurn` en `update` ook `share`, `recordOwn`, `verify`,
+  `restoreFile`, `revertCommit`, `setUp`, `firstShare`, `startAiMerge`, `keepMineApart` en `attachRemote`.
+- **Einde van een beurt.** `finishTurn` legt voor een projectbrein met een repository op afstand niets
+  meer vast; voor het persoonlijke brein en `local_only` blijft het zoals het is.
+- **Bijwerken met niet-vastgelegd werk.** `update()` legt eigen wijzigingen niet meer vast. Een
+  fast-forward werkt zolang de ander geen bestand wijzigde dat hier ook gewijzigd is; anders wacht het
+  bijwerken met een duidelijke melding (die bestaat al: `localChanges`).
+- **Delen.** Nieuw: ophalen, bijwerken, controleren, de gekozen paden vastleggen, versturen. Wint iemand
+  anders de race, dan wordt de vastlegging teruggenomen, opnieuw bijgewerkt en opnieuw geprobeerd
+  (hooguit drie keer), zodat er nooit een rebase over niet-vastgelegd werk loopt. **[VERIFIEER]** dat dit
+  met de meegeleverde git zo werkt, ook op Windows.
+- **Conflict.** Alleen nog als twee mensen dezelfde notitie delen. "Bewaar mijn versie apart" blijft;
+  "Laat de AI het samenvoegen" gaat ervan uit dat alles is vastgelegd en moet worden aangepast of in de
+  eerste versie voor dit geval uit.
+- **Status.** `unshared` wordt de lijst van alles wat niet gedeeld is (gewijzigd, nieuw, te groot, geen
+  Markdown), niet alleen wat nu "niet vanzelf meegaat". `ahead` betekent voortaan "gedeeld, wacht op
+  verzenden" (offline).
+- **OKF-breinen.** `index.md`, `log.md` en `generated` schrijft de sync bij een commit; bij delen per pad
+  gaan die afgeleide bestanden met de gekozen notities mee.
+- **Overgang.** Een brein dat nog vastleggingen heeft die niet verstuurd zijn (handmatig, offline): de
+  gebruiker kiest één keer tussen alsnog delen en terugnemen naar "niet gedeeld".
+
+### 5.2 Server (`server-hooks.ts`, `mcp.ts`, `registry.ts`): middel
+
+- `finish`, `pull`, `todayAccess.changed` en `retry` volgen het nieuwe gedrag. `retry` verstuurt alleen
+  nog wat de gebruiker al deelde terwijl hij offline was.
+- MCP-hulpmiddel `brein_delen` op de server `breinen`, met `ask` in `ENGINE_PERMISSIONS` (K2-1), of met
+  een eigen kaart, opslag en routes (K2-2).
+- `POST /bonzaiwork/brains/:id/sync` krijgt een lijst paden; `GET …/status` geeft de nieuwe lijst
+  "niet gedeeld".
+- De app-regels in de globale instructies: in een projectbrein gaat werk uit een sessie naar `_prive/`,
+  en delen gaat via `/delen`.
+- De schakelaar uit K6 en de standaardmodus bij registreren (`registry.ts`, nu `auto`).
+
+### 5.3 Commando's (`packages/bonzaiwork-harness`): klein in code, middel in afstemmen
+
+- Nieuw: `commands/delen.md` en `commands/share.md` (de composer kent geen aliassen; twee bestanden met
+  dezelfde tekst).
+- Aanpassen: `/onthoud` ("Schrijf niets in het projectbrein; dat gebeurt al" klopt niet meer),
+  `/session-close` en `/capture` waar ze ervan uitgaan dat schrijven delen is.
+- `harness.json` naar een nieuwe versie, `manifest` draaien.
+- Het echte werk is de tekst afstemmen op echte transcripten: wordt een passage een notitie die op
+  zichzelf staat, en lekt er niets uit de onderwerpen die niet gekozen zijn? Dat laatste verdient een
+  vaste proef met voorbeeldtranscripten.
+
+### 5.4 UI (`apps/bonzaiwork/src`): klein (K2-1) tot middel (K2-2)
+
+- `backend/types.ts`, `backend/live/brains.ts` en `backend/demo/brains.ts`: `share` met paden, de nieuwe
+  statuslijst, de demostaten (`?brein=niet-gedeeld`).
+- `features/brain/brain-tab.tsx`: de lijst "Niet gedeeld" met aanvinken en "Delen" in plaats van
+  "Wijzigingen delen"; de moduskeuze en de teksten (`copy.ts:1182`).
+- `features/brain/turn-line.tsx`: "Gedeeld met het brein" alleen nog na een deelactie.
+- `features/brain/model.ts`: labels en chip voor "niet gedeeld".
+- De toestemmingskaart voor `brein_delen` in gewone woorden (`lib`, "tools in woorden"), of de eigen
+  deelkaart in de sessie en op Voor jou (K2-2).
+- Een eenmalige uitleg bij de overgang ("Delen gaat voortaan op verzoek").
+- `DESIGN.md` volgen, screenshots van nieuwe UI in de PR.
+
+### 5.5 Tests
+
+Van de 112 tests in `packages/bonzaiwork-brains` raken er ongeveer 48 aan vastleggen of delen per beurt
+(`sync.test.ts` 23 van 25, `okf.test.ts` 8, `todos.test.ts` 5, `server-hooks.test.ts` 5). De testwereld
+begint in `auto`. Zolang de schakelaar bestaat, blijven die tests gelden voor het oude pad en komt er een
+tweede reeks voor delen op verzoek: ongeveer 25 tot 30 nieuwe tests, en de e2e (`e2e/brains.e2e.ts`, drie
+controles die op vastleggen na een beurt leunen) krijgt een tweede doorloop. In de app zijn er nauwelijks
+tests op het tabblad Brein; die komen erbij voor de nieuwe lijst.
+
+### 5.6 Documentatie en kennisbank
+
+- Nieuw besluit "Delen op verzoek"; `per-beurt-vastleggen.md` (B3) wordt `deprecated` met een link.
+- Bijwerken: `modi-per-brein.md` (B4), `sync-is-code.md` (het moment `Stop`), `architectuur/breinen.md`
+  (de tabel "Momenten"), `begrippen/brein.md`, de README ("Genomen beslissingen"), `brein-beheer.md` §3-4,
+  de release notes.
+- `project-breinen-plan.md` blijft als bron staan (de kennisbank verwijst ernaar) met een regel bovenaan.
+
+## 6. Risico's
+
+| Risico | Wat we eraan doen |
+|---|---|
+| **Niet-gekozen inhoud lekt toch**, omdat de AI een notitie schrijft waar meer in staat dan gekozen | De bevestiging gaat over de echte bestanden; een vaste proef met transcripten; de privémap kan nooit mee |
+| **Geen geschiedenis meer voor wat niet gedeeld is**: "Herstellen" werkt nu op vastleggingen per beurt | Voor nu benoemen; later een lokale geschiedenis buiten de map, zoals bij het persoonlijke brein (§8) |
+| **Het team loopt achter**, omdat niemand meer deelt | "Niet gedeeld" zichtbaar maken (tabblad Brein, chip); eventueel later een zachte herinnering aan het eind van een sessie |
+| **Bijwerken loopt vast** op een notitie die hier gewijzigd en elders gedeeld is | De bestaande melding met "Bewaar mijn versie apart"; meten hoe vaak het voorkomt |
+| **Bestaande breinen** met vastleggingen die nog niet verstuurd zijn | De eenmalige keuze uit §5.1 |
+| **Een ander teamlid heeft de oude app** en deelt nog per beurt | Geen technisch conflict (het blijft git), wel een verwachting: release notes en de eenmalige uitleg |
+| **Notities die niet aan de Registry voldoen** | De werkwijze van het brein volgen; in de modus via voorstel controleert de CI van de repository. Een controle in de app zelf hoort bij PR B van het harnasplan (`paracode.ts`) |
+
+## 7. Omvang
+
+Werkdagen voor één ontwikkelaar, uit het lezen van de code. De spreiding zit vooral in §5.1.
+
+| Werkpakket | Eerste versie (K1-A, K2-1) | Volledig (K2-2 erbij) |
+|---|---|---|
+| 0. Metingen en besluiten (de **[VERIFIEER]**-punten, V1-V6) | 1-2 | 1-2 |
+| 1. Synchronisatie: per pad, einde beurt, bijwerken, delen, overgang, tests | 5-7 | 5-7 |
+| 2. Server: haken, `brein_delen`, routes, instructies, schakelaar | 2-3 | 4-5 |
+| 3. Commando's `/delen` en `/share`, bestaande commando's, proef met transcripten | 2-3 | 2-3 |
+| 4. UI: lijst "Niet gedeeld", modi, teksten, demo, eenmalige uitleg | 2-3 | 5-6 |
+| 5. Documentatie en kennisbank | 1 | 1 |
+| **Totaal** | **13-19 dagen** | **18-24 dagen** |
+
+Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
+
+1. **Synchronisatie per pad** (werkpakket 1 zonder gedragswijziging: alle bestaande aanroepen leggen
+   alleen hun eigen paden vast). Kan los, en maakt de rest kleiner.
+2. **Delen op verzoek op de server** (einde beurt, bijwerken, `brein_delen`, schakelaar, uit).
+3. **Commando's** `/delen` en `/share`.
+4. **UI** en de schakelaar aan voor nieuwe breinen.
+5. **Overgang** voor bestaande breinen, documentatie, kennisbank.
+6. Later: de eigen deelkaart (K2-2).
+
+## 8. Later, en wat dit plan daarvoor regelt
+
+- **Organisatieniveau.** Delen naar een ander brein dan dat van het project. De vraag "waar" komt dan
+  in de vraagkaart. De AI kan niet in de map van een ander brein schrijven (de engine-policies sluiten
+  die af), dus daar schrijft de server na akkoord: dat is K2-2. Het doelbrein moet op de laptop staan
+  ("alleen breinen die al op deze laptop staan"), en de AI leest eerst de indeling van dat brein.
+  Schatting: 3-5 dagen bovenop K2-2.
+- **Geschiedenis voor wat niet gedeeld is**, in een eigen git-map buiten het project. 3-4 dagen.
+- **Opgenomen gesprekken.** Live nog niet gebouwd (`capabilities.recordings` is uit). "Start een sessie
+  hierover" stuurt het verslag als bijlage naar een sessie; daarna is het dezelfde flow.
+- **Een werkwijze `share` in de sjablonen** (`fonteijne/project-brain-template`), zodat het brein zelf
+  zegt hoe delen gaat. Bestaande breinen werken niet bij vanuit het sjabloon (PR B van het harnasplan).
+
+## 9. Open vragen
+
+| | Vraag | Advies |
+|---|---|---|
+| V1 | Waar staat werk dat nog niet gedeeld is (K1)? | A: dezelfde map, selectief vastleggen, met `_prive/` |
+| V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
+| V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
+| V4 | Bestaande breinen: gaan ze bij de update allemaal naar "Op verzoek", of kiest het team per brein? | Allemaal, met de eenmalige uitleg; de schakelaar is de noodrem |
+| V5 | Wordt gedeeld werk een volwaardige notitie op zijn eindplek (`note-create`), of eerst een seed in `00 Inbox/` die het team trieert, zoals het sjabloon voorschrijft? | Volwaardige notitie; in de modus via voorstel is de merge request de triage |
+| V6 | Krijgt de standaard voor een nieuw projectbrein "Op verzoek" of "Op verzoek, als voorstel"? | "Op verzoek"; via voorstel waar de repository een beschermde branch heeft |
+
+## 10. Nog te meten
+
+- **[VERIFIEER]** Een commando kan in de v2-engine een vraagkaart met meerkeuze en vrije tekst stellen en
+  op het antwoord verder werken.
+- **[VERIFIEER]** `ask` op `breinen_brein_delen` toont de paden uit de aanroep in de toestemmingskaart
+  (bij `brein_lezen` leest de UI het brein uit de aanroep).
+- **[VERIFIEER]** Fast-forward met niet-vastgelegd werk, en het terugnemen van een vastlegging na een
+  geweigerde push, met de meegeleverde git op macOS, Linux en Windows.
+- **[VERIFIEER]** Hoe vaak raakt een gewone beurt nu een al gedeelde notitie aan? Dat bepaalt hoe vaak
+  bijwerken straks moet wachten.

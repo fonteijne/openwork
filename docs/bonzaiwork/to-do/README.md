@@ -17,4 +17,4 @@ Zo werkt deze map:
 
 | Plan | Waarover | Vastgelegd |
 |---|---|---|
-| (leeg) | | |
+| [Delen op verzoek](delen-op-verzoek.md) | Een projectbrein niet meer na elke beurt vastleggen en versturen, maar delen met `/delen`: de gebruiker kiest wat er naar het team gaat | 11 december 2026 |
