@@ -144,24 +144,50 @@ beschrijven: de projectrepository naast het persoonlijke brein, niet erin.
 en P2 (waar een project staat), S3 (het persoonlijke brein is een keuze) en §5.1 van het breinenplan
 ("het persoonlijke brein schrijft nooit naar een projectbrein en omgekeerd"). B3 vervalt ook hier.
 
-**Eerst meten (3 tot 5 dagen), dan pas schatten:**
+**Gemeten (11 december 2026).** De vier vragen die hier open stonden zijn gemeten op de echte engine
+en server; alles staat in [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md). Geen van de
+vier houdt het model tegen.
 
-- **[VERIFIEER]** Kan de v2-engine per project extra instructies, skills en commando's laden uit een map
-  buiten de werkmap, met het vertrouwen per gebruiker (`trust.ts`) intact?
-- **[VERIFIEER]** Kan een workspace in een map binnen een andere workspace staan (het persoonlijke brein
-  is zelf het project "Mijn agent"), en wat leest de engine dan aan `AGENTS.md` van de mappen erboven?
-- **[VERIFIEER]** Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist?
-- **[VERIFIEER]** Kunnen engine-policies per project verschillen (lezen in de eigen kloon toestaan)?
+| Vraag | Antwoord | Wat het betekent |
+|---|---|---|
+| Per project instructies, skills en commando's laden uit de kloon | Ja, via `instructions` en `skills` in de `opencode.json` van de werkmap of via junctions; ook in sub-taken, en live na een pull. De MCP's en plugins van de kloon laden niet | Geen nieuw mechanisme; vertrouwen wordt eenvoudiger, want alleen wat de app koppelt laadt |
+| Een project als workspace in het persoonlijke brein | Ja. `AGENTS.md`, skills, commando's en `opencode.json` van het persoonlijke brein erboven komen vanzelf mee | Eigen skills gelden daar zonder samenstellen. `AGENTS.md` staat dubbel in de context en moet één keer |
+| Chats als de werkmap verhuist | Niet vanzelf: de server bewaart per chat de thuismap. Met een omzetting (thuismap plus `session/move` in de engine) gaan ze mee, met geschiedenis. Blijft de map staan en gaat alleen de kloon eruit, dan verandert er niets | De kleinere stap kost geen chats; echt verhuizen vraagt een functie op de server |
+| Regels per project (lezen in de eigen kloon) | Nee, een project kan een globale regel niet opheffen. Het hoeft ook niet: een junction `_gedeeld` in de werkmap geeft lezen, één globale regel `edit:_gedeeld/*` sluit schrijven af | De gedeelde laag is te lezen als gewone bestanden; schrijven doet alleen de server |
 
-**Omvang, voorlopig.** Het synchronisatiedeel wordt kleiner (ongeveer 2 tot 3 dagen in plaats van 5 tot
-7). Daar staat het projectmodel tegenover: maken en ophalen, inladen per project, de onderdelen die op de
-projectmap werken, de eerste start, bestaande projecten, de UI en de tests. Een eerste inschatting is 30
-tot 45 werkdagen; zonder de metingen hierboven is dat een orde van grootte, geen schatting.
+Bijvangst, los van dit plan: de server schrijft een beurt toe aan elke workspace die hij volgt, omdat
+de eventstroom van de engine niet per map is. Een beurt in het ene project legt nu het persoonlijke brein
+vast onder de naam van die chat (metingen §2.3). In het omgekeerde model moet dat eerst recht.
+
+**Omvang na de metingen.** De metingen maken het werk niet kleiner, wel zekerder: er is geen onderdeel
+meer waarvan onbekend is of het kan. Werkdagen voor één ontwikkelaar, nog steeds een schatting uit de
+code:
+
+| Werkpakket | Dagen |
+|---|---|
+| 1. Persoonlijk brein verplicht bij de eerste start, ook voor bestaande gebruikers | 2-3 |
+| 2. Projectmodel: een project maken en een brein van het team ophalen geven een werkmap in het persoonlijke brein, de hub, de kloon op een eigen plek en de koppeling (`BrainRecord.path` los van de werkmap) | 6-8 |
+| 3. De contextlaag per project: junction `_gedeeld`, instructies, skills en commando's koppelen na vertrouwen, de globale regels, `AGENTS.md` één keer | 3-4 |
+| 4. Delen: `brein_delen`, de deelkaart, de server schrijft in de kloon en verstuurt, `/delen` en `/share`, proef met transcripten | 6-8 |
+| 5. Beurten aan de juiste workspace toeschrijven; geschiedenis van de werkmap onder de naam van de chat, nu met opzet | 1-2 |
+| 6. Onderdelen die op de projectmap als brein werken: Bestanden, werkwijzen, taken, "Klopt", Updates, het tabblad Brein | 4-6 |
+| 7. Bestaande projecten: de kloon uit de map halen (chats blijven); een werkmap echt verhuizen met thuismap en id | 4-6 |
+| 8. UI: nieuw project, eerste start, teksten, demo | 4-5 |
+| 9. Tests, e2e, documentatie, kennisbank | 3-4 |
+| **Totaal** | **33-46** |
+
+Twee kleinere sneden:
+
+- **Alleen nieuwe projecten** (pakketten 1 tot en met 5 en 9, zonder 6 voor wat een nieuw project niet
+  gebruikt): ongeveer 20 tot 27 dagen. Bestaande brein-projecten delen dan nog per beurt.
+- **Daarbij bestaande brein-projecten omzetten zonder te verhuizen** (de kloon uit de map, de map blijft
+  de werkmap): ongeveer 3 tot 4 dagen erbij. Daarmee werkt het scenario van de projectmanager ook in
+  een bestaand project.
 
 **Een kleinere stap in dezelfde richting.** De winst zit in "werkmap en gedeelde kloon zijn twee mappen",
 niet in waar de werkmap staat. Blijft de werkmap van een bestaand project waar hij is en komt alleen de
 kloon op een eigen plek (met de hub in het persoonlijke brein als koppeling), dan blijven chats, keys en
-routines staan. Nieuwe projecten kunnen dan in het persoonlijke brein beginnen.
+routines staan; dat is gemeten. Nieuwe projecten kunnen dan in het persoonlijke brein beginnen.
 
 ## 4. Ontwerpkeuzes
 
@@ -382,7 +408,7 @@ Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
 
 | | Vraag | Advies |
 |---|---|---|
-| V0 | Het omgekeerde model (§3a): helemaal, alleen voor nieuwe projecten, of de kleinere stap? | Eerst de metingen uit §3a; daarna kiezen |
+| V0 | Het omgekeerde model (§3a): helemaal, alleen voor nieuwe projecten, of nieuwe projecten plus bestaande brein-projecten omzetten zonder te verhuizen? | Het laatste: het lost het scenario overal op en kost geen chats |
 | V1 | Het persoonlijke brein wordt verplicht bij de eerste start. Waar komt het te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
 | V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
 | V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
