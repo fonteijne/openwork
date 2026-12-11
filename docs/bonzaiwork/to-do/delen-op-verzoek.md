@@ -189,6 +189,58 @@ niet in waar de werkmap staat. Blijft de werkmap van een bestaand project waar h
 kloon op een eigen plek (met de hub in het persoonlijke brein als koppeling), dan blijven chats, keys en
 routines staan; dat is gemeten. Nieuwe projecten kunnen dan in het persoonlijke brein beginnen.
 
+### Uitgangspunt: breinen worden nog niet gebruikt (11 december 2026)
+
+BonzaiWork heeft nog geen actieve gebruikers en er zijn dus geen breinen in het veld. Dat verandert het
+plan: er hoeft niets omgezet te worden en er hoeven geen twee werkwijzen naast elkaar te bestaan. De drie
+sneden hierboven vallen samen tot één: het omgekeerde model voor elk project, als vervanging.
+
+Wat vervalt:
+
+- **Bestaande projecten** (pakket 7): geen kloon uit een map halen, geen werkmap verhuizen, geen
+  omzetting van thuismappen op de server en dus geen regel in `PATCHES.md` daarvoor.
+- **De schakelaar en het oude pad** (K6): vastleggen per beurt wordt vervangen, niet uitgeschakeld. Het
+  precedent is de nieuwe UI ([`ui-v2-volledige-vervanging`](../kennisbank/knowledge/besluiten/platform/ui-v2-volledige-vervanging.md)).
+  `AGENTS.md` vraagt een schakelaar voor gedrag dat gebruikers zien; zonder gebruikers ziet niemand
+  een verandering. Dit is een afwijking van die regel en moet als besluit vastgelegd worden (V7).
+- **De overgang**: geen eenmalige uitleg, geen keuze voor vastleggingen die nog niet verstuurd zijn, geen
+  persoonlijk brein achteraf aanmaken voor bestaande gebruikers.
+- **Twee reeksen tests**: de ongeveer 48 tests die op vastleggen of delen per beurt leunen worden
+  herschreven in plaats van verdubbeld.
+- **De modi** `auto` en `manual` voor een projectbrein: er blijft "delen op verzoek", rechtstreeks of als
+  voorstel, en alleen lezen.
+
+Wat kleiner wordt:
+
+- **Onderdelen die op de projectmap als brein werken** (pakket 6). De OKF-onderdelen ("Klopt", de
+  kennislijst, de nieuwsroutine, het wekelijks onderhoud) en de ICM-werkwijzen doen in een brein van het
+  PARACODE-sjabloon nu al niets. Zonder oude breinen hoeven ze niet mee naar het nieuwe model (V8).
+- **Het projectmodel** (pakket 2): één manier om een project te maken en één om een brein op te halen,
+  zonder het oude pad waarin de kloon het project is.
+
+Wat blijft: de metingen, de contextlaag per project, het delen zelf, de toeschrijving van beurten en het
+persoonlijke brein bij de eerste start.
+
+| Werkpakket | Was | Zonder bestaande breinen |
+|---|---|---|
+| 1. Persoonlijk brein bij de eerste start | 2-3 | 1,5-2,5 |
+| 2. Projectmodel | 6-8 | 5-7 |
+| 3. De contextlaag per project | 3-4 | 3-4 |
+| 4. Delen: `brein_delen`, deelkaart, `/delen` en `/share`, proef met transcripten | 6-8 | 5-7 |
+| 5. Beurten aan de juiste workspace toeschrijven | 1-2 | 1-2 |
+| 6. Onderdelen die op de projectmap als brein werken | 4-6 | 2-3 |
+| 7. Bestaande projecten | 4-6 | 0 |
+| 8. UI | 4-5 | 3-4 |
+| 9. Tests, e2e, documentatie, kennisbank | 3-4 | 3-4 |
+| **Totaal** | **33-46** | **ongeveer 24-34** |
+
+Daarnaast kan er code weg die niemand meer raakt: de oude modi, het samenvoegen van conflicten door de AI,
+"Bewaar mijn versie apart", de sparse-checkout voor vertrouwen, de oude sjablonen en `BONZAIWORK_HARNESS=0`.
+Dat is 3 tot 5 dagen opruimen en kan na de bouw; het zit niet in het totaal.
+
+Het grootste verschil zit niet in de dagen maar in het risico: het enige onderdeel dat een upstream-bestand
+van de server raakte (chats meenemen bij een verhuizing) is weg.
+
 ## 4. Ontwerpkeuzes
 
 Elke open keuze heeft een advies. Voor K1 is de richting gekozen; K2 bepaalt het grootste deel van de
@@ -410,6 +462,9 @@ Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
 |---|---|---|
 | V0 | Het omgekeerde model (§3a): helemaal, alleen voor nieuwe projecten, of nieuwe projecten plus bestaande brein-projecten omzetten zonder te verhuizen? | Het laatste: het lost het scenario overal op en kost geen chats |
 | V1 | Het persoonlijke brein wordt verplicht bij de eerste start. Waar komt het te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
+| V7 | Zonder gebruikers: vervangen zonder schakelaar, als afwijking van de regel in `AGENTS.md`? | Ja, met het besluit over UI v2 als precedent |
+| V8 | Gaan de OKF-onderdelen en de ICM-werkwijzen mee naar het nieuwe model, blijven ze op slot staan, of gaan ze eruit? | Niet meenemen; op slot of eruit, per onderdeel te kiezen |
+| V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee: elk project heeft zijn werkmap in het persoonlijke brein; een bestaande map kan als extra map worden gekoppeld |
 | V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
 | V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
 | V4 | Bestaande breinen: gaan ze bij de update allemaal naar "Op verzoek", of kiest het team per brein? | Allemaal, met de eenmalige uitleg; de schakelaar is de noodrem |
