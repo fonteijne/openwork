@@ -17,4 +17,4 @@ Zo werkt deze map:
 
 | Plan | Waarover | Vastgelegd |
 |---|---|---|
-| (leeg) | | |
+| [Opstarttijd: review en plan](./opstarttijd.md) | De app start op de ene Mac in 8 seconden en op de andere in 10 minuten. Gemeten: op de trage Mac wacht elk programma uit de app 10 seconden voor het begint, en de app start er ongeveer 60 na elkaar. Wat de oorzaak nog moet aanwijzen en welke verbeteringen in welke volgorde. | 11 december 2026 |
