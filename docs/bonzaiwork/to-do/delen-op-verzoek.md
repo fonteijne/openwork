@@ -92,18 +92,18 @@ wordt niets met een team gedeeld, en de vastlegging per beurt is er de geschiede
    onderwerpen komen er niet in voor, ook niet als verwijzing naar een privébestand.
 5. De AI biedt de notities aan met het hulpmiddel `brein_delen`. De gebruiker ziet precies wat er gaat
    en bevestigt (K2).
-6. De server controleert (geheimen, grootte, veilige paden, niet uit de privémap), legt alleen die
+6. De server controleert (geheimen, grootte, veilige paden, alleen paden in de projectmap), legt alleen die
    bestanden vast met de naam van de sessie, en verstuurt ze: rechtstreeks, of als voorstel met een
    merge request. De sessie meldt wat er gedeeld is.
 
 ## 4. Ontwerpkeuzes
 
-Elke open keuze heeft een advies. K1 is besloten; K2 bepaalt het grootste deel van de spreiding in de
-omvang.
+Elke open keuze heeft een advies. Voor K1 is de richting gekozen; K2 bepaalt het grootste deel van de
+spreiding in de omvang.
 
 ### K1. Waar staat werk dat nog niet gedeeld is?
 
-**Besloten (11 december 2026): privé werk staat in het persoonlijke brein.** Het persoonlijke brein
+**Gekozen richting (11 december 2026): privé werk staat in het persoonlijke brein.** Het persoonlijke brein
 (het sjabloon `bonzaiwork-brain`) heeft dezelfde indeling als een projectbrein, met onder `10 Projects/`
 dezelfde projecten: `10 Projects/<Project>/Resources/Meetings/`, `ADRs/`, `Sources/` en `Notes/`. Notulen
 uit een sessie komen daar, met de `persoonlijk_brein_*`-hulpmiddelen die in elk project al werken.
@@ -265,7 +265,7 @@ tests op het tabblad Brein; die komen erbij voor de nieuwe lijst.
 
 | Risico | Wat we eraan doen |
 |---|---|
-| **Niet-gekozen inhoud lekt toch**, omdat de AI een notitie schrijft waar meer in staat dan gekozen | De bevestiging gaat over de echte bestanden; een vaste proef met transcripten; de privémap kan nooit mee |
+| **Niet-gekozen inhoud lekt toch**, omdat de AI een notitie schrijft waar meer in staat dan gekozen | De bevestiging gaat over de echte bestanden; een vaste proef met transcripten; een bestand uit het persoonlijke brein kan nooit mee (K3) |
 | **Geen geschiedenis voor wat in de projectmap staat en niet gedeeld is**: "Herstellen" werkt nu op vastleggingen per beurt | Privé werk staat in het persoonlijke brein en heeft daar geschiedenis (K1). Voor losse wijzigingen in de projectmap: voor nu benoemen, later een lokale geschiedenis buiten de map (§8) |
 | **De hub in het persoonlijke brein heet anders dan het project**, zodat notulen op de verkeerde plek komen | De AI zoekt de hub eerst (`project-create` stap 1) en vraagt bij twijfel; **[VERIFIEER]** hoe vaak namen uiteenlopen |
 | **Het team loopt achter**, omdat niemand meer deelt | "Niet gedeeld" zichtbaar maken (tabblad Brein, chip); eventueel later een zachte herinnering aan het eind van een sessie |
