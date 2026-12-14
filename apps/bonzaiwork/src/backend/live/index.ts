@@ -275,6 +275,12 @@ export async function createLiveBackend(): Promise<Backend> {
     if (!personal) throw new BackendError("personal_missing", "Je agent is niet gevonden. Ververs de pagina en probeer het opnieuw.", 404);
     return personal.projectId;
   }
+  /** The personal brain's project stays: the app has no way to remove it or take it out of the list (delen-op-verzoek §3a). The server itself only refuses "Loskoppelen". */
+  async function keepPersonal(projectId: string): Promise<void> {
+    if (!capabilities.brains) return;
+    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+    if (personal?.projectId === projectId) throw new BackendError("personal_required", "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.", 409);
+  }
   const brains = createBrainsClient(req, async (target) => target.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(target.name)}`);
 
   // -------------------------------------------------------------------------
@@ -679,6 +685,7 @@ export async function createLiveBackend(): Promise<Backend> {
         return projectById(id);
       },
       async update(projectId, patch) {
+        if (patch.archived) await keepPersonal(projectId);
         // `visibility` is dropped: every live project is private until the server can share (caps.sharing).
         const { name, archived, visibility: _visibility, client, ...rest } = patch;
         if (name) await req(`/workspaces/${enc(projectId)}/display-name`, { method: "PATCH", body: { displayName: name }, ...host });
@@ -694,6 +701,7 @@ export async function createLiveBackend(): Promise<Backend> {
         return projectById(projectId);
       },
       async remove(projectId) {
+        await keepPersonal(projectId);
         await req(`/workspaces/${enc(projectId)}`, { method: "DELETE", ...host });
         await meta.remove(projectId);
         workspaces.delete(projectId);

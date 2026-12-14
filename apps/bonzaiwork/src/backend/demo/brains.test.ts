@@ -28,6 +28,21 @@ describe("demo: het persoonlijke brein", () => {
     await backend.brains.unregister("p-service");
   });
 
+  it("blijft als project staan: weghalen en archiveren worden geweigerd, bij een gewoon project niet", async () => {
+    const backend = demo(false);
+    for (const attempt of [() => backend.projects.remove("p-mijn-brein"), () => backend.projects.update("p-mijn-brein", { archived: true })]) {
+      const failure = await attempt().then(() => null, (error: unknown) => error);
+      expect(failure).toBeInstanceOf(BackendError);
+      expect(failure).toMatchObject({ code: "personal_required" });
+    }
+    const listed = await backend.projects.list();
+    expect(listed.find((entry) => entry.id === "p-mijn-brein")?.archivedAt).toBeNull();
+    // Een ander project kan het wel.
+    await backend.projects.update("p-service", { archived: true });
+    await backend.projects.remove("p-service");
+    expect((await backend.projects.list()).some((entry) => entry.id === "p-service")).toBe(false);
+  });
+
   it("ontbreekt in de lege demo, de staat vóór de eerste start: geen brein, ook geen los gezaaid", async () => {
     const backend = demo(true);
     expect(await backend.brains.list()).toEqual([]);

@@ -574,6 +574,12 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
   });
 
+  /** The personal brain's project stays: the app has no way to remove it or take it out of the list (delen-op-verzoek §3a). */
+  const keepPersonal = async (projectId: string) => {
+    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+    if (personal?.projectId === projectId) throw new BackendError("personal_required", "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.", 409);
+  };
+
   // -------------------------------------------------------------------------
   // Attention: what waits on the person (ui-ux-overhaul §5, §9)
   // -------------------------------------------------------------------------
@@ -722,6 +728,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async update(projectId, patch) {
         await latency("write");
         const entry = projectEntry(projectId);
+        if (patch.archived) await keepPersonal(projectId);
         const { archived, client, visibility, ...rest } = patch;
         Object.assign(entry, rest);
         if (archived !== undefined) entry.archivedAt = archived ? Date.now() : null;
@@ -742,6 +749,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async remove(projectId) {
         await latency("write");
         projectEntry(projectId);
+        await keepPersonal(projectId);
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);

@@ -63,7 +63,8 @@ export function ProjectGroup(props: { project: Project }) {
           onSave={(next, previous) => saveWithUndo({ description: next || null }, { description: previous || null }, copy.settings.project.descriptionChanged, copy.settings.project.descriptionRestored)}
         />
         <ClientRow project={project} />
-        <VisibilityRow project={project} />
+        {/* Your agent is yours alone: nothing to share. */}
+        {personal ? null : <VisibilityRow project={project} />}
         <Row
           label={copy.settings.project.folder}
           value={<span title={project.path}>{folderName(project.path)}</span>}
@@ -105,14 +106,16 @@ export function ProjectGroup(props: { project: Project }) {
               }
             />
           )}
-          <Row
-            label={copy.settings.project.remove}
-            action={
-              <Button variant="danger" size="sm" onClick={() => setRemoving(true)} disabled={readOnly}>
-                {copy.projects.removeConfirm}
-              </Button>
-            }
-          />
+          {personal ? null : (
+            <Row
+              label={copy.settings.project.remove}
+              action={
+                <Button variant="danger" size="sm" onClick={() => setRemoving(true)} disabled={readOnly}>
+                  {copy.projects.removeConfirm}
+                </Button>
+              }
+            />
+          )}
         </div>
       </Disclosure>
 
