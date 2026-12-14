@@ -50,6 +50,11 @@ Het is **nog niet gebouwd**; tot het gebouwd is beschrijft
   samenvoegen van conflicten. De code maakt geen onderscheid tussen een projectbrein en een persoonlijk
   brein, alleen of er een repository op afstand is. Weg gaat wat een projectbrein per beurt vastlegt en
   verstuurt, en de modi.[^plan]
+- **Een brein volgt OKF en ICM niet meer.** De kennislijst, "Klopt" en de vertrouwenstrede, de OKF-controle
+  bij het vastleggen, de werkwijzen in stappen met hun controle, de routines "Wat is er nieuw in je breinen" en
+  "Wekelijks onderhoud", "Brein inrichten" als sessie en de oude sjablonen zijn uit de app (fase 1). Een lege
+  repository inrichten met het sjabloon blijft, en `brein_zoeken` begint bij `_system/Index.md`. De kennisbank
+  van deze repo volgt OKF zelf nog; zie [Kennis in OKF, acties in ICM](okf-en-icm.md).[^plan]
 - **Een bestaande map als extra map koppelen komt niet in de MVP.** De functie bestaat niet zoals het plan
   hem bedoelde, en het scherm "Nieuw project" zegt er niets over.[^plan]
 
@@ -87,6 +92,6 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
 
 Zie [Breinen](../../architectuur/breinen.md).
 
-[^plan]: Plan delen op verzoek, §3a, §4, §9, §9a, §9b en §9d (F2, F3 en F4, besloten op 14 december 2026).
+[^plan]: Plan delen op verzoek, §3a, §4, §9 (ook V8), §9a, §9b en §9d (F2, F3 en F4, besloten op 14 december 2026).
 [^afwijkingen]: Afwijkingen, P1, P2 en P3.
 [^metingen]: Metingen, samenvatting en §1 tot en met §4.

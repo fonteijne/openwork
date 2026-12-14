@@ -12,6 +12,9 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
 status: draft
 generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
 ---
@@ -19,29 +22,30 @@ generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
 
 ## Context
 
-Een nieuw gedeeld brein kreeg het teamsjabloon uit de app: `AGENTS.md` als ICM-ingang, `_meta/`,
+Een nieuw gedeeld brein kreeg tot de komst van delen op verzoek het teamsjabloon uit de app: `AGENTS.md` als ICM-ingang, `_meta/`,
 `_templates/`, een OKF-bundel in `knowledge/` en `workflows/`.[^breinen] Voor gedeelde projectbreinen is
 een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-template.[^readme]
 
 ## Besluit
 
-- Een nieuw gedeeld projectbrein ("Inrichten" in een lege repository, of "Deel als nieuw brein") begint met
-  dat sjabloon, bestand voor bestand.[^readme]
+- Een nieuw gedeeld projectbrein ("Deel als nieuw brein", of "Brein ophalen" bij een lege repository)
+  begint met dat sjabloon, bestand voor bestand. Een andere indeling kent de app niet.[^readme]
 - De app haalt het sjabloon niet op: een kopie staat in `packages/bonzaiwork-brains/templates/project-brain/`
   en gaat mee in de build. Bijwerken doet een ontwikkelaar met `pnpm --filter @bonzaiwork/brains template:pull`.
   Een brein werkt nooit bij vanuit het sjabloon.[^readme]
 - Het persoonlijke brein houdt zijn eigen sjabloon.[^readme] Sinds S3 is dat het sjabloon uit
   fonteijne/bonzaiwork-brain: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](persoonlijk-brein-sjabloon.md).
-- `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0` zet het oude OKF/ICM-teamsjabloon terug.[^readme]
+- Het oude OKF/ICM-teamsjabloon en zijn schakelaar zijn weg, zonder overgang
+  ([Delen op verzoek](delen-op-verzoek.md), V8 en §9a H).[^plan]
 
 ## Gevolgen
 
 - Het sjabloon staat daarmee in deze openbare repository en in elke build.
 - De eerste commit neemt ook de bestanden mee die geen Markdown zijn (`.gitkeep`, `.gitignore`,
   `.gitlab-ci.yml`, het Python-controlescript); daarna gaat alleen Markdown vanzelf mee.
-- Een nieuw projectbrein heeft geen `knowledge/`: de OKF-controles doen er niets, en "Brein inrichten",
-  de nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
-- Bestaande breinen veranderen niet.
+- Een nieuw projectbrein heeft geen `knowledge/` en geen `workflows/`. De app controleert de vorm van de
+  notities niet bij het vastleggen ([Kennis in OKF, acties in ICM](okf-en-icm.md) is vervangen).[^plan]
+- Bestaande breinen veranderen niet: wat erin staat blijft leesbaar, ook een `knowledge/`.
 
 ## Niet gekozen
 
@@ -53,3 +57,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 
 [^readme]: README, "Genomen beslissingen" (S2).
 [^breinen]: Breinenplan §6.1.
+[^plan]: Plan delen op verzoek, §9 (V8) en §9a (F, H en J).

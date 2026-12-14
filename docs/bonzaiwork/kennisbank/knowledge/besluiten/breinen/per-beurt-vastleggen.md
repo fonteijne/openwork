@@ -31,8 +31,8 @@ Een gedeeld brein moet voor het hele team actueel blijven, en conflicten moeten 
 
 ## Gevolgen
 
-- Conflicten zijn klein en zeldzaam; `index.md` en `log.md` geven nooit een conflict voor de gebruiker,
-  omdat de sync ze opnieuw maakt of per datum samenvoegt.[^breinen]
+- Conflicten zijn klein en zeldzaam.[^breinen] De sync maakt `index.md` en `log.md` niet meer opnieuw en
+  voegt ze niet meer per datum samen: een brein heeft ze niet meer als vaste bestanden.
 - Vóór elke commit een geheimenscan; bestanden boven 10 MB gaan niet mee.[^breinen]
 
 Besloten is dat [Delen op verzoek](delen-op-verzoek.md) dit vervangt. Dat is nog niet gebouwd; tot dan geldt wat

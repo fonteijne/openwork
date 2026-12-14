@@ -5,7 +5,7 @@
 # System
 
 * [BonzaiWork in één schema](overzicht.md) - Eigen UI en Electron-entry boven een ongewijzigde OpenWork-server, met BonzaiWork-logica in server-hooks en LiteLLM als enige provider.
-* [Breinen](breinen.md) - Git-repo's met gedeelde kennis (OKF) en werkwijzen (ICM); BonzaiWork werkt ze bij vóór een beurt en legt ze vast na een beurt, in code.
+* [Breinen](breinen.md) - Git-repo's met de kennis en werkwijzen van een team of persoon, gestart met een sjabloon; BonzaiWork werkt ze bij vóór een beurt en legt ze vast na een beurt, in code.
 * [De BonzaiWork-app](ui-app.md) - React-app in apps/bonzaiwork (UI v2): tabbalk met sessies, zijbalk, projecten met tabbladen; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten.
 * [Engine v2](engine-v2.md) - De UI praat alleen met OpenCode v2 via /workspace/:id/opencode2; v1 draait mee maar handhaaft LiteLLM-only niet. v2 krijgt een eigen geschiedenisdatabase.
 * [Feedback](feedback.md) - Feedback sturen verzamelt een screenshot en opgeschoonde logs lokaal en opent een vooraf ingevuld GitHub-issueformulier; geen sleutel of relay.

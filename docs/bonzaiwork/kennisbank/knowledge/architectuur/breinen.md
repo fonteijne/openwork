@@ -1,8 +1,8 @@
 ---
 type: System
 title: "Breinen"
-description: "Git-repo's met gedeelde kennis (OKF) en werkwijzen (ICM); BonzaiWork werkt ze bij vóór een beurt en legt ze vast na een beurt, in code."
-tags: [breinen, git, okf, icm]
+description: "Git-repo's met de kennis en werkwijzen van een team of persoon, gestart met een sjabloon; BonzaiWork werkt ze bij vóór een beurt en legt ze vast na een beurt, in code."
+tags: [breinen, git, sjabloon]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
   - id: plan
@@ -17,23 +17,28 @@ sources:
   - id: harnas
     resource: ../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
+  - id: delen
+    resource: ../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
 generated: {by: claude-code, at: 2026-12-14T09:49:42.360Z}
 status: draft
 ---
 # Breinen
 
 Een **project-brein** is een git-repo die BonzaiWork via SSH clonet in `~/BonzaiWork/<naam>`: de
-gedeelde kennis en werkwijzen van een team. Wat het team weet staat als OKF-bundel in `knowledge/`, wat
-het doet als ICM-werkwijzen in `workflows/`, met `AGENTS.md` als ingang. Elke gebruiker heeft daarnaast
+gedeelde kennis en werkwijzen van een team, met `AGENTS.md` als ingang. Elke gebruiker heeft daarnaast
 één **persoonlijk brein** dat in elk project meetelt, en kan in een chat lezen uit een ander brein op de
 laptop.[^plan]
 
-Een **nieuw** project-brein begint niet meer met die structuur maar met het PARACODE-sjabloon uit
-fonteijne/project-brain-template, dat als kopie in de app zit (`templates/project-brain/`).[^readme] Een
-**nieuw** persoonlijk brein, het brein van de hoofdagent, begint met het sjabloon uit
-fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md` als router, `SOUL.md`, `USER.md`,
-`_system/` en `HARNESS/`. De app haalt geen van beide op; `scripts/pull-brain-template.ts` werkt de kopieën
-bij.[^readme]
+Een **nieuw** project-brein begint met het PARACODE-sjabloon uit fonteijne/project-brain-template, dat als
+kopie in de app zit (`templates/project-brain/`).[^readme] Een **nieuw** persoonlijk brein, het brein van de
+hoofdagent, begint met het sjabloon uit fonteijne/bonzaiwork-brain (`templates/personal-brain/`): `AGENTS.md`
+als router, `SOUL.md`, `USER.md`, `_system/` en `HARNESS/`. De app haalt geen van beide op;
+`scripts/pull-brain-template.ts` werkt de kopieën bij. Een lege repository inrichten met het sjabloon kan nog.
+Een andere indeling kent de app niet, en ze controleert de vorm van de notities niet: een brein volgt OKF en
+ICM niet meer ([Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)). In een chat zoekt
+`brein_zoeken` in een ander brein vanaf `_system/Index.md`, de inhoudsopgave van het
+sjabloon.[^readme][^delen]
 
 Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
 03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
@@ -54,8 +59,8 @@ Naar §2 van het plan.[^plan] Het einde van een beurt komt uit de eventstream va
 ## Code
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
-pull/commit/push, conflicten), `okf.ts` en `icm.ts` (wat BonzaiWork vóór een commit en bij een run zelf
-afdwingt), `routes.ts`, `mcp.ts` (MCP "breinen") en `secrets.ts`. De UI staat in
+pull/commit/push, conflicten), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
+`secrets.ts`. `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
 ## De BonzaiWork-onderdelen en eigen skills
@@ -80,7 +85,7 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)
 - [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)
 - [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](../besluiten/breinen/persoonlijk-brein-sjabloon.md)
-- [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md)
+- [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md) (vervangen)
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
 - [BonzaiWork-onderdelen met versie en skills in drie lagen](../besluiten/breinen/bonzaiwork-onderdelen.md)
@@ -89,3 +94,4 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 [^herzien]: Onderzoek persoonlijk brein §4.2.
 [^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
+[^delen]: Plan delen op verzoek, §9 (V8) en §9a (A tot en met J).

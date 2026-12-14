@@ -31,7 +31,8 @@ voeren of in `.git/**` te schrijven (`PreToolUse`).[^breinen]
 - Een vaste stap gebeurt altijd, is te testen en geeft één duidelijke status.[^breinen]
 - De instructie aan de AI blijft kort en inhoudelijk.
 - De git-deny is best effort; een brein kan hem niet opheffen.[^breinen]
-- Ook `index.md`, `log.md` en `generated` in de OKF-bundel schrijft BonzaiWork zelf (`okf.ts`), niet de AI.
+- In de kennisbank van deze repo schrijft het script (`index.md`) en de hook (`log.md`, `generated`) die
+  bestanden, niet de agent; een brein heeft dat niet meer ([Kennis in OKF, acties in ICM](okf-en-icm.md)).
 
 ## Niet gekozen
 

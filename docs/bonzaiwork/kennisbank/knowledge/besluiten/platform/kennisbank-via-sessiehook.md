@@ -29,8 +29,10 @@ ook (zie [Synchronisatie is code](../breinen/sync-is-code.md)).
 
 ## Besluit
 
-- De kennisbank is een OKF-bundel in `docs/bonzaiwork/kennisbank/`, in dezelfde vorm als de kennis in
-  een brein, en wordt gecontroleerd met dezelfde code (`okf.ts`) via `scripts/bonzaiwork/kennisbank.ts`.[^kennisbank]
+- De kennisbank is een OKF-bundel in `docs/bonzaiwork/kennisbank/` en wordt gecontroleerd met `okf.ts` van
+  `packages/bonzaiwork-brains`, via `scripts/bonzaiwork/kennisbank.ts`.[^kennisbank] Een brein in de app volgt
+  OKF niet meer ([Kennis in OKF, acties in ICM](../breinen/okf-en-icm.md)); dit is nu alleen de vorm van
+  deze repo, en `okf.ts` blijft daarvoor staan.
 - Een Claude Code-hook (`SessionStart` en `Stop` in `.claude/settings.json`) houdt hem bij. Bij het
   stoppen zet de hook `generated`, `log.md` en `index.md`, controleert de bundel en vraagt de agent één
   keer per stand van de wijzigingen om besluiten en architectuur vast te leggen als BonzaiWork-code of
