@@ -84,6 +84,11 @@ Sinds 14 december 2026 geldt:
   bij 2.000 toegevoegde regels, in enkele seconden.[^readme]
 - De beoordeling is soms te streng en weigert dan onterecht. Dan beslist de gebruiker met
   `--no-verify`.[^readme]
+- De controle vangt vergissingen van iemand die te goeder trouw pusht; ze is geen slot. Wie haar wil
+  omzeilen heeft `--no-verify`, en een ongebruikelijke lokale instelling van git kan het materiaal nog
+  veranderen. Na vier reviewrondes is het zoeken naar zeldzamere wegen gestopt.[^readme][^afwijkingen]
+- Elke commit in een push wordt apart beoordeeld, en er is een grens aan de grootte van één beoordeling:
+  een grote push of het terugmergen van `nightly` kan daarboven komen en wordt dan geweigerd.[^afwijkingen]
 - Meer dan één ref tegelijk pushen wordt geweigerd.[^prepush]
 - Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
 - `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
@@ -118,4 +123,4 @@ Sinds 14 december 2026 geldt:
 [^vertrouwelijk]: `vertrouwelijkheid-review`, de kop en "Wat je bekijkt".
 [^plan]: Plan delen op verzoek, §9d, rij F1.
 [^bouwplan]: Bouwplan delen op verzoek, §4 ("Wat fase 0 opleverde", rij 1).
-[^afwijkingen]: Afwijkingen, B1 en B2.
+[^afwijkingen]: Afwijkingen, B1, B2, B11 en G8.
