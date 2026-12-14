@@ -15,7 +15,7 @@ sources:
   - id: patches
     resource: ../../references/patches.md
     title: PATCHES.md
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:55.777Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 status: draft
 ---
 # Kennisbank als OKF-bundel, bijgehouden door een sessiehook

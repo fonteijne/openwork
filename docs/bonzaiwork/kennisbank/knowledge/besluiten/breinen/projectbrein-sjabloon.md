@@ -16,7 +16,7 @@ sources:
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
 status: draft
-generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 ---
 # Een nieuw projectbrein begint met het PARACODE-sjabloon
 

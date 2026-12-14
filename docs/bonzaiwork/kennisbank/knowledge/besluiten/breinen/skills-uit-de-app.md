@@ -15,7 +15,7 @@ sources:
   - id: lagen
     resource: ../../references/skills-in-drie-lagen.md
     title: "Plan: skills in drie lagen"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 status: draft
 ---
 # Skills komen uit de app

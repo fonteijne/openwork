@@ -15,7 +15,7 @@ sources:
   - id: plan
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-code, at: 2026-12-04T23:11:45.282Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 status: deprecated
 ---
 # Kennis in OKF, acties in ICM
