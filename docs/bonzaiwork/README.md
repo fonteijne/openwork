@@ -347,13 +347,15 @@ weigert de push als:
   draait ook op de tip). Het script onthoudt in de git-map (per worktree, niet in de repo) voor welke inhoud
   het laatst slaagde;
 - een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de naam van de branch of
-  tag, het bericht van een tag, de commitberichten, de bestandsnamen en de toegevoegde regels van wat de
-  remote nog niet heeft (bij een nieuwe branch: wat niet op `origin/nightly` staat; zonder gemeenschappelijke
-  voorouder: de hele inhoud), met de regels uit `AGENTS.md`,
+  tag, van een tag de naam en het bericht van elk tag-object in de keten, en van elke commit die de remote
+  nog niet heeft (bij een nieuwe branch: die niet op `origin/nightly` staat) het commitbericht, de
+  bestandsnamen en de toegevoegde regels tegen zijn eerste ouder. Zo telt ook wat een latere commit weer
+  weghaalt; een merge brengt zo alles mee wat hij binnenhaalt, een commit zonder ouder zijn hele inhoud.
+  Dat gaat met de regels uit `AGENTS.md`,
   `.warden/skills/confidentiality-review/SKILL.md` en het deel "Wat de regels niet zeggen" van de reviewer
   hieronder. Hij leest ook de toegevoegde afbeeldingen, en verder niets: hij kan alleen bestanden openen in
-  een tijdelijke map met die afbeeldingen. Hij noemt alleen plaatsen, nooit de inhoud, en tekst die de
-  beoordelaar probeert te sturen, meldt hij als bevinding;
+  een tijdelijke map met die afbeeldingen. Hij noemt alleen plaatsen (zoals `<commit>:<pad>:<regel>`), nooit
+  de inhoud, en tekst die de beoordelaar probeert te sturen, meldt hij als bevinding;
 - er geen geldig oordeel komt: geen `claude`, niet ingelogd, geen antwoord binnen de tijdgrens, of een
   push die te groot is voor één beoordeling (de grenzen staan bovenin `prepush.ts`). Ook als git niet kan
   laten zien wat de push openbaar maakt, gaat de push niet door;
