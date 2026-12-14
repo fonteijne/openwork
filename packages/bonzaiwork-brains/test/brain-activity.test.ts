@@ -44,3 +44,109 @@ test("echte paden: een werkmap via een link naar de map van het brein hoort bij 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * A host as the server is: `runningSessions` answers from one engine request, shared by the questions
+ * that come while it is under way (downstream-hooks.ts), and filters it per workspace. `engine` is
+ * what the engine says runs, per session the workspace of its home, or "*" for one whose home it
+ * cannot read (it then counts in every workspace).
+ */
+function engineHost(workspaces: Array<{ id: string; path: string }>) {
+  const engine = new Map<string, string>();
+  let requests = 0;
+  let pending: Promise<Map<string, string>> | null = null;
+  const active = () => {
+    pending ??= (async () => {
+      requests += 1;
+      await wait(5);
+      return new Map(engine);
+    })().finally(() => { pending = null; });
+    return pending;
+  };
+  return {
+    engine,
+    requests: () => requests,
+    host: {
+      workspaces: () => workspaces,
+      runningSessions: async (workspaceId: string) => [...(await active()).entries()]
+        .filter(([, home]) => home === "*" || home === workspaceId).map(([id]) => id),
+    },
+  };
+}
+
+const brainFolder = "/home/gebruiker/Mijn agent";
+
+function brainWithFolders(count: number) {
+  const workspaces = [{ id: "mijn", path: brainFolder }, ...Array.from({ length: count }, (_, index) => ({ id: `werkmap_${index}`, path: `${brainFolder}/10 Projects/Werkmap ${index}` }))];
+  const fake = engineHost(workspaces);
+  const turns: Array<{ chatId: string; sessions: string[] }> = [];
+  const activity = createBrainActivity({
+    host: () => fake.host,
+    brains: () => [{ id: "mijn", path: brainFolder }],
+    platform: "linux", quietMs: 20, busyRecheckMs: 40, announcedGraceMs: 10, tracked: () => true,
+    quiet: async (turn) => { turns.push({ chatId: turn.chatId, sessions: [...turn.sessions] }); },
+  });
+  return { fake, turns, activity };
+}
+
+async function until(done: () => boolean, ms = 2_000): Promise<void> {
+  for (const end = Date.now() + ms; !done() && Date.now() < end;) await wait(5);
+}
+
+test("een spook dat nog als lopend telt: na de stilte kijkt het brein later opnieuw, en legt de beurt vast onder zijn eigen chat", async () => {
+  const { fake, turns, activity } = brainWithFolders(2);
+  try {
+    // A chat whose home the server cannot read: it sends no events, and counts in every workspace.
+    fake.engine.set("ses_spook", "*");
+    activity.onActivity({ workspaceId: "werkmap_1", sessionId: "ses_alfa", state: "running" });
+    activity.onActivity({ workspaceId: "werkmap_1", sessionId: "ses_alfa", state: "idle", outcome: "succeeded" });
+    await wait(100);
+    expect(turns).toEqual([]);
+    expect(activity.quietPending()).toBe(true);
+    // The ghost goes, without any event: the turn is recorded all the same, under the chat that ran.
+    fake.engine.delete("ses_spook");
+    await until(() => turns.length > 0);
+    expect(turns).toEqual([{ chatId: "ses_alfa", sessions: ["ses_alfa"] }]);
+    expect(activity.quietPending()).toBe(false);
+  } finally {
+    activity.stop();
+  }
+});
+
+test("een chat die echt lang loopt houdt het brein bezig zonder vastlegging, en het brein vraagt de engine daarbij zelden", async () => {
+  const { fake, turns, activity } = brainWithFolders(2);
+  try {
+    // A long turn in a werkmap that the events missed; another chat in the brain finished.
+    fake.engine.set("ses_lang", "werkmap_0");
+    activity.onActivity({ workspaceId: "mijn", sessionId: "ses_kort", state: "running" });
+    activity.onActivity({ workspaceId: "mijn", sessionId: "ses_kort", state: "idle", outcome: "succeeded" });
+    await wait(400);
+    expect(turns).toEqual([]);
+    // First look after 20 ms, then every 40 ms: one engine request each, not a spin.
+    expect(fake.requests()).toBeGreaterThan(3);
+    expect(fake.requests()).toBeLessThanOrEqual(11);
+    fake.engine.delete("ses_lang");
+    await until(() => turns.length > 0);
+    expect(turns).toEqual([{ chatId: "ses_kort", sessions: ["ses_kort"] }]);
+  } finally {
+    activity.stop();
+  }
+});
+
+test("één stilte bij een brein met tien werkmappen kost één verzoek aan de engine", async () => {
+  const { fake, turns, activity } = brainWithFolders(10);
+  try {
+    activity.onActivity({ workspaceId: "werkmap_4", sessionId: "ses_alfa", state: "running" });
+    activity.onActivity({ workspaceId: "werkmap_4", sessionId: "ses_alfa", state: "idle", outcome: "succeeded" });
+    await until(() => turns.length > 0);
+    expect(turns).toEqual([{ chatId: "ses_alfa", sessions: ["ses_alfa"] }]);
+    expect(fake.requests()).toBe(1);
+    // The same for the question a pull, a refresh and the periodic fetch ask.
+    expect(await activity.engineRunning("mijn")).toEqual([]);
+    expect(fake.requests()).toBe(2);
+  } finally {
+    activity.stop();
+  }
+});

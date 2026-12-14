@@ -63,6 +63,12 @@ export type BrainActivityOptions = {
   tracked: (workspaceId: string, brain: string | null) => boolean;
   /** Every chat in the scope is quiet, also in the engine, and stayed so for `quietMs`. */
   quiet: (turn: QuietTurn) => Promise<void>;
+  /**
+   * When the quiet moment came but the engine still says something runs in the scope (a chat the
+   * events missed, or one whose home it cannot read): how long until it is asked again.
+   * Default 4 × `quietMs` (a minute): a long turn is normal, so it asks rarely.
+   */
+  busyRecheckMs?: number;
 };
 
 export function createBrainActivity(options: BrainActivityOptions) {
@@ -109,35 +115,37 @@ export function createBrainActivity(options: BrainActivityOptions) {
     if (timer) { clearTimeout(timer); timers.delete(scope); }
   }
 
-  function quietSoon(scope: string): void {
+  function quietSoon(scope: string, delay = options.quietMs): void {
     const timer = setTimeout(() => {
       timers.delete(scope);
       void finish(scope);
-    }, options.quietMs);
+    }, delay);
     timer.unref?.();
     timers.set(scope, timer);
   }
 
-  /** What the engine says runs in the scope's workspaces; null when no workspace can say. */
+  /**
+   * What the engine says runs in the scope's workspaces; null when no workspace can say. Every
+   * workspace is asked at once: the host answers questions made together with one engine request.
+   */
   async function engineRunning(scope: string): Promise<string[] | null> {
     const host = options.host();
     if (!host) return null;
-    let known = false;
-    const found: string[] = [];
-    for (const id of members(scope)) {
-      const live = await host.runningSessions(id);
-      if (!live) continue;
-      known = true;
-      found.push(...live);
-    }
-    return known ? [...new Set(found)] : null;
+    const answers = await Promise.all(members(scope).map((id) => host.runningSessions(id)));
+    const known = answers.filter((live) => live !== null);
+    return known.length ? [...new Set(known.flat())] : null;
   }
 
   async function finish(scope: string): Promise<void> {
     const chatId = lastChat.get(scope);
     if (!chatId) return;
-    // The engine may know of a run the event stream missed.
-    if ((await engineRunning(scope))?.length) return;
+    // The engine may know of a run the event stream missed. It may also never send an event for
+    // it (a chat whose home it cannot read), so the scope is looked at again later; the turn
+    // keeps its chat until then.
+    if ((await engineRunning(scope))?.length) {
+      if (!timers.has(scope) && quietIn(scope)) quietSoon(scope, options.busyRecheckMs ?? 4 * options.quietMs);
+      return;
+    }
     const sessions = turns.get(scope) ?? new Set<string>();
     turns.delete(scope);
     await options.quiet({ scope, chatId, sessions });
@@ -199,7 +207,7 @@ export function createBrainActivity(options: BrainActivityOptions) {
       announced.set(sessionId, Date.now());
     },
     async pruneAll(): Promise<void> {
-      for (const id of [...running.keys()]) await prune(id).catch(() => undefined);
+      await Promise.all([...running.keys()].map((id) => prune(id).catch(() => undefined)));
     },
     /** A chat runs in the brain's own workspace or in one in its folder. */
     writing: (scope: string): boolean => !quietIn(scope),
