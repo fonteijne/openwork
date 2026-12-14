@@ -131,7 +131,12 @@ describe("de breinen-MCP", () => {
     expect(text(await callBrainTool(tools, "breinen_lijst", {}))).toContain("- Sales: Offertes en klanten. (bijgewerkt 2026-10-30 09:00)");
     const found = text(await callBrainTool(tools, "brein_zoeken", { brein: "sales-brein", vraag: "intake" }));
     expect(found).toContain("knowledge/offerteproces.md");
+    expect(found).not.toContain("begin bij");
     expect(refreshed).toEqual(["w1"]);
+    // Searching starts at the template's table of contents, when the brain has one.
+    await mkdir(join(sales, "_system"), { recursive: true });
+    await writeFile(join(sales, "_system/Index.md"), "# Index\n\n- [[offerteproces]]\n");
+    expect(text(await callBrainTool(tools, "brein_zoeken", { brein: "Sales", vraag: "intake" }))).toStartWith("Brein Sales (begin bij _system/Index.md):\n");
     const read = text(await callBrainTool(tools, "brein_lezen", { brein: "Sales", pad: "knowledge/offerteproces.md" }));
     expect(read).toContain("Uit het brein Sales, knowledge/offerteproces.md");
     expect(read).toContain("Eerst intake");

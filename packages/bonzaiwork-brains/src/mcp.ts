@@ -46,7 +46,7 @@ export const BRAIN_TOOLS = [
   {
     name: "persoonlijk_brein_lezen",
     description: "Lees één Markdown-bestand uit het persoonlijke brein van de gebruiker. Geeft de inhoud en de versie die je meegeeft bij bewerken.",
-    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of knowledge/index.md)" } }, required: ["pad"] },
+    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of _system/Index.md)" } }, required: ["pad"] },
   },
   {
     name: "persoonlijk_brein_zoeken",
@@ -70,7 +70,7 @@ export const BRAIN_TOOLS = [
   },
   {
     name: "brein_zoeken",
-    description: "Zoek in een ander gedeeld brein (alleen lezen). Volgt knowledge/index.md en zoekt daarna op woorden. Gebruik wat je vindt in het huidige project, met de bron erbij.",
+    description: "Zoek in een ander gedeeld brein (alleen lezen). Begint bij _system/Index.md, de inhoudsopgave van het brein, en zoekt daarna op woorden. Gebruik wat je vindt in het huidige project, met de bron erbij.",
     inputSchema: { type: "object", properties: { brein: { ...str, description: "Naam van het brein uit breinen_lijst" }, vraag: str }, required: ["brein", "vraag"] },
   },
   {
@@ -181,9 +181,9 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
   await access.refresh(brain.id).catch(() => undefined);
   if (name === "brein_zoeken") {
     const query = text("vraag");
-    const index = await readFile(join(brain.root, "knowledge", "index.md"), "utf8").catch(() => null);
+    const index = await readFile(join(brain.root, "_system", "Index.md"), "utf8").catch(() => null);
     const found = await search(brain.root, [], query);
-    return ok(`Brein ${brain.name}${index ? ` (begin bij knowledge/index.md)` : ""}:\n${found}`);
+    return ok(`Brein ${brain.name}${index ? ` (begin bij _system/Index.md)` : ""}:\n${found}`);
   }
   const checked = await brainPath(brain.root, text("pad"), []);
   if (!checked.ok) return refuse(checked.reason);

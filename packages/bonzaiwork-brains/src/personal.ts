@@ -39,7 +39,7 @@ export const APP_RULES = `# Werken in BonzaiWork
 `;
 
 /**
- * The personal `AGENTS.md` names paths in the personal brain (`SOUL.md`, `HARNESS/…`, `knowledge/…`),
+ * The personal `AGENTS.md` names paths in the personal brain (`SOUL.md`, `HARNESS/…`, `_system/…`),
  * but the chat usually runs in another project.
  */
 const PERSONAL_PATHS = "Dit komt uit het persoonlijke brein. Een pad hieronder is een pad in dat brein: buiten het project \"Mijn agent\" lees en schrijf je het met de `persoonlijk_brein_*`-tools, niet in het project van de chat.";
@@ -86,7 +86,7 @@ export type PathCheck = { ok: true; path: string; absolute: string } | { ok: fal
  */
 export async function brainPath(root: string, requested: string, excluded: readonly string[]): Promise<PathCheck> {
   const cleaned = requested.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
-  if (!cleaned || isAbsolute(cleaned) || /^[a-z]:/i.test(cleaned)) return { ok: false, reason: "Gebruik een pad binnen het brein, bijvoorbeeld knowledge/index.md." };
+  if (!cleaned || isAbsolute(cleaned) || /^[a-z]:/i.test(cleaned)) return { ok: false, reason: "Gebruik een pad binnen het brein, bijvoorbeeld _system/Index.md." };
   const path = posix.normalize(cleaned);
   if (path === ".." || path.startsWith("../")) return { ok: false, reason: "Dit pad valt buiten het brein." };
   if (!/\.md$/i.test(path)) return { ok: false, reason: "Alleen Markdown-bestanden (.md)." };
