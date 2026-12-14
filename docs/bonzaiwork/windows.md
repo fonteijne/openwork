@@ -49,13 +49,12 @@ Alles hieronder is dus niet getest.
 | W14 | Persoonlijk brein: geschiedenis buiten de map | `--git-dir` in userData (`%APPDATA%`), `--work-tree` de notitiemap, mogelijk op een andere schijf | `src/sync.ts` `initLocal` | Geen geschiedenis voor een vault op `D:\` |
 | W15 | Skills en commando's in elke chat | Junctions `<OPENCODE_CONFIG_DIR>\skills` en `\commands` naar de map met wat de app levert (`userData\bonzaiwork\managed`; geen beheerdersrechten nodig) | `apps/server/src/downstream-hooks.ts` `setEngineGlobalContext` | De skills en commando's van de app ontbreken in chats; of een bijlage van een skill is niet te lezen (de allow-regel gebruikt beide scheidingstekens) |
 | W16 | Atomisch opslaan | Schrijven naar een tijdelijk bestand, dan `rename` over het oude; op Windows kan dat `EPERM` geven als een virusscanner het bestand open heeft | `src/registry.ts`, `src/server-hooks.ts` (voorstellen), `bonzaiwork-routines/src/routines.ts` | Instellingen of routines worden niet opgeslagen |
-| W17 | Regeleinden | Gebundelde git met `core.autocrlf=false`; notities met CRLF (Kladblok) gaan zo de geschiedenis in. De OKF-frontmatter leest CRLF; de werkwijze- en ICM-lezers splitsen op `\n` en laten een `\r` staan | `src/okf.ts`, `src/icm.ts`, `src/workflows.ts` | Gemengde regeleinden in een team; een stapcontract dat net niet herkend wordt |
+| W17 | Regeleinden | Gebundelde git met `core.autocrlf=false`; notities met CRLF (Kladblok) gaan zo de geschiedenis in | `src/git.ts` | Gemengde regeleinden in een team |
 | W18 | Bestandsnamen | `:`, `?`, `*` en namen als `CON` mogen niet; een repo van een Mac-collega kan ze bevatten; paden langer dan 260 tekens | git-checkout in `src/sync.ts` | Clone of bijwerken faalt voor iedereen op Windows |
 | W19 | OneDrive "Bestanden op aanvraag" | Zoeken slaat bestanden die alleen online staan niet expliciet over | `src/mcp.ts` (zoeken), `src/personal.ts` | Zoeken haalt de hele vault binnen of hangt |
 | W20 | `gh` vinden | `PATH` (met `;`), daarna `%ProgramFiles%\GitHub CLI\gh.exe` en `%LOCALAPPDATA%\Programs\GitHub CLI\gh.exe` | `src/proposals.ts` `findGh` | Geen pull request, alleen de link "Voorstel maken" |
 | W21 | `gh` starten | Een eigen, kleine omgeving (geen `GIT_*`); of `gh` zo zijn login vindt (Windows Credential Manager) is niet bekend | `src/proposals.ts` `ghEnvironment` | Idem |
 | W22 | Routines en tijdzones | Tijdzone van het apparaat via `Intl`; Windows-zonenamen worden IANA | `apps/bonzaiwork/src/lib/schedule.ts` | Routine op het verkeerde uur |
-| W23 | Paden in de UI | De kennisnotitie en `fileName()` gaan uit van `/`; een pad met `\` vindt het concept niet | `apps/bonzaiwork/src/features/brain/concept-facts.tsx` | "Klopt" en de vertrouwensregel ontbreken bij een notitie |
 | W24 | Claude Code nooit starten | `OPENCODE_CLAUDE_PATH` is `/nonexistent/bonzaiwork/claude-code-disabled`; op Windows wordt dat `<schijf>:\nonexistent\…`. Een gebruiker kan die map zonder beheerdersrechten in de schijfroot aanmaken (alleen met eigen rechten, dus geen escalatie) | `packages/bonzaiwork-policy/src/index.ts` `NO_CLAUDE_CODE_PATH` | De engine start een `claude` die daar staat; `claude-agent` blijft door de engine-policy wel onbruikbaar (README, "Claude Code") |
 
 ## 3. Handmatige test
@@ -92,16 +91,14 @@ Windows 11 x64. Per regel: afvinken, met datum en uitkomst.
 - [ ] Persoonlijk brein op `D:\Notities`: vastleggen, geschiedenis, terugzetten (W14).
 - [ ] `/verwerk` en de skill `okf-query` werken in een project zonder eigen skills, en `icm-architect` leest zijn `references/` (W15).
 - [ ] Een repo met een bestand `vraag?.md` of een heel lang pad: duidelijke melding, de rest werkt (W18).
-- [ ] Een notitie met CRLF uit Kladblok: OKF-controle, index en log kloppen; een stapcontract met CRLF wordt
-      herkend (W17).
+- [ ] Een notitie met CRLF uit Kladblok gaat ongewijzigd de geschiedenis in en komt zo bij een collega (W17).
 
-**Overig (W16, W19–W23)**
+**Overig (W16, W19–W22)**
 
 - [ ] Instellingen en routines overleven een herstart, ook met Defender aan (W16).
 - [ ] Vault in OneDrive met bestanden op aanvraag: zoeken blijft snel en haalt niets binnen (W19).
 - [ ] `winget install GitHub.cli` + `gh auth login`: "Als voorstel delen" maakt een pull request (W20, W21).
 - [ ] Een routine om 9:00 draait om 9:00 lokale tijd, ook na de overgang naar zomertijd (W22).
-- [ ] Een kennisnotitie openen uit de zijbalk: "Klopt" staat erbij (W23).
 
 ## 4. Regels voor verdere ontwikkeling zonder Windows-machine
 

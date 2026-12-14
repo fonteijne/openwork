@@ -472,7 +472,7 @@ type BrainStatus = {
   error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log
   pendingTrust: { path: string; kind: "config" | "plugin" | "agent" | "command" | "script"; mcpServers: string[] }[];
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];             // OKF/ICM-structuur (Nederlands)
+  warnings: string[];             // advies dat niets blokkeert (Nederlands)
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
   proposal: { branch: string; url: string | null; manual: boolean } | null; // "via voorstel"
 };
@@ -498,16 +498,10 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/remote` | host | `{ url }`: privérepo aan het persoonlijke brein koppelen |
 | `POST /bonzaiwork/brains/:workspaceId/restore` | host | `{ commit, path? }`: notitie terugzetten, of zonder `path` de beurt terugdraaien |
 | `GET` / `PUT /bonzaiwork/brains/:workspaceId/reads` | client / host | `{ brains }`: andere breinen die dit project zonder vragen mag raadplegen; de server beantwoordt die vragen |
-| `GET /bonzaiwork/brains/:workspaceId/workflows` | client | `{ workflows: [{ name, title, task, runs, stages: [{ id, task, outputs, check: { kind, text }, state, failure, missing }] }] }`; `state`: `waiting` / `ready` / `check` / `done` / `failed` |
-| `POST /bonzaiwork/brains/:workspaceId/workflows/:name/stages/:stage/start` | host | `{ title, prompt }` voor een nieuwe chat; `409 { code: "missing_input", missing }` |
-| `POST /bonzaiwork/brains/:workspaceId/workflows/:name/stages/:stage/check` | host | `{ verdict: "pass" \| "fail", reason? }` van een persoon, of `{ model: true }` → `{ title, prompt }` |
-| `POST /bonzaiwork/brains/:workspaceId/workflows/:name/runs` | host | `{ subject }`: nieuwe run, de vorige naar `_runs/` |
 | `GET /bonzaiwork/brains/:workspaceId/candidate` | host | `{ repository: { remote, branch, ssh } \| null }`: is de projectmap al een git-repo? |
 | `POST /bonzaiwork/brains/:workspaceId/adopt` | host | "Als brein synchroniseren": repo met SSH-link wordt een brein zoals hij is |
-| `POST /bonzaiwork/brains/:workspaceId/publish` | host | `{ url, name }`: "Deel als nieuw brein" in een lege repo; `409 remote_not_empty` / `already_repository` |
-| `POST /bonzaiwork/brains/:workspaceId/setup` | host | `{ name, description }`: breinsjabloon in een lege repo, daarna delen |
-| `GET /bonzaiwork/brains/:workspaceId/concept?path=` | client | `{ concept }`: OKF-type, status, verlopen, schrijver, nakijkers, vertrouwensniveau, bronnen |
-| `POST /bonzaiwork/brains/:workspaceId/verify` | host | `{ path }`: "Klopt" vastleggen in de notitie |
+| `POST /bonzaiwork/brains/:workspaceId/publish` | host | `{ url }`: "Deel als nieuw brein" in een lege repo; `409 remote_not_empty` / `already_repository` |
+| `POST /bonzaiwork/brains/:workspaceId/setup` | host | breinsjabloon in een lege repo, daarna delen (een body wordt genegeerd) |
 | `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_HARNESS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
@@ -515,7 +509,7 @@ type BrainStatus = {
 
 Schermen: statuspil in de projectkop, kaarten boven de composer (conflict, vertrouwen, voorkeur), één
 regel onder de beurt, "Uit een gedeeld brein" in Nieuw project, onboardingstap "Je persoonlijke brein",
-Projectinstellingen → Brein, Instellingen → Breinen, en de OKF-gegevens boven een kennisnotitie.
+Projectinstellingen → Brein en Instellingen → Breinen.
 Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 [`brein-beheer.md`](./brein-beheer.md).
 
