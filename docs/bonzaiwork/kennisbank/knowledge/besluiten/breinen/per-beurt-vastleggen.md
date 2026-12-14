@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
 status: draft
 ---
 # Per beurt vastleggen en versturen

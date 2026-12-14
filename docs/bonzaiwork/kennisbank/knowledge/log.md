@@ -1,13 +1,17 @@
 # Logboek
 
 ## 2026-12-14
-* **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Deprecation**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Per beurt vastleggen en versturen](besluiten/breinen/per-beurt-vastleggen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Project is een workspace](besluiten/platform/project-is-workspace.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Een eigen aanhaakpunt voor server-uitbreidingen](besluiten/platform/server-hooks-aanhaakpunt.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Deprecation**: [Kennis in OKF, acties in ICM](besluiten/breinen/okf-en-icm.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Skills komen uit de app](besluiten/breinen/skills-uit-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Synchronisatie is code, geen instructie](besluiten/breinen/sync-is-code.md) - sessie op claude/laughing-thompson-1ta5vn

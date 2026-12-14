@@ -18,7 +18,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
 status: draft
 ---
 # Een eigen aanhaakpunt voor server-uitbreidingen

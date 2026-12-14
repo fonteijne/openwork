@@ -13,7 +13,7 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
 status: draft
 ---
 # Brein
