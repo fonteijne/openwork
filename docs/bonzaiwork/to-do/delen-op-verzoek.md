@@ -4,6 +4,9 @@ Stand: 14 december 2026. Er is niets van gebouwd. De richting is besloten: het m
 vervanging en zonder schakelaar (§9). De getallen bij "Omvang" zijn schattingen uit het lezen van de
 code, geen metingen. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
 
+In welke volgorde het gebouwd wordt, en door welke subagents, staat in
+[`delen-op-verzoek-bouwplan.md`](./delen-op-verzoek-bouwplan.md).
+
 ## Waarom
 
 Een projectbrein wordt nu na elke beurt vastgelegd en verstuurd. Wie in een project werkt, deelt dus
