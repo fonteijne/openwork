@@ -497,8 +497,7 @@ de gedeelde laag, dus de server schrijft na akkoord en de eigen deelkaart is de 
 ### 9a. Wat er per onderdeel gebeurt
 
 Onderdelen die uitgaan van de oude indeling van een brein (`knowledge/` volgens OKF, `workflows/` volgens
-ICM) of van een sessie die ín het brein draait. Besloten op 14 december 2026, behalve waar "nog te
-bespreken" staat.
+ICM) of van een sessie die ín het brein draait. Besloten op 14 december 2026.
 
 **Kennis (OKF)**
 
@@ -510,7 +509,7 @@ bespreken" staat.
 | D | De routine "Wat is er nieuw in je breinen" | `personal-page.tsx` | Eruit; als functie na de MVP (§8) |
 | E | "Wekelijks onderhoud" | `brain-tab.tsx`, vraagt de skill `okf-lint`, die de app niet meer levert | Eruit; als functie na de MVP (§8) |
 | F | "Brein inrichten" als sessie | `brain-tab.tsx`, vraagt de skill `icm-architect`, die de app niet meer levert | Eruit. Een lege repository inrichten met het sjabloon blijft |
-| G | Zoeken in een ander brein begint bij `knowledge/index.md` | `mcp.ts`, `brein_zoeken` | Nog te bespreken |
+| G | Zoeken in een ander brein begint bij `knowledge/index.md` | `mcp.ts`, `brein_zoeken` | Aanpassen: beginnen bij `_system/Index.md`, de inhoudsopgave van het sjabloon |
 | H | De oude sjablonen en hun schakelaars | `template.ts`, `templates/common/` | Eruit |
 
 **Werkwijzen (ICM)**
@@ -527,10 +526,27 @@ bespreken" staat.
 | K | Taken (`taken.md`) | Beide: eigen taken in de werkmap, teamtaken in de gedeelde laag. Een taak die privé staat kan de gebruiker alsnog met het team delen. Afvinken in de gedeelde laag deelt na 5 seconden (V3) |
 | L | Geschiedenis en "Herstellen" | Beide tonen, apart. Iets terugzetten in de gedeelde laag is een deelactie en vraagt een bevestiging |
 | M | Updates van een project | Alleen wat er gedeeld is, van wie |
-| N | Vertrouwen (kaart "Toestaan", sparse-checkout) | Nog te bespreken |
-| O | Conflicten | Een conflict moet altijd opgemerkt worden; hulp bij het samenvoegen mag naar na de MVP. Nog te bespreken wat de MVP precies doet |
+| N | Vertrouwen (kaart "Toestaan", sparse-checkout) | De app koppelt uit de gedeelde laag alleen skills en commando's die uit tekst bestaan. Wat iets kan uitvoeren (koppelingen, plugins, agents, scripts, commando's met shell) laadt niet. Heeft een skill of commando een koppeling nodig, dan legt de gebruiker die zelf aan. De kaart en de sparse-checkout vervallen |
+| O | Conflicten | Altijd opmerken, niets kwijtraken: wijzigde een collega dezelfde notitie net eerder, dan wordt de eigen versie niet gedeeld, krijgt de gebruiker een melding en blijft zijn versie in de werkmap. Geen hulp bij samenvoegen in de MVP (§8). Voor `taken.md` en de hub van het project, waar iedereen regels aan toevoegt, behoudt de app beide toevoegingen |
 | P | "Deel als nieuw brein" en "Als brein synchroniseren" | Vervangen door één actie op een project (werktitel "Gedeelde laag toevoegen"). De tekst bepaalt een UX-expert; alle teksten staan in `src/copy.ts` en zijn zonder verdere wijziging aan te passen |
-| Q | Uitgesloten mappen van het persoonlijke brein | Nog te bespreken |
+| Q | Uitgesloten mappen van het persoonlijke brein | Blijft zoals het is. Vóór de livegang van de MVP beoordelen of het in de nieuwe opzet nog nodig is (§9b) |
+
+### 9b. Voorwaarden en poorten voor de livegang van de MVP
+
+**Voorwaarde.** Delen gaat in de MVP rechtstreeks naar de hoofdbranch (V6). De repositories van de
+projectbreinen zetten we zelf op: ze moeten zo ingesteld zijn dat teamleden rechtstreeks naar de
+hoofdbranch mogen versturen. Het projectbrein-sjabloon schrijft nu een beschermde branch met merge requests
+voor; die tekst en de checklist in het sjabloon gaan mee.
+
+**Poort: uitgesloten mappen beoordelen (Q).** Vóór de livegang beslissen of deze functie blijft. De vragen:
+
+- Is hij nog nodig nu een sessie in een project alleen via de hulpmiddelen van het persoonlijke brein bij
+  de rest van dat brein komt?
+- Wat beschermt hij nog dat de nieuwe opzet niet al beschermt (een sessie in "Mijn agent" zelf)?
+- Wat kost het om hem te houden (instelling, regels in de engine, uitzondering in de geschiedenis) tegen
+  wat het kost om hem weg te halen?
+
+Uitkomst: houden, vereenvoudigen of weghalen, vastgelegd als besluit.
 
 ## 10. Nog te meten
 
