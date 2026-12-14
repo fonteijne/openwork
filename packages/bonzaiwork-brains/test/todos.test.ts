@@ -15,16 +15,15 @@ afterEach(async () => { await world?.dispose(); });
 const onServer = async (w: World, path: string) => (await w.git.run(["show", `main:${path}`], { cwd: w.bare })).stdout;
 
 const TODOS = "# Taken\n\n- [ ] Offerte sturen @anna 📅 2026-11-20\n- [ ] Reactie van de leverancier @bram ⏳ 2026-11-19\n- [ ] Demo voorbereiden\n";
-const concept = "---\ntype: Process\ntitle: Offerteproces\ndescription: Hoe een offerte de deur uit gaat.\n---\n# Offerteproces\n\n- [ ] Voorbeeld toevoegen @anna 📅 2026-12-01\n";
+const note = "---\ntype: Process\ntitle: Offerteproces\ndescription: Hoe een offerte de deur uit gaat.\n---\n# Offerteproces\n\n- [ ] Voorbeeld toevoegen @anna 📅 2026-12-01\n";
 
 describe("taken in een brein", () => {
-  test("de notatie komt door de OKF- en geheimencontrole, ook in een concept en met team.md", async () => {
+  test("de notatie komt door de geheimencontrole, ook in een notitie met een kop en met team.md", async () => {
     world = await createWorld();
-    await world.seed({ "knowledge/index.md": "---\nokf_version: \"0.2\"\n---\n# Kennis\n" });
     const a = await world.user("Anna");
     await a.write("taken.md", TODOS);
     await a.write("team.md", "# Team\n\n| Naam | Wie |\n|---|---|\n| @anna | Anna <anna@example.invalid> |\n| @bram | Bram <bram@example.invalid> |\n");
-    await a.write("knowledge/offerteproces.md", concept);
+    await a.write("knowledge/offerteproces.md", note);
     const status = await a.sync.recordOwn();
     expect(status.state).toBe("synced");
     expect(status.error ?? null).toBeNull();

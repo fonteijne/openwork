@@ -13,7 +13,6 @@ import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts"
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
 import { applyTemplate } from "./template.ts";
-import { listWorkflows, modelCheckPrompt, newRun, recordCheck, startStage } from "./workflows.ts";
 import { remoteProblemMessage } from "./messages.ts";
 import { BrainRegistry } from "./registry.ts";
 import { createProposalService, type ProposalService } from "./proposals.ts";
@@ -199,8 +198,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const allowFileProtocol = options.allowFileProtocol ?? environment.BONZAIWORK_TEST_FILE_REMOTES === "1";
   const prepareTimeoutMs = options.prepareTimeoutMs ?? 5_000;
   // The BonzaiWork-onderdelen come from the app (harness.ts). BONZAIWORK_HARNESS=0 is the switch
-  // back to the old setup as a whole: the personal brain's own skills folder counts in every
-  // project, nothing else, and a new personal brain gets the old OKF/ICM template.
+  // back to the old setup of skills: the personal brain's own skills folder counts in every
+  // project, nothing else.
   const harnessEnabled = options.harness ?? environment.BONZAIWORK_HARNESS?.trim() !== "0";
   const sshOptions: SshOptions = { knownHostsFile: join(stateDirectory, "known_hosts"), platform, environment, ...options.ssh };
   const registry = new BrainRegistry(join(stateDirectory, "brains.json"));
@@ -308,15 +307,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let ready = false;
   /** What the engine's config folder holds now, for `GET /bonzaiwork/harness`. */
   let harnessItemsView: HarnessView[] = [];
-  // New project brains start from the shared PARACODE starter (templates/project-brain/, pulled from
-  // fonteijne/project-brain-template). BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0 is the switch back to the
-  // old OKF/ICM team template.
-  const legacyProjectTemplate = environment.BONZAIWORK_PROJECT_BRAIN_TEMPLATE?.trim() === "0";
-  // A new personal brain (the main agent's) starts from the bonzaiwork-brain starter
-  // (templates/personal-brain/, pulled from fonteijne/bonzaiwork-brain). BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0
-  // is the switch back to the old OKF/ICM personal template, and so is BONZAIWORK_HARNESS=0:
-  // that is the old setup of skills and the personal brain as a whole.
-  const legacyPersonalTemplate = environment.BONZAIWORK_PERSONAL_BRAIN_TEMPLATE?.trim() === "0" || !harnessEnabled;
   let markStarted = () => {};
   const started = new Promise<void>((resolve) => { markStarted = resolve; });
   const whenStarted = (handle: BrainsRoute["handle"]): BrainsRoute["handle"] => async (request, params) => {
@@ -329,7 +319,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record), legacyProjectTemplate, legacyPersonalTemplate });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record) });
   }
 
   /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
@@ -861,7 +851,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`), excluded,
         author, save: (next) => registry.upsert(next), log, platform,
       });
-      await applyTemplate(workspace.path, { kind: "personal", name: text(body, "name") || "Mijn agent", description: "", now: new Date(), legacyPersonal: legacyPersonalTemplate });
+      await applyTemplate(workspace.path, "personal");
       await registry.upsert(created.snapshot);
       created.dispose();
       sync = await activate(created.snapshot, workspace.path);
@@ -917,42 +907,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     made.dispose();
     const sync = await activate(made.snapshot, workspace.path);
     const status = how === "publish"
-      ? await sync.firstShare({ name: text(body, "name") || workspace.path.split(/[\\/]/).filter(Boolean).at(-1) || "Brein", description: text(body, "description") ?? "" })
+      ? await sync.firstShare()
       : await sync.prepareTurn();
     await refreshPolicies();
     return json({ workspaceId, status });
-  }
-
-  /** Workflows run in any project folder that has them (plan §6.5); status comes from disk. */
-  async function workflows(request: Request, params: Record<string, string>, action: "list" | "run" | "start" | "check"): Promise<Response> {
-    const workspace = host?.workspaces().find((entry) => entry.id === params.workspaceId);
-    if (!workspace) return failure(404, "workspace_not_found", "Workspace not found.");
-    const root = workspace.path;
-    const name = params.name ?? "";
-    const stage = params.stage ?? "";
-    if (action === "list") return json({ workflows: await listWorkflows(root) });
-    if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
-    const body = (await readBody(request)) ?? {};
-    if (action === "run") {
-      const run = await newRun(root, name, text(body, "subject") ?? "", new Date());
-      return json({ run, workflows: await listWorkflows(root) });
-    }
-    if (action === "start") {
-      const started = await startStage(root, name, stage);
-      if (!started.ok) {
-        const userMessage = started.reason === "missing_input" ? `Deze invoer ontbreekt of is leeg: ${started.missing.join(", ")}` : "Deze stap kan nog niet starten.";
-        return json({ code: started.reason, message: userMessage, userMessage, missing: started.missing }, 409);
-      }
-      return json(started);
-    }
-    if (body.model === true) {
-      const prompt = await modelCheckPrompt(root, name, stage);
-      return prompt ? json({ prompt, title: `Controle: ${stage.replace(/^\d{2}_/, "")}` }) : failure(404, "stage_not_found", "Stage not found.");
-    }
-    const verdict = body.verdict === "pass" || body.verdict === "fail" ? body.verdict : null;
-    if (!verdict) return failure(400, "invalid_verdict", "Send verdict pass or fail.");
-    const checked = await recordCheck(root, name, stage, { verdict, reason: text(body, "reason") ?? null, by: author().name, at: new Date() });
-    return checked ? json({ stage: checked }) : failure(404, "stage_not_found", "Stage not found.");
   }
 
   /** "Breinen die dit project zonder vragen mag raadplegen" (plan §5.2, §8.2). */
@@ -1196,13 +1154,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       },
     },
     {
-      method: "GET", path: "/bonzaiwork/brains/:workspaceId/workflows", auth: "client",
-      handle: (request, params) => workflows(request, params, "list"),
-    },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/workflows/:name/runs", auth: "host-token", handle: (request, params) => workflows(request, params, "run") },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/workflows/:name/stages/:stage/start", auth: "host-token", handle: (request, params) => workflows(request, params, "start") },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/workflows/:name/stages/:stage/check", auth: "host-token", handle: (request, params) => workflows(request, params, "check") },
-    {
       method: "GET", path: "/bonzaiwork/brains/:workspaceId/reads", auth: "client",
       handle: (request, params) => reads(request, params.workspaceId),
     },
@@ -1213,30 +1164,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/adopt", auth: "host-token", handle: (request, params) => become(request, params.workspaceId, "adopt") },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/publish", auth: "host-token", handle: (request, params) => become(request, params.workspaceId, "publish") },
-    {
-      method: "POST", path: "/bonzaiwork/brains/:workspaceId/setup", auth: "host-token",
-      handle: async (request, params) => {
-        const body = (await readBody(request)) ?? {};
-        return act(params.workspaceId, (sync) => sync.setUp({ name: text(body, "name") ?? "", description: text(body, "description") ?? "" }));
-      },
-    },
-    {
-      method: "GET", path: "/bonzaiwork/brains/:workspaceId/concept", auth: "client",
-      handle: async (request, params) => {
-        const path = new URL(request.url).searchParams.get("path") ?? "";
-        return act(params.workspaceId, async (sync) => ({ concept: await sync.concept(path) }));
-      },
-    },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/setup", auth: "host-token", handle: (_request, params) => act(params.workspaceId, (sync) => sync.setUp()) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/skills/adopt", auth: "host-token", handle: (request, params) => adoptSkill(request, params.workspaceId) },
     { method: "PUT", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
     { method: "DELETE", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
-    {
-      method: "POST", path: "/bonzaiwork/brains/:workspaceId/verify", auth: "host-token",
-      handle: async (request, params) => {
-        const body = (await readBody(request)) ?? {};
-        return act(params.workspaceId, (sync) => sync.verify(text(body, "path") ?? ""));
-      },
-    },
   ] satisfies BrainsRoute[]).map((route) => ({ ...route, handle: whenStarted(writable(route)) }));
   // The MCP routes first: `/bonzaiwork/brains/mcp` must never match `/bonzaiwork/brains/:workspaceId`.
   routes.unshift(...mcpRoutes.map((route) => ({ ...route, handle: whenStarted(route.handle) })));

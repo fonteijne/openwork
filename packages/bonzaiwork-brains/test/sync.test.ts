@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chmod, lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { BrainCloneError, BrainSync } from "../src/sync.ts";
@@ -277,7 +277,6 @@ describe("wat er meegaat", () => {
     await a.write(".opencode/skills/pptx/maak.py", "print(2)\n");
     await a.write(".opencode/openwork/inbox/bijlage.md", "privé\n");
     await a.write("knowledge/groot.md", "x".repeat(2000));
-    await a.write("workflows/offerte/01_intake/output/run.md", "per run\n");
     const turn = await a.sync.finishTurn({ title: "Mix", chatId: "ses_m" });
     expect(turn.shared).toBe(true);
     const files = (await world.git.ok(["show", "--name-only", "--format=", "main"], { cwd: world.bare })).trim().split("\n").sort();
@@ -323,6 +322,22 @@ describe("wat er meegaat", () => {
     expect(half.status.error).not.toContain("knowledge/a.md");
     await a.write("knowledge/b.md", "# B\n");
     expect((await a.sync.finishTurn({ title: "Opgeruimd", chatId: "ses_g2" })).status.state).toBe("synced");
+  });
+  test("een buiten de chat opgelost geheim deelt met Opnieuw proberen; een weggehaald bestand laat het brein niet op Actie nodig staan (#23)", async () => {
+    world = await createWorld();
+    const a = await world.user("Anna");
+    const key = "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB";
+    await a.write("knowledge/a.md", `# A\n${key}\n`);
+    expect((await a.sync.finishTurn({ title: "x", chatId: "s" })).status).toMatchObject({ state: "error", repairable: false, fixInNotes: true });
+    // Fixed in Obsidian: no turn follows, only the button.
+    await a.write("knowledge/a.md", "# A\n");
+    expect(await a.sync.share()).toMatchObject({ state: "synced", error: null, repairable: false, fixInNotes: false });
+    expect(await onServer(world, "knowledge/a.md")).toBe("# A\n");
+    await a.write("knowledge/b.md", `# B\n${key}\n`);
+    expect((await a.sync.finishTurn({ title: "y", chatId: "s" })).status.state).toBe("error");
+    await rm(join(a.path, "knowledge/b.md"));
+    // Nothing is left to record; the block is still over.
+    expect(await a.sync.share()).toMatchObject({ state: "synced", error: null });
   });
 });
 

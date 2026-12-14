@@ -2,9 +2,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path";
 
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
-import { checkContract, contentWarnings, isStageContract } from "./icm.ts";
-import { describeConcept, isConceptPath, isKnowledgePath, isReserved, KNOWLEDGE, mergeLogs, planKnowledge, renderIndexes, withVerified, type ConceptView, type StagedChange } from "./okf.ts";
-import { applyTemplate, type TemplateOptions } from "./template.ts";
+import { applyTemplate } from "./template.ts";
 import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import type { ProposalService } from "./proposals.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
@@ -70,13 +68,13 @@ export type BrainStatus = {
    * history): "Herstellen" puts it back. Any other error is retried with "Opnieuw proberen".
    */
   repairable: boolean;
-  /** The error is in the notes themselves (OKF, a stage contract, a secret): a chat can fix it. */
+  /** The error is in the notes themselves (a secret, an unsafe name): a chat can fix it. */
   fixInNotes: boolean;
   /** Items waiting for the user's decision; they are not in the folder (needs_trust). */
   pendingTrust: TrustItem[];
   /** New files that were not shared by themselves (plan §4.3). */
   unshared: Unshared[];
-  /** Advice that blocks nothing (a long AGENTS.md, a source put back). */
+  /** Advice that blocks nothing (copies kept apart, a revert that could not be done). */
   warnings: string[];
   /** Personal brain: folders the AI does not open. */
   excluded: string[];
@@ -99,16 +97,10 @@ export type BrainSyncOptions = {
   retryDelaysMs?: readonly number[];
   sizeLimitBytes?: number;
   platform?: NodeJS.Platform;
-  /** `generated.by` for the AI's changes: `bonzaiwork/<version>` (plan §6.2). */
-  producer?: string;
   /** Makes merge or pull requests in mode "proposal" (plan §4.4). */
   proposals?: ProposalService;
   /** True while a chat may write in this folder: background work waits (plan §4.2). */
   busy?: () => Promise<boolean>;
-  /** A new project brain gets the old OKF/ICM team template, not the PARACODE starter (BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0). */
-  legacyProjectTemplate?: boolean;
-  /** A new personal brain gets the old OKF/ICM template, not the bonzaiwork-brain starter (BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0). */
-  legacyPersonalTemplate?: boolean;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
@@ -403,9 +395,8 @@ export class BrainSync {
     return { staged: (await this.run(["diff", "--cached", "--quiet"])).exitCode === 1 };
   }
 
-  private async commit(message: string, actor: "ai" | "own", note: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
-    const content = await this.content(actor, note);
-    if (content.blockedBy) return { committed: false, blockedBy: content.blockedBy };
+  private async commit(message: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
+    this.warnings = [];
     const { staged, secrets } = await this.stage(new Set(include));
     if (secrets?.length) {
       this.problem = { kind: "error", cause: "secret", message: SYNC_MESSAGES.secret(secrets) };
@@ -421,106 +412,7 @@ export class BrainSync {
 
   /** The user's own changes since the last turn (Obsidian, Finder), in a commit of their own. */
   private commitOwn(): Promise<{ committed: boolean; blockedBy?: string }> {
-    return this.commit("Eigen wijzigingen\n\nVia BonzaiWork\n", "own", "eigen wijziging");
-  }
-
-  /** `path`, or `path` with -2, -3 … before the extension when it exists already. */
-  private async freeName(path: string): Promise<string> {
-    const dot = path.toLowerCase().endsWith(".md") ? path.length - 3 : path.length;
-    for (let index = 1; index < 100; index += 1) {
-      const candidate = index === 1 ? path : `${path.slice(0, dot)}-${index}${path.slice(dot)}`;
-      if (!await stat(join(this.record.path, candidate)).catch(() => null)) return candidate;
-    }
-    return `${path.slice(0, dot)}-${Date.now()}${path.slice(dot)}`;
-  }
-
-  private async isFile(path: string): Promise<boolean> {
-    return (await stat(join(this.record.path, path)).catch(() => null))?.isFile() ?? false;
-  }
-
-  private async inHead(path: string): Promise<boolean> {
-    return (await this.run(["cat-file", "-e", `HEAD:${path}`])).exitCode === 0;
-  }
-
-  private async writeFiles(files: ReadonlyMap<string, string>): Promise<string[]> {
-    const written: string[] = [];
-    for (const [path, content] of files) {
-      const target = join(this.record.path, path);
-      if (await readFile(target, "utf8").catch(() => null) === content) continue;
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, content);
-      written.push(path);
-    }
-    return written;
-  }
-
-  /** index.md for every knowledge folder, as the concepts on disk say. */
-  private async regenerateIndexes(): Promise<string[]> {
-    return this.writeFiles(await renderIndexes(this.record.path));
-  }
-
-  /**
-   * OKF and ICM before a commit (plan §6.5): sources stay as they were,
-   * concepts must be conformant, `generated` and `log.md` are filled in by
-   * BonzaiWork, indexes follow the concepts, stage contracts must be whole.
-   * Runs on the work tree; stage() picks the result up.
-   */
-  private async content(actor: "ai" | "own", note: string): Promise<{ blockedBy?: string }> {
-    const changed = await this.changedFiles();
-    this.warnings = [];
-    const okf = await this.isFile(`${KNOWLEDGE}/index.md`);
-    if (okf && changed.some((change) => isKnowledgePath(change.path))) {
-      const by = actor === "ai" ? (this.options.producer ?? "bonzaiwork/0.1.0") : this.humanId();
-      const at = new Date(this.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
-      const plan = await planKnowledge({ root: this.record.path, staged: changed, by, at, note, existed: (path) => this.inHead(path) });
-      for (const path of plan.restore) {
-        // The edit is kept as a new source next to it, never thrown away (review #5).
-        const edited = await readFile(join(this.record.path, path)).catch(() => null);
-        const copy = edited ? await this.freeName(path.replace(/(\.md)?$/i, `-bewerkt-${new Date(this.now()).toISOString().slice(0, 10)}$1`)) : null;
-        await this.run(["restore", "--source=HEAD", "--staged", "--worktree", "--", path]);
-        if (edited && copy) {
-          await writeFile(join(this.record.path, copy), edited);
-          await this.ok(["add", "--", copy]);
-          changed.push({ path: copy, status: "A" });
-        }
-        this.warnings.push(copy
-          ? `${path} is een bron en blijft zoals hij was; je bewerking staat als ${copy}.`
-          : `${path} is een bron en blijft zoals hij was; zet een nieuwe versie als nieuw bestand in references/.`);
-      }
-      if (plan.invalid.length) {
-        this.problem = { kind: "error", cause: "content", message: SYNC_MESSAGES.invalidKnowledge(plan.invalid) };
-        return { blockedBy: plan.invalid[0].path };
-      }
-      await this.writeFiles(plan.write);
-      await this.regenerateIndexes();
-    }
-    const problems = [];
-    for (const change of changed) {
-      if (change.status === "D" || !isStageContract(change.path)) continue;
-      const text = await readFile(join(this.record.path, change.path), "utf8").catch(() => null);
-      if (text !== null) problems.push(...await checkContract(this.record.path, change.path, text));
-    }
-    if (problems.length) {
-      this.problem = { kind: "error", cause: "content", message: SYNC_MESSAGES.brokenWorkflow(problems) };
-      return { blockedBy: problems[0].path };
-    }
-    const readable = await Promise.all(changed.filter((change) => change.status !== "D" && (change.path === "AGENTS.md" || isKnowledgePath(change.path)))
-      .map(async (change) => ({ path: change.path, content: await readFile(join(this.record.path, change.path), "utf8").catch(() => "") })));
-    this.warnings.push(...contentWarnings(readable).map((warning) => `${warning.path}: ${warning.warning}`));
-    return {};
-  }
-
-  /** What stage() would share now, with its status: tracked changes and new Markdown. */
-  private async changedFiles(): Promise<StagedChange[]> {
-    const changes: StagedChange[] = [];
-    for (const path of splitNul(await this.ok(["ls-files", "-z", "--modified"]))) {
-      changes.push({ path, status: await this.isFile(path) ? "M" : "D" });
-    }
-    for (const path of splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]))) {
-      if (/\.md$/i.test(path)) changes.push({ path, status: "A" });
-    }
-    const seen = new Set<string>();
-    return changes.filter((change) => !seen.has(change.path) && seen.add(change.path));
+    return this.commit("Eigen wijzigingen\n\nVia BonzaiWork\n");
   }
 
   // --- updating ---------------------------------------------------------------
@@ -584,7 +476,7 @@ export class BrainSync {
       return;
     }
     const rebased = await this.run(["rebase", "-q", this.remoteRef()], { config: this.author() });
-    if (rebased.exitCode !== 0 && !await this.resolveContentConflicts()) {
+    if (rebased.exitCode !== 0) {
       const files = await this.conflictFiles();
       const by = await this.lastAuthor(files);
       await this.run(["rebase", "--abort"]);
@@ -593,37 +485,6 @@ export class BrainSync {
       return;
     }
     await this.persist({ lastSyncedRemote: remote });
-  }
-
-  /**
-   * The files everyone touches never conflict for the user (plan §4.5):
-   * an index.md is generated again, a log.md keeps both sides per date.
-   */
-  private async resolveContentConflicts(): Promise<boolean> {
-    for (let step = 0; step < 50; step += 1) {
-      const files = await this.conflictFiles();
-      if (!files.length || !files.every((file) => isKnowledgePath(file) && isReserved(file))) return false;
-      for (const file of files.filter((path) => path.endsWith("log.md"))) {
-        const ours = (await this.run(["show", `:2:${file}`])).stdout;
-        const theirs = (await this.run(["show", `:3:${file}`])).stdout;
-        await writeFile(join(this.record.path, file), mergeLogs(ours, theirs));
-      }
-      // Index files: whatever the conflict, they follow the concepts now on disk.
-      for (const file of files.filter((path) => path.endsWith("index.md"))) await rm(join(this.record.path, file), { force: true });
-      await this.regenerateIndexes();
-      await this.ok(["add", "--", ...files]);
-      const next = await this.run(["rebase", "--continue"], { config: { ...this.author(), "core.editor": "true" } });
-      if (next.exitCode === 0 && !await this.rebaseInProgress()) {
-        this.log("info", "brain index/log conflict resolved", { files });
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private async rebaseInProgress(): Promise<boolean> {
-    return (await stat(join(this.gitDir, "rebase-merge")).catch(() => null)) !== null
-      || (await stat(join(this.gitDir, "rebase-apply")).catch(() => null)) !== null;
   }
 
   private async conflictFiles(): Promise<string[]> {
@@ -794,7 +655,7 @@ export class BrainSync {
       const title = turn.title.replace(/\s+/g, " ").trim() || "Chat";
       // A merge in progress is finished first, and only when no file holds two versions any more.
       if (await this.mergeInProgress() && !await this.finishMerge(turn.chatId)) return { committed: false, shared: false, status: await this.statusNow() };
-      const result = await this.commit(`${title}\n\nVia BonzaiWork\n\nBonzaiWork-Chat: ${turn.chatId}\n`, "ai", title);
+      const result = await this.commit(`${title}\n\nVia BonzaiWork\n\nBonzaiWork-Chat: ${turn.chatId}\n`);
       let shared = false;
       if (!result.blockedBy && this.sharesByItself && this.problem?.kind !== "conflict") shared = await this.push();
       return { ...result, shared, status: await this.statusNow() };
@@ -830,7 +691,6 @@ export class BrainSync {
    * "Laat de AI het samenvoegen" (plan §4.5): merges the team's version without
    * committing, so both versions stand in the conflicting notes (between
    * <<<<<<< and >>>>>>>). A chat merges them; the turn's end finishes the merge.
-   * index.md and log.md are merged here, as always.
    */
   startAiMerge(): Promise<{ files: string[]; by: string | null; prompt: string | null; status: BrainStatus }> {
     return this.lock(async () => {
@@ -846,7 +706,6 @@ export class BrainSync {
           this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
           return { files: [], by: null, prompt: null, status: await this.statusNow() };
         }
-        await this.mergeReserved();
       }
       const files = await this.conflictFiles();
       const by = this.problem.by ?? await this.lastAuthor(files);
@@ -863,20 +722,6 @@ export class BrainSync {
 
   private async mergeInProgress(): Promise<boolean> {
     return (await stat(join(this.gitDir, "MERGE_HEAD")).catch(() => null)) !== null;
-  }
-
-  /** index.md follows the concepts, log.md keeps both sides (as in a rebase). */
-  private async mergeReserved(): Promise<void> {
-    const files = (await this.conflictFiles()).filter((file) => isKnowledgePath(file) && isReserved(file));
-    if (!files.length) return;
-    for (const file of files.filter((path) => path.endsWith("log.md"))) {
-      const ours = (await this.run(["show", `:2:${file}`])).stdout;
-      const theirs = (await this.run(["show", `:3:${file}`])).stdout;
-      await writeFile(join(this.record.path, file), mergeLogs(ours, theirs));
-    }
-    for (const file of files.filter((path) => path.endsWith("index.md"))) await rm(join(this.record.path, file), { force: true });
-    await this.regenerateIndexes();
-    await this.ok(["add", "--", ...files]);
   }
 
   /** Commits the merge once no conflicting note still holds two versions; false while one does. */
@@ -1002,33 +847,6 @@ export class BrainSync {
     return `human:${(email.split("@")[0] || name).replace(/\s+/g, ".")}`;
   }
 
-  /** The trust step and status of one concept, for the sidebar. */
-  async concept(path: string): Promise<ConceptView | null> {
-    if (!isConceptPath(path) || path.includes("..")) return null;
-    const text = await readFile(join(this.record.path, path), "utf8").catch(() => null);
-    return text === null ? null : describeConcept(text, new Date(this.now()));
-  }
-
-  /**
-   * "Klopt" (plan §6.2): the user confirms a concept. Its own commit, so
-   * `generated` stays who wrote it; shared right away in auto mode.
-   */
-  verify(path: string): Promise<{ concept: ConceptView | null; status: BrainStatus }> {
-    return this.lock(async () => {
-      const view = await this.concept(path);
-      if (!view || this.record.mode === "read_only" || !await this.guard()) return { concept: view, status: await this.statusNow() };
-      const own = await this.commitOwn();
-      if (own.blockedBy) return { concept: view, status: await this.statusNow() };
-      const target = join(this.record.path, path);
-      const at = new Date(this.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
-      await writeFile(target, withVerified(await readFile(target, "utf8"), this.humanId(), at));
-      await this.ok(["add", "--", path]);
-      await this.ok(["commit", "-q", "--no-verify", "-F", "-", "--", path], { input: `Nagekeken: ${view.title ?? path}\n\nVia BonzaiWork\n`, config: this.author() });
-      if (this.sharesByItself) await this.push();
-      return { concept: await this.concept(path), status: await this.statusNow() };
-    });
-  }
-
   /** "Zet deze notitie terug": the file as it was before `commit`, as a commit of its own. */
   restoreFile(commit: string, path: string): Promise<BrainStatus> {
     return this.lock(async () => {
@@ -1101,18 +919,14 @@ export class BrainSync {
   }
 
   /** Sets up the brain template where it is missing (an empty repository), then shares it. */
-  setUp(input: { name: string; description: string }): Promise<{ written: string[]; status: BrainStatus }> {
+  setUp(): Promise<{ written: string[]; status: BrainStatus }> {
     return this.lock(async () => {
       if (!await this.guard()) return { written: [], status: await this.statusNow() };
-      const result = await applyTemplate(this.record.path, { kind: this.record.kind, name: input.name, description: input.description, now: new Date(this.now()), ...this.templateOptions() });
-      await this.commit(setupMessage("Brein ingericht", result.template), "own", "brein ingericht", result.written);
+      const result = await applyTemplate(this.record.path, this.record.kind);
+      await this.commit(setupMessage("Brein ingericht", result.template), result.written);
       if (this.sharesByItself) await this.push();
       return { written: result.written, status: await this.statusNow() };
     });
-  }
-
-  private templateOptions(): TemplateOptions {
-    return { legacyProject: this.options.legacyProjectTemplate, legacyPersonal: this.options.legacyPersonalTemplate };
   }
 
   /** The same brain under another id (a clone gets its workspace id once registered). */
@@ -1284,10 +1098,10 @@ export class BrainSync {
   }
 
   /** After publish: the first commit, trust for what was there, and the first push. */
-  firstShare(input: { name: string; description: string }): Promise<BrainStatus> {
+  firstShare(): Promise<BrainStatus> {
     return this.lock(async () => {
-      const result = await applyTemplate(this.record.path, { kind: "project", name: input.name, description: input.description, now: new Date(this.now()), ...this.templateOptions() });
-      await this.commit(setupMessage("Brein gedeeld", result.template), "own", "brein gedeeld", result.written);
+      const result = await applyTemplate(this.record.path, "project");
+      await this.commit(setupMessage("Brein gedeeld", result.template), result.written);
       await this.trustWhatIsThere();
       await this.push();
       return this.statusNow();
@@ -1347,8 +1161,8 @@ export class BrainSync {
 }
 
 /** The first commit of a brain; it names the starter the brain was set up from. */
-function setupMessage(title: string, template: string | null): string {
-  return `${title}\n\n${template ? `Sjabloon: ${template}\n` : ""}Via BonzaiWork\n`;
+function setupMessage(title: string, template: string): string {
+  return `${title}\n\nSjabloon: ${template}\nVia BonzaiWork\n`;
 }
 
 export class BrainCloneError extends Error {

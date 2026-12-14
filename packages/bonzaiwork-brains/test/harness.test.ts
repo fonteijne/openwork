@@ -174,9 +174,9 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     const call = caller(hooks);
     expect((await call("GET", "/bonzaiwork/harness")).status).toBe(404);
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
-    // The old setup as a whole: the old personal template, the own skills folder, nothing shipped.
-    expect(existsSync(join(personal, "_meta/voorkeuren.md"))).toBe(true);
-    expect(existsSync(join(personal, "SOUL.md"))).toBe(false);
+    // The old setup of skills: the own skills folder, nothing shipped. The personal brain still gets the starter.
+    expect(existsSync(join(personal, "SOUL.md"))).toBe(true);
+    expect(existsSync(join(personal, "_meta/voorkeuren.md"))).toBe(false);
     expect(host.context?.skills).toEqual({ eigen: join(personal, ".opencode/skills/eigen") });
     expect(host.context?.commands).toEqual({});
     expect(host.context?.agents).toEqual({});

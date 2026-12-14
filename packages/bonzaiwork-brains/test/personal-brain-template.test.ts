@@ -67,14 +67,12 @@ describe("persoonlijk-brein-sjabloon", () => {
 
   test("een lege map krijgt het sjabloon zoals het is, ook wat geen Markdown is", async () => {
     const root = await temp("personal-brain-");
-    const result = await applyTemplate(root, { kind: "personal", name: "Mijn agent", description: "", now: new Date("2026-12-04T10:00:00Z") });
+    const result = await applyTemplate(root, "personal");
     expect(result).toEqual({ written: [...starter.keys()].sort(), extendedAgents: false, template: brainTemplateLabel("personal") });
     expect(await listFiles(root)).toEqual([...starter.keys()].sort());
     for (const [path, content] of starter) expect(await readFile(join(root, path), "utf8")).toBe(content);
-    // No OKF bundle and no placeholders filled in.
     expect(existsSync(join(root, "knowledge"))).toBe(false);
-    expect(await readFile(join(root, "AGENTS.md"), "utf8")).not.toContain("Mijn agent");
-    expect((await applyTemplate(root, { kind: "personal", name: "Mijn agent", description: "", now: new Date() })).written).toEqual([]);
+    expect((await applyTemplate(root, "personal")).written).toEqual([]);
   });
 
   test("de agent heet naar zijn map, niet naar de kop van de router", async () => {
@@ -88,21 +86,5 @@ describe("persoonlijk-brein-sjabloon", () => {
     expect(response?.status).toBe(200);
     expect(await readFile(join(vault, "AGENTS.md"), "utf8")).toStartWith("# AGENTS.md — PARA + CODE Brain Router");
     expect(await hooks.todayAccess.brains()).toEqual([expect.objectContaining({ id: "ws_mijn", name: "Mijn agent", description: "", kind: "personal" })]);
-  });
-
-  test("BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0: een nieuw persoonlijk brein krijgt het oude sjabloon", async () => {
-    const state = await temp("state-");
-    const vault = await temp("vault-");
-    const host = fakeHost([{ id: "ws_mijn", path: vault }]);
-    hooks = createBrainsServerHooks({ stateDirectory: state, environment: { PATH: process.env.PATH ?? "", HOME: state, BONZAIWORK_PERSONAL_BRAIN_TEMPLATE: "0" } });
-    await hooks.start(host);
-    const register = hooks.routes.find((route) => route.method === "PUT" && route.path === "/bonzaiwork/brains/:workspaceId");
-    const response = await register?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ kind: "personal" }) }), { workspaceId: "ws_mijn" });
-    expect(response?.status).toBe(200);
-    expect(existsSync(join(vault, "_meta/voorkeuren.md"))).toBe(true);
-    expect(existsSync(join(vault, "knowledge/index.md"))).toBe(true);
-    expect(existsSync(join(vault, "SOUL.md"))).toBe(false);
-    expect(host.context?.instructions).toContain("# Mijn agent");
-    expect(host.context?.instructions).not.toContain("PARA + CODE");
   });
 });
