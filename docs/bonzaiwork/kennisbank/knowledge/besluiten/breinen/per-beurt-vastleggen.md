@@ -36,7 +36,8 @@ Een gedeeld brein moet voor het hele team actueel blijven, en conflicten moeten 
 - Vóór elke commit een geheimenscan; bestanden boven 10 MB gaan niet mee.[^breinen]
 
 Besloten is dat [Delen op verzoek](delen-op-verzoek.md) dit vervangt. Dat is nog niet gebouwd; tot dan geldt wat
-hier staat.
+hier staat. Wel veranderd in fase 2: "alle chats stil" geldt per brein en telt elke workspace in de map van het
+brein mee, en een chat in een ander project houdt dit brein niet meer bezig.
 
 Zie [Modi per brein](modi-per-brein.md) en [Breinen](../../architectuur/breinen.md).
 

@@ -12,6 +12,9 @@ sources:
   - id: app
     resource: ../../references/app-readme.md
     title: "README van de BonzaiWork-app"
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
 generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
 status: draft
 ---
@@ -36,8 +39,12 @@ een project; losse chats bestaan niet.[^contract]
 - Zolang `/bonzaiwork/projects` een 404 geeft, bewaart de app metadata per apparaat
   (`capabilities.projectMeta`).[^app]
 - Een brein is ook gewoon een project, met een git-repo als map.
+- Een workspace kan in de map van een brein liggen; zijn chats tellen dan als activiteit van dat brein
+  ([Delen op verzoek](../breinen/delen-op-verzoek.md)). Dat een project zijn werkmap in het persoonlijke brein
+  krijgt komt in een latere fase; tot dan is een project nog de map waar het in staat.[^plan]
 
 Zie [Project](../../begrippen/project.md).
 
 [^contract]: Frontend-contract §2, "Waarom project = workspace".
 [^app]: App-README, "Wat de live backend doet".
+[^plan]: Plan delen op verzoek, §3a.

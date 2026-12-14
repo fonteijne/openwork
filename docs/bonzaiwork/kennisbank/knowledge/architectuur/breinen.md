@@ -20,6 +20,9 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
 generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 status: draft
 ---
@@ -40,6 +43,11 @@ ICM niet meer ([Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md
 `brein_zoeken` in een ander brein vanaf `_system/Index.md`, de inhoudsopgave van het
 sjabloon.[^readme][^delen]
 
+Het persoonlijke brein is **verplicht**: het ontstaat bij de eerste start, de server weigert het los te koppelen
+(`personal_required`) en een eerder losgekoppeld brein wordt niet hersteld. Het mag een eigen repository op afstand
+hebben, maar hoeft niet. Een project-brein koppel je wel los; de map blijft dan een gewoon project
+([Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md)).[^delen]
+
 Zet de gebruiker dromen aan (Instellingen → Agent → Dromen; standaard uit), dan droomt de agent elke nacht om
 03:00: een routine in "Mijn agent" leest de chats van alle projecten sinds de vorige droom en stelt per wijziging
 in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).[^readme]
@@ -50,16 +58,35 @@ in `USER.md` of `SOUL.md` een kaart voor ([S4](../besluiten/breinen/dromen.md)).
 |---|---|
 | Project openen, en elke 5 min als het rustig is | `fetch`; bijwerken als de map schoon is |
 | Vlak vóór elke beurt | project- en persoonlijk brein bijwerken (max. ~5 s wachten) |
-| Alle chats in het project stil, plus 15 s | vastleggen en versturen |
+| Alle chats in het brein stil, plus 15 s | vastleggen en versturen |
 | Altijd | de AI mag geen git uitvoeren en niet in `.git/**` schrijven (engine-policy) |
 
 Naar §2 van het plan.[^plan] Het einde van een beurt komt uit de eventstream van de engine
 (`session.execution.*`), server-side, zodat ook routines en een gesloten venster meetellen.[^plan]
 
+## Activiteit per brein
+
+Een beurt hoort bij de workspace van de thuismap van de sessie, één keer ([Server-hooks](server-hooks.md)).
+`brain-activity.ts` zoekt daarbij het brein: de workspace zelf als die een brein is, anders het dichtstbijzijnde
+brein erboven. Een workspace in de map van een brein, zoals een werkmap in het persoonlijke brein, is dus
+activiteit van dat brein.[^delen]
+
+- Een brein is **stil** als zijn eigen workspace en elke workspace in zijn map stil zijn, ook in de engine zelf, en
+  zo blijven. Een chat in een ander brein of project telt niet mee.
+- Een beurt wordt in dat brein vastgelegd onder de **titel van de chat**; een beurt van een deeltaak onder die van
+  de chat erboven.
+- Schrijft een chat via de hulpmiddelen in het persoonlijke brein, dan hoort die vastlegging bij die chat en niet
+  bij het project dat het eerst stil wordt. De hulpmiddelen zeggen niet welke chat ze aanroept; het zijn de
+  chats die op dat moment liepen. Een wijziging vanuit Vandaag of aan een skill komt als "Eigen wijzigingen",
+  zodra alles stil is.[^afwijkingen]
+
+Een projectbrein legt nog per beurt vast en verstuurt, met zijn modi, conflicten en vertrouwen; een project is nog
+geen map in het persoonlijke brein.
+
 ## Code
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
-pull/commit/push, conflicten), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
+pull/commit/push, conflicten), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
 `secrets.ts`. `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
@@ -79,7 +106,7 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 - [Git gaat mee in de app](../besluiten/breinen/git-meegeleverd.md)
 - [Alleen SSH met de sleutels die er al zijn](../besluiten/breinen/alleen-ssh.md)
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md)
-- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten, nog niet gebouwd)
+- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; de serverkant van fase 2 is gebouwd)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md)
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)
@@ -94,4 +121,5 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 [^herzien]: Onderzoek persoonlijk brein §4.2.
 [^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
-[^delen]: Plan delen op verzoek, §9 (V8) en §9a (A tot en met J).
+[^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
+[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13.

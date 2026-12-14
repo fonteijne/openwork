@@ -15,6 +15,9 @@ sources:
   - id: patches
     resource: ../../references/patches.md
     title: "PATCHES.md"
+  - id: metingen
+    resource: ../../../../to-do/delen-op-verzoek-metingen.md
+    title: "Delen op verzoek: metingen voor het omgekeerde model"
 generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
@@ -38,6 +41,9 @@ engine-policies, host-methodes) en bevat geen BonzaiWork-logica. Alle logica sta
   routines, today, feedback) kwam er zonder nieuwe patch bij.[^patches]
 - Het aanhaakpunt is generiek genoeg om upstream aan te bieden; dan kunnen de patches vervallen.[^readme]
 - Een race (routes antwoordden vóór `start()` klaar was) is gevonden en getest.[^readme]
+- De sessie-activiteit die het aanhaakpunt doorgeeft hoort bij precies één workspace: de eventstroom van de
+  engine is niet per map, en de beurt van een sessie telt voor de workspace van haar thuismap, één
+  keer.[^metingen]
 
 ## Niet gekozen
 
@@ -49,3 +55,4 @@ Zie [Server-hooks](../../architectuur/server-hooks.md).
 [^referentie]: Referentie §4, punt 3.
 [^readme]: README, "Afwijkingen" punt 3, "Merge-test" en "Volgende stappen".
 [^patches]: PATCHES.md, beide tabellen.
+[^metingen]: Metingen §2.1 en §2.3.

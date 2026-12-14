@@ -17,6 +17,12 @@ sources:
   - id: breinen
     resource: ../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
+  - id: metingen
+    resource: ../../../to-do/delen-op-verzoek-metingen.md
+    title: "Delen op verzoek: metingen voor het omgekeerde model"
+  - id: afwijkingen
+    resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
 generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
 status: draft
 ---
@@ -40,6 +46,18 @@ van litellm, breinen, routines, today en feedback samen.[^readme][^feedback]
 Het breinenplan had als doel 0 nieuwe patches voor alle breinenfuncties; dat lukte met deze
 host-methodes plus één regel in een bestaande hook.[^breinen]
 
+## Beurten per workspace
+
+De eventstroom van de engine is niet per map. De host geeft daarom elke beurt (`session.execution.*`) één keer
+door, aan de workspace van de thuismap van de sessie; een kindsessie telt bij zijn ouder, en een thuismap
+zonder workspace geeft niets. Een beurt in een workspace is dus nooit activiteit van een andere, ook niet van
+een workspace in wiens map ze ligt. Dat een brein een workspace in zijn map meetelt, regelt de
+breinenlaag zelf ([Breinen](breinen.md)).[^metingen]
+
+Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
+lopende chats van de hele engine. De server hoort zelf te filteren op de thuismap van de sessie
+(`location.directory`), op de precieze map en niet op een voorvoegsel.[^metingen][^afwijkingen]
+
 ## Rechten
 
 Routes die iets veranderen vragen het host-token; een alleen-lezen-installatie krijgt `403 read_only`.
@@ -59,8 +77,11 @@ leest.[^feedback]
 ## Besluiten
 
 - [Een eigen aanhaakpunt voor server-uitbreidingen](../besluiten/platform/server-hooks-aanhaakpunt.md)
+- [Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md): een beurt hoort bij één workspace
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
+[^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
+[^afwijkingen]: Afwijkingen, G11.
