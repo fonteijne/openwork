@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-code, at: 2026-12-14T09:49:42.360Z}
 status: draft
 ---
 # Per beurt vastleggen en versturen
@@ -34,6 +34,9 @@ Een gedeeld brein moet voor het hele team actueel blijven, en conflicten moeten 
 - Conflicten zijn klein en zeldzaam; `index.md` en `log.md` geven nooit een conflict voor de gebruiker,
   omdat de sync ze opnieuw maakt of per datum samenvoegt.[^breinen]
 - Vóór elke commit een geheimenscan; bestanden boven 10 MB gaan niet mee.[^breinen]
+
+Besloten is dat [Delen op verzoek](delen-op-verzoek.md) dit vervangt. Dat is nog niet gebouwd; tot dan geldt wat
+hier staat.
 
 Zie [Modi per brein](modi-per-brein.md) en [Breinen](../../architectuur/breinen.md).
 

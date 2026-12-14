@@ -17,7 +17,7 @@ sources:
   - id: harnas
     resource: ../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-code, at: 2026-12-14T09:49:42.360Z}
 status: draft
 ---
 # Breinen
@@ -74,6 +74,8 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 - [Git gaat mee in de app](../besluiten/breinen/git-meegeleverd.md)
 - [Alleen SSH met de sleutels die er al zijn](../besluiten/breinen/alleen-ssh.md)
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md)
+- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten, nog niet gebouwd)
+- [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md)
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)
 - [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)

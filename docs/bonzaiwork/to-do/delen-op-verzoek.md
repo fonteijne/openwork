@@ -1,7 +1,8 @@
 # Delen op verzoek: van altijd synchroniseren naar `/delen`
 
-Stand: 11 december 2026. Dit is een analyse met een plan, geen bouwopdracht: er is niets van gebouwd en
-er is nog niets besloten. De getallen bij "Omvang" zijn schattingen uit het lezen van de code, geen
+Stand: 14 december 2026. Er is niets van gebouwd. De richting is besloten: het omgekeerde model uit §3a,
+als vervanging en zonder schakelaar (§9). §4 tot en met §7 beschrijven de eerdere variant en blijven staan
+als vergelijking. De getallen bij "Omvang" zijn schattingen uit het lezen van de code, geen
 metingen. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
 
 ## Waarom
@@ -456,20 +457,33 @@ Volgorde in PR's, elk achter de schakelaar en elk op zichzelf te mergen:
 - **Een werkwijze `share` in de sjablonen** (`fonteijne/project-brain-template`), zodat het brein zelf
   zegt hoe delen gaat. Bestaande breinen werken niet bij vanuit het sjabloon (PR B van het harnasplan).
 
-## 9. Open vragen
+## 9. Besloten en nog open
+
+Besloten op 11 en 14 december 2026; vastgelegd in de kennisbank als
+[Delen op verzoek](../kennisbank/knowledge/besluiten/breinen/delen-op-verzoek.md) en
+[Vervangen zonder schakelaar](../kennisbank/knowledge/besluiten/breinen/vervangen-zonder-schakelaar.md).
+
+| | Vraag | Besloten |
+|---|---|---|
+| V0 | Het omgekeerde model (§3a): helemaal, of in een kleinere snede? | Helemaal, voor elk project, als vervanging: er zijn nog geen breinen in gebruik |
+| K1 | Waar staat werk dat nog niet gedeeld is? | In het persoonlijke brein, dat verplicht wordt bij de eerste start |
+| V4 | Wat gebeurt er met bestaande breinen? | Niets: er is geen overgang |
+| V5 | Wordt gedeeld werk een volwaardige notitie op zijn eindplek, of eerst een seed in `00 Inbox/`? | Een volwaardige notitie |
+| V7 | Vervangen zonder schakelaar, als afwijking van de regel in `AGENTS.md`? | Ja, met het besluit over UI v2 als precedent |
+| V8 | Gaan de OKF-onderdelen en de ICM-werkwijzen mee naar het nieuwe model? | Nee; per onderdeel op slot of eruit |
+| V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee; een bestaande map kan als extra map gekoppeld worden |
+
+Vervallen door het omgekeerde model: V2 (de toestemmingskaart als eerste stap). De AI schrijft niet meer in
+de gedeelde laag, dus de server schrijft na akkoord en de eigen deelkaart is de basis.
+
+Nog open:
 
 | | Vraag | Advies |
 |---|---|---|
-| V0 | Het omgekeerde model (§3a): helemaal, alleen voor nieuwe projecten, of nieuwe projecten plus bestaande brein-projecten omzetten zonder te verhuizen? | Het laatste: het lost het scenario overal op en kost geen chats |
-| V1 | Het persoonlijke brein wordt verplicht bij de eerste start. Waar komt het te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
-| V7 | Zonder gebruikers: vervangen zonder schakelaar, als afwijking van de regel in `AGENTS.md`? | Ja, met het besluit over UI v2 als precedent |
-| V8 | Gaan de OKF-onderdelen en de ICM-werkwijzen mee naar het nieuwe model, blijven ze op slot staan, of gaan ze eruit? | Niet meenemen; op slot of eruit, per onderdeel te kiezen |
-| V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee: elk project heeft zijn werkmap in het persoonlijke brein; een bestaande map kan als extra map worden gekoppeld |
-| V2 | Eerst de toestemmingskaart en later de eigen deelkaart, of meteen de deelkaart (K2)? | Eerst de toestemmingskaart |
-| V3 | Deelt een klik op iets gedeelds (taak afvinken, "Klopt") meteen dat ene bestand (K5)? | Ja |
-| V4 | Bestaande breinen: gaan ze bij de update allemaal naar "Op verzoek", of kiest het team per brein? | Allemaal, met de eenmalige uitleg; de schakelaar is de noodrem |
-| V5 | Wordt gedeeld werk een volwaardige notitie op zijn eindplek (`note-create`), of eerst een seed in `00 Inbox/` die het team trieert, zoals het sjabloon voorschrijft? | Volwaardige notitie; in de modus via voorstel is de merge request de triage |
-| V6 | Krijgt de standaard voor een nieuw projectbrein "Op verzoek" of "Op verzoek, als voorstel"? | "Op verzoek"; via voorstel waar de repository een beschermde branch heeft |
+| V1 | Waar komt het persoonlijke brein te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
+| V3 | Deelt een klik op iets gedeelds (een taak afvinken) meteen dat ene bestand (K5)? | Ja |
+| V6 | Deelt een nieuw projectbrein standaard rechtstreeks, of als voorstel met een merge request? | Rechtstreeks; als voorstel waar de repository een beschermde branch heeft |
+| V10 | Welke OKF- en ICM-onderdelen gaan op slot en welke gaan eruit (V8)? | Bij de bouw per onderdeel kiezen |
 
 ## 10. Nog te meten
 
