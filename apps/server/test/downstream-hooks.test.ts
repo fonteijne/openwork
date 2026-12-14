@@ -54,14 +54,20 @@ function testConfig(root: string, workspaces: Array<{ id: string; path: string }
 type FakeSession = { directory: string; parentID?: string; title?: string; /** Reads that fail first. */ failures?: number };
 
 /**
- * An engine whose event stream, like the real one, is not per folder: every stream (one per
- * `location[directory]`) gets every event. Counts the reads of each conversation's record.
+ * An engine that, like the real one, answers per engine and not per folder: every event stream
+ * (one per `location[directory]`) gets every event, and `/api/session/active` gives every running
+ * conversation whatever folder is asked. Counts the reads of each conversation's record.
  */
 async function fakeEngine(sessions: Map<string, FakeSession>) {
   const clients = new Map<string, ServerResponse>();
   const reads = new Map<string, number>();
+  const running = new Set<string>();
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://engine");
+    if (url.pathname === "/api/session/active") {
+      response.end(JSON.stringify({ data: Object.fromEntries([...running].map((id) => [id, { type: "busy" }])) }));
+      return;
+    }
     if (url.pathname === "/api/event") {
       response.writeHead(200, { "content-type": "text/event-stream" });
       response.flushHeaders();
@@ -95,6 +101,7 @@ async function fakeEngine(sessions: Map<string, FakeSession>) {
     url: `http://127.0.0.1:${address.port}`,
     clients,
     reads,
+    running,
     /** One engine event, to every stream. */
     broadcast(type: string, sessionId: string) {
       for (const client of clients.values()) client.write(`data: ${JSON.stringify({ type, data: { sessionID: sessionId } })}\n\n`);
@@ -525,6 +532,61 @@ test("host: a home that could not be read is tried again, and a failed lookup do
     assert.deepEqual(events.slice(3), ["ws_project:ses_flaky:running", "ws_project:ses_flaky:idle"]);
     assert.equal(engine.reads.get("ses_flaky"), 4);
     stop();
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("host: running sessions are those whose home is the workspace's folder, whatever the engine answers per folder", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-running-"));
+  const personal = join(root, "Mijn agent");
+  const nested = join(personal, "10 Projects", "Alfa");
+  const loose = join(root, "Los");
+  const worktree = join(root, "worktree");
+  const elsewhere = join(root, "Elders");
+  for (const folder of [nested, loose, worktree, elsewhere]) await mkdir(folder, { recursive: true });
+  const sessions = new Map<string, FakeSession>([
+    ["ses_personal", { directory: personal }],
+    ["ses_alfa", { directory: nested }],
+    ["ses_loose", { directory: loose }],
+    ["ses_child", { directory: worktree, parentID: "ses_loose" }],
+    ["ses_elsewhere", { directory: elsewhere }],
+    // Its record cannot be read (the first lookup's three tries).
+    ["ses_unreadable", { directory: loose, failures: 3 }],
+  ]);
+  const engine = await fakeEngine(sessions);
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_personal", path: personal }, { id: "ws_alfa", path: nested }, { id: "ws_loose", path: loose }]);
+  const logs: string[] = [];
+  try {
+    const host = await startHost(config, engine.url, logs);
+    const all = async () => Object.fromEntries(await Promise.all(["ws_personal", "ws_alfa", "ws_loose"].map(async (id) => [id, (await host.runningSessions(id))?.sort()] as const)));
+
+    // One running turn, in the workspace inside the personal folder: only that workspace is busy.
+    engine.running.add("ses_alfa");
+    assert.deepEqual(await all(), { ws_personal: [], ws_alfa: ["ses_alfa"], ws_loose: [] });
+
+    // A sub-task counts with its parent's workspace; a home that is no workspace counts nowhere.
+    engine.running.add("ses_child");
+    engine.running.add("ses_elsewhere");
+    engine.running.add("ses_personal");
+    assert.deepEqual(await all(), { ws_personal: ["ses_personal"], ws_alfa: ["ses_alfa"], ws_loose: ["ses_child"] });
+
+    // A running conversation whose home cannot be read counts everywhere: waiting longer is safer
+    // than committing while it may still write. The failure is logged once, not per workspace.
+    engine.running.add("ses_unreadable");
+    assert.deepEqual(await all(), {
+      ws_personal: ["ses_personal", "ses_unreadable"], ws_alfa: ["ses_alfa", "ses_unreadable"], ws_loose: ["ses_child", "ses_unreadable"],
+    });
+    assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_unreadable")).length, 1);
+    // Once its home can be read, it counts only where it belongs.
+    assert.deepEqual(await all(), { ws_personal: ["ses_personal"], ws_alfa: ["ses_alfa"], ws_loose: ["ses_child", "ses_unreadable"] });
+
+    engine.running.clear();
+    assert.deepEqual(await all(), { ws_personal: [], ws_alfa: [], ws_loose: [] });
+    assert.equal(await host.runningSessions("ws_unknown"), null);
   } finally {
     engine.close();
     restore();

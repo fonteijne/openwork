@@ -85,7 +85,12 @@ export type DownstreamServerHost = {
    * so call this before a turn starts.
    */
   followSessions(workspaceId: string): Promise<boolean>;
-  /** Conversations running in a workspace now, or null when the engine cannot say. */
+  /**
+   * Conversations running now whose home is this workspace's folder (the same meaning as
+   * `workspaceId` in {@link DownstreamSessionActivity}; a workspace inside another's folder counts
+   * apart), or null when the engine cannot say. A running conversation whose home cannot be read
+   * counts in every workspace for up to 10 minutes: better wait too long than commit too early.
+   */
   runningSessions(workspaceId: string): Promise<string[] | null>;
   /** Title and parent of an engine conversation, or null when unknown. */
   sessionInfo(sessionId: string): Promise<{ id: string; title: string | null; parentId: string | null } | null>;
@@ -292,6 +297,12 @@ type FollowedStream = {
 const SESSION_HOME_CACHE_LIMIT = 1_000;
 /** Pauses before reading a home again after a failure (an engine restarting, a parent not yet readable). */
 const SESSION_HOME_RETRY_DELAYS_MS = [250, 1_000];
+/**
+ * How long a running conversation whose home cannot be read still counts as running in every
+ * workspace (`runningSessions`), counted from its first failed read. Past this it is left out, so
+ * one conversation that can never be looked up does not keep every workspace busy for good.
+ */
+const UNREADABLE_SESSION_BUSY_MS = 10 * 60_000;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -316,6 +327,8 @@ function createSessionWorkspaces(
   const reading = new Map<string, Promise<string | null>>();
   /** Workspace folder → its real path; a folder that cannot be resolved (yet) is not kept. */
   const folders = new Map<string, string>();
+  /** Conversations whose home could not be read: since when (first failure), until a read succeeds. */
+  const unreadable = new Map<string, number>();
 
   async function readWithRetries(sessionId: string): Promise<string | null> {
     let failure = "the engine gave the conversation no folder";
@@ -347,7 +360,16 @@ function createSessionWorkspaces(
     if (pending) return pending;
     const read = readWithRetries(sessionId).then((home) => {
       reading.delete(sessionId);
+      if (!home) {
+        if (!unreadable.has(sessionId)) unreadable.set(sessionId, Date.now());
+        // Bounded like the homes: the oldest failure goes first.
+        for (const oldest of unreadable.keys()) {
+          if (unreadable.size <= SESSION_HOME_CACHE_LIMIT) break;
+          unreadable.delete(oldest);
+        }
+      }
       if (home) {
+        unreadable.delete(sessionId);
         homes.set(sessionId, home);
         for (const oldest of homes.keys()) {
           if (homes.size <= SESSION_HOME_CACHE_LIMIT) break;
@@ -372,18 +394,37 @@ function createSessionWorkspaces(
     }
   }
 
-  /** Never rejects. Equal folders only: a workspace inside another's folder is its own workspace. */
-  async function workspaceOf(sessionId: string): Promise<string | null> {
-    if (!sessionId.startsWith("ses_")) return null;
+  /**
+   * Never rejects. Equal folders only: a workspace inside another's folder is its own workspace.
+   * `unreadableSince` when the home could not be read (after the retries), else the workspace or null.
+   */
+  async function lookUp(sessionId: string): Promise<{ workspaceId: string | null } | { unreadableSince: number }> {
+    if (!sessionId.startsWith("ses_")) return { workspaceId: null };
     const home = await homeOf(sessionId);
-    if (!home) return null;
+    if (!home) return { unreadableSince: unreadable.get(sessionId) ?? Date.now() };
     for (const workspace of workspaces()) {
-      if (await folderOf(workspace.path) === home) return workspace.id;
+      if (await folderOf(workspace.path) === home) return { workspaceId: workspace.id };
     }
-    return null;
+    return { workspaceId: null };
   }
 
-  return { workspaceOf };
+  async function workspaceOf(sessionId: string): Promise<string | null> {
+    const found = await lookUp(sessionId);
+    return "workspaceId" in found ? found.workspaceId : null;
+  }
+
+  /**
+   * Whether a running conversation counts as running in this workspace. One whose home cannot be
+   * read counts in every workspace, for a while: a brain that commits while a chat still writes
+   * in it is worse than one that waits longer. `UNREADABLE_SESSION_BUSY_MS` bounds that wait.
+   */
+  async function runsIn(sessionId: string, workspaceId: string): Promise<boolean> {
+    const found = await lookUp(sessionId);
+    if ("workspaceId" in found) return found.workspaceId === workspaceId;
+    return Date.now() - found.unreadableSince < UNREADABLE_SESSION_BUSY_MS;
+  }
+
+  return { workspaceOf, runsIn };
 }
 
 /**
@@ -595,18 +636,22 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
     onSessionActivity: activity.subscribe,
     followSessions: (workspaceId) => activity.follow(workspaceId, 3_000),
     runningSessions: async (workspaceId) => {
-      const workspace = localWorkspaces().find((candidate) => candidate.id === workspaceId);
-      if (!workspace) return null;
+      if (!localWorkspaces().some((candidate) => candidate.id === workspaceId)) return null;
+      let running: string[];
       try {
-        const payload = await readEngine(`/api/session/active?${new URLSearchParams({ "location[directory]": workspace.path })}`);
+        // The engine ignores `location[directory]` here: the answer is every running conversation
+        // of every folder, without the folder. Which ones are this workspace's is decided below.
+        const payload = await readEngine("/api/session/active");
         const data = isRecordValue(payload) && isRecordValue(payload.data) ? payload.data : null;
         if (!data) return null;
-        return Object.entries(data)
+        running = Object.entries(data)
           .filter(([, status]) => isRecordValue(status) && ["running", "busy", "retry"].includes(String(status.type)))
           .map(([id]) => id);
       } catch {
         return null;
       }
+      const here = await Promise.all(running.map((id) => sessions.runsIn(id, workspaceId)));
+      return running.filter((_, index) => here[index]);
     },
     // Through the server's own proxy, as the app's chats go: the folder's MCPs and providers are
     // prepared, OpenWork's instructions are set before a prompt, and engine mutations take turns.
