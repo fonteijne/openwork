@@ -34,7 +34,7 @@ test("echte paden: een werkmap via een link naar de map van het brein hoort bij 
     const activity = createBrainActivity({
       host: () => ({ workspaces: () => workspaces, runningSessions: async () => [] }),
       brains: () => [{ id: "mijn", path: brain }],
-      platform: "linux", quietMs: 10, announcedGraceMs: 10, tracked: () => true, quiet: async () => {},
+      platform: "linux", quietMs: 10, announcedGraceMs: 10, quiet: async () => {},
     });
     expect(activity.brainOf("alfa")).toBe("mijn");
     expect(activity.brainOf("onbekend")).toBe(null);
@@ -83,7 +83,7 @@ function brainWithFolders(count: number) {
   const activity = createBrainActivity({
     host: () => fake.host,
     brains: () => [{ id: "mijn", path: brainFolder }],
-    platform: "linux", quietMs: 20, announcedGraceMs: 10, tracked: () => true,
+    platform: "linux", quietMs: 20, announcedGraceMs: 10,
     quiet: async (turn) => { turns.push({ chatId: turn.chatId, sessions: [...turn.sessions] }); },
   });
   return { fake, turns, activity };
@@ -141,7 +141,7 @@ test("een chat die start terwijl het brein de engine vraagt of het stil is, wach
   const activity = createBrainActivity({
     host: () => ({ workspaces: () => workspaces, runningSessions: () => new Promise<string[]>((resolve) => questions.push(() => resolve([]))) }),
     brains: () => [{ id: "mijn", path: brainFolder }],
-    platform: "linux", quietMs: 5, announcedGraceMs: 10, tracked: () => true,
+    platform: "linux", quietMs: 5, announcedGraceMs: 10,
     quiet: async (turn) => { turns.push({ chatId: turn.chatId, sessions: [...turn.sessions] }); },
   });
   try {
@@ -176,9 +176,9 @@ test("een werkmap die net in een brein onder een koppeling is gemaakt, hoort met
     const activity = createBrainActivity({
       host: () => ({ workspaces: () => workspaces, runningSessions: async () => [] }),
       brains: () => [{ id: "mijn", path: brain }],
-      platform: "linux", quietMs: 10, announcedGraceMs: 10, tracked: () => true, quiet: async () => {},
+      platform: "linux", quietMs: 10, announcedGraceMs: 10, quiet: async () => {},
     });
-    await activity.refresh();
+    activity.refresh();
     // A project made after the last refresh, its first turn before the next one.
     await mkdir(join(brain, "10 Projects", "Nieuw"), { recursive: true });
     workspaces.push({ id: "nieuw", path: join(brain, "10 Projects", "Nieuw") });

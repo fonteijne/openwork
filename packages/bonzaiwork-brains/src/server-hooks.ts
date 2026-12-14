@@ -209,8 +209,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     platform,
     quietMs,
     announcedGraceMs: options.announcedGraceMs ?? 10_000,
-    // Every workspace counts while there is a personal brain: a chat anywhere may write in it.
-    tracked: (workspaceId, brain) => brain !== null || Boolean(personal()) || registry.reads(workspaceId).length > 0,
     quiet: (turn) => finish(turn),
   });
   let policySignature = "";

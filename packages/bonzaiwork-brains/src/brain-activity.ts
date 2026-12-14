@@ -63,8 +63,6 @@ export type BrainActivityOptions = {
   quietMs: number;
   /** How long a turn announced by the pull may take to show up as running in the engine. */
   announcedGraceMs: number;
-  /** Whether a workspace's turns matter at all; `brain` is the brain that holds it. */
-  tracked: (workspaceId: string, brain: string | null) => boolean;
   /** Every chat in the scope is quiet, also in the engine, and stayed so for `quietMs`. */
   quiet: (turn: QuietTurn) => Promise<void>;
 };
@@ -204,9 +202,7 @@ export function createBrainActivity(options: BrainActivityOptions) {
   return {
     brainOf,
     onActivity(activity: SessionActivity): void {
-      const brain = brainOf(activity.workspaceId);
-      if (!options.tracked(activity.workspaceId, brain)) return;
-      const scope = brain ?? activity.workspaceId;
+      const scope = scopeOf(activity.workspaceId);
       const set = setOf(running, activity.workspaceId);
       clearTimer(scope);
       announced.delete(activity.sessionId);
