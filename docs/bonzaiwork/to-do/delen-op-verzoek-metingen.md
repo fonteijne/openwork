@@ -6,17 +6,19 @@ Gemeten in een Linux-container met de vastgepinde engine **OpenCode v2.2.6** (`c
 echte openwork-server met de BonzaiWork-haken. Niets hiervan is op macOS of Windows gemeten; wat daar
 anders kan lopen staat in §6.
 
-Herhaalbaar, zodat we het bij elke engine-update opnieuw controleren:
+Twee soorten metingen:
 
-- `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`: 62 controles op de engine alleen, met
-  dezelfde opzet als `engine-probe.mjs` (eigen `OPENCODE_CONFIG_DIR`, een nep-model dat tool-calls doet).
-  Een antwoord dat verandert, geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 62 × `ok`.
-- `bun scripts/bonzaiwork/spikes/brains/context-layer-server-probe.ts`: 21 controles tegen de echte
-  server, de haken en de engine, met de opzet van `packages/bonzaiwork-brains/e2e/brains.e2e.ts`.
-  Uitkomst nu: 21 × `ok`.
+- **Herhaalbaar, op de engine:** `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`, met
+  dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`: eigen `OPENCODE_CONFIG_DIR`, een nep-model
+  dat tool-calls doet). Draai hem na elke engine-update; een antwoord dat verandert geeft `UNEXPECTED` en
+  exitcode 1. Uitkomst nu: 50 × `ok`. Dit zijn de vragen waar het model op blijft leunen (§1, §2.1, §4).
+- **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3) en alles
+  over chats bij een verhuizing (§3). Ze beschrijven de server van vóór de bouw of een geval dat het plan
+  heeft geschrapt, en worden niet herhaald. De scripts staan in de geschiedenis van de repo
+  (`context-layer-server-probe.ts` en de M3-controles van de engine-probe, commit `3c0aedb2`).
 
-De namen tussen haakjes (`m1.instructions`) zijn de controles in de engine-probe; met "server:" ervoor
-die in de serverprobe.
+De namen tussen haakjes (`m1.instructions`) zijn de controles in de probe; met "server:" of bij §3 die uit
+de eenmalige meting.
 
 ## Samenvatting
 
@@ -116,6 +118,9 @@ bij de thuismap van de sessie; `workspaceForSession` bestaat daarvoor al.
   naam bij een vastlegging niet.
 
 ## 3. Chats als de werkmap verhuist (M3)
+
+Eenmalig gemeten. Het plan zet geen bestaande projecten om, dus dit is niet meer nodig voor de bouw; het
+blijft staan voor wie later toch een werkmap wil verhuizen.
 
 | Vraag | Gemeten | Controle |
 |---|---|---|

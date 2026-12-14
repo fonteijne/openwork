@@ -1,38 +1,24 @@
 #!/usr/bin/env bun
 /**
- * Metingen voor docs/bonzaiwork/to-do/delen-op-verzoek.md §3a (het omgekeerde
- * model): de werkmap van een project in het persoonlijke brein, het
- * projectbrein als gedeelde kloon ernaast. Gemeten op de echte, vastgepinde
- * OpenCode v2-engine, op dezelfde manier als engine-probe.mjs. Bevindingen:
- * docs/bonzaiwork/to-do/delen-op-verzoek-metingen.md. Opnieuw draaien na elke
- * engine-update (constants.json); een veranderd antwoord print UNEXPECTED en
- * geeft exit 1.
+ * Metingen voor docs/bonzaiwork/to-do/delen-op-verzoek.md §3a: de werkmap van een project in het
+ * persoonlijke brein, het projectbrein als gedeelde kloon ernaast. Gemeten op de vastgepinde
+ * OpenCode v2-engine, met dezelfde opzet als engine-probe.mjs (probe-harness.mjs). Bevindingen:
+ * docs/bonzaiwork/to-do/delen-op-verzoek-metingen.md. Opnieuw draaien na elke engine-update
+ * (constants.json); een veranderd antwoord print UNEXPECTED en geeft exit 1.
  *
  *   bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs
  *
- * Vier vragen:
  *   M1  per project instructies, skills en commando's laden uit een map buiten de werkmap
  *   M2  een werkmap binnen de map van het persoonlijke brein
- *   M3  chats als de werkmap verhuist
  *   M4  lezen in de eigen kloon toestaan, schrijven niet
  */
-import { spawn, spawnSync } from "node:child_process";
-import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-const here = import.meta.dirname;
-const repoRoot = resolve(here, "../../../..");
-const version = JSON.parse(readFileSync(join(repoRoot, "constants.json"), "utf8")).opencodeV2Version;
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-
-async function engineBinary() {
-  if (process.env.OPENCODE_V2_BIN) return process.env.OPENCODE_V2_BIN;
-  const { installOpencodeV2Binary } = await import(join(repoRoot, "apps/server/src/opencode-v2-binary.ts"));
-  return installOpencodeV2Binary(join(homedir(), ".cache", "bonzaiwork-spikes", "opencode-v2"), version);
-}
+import { createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "contextlaag-probe-"));
 const home = join(root, "home");
@@ -57,51 +43,19 @@ const work = {
   git: join(personalGit, "10 Projects", "Alfa"),
 };
 const los = join(base, "Los");
-const verhuis = join(base, "Verhuis");
-const verhuisd = join(projects, "Verhuisd");
 const metGit = join(base, "Met git");
 
-const file = async (path, content) => { await mkdir(resolve(path, ".."), { recursive: true }); await writeFile(path, content); };
-const skill = (name, body = name) => `---\nname: ${name}\ndescription: ${name}\n---\n${body}\n`;
 const git = (cwd, ...args) => spawnSync("git", ["-c", "user.name=Probe", "-c", "user.email=probe@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
-const mcp = () => ({ type: "local", command: [process.execPath, join(here, "mcp-stub.mjs")], codemode: false });
+const argument = (text) => /\|([^|]+)\|/.exec(text)?.[1] ?? "";
 
-// Stand-in model: "DO_<NAME>" in the last user message makes it call a tool.
-const requests = [];
+// "DO_<NAAM> |argument|" in het laatste bericht laat het nep-model een hulpmiddel aanroepen.
 const scripted = {
-  READ: (text) => ["read", { path: /\|([^|]+)\|/.exec(text)?.[1] ?? "" }],
-  WRITE: (text) => ["write", { path: /\|([^|]+)\|/.exec(text)?.[1] ?? "", content: "GESCHREVEN\n" }],
-  GREP: (text) => ["grep", { pattern: "KENNIS", path: /\|([^|]+)\|/.exec(text)?.[1] ?? "." }],
-  PWD: () => ["shell", { command: "pwd" }],
+  READ: (_tools, text) => ["read", { path: argument(text) }],
+  WRITE: (_tools, text) => ["write", { path: argument(text), content: "GESCHREVEN\n" }],
+  GREP: (_tools, text) => ["grep", { pattern: "KENNIS", path: argument(text) || "." }],
   SUB: () => ["subagent", { agent: "general", description: "probe", prompt: "SUBTASK" }],
-  SKILL: (text) => ["skill", { id: /\|([^|]+)\|/.exec(text)?.[1] ?? "" }],
+  SKILL: (_tools, text) => ["skill", { id: argument(text) }],
 };
-async function startModel() {
-  let calls = 0;
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const parsed = JSON.parse(body || "{}");
-    requests.push(parsed);
-    const last = (parsed.messages ?? []).at(-1);
-    const text = last?.role === "user" ? (typeof last.content === "string" ? last.content : JSON.stringify(last.content)) : "";
-    const tools = (parsed.tools ?? []).map((tool) => tool.function?.name ?? "");
-    const step = scripted[/DO_([A-Z]+)/.exec(text)?.[1] ?? ""];
-    const [name, args] = step ? step(text.replaceAll("\\\\", "\\")) : [undefined, undefined];
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-    if (name && tools.includes(name)) {
-      chunk({ tool_calls: [{ index: 0, id: `call_${++calls}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
-      chunk({}, "tool_calls");
-    } else {
-      chunk({ content: "Klaar." });
-      chunk({}, "stop");
-    }
-    response.end("data: [DONE]\n\n");
-  });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { server, url: `http://127.0.0.1:${server.address().port}/v1` };
-}
 
 // --- de mappen ----------------------------------------------------------------
 await file(join(personal, "AGENTS.md"), "# Mijn agent\nPERSOONLIJK-ROOT\n");
@@ -148,129 +102,25 @@ await file(join(work.regel, "opencode.json"), JSON.stringify({ experimental: { p
   { action: "tool.use", resource: "read:notitie.md", effect: "deny" },
 ] } }));
 await file(join(los, "AGENTS.md"), "# Los\nLOS-1\n");
-await file(join(verhuis, "AGENTS.md"), "# Verhuis\nVERHUIS-1\n");
 await file(join(metGit, "AGENTS.md"), "# Met git\nMETGIT-1\n");
 git(metGit, "init", "-q", "-b", "main");
 git(metGit, "add", "-A");
 git(metGit, "commit", "-q", "-m", "begin");
-await mkdir(home, { recursive: true });
 
-const model = await startModel();
-const engineConfig = (extra = {}) => JSON.stringify({
-  $schema: "https://opencode.ai/config.json",
-  providers: { standin: { name: "Standin", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: model.url, apiKey: "probe", name: "standin" }, models: { m: { name: "M", capabilities: { tools: true, input: ["text"], output: ["text"] }, limit: { context: 128_000, output: 8_192 } } } } },
-  ...extra,
-}, null, 2);
+const probe = await createProbe({ root, home, configDir, scripted });
+const { engineConfig } = probe;
 await file(join(configDir, "opencode.json"), engineConfig());
 await file(join(configDir, "AGENTS.md"), "# App-regels\nGLOBAAL-1\n");
 
-const password = "probe";
-const child = spawn(await engineBinary(), ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
-  env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_DATA_HOME: join(home, ".local/share"), XDG_CACHE_HOME: join(home, ".cache"), XDG_STATE_HOME: join(home, ".local/state"), OPENCODE_PASSWORD: password, OPENCODE_DB: join(root, "opencode.db"), OPENCODE_CONFIG_DIR: configDir, OPENCODE_DISABLE_MODELS_FETCH: "1" },
-  stdio: ["ignore", "pipe", "pipe"],
-});
-let output = "";
-child.stdout.on("data", (chunk) => { output += chunk; });
-child.stderr.on("data", (chunk) => { output += chunk; });
-let url = "";
-for (let attempt = 0; attempt < 240 && !url; attempt += 1) {
-  url = /server listening on (http:\/\/\S+)/.exec(output)?.[1] ?? "";
-  if (!url) await sleep(250);
-}
-if (!url) throw new Error(`Engine did not start:\n${output.slice(-2000)}`);
-
-const authorization = `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`;
-const at = (directory) => `location%5Bdirectory%5D=${encodeURIComponent(directory)}`;
-async function raw(directory, path, method = "GET", body) {
-  const response = await fetch(`${url}${path}${path.includes("?") ? "&" : "?"}${at(directory)}`, { method, headers: { authorization, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const text = await response.text();
-  let json;
-  try { json = JSON.parse(text); } catch { json = text; }
-  return { status: response.status, json };
-}
-const api = async (directory, path, method, body) => (await raw(directory, path, method, body)).json;
-const entries = async (directory, path) => {
-  const payload = await api(directory, path);
-  return Array.isArray(payload?.data) ? payload.data : [];
-};
-const listed = async (directory, path) => (await entries(directory, path)).map((entry) => entry.name ?? entry.id);
-// The first read of a folder can answer before the folder has loaded.
-async function settled(directory, path, wanted) {
-  for (let attempt = 0; attempt < 24; attempt += 1) {
-    const names = await listed(directory, path);
-    if (names.includes(wanted)) return names;
-    await sleep(250);
-  }
-  return listed(directory, path);
-}
-async function idle(directory) {
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    const active = await api(directory, "/api/session/active");
-    if (!Object.values(active?.data ?? {}).some((state) => ["running", "busy", "retry"].includes(state?.type))) return;
-    await sleep(250);
-  }
-}
-async function chat(directory, title) {
-  const session = await api(directory, "/api/session", "POST", { model: { providerID: "standin", id: "m" }, location: { directory }, ...(title ? { title } : {}) });
-  return session?.data?.id ?? session?.id;
-}
-async function turn(directory, session, text) {
-  const before = requests.length;
-  await api(directory, `/api/session/${session}/prompt`, "POST", { text, delivery: "steer" });
-  await sleep(800);
-  await idle(directory);
-  const own = requests.slice(before).filter((request) => request.tools?.length);
-  return { context: JSON.stringify(own[0]?.messages ?? []), toolResult: JSON.stringify(own.at(-1)?.messages?.filter((message) => message.role === "tool").at(-1)?.content ?? null), later: JSON.stringify(own.at(-1)?.messages ?? []) };
-}
-/** One tool call in a fresh chat; `asked` when it stopped at a permission request. */
-async function attempt(directory, text) {
-  const session = await chat(directory);
-  const before = requests.length;
-  await api(directory, `/api/session/${session}/prompt`, "POST", { text, delivery: "steer" });
-  for (let tick = 0; tick < 60; tick += 1) {
-    await sleep(250);
-    const pending = (await api(directory, `/api/session/${session}/permission`))?.data ?? [];
-    if (pending.length) return { asked: pending[0], toolResult: "", later: "" };
-    const active = await api(directory, "/api/session/active");
-    if (tick > 4 && !Object.values(active?.data ?? {}).some((state) => ["running", "busy", "retry"].includes(state?.type))) break;
-  }
-  const own = requests.slice(before).filter((request) => request.tools?.length);
-  return { asked: null, toolResult: JSON.stringify(own.at(-1)?.messages?.filter((message) => message.role === "tool").at(-1)?.content ?? null), later: JSON.stringify(own.at(-1)?.messages ?? []) };
-}
+const { requests, entries, listed, settled, idle, chat, turn, attempt, follow, stop } = await probe.start();
 const sessionIds = async (directory, query = "") => (await entries(directory, `/api/session${query ? `?${query}` : ""}`)).map((entry) => entry.id);
+const executions = (stream) => stream.filter((event) => String(event.type).startsWith("session.execution."));
 
-/** Follows /api/event for one folder, the way the server follows each workspace. */
-const stopEvents = new AbortController();
-function follow(directory) {
-  const seen = [];
-  void (async () => {
-    try {
-      const response = await fetch(`${url}/api/event?${at(directory)}`, { headers: { authorization, accept: "text/event-stream" }, signal: stopEvents.signal });
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for await (const chunk of response.body) {
-        buffer += decoder.decode(chunk, { stream: true });
-        for (let end = buffer.indexOf("\n\n"); end >= 0; end = buffer.indexOf("\n\n")) {
-          const data = buffer.slice(0, end).split("\n").find((line) => line.startsWith("data:"));
-          buffer = buffer.slice(end + 2);
-          if (!data) continue;
-          try {
-            const event = JSON.parse(data.slice(5));
-            if (String(event.type).startsWith("session.execution.")) seen.push({ type: event.type, session: event.data?.sessionID, keys: Object.keys(event).sort().join(",") });
-          } catch { /* keep-alive */ }
-        }
-      }
-    } catch { /* stopped */ }
-  })();
-  return seen;
-}
 const streams = { personal: follow(personal), niets: follow(work.niets), los: follow(los), metGit: follow(metGit) };
 await sleep(500);
 
 const checks = [];
-const notes = [];
 const check = (id, question, actual, expected = true) => checks.push({ id, question, actual, expected });
-const note = (id, text) => notes.push(`${id.padEnd(22)} ${text}`);
 const blocked = (result) => result.includes("Blocked by configuration policy");
 
 // --- M2: een werkmap binnen het persoonlijke brein ------------------------------
@@ -296,12 +146,12 @@ await turn(work.niets, nested, "hallo");
 const atRoot = await chat(personal, "Chat in Mijn agent");
 await turn(personal, atRoot, "hallo");
 await sleep(500);
-const sawNested = (stream) => stream.some((event) => event.session === nested);
+const sawNested = (stream) => executions(stream).some((event) => event.data?.sessionID === nested);
 check("m2.events.own", "De eventstroom van de werkmap meldt de beurt van de chat in de werkmap", sawNested(streams.niets));
 check("m2.events.up", "De eventstroom van het persoonlijke brein erboven meldt die beurt ook", sawNested(streams.personal));
 check("m2.events.sibling", "… en die van een los project ernaast ook", sawNested(streams.los));
 check("m2.events.git", "… en zelfs die van een map met een eigen git-repo: de stroom van `session.execution.*` is niet per map", sawNested(streams.metGit));
-check("m2.events.location", "Zo'n event noemt alleen de sessie, niet de map: wie de stroom volgt moet zelf opzoeken bij welk project de sessie hoort", streams.personal.find((event) => event.session === nested)?.keys === "created,data,durable,id,type");
+check("m2.events.location", "Zo'n event noemt alleen de sessie, niet de map: wie de stroom volgt moet zelf opzoeken bij welk project de sessie hoort", Object.keys(executions(streams.personal).find((event) => event.data?.sessionID === nested) ?? {}).sort().join(",") === "created,data,durable,id,type");
 const fromWork = await sessionIds(work.niets);
 const fromRoot = await sessionIds(personal);
 check("m2.sessions.own", "De sessielijst van de werkmap toont de chat van de werkmap", fromWork.includes(nested));
@@ -375,49 +225,6 @@ check("m2.policy.up", "… maar een bestand van het persoonlijke brein erboven (
 check("m2.policy.root", "… en een chat in het persoonlijke brein zelf leest de werkmap eronder wel", (await attempt(personal, "DO_READ |10 Projects/Niets/notitie.md|")).toolResult.includes("NOTITIE-1"));
 await writeGlobal([]);
 
-// --- M3: chats als de werkmap verhuist ------------------------------------------
-const moving = await chat(verhuis, "Chat die verhuist");
-await turn(verhuis, moving, "hallo");
-check("m3.before", "Vóór de verhuizing staat de chat in de sessielijst van de map", (await sessionIds(verhuis)).includes(moving));
-await rename(verhuis, verhuisd);
-await sleep(500);
-const onNew = () => sessionIds(verhuisd, `directory=${encodeURIComponent(verhuisd)}`);
-check("m3.renamed.list", "Na het verplaatsen van de map staat de chat in de sessielijst van de nieuwe map (`?directory=`)", (await onNew()).includes(moving), false);
-const fetched = await raw(verhuisd, `/api/session/${moving}`);
-check("m3.renamed.get", "… maar hij is op zijn id nog op te vragen", fetched.status === 200);
-check("m3.renamed.location", "… en staat nog op de oude map, die niet meer bestaat", String(fetched.json?.data?.location?.directory ?? "").endsWith("Verhuis"));
-const moved = await raw(verhuisd, `/api/session/${moving}/move`, "POST", { directory: verhuisd });
-check("m3.move", "`POST /api/session/:id/move` met de nieuwe map lukt (204)", moved.status === 204);
-if (moved.status !== 204) note("m3.move", `antwoord: ${moved.status} ${JSON.stringify(moved.json).slice(0, 300)}`);
-await sleep(500);
-check("m3.move.list", "… en daarna staat de chat in de sessielijst van de nieuwe map", (await onNew()).includes(moving));
-const afterMove = await turn(verhuisd, moving, "DO_PWD");
-check("m3.move.history", "… met zijn geschiedenis: de volgende beurt bevat de eerdere berichten", afterMove.context.includes("hallo"));
-check("m3.move.cwd", "… en draait in de nieuwe map", afterMove.toolResult.includes("Verhuisd"));
-check("m3.move.agents", "… met de AGENTS.md van het persoonlijke brein waar hij nu onder staat", afterMove.context.includes("PERSOONLIJK-ROOT"));
-const exported = await raw(verhuisd, `/api/experimental/session/${moving}/export`);
-check("m3.export", "`GET /api/experimental/session/:id/export` geeft de chat als JSON (uitwijk als verplaatsen niet kan)", exported.status === 200 && Boolean(exported.json?.data?.messages ?? exported.json?.messages));
-
-// Een bestaand brein-project: de map is een git-repo. Wat als `.git` eruit gaat (de kloon verhuist)?
-const inRepo = await chat(metGit, "Chat in een brein");
-await turn(metGit, inRepo, "hallo");
-await rename(join(metGit, ".git"), join(root, "met-git.git"));
-await sleep(500);
-check("m3.git-removed.list", "Gaat `.git` uit de map van een bestaand brein-project, dan blijft de chat in de sessielijst van die map", (await sessionIds(metGit, `directory=${encodeURIComponent(metGit)}`)).includes(inRepo));
-const afterGit = await turn(metGit, inRepo, "nog eens");
-check("m3.git-removed.turn", "… en loopt hij gewoon door, met zijn geschiedenis", afterGit.context.includes("hallo") && afterGit.context.includes("METGIT-1"));
-
-stopEvents.abort();
-child.kill();
-model.server.close();
-if (!process.env.PROBE_KEEP) await rm(root, { recursive: true, force: true });
-
-let unexpected = 0;
-console.log(`OpenCode ${version}\n`);
-for (const { id, question, actual, expected } of checks) {
-  const ok = actual === expected;
-  if (!ok) unexpected += 1;
-  console.log(`${ok ? "ok        " : "UNEXPECTED"}  ${actual ? "ja " : "nee"}  ${id.padEnd(26)} ${question}`);
-}
-if (notes.length) console.log(`\n${notes.join("\n")}`);
-process.exit(unexpected ? 1 : 0);
+stop();
+await rm(root, { recursive: true, force: true });
+report(checks);

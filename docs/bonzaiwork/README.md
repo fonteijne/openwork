@@ -334,8 +334,8 @@ bun scripts/bonzaiwork/prepush.ts
 Het script kopieert de stappen niet maar leest ze uit `.github/workflows/bonzaiwork.yml` en draait ze
 in dezelfde volgorde, dus wat hier slaagt is wat de pipeline zou draaien. Raakt de wijziging alleen
 documentatie, dan slaagt het meteen, volgens dezelfde regel als de pipeline (`ci-scope.mjs`). De verpakte
-Linux-build met smoketest draait alleen op Linux; elders slaat het script die over en zegt dat. Het
-waarschuwt als node of bun hier een andere versie hebben dan de pipeline vastpint.
+Linux-build met smoketest draait alleen op Linux; elders slaat het script die over en zegt dat. De
+stappen draaien met de node, bun en pnpm van deze machine, niet met de versies die de pipeline vastpint.
 
 Een geslaagde run wordt per commit onthouden in de git-map. In een Claude Code-sessie houdt een hook
 (`.claude/settings.json`) `git push` tegen tot de commit die je pusht geslaagd is. Wie zonder die hook

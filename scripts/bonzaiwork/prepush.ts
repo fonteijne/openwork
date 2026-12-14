@@ -16,8 +16,14 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Step = { name?: string; run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string> };
+type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = { needs?: string | string[]; steps: Step[] };
+
+const gate = process.argv.includes("--gate");
+// The hook's `if` in .claude/settings.json filters on a push, but a command it cannot parse comes
+// through too: look for a push in command position here as well.
+const PUSH = /(?:^|[;&|(])\s*git(?:\s+-[cC]\s+\S+)*\s+push\b/m;
+if (gate && !PUSH.test(String(JSON.parse(await Bun.stdin.text() || "{}").tool_input?.command ?? ""))) process.exit(0);
 
 const git = (...args: string[]) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
 const root = git("rev-parse", "--show-toplevel");
@@ -25,12 +31,11 @@ process.chdir(root);
 const marker = join(root, git("rev-parse", "--git-path", "bonzaiwork-prepush"));
 const tree = git("rev-parse", "HEAD^{tree}");
 
-// The hook only calls this for a push: its `if` in .claude/settings.json decides that.
-if (process.argv.includes("--gate")) {
+if (gate) {
   let passed = "";
   try { passed = readFileSync(marker, "utf8").trim(); } catch { /* never ran */ }
   if (passed === tree) process.exit(0);
-  console.error("Deze commit is nog niet door de pipeline-checks. Draai eerst `bun scripts/bonzaiwork/prepush.ts` (bij code ook de subagent principes-review) en push daarna.");
+  console.error("Deze commit is nog niet door de pipeline-checks. Draai eerst `bun scripts/bonzaiwork/prepush.ts` en push daarna.");
   process.exit(2);
 }
 
@@ -45,14 +50,6 @@ const scope = spawnSync("node", ["scripts/bonzaiwork/ci-scope.mjs", base, "HEAD"
 if (scope.stdout.includes("code=false")) {
   writeFileSync(marker, tree);
   process.exit(0);
-}
-
-// The pipeline pins its tools; say so when this machine runs others.
-const pins = Object.values(workflow.jobs).flatMap((job) => job.steps).map((step) => step.with ?? {});
-const pinned = (key: string) => String(pins.find((entry) => key in entry)?.[key] ?? "");
-const node = spawnSync("node", ["--version"], { encoding: "utf8" }).stdout.trim().replace(/^v/, "");
-for (const [tool, have, want] of [["node", node, pinned("node-version")], ["bun", Bun.version, pinned("bun-version")]]) {
-  if (want && have !== want) console.warn(`Let op: de pipeline draait ${tool} ${want}, deze machine ${have}.`);
 }
 
 const gated = Object.entries(workflow.jobs).filter(([, job]) => [job.needs ?? []].flat().includes("scope"));

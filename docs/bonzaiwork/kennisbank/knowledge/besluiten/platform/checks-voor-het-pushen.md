@@ -15,7 +15,7 @@ sources:
   - id: skill
     resource: ../../../../../../.claude/agents/principes-review.md
     title: "Subagent principes-review"
-generated: {by: claude-code, at: 2026-12-14T12:06:31.285Z}
+generated: {by: claude-code, at: 2026-12-14T12:17:37.946Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS
@@ -43,11 +43,7 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
 ## Gevolgen
 
-- Een wijziging die alleen documentatie raakt slaagt meteen, volgens dezelfde regel als de
-  pipeline.[^readme]
-- De verpakte Linux-build met smoketest draait alleen op Linux. Op een andere machine is de run dus
-  minder dan de pipeline; het script zegt dat.[^prepush]
-- De hook geldt voor Claude Code-sessies. Wie op een andere manier pusht, draait het script zelf.[^readme]
+- Hoe het script werkt en waar het minder doet dan de pipeline staat in de README.[^readme]
 - De review is een oordeel van een model, geen vaste controle: hij houdt een push niet tegen.
 
 ## Niet gekozen
