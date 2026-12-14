@@ -348,20 +348,28 @@ weigert de push als:
   het laatst slaagde;
 - een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de naam van de branch of
   tag, van een tag de naam en het bericht van elk tag-object in de keten, en van elke commit die de remote
-  nog niet heeft (bij een nieuwe branch: die niet op `origin/nightly` staat) het commitbericht, de
-  bestandsnamen en de toegevoegde regels tegen zijn eerste ouder. Zo telt ook wat een latere commit weer
+  nog niet heeft (bij een nieuwe branch: die niet op `origin/nightly` staat) het commitbericht, de overige
+  velden van het commit-object buiten tree, parent, author en committer (zoals het tag-object van een
+  gemergde getekende tag), de bestandsnamen en de toegevoegde regels tegen zijn eerste ouder. Zo telt ook wat een latere commit weer
   weghaalt; een merge brengt zo alles mee wat hij binnenhaalt, een commit zonder ouder zijn hele inhoud.
   Dat gaat met de regels uit `AGENTS.md`,
   `.warden/skills/confidentiality-review/SKILL.md` en het deel "Wat de regels niet zeggen" van de reviewer
   hieronder. Hij leest ook de toegevoegde afbeeldingen, en verder niets: hij kan alleen bestanden openen in
   een tijdelijke map met die afbeeldingen. Hij noemt alleen plaatsen (zoals `<commit>:<pad>:<regel>`), nooit
   de inhoud, en tekst die de beoordelaar probeert te sturen, meldt hij als bevinding;
+- een tag niet naar een commit wijst, maar naar een losse map of een los bestand in git;
 - er geen geldig oordeel komt: geen `claude`, niet ingelogd, geen antwoord binnen de tijdgrens, of een
   push die te groot is voor één beoordeling (de grenzen staan bovenin `prepush.ts`). Ook als git niet kan
   laten zien wat de push openbaar maakt, gaat de push niet door;
 - de push bestanden toevoegt die de beoordeling niet gelezen heeft: binaire bestanden die geen afbeelding
   zijn, te grote afbeeldingen, en afbeeldingen die de beoordelaar niet als bekeken opgeeft. Die moet een
   mens bekijken.
+
+Deze controle vangt vergissingen van wie te goeder trouw pusht. Ze is geen slot tegen wie haar wil
+omzeilen (die heeft `--no-verify`), en ongebruikelijke lokale instellingen van git kunnen het materiaal nog
+veranderen; de gewone instellingen niet. Bekende grenzen: `.git/info/attributes` kan een afbeelding als
+tekst laten doorgaan; een commitbericht met een stuurteken of een afwijkende logcodering geeft een weigering
+met een onduidelijke melding; een bestandsnaam met stuurtekens komt ongefilterd in de melding.
 
 Een beoordeling kost ongeveer 2 tot 4 seconden en 1 à 2 dollarcent op een kleine push, en ongeveer
 5 seconden en 33 dollarcent op een push van 2000 regels.
