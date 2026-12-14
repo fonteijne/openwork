@@ -79,7 +79,6 @@ Wat de app ermee doet:
   dit sjabloon.
 - Eigen skills en commando's in `.opencode/skills/` en `.opencode/commands/` tellen in elk project mee en gaan als
   tekstbestanden (ook scripts) mee in de geschiedenis; de rest van de geschiedenis blijft Markdown.
-- Bestaande persoonlijke breinen veranderen niet.
 
 ## Dromen
 

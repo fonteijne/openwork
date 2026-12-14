@@ -137,15 +137,11 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - De eerste beurt in een net aangemaakt brein werd niet vastgelegd of gedeeld.
 - Een brein bleef op "Actie nodig" staan nadat de fout in de notities was hersteld; er is nu "Opnieuw
   proberen", en "Herstellen" verschijnt alleen als BonzaiWork het zelf kan herstellen.
-- De melding over een fout in een kennisbestand noemde altijd "mist de kop met het type", ook als de kop
-  ongeldig was (bijvoorbeeld een titel met een dubbele punt zonder aanhalingstekens). Hij noemt nu de echte
-  fout en de regel.
 - De melding over een geheim in een brein noemde alleen het eerste bestand; nu alle bestanden in één keer.
 - Een geslaagde wijziging van een bestand telde in de chat niet als "Gewijzigd", en een eerdere mislukte
   poging bleef als rode foutkaart staan.
 - Een lange vraagkaart viel buiten beeld; hij scrolt nu binnen de chat.
 - Een dialoog bovenop een andere dialoog dimde de achtergrond niet.
-- De skill `icm-architect` kon zijn eigen bijlagen niet lezen.
 - De "Openen in …"-links op Voor jou en links in de sessie deden niets. Ze openen nu in je eigen browser.
 
 ### Anders dan je gewend bent
@@ -172,7 +168,7 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. `SOUL.md` en `USER.md` gaan mee in
   elke sessie, in elk project; de AI past ze niet zelf aan. Geen `knowledge/` en geen
   `_meta/voorkeuren.md` meer vooraf: dat laatste komt er bij je eerste geaccepteerde voorkeur, en een
-  gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet.
+  gekopieerde `_meta/voorkeuren.md` telt gewoon mee.
 - **Je agent kan elke nacht dromen.** Dit staat uit tot je het aanzet: Instellingen → Agent → Dromen, "Je agent
   droomt 's nachts". Daar staat ook wat de droom doet. Aan: om 03:00 leest de routine "Agent: dromen" je chats van die dag, in alle
   projecten, en stelt voor wat er in `USER.md` (wie jij bent) of `SOUL.md` (hoe je agent werkt) bij moet. Elk
