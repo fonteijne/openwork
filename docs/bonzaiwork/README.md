@@ -338,13 +338,45 @@ Linux-build met smoketest draait alleen op Linux; elders slaat het script die ov
 stappen draaien met de node, bun en pnpm van deze machine, niet met de versies die de pipeline vastpint.
 
 Daarnaast gaat er niets naar deze openbare repo dat een klant, prospect, partner of buitenstaander
-herkenbaar maakt (`AGENTS.md`). De subagent `vertrouwelijkheid-review` beoordeelt wat de push openbaar
-maakt, ook de commitberichten en de branchnaam, en geeft de push vrij als hij niets vindt. Zijn rapport
-noemt alleen plaatsen, nooit de inhoud.
+herkenbaar maakt (`AGENTS.md`). Dat, en of de pipeline hier geslaagd is, controleert een pre-push-hook van
+git zelf (`scripts/bonzaiwork/git-hooks/pre-push`). Git dwingt hem af, dus elke push gaat erlangs: uit een
+Claude Code-sessie, uit een script of met de hand. De hook laat het werk aan `prepush.ts --pre-push` en
+weigert de push als:
 
-Beide uitkomsten worden onthouden in de git-map: de pipeline voor de inhoud van de commit, de vrijgave
-voor de commit zelf. In een Claude Code-sessie houdt een hook (`.claude/settings.json`) `git push` tegen
-tot beide er zijn. Wie zonder die hook pusht, draait het script en de review zelf.
+- de pipeline niet geslaagd is voor de inhoud van een commit die gepusht wordt. Het script onthoudt in de
+  git-map (per worktree, niet in de repo) voor welke inhoud het laatst slaagde;
+- een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de branchnaam, de
+  commitberichten, de toegevoegde regels en de bestandsnamen van wat de remote nog niet heeft (bij een nieuwe
+  branch: wat niet op `origin/nightly` staat), met de regels uit `AGENTS.md`,
+  `.warden/skills/confidentiality-review/SKILL.md` en het deel "Wat de regels niet zeggen" van de reviewer
+  hieronder. Hij leest ook de toegevoegde afbeeldingen, en verder niets: hij kan alleen bestanden openen in
+  een tijdelijke map met die afbeeldingen. Hij noemt alleen plaatsen, nooit de inhoud, en tekst die de
+  beoordelaar probeert te sturen, meldt hij als bevinding;
+- er geen geldig oordeel komt: geen `claude`, niet ingelogd, geen antwoord binnen 180 seconden, of een
+  push van meer dan 300.000 tekens (ongeveer 4.000 regels). Ook dan gaat de push niet door;
+- de push andere bestanden toevoegt die de beoordeling niet kan lezen (binaire bestanden die geen
+  afbeelding zijn). Die moet een mens bekijken.
+
+Een beoordeling kost ongeveer 2 tot 4 seconden en 1 à 2 dollarcent op een kleine push, en ongeveer
+5 seconden en 33 dollarcent op een push van 2000 regels.
+
+Weigert de hook en weet je zeker dat de push mag, kijk dan zelf na wat de push openbaar maakt en push met
+`git push --no-verify`. Dat slaat de hele hook over, ook de controle op de pipeline. Een agent doet dat
+alleen als de gebruiker er uitdrukkelijk om vraagt.
+
+De hook staat aan per clone, voor alle worktrees tegelijk. Een Claude Code-sessie zet hem aan bij de
+start (`.claude/settings.json`); wie zonder sessie werkt, doet dat één keer zelf:
+
+```bash
+sh scripts/bonzaiwork/git-hooks/aanzetten.sh
+```
+
+Dat kopieert de hook naar de git-map en zet `core.hooksPath` daarheen, met een absoluut pad. Zo pusht ook een
+worktree die op een oudere commit staat niet zonder controle: heeft zijn checkout `prepush.ts --pre-push`
+niet, dan weigert de hook. Het vervangt een eigen `core.hooksPath`, zoals dat van `pnpm hooks:install`.
+
+Wat de hook niet ziet, zoals de PR-titel en de PR-tekst, beoordeelt de subagent `vertrouwelijkheid-review`.
+Zijn rapport noemt ook alleen plaatsen.
 
 Bij code hoort daar een review op DRY, YAGNI en KISS bij, tegen de scope van het plan: de subagent
 `principes-review`. Die houdt een push niet tegen.
