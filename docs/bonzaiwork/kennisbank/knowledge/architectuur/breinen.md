@@ -72,7 +72,8 @@ brein erboven. Een workspace in de map van een brein, zoals een werkmap in het p
 activiteit van dat brein.[^delen]
 
 - Een brein is **stil** als zijn eigen workspace en elke workspace in zijn map stil zijn, ook in de engine zelf, en
-  zo blijven. Een chat in een ander brein of project telt niet mee.
+  zo blijven. Een chat in een ander brein of project telt niet mee. Ziet het brein bij de stilte nog iets
+  lopen, dan kijkt het later opnieuw; het wacht niet op een volgende beurt.
 - Een beurt wordt in dat brein vastgelegd onder de **titel van de chat**; een beurt van een deeltaak onder die van
   de chat erboven.
 - Schrijft een chat via de hulpmiddelen in het persoonlijke brein, dan hoort die vastlegging bij die chat en niet
