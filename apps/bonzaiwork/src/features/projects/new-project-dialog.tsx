@@ -162,6 +162,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const sharing = backend.capabilities.sharing;
   const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
   const fromBrain = source === "brain";
+  // The button and Enter in a field (which sends the form past a disabled button) ask the same.
+  const canCreate = !busy && !readOnly && Boolean(draft.name.trim()) && !(fromBrain && !check?.ok);
 
   return (
     <Dialog
@@ -182,7 +184,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             variant="primary"
             size="lg"
             onClick={() => void submit()}
-            disabled={busy || readOnly || !draft.name.trim() || (fromBrain && !check?.ok)}
+            disabled={!canCreate}
             data-testid="project-create"
           >
             {fromBrain ? (busy ? copy.brain.fetching : copy.brain.fetch) : busy ? t.creating : t.create}
@@ -194,7 +196,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
         className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (draft.name.trim()) void submit();
+          if (canCreate) void submit();
         }}
       >
         <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} />

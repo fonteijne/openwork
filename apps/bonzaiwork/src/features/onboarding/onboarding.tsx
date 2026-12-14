@@ -28,6 +28,8 @@ export function Onboarding() {
   const rememberProject = useUi((state) => state.rememberProject);
   const { draft, begin: start } = useFirstStart();
   const readOnly = status.data?.readOnly ?? false;
+  // The button and Enter in a field (which sends the form past a disabled button) ask the same.
+  const canBegin = !draft.busy && !readOnly;
 
   const begin = async () => {
     const project = await start();
@@ -47,7 +49,7 @@ export function Onboarding() {
         data-testid="welcome"
         onSubmit={(event) => {
           event.preventDefault();
-          void begin();
+          if (canBegin) void begin();
         }}
       >
         <div className="flex items-center gap-2.5">
@@ -82,7 +84,7 @@ export function Onboarding() {
         ) : null}
         {readOnly ? <Locked>{copy.settings.readOnly}</Locked> : null}
 
-        <Button type="submit" variant="primary" size="lg" className="mt-2 h-12 rounded-full text-base" disabled={draft.busy || readOnly} data-testid="litellm-key-submit">
+        <Button type="submit" variant="primary" size="lg" className="mt-2 h-12 rounded-full text-base" disabled={!canBegin} data-testid="litellm-key-submit">
           {draft.busy ? copy.onboarding.beginning : copy.onboarding.begin}
         </Button>
       </form>

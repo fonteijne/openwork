@@ -108,4 +108,18 @@ describe("Nieuw project", () => {
     await settle(900);
     expect((await backend.projects.list()).filter((project) => project.name === "Enter-project")).toHaveLength(1);
   });
+
+  it("maakt niets met Enter in het keyveld op een alleen-lezen apparaat", async () => {
+    const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+    await render({ ...backend, status: async () => ({ ...(await backend.status()), readOnly: true }) });
+    const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
+    const key = document.querySelector<HTMLInputElement>(`input[placeholder="${copy.newProject.keyPlaceholder}"]`);
+    if (!name || !key) throw new Error("dialog fields missing");
+    type(name, "Alleen-lezen");
+    type(key, "sk-demo-enter-1234");
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="project-create"]')?.disabled).toBe(true);
+    act(() => void key.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    await settle(900);
+    expect((await backend.projects.list()).filter((project) => project.name === "Alleen-lezen")).toEqual([]);
+  });
 });

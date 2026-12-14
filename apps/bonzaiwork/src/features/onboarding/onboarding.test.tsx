@@ -126,6 +126,17 @@ describe("De eerste start", () => {
     expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
   });
 
+  it("begint niets met Enter in het keyveld op een alleen-lezen apparaat", async () => {
+    const backend = empty();
+    await render({ ...backend, status: async () => ({ ...(await backend.status()), readOnly: true }) });
+    type(field("project-name"), "Offertes");
+    type(field("litellm-key-input"), GOOD_KEY);
+    expect(button()?.disabled).toBe(true);
+    pressEnter(field("litellm-key-input"));
+    await settle(900);
+    expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
+  });
+
   it("blijft zolang het duurt bij één knop die bezig is, en doet niets twee keer bij nog een klik", async () => {
     const backend = empty();
     let release: () => void = () => undefined;
