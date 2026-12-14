@@ -158,19 +158,22 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Routines en Jouw agent** staan niet meer in de zijbalk: je vindt ze in het menu onder je naam, onderin de
   zijbalk (en via ⌘K). Routines van een project staan in het tabblad Updates, het brein van een project
   onder Instellingen › Brein.
+- **Weg uit de app:** de lijst met kennis op het tabblad Brein en op de pagina Agent, de knop "Klopt" en de
+  regel over wie een notitie nakeek (naast een document), de routines "Wat is er nieuw in je breinen" en
+  "Wekelijks onderhoud", de knop "Brein inrichten", en de werkwijzen in stappen met hun controlekaart boven
+  het invoerveld. Je notities blijven gewoon staan en de AI kan ze blijven lezen. Een lege repository
+  inrichten met het sjabloon kan nog steeds, bij "Deel als nieuw brein" en bij "Brein ophalen".
 - **Op een telefoon of smal venster** is de onderste tabbalk weg; de zijbalk schuift uit met de knop
   linksboven.
 - **Een nieuw gedeeld brein begint met het PARACODE-sjabloon** (`AGENTS.md` als router, `_system/Registry.md`,
   `HARNESS/` met werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`), niet meer met
-  `knowledge/` en `workflows/`. Bestaande breinen veranderen niet. De knop "Brein inrichten", de
-  nieuwsroutine en het wekelijks onderhoud gaan nog uit van `knowledge/`.
+  `knowledge/` en `workflows/`. Bestaande breinen veranderen niet.
 - **Een nieuwe agent begint met het BonzaiWork-brein** ("Maak je agent"): `AGENTS.md` als router, `SOUL.md`
   (wie de agent is), `USER.md` (wie jij bent; vul die zelf in), `_system/Registry.md`, `HARNESS/` met
   werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. `SOUL.md` en `USER.md` gaan mee in
   elke sessie, in elk project; de AI past ze niet zelf aan. Geen `knowledge/` en geen
   `_meta/voorkeuren.md` meer vooraf: dat laatste komt er bij je eerste geaccepteerde voorkeur, en een
-  gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet. De kennislijst op de
-  pagina Agent blijft in zo'n brein leeg.
+  gekopieerde `_meta/voorkeuren.md` telt gewoon mee. Een bestaande agent verandert niet.
 - **Je agent kan elke nacht dromen.** Dit staat uit tot je het aanzet: Instellingen → Agent → Dromen, "Je agent
   droomt 's nachts". Daar staat ook wat de droom doet. Aan: om 03:00 leest de routine "Agent: dromen" je chats van die dag, in alle
   projecten, en stelt voor wat er in `USER.md` (wie jij bent) of `SOUL.md` (hoe je agent werkt) bij moet. Elk
