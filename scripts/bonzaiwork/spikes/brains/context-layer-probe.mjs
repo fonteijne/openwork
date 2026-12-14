@@ -11,10 +11,11 @@
  *   M1  per project instructies, skills en commando's laden uit een map buiten de werkmap
  *   M2  een werkmap binnen de map van het persoonlijke brein
  *   M4  lezen in de eigen kloon toestaan, schrijven niet
+ *   M5  een vraagkaart vanuit een commando (plan §10), en de regel `edit:opencode.json` (metingen §1)
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -43,6 +44,9 @@ const work = {
 };
 const los = join(base, "Los");
 const metGit = join(base, "Met git");
+/** M5: projecten met een engine-config onder een andere naam dan `opencode.json`. */
+const dotted = join(base, "Punt");
+const jsonc = join(base, "Jsonc");
 
 const git = (cwd, ...args) => spawnSync("git", ["-c", "user.name=Probe", "-c", "user.email=probe@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
 const argument = (text) => /\|([^|]+)\|/.exec(text)?.[1] ?? "";
@@ -53,6 +57,13 @@ const scripted = {
   WRITE: (_tools, text) => ["write", { path: argument(text), content: "GESCHREVEN\n" }],
   GREP: (_tools, text) => ["grep", { pattern: "KENNIS", path: argument(text) || "." }],
   SKILL: (_tools, text) => ["skill", { id: argument(text) }],
+  CONFIG: (_tools, text) => ["write", { path: argument(text), content: "{}\n" }],
+  EDIT: (_tools, text) => ["edit", { path: argument(text), oldString: "instructions", newString: "instructies" }],
+  // Wat het commando /delen de AI opdraagt: één vraag met meerkeuze, één met meer antwoorden.
+  VRAAG: () => ["question", { questions: [
+    { question: "Wat wil je delen?", header: "Delen", options: [{ label: "De hele notitie", description: "Alles" }, { label: "Losse onderwerpen", description: "Een keuze" }] },
+    { question: "Welke onderwerpen?", header: "Onderwerpen", options: [{ label: "Planning", description: "Planning" }, { label: "Budget", description: "Budget" }], multiple: true },
+  ] }],
 };
 
 // --- de mappen ----------------------------------------------------------------
@@ -99,13 +110,17 @@ await file(join(metGit, "AGENTS.md"), "# Met git\nMETGIT-1\n");
 git(metGit, "init", "-q", "-b", "main");
 git(metGit, "add", "-A");
 git(metGit, "commit", "-q", "-m", "begin");
+await file(join(dotted, ".opencode/opencode.json"), JSON.stringify({ mcp: { punt: mcp() } }));
+await file(join(jsonc, "opencode.jsonc"), JSON.stringify({ mcp: { jsonc: mcp() } }));
 
 const probe = await createProbe({ root, home, configDir, scripted });
 const { engineConfig } = probe;
 await file(join(configDir, "opencode.json"), engineConfig());
 await file(join(configDir, "AGENTS.md"), "# App-regels\nGLOBAAL-1\n");
+// M5: een commando zoals de harness het in de config-map zet; zijn tekst draagt de AI de vraag op.
+await file(join(configDir, "commands/delen.md"), "---\ndescription: Delen\n---\nVRAAG-UIT-COMMANDO: vraag met de vraagkaart wat er gedeeld wordt. DO_VRAAG $ARGUMENTS\n");
 
-const { entries, listed, settled, chat, turn, attempt, subTask, follow, stop } = await probe.start();
+const { requests, api, entries, listed, settled, idle, chat, turn, attempt, subTask, follow, stop } = await probe.start();
 const sessionIds = async (directory) => (await entries(directory, "/api/session")).map((entry) => entry.id);
 const executions = (stream) => stream.filter((event) => String(event.type).startsWith("session.execution."));
 
@@ -168,6 +183,49 @@ for (const name of ["instr", "skills", "junction"]) {
 }
 check("m1.trust.plugin", "De plugin in `.opencode/plugins/` van de kloon draait niet zolang geen chat ín de kloon loopt", existsSync(pluginMarker), false);
 
+// --- M5: een vraagkaart vanuit een commando ---------------------------------------
+// Het nep-model roept `question` aan zodra de tekst van het commando dat opdraagt. Of een écht model
+// dat doet, meet dit niet; wel wat de engine met zo'n beurt doet.
+const ownRequests = (before) => requests.slice(before).filter((request) => request.tools?.length);
+const active = async (directory) => Object.values((await api(directory, "/api/session/active"))?.data ?? {}).some((state) => ["running", "busy", "retry"].includes(state?.type));
+/** Een commando-beurt tot de vraag er staat; `settle(session, form)` beantwoordt of sluit hem. */
+async function commandQuestion(directory, settle) {
+  const session = await chat(directory);
+  await settled(directory, "/api/command", "delen");
+  const before = requests.length;
+  await api(directory, `/api/session/${session}/command`, "POST", { name: "delen", text: "alleen de besluiten" });
+  let pending = [];
+  for (let tick = 0; tick < 60 && !pending.length; tick += 1) {
+    await sleep(250);
+    pending = (await api(directory, `/api/session/${session}/form`))?.data ?? [];
+  }
+  const form = pending[0];
+  await sleep(500);
+  const waiting = { active: await active(directory), modelCalls: ownRequests(before).length, permissions: (await api(directory, `/api/session/${session}/permission`))?.data ?? [] };
+  if (form) await settle(session, form);
+  await sleep(800);
+  await idle(directory);
+  const own = ownRequests(before);
+  return { session, form, waiting, own, toolResult: JSON.stringify(own.at(-1)?.messages?.filter((message) => message.role === "tool").at(-1)?.content ?? null) };
+}
+const asked = await commandQuestion(work.niets, (session, form) => api(work.niets, `/api/session/${session}/form/${form.id}/reply`, "POST", { answer: { [form.fields[0].key]: "Alleen het besluit over de planning", [form.fields[1].key]: [form.fields[1].options[1].value] } }));
+const first = asked.own[0];
+check("m5.question.tool", "In een beurt die met een commando begint, biedt de engine het model het vraaghulpmiddel `question` aan", (first?.tools ?? []).some((tool) => tool.function?.name === "question"));
+check("m5.question.command", "… met de tekst van het commando en zijn argumenten als bericht van de gebruiker", JSON.stringify(first?.messages?.at(-1) ?? {}).includes("VRAAG-UIT-COMMANDO") && JSON.stringify(first?.messages?.at(-1) ?? {}).includes("alleen de besluiten"));
+const sessionEvents = streams.niets.filter((event) => JSON.stringify(event.data ?? {}).includes(asked.session));
+const created = sessionEvents.find((event) => event.type === "form.created")?.data?.form;
+check("m5.question.event", "De vraag komt als event `form.created`, met `metadata.kind` \"question\" en de id van de tool-aanroep", created?.metadata?.kind === "question" && typeof created?.metadata?.tool?.id === "string" && created?.id === asked.form?.id);
+const [one, many] = asked.form?.fields ?? [];
+check("m5.question.fields", "… met meerkeuze (`string`, één keuze) en meer antwoorden (`multiselect`), en bij elke vraag vrije tekst (`custom`)", one?.type === "string" && many?.type === "multiselect" && one?.options?.length === 2 && one?.custom === true && many?.custom === true);
+check("m5.question.waits", "Zolang de vraag open staat, wacht de beurt: de sessie loopt nog en het model is niet opnieuw aangeroepen", asked.waiting.active && asked.waiting.modelCalls === 1);
+check("m5.question.no-permission", "… zonder toestemmingsvraag voor het vraaghulpmiddel", asked.waiting.permissions.length === 0);
+check("m5.question.reply", "Het antwoord gaat via `POST /api/session/<id>/form/<form>/reply`; daarna volgt `form.replied`", sessionEvents.some((event) => event.type === "form.replied"));
+check("m5.question.answer", "… en de beurt gaat verder met het antwoord in de context: vrije tekst en de gekozen optie", asked.own.length === 2 && asked.toolResult.includes("Alleen het besluit over de planning") && asked.toolResult.includes("Budget"));
+check("m5.question.done", "… tot de beurt klaar is", sessionEvents.some((event) => event.type === "session.execution.succeeded"));
+const skipped = await commandQuestion(work.niets, (session, form) => api(work.niets, `/api/session/${session}/form/${form.id}`, "DELETE"));
+const skippedEvents = streams.niets.filter((event) => JSON.stringify(event.data ?? {}).includes(skipped.session)).map((event) => event.type);
+check("m5.question.skip", "Sluit de gebruiker de vraag (`DELETE …/form/<form>`), dan stopt de beurt: `form.cancelled`, de tool faalt, `session.execution.interrupted`, en het model wordt niet meer aangeroepen", skipped.own.length === 1 && ["form.cancelled", "session.tool.failed", "session.execution.interrupted"].every((type) => skippedEvents.includes(type)));
+
 // --- M4: lezen in de eigen kloon, schrijven niet --------------------------------
 const closed = [
   { action: "tool.use", resource: `read:${clone}/*`, effect: "deny" },
@@ -197,6 +255,43 @@ check("m4.junction.grep", "… en zoeken via de junction ook", (await attempt(wo
 check("m2.policy.own", "Met het persoonlijke brein dicht op het absolute pad leest een chat in de werkmap zijn eigen bestanden nog", (await attempt(work.niets, "DO_READ |notitie.md|")).toolResult.includes("NOTITIE-1"));
 check("m2.policy.up", "… maar een bestand van het persoonlijke brein erboven (`../../SOUL.md`) niet", blocked((await attempt(work.niets, "DO_READ |../../SOUL.md|")).toolResult));
 check("m2.policy.root", "… en een chat in het persoonlijke brein zelf leest de werkmap eronder wel", (await attempt(personal, "DO_READ |10 Projects/Niets/notitie.md|")).toolResult.includes("NOTITIE-1"));
+
+// --- M5: de regel `edit:opencode.json` ------------------------------------------------
+// Alleen deze regel, zonder de breinmappen dicht: anders sluit `edit:<persoonlijk brein>/*` het absolute pad al af.
+const ownConfig = join(work.instr, "opencode.json");
+const configBefore = await readFile(ownConfig, "utf8");
+const configKept = async () => (await readFile(ownConfig, "utf8")) === configBefore;
+const configRule = { action: "tool.use", resource: "edit:opencode.json", effect: "deny" };
+await writeGlobal([]);
+check("m5.config.write-open", "Zonder regel bewerkt de AI de `opencode.json` van zijn werkmap", !blocked((await attempt(work.instr, "DO_CONFIG |opencode.json|")).toolResult) && !await configKept());
+await writeFile(ownConfig, configBefore);
+await writeGlobal([configRule]);
+check("m5.config.write", "Eén globale regel `edit:opencode.json` sluit schrijven in de `opencode.json` van de werkmap af", blocked((await attempt(work.instr, "DO_CONFIG |opencode.json|")).toolResult) && await configKept());
+check("m5.config.write-abs", "… ook met het absolute pad", blocked((await attempt(work.instr, `DO_CONFIG |${ownConfig}|`)).toolResult) && await configKept());
+check("m5.config.edit", "… en ook voor het hulpmiddel `edit`", blocked((await attempt(work.instr, "DO_EDIT |opencode.json|")).toolResult) && await configKept());
+check("m5.config.other", "… in elk project, ook buiten het persoonlijke brein", blocked((await attempt(los, "DO_CONFIG |opencode.json|")).toolResult) && !existsSync(join(los, "opencode.json")));
+check("m5.config.read", "… terwijl lezen blijft werken", (await attempt(work.instr, "DO_READ |opencode.json|")).toolResult.includes("instructions"));
+check("m5.config.loads.dotted", "De engine laadt ook `.opencode/opencode.json` van de werkmap (hier: een MCP)", (await settled(dotted, "/api/mcp", "punt")).includes("punt"));
+check("m5.config.loads.jsonc", "… en `opencode.jsonc`", (await settled(jsonc, "/api/mcp", "jsonc")).includes("jsonc"));
+check("m5.config.dotted", "Die regel sluit `.opencode/opencode.json` niet af", !blocked((await attempt(work.instr, "DO_CONFIG |.opencode/opencode.json|")).toolResult) && existsSync(join(work.instr, ".opencode/opencode.json")));
+check("m5.config.jsonc", "… en `opencode.jsonc` ook niet", !blocked((await attempt(work.instr, "DO_CONFIG |opencode.jsonc|")).toolResult) && existsSync(join(work.instr, "opencode.jsonc")));
+await rm(join(work.instr, ".opencode"), { recursive: true, force: true });
+await rm(join(work.instr, "opencode.jsonc"), { force: true });
+const personalConfig = join(personal, "opencode.json");
+const personalBefore = await readFile(personalConfig, "utf8");
+check("m5.config.up-open", "… en de `opencode.json` van het persoonlijke brein erboven (`../../opencode.json`, laadt ook in de werkmap) evenmin", !blocked((await attempt(work.niets, "DO_CONFIG |../../opencode.json|")).toolResult) && (await readFile(personalConfig, "utf8")) !== personalBefore);
+await writeFile(personalConfig, personalBefore);
+await writeGlobal([...closed, configRule]);
+check("m5.config.up", "Met de regels van nu (het persoonlijke brein dicht op het absolute pad) is dat bestand wel dicht", blocked((await attempt(work.niets, "DO_CONFIG |../../opencode.json|")).toolResult) && (await readFile(personalConfig, "utf8")) === personalBefore);
+await writeGlobal([
+  { action: "tool.use", resource: "edit:opencode.json*", effect: "deny" },
+  { action: "tool.use", resource: "edit:.opencode/opencode.json*", effect: "deny" },
+]);
+const allClosed = [];
+for (const name of ["opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc"]) {
+  allClosed.push(blocked((await attempt(work.instr, `DO_CONFIG |${name}|`)).toolResult) && (name === "opencode.json" ? await configKept() : !existsSync(join(work.instr, name))));
+}
+check("m5.config.all", "Twee regels `edit:opencode.json*` en `edit:.opencode/opencode.json*` sluiten alle vier de namen af", allClosed.every(Boolean));
 await writeGlobal([]);
 
 stop();

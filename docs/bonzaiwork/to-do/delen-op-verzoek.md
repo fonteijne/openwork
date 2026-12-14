@@ -296,8 +296,11 @@ Wat erbij komt, bij het werkpakket uit §3a waar het voor nodig is:
 
 ## 10. Nog te meten
 
-- **[VERIFIEER]** Een commando kan in de v2-engine een vraagkaart met meerkeuze en vrije tekst stellen en
-  op het antwoord verder werken.
+- Gemeten op 14 december 2026 ([metingen](./delen-op-verzoek-metingen.md) §6.1): een commando stelt de
+  vraag niet zelf, maar de AI kan het in een beurt die met een commando begint. Het vraaghulpmiddel van
+  de engine heet `question`; de vraag komt als `form.created` met meerkeuze en vrije tekst, de beurt
+  wacht, en na het antwoord werkt hij verder met het antwoord in de context. Sluit de gebruiker de vraag,
+  dan stopt de beurt. Of een écht model de opdracht in `/delen` opvolgt, blijkt pas in de gebruikerstest.
 
 Wat op macOS en Windows nog gemeten moet worden, staat in
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) §5.

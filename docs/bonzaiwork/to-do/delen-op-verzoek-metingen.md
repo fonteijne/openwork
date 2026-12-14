@@ -1,6 +1,6 @@
 # Delen op verzoek: metingen voor het omgekeerde model
 
-Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) §3a. Stand 11 december 2026.
+Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) §3a. Stand 14 december 2026.
 
 Gemeten in een Linux-container met de vastgepinde engine **OpenCode v2.2.6** (`constants.json`) en de
 echte openwork-server met de BonzaiWork-haken. Niets hiervan is op macOS of Windows gemeten; wat daar
@@ -10,8 +10,8 @@ Twee soorten metingen:
 
 - **Herhaalbaar, op de engine:** `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`, met
   dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`). Draai hem na elke engine-update; een
-  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 45 × `ok`. Dit zijn de
-  vragen waar het model op blijft leunen (§1, §2.1, §4).
+  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 68 × `ok`. Dit zijn de
+  vragen waar het model op blijft leunen (§1, §2.1, §4, §6).
 - **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3). Ze
   beschrijven de server van vóór de bouw en worden niet herhaald. Het script staat in de geschiedenis
   van de repo (commit `3c0aedb2`).
@@ -27,8 +27,9 @@ de eenmalige meting.
 | M2 | Kan een project een workspace zijn ín de map van het persoonlijke brein? | **Ja.** De engine neemt `AGENTS.md`, skills, commando's en `opencode.json` van het persoonlijke brein erboven vanzelf mee. Twee dingen moeten daarbij recht: `AGENTS.md` staat dan dubbel in de context, en de server schrijft een beurt aan elke workspace toe |
 | M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | Vervallen: het plan zet geen bestaande projecten om. Eenmalig gemeten; de uitkomst staat in commit `3c0aedb2` |
 | M4 | Kunnen engine-regels per project verschillen, zodat lezen in de eigen kloon mag? | **Nee, maar het hoeft niet.** Een junction in de werkmap geeft lezen; één globale regel sluit schrijven af |
+| M5 | Kan een commando een vraagkaart laten stellen, en sluit `edit:opencode.json` de config van de werkmap af? | **Ja, en ja voor dat ene bestand.** De engine laadt ook `opencode.jsonc` en `.opencode/opencode.json(c)`; daarvoor zijn twee regels nodig (§6) |
 
-Geen van de vier houdt het model tegen.
+Geen van de vijf houdt het model tegen.
 
 ## 1. Per project laden uit de kloon (M1)
 
@@ -50,9 +51,11 @@ Opzet: de werkmap `Mijn agent/10 Projects/<project>/`, de gedeelde kloon in een 
 - Er is geen nieuw mechanisme nodig: de app schrijft een `opencode.json` of junctions in de werkmap.
 - Staat de kloon buiten de werkmap, dan laadt alleen wat de app zelf koppelt. Wat de app koppelt is
   besloten in het plan (§9a, N): alleen skills en commando's die uit tekst bestaan.
-- De `opencode.json` in de werkmap kan de AI zelf bewerken: de werkmap is zijn eigen map. Een globale
-  regel op `edit:opencode.json` sluit dat af; een relatieve regel geldt in elk project (fase 0 §6.4).
-  **[VERIFIEER]** voor precies dit bestand. Met junctions in plaats van config speelt dit niet.
+- De `opencode.json` in de werkmap kan de AI zelf bewerken: de werkmap is zijn eigen map. Eén globale
+  regel `edit:opencode.json` sluit dat af, in elk project en ook met het absolute pad; lezen blijft
+  werken. Maar de engine laadt ook `opencode.jsonc`, `.opencode/opencode.json` en
+  `.opencode/opencode.jsonc`, en die vallen er niet onder. Twee regels dekken alle vier (§6.2). Met
+  junctions in plaats van config speelt dit niet.
 
 ## 2. Een workspace in het persoonlijke brein (M2)
 
@@ -115,7 +118,7 @@ bij de thuismap van de sessie; `workspaceForSession` bestaat daarvoor al.
 
 ## 3. Vervallen
 
-M3 is vervallen (zie de samenvatting); het nummer van §4 is gelijk gebleven.
+M3 is vervallen (zie de samenvatting); de nummers van §4 en verder zijn gelijk gebleven.
 
 ## 4. Lezen in de eigen kloon, schrijven niet (M4)
 
@@ -150,3 +153,54 @@ M3 is vervallen (zie de samenvatting); het nummer van §4 is gelijk gebleven.
   anderhalve seconde, één keer gemeten).
 - **De thuismap van de engine:** het omhooglopen stopt bij de thuismap. Staat het persoonlijke brein in
   een cloudmap buiten de thuismap, dan is niet gemeten wat de engine doet.
+
+## 6. Een vraagkaart vanuit een commando, en de config van de werkmap (M5)
+
+### 6.1 Een vraagkaart vanuit een commando
+
+Opzet: een commando `delen.md` in de config-map, zoals de harness zijn commando's levert. De tekst
+draagt de AI op de vraag te stellen; het nagespeelde model roept dan het vraaghulpmiddel aan met twee
+vragen, één met één keuze en één met meer antwoorden. De beurt begint met `POST /api/session/<id>/command`,
+zoals de app een commando verstuurt.
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Heeft het model in een commando-beurt het vraaghulpmiddel? | Ja. Het heet `question` en neemt `questions: [{ question, header, options: [{ label, description }], multiple? }]` | `m5.question.tool` |
+| Krijgt het model de tekst van het commando met de argumenten? | Ja, als bericht van de gebruiker | `m5.question.command` |
+| Hoe komt de vraag bij de app? | Als event `form.created` met `metadata.kind: "question"` en de id van de tool-aanroep; ook op te halen met `GET /api/session/<id>/form`. Dat leest de app al (`readForm` in `apps/bonzaiwork/src/backend/live/engine.ts`) | `m5.question.event` |
+| Meerkeuze én vrije tekst? | Ja. Een vraag is een veld `string` (één keuze) of `multiselect` (meer), en elk veld heeft `custom: true`: de gebruiker mag ook zelf iets typen | `m5.question.fields` |
+| Wacht de beurt op het antwoord? | Ja. De sessie blijft lopen en het model wordt niet opnieuw aangeroepen. Er komt geen toestemmingsvraag bij | `m5.question.waits`, `m5.question.no-permission` |
+| Hoe gaat het antwoord terug? | `POST /api/session/<id>/form/<form>/reply` met `{ answer: { q0: "…", q1: ["…"] } }`, daarna `form.replied` | `m5.question.reply` |
+| Werkt de beurt verder op het antwoord? | Ja. Het model krijgt de vrije tekst en de gekozen optie als uitkomst van de tool en de beurt loopt af | `m5.question.answer`, `m5.question.done` |
+| En als de gebruiker de vraag sluit? | Dan stopt de beurt: `form.cancelled`, de tool faalt ("The user dismissed this question") en `session.execution.interrupted`. Het model wordt niet meer aangeroepen | `m5.question.skip` |
+
+**Gevolg.**
+
+- Stap 3 van de flow (plan §3) kan zonder patch: het commando `/delen` draagt de AI op de vraag te stellen
+  met `question`, en de vraagkaart die de app al heeft toont hem.
+- Het commando stelt de vraag niet zelf: de AI doet het, omdat de tekst van het commando dat opdraagt. Of
+  een écht model dat opvolgt, is hier niet gemeten; dat hoort bij de gebruikerstest.
+- Sluiten is geen "beslis zelf": de beurt stopt. In de app heet die knop "Overslaan" en zegt de code dat
+  de agent dan zelf beslist (`interaction-cards.tsx`); in deze engine klopt dat niet.
+
+### 6.2 De regel `edit:opencode.json`
+
+Opzet: alleen deze regel, zonder de breinmappen dicht op het absolute pad, anders sluit die regel het
+absolute pad al af.
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Bewerkt de AI zonder regel de `opencode.json` van zijn werkmap? | Ja | `m5.config.write-open` |
+| Sluit één globale regel `edit:opencode.json` dat af? | Ja, voor `write` en `edit`, ook met het absolute pad | `m5.config.write`, `m5.config.write-abs`, `m5.config.edit` |
+| In elk project? | Ja, ook buiten het persoonlijke brein | `m5.config.other` |
+| Blijft lezen werken? | Ja | `m5.config.read` |
+| Laadt de engine nog andere config-bestanden in de werkmap? | Ja: `.opencode/opencode.json` en `opencode.jsonc` (gemeten met een MCP) | `m5.config.loads.dotted`, `m5.config.loads.jsonc` |
+| Sluit de regel die ook af? | Nee | `m5.config.dotted`, `m5.config.jsonc` |
+| En de `opencode.json` van het persoonlijke brein erboven (`../../opencode.json`), die ook in de werkmap laadt (§2.1)? | Niet met deze regel alleen. Met de regels van nu (het persoonlijke brein dicht op het absolute pad) wel | `m5.config.up-open`, `m5.config.up` |
+| Sluiten `edit:opencode.json*` en `edit:.opencode/opencode.json*` alle vier de namen af? | Ja | `m5.config.all` |
+
+**Gevolg.**
+
+- Eén regel is niet genoeg om de config van de werkmap dicht te zetten: daarvoor zijn de twee regels
+  met een `*` erachter nodig, naast de regels die het persoonlijke brein op het absolute pad dichtzetten.
+- Het blijft een vangrail, geen slot: `shell` gaat langs `edit:`-regels (fase 0 §6.4).
