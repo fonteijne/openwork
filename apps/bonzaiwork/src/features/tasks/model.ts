@@ -28,9 +28,9 @@ export function bucketTasks(upcoming: readonly UpcomingRow[]): TaskGroup[] {
   return TASK_BUCKETS.map((bucket) => ({ bucket, rows: rows.filter((row) => row.bucket === bucket) })).filter((group) => group.rows.length > 0);
 }
 
-/** The view, when the agent is on and can run; null otherwise (off, blocked, not loaded). */
+/** The view, when the agent is on and can run; null otherwise (off, not loaded). */
 export function activeView(view: TodayView | null | undefined): TodayView | null {
-  return view && view.enabled && !view.blocked ? view : null;
+  return view && view.enabled ? view : null;
 }
 
 /** How many of the person's to-dos are late and due today. */

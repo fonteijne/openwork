@@ -261,14 +261,17 @@ function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
             }
           />
         ) : null}
-        <Row
-          label={copy.brain.stopSync}
-          action={
-            <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setStopping(true)}>
-              {copy.brain.stopSync}
-            </Button>
-          }
-        />
+        {/* The personal brain is not optional: the way to stop it is not offered here either. */}
+        {status.kind === "personal" ? null : (
+          <Row
+            label={copy.brain.stopSync}
+            action={
+              <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setStopping(true)}>
+                {copy.brain.stopSync}
+              </Button>
+            }
+          />
+        )}
       </div>
       <ConfirmDialog
         open={stopping}

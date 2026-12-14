@@ -94,8 +94,13 @@ export type ProjectDraft = {
    * Creates the project and links the key (create → link, assessment I-1). A project whose key
    * was refused stays remembered, so the next attempt links only and never makes a duplicate.
    * Returns null after setting a field error; the caller never sees a half state.
+   *
+   * `before` is the first start's step ahead of the project (it makes the personal brain): it runs
+   * once a personal key is linked, and returns the other projects that take the same key in
+   * workspace mode. It must be safe to run again, because a failed attempt runs it again. The key
+   * stays typed in its field until the moment it is sent, so a failure before that never asks for it twice.
    */
-  create: (input: { folderPath: string | null; requireKey: boolean }) => Promise<Project | null>;
+  create: (input: { folderPath: string | null; requireKey: boolean; before?: () => Promise<readonly string[]> }) => Promise<Project | null>;
 };
 
 export function useProjectDraft(): ProjectDraft {
@@ -169,32 +174,36 @@ export function useProjectDraft(): ProjectDraft {
   }, []);
 
   const create = useCallback(
-    async (input: { folderPath: string | null; requireKey: boolean }): Promise<Project | null> => {
+    async (input: { folderPath: string | null; requireKey: boolean; before?: () => Promise<readonly string[]> }): Promise<Project | null> => {
       const trimmed = name.trim();
       if (!trimmed) {
         setError({ field: "name", message: copy.newProject.nameRequired });
         nameInput.current?.focus();
         return null;
       }
-      const key = asksKey ? (keyField.current?.take().trim() ?? "") : "";
-      if (asksKey && input.requireKey && !key) {
+      const typed = asksKey && Boolean(keyField.current?.has());
+      if (asksKey && input.requireKey && !typed) {
         setError({ field: "key", message: copy.newProject.keyRequired });
         keyField.current?.focus();
         return null;
       }
       setBusy(true);
       setError(null);
+      // The key leaves its field only when it is about to be used (see `before`).
+      let key: string | null = null;
+      const takeKey = () => (key ??= keyField.current?.take().trim() ?? "");
       try {
-        // User mode: one key for everything, checked before the project exists.
-        if (keyMode === "user" && asksKey && key) {
+        // User mode: one key for everything, checked before anything exists.
+        if (keyMode === "user" && typed) {
           try {
-            client.setQueryData(keys.status, await backend.keys.linkUser(key));
+            client.setQueryData(keys.status, await backend.keys.linkUser(takeKey()));
           } catch (failure) {
             setError(errorFor(failure));
             keyField.current?.focus();
             return null;
           }
         }
+        const alsoLink = (await input.before?.()) ?? [];
         let project = created.current;
         if (!project) {
           project = await backend.projects.create({
@@ -212,9 +221,10 @@ export function useProjectDraft(): ProjectDraft {
           });
           created.current = project;
         }
-        if (keyMode === "workspace" && key) {
+        if (keyMode === "workspace" && typed) {
+          const secret = takeKey();
           try {
-            client.setQueryData(keys.status, await backend.keys.linkProject(project.id, key));
+            for (const projectId of [project.id, ...alsoLink]) client.setQueryData(keys.status, await backend.keys.linkProject(projectId, secret));
           } catch (failure) {
             // The project exists; the key did not take. Same screen, the key field says why (C6).
             // The list is not refreshed yet: the first run must stay on its screen (app.tsx leaves

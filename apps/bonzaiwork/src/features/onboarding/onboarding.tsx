@@ -7,14 +7,18 @@ import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { navigate } from "~/lib/router";
 
-import { KeyField, NameField, StarterField, focusComposerWhenReady, useProjectDraft } from "../projects/project-form";
+import { KeyField, NameField, StarterField, focusComposerWhenReady } from "../projects/project-form";
 import { useUi } from "../shell/ui-store";
+import { useFirstStart } from "./first-start";
 
 /**
  * First start, one screen (brief §3, concept §10; assessment I-1): "Waar werk je aan?" with the
- * name, the key, starter chips and "Begin". The key is required and checked before the project
- * opens (create → link; a refused key keeps the person here with the error under the field, C6).
- * In user mode the one key is linked first. Lands in the new project's empty chat with the composer focused. No sentence explains the interface (P1); the server row keeps its URL for
+ * name, the key, starter chips and "Begin". "Begin" makes the person's agent first (the personal
+ * brain, which is never optional: delen-op-verzoek §3a) and then the first project, behind one busy
+ * label (P11: the steps are not states). The key is required and checked before the first project opens (a
+ * refused key keeps the person here with the error under the field, C6); a step that failed is
+ * continued by the next "Begin", never made twice (`useFirstStart`). In user mode the one key is
+ * linked first. Lands in the new project's empty chat with the composer focused. No sentence explains the interface (P1); the server row keeps its URL for
  * the smoke test but no longer names the vendor (C3). UI v2: a white card on the stone window, the
  * title at page-title scale.
  */
@@ -22,11 +26,11 @@ export function Onboarding() {
   const backend = useBackend();
   const status = useStatus();
   const rememberProject = useUi((state) => state.rememberProject);
-  const draft = useProjectDraft();
+  const { draft, begin: start } = useFirstStart();
   const readOnly = status.data?.readOnly ?? false;
 
   const begin = async () => {
-    const project = await draft.create({ folderPath: null, requireKey: true });
+    const project = await start();
     if (!project) return;
     rememberProject(project.id);
     // Straight to the new project's empty chat: that is where the first message is typed.

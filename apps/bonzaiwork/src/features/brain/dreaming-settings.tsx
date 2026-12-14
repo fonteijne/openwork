@@ -9,7 +9,7 @@ import { Switch } from "~/components/ui/switch";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { formatWhen } from "~/lib/format";
-import { href, navigate } from "~/lib/router";
+import { navigate } from "~/lib/router";
 
 /**
  * "Dromen" in Instellingen → Agent (docs/bonzaiwork/README.md, S4): the switch for the nightly
@@ -61,22 +61,18 @@ export function DreamingSection() {
         }
       />
       {on && current ? (
-        current.personal === false ? (
-          <Row label={t.read} value={<a className="underline underline-offset-2" href={href({ name: "brain" })}>{t.needsAgent}</a>} />
-        ) : (
-          <>
-            <Row label={t.read} value={current.coveredUntil ? t.readUntil(formatWhen(current.coveredUntil)) : t.notYet} />
-            <Row
-              label={t.schedule}
-              value={routine ? (routine.paused || routine.nextRunAt === null ? t.paused : t.next(formatWhen(routine.nextRunAt), routine.model)) : undefined}
-              action={
-                <Button variant="secondary" size="sm" onClick={() => navigate({ name: "routines", routineId: routine?.id ?? null })} data-testid="dreaming-routine">
-                  {t.change}
-                </Button>
-              }
-            />
-          </>
-        )
+        <>
+          <Row label={t.read} value={current.coveredUntil ? t.readUntil(formatWhen(current.coveredUntil)) : t.notYet} />
+          <Row
+            label={t.schedule}
+            value={routine ? (routine.paused || routine.nextRunAt === null ? t.paused : t.next(formatWhen(routine.nextRunAt), routine.model)) : undefined}
+            action={
+              <Button variant="secondary" size="sm" onClick={() => navigate({ name: "routines", routineId: routine?.id ?? null })} data-testid="dreaming-routine">
+                {t.change}
+              </Button>
+            }
+          />
+        </>
       ) : null}
     </Section>
   );

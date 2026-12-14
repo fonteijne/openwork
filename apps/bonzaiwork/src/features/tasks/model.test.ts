@@ -41,12 +41,11 @@ describe("Taken: de teller in de zijbalk", () => {
     expect(taskCount(current)).toBe(2);
   });
 
-  it("is nul zonder agent, als hij uit staat of geblokkeerd is", () => {
+  it("is nul zonder agent of als hij uit staat", () => {
     expect(taskCount(undefined)).toBe(0);
     expect(taskCount(null)).toBe(0);
     expect(taskCount(view([row("l", "late")], { enabled: false }))).toBe(0);
-    expect(taskCount(view([row("l", "late")], { blocked: "Maak eerst je agent aan" }))).toBe(0);
-    expect(activeView(view([], { blocked: "x" }))).toBeNull();
+    expect(activeView(view([], { enabled: false }))).toBeNull();
   });
 });
 

@@ -69,7 +69,13 @@ export function Field(props: {
   );
 }
 
-export type SecretInputHandle = { take(): string; focus(): void; clear(): void };
+export type SecretInputHandle = {
+  take(): string;
+  /** Whether anything is typed; says nothing else about the value and leaves it in the field. */
+  has(): boolean;
+  focus(): void;
+  clear(): void;
+};
 
 /**
  * A key field that never renders its value back into React state, so the key
@@ -101,6 +107,9 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
         if (input.current) input.current.value = "";
         props.onPresenceChange?.(false);
         return value;
+      },
+      has() {
+        return (input.current?.value.trim().length ?? 0) > 0;
       },
       focus() {
         input.current?.focus();

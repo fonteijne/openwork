@@ -368,18 +368,6 @@ export function StartSection(props: {
   );
 }
 
-/** The feature is on but cannot run yet (no personal brain): what is true, and where to fix it (C6). */
-export function TodayBlocked(props: { reason: string }) {
-  return (
-    <p className="text-base text-muted-foreground" data-testid="today-blocked">
-      {props.reason}{" "}
-      <a className="font-medium text-foreground underline underline-offset-2" href={href({ name: "brain" })}>
-        {copy.today.blockedOpenBrain}
-      </a>
-    </p>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Dag afsluiten, and what was sent today
 // ---------------------------------------------------------------------------

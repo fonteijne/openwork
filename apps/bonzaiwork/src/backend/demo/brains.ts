@@ -81,16 +81,21 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
   };
 }
 
-function seed(now: number, home: string, state: string | null): DemoBrains {
+/**
+ * The brains the demo starts with. The empty demo (`?demo=leeg`) is the state before the first start:
+ * no brain at all, not even the personal one (it is made by the first start, like on a real server).
+ * Every other demo has the personal brain "Mijn agent" from the start; there is no demo without it.
+ */
+function seed(now: number, home: string, state: string | null, empty: boolean): DemoBrains {
   const offertes = { ...base(now, `${home}/Offertes 2026`, "project", "git@gitlab.com:bonzai-demo/offertes.git"), ...(state ? SWITCHES[state] : {}) };
   return {
     version: 1,
-    brains: {
+    brains: empty ? {} : {
       [DEMO_BRAINS.service]: base(now, `${home}/Klantenservice`, "project", "git@gitlab.com:bonzai-demo/klantenservice.git"),
       [DEMO_BRAINS.offertes]: offertes,
       [DEMO_BRAINS.personal]: { ...base(now, `${home}/Mijn agent`, "personal", null), lastSyncAt: null, excluded: ["Dagboek"] },
     },
-    history: {
+    history: empty ? {} : {
       [DEMO_BRAINS.offertes]: [
         { commit: "a1b2c3d", author: "Jij", at: now - 2 * MIN, title: "Offerte Van Dijk", chatId: "c-vandijk", files: ["knowledge/offertes/van-dijk.md", "knowledge/log.md"] },
         { commit: "b2c3d4e", author: "Sanne de Vries", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["knowledge/offertes/kortingsbeleid.md"] },
@@ -121,12 +126,12 @@ function seed(now: number, home: string, state: string | null): DemoBrains {
 
 const later = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createDemoBrains(input: { now: number; home: string; storageKey: string; search: string; projectPath: (projectId: string) => string | null }): Backend["brains"] {
+export function createDemoBrains(input: { now: number; home: string; storageKey: string; search: string; empty: boolean; projectPath: (projectId: string) => string | null }): Backend["brains"] {
   const switchState = new URLSearchParams(input.search).get("brein");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}`;
   const stored = readLocalJson(key);
   const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 1;
-  const state: DemoBrains = valid(stored) ? stored : seed(input.now, input.home, switchState);
+  const state: DemoBrains = valid(stored) ? stored : seed(input.now, input.home, switchState, input.empty);
   const save = () => writeLocalJson(key, state);
   const jobs = new Map<string, { url: string; path: string }>();
 
@@ -138,7 +143,7 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     next.setHours(3, 0, 0, 0);
     if (next.getTime() <= input.now) next.setDate(next.getDate() + 1);
     return {
-      enabled, killed, available: true, personal: true,
+      enabled, killed, available: true,
       coveredUntil: state.dreaming?.coveredUntil ?? null,
       routine: enabled ? { id: "r-dromen", paused: false, model: "gpt-6-luna", nextRunAt: next.getTime() } : null,
     };
@@ -153,6 +158,9 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     const { path: _path, ...status } = brain(projectId);
     return structuredClone(status);
   };
+  /** The personal brain whose project exists (a brain without its project is not listed). */
+  const listedPersonal = (): string | null =>
+    Object.entries(state.brains).find(([projectId, entry]) => entry.kind === "personal" && input.projectPath(projectId) !== null)?.[0] ?? null;
   const set = (projectId: string, patch: Partial<BrainStatus>) => {
     Object.assign(brain(projectId), patch);
     save();
@@ -204,6 +212,12 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     },
     async register(projectId, registration) {
       await later();
+      if (registration.kind === "personal") {
+        // Like the server: one personal brain, and registering the one that is already it changes nothing.
+        if (listedPersonal() === projectId) return view(projectId);
+        if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
+        if (input.projectPath(projectId) === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
+      }
       const path = input.projectPath(projectId) ?? `${input.home}/${projectId}`;
       const job = registration.jobId ? jobs.get(registration.jobId) : undefined;
       const remote = registration.kind === "personal" ? null : (job?.url ?? "git@gitlab.com:bonzai-demo/nieuw.git");
@@ -258,6 +272,8 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     },
     async unregister(projectId) {
       await later();
+      // The personal brain is not optional: nothing in the app takes it away, and the server refuses it too.
+      if (brain(projectId).kind === "personal") throw new BackendError("personal_required", "Je agent kun je niet loskoppelen.", 409);
       delete state.brains[projectId];
       save();
     },
@@ -310,12 +326,12 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       save();
       return view(projectId);
     },
-    author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" }, existingFolder: false }),
+    author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" } }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },
     proposals: async () => structuredClone(state.proposals),
     async harness() {
       await later(80);
-      const personal = Object.entries(state.brains).find(([, entry]) => entry.kind === "personal")?.[0] ?? null;
+      const personal = listedPersonal();
       const own = (state.ownSkills ?? []).map((skill) => ({ kind: "skill" as const, name: skill.name, source: "personal" as const, version: null, description: skill.description }));
       // Like the server: the user's own skill wins a name clash with the bundle.
       const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own];

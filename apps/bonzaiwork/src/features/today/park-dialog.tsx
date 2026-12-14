@@ -26,7 +26,7 @@ export function ParkDialog() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const ready = Boolean(today.data?.enabled) && !today.data?.blocked;
+  const ready = Boolean(today.data?.enabled);
 
   useEffect(() => {
     const show = () => {

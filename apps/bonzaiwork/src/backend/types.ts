@@ -529,8 +529,6 @@ export type DreamingSettings = {
   killed: boolean;
   /** This server can dream (it runs routines and knows the switch). */
   available: boolean;
-  /** Whether the person has an agent (personal brain); null while the server is starting. */
-  personal: boolean | null;
   /** Up to when the dreams have read the chats; null before the first good dream. */
   coveredUntil: number | null;
   /** The routine "Agent: dromen" on the Routines page, where its time and model are chosen. */
@@ -775,11 +773,7 @@ export interface Backend {
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;
     /** With a path: "Zet deze notitie terug"; without: "Draai deze beurt terug". */
     restore(projectId: string, commit: string, path: string | null): Promise<BrainStatus>;
-    /**
-     * `existingFolder`: a personal brain may still be made on a notes folder the person already has.
-     * Off by default: a personal brain starts clean in a folder BonzaiWork makes.
-     */
-    author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null; existingFolder: boolean }>;
+    author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
     /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */

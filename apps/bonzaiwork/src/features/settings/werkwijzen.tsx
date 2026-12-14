@@ -159,8 +159,8 @@ export function MethodsSection(props: { projectId: string | null; scope: MethodS
                     <MenuItem icon={<Pencil />} onClick={() => setEditing(method)}>
                       {copy.settings.methods.edit}
                     </MenuItem>
-                    {props.scope === "project" && method.kind === "skill" && backend.capabilities.harness ? (
-                      <MenuItem icon={<BookOpen />} onClick={() => (personalId ? setEverywhere(method) : toast(copy.brain.harness.everywhereNeedsBrain))}>
+                    {props.scope === "project" && method.kind === "skill" && personalId ? (
+                      <MenuItem icon={<BookOpen />} onClick={() => setEverywhere(method)}>
                         {copy.brain.harness.everywhere}
                       </MenuItem>
                     ) : null}

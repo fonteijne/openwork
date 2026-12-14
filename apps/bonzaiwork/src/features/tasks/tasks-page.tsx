@@ -17,7 +17,7 @@ import { href, navigate } from "~/lib/router";
 
 import { SectionHeading } from "../home/attention-section";
 import { formatDay } from "../today/model";
-import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection, TodayBlocked, useTodayAction } from "../today/today-sections";
+import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection, useTodayAction } from "../today/today-sections";
 import { bucketTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
 
 const t = copy.ui2.home.tasks;
@@ -290,7 +290,7 @@ export function TasksPage() {
   const [adding, setAdding] = useState(false);
   const projects = useMemo(() => new Map<string, Project>((allProjects.data ?? []).map((project) => [project.id, project])), [allProjects.data]);
   const view = today.data;
-  const canAdd = available && Boolean(view?.enabled) && !view?.blocked;
+  const canAdd = available && Boolean(view?.enabled);
   // The button stands while the view loads (no jump), and leaves when the agent is off: the empty state says why.
   // On a server without the agent it stays in its place, locked, with the reason (P4).
   const showAdd = !available || today.isLoading || canAdd;
@@ -308,7 +308,6 @@ export function TasksPage() {
       </p>
     );
   } else if (!view.enabled) body = <AgentOff killed={settings.data?.killed ?? false} />;
-  else if (view.blocked) body = <TodayBlocked reason={view.blocked} />;
   else body = <TaskList view={view} projects={projects} />;
 
   return (

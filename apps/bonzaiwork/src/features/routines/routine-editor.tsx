@@ -226,7 +226,7 @@ type FieldErrors = { prompt?: string; name?: string; days?: string; once?: strin
  * Wanneer with the next three moments right underneath → Project. Model, tijdzone and breinen sit
  * under one collapsed "Meer opties" row (P3). Errors are per field with `aria-invalid`, and focus
  * moves to the first one (C6). The name is suggested from the opdracht until the person edits it.
- * `template` prefills a new routine (starters, "Maak hier een routine van", brain maintenance).
+ * `template` prefills a new routine (starters, "Maak hier een routine van").
  */
 export function RoutineEditor(props: { open: boolean; onOpenChange: (open: boolean) => void; routine: Routine | null; projectId: string | null; onSaved?: (routine: Routine) => void; template?: Partial<RoutineInput> }) {
   const backend = useBackend();

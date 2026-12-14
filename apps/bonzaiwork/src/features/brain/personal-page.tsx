@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { BookOpen, FolderOpen, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrains, useProjects, useStatus } from "~/backend/queries";
@@ -8,12 +8,10 @@ import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
-import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/field";
 import { Locked, Row, Skeleton } from "~/components/ui/misc";
-import { ConfirmDialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { navigate } from "~/lib/router";
 import { focusComposer } from "~/lib/shortcuts";
@@ -26,7 +24,6 @@ import { BrainAttentionCard, ProposalCards } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
-import { TypedFolder, usePersonalSetup } from "./personal-setup";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
 
@@ -48,36 +45,6 @@ function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) 
         </div>
       </main>
     </div>
-  );
-}
-
-/** No personal brain yet: one card to start a clean one (brief §8; the onboarding step is gone). */
-function SetupCard(props: { readOnly: boolean }) {
-  const setup = usePersonalSetup();
-  const disabled = props.readOnly || setup.busy !== null;
-  return (
-    <Callout
-      testId="personal-setup"
-      label={copy.brain.personal.setupTitle}
-      icon={<BookOpen />}
-      title={copy.brain.personal.setupTitle}
-      state={copy.brain.personal.setupState}
-      actions={
-        <>
-          <Button variant="primary" disabled={disabled} onClick={() => void setup.createNew()}>
-            {setup.busy === "new" ? copy.common.loading : copy.brain.personalNew}
-          </Button>
-          {setup.existingAllowed ? (
-            <Button variant="secondary" disabled={disabled || (setup.typing && !setup.path.trim())} onClick={() => void setup.chooseExisting()}>
-              <FolderOpen />
-              {setup.busy === "existing" ? copy.common.loading : copy.brain.personalExisting}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      {setup.typing ? <TypedFolder value={setup.path} onChange={setup.setPath} onSubmit={() => void setup.chooseExisting()} /> : null}
-    </Callout>
   );
 }
 
@@ -215,43 +182,6 @@ function ChatsSection(props: { project: Project }) {
   );
 }
 
-/**
- * "Loskoppelen": the brain stops counting in every chat; the folder and the project stay. The
- * dialog says what changes, because the excluded folders stop being closed for the AI.
- */
-function DisconnectRow(props: { brain: Brain; readOnly: boolean }) {
-  const client = useQueryClient();
-  const { busy, run, brains } = useBrainAction(props.brain.projectId);
-  const [open, setOpen] = useState(false);
-  const disconnect = async () => {
-    await run("disconnect", () => brains.unregister(props.brain.projectId), copy.brain.personal.disconnected);
-    setOpen(false);
-    // The project shows up between the others again, and Voor jou loses its rounds.
-    await Promise.all([client.invalidateQueries({ queryKey: keys.projects }), client.invalidateQueries({ queryKey: keys.today })]);
-  };
-  return (
-    <>
-      <Row
-        label={copy.brain.personal.disconnect}
-        action={
-          <Button variant="secondary" size="sm" data-testid="brain-disconnect" disabled={props.readOnly} onClick={() => setOpen(true)}>
-            {copy.brain.personal.disconnect}
-          </Button>
-        }
-      />
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={copy.brain.personal.disconnectTitle}
-        body={props.brain.status.excluded.length ? `${copy.brain.personal.disconnectBody} ${copy.brain.personal.disconnectExcluded(props.brain.status.excluded.join(", "))}` : copy.brain.personal.disconnectBody}
-        confirmLabel={copy.brain.personal.disconnect}
-        busy={busy !== null}
-        onConfirm={() => void disconnect()}
-      />
-    </>
-  );
-}
-
 function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly: boolean }) {
   const { brain } = props;
   const backend = useBackend();
@@ -292,7 +222,6 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
       <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
         <div className="border-t border-border">
           <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{brain.path}</code>} action={<OpenFolderButton path={brain.path} />} />
-          <DisconnectRow brain={brain} readOnly={props.readOnly} />
         </div>
       </Disclosure>
     </>
@@ -301,8 +230,9 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
 
 /**
  * Jouw brein (`#/brein`, brief §8, decision B1): the personal brain as something that follows the
- * person, not a project row. Its proposals, preferences and history; a set-up card when
- * there is none yet; a lock with the reason when brains are off (P4).
+ * person, not a project row. Its proposals, preferences and history; a lock with the reason when
+ * brains are off (P4). The agent is made on the first start, so there is no set-up card: until it is
+ * listed the page shows its loading state.
  */
 export function PersonalPage() {
   const backend = useBackend();
@@ -321,7 +251,7 @@ export function PersonalPage() {
       </Shell>
     );
   }
-  if (brains.isLoading) {
+  if (!personal) {
     return (
       <Shell>
         <div className="flex flex-col gap-3" aria-hidden="true">
@@ -333,7 +263,7 @@ export function PersonalPage() {
   }
   return (
     <Shell actions={project ? <NewChatButton projectId={project.id} /> : undefined}>
-      {personal ? <PersonalBrain brain={personal} project={project} readOnly={readOnly} /> : <SetupCard readOnly={readOnly} />}
+      <PersonalBrain brain={personal} project={project} readOnly={readOnly} />
     </Shell>
   );
 }

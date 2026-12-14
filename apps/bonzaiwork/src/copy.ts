@@ -89,7 +89,6 @@ export const copy = {
     due: (date: string) => `vóór ${date}`,
     waitingUntil: (date: string) => `wacht tot ${date}`,
     parked: (count: number) => (count === 1 ? "1 geparkeerd" : `${count} geparkeerd`),
-    blockedOpenBrain: "Agent openen",
     noKey: "Dit project heeft nog geen key of model; koppel er een om te starten.",
     focus: (title: string) => `Je was bezig met ${title}`,
     focusStop: "Stoppen",
@@ -179,7 +178,6 @@ export const copy = {
       onPage: "Taken, mail en de dagelijkse rondes",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
-      needsBrain: "Maak eerst je agent aan",
       sources: "Bronnen",
       calendar: "Outlook-agenda",
       mail: "Outlook-mail",
@@ -391,6 +389,8 @@ export const copy = {
     title: "Waar werk je aan?",
     begin: "Begin",
     beginning: "Beginnen…",
+    /** Where the first start finds no folder to put the agent and the project in (a server reached from a browser). */
+    noFolder: "BonzaiWork weet nog niet waar op deze computer je agent en je projecten mogen komen. Open BonzaiWork op je eigen computer, of vraag je beheerder een map in te stellen.",
   },
 
   keys: {
@@ -1106,7 +1106,6 @@ export const copy = {
       about: "Elke nacht leest je agent de chats van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
-      needsAgent: "Maak eerst je agent aan",
       read: "Gelezen",
       readUntil: (when: string) => `Chats tot ${when}`,
       notYet: "Nog niet gedroomd",
@@ -1210,10 +1209,7 @@ export const copy = {
     authorSaved: "Opgeslagen",
     // Personal brain (onboarding §5.1).
     personalTitle: "Je agent",
-    personalExisting: "Kies je bestaande notitiemap",
-    personalNew: "Maak je agent",
     personalOpen: "Openen",
-    personalReady: "Je agent telt nu mee in elk project",
     personalName: "Mijn agent",
     // Reading another brain (§5.2).
     readTitle: (brain: string) => `Mag BonzaiWork in het brein ${brain} kijken?`,
@@ -1321,12 +1317,9 @@ export const copy = {
       everywhereKeep: "Hier laten staan",
       everywhereMove: "Hier weghalen",
       everywhereDone: "Staat nu bij Mijn agent en telt in elk project",
-      everywhereNeedsBrain: "Maak eerst je agent om een skill overal te gebruiken",
     },
     personal: {
       label: "Je agent",
-      setupTitle: "Nog geen agent",
-      setupState: "Wat je de AI over jezelf vertelt, telt mee in elk project · begint leeg · blijft op deze laptop",
       preferences: "Voorkeuren",
       preferencesRow: "Je voorkeuren",
       preferencesNone: "Nog geen voorkeuren vastgelegd",
@@ -1336,11 +1329,6 @@ export const copy = {
       chatsNone: "Nog geen sessies met je agent",
       excludedSave: "Opslaan",
       privateRepoLink: "Koppelen",
-      disconnect: "Loskoppelen",
-      disconnectTitle: "Je agent loskoppelen?",
-      disconnectBody: "Je voorkeuren en notities tellen dan niet meer mee in je sessies. De map blijft staan met alles erin en wordt een gewoon project.",
-      disconnectExcluded: (folders: string) => `Let op: de AI kan daarna ook in de uitgesloten mappen komen (${folders}).`,
-      disconnected: "Je agent is losgekoppeld",
     },
   },
 

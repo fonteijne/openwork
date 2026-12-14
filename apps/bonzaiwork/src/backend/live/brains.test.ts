@@ -87,7 +87,7 @@ describe("brains client", () => {
 
   it("reads the author settings", async () => {
     const { brains } = client({ "/bonzaiwork/brains/settings": { author: null, suggested: { name: "Jij", email: "jij@example.com" } } });
-    expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" }, existingFolder: false });
+    expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" } });
   });
 });
 
@@ -120,7 +120,7 @@ describe("dreaming", () => {
       },
     });
     expect(await brains.dreaming()).toEqual({
-      enabled: true, killed: false, available: true, personal: true, coveredUntil: Date.parse("2026-12-07T02:10:00.000Z"),
+      enabled: true, killed: false, available: true, coveredUntil: Date.parse("2026-12-07T02:10:00.000Z"),
       routine: { id: "rtn_1", paused: false, model: "gpt-6-luna", nextRunAt: 1_800_000_000_000 },
     });
     await brains.setDreaming(true);
@@ -129,7 +129,7 @@ describe("dreaming", () => {
 
   it("an older server without the switch: not available, never on", async () => {
     const { brains } = client({ "/bonzaiwork/brains/dreaming": new BackendError("not_found", "x", 404) });
-    expect(await brains.dreaming()).toEqual({ enabled: false, killed: false, available: false, personal: null, coveredUntil: null, routine: null });
+    expect(await brains.dreaming()).toEqual({ enabled: false, killed: false, available: false, coveredUntil: null, routine: null });
   });
 
   it("a paused routine reads as paused", async () => {

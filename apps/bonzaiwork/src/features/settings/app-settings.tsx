@@ -22,7 +22,7 @@ import { readLocal, writeLocal } from "~/lib/storage";
 import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 
 import { DreamingSection } from "../brain/dreaming-settings";
-import { BrainsAppSection } from "../brain/personal-setup";
+import { BrainsAppSection } from "../brain/brains-section";
 import { AgentAppSection } from "../today/agent-settings";
 import { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER } from "../projects/new-project-dialog";
 import { attempt, InlineTextRow, KeyForm } from "./shared";

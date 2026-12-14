@@ -13,7 +13,7 @@ import { useMediaQuery, WIDE } from "~/lib/use-media";
 
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { withWorld } from "../today/model";
-import { DayCloseCard, dayCloseShown, FocusLine, StartSection, TodayBlocked } from "../today/today-sections";
+import { DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
 import { AttentionSection, useVisibleAttention } from "./attention-section";
 import { HomeComposer } from "./home-composer";
 import { awayRows, MAX_AWAY_ROWS, nextRoutine, readLastSeen, writeLastSeen } from "./model";
@@ -95,8 +95,8 @@ export function HomePage() {
   // What stops an agent goes first, in place and by weight (P7). Otherwise closing the day, then the
   // to-do to start with, then the first card: exactly one filled primary on the page.
   const decisionWaits = (visible ?? []).some((item) => item.kind === "permission" || item.kind === "question");
-  const closing = agent && !agent.blocked && dayCloseShown(agent.close, agent.done) ? agent.close : null;
-  const focal = decisionWaits ? "attention" : closing ? "close" : agent && !agent.blocked && agent.start ? "start" : "attention";
+  const closing = agent && dayCloseShown(agent.close, agent.done) ? agent.close : null;
+  const focal = decisionWaits ? "attention" : closing ? "close" : agent && agent.start ? "start" : "attention";
   // A failed poll says so once, with a way to try again (C6): without it the agent's sections would vanish without a word.
   const todayFailed = today.isError && !today.data;
   const recentFailed = recent.isError && !recent.data;
@@ -160,10 +160,9 @@ export function HomePage() {
                   </p>
                 ) : null}
                 {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} /> : null}
-                {agent?.blocked ? <TodayBlocked reason={agent.blocked} /> : null}
                 {decisionWaits ? attentionSection : null}
                 {closing ? <DayCloseCard close={closing} done={agent?.done ?? []} isFocal={focal === "close"} /> : null}
-                {agent && !agent.blocked ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}
+                {agent ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}
                 {decisionWaits ? null : attentionSection}
                 <BusySection chats={recent.data ?? []} projects={projectMap} />
                 <WhileAwaySection rows={away} projects={projectMap} lastSeenAt={lastSeenAt} onSeenAll={seenAll} />

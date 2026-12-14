@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 
-import { useProjects, useStatus } from "~/backend/queries";
+import { useBackend } from "~/backend/context";
+import { useBrains, useProjects, useStatus } from "~/backend/queries";
 import { BrandMark } from "~/components/brand";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -11,6 +12,7 @@ import { errorText } from "~/lib/errors";
 import { navigate, parse, routeProjectId, routeTab, settingsGroupOf, useRoute, type Route } from "~/lib/router";
 
 import { HomePage } from "./features/home/home-page";
+import { needsFirstStart } from "./features/onboarding/gate";
 import { AppShell } from "./features/shell/app-shell";
 
 // Voor jou ships with the first load; every other page is its own chunk, fetched on first visit
@@ -211,10 +213,13 @@ export function App() {
   const route = useRoute();
   const status = useStatus();
   const projects = useProjects();
+  const brainsOn = useBackend().capabilities.brains;
+  const brains = useBrains();
   const needsUserKey = status.data?.keyMode === "user" && !status.data.user.hasKey;
-  // Without a project the app-level pages go to #/welkom in every key mode (brief §3); the welcome
-  // screen links a personal key first when that mode needs one.
-  const firstRun = projects.data?.length === 0;
+  // Without the personal brain and a first project the app-level pages go to #/welkom in every key
+  // mode (brief §3; delen-op-verzoek §3a); the welcome screen links a personal key first when that
+  // mode needs one. Where the server has no brains the rule is the old one: no project.
+  const firstRun = needsFirstStart({ brains: brains.data, projects: projects.data, brainsOn });
   const gated = Boolean(status.data) && (needsUserKey || (firstRun && needsOnboarding(route)));
 
   // A project route the gate sent to #/welkom: where the person goes once the gate lifts.
@@ -237,7 +242,7 @@ export function App() {
   // Opening a project is the next step from almost every first screen.
   useEffect(prefetchProjectPage, []);
 
-  if (status.isLoading || (projects.isLoading && !projects.data)) return <ShellSkeleton />;
+  if (status.isLoading || (projects.isLoading && !projects.data) || (brainsOn && brains.isLoading && !brains.data)) return <ShellSkeleton />;
   if (status.isError) return <Unavailable message={errorText(status.error)} onRetry={() => void status.refetch()} />;
   if (gated)
     return (

@@ -127,7 +127,6 @@ export function readDreaming(value: unknown): DreamingSettings {
     enabled: bool(value, "enabled") === true,
     killed: bool(value, "killed") === true,
     available: bool(value, "available") !== false,
-    personal: bool(value, "personal") ?? null,
     coveredUntil: Number.isFinite(covered) ? covered : null,
     routine: id ? { id, paused: str(routine, "state") !== "active" && str(routine, "state") !== "needs_attention", model: str(routine, "model") ?? null, nextRunAt: num(routine, "nextRunAt") ?? null } : null,
   };
@@ -225,7 +224,7 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
         const email = str(value, "email");
         return name && email ? { name, email } : null;
       };
-      return { author: read("author"), suggested: read("suggested"), existingFolder: bool(payload, "managedSkills") === false };
+      return { author: read("author"), suggested: read("suggested") };
     },
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
@@ -238,7 +237,7 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
       try {
         return readDreaming(await req("/bonzaiwork/brains/dreaming"));
       } catch (error) {
-        if (error instanceof BackendError && error.status === 404) return { enabled: false, killed: false, available: false, personal: null, coveredUntil: null, routine: null };
+        if (error instanceof BackendError && error.status === 404) return { enabled: false, killed: false, available: false, coveredUntil: null, routine: null };
         throw error;
       }
     },

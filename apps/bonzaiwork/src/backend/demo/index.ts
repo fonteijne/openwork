@@ -570,6 +570,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     home: state.defaultFolder,
     storageKey,
     search: typeof window === "undefined" ? "" : window.location.search,
+    empty: options.empty,
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
   });
 
