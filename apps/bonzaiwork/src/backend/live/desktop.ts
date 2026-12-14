@@ -54,6 +54,14 @@ export async function pickDirectory(title: string): Promise<string | null> {
   return null;
 }
 
+/** The home folder of this computer, for the first project's folder; null outside the desktop app. */
+export async function homeDirectory(): Promise<string | null> {
+  const invoke = invoker();
+  if (!invoke) return null;
+  const home = await invoke("__homeDir").catch(() => null);
+  return typeof home === "string" && home.trim() ? home.trim() : null;
+}
+
 export async function revealItem(path: string): Promise<void> {
   await invoker()?.("__revealItemInDir", path);
 }

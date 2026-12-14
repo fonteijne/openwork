@@ -29,7 +29,8 @@ import { createTodayClient } from "./today";
 import { createBrainsClient } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
-import { hasDesktopBridge, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
+import { hasDesktopBridge, homeDirectory, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
+import { resolveDefaultFolder } from "./default-folder";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
 import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
@@ -111,8 +112,6 @@ function colorFor(id: string) {
 function safeFolderName(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Project";
 }
-
-const HOME_RE = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/;
 
 function readSchedule(value: unknown): RoutineSchedule | null {
   const kind = str(value, "kind");
@@ -269,6 +268,13 @@ export async function createLiveBackend(): Promise<Backend> {
   const host = { host: true };
   const req = (path: string, options: Parameters<typeof request>[2] = {}) => request(connection, path, options);
   const unsupported = (what: string) => new BackendError("unsupported", `${what} is in deze versie van de app nog niet beschikbaar.`, 501);
+  /** Skills for every project live in Mijn agent. A server with brains always has it; one without says so. */
+  async function personalAgentId(what: string): Promise<string> {
+    if (!capabilities.harness) throw unsupported(what);
+    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+    if (!personal) throw new BackendError("personal_missing", "Je agent is niet gevonden. Ververs de pagina en probeer het opnieuw.", 404);
+    return personal.projectId;
+  }
   const brains = createBrainsClient(req, async (target) => target.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(target.name)}`);
 
   // -------------------------------------------------------------------------
@@ -595,20 +601,10 @@ export async function createLiveBackend(): Promise<Backend> {
     return sortAttention(items);
   }
 
-  /**
-   * Where a new project's folder goes: the person's preference, else the
-   * BonzaiWork folder their projects already live in, else ~/BonzaiWork.
-   * The server does not expand `~`, so the result is always absolute.
-   */
+  /** Where a new project's folder goes (`resolveDefaultFolder`). */
   async function defaultFolder(): Promise<string> {
-    const stored = readLocal("bonzaiwork.defaultFolder")?.trim();
     const known = workspaces.size ? [...workspaces.values()] : await listWorkspaces();
-    if (stored && !stored.startsWith("~")) return stored.replace(/[\\/]+$/, "");
-    const shared = known.map((entry) => /^(.*[\\/]BonzaiWork)[\\/][^\\/]+[\\/]?$/.exec(entry.path)?.[1]).find(Boolean);
-    if (shared && !stored) return shared;
-    const home = known.map((entry) => HOME_RE.exec(entry.path)?.[1]).find(Boolean);
-    if (home) return `${home}${home.includes("\\") ? "\\" : "/"}${stored ? stored.replace(/^~[\\/]?/, "") : "BonzaiWork"}`;
-    throw new BackendError("folder_required", "Kies een map voor dit project of stel een standaardmap in bij Instellingen.", 400);
+    return resolveDefaultFolder({ stored: readLocal("bonzaiwork.defaultFolder"), known: known.map((entry) => entry.path), desktopHome: homeDirectory });
   }
 
   async function uploadToInbox(projectId: string, file: File, path: string): Promise<string> {
@@ -1008,18 +1004,14 @@ export async function createLiveBackend(): Promise<Backend> {
       async saveSkill(scopeId, input) {
         // Skills for every project live in Mijn agent (brein-harnas-plan §1.4).
         if (scopeId === "global") {
-          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
-          if (!personalId) throw unsupported("Skills voor alle projecten bewerken");
-          await brains.savePersonalSkill(personalId, input);
+          await brains.savePersonalSkill(await personalAgentId("Skills voor alle projecten bewerken"), input);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills`, { method: "POST", body: { name: input.name, content: input.content, description: input.description } });
       },
       async removeSkill(scopeId, name) {
         if (scopeId === "global") {
-          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
-          if (!personalId) throw unsupported("Skills voor alle projecten verwijderen");
-          await brains.removePersonalSkill(personalId, name);
+          await brains.removePersonalSkill(await personalAgentId("Skills voor alle projecten verwijderen"), name);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills/${enc(name)}`, { method: "DELETE" });
