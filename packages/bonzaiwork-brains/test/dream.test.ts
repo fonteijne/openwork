@@ -227,7 +227,7 @@ async function dreamWorld(environment: Record<string, string> = {}, on = true) {
 describe("de nachtelijke droom", () => {
   test("staat uit tot de gebruiker hem aanzet, en de schakelaar blijft bewaard", async () => {
     const { state, host, fake, call, hooks: current } = await dreamWorld({}, false);
-    expect((await call("GET", "/bonzaiwork/brains/dreaming", {})).body).toEqual({ enabled: false, killed: false, available: true, personal: true, coveredUntil: null, routine: null });
+    expect((await call("GET", "/bonzaiwork/brains/dreaming", {})).body).toEqual({ enabled: false, killed: false, available: true, coveredUntil: null, routine: null });
     await current.dreaming.reconcile();
     expect(fake.state.routines).toEqual([]);
     // Off, even a dream run that is somehow live reads nothing and gets no answer.

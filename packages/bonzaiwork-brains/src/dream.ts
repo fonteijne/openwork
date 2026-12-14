@@ -262,8 +262,6 @@ export type DreamingView = {
   killed: boolean;
   /** The routines run on this server: without them there is nothing to switch. */
   available: boolean;
-  /** Whether a personal brain is connected; null while the brains are still starting. */
-  personal: boolean | null;
   /** Up to when the dreams have read (ISO), or null before the first good dream. */
   coveredUntil: string | null;
   /** The routine on the Routines page, where the user picks its time and model; null while off. */
@@ -391,7 +389,6 @@ export function createDreaming(options: {
     const routine = routines?.systemRoutines(DREAM_SYSTEM).find((entry) => entry.system === DREAM_SYSTEM);
     return {
       enabled, killed: options.killed, available: Boolean(routines),
-      personal: options.personalConnected(),
       coveredUntil: coveredUntil === null ? null : new Date(coveredUntil).toISOString(),
       routine: routine?.id ? { id: routine.id, state: routine.state, model: routine.model ?? null, nextRunAt: routine.nextRunAt ?? null } : null,
     };
