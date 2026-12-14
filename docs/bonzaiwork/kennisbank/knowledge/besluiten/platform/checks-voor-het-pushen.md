@@ -1,8 +1,8 @@
 ---
 type: Decision
-title: "Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS"
-description: "Niets gaat naar GitHub zonder dat de stappen van de pipeline hier geslaagd zijn en een reviewer de push op vertrouwelijkheid heeft vrijgegeven; een hook houdt de push tot dan tegen. Code krijgt daarbij een review op DRY, YAGNI en KISS. Reviewers zijn subagents die alleen rapporteren."
-tags: [werkwijze, ci, kwaliteit]
+title: "Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS"
+description: "Niets gaat naar GitHub zonder dat de pipeline hier geslaagd is en een pre-push-hook van git de push op vertrouwelijkheid heeft laten beoordelen; zonder geldig oordeel geen push. Code krijgt daarbij een review op DRY, YAGNI en KISS. Reviewers zijn subagents die alleen rapporteren."
+tags: [werkwijze, ci, kwaliteit, vertrouwelijkheid]
 decision_id: kennisbank/checks-voor-het-pushen
 decision_status: genomen
 sources:
@@ -12,16 +12,31 @@ sources:
   - id: prepush
     resource: ../../../../../../scripts/bonzaiwork/prepush.ts
     title: "prepush.ts"
+  - id: hook
+    resource: ../../../../../../scripts/bonzaiwork/git-hooks/pre-push
+    title: "De pre-push-hook van git"
+  - id: aanzetten
+    resource: ../../../../../../scripts/bonzaiwork/git-hooks/aanzetten.sh
+    title: "aanzetten.sh"
   - id: skill
     resource: ../../../../../../.claude/agents/principes-review.md
     title: "Subagent principes-review"
   - id: vertrouwelijk
     resource: ../../../../../../.claude/agents/vertrouwelijkheid-review.md
     title: "Subagent vertrouwelijkheid-review"
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Plan delen op verzoek"
+  - id: bouwplan
+    resource: ../../../../to-do/delen-op-verzoek-bouwplan.md
+    title: "Bouwplan delen op verzoek"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Afwijkingen tijdens de bouw van delen op verzoek"
 generated: {by: claude-fable-5-2, at: 2026-12-14T12:42:00.977Z}
 status: draft
 ---
-# Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS
+# Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS
 
 ## Context
 
@@ -30,17 +45,31 @@ gepusht wordt, is dan door niets gecontroleerd. Ook de controle op vertrouwelijk
 repo is openbaar: een lek is niet terug te draaien. Tegelijk begint de bouw van delen op verzoek, een grote
 wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
+Eerst gaf een reviewer de push vrij met een markering in de git-map, en een hook van Claude Code hield
+`git push` tegen tot die er was. Op 14 december 2026 bleek dat vast te lopen: de permissielaag van een
+sessie weigerde een reviewer soms zijn vrijgave, en dan stond de push vast.[^plan][^afwijkingen]
+
 ## Besluit
 
-- **Eerst de pipeline hier, dan pushen.** `bun scripts/bonzaiwork/prepush.ts` draait de stappen van
-  `.github/workflows/bonzaiwork.yml` op de eigen machine. Het leest ze uit dat bestand; ze staan nergens
-  een tweede keer.[^prepush]
-- **Een reviewer geeft de push vrij op vertrouwelijkheid.** De subagent `vertrouwelijkheid-review`
-  beoordeelt wat de push openbaar maakt tegen de regel in `AGENTS.md` en de bestaande regels van Warden,
-  en geeft de push vrij als hij niets vindt. Zijn rapport noemt plaatsen, nooit de inhoud.[^vertrouwelijk]
-- **Een hook dwingt beide af.** In een Claude Code-sessie weigert een hook `git push` tot de commit die
-  gepusht wordt geslaagd en vrijgegeven is. Een geslaagde run wordt voor de inhoud van de commit onthouden in de git-map, niet
-  in de repo.[^prepush]
+Sinds 14 december 2026 geldt:
+
+- **Eerst de pipeline hier, dan pushen.** Ongewijzigd: `bun scripts/bonzaiwork/prepush.ts` draait de stappen
+  van `.github/workflows/bonzaiwork.yml` op de eigen machine. Het leest ze uit dat bestand; ze staan nergens
+  een tweede keer. Een geslaagde run wordt per inhoud van de commit onthouden in de git-map, niet in de
+  repo.[^prepush]
+- **De controle vóór de push doet een pre-push-hook van git zelf.** Git dwingt hem af, dus elke push gaat
+  erlangs: uit een sessie, uit een script of met de hand. De hook controleert het record van de pipeline en
+  laat de branchnaam, de commitberichten, de toegevoegde regels, de bestandsnamen en de toegevoegde
+  afbeeldingen in één aanroep beoordelen op vertrouwelijkheid.[^hook][^prepush]
+- **Geen geldig oordeel betekent geen push.** De hook faalt dicht. Zijn uitvoer noemt alleen plaatsen, nooit
+  de inhoud.[^prepush]
+- **De hook staat aan per clone.** `aanzetten.sh` kopieert hem naar de git-map en zet `core.hooksPath`
+  daarheen. Een sessie doet dat bij de start; wie zonder sessie werkt, doet het één keer zelf.[^aanzetten]
+- **De terugval is de gebruiker.** Weigert de hook en weet de gebruiker zeker dat de push mag, dan geeft hij
+  zelf vrij met `git push --no-verify`. Een agent doet dat alleen op zijn uitdrukkelijke verzoek.[^readme]
+- **De reviewer `vertrouwelijkheid-review` blijft voor wat de hook niet ziet:** de PR-titel en de PR-tekst.
+  Hij geeft niets meer vrij; er is geen markering meer die een agent zet. Zijn rapport noemt plaatsen, nooit
+  de inhoud.[^vertrouwelijk]
 - **Code krijgt een review op drie principes:** DRY (dezelfde kennis op één plek), YAGNI (niet bouwen wat
   de eerste versie niet nodig heeft) en KISS (de eenvoudigste vorm die werkt). De subagent
   `principes-review` doet die review tegen de scope van het plan.[^skill]
@@ -50,8 +79,16 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
 ## Gevolgen
 
-- Hoe het script werkt en waar het minder doet dan de pipeline staat in de README.[^readme]
-- De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De vrijgave
+- Hoe het script en de hook werken en waar ze minder doen dan de pipeline staat in de README.[^readme]
+- Elke push kost een modelaanroep: gemeten 1 à 2 dollarcent bij een kleine push en ongeveer 33 dollarcent
+  bij 2.000 toegevoegde regels, in enkele seconden.[^readme]
+- De beoordeling is soms te streng en weigert dan onterecht. Dan beslist de gebruiker met
+  `--no-verify`.[^readme]
+- Meer dan één ref tegelijk pushen wordt geweigerd.[^prepush]
+- Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
+- `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
+- De regels komen uit de checkout die pusht; een checkout zonder de controle laat de hook weigeren.[^hook]
+- De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De beoordeling
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
   te herstellen.
 - `check-patches.mjs` faalt als onze wijziging aan een upstream-bestand op de branch veranderde en zijn rij
@@ -59,14 +96,26 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
 ## Niet gekozen
 
+- **Een markering die een reviewer zet, met een Claude-hook die `git push` tegenhoudt.** Dit was het
+  besluit; het is vervangen om de reden hierboven, en omdat die hook `git push` alleen in een sessie
+  zag.[^afwijkingen]
+- **Een hook van het type agent:** gemeten. Hij laat een push door bij een timeout of zonder oordeel, en
+  mist `git -C … push`, `sh -c` en scripts.[^bouwplan][^afwijkingen]
+- **De bestaande `.githooks/pre-push` van upstream aanpassen:** dat is een upstream-bestand. We zetten een
+  eigen hook ernaast via `core.hooksPath`, wat de upstream-hooks van `pnpm hooks:install` in die clone
+  vervangt.[^aanzetten]
 - **De stappen overnemen in een eigen script:** twee lijsten die uit elkaar gaan lopen.
-- **De bestaande `pre-push`-hook van git aanpassen:** dat is een upstream-bestand en zou een patch zijn.
 - **Een skill die beoordeelt en ook oplost:** in de tweede ronde beoordeelt hij dan zijn eigen werk, en
   dat geeft minder goede verbeteringen.
 - **Drie aparte reviewers, één per principe:** dezelfde werkwijze drie keer, met drie keer dezelfde diff en
   hetzelfde plan.
 
 [^readme]: README, "CI" en "Vóór het pushen: de pipeline op je eigen machine".
-[^prepush]: `prepush.ts`, de kop en `--gate`.
+[^prepush]: `prepush.ts`, de kop en de modus `--pre-push`.
+[^hook]: `git-hooks/pre-push`: weigert zonder `prepush.ts --pre-push` in de checkout die pusht.
+[^aanzetten]: `git-hooks/aanzetten.sh`: kopie in de git-map en `core.hooksPath`.
 [^skill]: `principes-review`, de kop en de stappen 2 tot en met 4.
-[^vertrouwelijk]: `vertrouwelijkheid-review`, de stappen 1, 2 en 4.
+[^vertrouwelijk]: `vertrouwelijkheid-review`, de kop en "Wat je bekijkt".
+[^plan]: Plan delen op verzoek, §9d, rij F1.
+[^bouwplan]: Bouwplan delen op verzoek, §4 ("Wat fase 0 opleverde", rij 1).
+[^afwijkingen]: Afwijkingen, B1 en B2.
