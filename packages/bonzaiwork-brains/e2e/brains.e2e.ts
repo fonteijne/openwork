@@ -11,7 +11,10 @@
  *  3. an MCP from the brain's opencode.json does not load until trusted;
  *  4. a personal brain: the engine reaches the "breinen" MCP, the app rules
  *     and the user's preferences are in the chat's context, and a note the
- *     model writes through the tool lands in the personal brain's history.
+ *     model writes through the tool lands in the personal brain's history;
+ *     it cannot be disconnected; a turn in a werkmap in its folder is recorded
+ *     there under the chat's title, and a turn in a loose project next to it
+ *     records nothing there under that chat's title.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -252,6 +255,64 @@ async function main() {
     }, 30_000).catch(() => null);
     check("recorded in the personal brain under the chat title", recorded?.startsWith("Offerte vastleggen") ?? false, String(recorded));
     check("no .git in the personal folder", !existsSync(join(personalFolder, ".git")));
+    const refusedDisconnect = await api(`/bonzaiwork/brains/${personalId}`, { method: "DELETE", headers: host });
+    check("the personal brain cannot be disconnected", refusedDisconnect.status === 409 && text(refusedDisconnect.body.code) === "personal_required", JSON.stringify(refusedDisconnect.body).slice(0, 200));
+
+    // 4b. A workspace in the personal brain's folder (delen-op-verzoek fase 2): its turn is activity
+    //     of the personal brain, recorded there under the chat's title. And a loose project next to
+    //     it records nothing there under its chat's title: a file the user put there by hand comes
+    //     with the next turn, as their own change.
+    const personalLog = (format: string) => spawnSync("git", ["--git-dir", historyDir, "--work-tree", personalFolder, "log", `--format=${format}`, "--name-only"], { encoding: "utf8" }).stdout;
+    const titleOf = (file: string): string | null => {
+      for (const entry of personalLog("@@%s").split("@@").slice(1)) {
+        const [title = "", ...files] = entry.trim().split("\n");
+        if (files.some((line) => line.trim() === file)) return title;
+      }
+      return null;
+    };
+    const ready = (id: string) => waitFor("engine catalog", async () => {
+      const response = await fetch(`${base}/workspace/${id}/opencode2/api/provider`, { headers: owner });
+      return list(record(await response.json()).data).some((item) => text(record(item).id) === "litellm") ? true : null;
+    }, 180_000);
+    const chatIn = async (id: string, directory: string, title: string) => {
+      const made = record(await (await fetch(`${base}/workspace/${id}/opencode2/api/session`, { method: "POST", headers: owner, body: JSON.stringify({ model: { providerID: "litellm", id: "e2e-model" }, title, location: { directory } }) })).json());
+      return text(made.id) || text(record(made.data).id);
+    };
+    const promptIn = async (id: string, directory: string, chat: string, prompt: string, pull: boolean) => {
+      if (pull) await api(`/bonzaiwork/brains/${id}/pull`, { method: "POST", headers: host, body: { sessionId: chat } });
+      await fetch(`${base}/workspace/${id}/opencode2/api/session/${chat}/prompt`, { method: "POST", headers: owner, body: JSON.stringify({ text: prompt, delivery: "steer" }) });
+      await new Promise((done) => setTimeout(done, 800));
+      await waitFor("turn", async () => {
+        const response = await fetch(`${base}/workspace/${id}/opencode2/api/session/active?location%5Bdirectory%5D=${encodeURIComponent(directory)}`, { headers: owner });
+        const active = record(record(await response.json()).data);
+        return Object.values(active).every((state) => text(record(state).type) !== "running") ? true : null;
+      }, 60_000);
+    };
+    const werkmap = join(personalFolder, "10 Projects", "Alfa");
+    await mkdir(werkmap, { recursive: true });
+    const alfa = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: werkmap, name: "Alfa", preset: "starter" } });
+    const alfaId = text(alfa.body.activeId);
+    await ready(alfaId);
+    await promptIn(alfaId, werkmap, await chatIn(alfaId, werkmap, "Notulen Alfa"), "SCHRIJF de notulen", true);
+    const alfaTitle = await waitFor("werkmap turn in the personal history", async () => titleOf("10 Projects/Alfa/knowledge/e2e.md"), 30_000).catch(() => null);
+    check("a turn in a werkmap in the personal brain is recorded there under the chat's title", alfaTitle === "Notulen Alfa", String(alfaTitle));
+
+    const looseFolder = join(home, "BonzaiWork", "Los");
+    await mkdir(looseFolder, { recursive: true });
+    const loose = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: looseFolder, name: "Los", preset: "starter" } });
+    const looseId = text(loose.body.activeId);
+    await ready(looseId);
+    const looseChat = await chatIn(looseId, looseFolder, "Chat in een los project");
+    await mkdir(join(personalFolder, "00 Inbox"), { recursive: true });
+    await writeFile(join(personalFolder, "00 Inbox", "met-de-hand.md"), "# Met de hand\n");
+    // Without the pull before it: that would record the file as the user's own change first.
+    await promptIn(looseId, looseFolder, looseChat, "hallo", false);
+    await new Promise((done) => setTimeout(done, 4_000));
+    const crossed = titleOf("00 Inbox/met-de-hand.md");
+    check("a turn in a loose project records nothing in the personal brain under that chat's title", crossed === null, String(crossed));
+    await promptIn(looseId, looseFolder, looseChat, "hallo", true);
+    const ownChange = await waitFor("own change recorded", async () => titleOf("00 Inbox/met-de-hand.md"), 30_000).catch(() => null);
+    check("… the file the user put there comes with the next turn, as their own change", ownChange === "Eigen wijzigingen", String(ownChange));
 
     // 5. Another brain: reading it asks first (plan §5.2), then reads read-only.
     await fetch(`${engine}/api/session/${sessionId}/prompt`, { method: "POST", headers: owner, body: JSON.stringify({ text: "ANDERBREIN lees het Sales-brein", delivery: "steer" }) });
