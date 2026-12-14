@@ -58,7 +58,7 @@ function Publish(props: { project: Project; readOnly: boolean; onDone: () => voi
           variant="primary"
           disabled={props.readOnly || busy !== null || !check?.ok || notEmpty}
           onClick={() => {
-            if (check?.ok) void run("publish", () => brains.publish(props.project.id, check.sshUrl, props.project.name), copy.brain.published).then(props.onDone);
+            if (check?.ok) void run("publish", () => brains.publish(props.project.id, check.sshUrl), copy.brain.published).then(props.onDone);
           }}
         >
           {copy.brain.notBrain.publish}

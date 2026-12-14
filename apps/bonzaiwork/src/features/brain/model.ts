@@ -147,16 +147,13 @@ export function teamOf(history: readonly BrainHistoryEntry[], me: string | null)
   return names;
 }
 
-/** Older brains still carry these generated files; a person never changed them. */
-const GENERATED = new Set(["knowledge/index.md", "knowledge/log.md"]);
-
 /** "kortingsbeleid" from "knowledge/offertes/kortingsbeleid.md": the note's name as a title. */
 export function noteTitle(path: string): string {
   const name = fileName(path).replace(/\.md$/i, "").replace(/[-_]+/g, " ").trim();
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : path;
 }
 
-/** The notes a history entry touched, by title, without the generated files. */
+/** The notes a history entry touched, by title. */
 export function entryNotes(entry: BrainHistoryEntry): string[] {
-  return entry.files.filter((file) => !GENERATED.has(file) && file.endsWith(".md")).map(noteTitle);
+  return entry.files.filter((file) => file.endsWith(".md")).map(noteTitle);
 }

@@ -197,8 +197,8 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
       return { repository: rec(repository) ? { remote: str(repository, "remote") ?? null, branch: str(repository, "branch") ?? null, ssh: field(repository, "ssh") === true } : null };
     },
     adopt: async (projectId) => requireStatus(await req(`${brain(projectId)}/adopt`, { method: "POST", body: {}, ...host, timeoutMs: 120_000 })),
-    publish: async (projectId, url, name) => requireStatus(await req(`${brain(projectId)}/publish`, { method: "POST", body: { url, name }, ...host, timeoutMs: 120_000 })),
-    setUp: async (projectId, input) => requireStatus(await req(`${brain(projectId)}/setup`, { method: "POST", body: input, ...host, timeoutMs: 120_000 })),
+    publish: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/publish`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),
+    setUp: async (projectId) => requireStatus(await req(`${brain(projectId)}/setup`, { method: "POST", body: {}, ...host, timeoutMs: 120_000 })),
     async prepare(projectId, chatId) {
       const payload = await req(`${brain(projectId)}/pull`, { method: "POST", body: { sessionId: chatId }, timeoutMs: 15_000, ...host });
       const waited = str(payload, "waited");

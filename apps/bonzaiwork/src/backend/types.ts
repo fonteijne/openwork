@@ -754,9 +754,9 @@ export interface Backend {
     /** "Als brein synchroniseren": a repository with an SSH link becomes a brain as it is. */
     adopt(projectId: string): Promise<BrainStatus>;
     /** "Deel als nieuw brein": the folder goes into an empty repository. */
-    publish(projectId: string, url: string, name: string): Promise<BrainStatus>;
+    publish(projectId: string, url: string): Promise<BrainStatus>;
     /** Puts the brain template in an empty shared brain and shares it (plan §6.1). */
-    setUp(projectId: string, input: { name: string; description: string }): Promise<BrainStatus>;
+    setUp(projectId: string): Promise<BrainStatus>;
     /** Before a turn: updates the project brain and the personal brain (at most ~5 s). */
     /**
      * `waited`: "updated", or "fetched" (another chat runs: only looked), or "timeout" (it goes on in

@@ -60,7 +60,7 @@ export function useJoinBrain() {
       });
       await backend.brains.register(project.id, { jobId: started.jobId, kind: "project" });
       // An empty repository becomes a brain with the template; the first user sets it up (plan §6.1).
-      if (check.empty) await backend.brains.setUp(project.id, { name: project.name, description: "" });
+      if (check.empty) await backend.brains.setUp(project.id);
       await Promise.all([client.invalidateQueries({ queryKey: keys.projects }), client.invalidateQueries({ queryKey: keys.brains })]);
       if (controller.signal.aborted) return false;
       rememberProject(project.id);

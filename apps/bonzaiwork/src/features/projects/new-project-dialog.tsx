@@ -127,7 +127,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       if (jobId) {
         await backend.brains.register(project.id, { jobId, kind: "project" });
         // An empty repository becomes a brain with the template; the first user sets it up (plan §6.1).
-        if (check?.ok && check.empty) await backend.brains.setUp(project.id, { name: project.name, description: "" });
+        if (check?.ok && check.empty) await backend.brains.setUp(project.id);
         await client.invalidateQueries({ queryKey: keys.brains });
       }
       if (controller.signal.aborted) return;
