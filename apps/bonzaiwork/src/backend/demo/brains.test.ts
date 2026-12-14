@@ -24,6 +24,8 @@ describe("demo: het persoonlijke brein", () => {
     // Een projectbrein kan het wel.
     await backend.brains.unregister("p-service");
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-service")).toBe(false);
+    // Een project dat geen brein (meer) is: de server antwoordt ok en doet niets.
+    await backend.brains.unregister("p-service");
   });
 
   it("ontbreekt in de lege demo, de staat vóór de eerste start: geen brein, ook geen los gezaaid", async () => {

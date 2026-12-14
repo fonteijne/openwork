@@ -273,7 +273,8 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     async unregister(projectId) {
       await later();
       // The personal brain is not optional: nothing in the app takes it away, and the server refuses it too.
-      if (brain(projectId).kind === "personal") throw new BackendError("personal_required", "Je agent kun je niet loskoppelen.", 409);
+      // A project that is no brain: like the server, nothing happens.
+      if (state.brains[projectId]?.kind === "personal") throw new BackendError("personal_required", "Je agent kun je niet loskoppelen.", 409);
       delete state.brains[projectId];
       save();
     },
