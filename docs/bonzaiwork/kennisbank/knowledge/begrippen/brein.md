@@ -21,8 +21,8 @@ status: draft
 - **Project-brein**: een git-repo die BonzaiWork via SSH clonet en synchroniseert, met de gedeelde kennis
   en werkwijzen van een team, in de indeling van het sjabloon (`AGENTS.md` als router).[^breinen][^readme]
 - **Persoonlijk brein**: één per gebruiker, verplicht, met eigen voorkeuren, kennis en werkwijzen die in elk
-  project meetellen.[^breinen][^delen] Het ontstaat bij de eerste start en laat zich niet loskoppelen. In de UI heet het "Mijn agent"; in code en tools nog `persoonlijk_brein_*` en
-  `kind: "personal"`.[^readme]
+  project meetellen.[^breinen][^delen] Het ontstaat bij de eerste start, vóór het eerste project, en laat zich niet loskoppelen. In de UI heet het
+  "Mijn agent"; in code en tools nog `persoonlijk_brein_*` en `kind: "personal"`.[^readme]
 
 Zie [Breinen](../architectuur/breinen.md) en [Eén begrip Agent](../besluiten/functies/een-begrip-agent.md).
 

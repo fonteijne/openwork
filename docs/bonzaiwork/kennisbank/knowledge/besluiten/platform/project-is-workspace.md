@@ -35,7 +35,8 @@ een project; losse chats bestaan niet.[^contract]
 ## Gevolgen
 
 - De server maakt de map zelf aan, dus een project kan zonder mapkiezer (standaard
-  `~/BonzaiWork/<projectnaam>`).[^contract]
+  `~/BonzaiWork/<projectnaam>`).[^contract] Een server zonder project kent die map nog niet; dan vraagt de app de
+  thuismap aan de desktop-app, en zonder desktop-app zegt het eerste scherm dat er geen map is.
 - Zolang `/bonzaiwork/projects` een 404 geeft, bewaart de app metadata per apparaat
   (`capabilities.projectMeta`).[^app]
 - Een brein is ook gewoon een project, met een git-repo als map.

@@ -35,8 +35,8 @@ een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
 - Taken zijn Markdown-checkboxen in het persoonlijke brein en in project-breinen; de server indexeert ze
   zonder model.
 - Vandaag en de rondes van de agent werken van het persoonlijke brein uit. Dat brein is verplicht en ontstaat bij
-  de eerste start; zonder (vóór die start) zegt Vandaag dat de agent er nog niet is, en er zijn nog geen
-  rondes.
+  de eerste start; zonder (alleen vóór de eerste start is dat zo, en de app laat de gebruiker dan nog niet door) zegt Vandaag dat de
+  agent er nog niet is, en er zijn nog geen rondes.
 - Outlook-agenda en -mail lopen via een lokale koppeling, niet via de OpenWork-cloud.
 - Alles staat uit tot de gebruiker het per onderdeel aanzet; `BONZAIWORK_TODAY=0` zet het voor een
   installatie uit.[^plan]

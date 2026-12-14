@@ -58,7 +58,7 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
 - De `AGENTS.md`, `CLAUDE.md` en `SOUL.md` van het sjabloon spreken nog van een proefbrein in een grotere vault
   (`paracode-brain/`); ze gaan mee zoals ze in de repository staan.
 - Bestaande persoonlijke breinen veranderen niet.
-- Het persoonlijke brein is verplicht en ontstaat bij de eerste start, met dit sjabloon; "Maak je agent" als
+- Het persoonlijke brein is verplicht en ontstaat bij de eerste start, met dit sjabloon, vóór het eerste project; "Maak je agent" als
   keuze is vervangen door [Delen op verzoek](delen-op-verzoek.md) (V1).[^plan]
 
 ## Niet gekozen

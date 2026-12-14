@@ -34,7 +34,9 @@ workspace in de map van een brein telt als activiteit van dat brein (zie de gevo
 persoonlijke brein, de gedeelde laag en `/delen` ontbreken nog; tot dan beschrijft
 [Per beurt vastleggen en versturen](per-beurt-vastleggen.md) wat een projectbrein doet.
 
-- **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent". Het
+- **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent": het eerste scherm maakt eerst het persoonlijke
+  brein en dan het eerste project, en de poort gaat pas open als beide er zijn. Een bestaande map als persoonlijk
+  brein kiezen kan niet meer; het plan zegt er niets over. Het
   mag een eigen repository op afstand hebben; dat is niet verplicht.[^plan] Dit vervangt de keuze om
   het persoonlijke brein wel of niet te hebben.[^plan] De server weigert het los te koppelen
   (`personal_required`).[^afwijkingen]
@@ -90,6 +92,9 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   vastlegging bij die chat en niet bij het project dat het eerst stil wordt. De hulpmiddelen zeggen niet welke
   chat ze aanroept; het zijn de chats die op dat moment liepen. Een wijziging vanuit Vandaag of aan een skill
   komt als "Eigen wijzigingen", zodra alles stil is.[^afwijkingen]
+- Hangt de key aan een project, dan koppelt de eerste start dezelfde key aan het persoonlijke brein en aan het
+  eerste project. Een verse server kent geen standaardmap: de app vraagt de thuismap aan de desktop-app
+  ([De BonzaiWork-app](../../architectuur/ui-app.md)).
 - Een persoonlijk brein verplaatsen naar een andere map kan niet meer via loskoppelen en opnieuw kiezen.
   Bouwen als het nodig blijkt.[^afwijkingen]
 - De opruiming is kleiner dan het plan schat, omdat het bijwerken en het samenvoegen van conflicten blijven.

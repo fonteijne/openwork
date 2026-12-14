@@ -17,6 +17,9 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
+  - id: delen
+    resource: ../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
@@ -54,6 +57,19 @@ komen op de nieuwe plek uit.[^uiv2]
 | `#/p/:id` en `#/p/:id/{gesprekken,bestanden,updates,leden,links,instellingen}` | een project en zijn tabbladen |
 | `#/p/:id/c/:sessie` | een sessie |
 | `#/instellingen[/:groep]`, `#/brein`, `#/routines`, `#/welkom` | instellingen, Jouw agent, Routines, eerste start |
+
+## Eerste start
+
+Het eerste scherm (`src/features/onboarding/`) vraagt naam, starter en key. Bij "Begin" maakt de app eerst het
+persoonlijke brein ("Mijn agent") en dan het eerste project. De app vraagt de server telkens wat er al is, dus
+een tweede poging na een fout gaat verder waar de eerste stopte. De poort naar de rest van de app gaat pas open
+als er een persoonlijk brein is en een project naast Mijn agent.[^delen]
+
+- Hangt de key aan een project, dan koppelt de eerste start dezelfde key aan Mijn agent en aan het eerste project.
+- Een verse server kent nog geen standaardmap. De app vraagt dan de thuismap aan de desktop-app en gebruikt
+  `<thuismap>/BonzaiWork/…`. Zonder desktop-app en zonder project kent de server geen map, en het scherm zegt dat.
+- "Maak je agent" en "Loskoppelen" van het persoonlijke brein bestaan niet meer. Een bestaande map als
+  persoonlijk brein kiezen kan niet; een eigen privérepository koppelen kan nog.
 
 ## Project en sessie
 
@@ -109,3 +125,4 @@ besloten.[^mobiel]
 [^routes]: Ontbrekende server-routes, spelregels, overzicht en "Dicteren".
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
 [^mobiel]: Mobiele-appplan, status en §0.
+[^delen]: Plan delen op verzoek, §3a (eerste start) en §9 (V1).

@@ -43,7 +43,7 @@ ICM niet meer ([Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md
 `brein_zoeken` in een ander brein vanaf `_system/Index.md`, de inhoudsopgave van het
 sjabloon.[^readme][^delen]
 
-Het persoonlijke brein is **verplicht**: het ontstaat bij de eerste start, de server weigert het los te koppelen
+Het persoonlijke brein is **verplicht**: het ontstaat bij de eerste start, vóór het eerste project ([De BonzaiWork-app](ui-app.md)), de server weigert het los te koppelen
 (`personal_required`) en een eerder losgekoppeld brein wordt niet hersteld. Het mag een eigen repository op afstand
 hebben, maar hoeft niet. Een project-brein koppel je wel los; de map blijft dan een gewoon project
 ([Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md)).[^delen]

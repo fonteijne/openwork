@@ -24,7 +24,7 @@ ingesteld?[^referentie]
 
 ## Besluit
 
-De URL wordt **in de build ingebakken** via `BONZAIWORK_LITELLM_BASE_URL`. De onboarding vraagt alleen de
+De URL wordt **in de build ingebakken** via `BONZAIWORK_LITELLM_BASE_URL`. De eerste start vraagt alleen de
 key. Besloten door de gebruiker.[^readme]
 
 ## Gevolgen
