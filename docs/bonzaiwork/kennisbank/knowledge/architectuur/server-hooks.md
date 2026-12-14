@@ -55,8 +55,10 @@ een workspace in wiens map ze ligt. Dat een brein een workspace in zijn map meet
 breinenlaag zelf ([Breinen](breinen.md)).[^metingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
-lopende chats van de hele engine. De server hoort zelf te filteren op de thuismap van de sessie
-(`location.directory`), op de precieze map en niet op een voorvoegsel.[^metingen][^afwijkingen]
+lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
+(`location.directory`), op de precieze map en niet op een voorvoegsel. Een lopende chat waarvan de thuismap
+niet te lezen is, telt hoogstens tien minuten als lopend in elke workspace: liever te lang wachten dan
+vastleggen terwijl hij nog schrijft.[^metingen][^afwijkingen]
 
 ## Rechten
 

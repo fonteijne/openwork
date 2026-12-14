@@ -80,8 +80,8 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
 - **Een beurt hoort bij één workspace.** De eventstroom van de engine is niet per map. De server geeft elke
   beurt daarom één keer door, aan de workspace van de thuismap van de sessie (een kindsessie telt bij zijn
   ouder); een thuismap zonder workspace geeft niets.[^metingen] De vraag "welke chats lopen er in deze
-  map" filtert de engine ook niet: het antwoord is voor elke map alle lopende chats. De server hoort zelf op
-  de thuismap van de sessie te filteren, op de precieze map en niet op een voorvoegsel.[^metingen][^afwijkingen]
+  map" filtert de engine ook niet: het antwoord is voor elke map alle lopende chats. De server filtert daarom zelf
+  op de thuismap van de sessie, op de precieze map en niet op een voorvoegsel.[^metingen][^afwijkingen]
 - **Een workspace in de map van een brein telt als activiteit van dat brein.** Het brein van een workspace is
   de workspace zelf als die een brein is, anders het dichtstbijzijnde brein erboven. Een beurt wordt in dat
   brein vastgelegd onder de titel van de chat, en een brein is stil als zijn eigen workspace en elke workspace
