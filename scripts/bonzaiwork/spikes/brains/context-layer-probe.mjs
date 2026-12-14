@@ -12,6 +12,7 @@
  *   M2  een werkmap binnen de map van het persoonlijke brein
  *   M4  lezen in de eigen kloon toestaan, schrijven niet
  *   M5  een vraagkaart vanuit een commando (plan §10), en de regel `edit:opencode.json` (metingen §1)
+ *   M6  welke sessies `GET /api/session/active` teruggeeft, per map waarvoor je het vraagt
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -43,6 +44,9 @@ const work = {
   git: join(personalGit, "10 Projects", "Alfa"),
 };
 const los = join(base, "Los");
+/** M6: een tweede werkmap naast `Niets`, en een map eronder (een werkmap in een werkmap). */
+const naast = join(projects, "Naast");
+const onder = join(work.niets, "Onder");
 const metGit = join(base, "Met git");
 /** M5: projecten met een engine-config onder een andere naam dan `opencode.json`. */
 const dotted = join(base, "Punt");
@@ -106,6 +110,8 @@ await file(join(work.regel, "opencode.json"), JSON.stringify({ experimental: { p
   { action: "tool.use", resource: "read:notitie.md", effect: "deny" },
 ] } }));
 await file(join(los, "AGENTS.md"), "# Los\nLOS-1\n");
+await file(join(naast, "AGENTS.md"), "# Naast\nNAAST-1\n");
+await file(join(onder, "AGENTS.md"), "# Onder\nONDER-1\n");
 await file(join(metGit, "AGENTS.md"), "# Met git\nMETGIT-1\n");
 git(metGit, "init", "-q", "-b", "main");
 git(metGit, "add", "-A");
@@ -120,7 +126,7 @@ await file(join(configDir, "AGENTS.md"), "# App-regels\nGLOBAAL-1\n");
 // M5: een commando zoals de harness het in de config-map zet; zijn tekst draagt de AI de vraag op.
 await file(join(configDir, "commands/delen.md"), "---\ndescription: Delen\n---\nVRAAG-UIT-COMMANDO: vraag met de vraagkaart wat er gedeeld wordt. DO_VRAAG $ARGUMENTS\n");
 
-const { requests, api, entries, listed, settled, idle, chat, turn, attempt, subTask, follow, stop } = await probe.start();
+const { url, authorization, requests, api, entries, listed, settled, idle, chat, turn, attempt, subTask, follow, stop } = await probe.start();
 const sessionIds = async (directory) => (await entries(directory, "/api/session")).map((entry) => entry.id);
 const executions = (stream) => stream.filter((event) => String(event.type).startsWith("session.execution."));
 
@@ -225,6 +231,58 @@ check("m5.question.done", "… tot de beurt klaar is", sessionEvents.some((event
 const skipped = await commandQuestion(work.niets, (session, form) => api(work.niets, `/api/session/${session}/form/${form.id}`, "DELETE"));
 const skippedEvents = streams.niets.filter((event) => JSON.stringify(event.data ?? {}).includes(skipped.session)).map((event) => event.type);
 check("m5.question.skip", "Sluit de gebruiker de vraag (`DELETE …/form/<form>`), dan stopt de beurt: `form.cancelled`, de tool faalt, `session.execution.interrupted`, en het model wordt niet meer aangeroepen", skipped.own.length === 1 && ["form.cancelled", "session.tool.failed", "session.execution.interrupted"].every((type) => skippedEvents.includes(type)));
+
+// --- M6: welke sessies draaien, per map gevraagd ----------------------------------
+// De server vraagt per workspace `GET /api/session/active?location[directory]=<map>` (`runningSessions`
+// in apps/server/src/downstream-hooks.ts). Een beurt die op een vraagkaart wacht blijft lopen, dus
+// houdt de sessie `running` tot de kaart wordt gesloten.
+const activeRaw = async (directory) => (await api(directory, "/api/session/active"))?.data ?? {};
+const activeIds = async (directory) => Object.keys(await activeRaw(directory)).sort();
+/** Een beurt die blijft wachten op een vraagkaart; geeft de sessie en de kaart terug. */
+async function hold(directory) {
+  const session = await chat(directory);
+  await settled(directory, "/api/command", "delen");
+  await api(directory, `/api/session/${session}/command`, "POST", { name: "delen", text: "wachten" });
+  let pending = [];
+  for (let tick = 0; tick < 60 && !pending.length; tick += 1) {
+    await sleep(250);
+    pending = (await api(directory, `/api/session/${session}/form`))?.data ?? [];
+  }
+  return { session, form: pending[0] };
+}
+const release = async (directory, held) => { if (held.form) await api(directory, `/api/session/${held.session}/form/${held.form.id}`, "DELETE"); };
+const sees = async (directory, held) => (await activeIds(directory)).includes(held.session);
+const roomAsk = { niets: work.niets, onder, naast, instr: work.instr, personal, los };
+
+await idle(work.niets);
+check("m6.active.idle", "Zonder lopende beurt is `GET /api/session/active` leeg, in elke map", (await Promise.all(Object.values(roomAsk).map(activeIds))).every((ids) => ids.length === 0));
+const heldNiets = await hold(work.niets);
+check("m6.active.own", "Een beurt loopt in werkmap Niets: `active` voor die map geeft de sessie terug", await sees(work.niets, heldNiets));
+check("m6.active.parent", "… `active` voor het persoonlijke brein erboven geeft hem ook terug", await sees(personal, heldNiets));
+check("m6.active.sibling", "… en `active` voor de werkmap ernaast ook", await sees(work.instr, heldNiets) && await sees(naast, heldNiets));
+check("m6.active.child", "… en `active` voor een map eronder ook", await sees(onder, heldNiets));
+check("m6.active.outside", "… en `active` voor een los project buiten het persoonlijke brein ook", await sees(los, heldNiets));
+check("m6.active.unknown", "… en `active` voor een map die niet bestaat ook", await sees(join(base, "Bestaat-niet"), heldNiets));
+const withoutLocation = (await (await fetch(`${url}/api/session/active`, { headers: { authorization } })).json())?.data ?? {};
+check("m6.active.nolocation", "Zonder `location[directory]` geeft `active` dezelfde sessie terug: de vraag is niet verplicht", Object.keys(withoutLocation).includes(heldNiets.session));
+const answers = await Promise.all(Object.values(roomAsk).map(async (directory) => JSON.stringify(await activeRaw(directory))));
+check("m6.active.same", "Voor elke map is het hele antwoord gelijk (de map telt niet mee)", new Set([...answers, JSON.stringify(withoutLocation)]).size === 1);
+check("m6.active.shape", "Het antwoord is een object `{ <sessie>: { type } }` zonder veld voor de map", Object.values(await activeRaw(los)).every((state) => Object.keys(state).join(",") === "type"));
+const info = (await api(onder, `/api/session/${heldNiets.session}`))?.data;
+check("m6.session.location", "De map van een sessie staat wel in `GET /api/session/<id>` als `location.directory`, ook als je hem vanuit een andere map vraagt", info?.location?.directory === work.niets);
+check("m6.session.list", "… en bij elke sessie in de sessielijst, die de engine niet per map scheidt", ((await entries(los, "/api/session")).find((entry) => entry.id === heldNiets.session)?.location?.directory) === work.niets);
+// Omgekeerd: een beurt in het persoonlijke brein zelf, gevraagd vanuit de werkmap eronder.
+const heldPersonal = await hold(personal);
+check("m6.active.down", "Een beurt loopt in het persoonlijke brein zelf: `active` voor de werkmap eronder geeft hem ook terug", await sees(work.niets, heldPersonal) && await sees(onder, heldPersonal));
+const heldLos = await hold(los);
+check("m6.active.outside.in", "Een beurt in een los project: `active` voor het persoonlijke brein en voor de werkmap erin geeft hem ook terug", await sees(personal, heldLos) && await sees(work.niets, heldLos));
+check("m6.active.all", "Met drie beurten in drie mappen geeft elke map alle drie terug", (await Promise.all(Object.values(roomAsk).map(activeIds))).every((ids) => [heldNiets, heldPersonal, heldLos].every((held) => ids.includes(held.session)) && ids.length === 3));
+await release(work.niets, heldNiets);
+await sleep(800);
+check("m6.active.released", "Sluit de gebruiker de vraag in Niets, dan verdwijnt alleen die sessie uit het antwoord, voor elke map", (await Promise.all(Object.values(roomAsk).map(activeIds))).every((ids) => !ids.includes(heldNiets.session) && ids.includes(heldPersonal.session) && ids.includes(heldLos.session)));
+await release(personal, heldPersonal);
+await release(los, heldLos);
+await idle(work.niets);
 
 // --- M4: lezen in de eigen kloon, schrijven niet --------------------------------
 const closed = [

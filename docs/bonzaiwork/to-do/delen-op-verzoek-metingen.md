@@ -10,7 +10,7 @@ Twee soorten metingen:
 
 - **Herhaalbaar, op de engine:** `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`, met
   dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`). Draai hem na elke engine-update; een
-  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 68 × `ok`. Dit zijn de
+  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 84 × `ok`. Dit zijn de
   vragen waar het model op blijft leunen (§1, §2.1, §4, §6).
 - **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3). Ze
   beschrijven de server van vóór de bouw en worden niet herhaald. Het script staat in de geschiedenis
@@ -73,6 +73,26 @@ Opzet: de werkmap `Mijn agent/10 Projects/<project>/`, de gedeelde kloon in een 
 | Leest een chat in de werkmap zijn eigen bestanden, nu het persoonlijke brein op het absolute pad dicht is? | Ja: binnen de map is het pad relatief | `m2.policy.own` |
 | Leest hij `../../SOUL.md` van het persoonlijke brein? | Nee, geblokkeerd | `m2.policy.up` |
 | Leest een chat in Mijn agent zelf de werkmap eronder? | Ja | `m2.policy.root` |
+
+Welke sessies draaien. De server vraagt dat per workspace met `GET /api/session/active?location[directory]=<map>`
+(`runningSessions` in `apps/server/src/downstream-hooks.ts`). Gemeten met een beurt die op een vraagkaart
+wacht en dus blijft lopen.
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Geeft `active` zonder lopende beurt niets terug? | Ja, een leeg object, voor elke map | `m6.active.idle` |
+| Geeft `active` voor de map van de lopende sessie die sessie terug? | Ja | `m6.active.own` |
+| En voor het persoonlijke brein erboven, de werkmap ernaast, een map eronder, een los project buiten het persoonlijke brein, een map die niet bestaat? | Ja, telkens: **de engine filtert `active` niet op de map** | `m6.active.parent`, `m6.active.sibling`, `m6.active.child`, `m6.active.outside`, `m6.active.unknown` |
+| Omgekeerd: een beurt in het persoonlijke brein zelf, gevraagd vanuit de werkmap eronder? | Ja, hij staat er in. Een beurt in een los project ook, bij het persoonlijke brein en bij de werkmap erin | `m6.active.down`, `m6.active.outside.in` |
+| Zonder `location[directory]`? | Hetzelfde antwoord: de parameter is niet verplicht en wordt niet gelezen | `m6.active.nolocation` |
+| Is het antwoord voor elke map gelijk? | Ja, ook met drie beurten in drie mappen tegelijk; een gesloten vraag haalt alleen die sessie eruit | `m6.active.same`, `m6.active.all`, `m6.active.released` |
+| Zegt het antwoord bij welke map een sessie hoort? | Nee: `{ <sessie>: { type } }`, meer niet | `m6.active.shape` |
+| Waar staat de map van een sessie dan? | In `GET /api/session/<id>` en bij elke sessie in de lijst, als `location.directory` (precies de map waarin de chat is gemaakt) | `m6.session.location`, `m6.session.list` |
+
+Wie per workspace wil weten welke chats lopen, krijgt van `active` dus de beurten van alle workspaces.
+De sessies moeten daarna zelf bij een map worden gezocht met `location.directory`; vergelijken moet op
+de precieze map (en niet op een voorvoegsel), anders valt een werkmap in het persoonlijke brein onder
+het persoonlijke brein.
 
 ### 2.2 Wat de server doet
 
