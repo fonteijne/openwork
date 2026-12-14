@@ -24,6 +24,13 @@ import { join } from "node:path";
 type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = { needs?: string | string[]; steps: Step[] };
 
+// git passes the remote name and URL after --pre-push; anything else would start the whole pipeline.
+const option = process.argv[2];
+if (option !== undefined && option !== "--pre-push") {
+  console.error(`Onbekende optie: ${option}. Zonder optie draait de pipeline; de enige optie is --pre-push (voor de git-hook).`);
+  process.exit(1);
+}
+
 const run = (args: string[]) => spawnSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 const git = (...args: string[]) => run(args).stdout.trim();
 const gitOk = (...args: string[]) => run(args).status === 0;
@@ -248,7 +255,7 @@ function prePush(): never {
   process.exit(0);
 }
 
-if (process.argv.includes("--pre-push")) prePush();
+if (option === "--pre-push") prePush();
 
 if (git("status", "--porcelain", "--untracked-files=no")) {
   console.error("Er staan wijzigingen die niet zijn vastgelegd: de checks zouden iets anders testen dan wat je pusht. Commit eerst.");
