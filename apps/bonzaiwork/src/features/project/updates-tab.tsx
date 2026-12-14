@@ -19,7 +19,7 @@ import { describeSchedule } from "~/lib/schedule";
 
 import { BrainLine } from "../brain/brain-line";
 import { useOpenProjectFile } from "../chat/file-link";
-import { ProjectSection, WorkflowsSection } from "./details";
+import { ProjectSection } from "./details";
 import { useChangedIn, useFileTitle } from "./files-tab";
 import { PROJECT_COLUMN } from "./frame";
 import { nextRoutine } from "../home/model";
@@ -288,7 +288,7 @@ function Feed(props: { project: Project }) {
 
 /**
  * Updates (spec §10.2): what happened in the project (sessions, files changed by sessions, the brain's
- * commits by colleagues, settings changes, routine runs) next to the routines and the workflows that
+ * commits by colleagues, settings changes, routine runs) next to the routines that
  * used to live in the Details column.
  */
 export function UpdatesTab(props: { project: Project }) {
@@ -298,7 +298,6 @@ export function UpdatesTab(props: { project: Project }) {
       <div className={cn(PROJECT_COLUMN, "grid gap-x-12 pt-6 pb-16 @4xl:grid-cols-[minmax(0,1fr)_20rem]")}>
         <div className="min-w-0 @4xl:order-2">
           <RoutinesSection project={props.project} />
-          <WorkflowsSection project={props.project} />
           {brain ? (
             <ProjectSection title={text.brain} testId="details-brain">
               <BrainLine projectId={props.project.id} />

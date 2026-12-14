@@ -5,8 +5,8 @@ import { navigate } from "~/lib/router";
 import { useOptionalRuntime } from "../project/runtime";
 
 /**
- * A new chat that starts with a fixed instruction from BonzaiWork (merging versions, a workflow
- * stage, a check), the way the composer starts one. Works without a project runtime too (Vandaag,
+ * A new chat that starts with a fixed instruction from BonzaiWork (merging versions, fixing the
+ * notes), the way the composer starts one. Works without a project runtime too (Vandaag,
  * Jouw brein): the chat page loads its history when it opens.
  */
 export function useStartChat(projectId: string) {

@@ -2,15 +2,11 @@ import {
   BackendError,
   type Backend,
   type BrainCandidate,
-  type ChatStart,
-  type Workflow,
-  type WorkflowStage,
   type BrainHistoryEntry,
   type BrainKind,
   type BrainMode,
   type BrainState,
   type BrainStatus,
-  type ConceptView,
   type DreamingSettings,
   type HarnessInfo,
   type HarnessItem,
@@ -35,8 +31,6 @@ const STATES: readonly BrainState[] = ["synced", "syncing", "behind", "ahead", "
 const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
 const TRUST_KINDS: readonly TrustItem["kind"][] = ["config", "plugin", "agent", "command", "script", "link"];
 const PROBLEMS: readonly RemoteProblem[] = ["host_unknown", "host_changed", "no_access", "key_locked", "not_found", "read_only", "rejected", "unreachable", "offline", "ssh_missing", "unknown"];
-const TIERS: readonly ConceptView["tier"][] = ["unverified", "machine", "human", "human_before_change"];
-const STATUSES: readonly ConceptView["status"][] = ["draft", "stable", "deprecated"];
 
 export function readBrainStatus(value: unknown): BrainStatus | null {
   const state = STATES.find((entry) => entry === str(value, "state"));
@@ -81,30 +75,6 @@ function requireStatus(value: unknown): BrainStatus {
   const status = readBrainStatus(value) ?? readBrainStatus(field(value, "status"));
   if (!status) throw new BackendError("invalid_response", "De server gaf een onleesbare breinstatus terug.");
   return status;
-}
-
-function readConcept(value: unknown): ConceptView | null {
-  const tier = TIERS.find((entry) => entry === str(value, "tier"));
-  const type = str(value, "type");
-  if (!tier || !type) return null;
-  const actors = (key: string) => list(value, key).flatMap((entry) => {
-    const by = str(entry, "by");
-    return by ? [{ by, at: str(entry, "at") ?? null }] : [];
-  });
-  const generated = field(value, "generated");
-  const generatedBy = str(generated, "by");
-  return {
-    type,
-    title: str(value, "title") ?? null,
-    description: str(value, "description") ?? null,
-    tags: strings(field(value, "tags")),
-    status: STATUSES.find((entry) => entry === str(value, "status")) ?? "stable",
-    stale: bool(value, "stale") ?? false,
-    generated: generatedBy ? { by: generatedBy, at: str(generated, "at") ?? null } : null,
-    verified: actors("verified"),
-    tier,
-    sources: list(value, "sources").map((source) => ({ id: str(source, "id") ?? null, title: str(source, "title") ?? null, resource: str(source, "resource") ?? null })),
-  };
 }
 
 function readHistory(value: unknown): BrainHistoryEntry[] {
@@ -161,34 +131,6 @@ export function readDreaming(value: unknown): DreamingSettings {
     coveredUntil: Number.isFinite(covered) ? covered : null,
     routine: id ? { id, paused: str(routine, "state") !== "active" && str(routine, "state") !== "needs_attention", model: str(routine, "model") ?? null, nextRunAt: num(routine, "nextRunAt") ?? null } : null,
   };
-}
-
-const STAGE_STATES: readonly WorkflowStage["state"][] = ["waiting", "ready", "check", "done", "failed"];
-const CHECK_KINDS: readonly WorkflowStage["check"]["kind"][] = ["person", "model", "script"];
-
-export function readWorkflows(value: unknown): Workflow[] {
-  return list(value, "workflows").flatMap((entry): Workflow[] => {
-    const name = str(entry, "name");
-    if (!name) return [];
-    const stages = list(entry, "stages").flatMap((item): WorkflowStage[] => {
-      const id = str(item, "id");
-      const state = STAGE_STATES.find((candidate) => candidate === str(item, "state"));
-      if (!id || !state) return [];
-      const check = field(item, "check");
-      return [{
-        id, state, task: str(item, "task") ?? "", outputs: strings(field(item, "outputs")),
-        check: { kind: CHECK_KINDS.find((kind) => kind === str(check, "kind")) ?? "person", text: str(check, "text") ?? "" },
-        failure: str(item, "failure") ?? null, missing: strings(field(item, "missing")),
-      }];
-    });
-    return [{ name, title: str(entry, "title") ?? name, task: str(entry, "task") ?? "", stages, runs: strings(field(entry, "runs")) }];
-  });
-}
-
-function readChatStart(value: unknown): ChatStart {
-  const prompt = str(value, "prompt");
-  if (!prompt) throw new BackendError("invalid_response", "De server gaf geen opdracht voor de chat.");
-  return { title: str(value, "title") ?? "", prompt };
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -250,11 +192,6 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     unregister: async (projectId) => void (await req(brain(projectId), { method: "DELETE", ...host })),
     reads: async (projectId) => strings(field(await req(`${brain(projectId)}/reads`), "brains")),
     setReads: async (projectId, brains) => strings(field(await req(`${brain(projectId)}/reads`, { method: "PUT", body: { brains }, ...host }), "brains")),
-    workflows: async (projectId) => readWorkflows(await req(`${brain(projectId)}/workflows`)),
-    startStage: async (projectId, workflow, stage) => readChatStart(await req(`${brain(projectId)}/workflows/${enc(workflow)}/stages/${enc(stage)}/start`, { method: "POST", body: {}, ...host })),
-    checkStage: async (projectId, workflow, stage, verdict, reason) => void (await req(`${brain(projectId)}/workflows/${enc(workflow)}/stages/${enc(stage)}/check`, { method: "POST", body: { verdict, ...(reason ? { reason } : {}) }, ...host })),
-    modelCheck: async (projectId, workflow, stage) => readChatStart(await req(`${brain(projectId)}/workflows/${enc(workflow)}/stages/${enc(stage)}/check`, { method: "POST", body: { model: true }, ...host })),
-    newRun: async (projectId, workflow, subject) => void (await req(`${brain(projectId)}/workflows/${enc(workflow)}/runs`, { method: "POST", body: { subject }, ...host })),
     async candidate(projectId): Promise<BrainCandidate> {
       const repository = field(await req(`${brain(projectId)}/candidate`, host), "repository");
       return { repository: rec(repository) ? { remote: str(repository, "remote") ?? null, branch: str(repository, "branch") ?? null, ssh: field(repository, "ssh") === true } : null };
@@ -280,8 +217,6 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     setExcluded: async (projectId, folders) => requireStatus(await req(`${brain(projectId)}/excluded`, { method: "PUT", body: { folders }, ...host })),
     attachRemote: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/remote`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),
     restore: async (projectId, commit, path) => requireStatus(await req(`${brain(projectId)}/restore`, { method: "POST", body: path ? { commit, path } : { commit }, ...host })),
-    concept: async (projectId, path) => readConcept(field(await req(`${brain(projectId)}/concept?path=${enc(path)}`), "concept")),
-    verify: async (projectId, path) => readConcept(field(await req(`${brain(projectId)}/verify`, { method: "POST", body: { path }, ...host }), "concept")),
     async author() {
       const payload = await req("/bonzaiwork/brains/settings");
       const read = (key: string) => {

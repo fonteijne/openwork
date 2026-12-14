@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { BrainHistoryEntry, BrainStatus, ConceptView } from "~/backend/types";
+import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
-import { attentionKind, brainChip, brainRecovery, conceptChecked, deliverableOf, groupKnowledge, isKnowledgeNote, knowledgeCounts, noteTitle, stageChatTitle, teamOf } from "./model";
+import { attentionKind, brainChip, brainRecovery, noteTitle, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", mode: "auto", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
@@ -11,10 +11,6 @@ const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
 });
 
 const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files });
-
-const concept = (patch: Partial<ConceptView> = {}): ConceptView => ({
-  type: "Policy", title: null, description: null, tags: [], status: "draft", stale: false, generated: null, verified: [], tier: "unverified", sources: [], ...patch,
-});
 
 describe("how a stopped brain starts again (issue 23)", () => {
   it("repairs only a guarded git error; any other stop is retried", () => {
@@ -52,40 +48,9 @@ describe("the team in the state line", () => {
   });
 });
 
-describe("knowledge rows", () => {
-  it("takes the notes under knowledge/ without the generated files", () => {
-    expect(isKnowledgeNote("knowledge/offertes/kortingsbeleid.md")).toBe(true);
-    expect(isKnowledgeNote("knowledge/log.md")).toBe(false);
-    expect(isKnowledgeNote("knowledge/index.md")).toBe(false);
-    expect(isKnowledgeNote("offertes/2026-031.md")).toBe(false);
+describe("note titles", () => {
+  it("shows a note's file name as a title", () => {
     expect(noteTitle("knowledge/offertes/kortingsbeleid.md")).toBe("Kortingsbeleid");
     expect(noteTitle("knowledge/producten/pakketten-2026.md")).toBe("Pakketten 2026");
-  });
-
-  it("groups by concept type in people words, known types first, titles sorted", () => {
-    const groups = groupKnowledge([
-      { path: "knowledge/z.md", concept: concept({ type: "Process", title: "Offerte maken" }) },
-      { path: "knowledge/b.md", concept: concept({ type: "Policy", title: "Retouren" }) },
-      { path: "knowledge/a.md", concept: concept({ type: "Policy", title: "Korting" }) },
-      { path: "knowledge/c.md", concept: null },
-    ]);
-    expect(groups.map((group) => group.label)).toEqual(["Beleid", "Werkwijzen", "Overig"]);
-    expect(groups[0]?.items.map((item) => item.concept?.title)).toEqual(["Korting", "Retouren"]);
-  });
-
-  it("counts what needs a look: stale notes and notes nobody checked after the last change", () => {
-    const checked = concept({ tier: "human", verified: [{ by: "human:Jij", at: null }] });
-    expect(conceptChecked(checked)).toBe(true);
-    expect(conceptChecked(concept({ tier: "human", stale: true }))).toBe(false);
-    expect(knowledgeCounts([{ path: "a", concept: checked }, { path: "b", concept: concept({ stale: true }) }, { path: "c", concept: concept() }])).toEqual({ stale: 1, unverified: 2 });
-  });
-});
-
-describe("workflow checks name the deliverable", () => {
-  const stage = { id: "02_opzet", task: "brief tot conceptofferte", outputs: ["output/conceptofferte.md"], check: { kind: "person" as const, text: "" }, state: "check" as const, failure: null, missing: [] };
-  it("asks about the file, not the folder id, and finds the chat by its title", () => {
-    expect(deliverableOf(stage)).toBe("conceptofferte.md");
-    expect(deliverableOf({ ...stage, outputs: [] })).toBe("opzet");
-    expect(stageChatTitle("Offerte maken", stage)).toBe("Offerte maken: opzet");
   });
 });

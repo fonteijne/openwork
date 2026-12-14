@@ -5,21 +5,18 @@ import {
   type BrainHistoryEntry,
   type BrainState,
   type BrainStatus,
-  type ConceptView,
   type DreamingSettings,
   type HarnessInfo,
   type HistoryAuthor,
   type PreferenceProposal,
   type TrustItem,
-  type Workflow,
-  type WorkflowStage,
 } from "../types";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat").
  * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
- * conflict, offline, vertrouwen, alleen-lezen, fout, kennis, instellingen, achter, niet-gedeeld, bezig.
+ * conflict, offline, vertrouwen, alleen-lezen, fout, instellingen, achter, niet-gedeeld, bezig.
  * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
  * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation.
  */
@@ -35,8 +32,6 @@ type DemoBrains = {
   author: HistoryAuthor | null;
   proposals: PreferenceProposal[];
   verified: Record<string, boolean>;
-  /** Workflow stage states per project: the demo has no folder to read them from. */
-  stages?: Record<string, WorkflowStage["state"][]>;
   reads?: Record<string, string[]>;
   /** The nightly dream's switch (off until turned on). */
   dreaming?: { enabled: boolean; coveredUntil: number | null };
@@ -59,18 +54,6 @@ const DEMO_HARNESS: HarnessInfo["items"] = [
   { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
 ];
 
-const DEMO_WORKFLOW: Omit<Workflow, "stages"> & { stages: Array<Omit<WorkflowStage, "state" | "failure" | "missing">> } = {
-  name: "offerte-maken",
-  title: "Offerte maken",
-  task: "van aanvraag naar gecontroleerde offerte",
-  runs: ["20261028-1410-fysiopraktijk-de-linde"],
-  stages: [
-    { id: "01_intake", task: "aanvraag tot korte brief", outputs: ["output/brief.md"], check: { kind: "person", text: "De gebruiker leest de brief na." } },
-    { id: "02_opzet", task: "brief tot conceptofferte", outputs: ["output/conceptofferte.md"], check: { kind: "person", text: "De gebruiker keurt de conceptofferte goed." } },
-    { id: "03_controle", task: "offerte tegen beleid toetsen", outputs: ["output/toetsing.md"], check: { kind: "model", text: "Een klein model beantwoordt: valt elke korting binnen het kortingsbeleid?" } },
-  ],
-};
-
 const SWITCHES: Record<string, Partial<BrainStatus>> = {
   voorstel: { state: "ahead", ahead: 2, mode: "proposal", proposal: { branch: "bonzaiwork/jij/20261030-1412", url: "https://github.com/bonzai-demo/offertes/pull/12", manual: false } },
   "zonder-gh": { state: "ahead", ahead: 1, mode: "proposal", proposal: { branch: "bonzaiwork/jij/20261030-1412", url: "https://github.com/bonzai-demo/offertes/compare/main...bonzaiwork%2Fjij%2F20261030-1412?expand=1", manual: true } },
@@ -85,7 +68,6 @@ const SWITCHES: Record<string, Partial<BrainStatus>> = {
   },
   "alleen-lezen": { state: "read_only", ahead: 1, error: "Je kunt dit brein lezen maar niet wijzigen. Je wijzigingen blijven op deze laptop; vraag de beheerder om schrijfrechten." },
   fout: { state: "error", error: "De server van dit brein meldt zich anders dan eerst. Synchroniseren is gestopt; vraag je beheerder of dit klopt." },
-  kennis: { state: "error", ahead: 1, fixInNotes: true, error: "Niet gedeeld: knowledge/offertes/kortingsbeleid.md mist de kop met het type (OKF). Laat de AI het herstellen of vul het type in." },
   instellingen: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Synchroniseren is gestopt; kies Herstellen." },
   achter: { state: "behind", behind: 2 },
   "niet-gedeeld": { state: "synced", unshared: [{ path: "offerte-van-dijk.pptx", reason: "not_markdown" }, { path: "scan-contract.md", reason: "too_large" }] },
@@ -249,44 +231,6 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       save();
       return kept;
     },
-    // Workflows (plan §6.5). In the demo, starting a stage counts as its chat having written the output.
-    async workflows(projectId) {
-      await later(120);
-      if (projectId !== DEMO_BRAINS.offertes) return [];
-      const states = state.stages?.[projectId] ?? ["done", "check", "waiting"];
-      return [{
-        ...DEMO_WORKFLOW,
-        stages: DEMO_WORKFLOW.stages.map((stage, index) => ({ ...stage, state: states[index] ?? "waiting", failure: null, missing: [] })),
-      }];
-    },
-    async startStage(projectId, workflow, stageId) {
-      await later(300);
-      const index = DEMO_WORKFLOW.stages.findIndex((stage) => stage.id === stageId);
-      const states = [...(state.stages?.[projectId] ?? ["done", "check", "waiting"])];
-      states[index] = "check";
-      state.stages = { ...state.stages, [projectId]: states };
-      save();
-      const stage = DEMO_WORKFLOW.stages[index];
-      return { title: `${DEMO_WORKFLOW.title}: ${stageId.replace(/^\d{2}_/, "")}`, prompt: `Voer stap \`${stageId}\` van de werkwijze ${DEMO_WORKFLOW.title} uit: ${stage?.task ?? ""}.\n\nLees eerst het contract \`workflows/${workflow}/${stageId}/CONTEXT.md\` en volg het.` };
-    },
-    async checkStage(projectId, _workflow, stageId, verdict) {
-      await later(300);
-      const index = DEMO_WORKFLOW.stages.findIndex((stage) => stage.id === stageId);
-      const states = [...(state.stages?.[projectId] ?? ["done", "check", "waiting"])];
-      states[index] = verdict === "pass" ? "done" : "failed";
-      if (verdict === "pass" && index + 1 < states.length) states[index + 1] = "ready";
-      state.stages = { ...state.stages, [projectId]: states };
-      save();
-    },
-    async modelCheck(projectId, workflow, stageId) {
-      await this.checkStage(projectId, workflow, stageId, "pass", null);
-      return { title: `Controle: ${stageId.replace(/^\d{2}_/, "")}`, prompt: `Controleer stap \`${stageId}\` van deze werkwijze en schrijf \`check.md\` met pass of fail.` };
-    },
-    async newRun(projectId) {
-      await later(300);
-      state.stages = { ...state.stages, [projectId]: ["ready", "waiting", "waiting"] };
-      save();
-    },
     async candidate(projectId) {
       await later(150);
       // The demo's "Website-teksten" is a clone of a team repository; the others are plain folders.
@@ -365,30 +309,6 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       ];
       save();
       return view(projectId);
-    },
-    async concept(projectId, path) {
-      await later(120);
-      if (!state.brains[projectId] || !path.startsWith("knowledge/")) return null;
-      const verified = state.verified[`${projectId}:${path}`] === true;
-      const concept: ConceptView = {
-        type: path.includes("beleid") ? "Policy" : "Process",
-        title: path.split("/").at(-1)?.replace(/\.md$/, "").replace(/-/g, " ") ?? path,
-        description: null,
-        tags: ["offertes"],
-        status: verified ? "stable" : "draft",
-        stale: path.includes("prijzen"),
-        generated: { by: "bonzaiwork/0.1.0", at: new Date(Date.now() - 2 * MIN).toISOString() },
-        verified: verified ? [{ by: "human:jij", at: new Date().toISOString() }] : [],
-        tier: verified ? "human" : "unverified",
-        sources: [{ id: "kickoff", title: "Kickoff-notulen", resource: "../references/2026-10-30-kickoff-notulen.md" }],
-      };
-      return concept;
-    },
-    async verify(projectId, path) {
-      await later();
-      state.verified[`${projectId}:${path}`] = true;
-      save();
-      return this.concept(projectId, path);
     },
     author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" }, existingFolder: false }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },

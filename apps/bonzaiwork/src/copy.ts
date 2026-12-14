@@ -368,7 +368,7 @@ export const copy = {
       repair: "Herstellen",
       askAgent: "Vraag de agent",
       askAgentTitle: "Brein herstellen",
-      askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden, volgens _meta/schema.md. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
+      askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
       later: "Nu niet",
     },
     proposal: {
@@ -1215,18 +1215,6 @@ export const copy = {
     personalOpen: "Openen",
     personalReady: "Je agent telt nu mee in elk project",
     personalName: "Mijn agent",
-    // Concept in the sidecar (§6.2).
-    tiers: {
-      unverified: "Door AI geschreven, niet nagekeken",
-      machine: "Automatisch gecontroleerd",
-      human: (who: string, when: string) => `Nagekeken door ${who}, ${when}`,
-      human_before_change: "Nagekeken vóór de laatste wijziging",
-    },
-    statuses: { draft: "Concept", stable: "Vastgesteld", deprecated: "Vervangen" },
-    stale: "Verlopen",
-    correct: "Klopt",
-    correctDone: "Nagekeken",
-    sources: "Bronnen",
     // Reading another brain (§5.2).
     readTitle: (brain: string) => `Mag BonzaiWork in het brein ${brain} kijken?`,
     readBody: "Alleen lezen. Wat de AI gebruikt, komt met de bron erbij in dit project.",
@@ -1235,29 +1223,6 @@ export const copy = {
     readsHint: "Alleen lezen, met de bron erbij. Andere breinen vraagt de AI eerst aan jou.",
     otherBrain: "een ander brein",
     locked: "Breinen hebben een nieuwere versie van de app nodig.",
-    // Workflows in the app (§6.5). "Stap" and "controle", never "stage" or "check" (C3).
-    stageStates: { waiting: "Wacht", ready: "Klaar om te starten", check: "Wacht op controle", done: "Goedgekeurd", failed: "Afgekeurd" },
-    stageStart: (stage: string) => `Start ${stage}`,
-    stageAgain: "Opnieuw",
-    stageApprove: "Goedkeuren",
-    stageReject: "Afkeuren",
-    stageRejectReason: "Wat moet er anders?",
-    stageOpen: "Openen",
-    stageModelCheck: "Laat controleren",
-    stageScriptLocked: "Een controle met een script volgt later",
-    stageMissing: (inputs: string) => `Ontbreekt: ${inputs}`,
-    runDone: "Alle stappen zijn goedgekeurd",
-    news: "Wat is er nieuw in je breinen",
-    newsPrompt: "Lees in elk gedeeld brein dat bij deze routine staat knowledge/log.md (met brein_lezen) en vat per brein samen wat er sinds gisteren nieuw of veranderd is, met de bron. Is er nergens iets nieuws, zeg dat dan in één zin.",
-    // Care for a brain (fase 2).
-    maintenance: "Wekelijks onderhoud",
-    maintenancePlan: "Inplannen",
-    maintenancePlanned: "Ingepland",
-    maintenancePrompt: "Kijk eerst in knowledge/log.md: staat er deze week (sinds maandag) al een regel van Wekelijks onderhoud, zeg dan alleen wie het deed en stop. Anders: controleer dit brein volgens de skill okf-lint en geef de bevindingen, belangrijkste eerst.",
-    /** The maintenance row that offers "Brein inrichten": a noun, the action says the verb (S2, C1). */
-    layoutTitle: "Indeling",
-    setUpChat: "Brein inrichten",
-    setUpPrompt: "Gebruik de skill icm-architect in de Restructure-modus om deze map in te richten als brein volgens AGENTS.md en _meta/schema.md: kennis als OKF-concepten in knowledge/, terugkerend werk als werkwijzen in workflows/. Laat eerst het plan zien (wat waarheen, wat nieuw) en wacht op mijn akkoord voordat je iets verplaatst of schrijft. Verwijder niets.",
     tab: {
       /** The accessible name of the tab's content. */
       label: "Brein van dit project",
@@ -1300,43 +1265,11 @@ export const copy = {
       update: "Bijwerken",
       updated: (file: string) => `${file} bijgewerkt`,
     },
-    workflow: {
-      label: "Controle van een werkwijze",
-      /** "Klopt conceptofferte.md?": the deliverable, not the folder id (assessment P-3). */
-      question: (deliverable: string) => `Klopt ${deliverable}?`,
-      stage: (workflow: string, index: number, total: number, task: string) => `${workflow} · stap ${index} van ${total}${task ? ` · ${task}` : ""}`,
-      approved: "Goedgekeurd",
-      rejected: "Afgekeurd",
-    },
-    knowledge: {
-      title: "Kennis",
-      empty: "Nog geen kennis vastgelegd",
-      setUp: "Inrichten",
-      verify: "Klopt",
-      counts: (stale: number, unverified: number) =>
-        [stale ? `${stale} verlopen` : null, unverified ? `${unverified} niet nagekeken` : null].filter((part) => part !== null).join(" · "),
-      /** OKF concept types in people words; an unknown type shows as it is. */
-      types: {
-        policy: "Beleid",
-        process: "Werkwijzen",
-        concept: "Begrippen",
-        entity: "Onderdelen",
-        decision: "Besluiten",
-        fact: "Feiten",
-        guide: "Handleidingen",
-        reference: "Naslag",
-        note: "Notities",
-      } satisfies Record<string, string>,
-      other: "Overig",
-    },
     history: {
       title: "Geschiedenis",
       older: (count: number) => `Oudere wijzigingen (${count})`,
       byHand: "zelf aangepast",
       actions: "Acties voor deze wijziging",
-    },
-    care: {
-      title: "Onderhoud",
     },
     technical: {
       title: "Technische details",

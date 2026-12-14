@@ -85,12 +85,8 @@ describe("brains client", () => {
     expect(await brains.prepare("w1", "")).toMatchObject({ waited: "updated", status: { state: "offline", error: "Je bent offline." } });
   });
 
-  it("reads a concept and the author settings", async () => {
-    const { brains } = client({
-      "/bonzaiwork/brains/w1/concept": { concept: { type: "Concept", title: "Korting", status: "stable", stale: true, tier: "human", verified: [{ by: "Sanne", at: "2026-10-01" }], sources: [{ title: "Prijslijst" }] } },
-      "/bonzaiwork/brains/settings": { author: null, suggested: { name: "Jij", email: "jij@example.com" } },
-    });
-    expect(await brains.concept("w1", "knowledge/korting.md")).toMatchObject({ title: "Korting", status: "stable", stale: true, tier: "human", sources: [{ title: "Prijslijst" }] });
+  it("reads the author settings", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/settings": { author: null, suggested: { name: "Jij", email: "jij@example.com" } } });
     expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" }, existingFolder: false });
   });
 });

@@ -843,7 +843,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   }}
                 />
               ) : (
-                <BrainCards projectId={project.id} chatTitle={chat.title} />
+                <BrainCards projectId={project.id} />
               )}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">

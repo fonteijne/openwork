@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, BookOpen, ExternalLink } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrainAuthor, useBrainHistory, useBrains, useRoutines, useStatus } from "~/backend/queries";
+import { keys, useBrainAuthor, useBrainHistory, useBrains, useStatus } from "~/backend/queries";
 import type { Brain, BrainMode, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { TopBar } from "~/components/top-bar";
@@ -17,19 +17,14 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { formatDateTime } from "~/lib/format";
-import { href } from "~/lib/router";
-import { localTimezone } from "~/lib/schedule";
 import { fileName } from "~/lib/tools";
 
-import { useOpenProjectFile } from "../chat/file-link";
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
 import { JoinBrainForm } from "./join-brain";
-import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
 import { brainChip, recallTrust, teamOf, useTrustDismissed } from "./model";
-import { useStartChat } from "./start-chat";
 
 const MODES: BrainMode[] = ["auto", "proposal", "manual", "read_only"];
 
@@ -129,7 +124,7 @@ function NotABrain(props: { project: Project; readOnly: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// A brain: state line, Actie nodig, knowledge, history, care, technical details
+// A brain: state line, Actie nodig, history, technical details
 // ---------------------------------------------------------------------------
 
 /** One line: the state as icon + word, then who shares it (names from the history; P1). */
@@ -237,61 +232,6 @@ function StateRows(props: { brain: Brain; readOnly: boolean }) {
   return <div className="border-t border-border">{rows}</div>;
 }
 
-/** Weekly maintenance as a routine and "Inrichten" with the architect skill (fase 2). */
-function CareSection(props: { projectId: string; readOnly: boolean; setUpBusy: boolean; onSetUp: () => void }) {
-  const backend = useBackend();
-  const routines = useRoutines(props.projectId);
-  const { busy, run } = useBrainAction(props.projectId);
-  const planned = (routines.data ?? []).find((routine) => routine.name === copy.brain.maintenance && routine.state !== "archived");
-  return (
-    <Section title={copy.brain.care.title}>
-      <Row
-        label={copy.brain.maintenance}
-        action={
-          !backend.capabilities.routines ? (
-            <Locked>{copy.routines.locked}</Locked>
-          ) : planned ? (
-            <a className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={href({ name: "project-routines", projectId: props.projectId, routineId: planned.id })}>
-              {copy.brain.maintenancePlanned}
-            </a>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={props.readOnly || busy !== null}
-              onClick={() =>
-                void run(
-                  "maintenance",
-                  () =>
-                    backend.routines.create({
-                      projectId: props.projectId,
-                      name: copy.brain.maintenance,
-                      prompt: copy.brain.maintenancePrompt,
-                      model: null,
-                      brains: [],
-                      schedule: { kind: "weekly", timezone: localTimezone(), daysOfWeek: [1], hour: 9, minute: 0 },
-                    }),
-                  copy.brain.maintenancePlanned,
-                ).then(() => routines.refetch())
-              }
-            >
-              {copy.brain.maintenancePlan}
-            </Button>
-          )
-        }
-      />
-      <Row
-        label={copy.brain.layoutTitle}
-        action={
-          <Button variant="secondary" size="sm" disabled={props.readOnly || props.setUpBusy} onClick={props.onSetUp}>
-            {copy.brain.setUpChat}
-          </Button>
-        }
-      />
-    </Section>
-  );
-}
-
 /** Git facts and rare decisions behind one labelled row (P3, C3): link, branch, folder, sharing mode, stop. */
 function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
   const { status } = props.brain;
@@ -347,11 +287,8 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   const { brain, project } = props;
   const { status } = brain;
   const { busy, run, brains } = useBrainAction(project.id);
-  const startChat = useStartChat(project.id);
-  const openFile = useOpenProjectFile(project, null);
   const canShare = status.mode !== "read_only" && status.remote !== null && status.state !== "conflict" && status.state !== "error";
   const pendingShare = status.ahead > 0 || status.state === "offline";
-  const setUp = () => void run("setup", () => startChat({ title: copy.brain.setUpChat, prompt: copy.brain.setUpPrompt }));
   return (
     <>
       <TopBar
@@ -377,9 +314,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         <BrainAttentionCard projectId={project.id} link={false} />
         <StateRows brain={brain} readOnly={props.readOnly} />
       </div>
-      <KnowledgeSection projectId={project.id} readOnly={props.readOnly || status.mode === "read_only"} onOpen={openFile} onSetUp={setUp} setUpBusy={busy !== null} />
       <HistorySection projectId={project.id} readOnly={props.readOnly} />
-      <CareSection projectId={project.id} readOnly={props.readOnly} setUpBusy={busy !== null} onSetUp={setUp} />
       <TechnicalDetails brain={brain} readOnly={props.readOnly} />
     </>
   );
@@ -387,8 +322,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
 
 /**
  * Project · Brein (brief §6, §8): the state line with the team, the one "Actie nodig" object on
- * top when the user has to act, the knowledge as rows with "Klopt" inline, the history, and the
- * git facts behind "Technische details" (P3). A project that is not a brain gets two rows: share
+ * top when the user has to act, the history, and the git facts behind "Technische details" (P3). A project that is not a brain gets two rows: share
  * this project as a brain, or fetch the team's brain, in one step. With brains off, both rows
  * stay visible with a lock and the reason (P4, C5).
  */

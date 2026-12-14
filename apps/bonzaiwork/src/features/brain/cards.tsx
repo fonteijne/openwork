@@ -19,7 +19,6 @@ import { fileName } from "~/lib/tools";
 import { useBrainAction } from "./actions";
 import { attentionKind, brainRecovery, dismissTrust, useTrustDismissed } from "./model";
 import { useStartChat } from "./start-chat";
-import { WorkflowCheckCard } from "./workflows";
 
 /**
  * Chords belong to the focused card, never to `window` (brief §4): ⏎ runs the primary, esc the
@@ -162,7 +161,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       : recovery === "retry"
         ? () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.shared : undefined)
         : null;
-  // A problem in the notes (OKF, a stage contract, a secret) goes straight into a chat with the
+  // A problem in the notes (a secret or an unsafe name) goes straight into a chat with the
   // message as its instruction; that turn's end checks the notes again and shares.
   const problem = status.fixInNotes ? status.error : null;
   const askAgent = problem
@@ -365,18 +364,15 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
 
 /**
  * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
- * decision, then a workflow check for the chat that finished the stage (pass the chat's title;
- * see `stageChatTitle`), then a preference proposal.
+ * decision, then a preference proposal.
  */
-export function BrainCards(props: { projectId: string; chatTitle?: string | null }) {
+export function BrainCards(props: { projectId: string }) {
   const brain = useBrain(props.projectId);
   const dismissed = useTrustDismissed(props.projectId, brain?.status ?? null);
   const kind = brain ? attentionKind(brain.status) : null;
   if (kind !== null && !(kind === "needs_trust" && dismissed)) return <BrainAttentionCard projectId={props.projectId} />;
   return (
     <>
-      {/* The check belongs to the chat that ran the stage: without a title to match, no card (S5). */}
-      {props.chatTitle !== undefined ? <WorkflowCheckCard projectId={props.projectId} chatTitle={props.chatTitle} /> : null}
       <ProposalCards />
     </>
   );

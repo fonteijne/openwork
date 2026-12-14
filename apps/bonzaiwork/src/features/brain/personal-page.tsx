@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import { BookOpen, FolderOpen, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrains, useProjects, useRoutines, useStatus } from "~/backend/queries";
-import type { Brain, Project, RemoteCheck, RoutineInput } from "~/backend/types";
+import { keys, useBrains, useProjects, useStatus } from "~/backend/queries";
+import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -15,18 +15,15 @@ import { Input } from "~/components/ui/field";
 import { Locked, Row, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
-import { href, navigate } from "~/lib/router";
-import { localTimezone } from "~/lib/schedule";
+import { navigate } from "~/lib/router";
 import { focusComposer } from "~/lib/shortcuts";
 
 import { ChatRow } from "../chat/project-home";
 import { FilePreview } from "../chat/sidecar";
 import { ProjectRuntimeProvider, useProjectState } from "../project/runtime";
-import { RoutineEditor } from "../routines/routine-editor";
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard, ProposalCards } from "./cards";
 import { HistorySection } from "./history";
-import { KnowledgeSection } from "./knowledge";
 import { BrainLinkField } from "./link-field";
 import { brainChip } from "./model";
 import { TypedFolder, usePersonalSetup } from "./personal-setup";
@@ -84,27 +81,12 @@ function SetupCard(props: { readOnly: boolean }) {
   );
 }
 
-/** Preferences the AI follows in every project: the file itself, and the morning digest routine. */
-function PreferencesSection(props: { brain: Brain; readOnly: boolean }) {
+/** Preferences the AI follows in every project: the file itself. */
+function PreferencesSection(props: { brain: Brain }) {
   const backend = useBackend();
-  const brains = useBrains();
-  const routines = useRoutines(props.brain.projectId);
   const files = useQuery({ queryKey: keys.files(props.brain.projectId), queryFn: () => backend.config.files(props.brain.projectId), staleTime: 15_000 });
   const [preview, setPreview] = useState<string | null>(null);
-  const [planning, setPlanning] = useState(false);
   const hasPreferences = (files.data ?? []).some((file) => file.path === PREFERENCES);
-  const planned = (routines.data ?? []).find((routine) => routine.name === copy.brain.news && routine.state !== "archived");
-  const team = (brains.data ?? []).filter((brain) => brain.status.kind === "project").map((brain) => brain.projectId);
-  const teamKey = team.join(",");
-  const template = useMemo(
-    (): Partial<RoutineInput> => ({
-      name: copy.brain.news,
-      prompt: copy.brain.newsPrompt,
-      brains: teamKey ? teamKey.split(",") : [],
-      schedule: { kind: "daily", timezone: localTimezone(), hour: 8, minute: 30 },
-    }),
-    [teamKey],
-  );
   return (
     <BrainSection title={copy.brain.personal.preferences}>
       <Row
@@ -117,23 +99,6 @@ function PreferencesSection(props: { brain: Brain; readOnly: boolean }) {
           ) : undefined
         }
       />
-      <Row
-        label={copy.brain.news}
-        action={
-          !backend.capabilities.routines ? (
-            <Locked>{copy.routines.locked}</Locked>
-          ) : planned ? (
-            <a className="text-sm text-muted-foreground underline-offset-2 hover:underline" href={href({ name: "project-routines", projectId: props.brain.projectId, routineId: planned.id })}>
-              {copy.brain.maintenancePlanned}
-            </a>
-          ) : (
-            <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setPlanning(true)}>
-              {copy.brain.maintenancePlan}
-            </Button>
-          )
-        }
-      />
-      <RoutineEditor open={planning} onOpenChange={setPlanning} routine={null} projectId={props.brain.projectId} template={template} onSaved={() => void routines.refetch()} />
       <FilePreview projectId={props.brain.projectId} chatId={null} path={preview} onClose={() => setPreview(null)} />
     </BrainSection>
   );
@@ -291,7 +256,6 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
   const { brain } = props;
   const backend = useBackend();
   const chip = brainChip(brain.status);
-  const [preview, setPreview] = useState<string | null>(null);
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -307,7 +271,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <ChatsSection project={props.project} />
         </ProjectRuntimeProvider>
       ) : null}
-      <PreferencesSection brain={brain} readOnly={props.readOnly} />
+      <PreferencesSection brain={brain} />
       {/* One agent: what it does on Voor jou and Taken is set in the app settings, reached from here. */}
       <BrainSection title={copy.today.settings.group}>
         <Row
@@ -320,7 +284,6 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
         />
       </BrainSection>
       {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
-      <KnowledgeSection projectId={brain.projectId} readOnly={props.readOnly} onOpen={setPreview} />
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />
       <BrainSection title={copy.brain.personal.privacy}>
         <ExcludedRow key={brain.status.excluded.join(",")} brain={brain} readOnly={props.readOnly} />
@@ -332,14 +295,13 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <DisconnectRow brain={brain} readOnly={props.readOnly} />
         </div>
       </Disclosure>
-      <FilePreview projectId={brain.projectId} chatId={null} path={preview} onClose={() => setPreview(null)} />
     </>
   );
 }
 
 /**
  * Jouw brein (`#/brein`, brief §8, decision B1): the personal brain as something that follows the
- * person, not a project row. Its proposals, preferences, knowledge and history; a set-up card when
+ * person, not a project row. Its proposals, preferences and history; a set-up card when
  * there is none yet; a lock with the reason when brains are off (P4).
  */
 export function PersonalPage() {

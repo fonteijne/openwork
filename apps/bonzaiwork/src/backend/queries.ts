@@ -30,12 +30,10 @@ export const keys = {
   brainHistory: (projectId: string) => ["brains", projectId, "history"] as const,
   // Under "brains": every brain action refreshes it (adopt, publish).
   brainCandidate: (projectId: string) => ["brains", projectId, "candidate"] as const,
-  concept: (projectId: string, path: string) => ["brains", projectId, "concept", path] as const,
   proposals: ["brain-proposals"] as const,
   dreaming: ["brain-dreaming"] as const,
   harness: ["brain-harness"] as const,
   brainAuthor: ["brain-author"] as const,
-  workflows: (projectId: string) => ["workflows", projectId] as const,
   reads: (projectId: string) => ["brain-reads", projectId] as const,
   env: ["env"] as const,
   versions: ["versions"] as const,
@@ -156,16 +154,6 @@ export function useBrainHistory(projectId: string, enabled = true) {
   return useQuery({ queryKey: keys.brainHistory(projectId), queryFn: () => backend.brains.history(projectId), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
 }
 
-export function useConcept(projectId: string, path: string | null) {
-  const backend = useBackend();
-  return useQuery({
-    queryKey: keys.concept(projectId, path ?? ""),
-    queryFn: () => backend.brains.concept(projectId, path ?? ""),
-    enabled: Boolean(path?.startsWith("knowledge/") && path.endsWith(".md")) && backend.capabilities.brains,
-    staleTime: 10_000,
-  });
-}
-
 /** Preferences the AI proposed; the card asks the user (brains plan §7.3). */
 export function useProposals() {
   const backend = useBackend();
@@ -175,12 +163,6 @@ export function useProposals() {
 export function useBrainAuthor() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.brainAuthor, queryFn: () => backend.brains.author(), enabled: backend.capabilities.brains });
-}
-
-/** The project's ICM workflows with their status from disk (plan §6.5); polled, a chat changes it. */
-export function useWorkflows(projectId: string) {
-  const backend = useBackend();
-  return useQuery({ queryKey: keys.workflows(projectId), queryFn: () => backend.brains.workflows(projectId), enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
 }
 
 /** Other brains this project consults without asking. */

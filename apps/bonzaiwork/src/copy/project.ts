@@ -115,7 +115,6 @@ export const projectCopy = {
       openChat: "Sessie openen",
       back: "Updates",
     },
-    workflows: "Werkwijzen",
     brain: "Brein",
   },
 

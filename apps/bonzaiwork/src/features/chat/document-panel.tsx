@@ -15,7 +15,6 @@ import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
-import { ConceptFacts } from "../brain/concept-facts";
 import { useMarkdownLinkOpener } from "./file-link";
 import { documentTitle, documentTypeKey, extensionOf, isMarkdownPath, withoutLeadingHeading } from "./session-model";
 import { absoluteFilePath, fileQueryKey, useFileContent } from "./sidecar";
@@ -126,12 +125,7 @@ export function DocumentPanel(props: {
     body = <p className="text-base text-muted-foreground">{copy.project.reader.noPreview(file.data ? formatBytes(file.data.bytes) : null)}</p>;
   } else if (markdown) {
     // Sanitized in renderMarkdown (DOMPurify): file contents are untrusted.
-    body = (
-      <>
-        <ConceptFacts projectId={project.id} path={path} />
-        <ProseHtml className="bw-prose-lg text-foreground" html={renderMarkdown(withoutLeadingHeading(content))} onLink={openLink} />
-      </>
-    );
+    body = <ProseHtml className="bw-prose-lg text-foreground" html={renderMarkdown(withoutLeadingHeading(content))} onLink={openLink} />;
   } else {
     body = <pre className="overflow-x-auto rounded-lg bg-background p-4 font-mono text-sm leading-relaxed">{content}</pre>;
   }
