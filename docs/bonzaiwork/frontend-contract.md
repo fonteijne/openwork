@@ -502,7 +502,7 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/adopt` | host | "Als brein synchroniseren": repo met SSH-link wordt een brein zoals hij is |
 | `POST /bonzaiwork/brains/:workspaceId/publish` | host | `{ url }`: "Deel als nieuw brein" in een lege repo; `409 remote_not_empty` / `already_repository` |
 | `POST /bonzaiwork/brains/:workspaceId/setup` | host | breinsjabloon in een lege repo, daarna delen |
-| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested, managedSkills }`). `managedSkills: false` (alleen met `BONZAIWORK_HARNESS=0`) betekent de oude opzet: de UI biedt dan ook "Kies je bestaande notitiemap" aan |
+| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`) |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
