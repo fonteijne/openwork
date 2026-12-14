@@ -12,7 +12,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-code, at: 2026-12-14T10:15:05.893Z}
+generated: {by: claude-code, at: 2026-12-14T10:33:58.152Z}
 status: draft
 ---
 # Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag
@@ -44,9 +44,13 @@ Dit is de gekozen richting. Het is **nog niet gebouwd**; tot het gebouwd is besc
   ([Synchronisatie is code](sync-is-code.md)).[^plan]
 - **Een klik op iets gedeelds deelt dat ene bestand.** Een taak afvinken in de gedeelde laag is zelf het
   verzoek; het wordt na 5 seconden gedeeld, zodat een misklik nog teruggedraaid kan worden.[^plan]
-- **De OKF-onderdelen en de ICM-werkwijzen gaan niet mee** naar dit model ("Klopt", de kennislijst, de
-  nieuwsroutine, het wekelijks onderhoud, werkwijzen in stappen). Per onderdeel wordt gekozen tussen op
-  slot zetten en weghalen.[^plan]
+- **In de eerste versie gaat delen rechtstreeks naar de hoofdbranch**, zonder merge request: gebruikers
+  hoeven niets van git te weten. Goedkeuren in de app, met één knop, komt daarna.[^plan]
+- **De OKF-onderdelen en de ICM-werkwijzen gaan eruit**: de kennislijst, "Klopt", de OKF- en ICM-controle
+  bij het vastleggen, de nieuwsroutine, het wekelijks onderhoud, "Brein inrichten" als sessie, werkwijzen
+  in stappen en de oude sjablonen. De nieuwsroutine en het onderhoud kunnen na de eerste versie terug.[^plan]
+- **Taken** staan privé in de werkmap of gedeeld in de gedeelde laag; een privétaak kan alsnog gedeeld
+  worden. **Geschiedenis** is er voor beide, apart. **Updates** tonen alleen wat gedeeld is.[^plan]
 
 ## Gevolgen
 
@@ -67,8 +71,8 @@ Dit is de gekozen richting. Het is **nog niet gebouwd**; tot het gebouwd is besc
 
 ## Nog open
 
-Of een nieuw projectbrein standaard rechtstreeks deelt of als voorstel met een merge request, en wat er per
-onderdeel gebeurt met wat op de oude indeling of op een sessie ín het brein leunt (plan §9a).[^plan]
+Zoeken in een ander brein, vertrouwen, conflicten in de eerste versie en de uitgesloten mappen van het
+persoonlijke brein (plan §9a: G, N, O en Q).[^plan]
 
 ## Niet gekozen
 
