@@ -963,7 +963,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
       await registry.setAuthor({ name, email });
     }
-    return json({ author: registry.author, suggested: registry.author ? null : suggestedAuthor(environment), managedSkills: harnessEnabled });
+    return json({ author: registry.author, suggested: registry.author ? null : suggestedAuthor(environment) });
   }
 
   const mcpRoutes = ["POST", "GET", "DELETE"].map((method): BrainsRoute => ({

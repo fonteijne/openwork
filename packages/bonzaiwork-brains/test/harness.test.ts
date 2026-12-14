@@ -180,7 +180,6 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(host.context?.skills).toEqual({ eigen: join(personal, ".opencode/skills/eigen") });
     expect(host.context?.commands).toEqual({});
     expect(host.context?.agents).toEqual({});
-    expect((await call("GET", "/bonzaiwork/brains/settings")).body.managedSkills).toBe(false);
     expect(existsSync(join(state, "harness"))).toBe(false);
   });
 });
