@@ -36,6 +36,11 @@ Naar §4.4 van het plan.[^breinen]
   [Synchronisatie is code](sync-is-code.md)).
 - Zonder schrijfrechten wordt de status "Alleen lezen" tot de gebruiker opnieuw probeert.[^breinen]
 
+Besloten is dat [Delen op verzoek](delen-op-verzoek.md) de modi voor projectbreinen vervangt: de modus via
+voorstel gaat weg, samen met automatisch en handmatig. De code is nog niet weg (fase 3 van het bouwplan);
+tot dan geldt wat hier staat. De voorstelkaarten voor voorkeuren en identiteit
+([Voorkeuren via een kaart](voorkeuren-via-kaart.md)) zijn een ander mechanisme en blijven.
+
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^breinen]: Breinenplan §4.3 en §4.4.
