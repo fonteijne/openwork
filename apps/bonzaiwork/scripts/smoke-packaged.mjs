@@ -120,6 +120,8 @@ const app = spawn(binary, [`--proxy-server=${proxyUrl}`, "--no-sandbox"], {
     NODE_USE_ENV_PROXY: "1",
     NO_PROXY: "127.0.0.1,localhost,::1",
     OPENWORK_ELECTRON_REMOTE_DEBUG_PORT: String(cdpPort),
+    // A project made on the first start starts with the preferred models only; the stand-in offers just this one.
+    BONZAIWORK_PREFERRED_MODELS: "smoke-model",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -162,13 +164,15 @@ try {
     const workspaces = (await get("/workspaces")).items.map((item) => ({ id: item.id, name: item.displayName || item.name, path: item.path }));
     const brains = (await get("/bonzaiwork/brains")).brains.map((brain) => ({ id: brain.workspaceId, kind: brain.status?.kind ?? null }));
     const status = await get("/bonzaiwork/status");
-    return { workspaces, brains, keys: (status.workspaces ?? []).map((entry) => ({ id: entry.id, hasKey: entry.hasKey })) };
+    return { workspaces, brains, keyMode: status.keyMode ?? null, userKey: Boolean(status.user?.hasKey), keys: (status.workspaces ?? []).map((entry) => ({ id: entry.id, hasKey: entry.hasKey })) };
   });
   const agent = server.workspaces.find((item) => item.name === "Mijn agent");
   const first = server.workspaces.find((item) => item.name === "Smoke");
   check("the first start made the personal brain, Mijn agent", Boolean(agent) && server.brains.filter((brain) => brain.kind === "personal").map((brain) => brain.id).join() === agent?.id, JSON.stringify(server.brains));
   check("the first start made the first project next to it", Boolean(first) && first.path.startsWith(join(profile, "BonzaiWork")) && agent?.path.startsWith(join(profile, "BonzaiWork")), JSON.stringify(server.workspaces.map((item) => item.path)));
-  check("the key is linked to both, so a chat in Mijn agent works too", [agent, first].every((item) => item && server.keys.some((entry) => entry.id === item.id && entry.hasKey)), JSON.stringify(server.keys));
+  // User keys: the one key serves every project. Project keys: the first start links it to both.
+  const keyed = server.keyMode === "workspace" ? [agent, first].every((item) => item && server.keys.some((entry) => entry.id === item.id && entry.hasKey)) : server.userKey;
+  check("the key serves both, so a chat in Mijn agent works too", keyed, `${server.keyMode}: ${JSON.stringify(server.keyMode === "workspace" ? server.keys : server.userKey)}`);
   if (!first) throw new Error("The first project is not listed");
   const workspaceId = first.id;
   // Like the engine e2e: the first prompt needs the engine to have loaded LiteLLM's models for this folder.
@@ -183,6 +187,12 @@ try {
     return false;
   }, workspaceId);
   check("engine offers LiteLLM's models for the new workspace", engineReady);
+  // The page asked for the models before the engine had them: load it again, on the same project.
+  await page.reload();
+  await page.waitForSelector('[data-testid="composer-input"]:not([disabled])', { timeout: 60_000 }).catch(async (error) => {
+    console.error(`composer stays disabled; the page says: ${((await page.locator("body").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 800)}`);
+    throw error;
+  });
   await page.fill('[data-testid="composer-input"]', "Zeg hallo");
   await page.click('[data-testid="composer-send"]');
   const answered = await page.waitForSelector('[data-role="assistant"]:has-text("Hallo van LiteLLM")', { timeout: 120_000 }).then(() => true, () => false);
