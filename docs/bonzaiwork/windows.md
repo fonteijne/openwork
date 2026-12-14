@@ -89,7 +89,7 @@ Windows 11 x64. Per regel: afvinken, met datum en uitkomst.
       dat project dicht (herbouw, W11).
 - [ ] "Uit een gedeeld brein" met de standaardmap: het project opent op de juiste map (W12, W13).
 - [ ] Persoonlijk brein op `D:\Notities`: vastleggen, geschiedenis, terugzetten (W14).
-- [ ] `/verwerk` en de skill `okf-query` werken in een project zonder eigen skills, en `icm-architect` leest zijn `references/` (W15).
+- [ ] Een commando en een skill uit de app werken in een project zonder eigen skills, en een skill leest zijn `references/` (W15).
 - [ ] Een repo met een bestand `vraag?.md` of een heel lang pad: duidelijke melding, de rest werkt (W18).
 - [ ] Een notitie met CRLF uit Kladblok gaat ongewijzigd de geschiedenis in en komt zo bij een collega (W17).
 

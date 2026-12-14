@@ -197,9 +197,6 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Schakelaars zonder nieuwe build** (omgevingsvariabelen):
   - `BONZAIWORK_HARNESS=0`: de oude opzet van skills en het persoonlijke brein (geen onderdelen uit de app,
     geen eigen skills in elk project, geen agent "Agent"); vervangt `BONZAIWORK_MANAGED_SKILLS=0`;
-  - `BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`: een nieuw gedeeld brein krijgt weer het oude OKF/ICM-teamsjabloon;
-  - `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`: een nieuwe agent krijgt weer het oude persoonlijke sjabloon
-    (`BONZAIWORK_HARNESS=0` doet dat ook);
   - `BONZAIWORK_TODAY=0`: de agent op Voor jou en Taken uit voor de hele installatie;
   - `BONZAIWORK_PREFERRED_MODELS`: een andere lijst voorkeursmodellen (komma-gescheiden).
 - **Niet getest tegen het echte**: de agent tegen echte Outlook-accounts (zie
