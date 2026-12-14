@@ -62,9 +62,11 @@ async function fakeEngine(sessions: Map<string, FakeSession>) {
   const clients = new Map<string, ServerResponse>();
   const reads = new Map<string, number>();
   const running = new Set<string>();
+  let activeRequests = 0;
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://engine");
     if (url.pathname === "/api/session/active") {
+      activeRequests += 1;
       response.end(JSON.stringify({ data: Object.fromEntries([...running].map((id) => [id, { type: "busy" }])) }));
       return;
     }
@@ -102,6 +104,8 @@ async function fakeEngine(sessions: Map<string, FakeSession>) {
     clients,
     reads,
     running,
+    /** How many times `/api/session/active` was asked. */
+    activeRequests: () => activeRequests,
     /** One engine event, to every stream. */
     broadcast(type: string, sessionId: string) {
       for (const client of clients.values()) client.write(`data: ${JSON.stringify({ type, data: { sessionID: sessionId } })}\n\n`);
@@ -118,11 +122,11 @@ async function until(done: () => boolean, attempts = 100): Promise<void> {
   for (let attempt = 0; attempt < attempts && !done(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
-async function startHost(config: ServerConfig, engineUrl: string, logs: string[] = []): Promise<DownstreamServerHost> {
+async function startHost(config: ServerConfig, engineUrl: string, logs: string[] = [], now?: () => number): Promise<DownstreamServerHost> {
   let host: DownstreamServerHost | undefined;
   setDownstreamServerHooks({ start: async (next) => { host = next; } });
   await startDownstreamServerHooks({
-    config, port: 0, markReloadPending: () => {},
+    config, port: 0, markReloadPending: () => {}, ...(now ? { now } : {}),
     engine: { connection: () => ({ url: engineUrl, password: "pw" }), refreshProviders: async () => undefined, syncWorkspaceMcp: async () => {} },
     logger: { log: (level, message, fields) => logs.push(`${level}:${message}:${JSON.stringify(fields ?? {})}`) },
   });
@@ -560,8 +564,9 @@ test("host: running sessions are those whose home is the workspace's folder, wha
   const restore = isolateEnvironment();
   const config = testConfig(root, [{ id: "ws_personal", path: personal }, { id: "ws_alfa", path: nested }, { id: "ws_loose", path: loose }]);
   const logs: string[] = [];
+  let clock = 1_000_000;
   try {
-    const host = await startHost(config, engine.url, logs);
+    const host = await startHost(config, engine.url, logs, () => clock);
     const all = async () => Object.fromEntries(await Promise.all(["ws_personal", "ws_alfa", "ws_loose"].map(async (id) => [id, (await host.runningSessions(id))?.sort()] as const)));
 
     // One running turn, in the workspace inside the personal folder: only that workspace is busy.
@@ -581,12 +586,92 @@ test("host: running sessions are those whose home is the workspace's folder, wha
       ws_personal: ["ses_personal", "ses_unreadable"], ws_alfa: ["ses_alfa", "ses_unreadable"], ws_loose: ["ses_child", "ses_unreadable"],
     });
     assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_unreadable")).length, 1);
-    // Once its home can be read, it counts only where it belongs.
+    assert.equal(engine.reads.get("ses_unreadable"), 3);
+    // The failure is the answer for a while: no new tries (and their pauses) on every question.
+    const asked = Date.now();
+    assert.deepEqual(await all(), {
+      ws_personal: ["ses_personal", "ses_unreadable"], ws_alfa: ["ses_alfa", "ses_unreadable"], ws_loose: ["ses_child", "ses_unreadable"],
+    });
+    assert.equal(engine.reads.get("ses_unreadable"), 3);
+    assert.ok(Date.now() - asked < 250);
+    // A while later it is read again; now that its home can be read, it counts only where it belongs.
+    clock += 30_000;
     assert.deepEqual(await all(), { ws_personal: ["ses_personal"], ws_alfa: ["ses_alfa"], ws_loose: ["ses_child", "ses_unreadable"] });
+    assert.equal(engine.reads.get("ses_unreadable"), 4);
 
     engine.running.clear();
     assert.deepEqual(await all(), { ws_personal: [], ws_alfa: [], ws_loose: [] });
     assert.equal(await host.runningSessions("ws_unknown"), null);
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("host: a conversation whose home stays unreadable counts as running for 10 minutes, read again now and then, logged once", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-unreadable-"));
+  const project = join(root, "Project");
+  const other = join(root, "Ander");
+  for (const folder of [project, other]) await mkdir(folder, { recursive: true });
+  const sessions = new Map<string, FakeSession>([["ses_lost", { directory: project, failures: 1_000 }]]);
+  const engine = await fakeEngine(sessions);
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_project", path: project }, { id: "ws_other", path: other }]);
+  const logs: string[] = [];
+  let clock = 1_000_000;
+  try {
+    const host = await startHost(config, engine.url, logs, () => clock);
+    const both = async () => [await host.runningSessions("ws_project"), await host.runningSessions("ws_other")];
+    engine.running.add("ses_lost");
+
+    assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
+    assert.equal(engine.reads.get("ses_lost"), 3);
+    // Within the half minute: the failure is the answer, in every workspace, without a read.
+    clock += 29_000;
+    assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
+    assert.equal(engine.reads.get("ses_lost"), 3);
+    // Past it: read again (one read with its tries for both workspaces), still busy everywhere.
+    clock = 1_000_000 + 10 * 60_000 - 1_000;
+    assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
+    assert.equal(engine.reads.get("ses_lost"), 6);
+    // Ten minutes after its first failure it no longer keeps every workspace busy.
+    clock += 1_000;
+    assert.deepEqual(await both(), [[], []]);
+    assert.equal(engine.reads.get("ses_lost"), 6);
+    // One warning for the whole time, not one per question.
+    assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_lost")).length, 1);
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("host: running sessions asked for several workspaces together cost one engine request; a later question asks again", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-active-"));
+  const brain = join(root, "Mijn agent");
+  const folders = Array.from({ length: 10 }, (_, index) => join(brain, "10 Projects", `Werkmap ${index}`));
+  for (const folder of folders) await mkdir(folder, { recursive: true });
+  const sessions = new Map<string, FakeSession>([["ses_work", { directory: folders[3] ?? brain }]]);
+  const engine = await fakeEngine(sessions);
+  const restore = isolateEnvironment();
+  const workspaces = [{ id: "ws_brain", path: brain }, ...folders.map((path, index) => ({ id: `ws_${index}`, path }))];
+  const config = testConfig(root, workspaces);
+  try {
+    const host = await startHost(config, engine.url);
+    const together = () => Promise.all(workspaces.map((workspace) => host.runningSessions(workspace.id)));
+
+    // Eleven workspaces, one question to the engine.
+    assert.deepEqual((await together()).flat(), []);
+    assert.equal(engine.activeRequests(), 1);
+    engine.running.add("ses_work");
+    assert.deepEqual((await together()).flat(), ["ses_work"]);
+    assert.equal(engine.activeRequests(), 2);
+    // A settled answer is not reused: a question after it sees what changed since.
+    engine.running.clear();
+    assert.deepEqual(await host.runningSessions("ws_3"), []);
+    assert.equal(engine.activeRequests(), 3);
   } finally {
     engine.close();
     restore();
