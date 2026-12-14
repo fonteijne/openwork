@@ -30,7 +30,7 @@ if (process.argv.includes("--gate")) {
   let passed = "";
   try { passed = readFileSync(marker, "utf8").trim(); } catch { /* never ran */ }
   if (passed === tree) process.exit(0);
-  console.error("Deze commit is nog niet door de pipeline-checks. Draai eerst `bun scripts/bonzaiwork/prepush.ts` (bij code ook de skill principes-review) en push daarna.");
+  console.error("Deze commit is nog niet door de pipeline-checks. Draai eerst `bun scripts/bonzaiwork/prepush.ts` (bij code ook de subagent principes-review) en push daarna.");
   process.exit(2);
 }
 

@@ -341,8 +341,10 @@ Een geslaagde run wordt per commit onthouden in de git-map. In een Claude Code-s
 (`.claude/settings.json`) `git push` tegen tot de commit die je pusht geslaagd is. Wie zonder die hook
 pusht, draait het script zelf.
 
-Bij code hoort daar een review op DRY, YAGNI en KISS bij, tegen de scope van het plan:
-de skill `principes-review` (`.claude/skills/principes-review/SKILL.md`).
+Bij code hoort daar een review op DRY, YAGNI en KISS bij, tegen de scope van het plan: de subagent
+`principes-review` (`.claude/agents/principes-review.md`). Hij beoordeelt alleen en geeft een rapport
+terug; de agent die het werk deed lost de bevindingen op en start daarna een nieuwe reviewer. Zo
+beoordeelt niemand zijn eigen werk.
 
 Upstream heeft ±50 eigen workflows. Veel daarvan draaien op `push` naar
 `dev`, publiceren naar hun releases of hebben hun secrets nodig. Zet ze uit in GitHub → Actions per

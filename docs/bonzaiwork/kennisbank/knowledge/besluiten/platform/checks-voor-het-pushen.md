@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS"
-description: "Niets gaat naar GitHub zonder dat de stappen van de pipeline hier geslaagd zijn; een hook houdt de push tot dan tegen. Code krijgt daarbij een review op DRY, YAGNI en KISS tegen de scope van het plan."
+description: "Niets gaat naar GitHub zonder dat de stappen van de pipeline hier geslaagd zijn; een hook houdt de push tot dan tegen. Code krijgt daarbij een review op DRY, YAGNI en KISS door een aparte subagent die alleen rapporteert."
 tags: [werkwijze, ci, kwaliteit]
 decision_id: kennisbank/checks-voor-het-pushen
 decision_status: genomen
@@ -13,9 +13,9 @@ sources:
     resource: ../../../../../../scripts/bonzaiwork/prepush.ts
     title: "prepush.ts"
   - id: skill
-    resource: ../../../../../../.claude/skills/principes-review/SKILL.md
-    title: "Skill principes-review"
-generated: {by: claude-fable-5-2, at: 2026-12-14T11:44:42.265Z}
+    resource: ../../../../../../.claude/agents/principes-review.md
+    title: "Subagent principes-review"
+generated: {by: claude-code, at: 2026-12-14T12:06:31.285Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS
@@ -35,8 +35,11 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
   gepusht wordt geslaagd is. Een geslaagde run wordt per commit onthouden in de git-map, niet in de
   repo.[^prepush]
 - **Code krijgt een review op drie principes:** DRY (dezelfde kennis op één plek), YAGNI (niet bouwen wat
-  de eerste versie niet nodig heeft) en KISS (de eenvoudigste vorm die werkt). De skill `principes-review`
-  doet die review tegen de scope van het plan.[^skill]
+  de eerste versie niet nodig heeft) en KISS (de eenvoudigste vorm die werkt). De subagent
+  `principes-review` doet die review tegen de scope van het plan.[^skill]
+- **De reviewer beoordeelt, de maker verbetert.** De subagent wijzigt niets en geeft een rapport terug
+  aan de agent die het werk deed. Die lost de bevindingen op en start voor de volgende ronde een nieuwe
+  reviewer.[^skill]
 
 ## Gevolgen
 
@@ -51,9 +54,11 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
 - **De stappen overnemen in een eigen script:** twee lijsten die uit elkaar gaan lopen.
 - **De bestaande `pre-push`-hook van git aanpassen:** dat is een upstream-bestand en zou een patch zijn.
-- **Drie aparte skills, één per principe:** dezelfde werkwijze drie keer, met drie keer dezelfde diff en
+- **Een skill die beoordeelt en ook oplost:** in de tweede ronde beoordeelt hij dan zijn eigen werk, en
+  dat geeft minder goede verbeteringen.
+- **Drie aparte reviewers, één per principe:** dezelfde werkwijze drie keer, met drie keer dezelfde diff en
   hetzelfde plan.
 
 [^readme]: README, "CI" en "Vóór het pushen: de pipeline op je eigen machine".
 [^prepush]: `prepush.ts`, de kop en `--gate`.
-[^skill]: `principes-review`, stappen 2 en 3.
+[^skill]: `principes-review`, de kop en de stappen 2 tot en met 4.
