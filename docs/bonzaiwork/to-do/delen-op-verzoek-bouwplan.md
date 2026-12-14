@@ -53,7 +53,7 @@ hebt samengevoegd: daarvoor zijn de bouwers en de reviewers.
   precies één bouwer.
 - Waar twee bouwers op elkaar aansluiten (server en UI), legt de eerste ronde het **contract** vast als
   types en lege routes in de code. Pas daarna starten de bouwers aan beide kanten.
-- Een bouwer pusht niet, zet geen vrijgave (`prepush.ts --vrij`) en werkt de PR niet bij.
+- Een bouwer pusht niet, gebruikt nooit `git push --no-verify` en werkt de PR niet bij.
 - Een reviewer krijgt alleen mee **wat** hij beoordeelt (standaard de diff tegen `origin/nightly`), geen
   uitleg of verdediging. Hij rapporteert alleen. Jij geeft de bevindingen aan een bouwer en start daarna
   een **nieuwe** reviewer: niemand beoordeelt zijn eigen werk, ook niet in een tweede ronde.
@@ -74,10 +74,13 @@ Loopt het samenvoegen vast op een conflict, dan lost de bouwer van de latere taa
 1. Werkboom schoon, alles vastgelegd.
 2. `bun scripts/bonzaiwork/prepush.ts` (de stappen uit `.github/workflows/bonzaiwork.yml`). Laat hem op
    de achtergrond lopen en gebruik de tijd voor de verkenning van de volgende fase.
-3. Een nieuwe `vertrouwelijkheid-review` op wat gepusht gaat worden. Vindt hij niets, dan geeft **hij** de
-   commit vrij. Zet de vrijgave nooit zelf namens een reviewer; lukt het hem niet, dan is dat een stoppunt.
-4. `git push`. De hook in `.claude/settings.json` houdt de push tegen zolang 2 of 3 ontbreekt.
-5. Werk de PR-beschrijving bij: wat de fase deed, wat er getest is met de uitkomst, wat openstaat.
+3. Schrijf de PR-beschrijving: wat de fase deed, wat er getest is met de uitkomst, wat openstaat. Een nieuwe
+   `vertrouwelijkheid-review` beoordeelt de titel en de tekst; die ziet de hook niet.
+4. `git push`. De pre-push-hook van git controleert dat de pipeline voor deze commit geslaagd is en laat
+   beoordelen of wat de push openbaar maakt iemand herkenbaar maakt (README, "Vóór het pushen"). Weigert
+   hij, dan lost een bouwer op wat hij noemt. Komt er geen geldig oordeel, of vindt hij iets wat volgens
+   jou mag, dan is dat een stoppunt: alleen de gebruiker beslist over `git push --no-verify`.
+5. Werk de PR bij met de beoordeelde tekst.
 
 **Eén PR per fase**, naar `nightly`, als draft. Kan de sessie maar op één branch werken, dan komen de fasen
 als opeenvolgende reeksen commits op die branch en noemt de PR-beschrijving per fase het bereik.
@@ -115,7 +118,8 @@ Deze beslist de gebruiker aan het eind van fase 0. Het advies staat erbij; zonde
 aan fase 1.
 
 **Beslist op 14 december 2026:** bij alle zes het advies, voor punt 1, 3 en 4 het advies na de metingen
-(de tabel onder "Wat fase 0 opleverde"). Het staat in het plan (§9d).
+(de tabel onder "Wat fase 0 opleverde"). Het staat in het plan (§9d). Punt 1 is gebouwd in ronde 3 van
+fase 0: de markering is weg en "Pushen" in §1 beschrijft de nieuwe gang.
 
 | | Punt | Advies |
 |---|---|---|
@@ -159,7 +163,7 @@ Twee dingen die de metingen erbij vonden:
 | Controleur | algemene agent, **niet** de bouwer | Na het samenvoegen van elke ronde | Draait de tests van de geraakte pakketten en, bij UI, de app headless (zie `AGENTS.md`, "Verify changes headless"); meldt wat faalt, lost niets op |
 | Reviewer principes | `principes-review` | Eind van elke fase met code | Tabel met bevindingen op DRY, YAGNI en KISS; herhalen met een nieuwe reviewer tot er geen "moet" meer staat |
 | Reviewer juistheid | `/code-review` | Eind van elke fase met code | Fouten in de diff |
-| Reviewer vertrouwelijkheid | `vertrouwelijkheid-review` | Vóór elke push | Plaatsen, nooit de inhoud; de vrijgave |
+| Reviewer vertrouwelijkheid | `vertrouwelijkheid-review` | Vóór elke push, op de PR-titel en de PR-tekst | Plaatsen, nooit de inhoud. De commits zelf beoordeelt de pre-push-hook |
 | Beveiliging | `/security-review` | Eind van fase 4 en 5 | Bevindingen over de junction, de regels en het schrijven in de kloon |
 | Lektoets | twee agents: een uitvoerder en een beoordelaar (fase 5 bouwt ze) | Fase 5, en opnieuw na elke wijziging aan `/delen` | Per transcript: staat er iets in een gedeelde notitie dat niet gekozen was |
 | Ontwerp en teksten | reviewer (fase 7 bouwt hem) | Fase 7 | Screenshots tegen `DESIGN.md`, met de regel-id's |
@@ -180,7 +184,7 @@ Naast wat de fase zelf noemt:
   de PR;
 - wat de fase besloot staat als besluit in de kennisbank; wat een besluit vervangt, verwijst ernaar;
 - `principes-review` meldt geen "moet" meer, `/code-review` geen open fout;
-- de pipeline lokaal is geslaagd, de commit is vrijgegeven, de push is gedaan en de PR is bijgewerkt.
+- de pipeline lokaal is geslaagd, de push is door de pre-push-hook gekomen en de PR is bijgewerkt.
 
 ## 7. De fasen
 
@@ -414,7 +418,7 @@ Lees eerst: docs/bonzaiwork/to-do/delen-op-verzoek.md §<…>; AGENTS.md; <het c
 Jouw bestanden: <mappen en bestanden>. Daarbuiten wijzig je niets; heb je daar iets nodig, meld het.
 Wat er al is: <de conclusie van de verkenner, met paden>
 Niet doen: geen schakelaar of oud pad ernaast; niets bouwen dat het plan naar "later" schuift (§8);
-  niet pushen, geen vrijgave zetten, de PR niet bijwerken; geen kennisbank-index of log met de hand.
+  niet pushen, nooit `git push --no-verify`, de PR niet bijwerken; geen kennisbank-index of log met de hand.
 Tests: herschrijf wat op het oude gedrag leunde; draai <commando's> en geef de uitkomst letterlijk.
 Geef terug: wat er wijzigde (bestanden), de testuitkomst, wat niet lukte of wat je niet zeker weet,
   en welke rijen PATCHES.md nodig heeft.
