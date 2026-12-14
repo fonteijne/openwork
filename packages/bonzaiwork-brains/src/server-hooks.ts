@@ -302,14 +302,12 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     routines: options.routines ?? null,
     host: () => host,
     personal: () => personal()?.snapshot.id ?? null,
-    personalConnected: () => (ready ? registry.brains.some((brain) => brain.kind === "personal") : null),
     timezone: options.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Amsterdam"),
     now: () => Date.now(),
     catchUpFrom: () => startedAt + (options.dreamCatchUpAfterMs ?? 2 * 60_000),
     log: (level, message, fields) => log(level, message, fields),
   });
 
-  let ready = false;
   /** What the engine's config folder holds now, for `GET /bonzaiwork/harness`. */
   let harnessItemsView: HarnessView[] = [];
   let markStarted = () => {};
@@ -1119,8 +1117,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     todayAccess: {
       brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], readOnly: sync.snapshot.mode === "read_only" }))),
       author,
-      /** Whether a personal brain is connected; null while the brains are still starting. */
-      personalConnected: (): boolean | null => (ready ? registry.brains.some((brain) => brain.kind === "personal") : null),
       /**
        * The user's own change: recorded now when no chat writes in the brain. Otherwise a quiet
        * moment of a chat in that brain takes it along; in the personal brain it is recorded as the
@@ -1150,7 +1146,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         });
         await ensureKnownHosts(sshOptions.knownHostsFile);
         await registry.load();
-        ready = true;
         await loadProposals();
         await dreaming.load();
         await reconcile();

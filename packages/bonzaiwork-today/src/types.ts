@@ -148,8 +148,6 @@ export type CleanupCandidate = { brainId: string; brainName: string; brainKind: 
 
 export type TodayView = {
   enabled: boolean;
-  /** Why the feature cannot run although it is on (no personal brain yet); a sentence for the person. */
-  blocked: string | null;
   /** The handles that count as "mine" in project brains. */
   handles: string[];
   start: StartHere | null;

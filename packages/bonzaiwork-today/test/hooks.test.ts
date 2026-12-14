@@ -24,7 +24,7 @@ let mcpEntries: Array<Record<string, Record<string, unknown> | null>>;
 let engineCalls: Array<{ method: string; path: string; body: unknown }>;
 let pendingQuestions: Array<{ id: string; action: string }>;
 let readOnly = false;
-let personal: boolean | null = true;
+let personal = true;
 /** The clock of Vandaag; a test moves it to the end of the day. */
 let clock = NOW;
 
@@ -105,10 +105,9 @@ beforeEach(async () => {
     routines,
     brains: {
       brains: async () => [
-        ...(personal === true ? [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], readOnly: false }] : []),
+        ...(personal ? [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], readOnly: false }] : []),
         { id: "ws-sales", name: "Sales", root: join(root, "sales"), kind: "project" as const, excluded: [], readOnly: false },
       ],
-      personalConnected: () => personal,
       author: () => ({ name: "Sam Jansen", email: "sam@example.invalid" }),
       changed: async (id) => { changed.push(id); },
     },
@@ -157,16 +156,11 @@ describe("uit tot je het aanzet (T10)", () => {
     expect(killed.service.enabled()).toBe(false);
   });
 
-  test("nog geen persoonlijk brein (vóór de eerste start): geen rondes, ze komen met het brein; zolang de breinen starten blijft alles staan", async () => {
-    await enable();
-    expect(routines.systemRoutines("agent.")).toHaveLength(3);
-    personal = null;
-    await hooks.reconcile();
-    expect(routines.systemRoutines("agent.")).toHaveLength(3);
+  test("nog geen persoonlijk brein (vóór de eerste start): geen rondes en niets te tonen, ze komen met het brein", async () => {
     personal = false;
-    await hooks.reconcile();
+    await enable();
     expect(routines.systemRoutines("agent.")).toEqual([]);
-    expect((await view()).blocked).toBe("Je agent is er nog niet. Vandaag werkt zodra BonzaiWork klaar is met de eerste start.");
+    expect((await view()).start).toBe(null);
     expect((await call("POST", "/bonzaiwork/today/park", { text: "idee" })).body).toMatchObject({ code: "no_personal_brain" });
     personal = true;
     await hooks.reconcile();

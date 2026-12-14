@@ -112,7 +112,7 @@ export function createDemoToday(input: { storageKey: string; search: string; now
   function view(): TodayView {
     const off = { calendar: { state: "off" as const, detail: null, checkedAt: null }, mail: { state: "off" as const, detail: null, checkedAt: null } };
     if (!state.settings.enabled) {
-      return { enabled: false, blocked: null, handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: off, rounds: [] };
+      return { enabled: false, handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: off, rounds: [] };
     }
     const at = now();
     const today = localDate(at);
@@ -130,7 +130,7 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     const ok = (on: boolean) => (on ? { state: "ok" as const, detail: null, checkedAt: at } : off.mail);
     const first = input.projects()[0];
     return {
-      enabled: true, blocked: null, handles: ["ik"],
+      enabled: true, handles: ["ik"],
       start: picked ? { todo: picked.todo, reason: picked.reason, why: step?.why ?? null, firstStep: step?.step ?? null, skipsLeft: Math.max(0, MAX_SKIPS - skipped.length) } : null,
       upcoming: upcomingRows({ todos: state.todos, meetings, now: at }),
       items: visibleItems(current, at).filter((item) => item.kind !== "meeting" || meetingIsNear(item.meeting, at)),

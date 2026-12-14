@@ -486,7 +486,6 @@ test("het persoonlijke brein loskoppelen wordt geweigerd; het blijft meetellen",
   const refused = await call("/bonzaiwork/brains/ws_mijn", { method: "DELETE" });
   expect(refused.status).toBe(409);
   expect(refused.body).toMatchObject({ code: "personal_required", userMessage: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee." });
-  expect(hooks.todayAccess.personalConnected()).toBe(true);
   expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
   expect(host.context?.instructions).toContain("# SOUL.md");
 });

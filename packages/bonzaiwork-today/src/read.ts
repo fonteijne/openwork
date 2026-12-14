@@ -176,7 +176,7 @@ const each = <T>(values: unknown[], read: (value: unknown) => T | null): T[] => 
 export function readView(value: unknown): TodayView {
   const counts = record(value)?.counts;
   return {
-    enabled: flag(value, "enabled", false), blocked: text(value, "blocked"),
+    enabled: flag(value, "enabled", false),
     handles: list(value, "handles").filter((entry): entry is string => typeof entry === "string"),
     start: readStart(record(value)?.start),
     upcoming: each(list(value, "upcoming"), readUpcoming),

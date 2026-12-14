@@ -12,7 +12,7 @@ const meeting: Meeting = { id: "m", title: "Overleg", start: 1, end: 2, allDay: 
 const meetingRow = (bucket: UpcomingBucket): UpcomingRow => ({ kind: "meeting", key: `meeting:${bucket}`, bucket, date: "2026-12-01", meeting });
 
 const view = (upcoming: UpcomingRow[], extra: Partial<TodayView> = {}): TodayView => ({
-  enabled: true, blocked: null, handles: [], start: null, upcoming, items: [], plan: null, focus: null, cleanup: [], counts: { mine: upcoming.length, backlog: 0, inbox: 0 },
+  enabled: true, handles: [], start: null, upcoming, items: [], plan: null, focus: null, cleanup: [], counts: { mine: upcoming.length, backlog: 0, inbox: 0 },
   done: [], sent: [], close: null, connectors: { calendar: { state: "off", detail: null, checkedAt: null }, mail: { state: "off", detail: null, checkedAt: null } },
   rounds: [], ...extra,
 });

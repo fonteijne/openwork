@@ -302,29 +302,29 @@ describe("het persoonlijke brein in de server", () => {
       log: () => {},
     };
     hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state } });
-    expect(hooks.todayAccess.personalConnected()).toBe(null);
     await hooks.start(host);
-    // Before the first start there is none yet: a valid state the app leaves on its first screen.
-    expect(hooks.todayAccess.personalConnected()).toBe(false);
     const call = async (method: string, path: string, params: Record<string, string>, body?: unknown) => {
       const handler = hooks?.routes.find((candidate) => candidate.method === method && candidate.path === path);
       if (!handler) throw new Error(`${method} ${path}`);
       const response = await handler.handle(new Request("http://x", { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), params);
       return { status: response.status, body: await response.json() };
     };
+    const personalBrains = async () => (await hooks?.todayAccess.brains() ?? []).filter((entry) => entry.kind === "personal").map((entry) => entry.id);
+    // Before the first start there is none yet: a valid state the app leaves on its first screen.
+    expect(await personalBrains()).toEqual([]);
     const brain = { workspaceId: "ws_mijn" };
     await call("PUT", "/bonzaiwork/brains/:workspaceId", brain, { kind: "personal", excluded: ["Dagboek"] });
     await mkdir(join(root, "_meta"), { recursive: true });
     await writeFile(join(root, "_meta/voorkeuren.md"), "# Mijn voorkeuren\n\n- Altijd in drie punten\n");
     await call("POST", "/bonzaiwork/brains/:workspaceId/pull", brain, {});
     expect(host.context?.instructions).toContain("Altijd in drie punten");
-    expect(hooks.todayAccess.personalConnected()).toBe(true);
+    expect(await personalBrains()).toEqual(["ws_mijn"]);
     const resources = () => hooks?.enginePolicies().map((policy) => policy.resource) ?? [];
 
     const refused = await call("DELETE", "/bonzaiwork/brains/:workspaceId", brain);
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: "personal_required", userMessage: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee." });
-    expect(hooks.todayAccess.personalConnected()).toBe(true);
+    expect(await personalBrains()).toEqual(["ws_mijn"]);
     expect(resources()).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:_meta/voorkeuren.md", `read:${root}/*`]));
     // A second personal brain is refused too: there is one.
     expect((await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_ander" }, { kind: "personal" })).body).toMatchObject({ code: "personal_exists" });
@@ -332,7 +332,7 @@ describe("het persoonlijke brein in de server", () => {
     hooks.stop();
     hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, environment: { PATH: process.env.PATH ?? "", HOME: state } });
     await hooks.start(host);
-    expect(hooks.todayAccess.personalConnected()).toBe(true);
+    expect(await personalBrains()).toEqual(["ws_mijn"]);
     expect(host.context?.instructions).toContain("Altijd in drie punten");
     expect(resources()).toContain("read:Dagboek/*");
   });

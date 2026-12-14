@@ -117,13 +117,12 @@ export function createTodayService(deps: TodayDeps) {
     const now = deps.now();
     const today = localDate(now);
     const base = { handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: { calendar: OFF, mail: OFF }, rounds: [] };
-    if (!enabled()) return { enabled: false, blocked: null, ...base };
+    if (!enabled()) return { enabled: false, ...base };
     store.prune(now, today);
     const found = await scan();
-    // Before the first start the server has no personal brain yet; the app makes it on its first screen.
-    if (!found.brains.some((brain) => brain.kind === "personal")) {
-      return { enabled: true, blocked: "Je agent is er nog niet. Vandaag werkt zodra BonzaiWork klaar is met de eerste start.", ...base, handles: found.handles };
-    }
+    // Before the first start the server has no personal brain yet (the app makes it on its first
+    // screen): nothing to show until it is there.
+    if (!found.brains.some((brain) => brain.kind === "personal")) return { enabled: true, ...base, handles: found.handles };
     void refreshMeetings();
     const open = found.todos.filter((todo) => !todo.done);
     const skipped = store.state.skips.date === today ? store.state.skips.ids : [];
@@ -137,7 +136,7 @@ export function createTodayService(deps: TodayDeps) {
     const closing = store.state.closed !== today && new Date(now).getHours() >= settings().workEndHour - 1;
     const mine = rankTodos(open, { today, planTop: plan?.top ?? [] });
     return {
-      enabled: true, blocked: null, handles: found.handles,
+      enabled: true, handles: found.handles,
       start: picked ? { todo: picked.todo, reason: picked.reason, why: step?.why ?? null, firstStep: step?.step ?? null, skipsLeft: Math.max(0, MAX_SKIPS - skipped.length) } : null,
       upcoming: upcomingRows({ todos: found.todos, meetings, now }),
       items: items(now), plan, focus: store.state.focus, cleanup: found.cleanup,
