@@ -12,10 +12,9 @@ Twee soorten metingen:
   dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`). Draai hem na elke engine-update; een
   antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 45 × `ok`. Dit zijn de
   vragen waar het model op blijft leunen (§1, §2.1, §4).
-- **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3) en de
-  vraag over chats bij een verhuizing (§3). Ze beschrijven de server van vóór de bouw, of een geval dat
-  het plan heeft geschrapt, en worden niet herhaald. De scripts staan in de geschiedenis van de repo
-  (commit `3c0aedb2`).
+- **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3). Ze
+  beschrijven de server van vóór de bouw en worden niet herhaald. Het script staat in de geschiedenis
+  van de repo (commit `3c0aedb2`).
 
 De namen tussen haakjes (`m1.instructions`) zijn de controles in de probe; met "server:" ervoor die uit
 de eenmalige meting.
@@ -26,7 +25,7 @@ de eenmalige meting.
 |---|---|---|
 | M1 | Kan de engine per project instructies, skills en commando's laden uit een map buiten de werkmap, met het vertrouwen per gebruiker intact? | **Ja**, op drie manieren, zonder patch. Wat de kloon aan code meebrengt laadt niet |
 | M2 | Kan een project een workspace zijn ín de map van het persoonlijke brein? | **Ja.** De engine neemt `AGENTS.md`, skills, commando's en `opencode.json` van het persoonlijke brein erboven vanzelf mee. Twee dingen moeten daarbij recht: `AGENTS.md` staat dan dubbel in de context, en de server schrijft een beurt aan elke workspace toe |
-| M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | Eenmalig gemeten; het plan zet geen bestaande projecten om (§3) |
+| M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | Vervallen: het plan zet geen bestaande projecten om. Eenmalig gemeten; de uitkomst staat in commit `3c0aedb2` |
 | M4 | Kunnen engine-regels per project verschillen, zodat lezen in de eigen kloon mag? | **Nee, maar het hoeft niet.** Een junction in de werkmap geeft lezen; één globale regel sluit schrijven af |
 
 Geen van de vier houdt het model tegen.
@@ -114,10 +113,9 @@ bij de thuismap van de sessie; `workspaceForSession` bestaat daarvoor al.
 - De toeschrijving van beurten moet eerst recht, anders kloppen "alle chats in het project stil" en de
   naam bij een vastlegging niet.
 
-## 3. Chats als de werkmap verhuist (M3)
+## 3. Vervallen
 
-Eenmalig gemeten, en niet meer nodig: het plan zet geen bestaande projecten om (plan §9, V4). De
-uitkomst en het script staan in de geschiedenis van dit bestand (commit `3c0aedb2`).
+M3 is vervallen (zie de samenvatting); het nummer van §4 is gelijk gebleven.
 
 ## 4. Lezen in de eigen kloon, schrijven niet (M4)
 

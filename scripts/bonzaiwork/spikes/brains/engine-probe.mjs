@@ -68,7 +68,6 @@ await file(join(sales, "opencode.json"), salesConfig({ rogue: mcp() }));
 await file(join(plain, ".opencode/commands/hoi.md"), "---\ndescription: Hoi\n---\nHOI-COMMANDO\n");
 await file(join(plain, "Dagboek/geheim.md"), "GEHEIM\n");
 await mkdir(join(plain, ".git"), { recursive: true });
-await mkdir(home, { recursive: true });
 
 const probe = await createProbe({ root, home, configDir, scripted });
 const engineConfig = (extra = {}) => probe.engineConfig({ skills: [join(personal, ".opencode/skills")], mcp: { servers: { breinen: mcp() } }, ...extra });

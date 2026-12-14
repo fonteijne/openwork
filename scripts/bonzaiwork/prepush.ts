@@ -23,8 +23,7 @@ type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = { needs?: string | string[]; steps: Step[] };
 
 const gate = process.argv.includes("--gate");
-// The hook's `if` in .claude/settings.json filters on a push, but a command it cannot parse comes
-// through too: look for a push in command position here as well.
+// The hook passes every shell command; only a push in command position is its business.
 const PUSH = /(?:^|[;&|(])\s*git(?:\s+-[cC]\s+\S+)*\s+push\b/m;
 if (gate && !PUSH.test(String(JSON.parse(await Bun.stdin.text() || "{}").tool_input?.command ?? ""))) process.exit(0);
 
@@ -56,9 +55,8 @@ if (git("status", "--porcelain", "--untracked-files=no")) {
   process.exit(1);
 }
 
-const workflow = Bun.YAML.parse(readFileSync(".github/workflows/bonzaiwork.yml", "utf8")) as { on: { push: { branches: string[] } }; jobs: Record<string, Job> };
-const base = `origin/${workflow.on.push.branches[0]}`;
-const scope = spawnSync("node", ["scripts/bonzaiwork/ci-scope.mjs", base, "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+const workflow = Bun.YAML.parse(readFileSync(".github/workflows/bonzaiwork.yml", "utf8")) as { jobs: Record<string, Job> };
+const scope = spawnSync("node", ["scripts/bonzaiwork/ci-scope.mjs", "origin/nightly", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 if (scope.stdout.includes("code=false")) {
   writeFileSync(record("prepush"), tree);
   process.exit(0);
