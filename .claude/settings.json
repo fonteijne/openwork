@@ -11,6 +11,20 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git push*)",
+            "command": "command -v bun >/dev/null 2>&1 || exit 0; bun \"$CLAUDE_PROJECT_DIR/scripts/bonzaiwork/prepush.ts\" --gate",
+            "timeout": 30,
+            "statusMessage": "Pipeline-checks nagaan"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

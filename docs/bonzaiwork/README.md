@@ -322,6 +322,28 @@ Raakt een wijziging alleen documentatie (`docs/`, `.github/ISSUE_TEMPLATE/`, `*.
 `PATCHES.md`), dan slaan de jobs over (`scripts/bonzaiwork/ci-scope.mjs`). Overgeslagen jobs tellen als geslaagd,
 dus ook als ze verplichte checks zijn blokkeren ze de merge niet. Een nieuwe push op dezelfde PR breekt de lopende run af.
 
+### Vóór het pushen: de pipeline op je eigen machine
+
+De pipeline draait niet altijd (GitHub-limieten, en een draft-PR draait nooit). Daarom gaat er niets
+naar GitHub dat niet eerst hier door dezelfde stappen is gegaan:
+
+```bash
+bun scripts/bonzaiwork/prepush.ts
+```
+
+Het script kopieert de stappen niet maar leest ze uit `.github/workflows/bonzaiwork.yml` en draait ze
+in dezelfde volgorde, dus wat hier slaagt is wat de pipeline zou draaien. Raakt de wijziging alleen
+documentatie, dan slaagt het meteen, volgens dezelfde regel als de pipeline (`ci-scope.mjs`). De verpakte
+Linux-build met smoketest draait alleen op Linux; elders slaat het script die over en zegt dat. Het
+waarschuwt als node of bun hier een andere versie hebben dan de pipeline vastpint.
+
+Een geslaagde run wordt per commit onthouden in de git-map. In een Claude Code-sessie houdt een hook
+(`.claude/settings.json`) `git push` tegen tot de commit die je pusht geslaagd is. Wie zonder die hook
+pusht, draait het script zelf.
+
+Bij code hoort daar een review op DRY, YAGNI en KISS bij, tegen de scope van het plan:
+de skill `principes-review` (`.claude/skills/principes-review/SKILL.md`).
+
 Upstream heeft ±50 eigen workflows. Veel daarvan draaien op `push` naar
 `dev`, publiceren naar hun releases of hebben hun secrets nodig. Zet ze uit in GitHub → Actions per
 workflow (dat raakt geen bestanden en geeft dus geen merge-conflicten), behalve wat wij ook gebruiken.
