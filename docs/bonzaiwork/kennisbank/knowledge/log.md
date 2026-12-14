@@ -1,6 +1,8 @@
 # Logboek
 
 ## 2026-12-14
+* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Modi per brein](besluiten/breinen/modi-per-brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](besluiten/breinen/vervangen-zonder-schakelaar.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn

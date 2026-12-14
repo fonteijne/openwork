@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T15:08:44.071Z}
 status: draft
 ---
 # Modi per brein
