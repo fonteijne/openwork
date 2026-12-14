@@ -1329,6 +1329,10 @@ export const copy = {
       chatsNone: "Nog geen sessies met je agent",
       excludedSave: "Opslaan",
       privateRepoLink: "Koppelen",
+      /** The personal brain is required (delen-op-verzoek V1): its project stays, and it stays a brain. */
+      required: "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.",
+      /** The server's own words for "Loskoppelen" (bonzaiwork-brains server-hooks.ts); the demo says the same. */
+      requiredBrain: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee.",
     },
   },
 

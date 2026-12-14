@@ -29,6 +29,7 @@ import { createTodayClient } from "./today";
 import { createBrainsClient } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
+import { keepPersonalProject } from "../personal";
 import { hasDesktopBridge, homeDirectory, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
 import { resolveDefaultFolder } from "./default-folder";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
@@ -275,12 +276,8 @@ export async function createLiveBackend(): Promise<Backend> {
     if (!personal) throw new BackendError("personal_missing", "Je agent is niet gevonden. Ververs de pagina en probeer het opnieuw.", 404);
     return personal.projectId;
   }
-  /** The personal brain's project stays: the app has no way to remove it or take it out of the list (delen-op-verzoek §3a). The server itself only refuses "Loskoppelen". */
-  async function keepPersonal(projectId: string): Promise<void> {
-    if (!capabilities.brains) return;
-    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
-    if (personal?.projectId === projectId) throw new BackendError("personal_required", "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.", 409);
-  }
+  /** Without brains on the server there is no personal brain to keep. */
+  const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, () => brains.list()) : Promise.resolve());
   const brains = createBrainsClient(req, async (target) => target.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(target.name)}`);
 
   // -------------------------------------------------------------------------

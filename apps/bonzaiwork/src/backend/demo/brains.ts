@@ -11,6 +11,7 @@ import {
   type PreferenceProposal,
   type TrustItem,
 } from "../types";
+import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -274,7 +275,7 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       await later();
       // The personal brain is not optional: nothing in the app takes it away, and the server refuses it too.
       // A project that is no brain: like the server, nothing happens.
-      if (state.brains[projectId]?.kind === "personal") throw new BackendError("personal_required", "Je agent kun je niet loskoppelen.", 409);
+      if (state.brains[projectId]?.kind === "personal") throw new BackendError("personal_required", copy.brain.personal.requiredBrain, 409);
       delete state.brains[projectId];
       save();
     },

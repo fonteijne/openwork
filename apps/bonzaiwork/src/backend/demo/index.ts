@@ -22,6 +22,7 @@ import {
   type ToolPart,
 } from "../types";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
+import { keepPersonalProject } from "../personal";
 import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
@@ -574,11 +575,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
   });
 
-  /** The personal brain's project stays: the app has no way to remove it or take it out of the list (delen-op-verzoek §3a). */
-  const keepPersonal = async (projectId: string) => {
-    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
-    if (personal?.projectId === projectId) throw new BackendError("personal_required", "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.", 409);
-  };
+  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, () => brains.list());
 
   // -------------------------------------------------------------------------
   // Attention: what waits on the person (ui-ux-overhaul §5, §9)
