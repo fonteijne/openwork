@@ -18,12 +18,110 @@ import {
   setDownstreamServerHooks,
 } from "../src/downstream-hooks.js";
 import { resolveOpencodeHistoryDatabase } from "../src/opencode-history.js";
+import { createV2SessionHomes } from "../src/opencode-v2-session-home.js";
 import { organizationProviderGate } from "../src/organization-provider-gate.js";
 import { matchRoute, type Route } from "../src/routes/registry.js";
 import { readGlobalRuntimeOpencodeConfig, runtimeStorageDir } from "../src/runtime-opencode-config-store.js";
 import type { ServerConfig } from "../src/types.js";
 
 afterEach(() => setDownstreamServerHooks(null));
+
+/**
+ * Engine state for the host tests: the default engine config folder, and no OpenCode v1 history
+ * (a conversation's home then comes from the engine's record and history, never from this machine).
+ */
+function isolateEnvironment(): () => void {
+  const previous = { state: process.env.OPENWORK_SERVER_STATE_PATH, database: process.env.OPENCODE_DB };
+  delete process.env.OPENWORK_SERVER_STATE_PATH;
+  process.env.OPENCODE_DB = ":memory:";
+  return () => {
+    if (previous.state === undefined) delete process.env.OPENWORK_SERVER_STATE_PATH;
+    else process.env.OPENWORK_SERVER_STATE_PATH = previous.state;
+    if (previous.database === undefined) delete process.env.OPENCODE_DB;
+    else process.env.OPENCODE_DB = previous.database;
+  };
+}
+
+function testConfig(root: string, workspaces: Array<{ id: string; path: string }>): ServerConfig {
+  return {
+    host: "127.0.0.1", port: 0, token: "test", hostToken: "host-test", configPath: join(root, "server.json"),
+    approval: { mode: "auto", timeoutMs: 1000 }, corsOrigins: [], authorizedRoots: [], readOnly: false,
+    workspaces: workspaces.map(({ id, path }) => ({ id, name: id, path, preset: "starter", workspaceType: "local" })),
+    startedAt: Date.now(), tokenSource: "generated", hostTokenSource: "generated", logFormat: "json", logRequests: false,
+  };
+}
+
+type FakeSession = { directory: string; parentID?: string; title?: string; /** Reads that fail first. */ failures?: number };
+
+/**
+ * An engine whose event stream, like the real one, is not per folder: every stream (one per
+ * `location[directory]`) gets every event. Counts the reads of each conversation's record.
+ */
+async function fakeEngine(sessions: Map<string, FakeSession>) {
+  const clients = new Map<string, ServerResponse>();
+  const reads = new Map<string, number>();
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://engine");
+    if (url.pathname === "/api/event") {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.flushHeaders();
+      clients.set(url.searchParams.get("location[directory]") ?? "", response);
+      return;
+    }
+    const match = /^\/api\/session\/([^/]+)(\/message)?$/.exec(url.pathname);
+    const id = match ? decodeURIComponent(match[1] ?? "") : "";
+    const session = sessions.get(id);
+    if (!match || !session) {
+      response.writeHead(404).end();
+      return;
+    }
+    // No moves in the history: the folder the engine names is the home.
+    if (match[2]) {
+      response.end(JSON.stringify({ data: [] }));
+      return;
+    }
+    reads.set(id, (reads.get(id) ?? 0) + 1);
+    if (session.failures) {
+      session.failures -= 1;
+      response.writeHead(500).end();
+      return;
+    }
+    response.end(JSON.stringify({ data: { id, title: session.title ?? id, parentID: session.parentID ?? null, location: { directory: session.directory } } }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    clients,
+    reads,
+    /** One engine event, to every stream. */
+    broadcast(type: string, sessionId: string) {
+      for (const client of clients.values()) client.write(`data: ${JSON.stringify({ type, data: { sessionID: sessionId } })}\n\n`);
+    },
+    close() {
+      for (const client of clients.values()) client.end();
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+async function until(done: () => boolean, attempts = 100): Promise<void> {
+  for (let attempt = 0; attempt < attempts && !done(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+async function startHost(config: ServerConfig, engineUrl: string, logs: string[] = []): Promise<DownstreamServerHost> {
+  let host: DownstreamServerHost | undefined;
+  setDownstreamServerHooks({ start: async (next) => { host = next; } });
+  await startDownstreamServerHooks({
+    config, port: 0, markReloadPending: () => {},
+    engine: { connection: () => ({ url: engineUrl, password: "pw" }), refreshProviders: async () => undefined, syncWorkspaceMcp: async () => {} },
+    logger: { log: (level, message, fields) => logs.push(`${level}:${message}:${JSON.stringify(fields ?? {})}`) },
+  });
+  assert.ok(host);
+  return host;
+}
 
 test("without hooks nothing changes", () => {
   assert.equal(downstreamProviderGate(), null);
@@ -173,8 +271,13 @@ test("host: session activity, running sessions, MCP entries and the global conte
       response.end(JSON.stringify({ data: { ses_a: { type: "running" }, ses_b: { type: "idle" } } }));
       return;
     }
-    if (url.pathname === "/api/session/ses_a") {
-      response.end(JSON.stringify({ data: { id: "ses_a", title: "Offerte", parentID: null } }));
+    if (url.pathname === "/api/session/ses_a" || url.pathname === "/api/session/ses_b") {
+      const id = url.pathname.slice("/api/session/".length);
+      response.end(JSON.stringify({ data: { id, title: id === "ses_a" ? "Offerte" : "Planning", parentID: null, location: { directory: workspace } } }));
+      return;
+    }
+    if (url.pathname.startsWith("/api/session/") && url.pathname.endsWith("/message")) {
+      response.end(JSON.stringify({ data: [] }));
       return;
     }
     response.writeHead(404).end();
@@ -182,14 +285,8 @@ test("host: session activity, running sessions, MCP entries and the global conte
   await new Promise<void>((resolve) => engine.listen(0, "127.0.0.1", resolve));
   const address = engine.address();
   assert.ok(address && typeof address === "object");
-  const previousState = process.env.OPENWORK_SERVER_STATE_PATH;
-  delete process.env.OPENWORK_SERVER_STATE_PATH;
-  const config: ServerConfig = {
-    host: "127.0.0.1", port: 0, token: "test", hostToken: "host-test", configPath: join(root, "server.json"),
-    approval: { mode: "auto", timeoutMs: 1000 }, corsOrigins: [], authorizedRoots: [], readOnly: false,
-    workspaces: [{ id: "ws_1", name: "Brein", path: workspace, preset: "starter", workspaceType: "local" }],
-    startedAt: Date.now(), tokenSource: "generated", hostTokenSource: "generated", logFormat: "json", logRequests: false,
-  };
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_1", path: workspace }]);
   let host: DownstreamServerHost | undefined;
   setDownstreamServerHooks({ start: async (next) => { host = next; } });
   try {
@@ -211,8 +308,13 @@ test("host: session activity, running sessions, MCP entries and the global conte
     sseClient.write(`data: ${JSON.stringify({ type: "session.execution.succeeded", data: { sessionID: "ses_a" } })}\r\n\r`);
     sseClient.write(`\n`);
     sseClient.write(`data: ${JSON.stringify({ type: "session.execution.started", data: { sessionID: "ses_b" } })}\r\n\r\n`);
-    for (let attempt = 0; attempt < 50 && events.length < 3; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.deepEqual(events, ["ws_1:ses_a:running:", "ws_1:ses_a:idle:succeeded", "ws_1:ses_b:running:"]);
+    await until(() => events.length >= 3);
+    // Each conversation waits for its own home lookup: the order holds per conversation.
+    assert.deepEqual(events.filter((event) => event.includes(":ses_a:")), ["ws_1:ses_a:running:", "ws_1:ses_a:idle:succeeded"]);
+    assert.deepEqual(events.filter((event) => event.includes(":ses_b:")), ["ws_1:ses_b:running:"]);
+    assert.equal(events.length, 3);
+    assert.equal(await host.workspaceForSession("ses_a"), "ws_1");
+    assert.equal(await host.workspaceForSession("not-an-engine-session"), null);
     stop();
 
     assert.deepEqual(await host.runningSessions("ws_1"), ["ses_a"]);
@@ -262,8 +364,7 @@ test("host: session activity, running sessions, MCP entries and the global conte
     sseClient?.end();
     engine.closeAllConnections();
     engine.close();
-    if (previousState === undefined) delete process.env.OPENWORK_SERVER_STATE_PATH;
-    else process.env.OPENWORK_SERVER_STATE_PATH = previousState;
+    restore();
     await rm(root, { recursive: true, force: true });
   }
 });
@@ -274,38 +375,12 @@ test("host: a workspace made a moment ago is followed before its first turn, not
   const fresh = join(root, "nieuw");
   await mkdir(first, { recursive: true });
   await mkdir(fresh, { recursive: true });
-  const clients = new Map<string, ServerResponse>();
-  const engine = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://engine");
-    if (url.pathname === "/api/event") {
-      response.writeHead(200, { "content-type": "text/event-stream" });
-      response.flushHeaders();
-      clients.set(url.searchParams.get("location[directory]") ?? "", response);
-      return;
-    }
-    response.writeHead(404).end();
-  });
-  await new Promise<void>((resolve) => engine.listen(0, "127.0.0.1", resolve));
-  const address = engine.address();
-  assert.ok(address && typeof address === "object");
-  const previousState = process.env.OPENWORK_SERVER_STATE_PATH;
-  delete process.env.OPENWORK_SERVER_STATE_PATH;
-  const config: ServerConfig = {
-    host: "127.0.0.1", port: 0, token: "test", hostToken: "host-test", configPath: join(root, "server.json"),
-    approval: { mode: "auto", timeoutMs: 1000 }, corsOrigins: [], authorizedRoots: [], readOnly: false,
-    workspaces: [{ id: "ws_1", name: "Eerste", path: first, preset: "starter", workspaceType: "local" }],
-    startedAt: Date.now(), tokenSource: "generated", hostTokenSource: "generated", logFormat: "json", logRequests: false,
-  };
-  let host: DownstreamServerHost | undefined;
-  setDownstreamServerHooks({ start: async (next) => { host = next; } });
+  const engine = await fakeEngine(new Map([["ses_new", { directory: fresh }]]));
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_1", path: first }]);
   const events: string[] = [];
   try {
-    await startDownstreamServerHooks({
-      config, port: 0, markReloadPending: () => {},
-      engine: { connection: () => ({ url: `http://127.0.0.1:${address.port}`, password: "pw" }), refreshProviders: async () => undefined, syncWorkspaceMcp: async () => {} },
-      logger: { log: () => {} },
-    });
-    assert.ok(host);
+    const host = await startHost(config, engine.url);
     // Nobody listens: nothing to follow.
     assert.equal(await host.followSessions("ws_1"), false);
     const stop = host.onSessionActivity((activity) => events.push(`${activity.workspaceId}:${activity.sessionId}:${activity.state}`));
@@ -316,20 +391,143 @@ test("host: a workspace made a moment ago is followed before its first turn, not
     const startedAt = Date.now();
     assert.equal(await host.followSessions("ws_2"), true);
     assert.ok(Date.now() - startedAt < 2_000, "followed now, not at the 5 s reconcile");
-    const client = clients.get(fresh);
-    assert.ok(client);
-    client.write(`data: ${JSON.stringify({ type: "session.execution.started", data: { sessionID: "ses_new" } })}\n\n`);
-    client.write(`data: ${JSON.stringify({ type: "session.execution.succeeded", data: { sessionID: "ses_new" } })}\n\n`);
-    for (let attempt = 0; attempt < 50 && events.length < 2; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(engine.clients.get(fresh));
+    // Both streams hear the turn; only the stream of the conversation's own workspace passes it on.
+    engine.broadcast("session.execution.started", "ses_new");
+    engine.broadcast("session.execution.succeeded", "ses_new");
+    await until(() => events.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     assert.deepEqual(events, ["ws_2:ses_new:running", "ws_2:ses_new:idle"]);
     assert.equal(await host.followSessions("ws_unknown"), false);
     stop();
   } finally {
-    for (const client of clients.values()) client.end();
-    engine.closeAllConnections();
     engine.close();
-    if (previousState === undefined) delete process.env.OPENWORK_SERVER_STATE_PATH;
-    else process.env.OPENWORK_SERVER_STATE_PATH = previousState;
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("host: a turn is activity of the workspace of its conversation's home, once, also with a workspace inside another", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-attribute-"));
+  const personal = join(root, "Mijn agent");
+  const nested = join(personal, "10 Projects", "Alfa");
+  const loose = join(root, "Los");
+  const worktree = join(root, "worktree");
+  const elsewhere = join(root, "Elders");
+  for (const folder of [nested, loose, worktree, elsewhere]) await mkdir(folder, { recursive: true });
+  const engine = await fakeEngine(new Map<string, FakeSession>([
+    ["ses_personal", { directory: personal }],
+    ["ses_alfa", { directory: nested }],
+    ["ses_loose", { directory: loose }],
+    // A sub-task runs in a worktree; it belongs to its parent's home.
+    ["ses_child", { directory: worktree, parentID: "ses_loose" }],
+    ["ses_elsewhere", { directory: elsewhere }],
+  ]));
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_personal", path: personal }, { id: "ws_alfa", path: nested }, { id: "ws_loose", path: loose }]);
+  const events: string[] = [];
+  const logs: string[] = [];
+  try {
+    // A conversation the app made has its home recorded: no engine read needed.
+    await createV2SessionHomes(config, async () => { throw new Error("not read"); }).created("ses_personal", personal);
+    const host = await startHost(config, engine.url, logs);
+    const stop = host.onSessionActivity((activity) => events.push(`${activity.workspaceId}:${activity.sessionId}:${activity.state}:${activity.outcome ?? ""}`));
+    for (const id of ["ws_personal", "ws_alfa", "ws_loose"]) assert.equal(await host.followSessions(id), true);
+    assert.equal(engine.clients.size, 3);
+
+    for (const session of ["ses_elsewhere", "ses_personal", "ses_alfa", "ses_loose", "ses_child"]) {
+      engine.broadcast("session.execution.started", session);
+      engine.broadcast("session.execution.succeeded", session);
+    }
+    await until(() => events.length >= 8 && engine.reads.has("ses_elsewhere"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const of = (session: string) => events.filter((event) => event.includes(`:${session}:`));
+    assert.deepEqual(of("ses_personal"), ["ws_personal:ses_personal:running:", "ws_personal:ses_personal:idle:succeeded"]);
+    // Inside the personal folder, yet its own workspace: the innermost, not the one around it.
+    assert.deepEqual(of("ses_alfa"), ["ws_alfa:ses_alfa:running:", "ws_alfa:ses_alfa:idle:succeeded"]);
+    assert.deepEqual(of("ses_loose"), ["ws_loose:ses_loose:running:", "ws_loose:ses_loose:idle:succeeded"]);
+    assert.deepEqual(of("ses_child"), ["ws_loose:ses_child:running:", "ws_loose:ses_child:idle:succeeded"]);
+    // Its home is no workspace's folder: no activity, and no warning (the home was read).
+    assert.deepEqual(of("ses_elsewhere"), []);
+    assert.equal(events.length, 8);
+    assert.deepEqual(logs.filter((line) => line.startsWith("warn:")), []);
+    // Three streams heard each event; the home was read once, and not at all when the app recorded it.
+    assert.equal(engine.reads.get("ses_alfa"), 1);
+    assert.equal(engine.reads.get("ses_personal"), undefined);
+    assert.equal(await host.workspaceForSession("ses_alfa"), "ws_alfa");
+    assert.equal(await host.workspaceForSession("ses_child"), "ws_loose");
+    assert.equal(await host.workspaceForSession("ses_elsewhere"), null);
+
+    // A later turn is attributed from the kept home: no new read.
+    engine.broadcast("session.execution.started", "ses_alfa");
+    engine.broadcast("session.execution.interrupted", "ses_alfa");
+    await until(() => of("ses_alfa").length >= 4);
+    assert.deepEqual(of("ses_alfa").slice(2), ["ws_alfa:ses_alfa:running:", "ws_alfa:ses_alfa:idle:interrupted"]);
+    assert.equal(engine.reads.get("ses_alfa"), 1);
+
+    // The home is kept, not the answer "no workspace": once that folder becomes a workspace, its turns count there.
+    config.workspaces.push({ id: "ws_elsewhere", name: "Elders", path: elsewhere, preset: "starter", workspaceType: "local" });
+    assert.equal(await host.followSessions("ws_elsewhere"), true);
+    engine.broadcast("session.execution.started", "ses_elsewhere");
+    await until(() => of("ses_elsewhere").length >= 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(of("ses_elsewhere"), ["ws_elsewhere:ses_elsewhere:running:"]);
+    assert.equal(engine.reads.get("ses_elsewhere"), 1);
+    stop();
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("host: a home that could not be read is tried again, and a failed lookup does not hide the conversation for good", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-retry-"));
+  const project = join(root, "Project");
+  const other = join(root, "Ander");
+  await mkdir(project, { recursive: true });
+  await mkdir(other, { recursive: true });
+  const sessions = new Map<string, FakeSession>([
+    // The engine stumbles once (a restart): the retry still finds the home, nothing is lost.
+    ["ses_once", { directory: project, failures: 1 }],
+    // The engine fails every try of the first lookup.
+    ["ses_flaky", { directory: project, failures: 3 }],
+  ]);
+  const engine = await fakeEngine(sessions);
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_project", path: project }, { id: "ws_other", path: other }]);
+  const events: string[] = [];
+  const logs: string[] = [];
+  try {
+    const host = await startHost(config, engine.url, logs);
+    const stop = host.onSessionActivity((activity) => events.push(`${activity.workspaceId}:${activity.sessionId}:${activity.state}`));
+    for (const id of ["ws_project", "ws_other"]) assert.equal(await host.followSessions(id), true);
+
+    engine.broadcast("session.execution.started", "ses_once");
+    engine.broadcast("session.execution.succeeded", "ses_once");
+    engine.broadcast("session.execution.started", "ses_flaky");
+    engine.broadcast("session.execution.failed", "ses_flaky");
+    await until(() => events.length >= 3, 150);
+    // ses_flaky's start waited for every try and is not passed on; the failure was not kept, so
+    // its end, queued behind it, read the home again and is heard. Per conversation the order holds.
+    assert.deepEqual(events, ["ws_project:ses_once:running", "ws_project:ses_once:idle", "ws_project:ses_flaky:idle"]);
+    // The event whose workspace stayed unknown leaves a trace, once, not once per stream.
+    const warnings = logs.filter((line) => line.startsWith("warn:"));
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0] ?? "", /home folder could not be read.*ses_flaky.*HTTP 500/);
+    assert.equal(engine.reads.get("ses_flaky"), 4);
+
+    // From now on the home is kept: the next turn is heard whole, without another read.
+    engine.broadcast("session.execution.started", "ses_flaky");
+    engine.broadcast("session.execution.succeeded", "ses_flaky");
+    await until(() => events.length >= 5);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(events.slice(3), ["ws_project:ses_flaky:running", "ws_project:ses_flaky:idle"]);
+    assert.equal(engine.reads.get("ses_flaky"), 4);
+    stop();
+  } finally {
+    engine.close();
+    restore();
     await rm(root, { recursive: true, force: true });
   }
 });
