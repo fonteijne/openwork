@@ -33,7 +33,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Afwijkingen tijdens de bouw van delen op verzoek"
-generated: {by: claude-fable-5-2, at: 2026-12-14T12:42:00.977Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T15:27:16.629Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS
