@@ -5,7 +5,8 @@ vervanging en zonder schakelaar (§9). De getallen bij "Omvang" zijn schattingen
 code, geen metingen. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
 
 In welke volgorde het gebouwd wordt, en door welke subagents, staat in
-[`delen-op-verzoek-bouwplan.md`](./delen-op-verzoek-bouwplan.md).
+[`delen-op-verzoek-bouwplan.md`](./delen-op-verzoek-bouwplan.md). Wat tijdens de bouw anders liep dan dit
+plan zegt, staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 ## Waarom
 
@@ -62,7 +63,7 @@ Wat daarbij opvalt:
 
 Wat **niet** verandert en waar we op kunnen bouwen: de AI doet geen git
 ([`sync-is-code`](../kennisbank/knowledge/besluiten/breinen/sync-is-code.md)), de geheimenscan en de
-grens van 10 MB vóór een commit, de modus via voorstel (`proposals.ts`, gebouwd), de vraagkaart van de
+grens van 10 MB vóór een commit, de vraagkaart van de
 engine (enkele keuze, meerkeuze en vrije tekst; `interaction-cards.tsx`), de voorstelkaart
 (`voorkeur_voorstellen`, `identiteit_voorstellen`: de AI stelt voor, de gebruiker klikt, de server
 schrijft), en commando's uit `@bonzaiwork/harness` die de composer vanzelf toont.
@@ -164,9 +165,10 @@ het veld. Het model vervangt daarom wat er is, voor elk project:
 | 8. Tests, e2e, documentatie, kennisbank | 3-4 |
 | **Totaal** | **ongeveer 24-34** |
 
-Daarnaast gaat er code weg die niemand meer raakt (§9a: de oude modi, het samenvoegen van conflicten,
-de sparse-checkout voor vertrouwen, de oude sjablonen, de OKF- en ICM-onderdelen). Dat is 3 tot 5 dagen
-en zit niet in het totaal.
+Daarnaast gaat er code weg die niemand meer raakt (§9a: de oude modi, de sparse-checkout voor
+vertrouwen, de oude sjablonen, de OKF- en ICM-onderdelen). Dat was geschat op 3 tot 5 dagen en zit niet in
+het totaal. Het samenvoegen van conflicten blijft, voor een persoonlijk brein met een privérepo (§9d);
+de opruiming is daardoor kleiner.
 
 ## 4. Niet gekozen
 
@@ -223,7 +225,7 @@ Besloten op 11 en 14 december 2026; vastgelegd in de kennisbank als
 | V6 | Deelt een projectbrein rechtstreeks of als voorstel? | Rechtstreeks naar de hoofdbranch, zonder merge request. Gebruikers hoeven niets van git te weten; goedkeuren in de app komt na de MVP (§8) |
 | V7 | Vervangen zonder schakelaar, als afwijking van de regel in `AGENTS.md`? | Ja, met het besluit over UI v2 als precedent |
 | V8 | Gaan de OKF-onderdelen en de ICM-werkwijzen mee naar het nieuwe model? | Nee (§9a) |
-| V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee; een bestaande map kan als extra map gekoppeld worden |
+| V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee; een bestaande map kan als extra map gekoppeld worden. Die functie bestaat nog niet en komt niet in de MVP (§9d) |
 
 ### 9a. Wat er per onderdeel gebeurt
 
@@ -293,6 +295,19 @@ Wat erbij komt, bij het werkpakket uit §3a waar het voor nodig is:
 | `/security-review` | na 4 (delen) | De server schrijft in een kloon en er komt een junction; geen eigen reviewer, het bestaande commando |
 | Ontwerp en teksten | 7 (UI) | Screenshots van de demo tegen `DESIGN.md` en `.warden/skills/design-spec-review`: gewone woorden, geen begrippen uit git |
 | Gebruikerstest | 4 en 7, zodra de flow klikbaar is | Een agent die de flow headless doorloopt als iemand die het plan niet kent en meldt waar hij vastloopt |
+
+### 9d. Besloten aan het eind van fase 0
+
+Besloten op 14 december 2026, na de metingen en de verkenning van fase 0 (bouwplan §4).
+
+| | Vraag | Besloten |
+|---|---|---|
+| F1 | Wie beoordeelt een push op vertrouwelijkheid, nu een reviewer zijn vrijgave soms niet mag zetten? | Een pre-push-hook van git zelf, die de push weigert als er geen geldig oordeel komt. Antwoordt de beoordeling niet, dan geeft de gebruiker zelf vrij. Een hook van het type agent is gemeten en niet gekozen: hij laat een push door bij een timeout en mist verschillende manieren om een push te schrijven |
+| F2 | Blijft de modus via voorstel (`proposals.ts`)? | Nee, hij gaat weg voor projectbreinen, samen met `auto` en `manual`. De voorstelkaarten voor voorkeuren en identiteit zijn een ander mechanisme en blijven; de deelkaart bouwt daarop voort |
+| F3 | Wat gebeurt er met de synchronisatie van een persoonlijk brein met een eigen repository (V1)? | Die blijft, met het bijwerken en het samenvoegen van conflicten. De code maakt geen onderscheid tussen een projectbrein en een persoonlijk brein, alleen of er een repository op afstand is. Weg gaat wat een projectbrein per beurt vastlegt en verstuurt, en de modi |
+| F4 | Komt "een bestaande map als extra map koppelen" (V9) in de MVP? | Nee. De functie bestaat niet zoals V9 hem bedoelt; het scherm "Nieuw project" zegt er niets over |
+| F5 | Hoe wordt de lektoets gedraaid zonder key voor een model in de bouwomgeving? | Met een agent die de rol van het product speelt. Vóór de livegang draait een mens hem één keer met het model van het product |
+| F6 | Wacht de bouw op het samenvoegen van een PR per fase? | Nee. De fasen komen als opeenvolgende reeksen commits op één branch en één PR; de gebruiker voegt samen wanneer hij wil |
 
 ## 10. Nog te meten
 

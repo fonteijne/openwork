@@ -2,7 +2,8 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 14 december 2026.
-Er is nog niets gebouwd.
+Fase 0 loopt; aan het product is nog niets veranderd. Wat anders liep dan dit bestand of het plan zegt,
+staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
 resultaat samenvoegt en bewaakt dat elke fase af is voordat de volgende begint. Wat er gebouwd wordt en
@@ -61,6 +62,10 @@ hebt samengevoegd: daarvoor zijn de bouwers en de reviewers.
 - Laat zoekwerk over aan een verkenner (`Explore`) en houd alleen zijn conclusie: jouw context is voor de
   regie.
 
+**Afwijkingen.** Loopt iets anders dan dit bestand of het plan zegt (een andere keuze, een stap die anders
+ging, iets wat niet kon), zet het dan in
+[`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md), met wat er later nog mee moet.
+
 **Samenvoegen.** Na elke ronde voeg je de worktrees samen op de werkbranch, in de volgorde van de taken.
 Loopt het samenvoegen vast op een conflict, dan lost de bouwer van de latere taak het op, niet jij.
 
@@ -109,6 +114,9 @@ eigen bestand komen: het drukke bestand krijgt alleen de aansluiting.
 Deze beslist de gebruiker aan het eind van fase 0. Het advies staat erbij; zonder antwoord begin je niet
 aan fase 1.
 
+**Beslist op 14 december 2026:** bij alle zes het advies, voor punt 1, 3 en 4 het advies na de metingen
+(de tabel onder "Wat fase 0 opleverde"). Het staat in het plan (§9d).
+
 | | Punt | Advies |
 |---|---|---|
 | 1 | **De vrijgave op vertrouwelijkheid.** Nu zet de reviewer een markering in de git-map. De permissielaag van een sessie weigert dat soms, en dan staat de push vast | De push-hook laat de beoordeling zelf doen (een hook van het type agent), zodat er geen markering meer is die een agent zet. Fase 0 meet of dat type hook werkt; anders geeft de gebruiker per push vrij |
@@ -121,7 +129,8 @@ aan fase 1.
 ### Wat fase 0 opleverde
 
 Ronde 1 van fase 0 is gedaan op 14 december 2026. Het vertrekpunt is groen en staat in de PR. Wat de
-metingen en de verkenning zeggen over de open punten; de gebruiker heeft nog niet beslist.
+metingen en de verkenning zeggen over de open punten; de gebruiker heeft het advies in de laatste kolom
+overgenomen.
 
 | | Gevonden | Advies daarna |
 |---|---|---|

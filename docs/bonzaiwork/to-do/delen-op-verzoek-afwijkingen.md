@@ -1,0 +1,42 @@
+# Delen op verzoek: afwijkingen tijdens de bouw
+
+Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
+[`delen-op-verzoek-bouwplan.md`](./delen-op-verzoek-bouwplan.md) (het bouwplan). Bijgehouden door de
+regie-agent, vanaf 14 december 2026.
+
+Hier staat alles wat anders liep dan het plan of het bouwplan zegt: een andere keuze, een stap die
+anders ging, iets wat niet kon. Elke rij zegt waar het van afwijkt, wat er in plaats daarvan gebeurde,
+waarom, en wat er later nog mee moet. Een rij gaat niet weg als hij is opgepakt: hij krijgt dan in de
+laatste kolom wat ermee gedaan is.
+
+Wat het plan zelf al naar later schuift (plan §8, "Na de MVP") en wat een agent in de bouwomgeving niet
+kan doen (bouwplan, fase 8, de lijst bij het laatste stoppunt) staat daar en niet hier.
+
+## Afwijkingen van het plan
+
+| | Fase | Wijkt af van | Wat er gebeurde | Waarom | Later oppakken |
+|---|---|---|---|---|---|
+| P1 | 0 | Plan §3a ("het samenvoegen van conflicten" gaat weg) en §9a O | Het samenvoegen van conflicten en het bijwerken blijven in de code, voor een persoonlijk brein met een privérepo. Besloten door de gebruiker (bouwplan §4, punt 3) | De code maakt geen onderscheid tussen een projectbrein en een persoonlijk brein, alleen of er een repository op afstand is. Weghalen zou het persoonlijke brein met een privérepo breken | De opruiming is kleiner dan de 3 tot 5 dagen uit het plan. Twee apparaten op één persoonlijke repository is niet getest, en er is geen scherm om een persoonlijk brein op een tweede apparaat op te halen. Beoordelen vóór de livegang |
+| P2 | 0 | Plan §9, V9 ("een bestaande map kan als extra map gekoppeld worden") | Die functie bestaat niet en komt niet in de MVP. Het scherm "Nieuw project" zegt er niets over. Besloten door de gebruiker (bouwplan §4, punt 4) | Er is alleen een lijst "Mappen buiten dit project": een toestemming die voor alle projecten tegelijk geldt en met de v2-engine vergrendeld is | Bouwen (een opslag per project, werking met de v2-engine, de map als context aanbieden) of V9 aanpassen. Tot dan kan werk in een bestaande map buiten het persoonlijke brein niet aan een project hangen |
+| P3 | 0 | Plan §1 ("de modus via voorstel" als iets waar we op bouwen) | De modus via voorstel gaat weg voor projectbreinen, met `auto` en `manual`. Besloten door de gebruiker (bouwplan §4, punt 2) | De MVP deelt rechtstreeks (V6). De voorstelkaarten voor voorkeuren en identiteit zijn een ander mechanisme en blijven | Goedkeuren in de app (plan §8) bouwt de modus niet terug maar gaat over SSH. Een repository met een beschermde hoofdbranch geeft tot dan de fout "geen recht om te versturen" (fase 5) |
+| P4 | 0 | Plan §3, stap 3 (de AI vraagt met een vraagkaart wat er gedeeld wordt) | Gemeten: een commando stelt de vraagkaart niet zelf. De AI heeft in zo'n beurt het vraaghulpmiddel en gebruikt het als het commando dat opdraagt (metingen §6.1) | Zo werkt de engine. Het is geen andere flow, wel een afhankelijkheid: het model moet het commando opvolgen | De lektoets met het model van het product (fase 8, open punt 5) moet ook laten zien dat het model de vraag stelt |
+| P5 | 0 | Metingen §1 (één regel `edit:opencode.json`) | Eén regel sluit alleen `opencode.json` af. De engine laadt nog drie namen; twee regels sluiten ze alle vier af (metingen §6.2). Het bouwplan (fase 4) is aangepast | Gemeten in fase 0 | Fase 4 kiest tussen een `opencode.json` met deze twee regels en junctions, waar dit niet speelt |
+
+## Afwijkingen van het bouwplan
+
+| | Fase | Wijkt af van | Wat er gebeurde | Waarom | Later oppakken |
+|---|---|---|---|---|---|
+| B1 | 0 | Bouwplan §4, punt 1 (advies: een hook van het type agent) | Gekozen is een pre-push-hook van git zelf, die dicht faalt. Besloten door de gebruiker | Gemeten: de agent-hook laat een push door bij een timeout en mist `git -C … push`, `sh -c` en scripts. De hook van git vangt elke vorm van push | Niets, tenzij de beoordeling in de praktijk te vaak niet antwoordt; dan geeft de gebruiker steeds zelf vrij |
+| B2 | 0 | Bouwplan §1, "Pushen", stap 3 (de regie-agent zet de vrijgave nooit zelf) | Bij de eerste push van fase 0 zette de regie-agent de vrijgave, op uitdrukkelijk verzoek van de gebruiker. De reviewer had niets gevonden maar mocht de vrijgave van de permissielaag niet zetten | Dit is het geval uit open punt 1; de gebruiker gaf zelf vrij | Vervalt met ronde 3 van fase 0: de markering verdwijnt |
+| B3 | 0 | Bouwplan §1, "Pushen" (één keer per fase) | Fase 0 is twee keer gepusht: na ronde 1, vóór het stoppunt, en na ronde 3 | De bouwomgeving is tijdelijk; werk dat niet gepusht is, kan verdwijnen terwijl de regie-agent op de gebruiker wacht | Niets. Vóór elk stoppunt wordt gepusht |
+| B4 | 0 | Bouwplan §1 (één PR per fase) | Alle fasen komen als opeenvolgende reeksen commits op één branch en één draft-PR. Het bouwplan staat dit toe; de PR noemt per fase het bereik. Besloten door de gebruiker (bouwplan §4, punt 6) | De sessie kan maar op één branch werken | De PR wordt groot. Wie hem beoordeelt, doet dat per bereik. De pipeline op GitHub draait pas als de PR geen draft meer is |
+| B5 | 0 | Bouwplan §6 (de pipeline lokaal) | Het vertrekpunt en de pipeline zijn lokaal gedraaid met node 22.23.5 en bun 1.4.4. De pipeline pint node 24.22.1 en bun 1.3.13 | Dat zijn de versies in de bouwomgeving | De pipeline op GitHub moet één keer groen zijn vóór het samenvoegen |
+| B6 | 0 | Bouwplan §1 (elke bouwer in een eigen worktree) | Een worktree van een subagent begint op `main`, niet op de werkbranch. Elke bouwer zet zijn worktree eerst op de commit van de werkbranch | Zo maakt de omgeving worktrees aan | Niets; het staat in elke opdracht aan een bouwer |
+
+## Gevonden, buiten het plan
+
+Dingen die de bouw tegenkwam en die het plan niet noemt. Ze zijn niet opgelost, tenzij het erbij staat.
+
+| | Fase | Wat | Waar | Later oppakken |
+|---|---|---|---|---|
+| G1 | 0 | Sluit de gebruiker een vraagkaart, dan stopt de beurt. De knop heet "Overslaan" en de app gaat ervan uit dat de AI dan zelf verder beslist | `apps/bonzaiwork/src/features/chat/interaction-cards.tsx`; metingen §6.1 (`m5.question.skip`) | Voor `/delen` is stoppen het goede gedrag. De tekst van de knop en de aanname in de app moeten in fase 5 kloppen, voor elke vraagkaart |
