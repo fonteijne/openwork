@@ -6,6 +6,7 @@ script="$(git rev-parse --show-toplevel)/scripts/bonzaiwork/prepush.ts"
 if ! grep -q -e "--pre-push" "$script" 2>/dev/null; then
   echo "Push geweigerd: deze checkout heeft de controle vóór het pushen niet (scripts/bonzaiwork/prepush.ts --pre-push)." >&2
   echo "Push vanaf een checkout die hem wel heeft, of kijk zelf na wat je pusht en push met git push --no-verify." >&2
+  echo "Dat slaat deze hook helemaal over; een agent doet het alleen als jij erom vraagt." >&2
   exit 1
 fi
 if ! command -v bun >/dev/null 2>&1; then

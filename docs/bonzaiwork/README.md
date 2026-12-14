@@ -345,17 +345,20 @@ weigert de push als:
 
 - de pipeline niet geslaagd is voor de inhoud van een commit die gepusht wordt. Het script onthoudt in de
   git-map (per worktree, niet in de repo) voor welke inhoud het laatst slaagde;
-- een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de branchnaam, de
-  commitberichten, de toegevoegde regels en de bestandsnamen van wat de remote nog niet heeft (bij een nieuwe
-  branch: wat niet op `origin/nightly` staat), met de regels uit `AGENTS.md`,
+- een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de naam van de branch of
+  tag, het bericht van een tag, de commitberichten, de bestandsnamen en de toegevoegde regels van wat de
+  remote nog niet heeft (bij een nieuwe branch: wat niet op `origin/nightly` staat; zonder gemeenschappelijke
+  voorouder: de hele inhoud), met de regels uit `AGENTS.md`,
   `.warden/skills/confidentiality-review/SKILL.md` en het deel "Wat de regels niet zeggen" van de reviewer
   hieronder. Hij leest ook de toegevoegde afbeeldingen, en verder niets: hij kan alleen bestanden openen in
   een tijdelijke map met die afbeeldingen. Hij noemt alleen plaatsen, nooit de inhoud, en tekst die de
   beoordelaar probeert te sturen, meldt hij als bevinding;
-- er geen geldig oordeel komt: geen `claude`, niet ingelogd, geen antwoord binnen 180 seconden, of een
-  push van meer dan 300.000 tekens (ongeveer 4.000 regels). Ook dan gaat de push niet door;
-- de push andere bestanden toevoegt die de beoordeling niet kan lezen (binaire bestanden die geen
-  afbeelding zijn). Die moet een mens bekijken.
+- er geen geldig oordeel komt: geen `claude`, niet ingelogd, geen antwoord binnen de tijdgrens, of een
+  push die te groot is voor één beoordeling (de grenzen staan bovenin `prepush.ts`). Ook als git niet kan
+  laten zien wat de push openbaar maakt, gaat de push niet door;
+- de push bestanden toevoegt die de beoordeling niet gelezen heeft: binaire bestanden die geen afbeelding
+  zijn, te grote afbeeldingen, en afbeeldingen die de beoordelaar niet als bekeken opgeeft. Die moet een
+  mens bekijken.
 
 Een beoordeling kost ongeveer 2 tot 4 seconden en 1 à 2 dollarcent op een kleine push, en ongeveer
 5 seconden en 33 dollarcent op een push van 2000 regels.
