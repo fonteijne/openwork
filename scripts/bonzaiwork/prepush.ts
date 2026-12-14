@@ -19,7 +19,7 @@
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = { needs?: string | string[]; steps: Step[] };
@@ -36,7 +36,8 @@ const git = (...args: string[]) => run(args).stdout.trim();
 const gitOk = (...args: string[]) => run(args).status === 0;
 const root = git("rev-parse", "--show-toplevel");
 process.chdir(root);
-const record = git("rev-parse", "--path-format=absolute", "--git-path", "bonzaiwork-prepush");
+// --git-path answers relative to the current directory, which is now the root (--path-format needs git 2.31).
+const record = resolve(git("rev-parse", "--git-path", "bonzaiwork-prepush"));
 const passed = (tree: string) => { try { return readFileSync(record, "utf8").trim() === tree; } catch { return false; } };
 
 /** The review gets one call: a larger push is refused, not split. */
@@ -116,17 +117,6 @@ const section = (path: string, heading: string) => {
   return text.slice(start + 1, end < 0 ? undefined : end).trim();
 };
 
-/**
- * A `git diff` the usual settings of the user cannot change: no external diff, textconv, colour, other
- * prefixes, extra context between hunks, submodule log or ignored submodules, and attributes from no tree
- * or file (a pushed .gitattributes could make an image read as text).
- */
-const DIFF = [
-  "-c", "core.quotePath=false", "-c", "core.attributesFile=", `--attr-source=${EMPTY_TREE}`, "diff", "--no-renames",
-  "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--submodule=short", "--ignore-submodules=none",
-  "--inter-hunk-context=0", "--src-prefix=a/", "--dst-prefix=b/",
-];
-
 /** A file name from a diff header: git quotes it C-style when it holds a tab, newline, quote or backslash. */
 const headerPath = (header: string) => {
   const name = header.replace(/\t$/, ""); // git adds a tab after a name with a space; a tab in a name is quoted
@@ -155,6 +145,22 @@ const addedLines = (diff: string, commit: string) => {
 function prePush(): never {
   // log, diff and cat-file follow refs/replace; a push sends the objects themselves.
   process.env.GIT_NO_REPLACE_OBJECTS = "1";
+
+  /**
+   * A `git diff` the usual settings of the user cannot change: no external diff, textconv, colour, other
+   * prefixes, extra context between hunks, submodule log or ignored submodules, and attributes from no tree
+   * or file (a pushed .gitattributes could make an image read as text). An older git lacks two of these
+   * options and stops on them; it goes on without them. Without --no-relative it has no diff.relative
+   * either; without --attr-source the README names what stays open.
+   */
+  const knows = (...option: string[]) => gitOk(...option, "--quiet", EMPTY_TREE, EMPTY_TREE);
+  const DIFF = [
+    "-c", "core.quotePath=false", "-c", "core.attributesFile=",
+    ...(knows(`--attr-source=${EMPTY_TREE}`, "diff") ? [`--attr-source=${EMPTY_TREE}`] : []),
+    "diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color",
+    ...(knows("diff", "--no-relative") ? ["--no-relative"] : []),
+    "--submodule=short", "--ignore-submodules=none", "--inter-hunk-context=0", "--src-prefix=a/", "--dst-prefix=b/",
+  ];
   const pushes = readFileSync(0, "utf8").split("\n").filter(Boolean).map((line) => line.split(" "))
     .map(([, local = "", remoteRef = "", remote = ""]) => ({ local, remoteRef, remote }))
     .filter(({ local }) => !ZERO.test(local)); // deleting a ref publishes nothing

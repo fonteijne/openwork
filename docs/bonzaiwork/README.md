@@ -369,7 +369,9 @@ Deze controle vangt vergissingen van wie te goeder trouw pusht. Ze is geen slot 
 omzeilen (die heeft `--no-verify`), en ongebruikelijke lokale instellingen van git kunnen het materiaal nog
 veranderen; de gewone instellingen niet. Bekende grenzen: `.git/info/attributes` kan een afbeelding als
 tekst laten doorgaan; een commitbericht met een stuurteken of een afwijkende logcodering geeft een weigering
-met een onduidelijke melding; een bestandsnaam met stuurtekens komt ongefilterd in de melding.
+met een onduidelijke melding; een bestandsnaam met stuurtekens komt ongefilterd in de melding. Met een git
+ouder dan 2.41 slaat de controle `--attr-source` over, en kan een `.gitattributes` in de push of de werkmap
+een afbeelding als tekst laten doorgaan.
 
 Een beoordeling kost ongeveer 2 tot 4 seconden en 1 à 2 dollarcent op een kleine push, en ongeveer
 5 seconden en 33 dollarcent op een push van 2000 regels.
