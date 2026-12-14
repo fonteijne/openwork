@@ -353,8 +353,9 @@ De reviewers staan in `.claude/agents/`. Ze beoordelen alleen en geven een rappo
 werk deed lost de bevindingen op en start daarna een nieuwe reviewer. Zo beoordeelt niemand zijn eigen
 werk.
 
-`check-patches.mjs` waarschuwt bovendien als een upstream-bestand op de branch is gewijzigd en zijn rij in
-`PATCHES.md` niet: de reden in die rij kan dan verouderd zijn.
+`check-patches.mjs` faalt bovendien als onze wijziging aan een upstream-bestand op de branch is veranderd en
+zijn rij in `PATCHES.md` niet: de reden in die rij is dan niet nagekeken. Het vergelijkt de wijziging
+zelf, niet het bestand, zodat een upstream-sync die het bestand eromheen verandert niets afdwingt.
 
 Upstream heeft ±50 eigen workflows. Veel daarvan draaien op `push` naar
 `dev`, publiceren naar hun releases of hebben hun secrets nodig. Zet ze uit in GitHub → Actions per

@@ -18,7 +18,7 @@ sources:
   - id: vertrouwelijk
     resource: ../../../../../../.claude/agents/vertrouwelijkheid-review.md
     title: "Subagent vertrouwelijkheid-review"
-generated: {by: claude-code, at: 2026-12-14T12:31:41.654Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T12:42:00.977Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS
@@ -54,8 +54,8 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 - De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De vrijgave
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
   te herstellen.
-- `check-patches.mjs` waarschuwt als een upstream-bestand op de branch wijzigde en zijn rij in `PATCHES.md`
-  niet.[^readme]
+- `check-patches.mjs` faalt als onze wijziging aan een upstream-bestand op de branch veranderde en zijn rij
+  in `PATCHES.md` niet. Een waarschuwing zou in de uitvoer van de pipeline niet gezien worden.[^readme]
 
 ## Niet gekozen
 
