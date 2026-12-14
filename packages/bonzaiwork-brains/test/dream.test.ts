@@ -364,14 +364,14 @@ describe("de nachtelijke droom", () => {
     expect(fake.state.ran).toEqual([DREAM_SYSTEM]);
   });
 
-  test("losgekoppeld: de routine gaat weg", async () => {
+  test("het persoonlijke brein loskoppelen kan niet: de routine blijft", async () => {
     const { fake, call, hooks: current } = await dreamWorld();
     await current.dreaming.reconcile();
     expect(fake.state.routines).toHaveLength(1);
     const disconnect = await call("DELETE", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_mijn" });
-    expect(disconnect.status).toBe(200);
+    expect(disconnect.status).toBe(409);
     await current.dreaming.reconcile();
-    expect(fake.state.routines).toEqual([]);
+    expect(fake.state.routines).toHaveLength(1);
   });
 
   test("BONZAIWORK_DREAMING=0: geen routine, de schakelaar zit op slot, en het hulpmiddel weigert", async () => {

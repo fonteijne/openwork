@@ -144,7 +144,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
       return;
     }
     if (!personal) {
-      // Disconnected: the rounds have no brain to work from, so they go; they come back with a brain.
+      // No personal brain yet (before the first start): the rounds have no brain to work from, so there are none; they come with the brain.
       // Not known yet (the brains are still starting): what exists stays as it is.
       if (options.brains?.personalConnected?.() === false && roundsSignature !== "none") {
         await routines.removeSystem(AGENT_PREFIX);

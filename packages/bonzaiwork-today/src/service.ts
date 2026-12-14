@@ -120,8 +120,9 @@ export function createTodayService(deps: TodayDeps) {
     if (!enabled()) return { enabled: false, blocked: null, ...base };
     store.prune(now, today);
     const found = await scan();
+    // Before the first start the server has no personal brain yet; the app makes it on its first screen.
     if (!found.brains.some((brain) => brain.kind === "personal")) {
-      return { enabled: true, blocked: "Maak eerst je agent aan (pagina Agent). De rondes op Vandaag werken van daaruit.", ...base, handles: found.handles };
+      return { enabled: true, blocked: "Je agent is er nog niet. Vandaag werkt zodra BonzaiWork klaar is met de eerste start.", ...base, handles: found.handles };
     }
     void refreshMeetings();
     const open = found.todos.filter((todo) => !todo.done);
@@ -302,7 +303,7 @@ export function createTodayService(deps: TodayDeps) {
       const clean = thought.replace(/\s+/g, " ").trim().slice(0, 2000);
       if (!clean) throw new TodayError(400, "empty_thought", "Er is niets om te parkeren.");
       const personal = (await deps.brains()).find((brain) => brain.kind === "personal");
-      if (!personal) throw new TodayError(409, "no_personal_brain", "Maak eerst je agent aan.");
+      if (!personal) throw new TodayError(409, "no_personal_brain", "Je agent is er nog niet, dus er is nog geen plek om dit te parkeren.");
       const entry = await parkThought(personal.root, clean, new Date(deps.now()));
       await deps.changed(personal.id);
       return entry;

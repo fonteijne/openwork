@@ -327,7 +327,7 @@ export function createDreaming(options: {
     }
     const personal = options.personal();
     if (!personal) {
-      // Disconnected: no brain to dream in. Not known yet (still starting): what exists stays.
+      // No personal brain yet (before the first start): no brain to dream in. Not known yet (still starting): what exists stays.
       if (options.personalConnected() === false && exists()) await routines.removeSystem(DREAM_SYSTEM);
       return;
     }

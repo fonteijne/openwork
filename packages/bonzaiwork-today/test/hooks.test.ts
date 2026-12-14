@@ -157,7 +157,7 @@ describe("uit tot je het aanzet (T10)", () => {
     expect(killed.service.enabled()).toBe(false);
   });
 
-  test("het persoonlijke brein losgekoppeld: de rondes gaan weg en komen terug met een brein; zolang de breinen starten blijft alles staan", async () => {
+  test("nog geen persoonlijk brein (vóór de eerste start): geen rondes, ze komen met het brein; zolang de breinen starten blijft alles staan", async () => {
     await enable();
     expect(routines.systemRoutines("agent.")).toHaveLength(3);
     personal = null;
@@ -166,7 +166,8 @@ describe("uit tot je het aanzet (T10)", () => {
     personal = false;
     await hooks.reconcile();
     expect(routines.systemRoutines("agent.")).toEqual([]);
-    expect((await view()).blocked).toContain("Maak eerst je agent aan");
+    expect((await view()).blocked).toBe("Je agent is er nog niet. Vandaag werkt zodra BonzaiWork klaar is met de eerste start.");
+    expect((await call("POST", "/bonzaiwork/today/park", { text: "idee" })).body).toMatchObject({ code: "no_personal_brain" });
     personal = true;
     await hooks.reconcile();
     expect(routines.systemRoutines("agent.").map((round) => round.workspaceId)).toEqual(["ws-mijn", "ws-mijn", "ws-mijn"]);
