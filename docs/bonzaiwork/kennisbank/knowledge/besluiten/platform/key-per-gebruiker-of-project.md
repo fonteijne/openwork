@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
 status: draft
 ---
 # Key per gebruiker of per project

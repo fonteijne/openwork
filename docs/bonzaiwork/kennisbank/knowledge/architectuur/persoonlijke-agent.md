@@ -14,7 +14,7 @@ sources:
   - id: routes
     resource: ../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
 status: draft
 ---
 # Persoonlijke agent
