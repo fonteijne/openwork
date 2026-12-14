@@ -93,6 +93,7 @@ export type SecretInputProps = {
   /** `md` (default) the compact pill; `lg` the 48px soft field next to `Input size="lg"`. */
   size?: ControlSize;
   onPresenceChange?: (present: boolean) => void;
+  /** Enter in the field; by default it submits the surrounding form. */
   onSubmit?: () => void;
 };
 
@@ -141,7 +142,9 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              props.onSubmit?.();
+              // Without its own handler, Enter sends the form the field sits in (a disabled button is no obstacle).
+              if (props.onSubmit) props.onSubmit();
+              else event.currentTarget.form?.requestSubmit();
             }
           }}
         />

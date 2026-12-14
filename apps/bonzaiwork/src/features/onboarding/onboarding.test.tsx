@@ -65,6 +65,14 @@ function type(input: HTMLInputElement, value: string) {
   });
 }
 
+/** A real key press in a field: keydown (what the app listens to), then keyup. */
+function pressEnter(input: HTMLInputElement) {
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+  });
+}
+
 const begin = () => act(() => field("litellm-key-submit").click());
 const button = () => document.querySelector<HTMLButtonElement>('[data-testid="litellm-key-submit"]');
 const alertText = () => [...document.querySelectorAll('[role="alert"]')].map((node) => node.textContent ?? "").join(" | ");
@@ -108,6 +116,16 @@ describe("De eerste start", () => {
     expect(window.location.hash).toContain(`#/p/${projects[1]?.id}`);
   });
 
+  it("start Begin met Enter in het keyveld", async () => {
+    const backend = empty();
+    await render(backend);
+    type(field("project-name"), "Offertes");
+    type(field("litellm-key-input"), GOOD_KEY);
+    pressEnter(field("litellm-key-input"));
+    await until(async () => window.location.hash.startsWith("#/p/"));
+    expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+  });
+
   it("blijft zolang het duurt bij één knop die bezig is, en doet niets twee keer bij nog een klik", async () => {
     const backend = empty();
     let release: () => void = () => undefined;
@@ -120,8 +138,8 @@ describe("De eerste start", () => {
     await until(() => registrations === 1);
     expect(button()?.textContent).toBe(copy.onboarding.beginning);
     expect(button()?.disabled).toBe(true);
-    // Enter in het keyveld verstuurt het formulier ook terwijl de knop uit staat.
-    act(() => field("litellm-key-input").form?.requestSubmit());
+    // Enter in het keyveld probeert het formulier ook te versturen terwijl de knop uit staat; er start niets bij.
+    pressEnter(field("litellm-key-input"));
     await settle();
     expect(registrations).toBe(1);
     release();

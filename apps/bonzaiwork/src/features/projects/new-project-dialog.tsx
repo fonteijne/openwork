@@ -93,6 +93,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   }, [props.open, reset, abandon]);
 
   const submit = async () => {
+    // Enter in the key field submits the form while the button is disabled: one run at a time.
+    if (pending.current) return;
     const fromBrain = source === "brain";
     if (fromBrain && !check?.ok) {
       setFormError(copy.brain.testFirst);

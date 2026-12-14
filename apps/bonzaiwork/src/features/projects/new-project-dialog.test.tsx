@@ -93,4 +93,19 @@ describe("Nieuw project", () => {
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.teamLocked);
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.privateTitle);
   });
+
+  it("maakt het project met Enter in het keyveld, en maar één keer bij een tweede Enter", async () => {
+    const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+    await render(backend);
+    const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
+    const key = document.querySelector<HTMLInputElement>(`input[placeholder="${copy.newProject.keyPlaceholder}"]`);
+    if (!name || !key) throw new Error("dialog fields missing");
+    type(name, "Enter-project");
+    type(key, "sk-demo-enter-1234");
+    const enter = () => act(() => void key.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    enter();
+    enter();
+    await settle(900);
+    expect((await backend.projects.list()).filter((project) => project.name === "Enter-project")).toHaveLength(1);
+  });
 });

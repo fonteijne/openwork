@@ -63,7 +63,7 @@ export function useFirstStart() {
   const client = useQueryClient();
   const status = useStatus();
   const draft = useProjectDraft();
-  // Enter in the key field submits the form while the button is disabled: one run at a time.
+  // Enter in the key field submits the form even while the button is disabled: one run at a time.
   const running = useRef(false);
 
   const begin = async (): Promise<Project | null> => {
