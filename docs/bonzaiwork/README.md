@@ -343,8 +343,9 @@ git zelf (`scripts/bonzaiwork/git-hooks/pre-push`). Git dwingt hem af, dus elke 
 Claude Code-sessie, uit een script of met de hand. De hook laat het werk aan `prepush.ts --pre-push` en
 weigert de push als:
 
-- de pipeline niet geslaagd is voor de inhoud van een commit die gepusht wordt. Het script onthoudt in de
-  git-map (per worktree, niet in de repo) voor welke inhoud het laatst slaagde;
+- de pipeline niet geslaagd is voor de inhoud van de tip van een ref die gepusht wordt (de pipeline op GitHub
+  draait ook op de tip). Het script onthoudt in de git-map (per worktree, niet in de repo) voor welke inhoud
+  het laatst slaagde;
 - een beoordeling iets vindt. Eén aanroep van `claude -p` met model `sonnet` krijgt de naam van de branch of
   tag, het bericht van een tag, de commitberichten, de bestandsnamen en de toegevoegde regels van wat de
   remote nog niet heeft (bij een nieuwe branch: wat niet op `origin/nightly` staat; zonder gemeenschappelijke

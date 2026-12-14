@@ -7,7 +7,7 @@
  *                                                 .github/workflows/bonzaiwork.yml, so this runs what the
  *                                                 pipeline runs
  *   bun scripts/bonzaiwork/prepush.ts --pre-push  git's pre-push hook (git-hooks/pre-push): refuse the
- *                                                 push unless the pipeline passed for every pushed commit
+ *                                                 push unless the pipeline passed for the tip of every pushed ref
  *                                                 and a review finds nothing confidential in what it makes
  *                                                 public
  *
@@ -19,7 +19,7 @@
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = { needs?: string | string[]; steps: Step[] };
@@ -235,6 +235,8 @@ function prePush(): never {
   ].join("\n");
 
   const dir = mkdtempSync(join(tmpdir(), "bonzaiwork-review-"));
+  // refuse() exits on the spot; the extracted images go with it.
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
   for (const { path, file, local } of images) {
     const out = openSync(join(dir, file), "w");
     const extracted = spawnSync("git", ["cat-file", "blob", `${local}:${path}`], { stdio: ["ignore", out, "ignore"] });
@@ -245,10 +247,10 @@ function prePush(): never {
   const { CLAUDECODE: _session, ...env } = process.env;
   const started = Date.now();
   const review = spawnSync("claude", [
-    "-p", "--model", "sonnet", "--tools", "Read", "--restricted", "--setting-sources", "", "--no-session-persistence",
+    "-p", "--model", "sonnet", "--tools", "Read", "--restricted", "--strict-mcp-config", "--disable-slash-commands",
+    "--setting-sources", "", "--no-session-persistence",
     "--system-prompt", system, "--output-format", "json", "--json-schema", JSON.stringify(VERDICT),
   ], { cwd: dir, env, input: `${fence} BEGIN\n${material}\n${fence} EINDE\n`, encoding: "utf8", timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
-  rmSync(dir, { recursive: true, force: true });
 
   const seconds = (Date.now() - started) / 1000;
   const code = review.error && "code" in review.error ? review.error.code : null;
@@ -267,7 +269,7 @@ function prePush(): never {
     );
   }
   const spent = `${seconds.toFixed(0)} s`;
-  const missed = images.filter(({ file }) => !verdict.bekeken.includes(file)).map(({ path }) => path);
+  const missed = images.filter(({ file }) => !verdict.bekeken.map((seen) => basename(seen)).includes(file)).map(({ path }) => path);
   if (!verdict.ok || verdict.bevindingen.length) {
     // Only places are printed: a place the reviewer wrote in another form could carry the content.
     const place = (plaats: string) => {
