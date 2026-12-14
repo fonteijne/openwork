@@ -118,6 +118,27 @@ aan fase 1.
 | 5 | **De lektoets met het echte model.** In de bouwomgeving is geen key voor een model; de toets draait daar met een agent die de rol van het product speelt | Zo bouwen, en vóór de livegang één keer door een mens laten draaien met het echte model (fase 8) |
 | 6 | **Samenvoegen van de PR's.** De regie-agent kan niet samenvoegen | Niet wachten: de volgende fase bouwt voort op de vorige; de gebruiker voegt samen op de stoppunten |
 
+### Wat fase 0 opleverde
+
+Ronde 1 van fase 0 is gedaan op 14 december 2026. Het vertrekpunt is groen en staat in de PR. Wat de
+metingen en de verkenning zeggen over de open punten; de gebruiker heeft nog niet beslist.
+
+| | Gevonden | Advies daarna |
+|---|---|---|
+| 1 | Een hook van het type agent werkt: een schone commit ging drie van de drie keer door, een commit met een verzonnen klantnaam werd drie van de drie keer geweigerd, ook als een subagent pushte. Het kost ongeveer 2,5 seconde en 2 à 3 dollarcent per push, gemeten op een kleine diff. Als poort is hij zwak: bij een timeout of zonder oordeel gaat de push door, en `git -C … push`, `sh -c` en een script gaan er ongezien langs. Hij is in de documentatie van Claude Code als experimenteel gemerkt. Ook gemeten: een pre-push-hook van git zelf die de commitberichten en de diff aan één beoordeling zonder hulpmiddelen geeft en de push weigert als er geen geldig oordeel komt. Die vangt elke vorm van push, ook buiten een sessie | De pre-push-hook van git, die dicht faalt. Antwoordt de beoordeling niet, dan geeft de gebruiker per push vrij. Niet gemeten: een grote diff, en afbeeldingen (die leest zo'n beoordeling niet) |
+| 2 | De modus via voorstel staat los van de voorstelkaarten voor voorkeuren en identiteit: een ander type, een andere opslag, andere routes en andere schermen. Weghalen raakt de kaarten niet | Ongewijzigd: weghalen |
+| 3 | De code maakt bijna nergens onderscheid tussen een projectbrein en een persoonlijk brein; het verschil is of er een repository op afstand is. Een persoonlijk brein met een privérepo ("Privérepo koppelen" bestaat) loopt door hetzelfde bijwerken, versturen, samenvoegen van conflicten en vertrouwen als een projectbrein. Er is dus weinig dat "uitsluitend een projectbrein raakt" | Ongewijzigd, met een kleinere opruiming dan het plan schat: het samenvoegen van conflicten en het bijwerken blijven, voor het persoonlijke brein. Weg gaat wat een projectbrein per beurt vastlegt en verstuurt, en de modi |
+| 4 | De functie bestaat niet zoals V9 hem bedoelt. Er is een lijst "Mappen buiten dit project", maar die is alleen een toestemming, geldt voor alle projecten tegelijk en is met de v2-engine vergrendeld | Buiten de MVP; het scherm "Nieuw project" zegt er niets over |
+
+Twee dingen die de metingen erbij vonden:
+
+- Een commando stelt de vraagkaart niet zelf: in een beurt die met een commando begint, heeft de AI het
+  vraaghulpmiddel en gebruikt het als het commando dat opdraagt (metingen §6.1). Of het model van het
+  product dat ook doet, hoort bij open punt 5.
+- Sluit de gebruiker een vraagkaart, dan stopt de beurt. De knop heet nu "Overslaan" en de app gaat ervan
+  uit dat de AI dan zelf verder beslist. Voor `/delen` is stoppen het goede gedrag; de tekst en de
+  aanname in de app moeten in fase 5 kloppen.
+
 ## 5. Wie doet wat
 
 | Rol | Subagent | Wanneer | Wat hij teruggeeft |
@@ -274,7 +295,9 @@ en commando's van het team mee, en kan er niet in schrijven.
 | 4 | Reviews en push | reviewers | – | §6 |
 
 Kies in 4A één manier om te koppelen (een `opencode.json` in de werkmap of junctions; beide zijn gemeten,
-metingen §1) en gebruik die overal. Met een `opencode.json` hoort de regel uit de meting van fase 0 erbij.
+metingen §1) en gebruik die overal. Met een `opencode.json` horen de twee regels uit de meting van fase 0
+erbij (`edit:opencode.json*` en `edit:.opencode/opencode.json*`, metingen §6.2): één regel sluit alleen
+`opencode.json` zelf af, niet de andere namen die de engine ook laadt.
 
 De regel op `_gedeeld` is een vangrail, geen slot: `shell` gaat erlangs. Daarom controleert de server in
 fase 5 vóór elke deelactie dat de kloon schoon is.
