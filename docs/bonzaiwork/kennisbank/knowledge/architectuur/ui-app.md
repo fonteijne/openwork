@@ -68,7 +68,8 @@ als er een persoonlijk brein is en een project naast Mijn agent.[^delen]
 - Hangt de key aan een project, dan koppelt de eerste start dezelfde key aan Mijn agent en aan het eerste project.
 - Een verse server kent nog geen standaardmap. De app vraagt dan de thuismap aan de desktop-app en gebruikt
   `<thuismap>/BonzaiWork/…`. Zonder desktop-app en zonder project kent de server geen map, en het scherm zegt dat.
-- "Maak je agent" en "Loskoppelen" van het persoonlijke brein bestaan niet meer. Een bestaande map als
+- "Maak je agent" en "Loskoppelen" van het persoonlijke brein bestaan niet meer, en het persoonlijke project is
+  in de app niet weg te halen, te archiveren of met het team te delen. Een bestaande map als
   persoonlijk brein kiezen kan niet; een eigen privérepository koppelen kan nog.
 
 ## Project en sessie
