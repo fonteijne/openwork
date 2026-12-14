@@ -12,7 +12,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-code, at: 2026-12-14T09:49:42.360Z}
+generated: {by: claude-code, at: 2026-12-14T10:15:05.893Z}
 status: draft
 ---
 # Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag
@@ -30,7 +30,7 @@ Dit is de gekozen richting. Het is **nog niet gebouwd**; tot het gebouwd is besc
 [Per beurt vastleggen en versturen](per-beurt-vastleggen.md) wat de app doet.
 
 - **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je
-  agent".[^plan]
+  agent". Het mag een eigen repository op afstand hebben; dat is niet verplicht.[^plan]
 - **Een project maken doet twee dingen:** een werkmap onder `10 Projects/<Project>/` in het persoonlijke
   brein, waarin de sessies draaien, en een eigen map die via git gesynchroniseerd wordt: de gedeelde laag
   van het team. Een project blijft een workspace, dus een key per project blijft kunnen.[^plan]
@@ -42,6 +42,8 @@ Dit is de gekozen richting. Het is **nog niet gebouwd**; tot het gebouwd is besc
 - **De AI schrijft niet in de gedeelde laag.** De server schrijft de gekozen notities erin na akkoord van
   de gebruiker en legt vast en verstuurt. De AI doet nog steeds geen git
   ([Synchronisatie is code](sync-is-code.md)).[^plan]
+- **Een klik op iets gedeelds deelt dat ene bestand.** Een taak afvinken in de gedeelde laag is zelf het
+  verzoek; het wordt na 5 seconden gedeeld, zodat een misklik nog teruggedraaid kan worden.[^plan]
 - **De OKF-onderdelen en de ICM-werkwijzen gaan niet mee** naar dit model ("Klopt", de kennislijst, de
   nieuwsroutine, het wekelijks onderhoud, werkwijzen in stappen). Per onderdeel wordt gekozen tussen op
   slot zetten en weghalen.[^plan]
@@ -65,9 +67,8 @@ Dit is de gekozen richting. Het is **nog niet gebouwd**; tot het gebouwd is besc
 
 ## Nog open
 
-Waar het persoonlijke brein staat en of het een eigen repository op afstand mag hebben nu er projectwerk in
-komt; of een klik op iets gedeelds (een taak afvinken) meteen dat ene bestand deelt; en of een nieuw
-projectbrein standaard rechtstreeks deelt of als voorstel.[^plan]
+Of een nieuw projectbrein standaard rechtstreeks deelt of als voorstel met een merge request, en wat er per
+onderdeel gebeurt met wat op de oude indeling of op een sessie ín het brein leunt (plan §9a).[^plan]
 
 ## Niet gekozen
 
@@ -81,5 +82,5 @@ projectbrein standaard rechtstreeks deelt of als voorstel.[^plan]
 
 Zie [Breinen](../../architectuur/breinen.md).
 
-[^plan]: Plan delen op verzoek, §3a ("Het omgekeerde model" en "Uitgangspunt: breinen worden nog niet gebruikt"), §4 (K1) en §9.
+[^plan]: Plan delen op verzoek, §3a ("Het omgekeerde model" en "Uitgangspunt: breinen worden nog niet gebruikt"), §4 (K1), §9 en §9a.
 [^metingen]: Metingen, samenvatting en §1 tot en met §4.

@@ -472,6 +472,8 @@ Besloten op 11 en 14 december 2026; vastgelegd in de kennisbank als
 | V7 | Vervangen zonder schakelaar, als afwijking van de regel in `AGENTS.md`? | Ja, met het besluit over UI v2 als precedent |
 | V8 | Gaan de OKF-onderdelen en de ICM-werkwijzen mee naar het nieuwe model? | Nee; per onderdeel op slot of eruit |
 | V9 | Kan een project nog op een bestaande map buiten het persoonlijke brein staan (P1, P2)? | Nee; een bestaande map kan als extra map gekoppeld worden |
+| V1 | Mag het persoonlijke brein een eigen repository op afstand hebben, nu er projectwerk in komt? | Het mag, het is niet verplicht. Standaard lokaal met alleen geschiedenis |
+| V3 | Deelt een klik op iets gedeelds (een taak afvinken) meteen dat ene bestand (K5)? | Ja, na 5 seconden wachten, zodat een misklik nog teruggedraaid kan worden zonder dat er iets gedeeld is |
 
 Vervallen door het omgekeerde model: V2 (de toestemmingskaart als eerste stap). De AI schrijft niet meer in
 de gedeelde laag, dus de server schrijft na akkoord en de eigen deelkaart is de basis.
@@ -480,10 +482,46 @@ Nog open:
 
 | | Vraag | Advies |
 |---|---|---|
-| V1 | Waar komt het persoonlijke brein te staan, en mag het een eigen repository op afstand hebben nu er projectwerk in komt? | Standaard lokaal met alleen geschiedenis; een repository op afstand is een bewuste keuze van de organisatie |
-| V3 | Deelt een klik op iets gedeelds (een taak afvinken) meteen dat ene bestand (K5)? | Ja |
-| V6 | Deelt een nieuw projectbrein standaard rechtstreeks, of als voorstel met een merge request? | Rechtstreeks; als voorstel waar de repository een beschermde branch heeft |
-| V10 | Welke OKF- en ICM-onderdelen gaan op slot en welke gaan eruit (V8)? | Bij de bouw per onderdeel kiezen |
+| V6 | Deelt een nieuw projectbrein standaard rechtstreeks (de notities staan meteen op de hoofdbranch van het team), of als voorstel (ze komen op een eigen branch met een merge request en iemand keurt ze goed)? | Rechtstreeks; als voorstel waar de repository rechtstreeks versturen weigert |
+| V10 | Wat gebeurt er per onderdeel uit §9a? | Zie de kolom advies daar |
+
+### 9a. Onderdelen waarover nog beslist moet worden
+
+Onderdelen die uitgaan van de oude indeling van een brein (`knowledge/` volgens OKF, `workflows/` volgens
+ICM) of van een sessie die ín het brein draait. Een brein van het huidige sjabloon heeft geen `knowledge/`
+en geen `workflows/`; "nu" zegt wat het onderdeel daar doet.
+
+**Kennis (OKF)**
+
+| | Onderdeel | Waar | Nu in een brein van het huidige sjabloon | Advies |
+|---|---|---|---|---|
+| A | De kennislijst op het tabblad Brein en de pagina Agent | `features/brain/knowledge.tsx` | Zegt "Nog geen kennis vastgelegd" | Eruit |
+| B | "Klopt" en de vertrouwenstrede bij een notitie | `features/brain/concept-facts.tsx`, de routes `/concept` en `/verify` | Doet niets | Eruit; het sjabloon heeft eigen velden (`user_verified_on`, `status`) waar later iets nieuws op kan |
+| C | De OKF-controle bij het vastleggen (conformiteit, `generated`, `index.md`, `log.md`, bronnen onveranderlijk) | `okf.ts`, aangeroepen in `sync.ts` | Draait niet zonder `knowledge/index.md` | Uit de sync halen. `okf.ts` zelf blijft: de kennisbank van deze repo gebruikt hem (`scripts/bonzaiwork/kennisbank.ts`) |
+| D | De routine "Wat is er nieuw in je breinen" | `personal-page.tsx`, leest `knowledge/log.md` | Vindt niets | Eruit; kan later terug op de geschiedenis van de gedeelde laag |
+| E | "Wekelijks onderhoud" | `brain-tab.tsx`, vraagt de skill `okf-lint` | Die skill levert de app niet meer | Eruit; de werkwijze `review` van het sjabloon doet dit |
+| F | "Brein inrichten" als sessie | `brain-tab.tsx`, vraagt de skill `icm-architect` | Die skill levert de app niet meer | Eruit. Het inrichten van een lege repository met het sjabloon blijft |
+| G | Zoeken in een ander brein begint bij `knowledge/index.md` | `mcp.ts`, `brein_zoeken` | Valt terug op zoeken op woorden | Aanpassen naar `_system/Index.md`; lezen in andere breinen blijft nodig voor delen op organisatieniveau |
+| H | De oude sjablonen en hun schakelaars (`BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0`, `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0`, `BONZAIWORK_HARNESS=0`) | `template.ts`, `templates/common/` | Alleen met de schakelaar | Eruit |
+
+**Werkwijzen (ICM)**
+
+| | Onderdeel | Waar | Nu in een brein van het huidige sjabloon | Advies |
+|---|---|---|---|---|
+| I | Werkwijzen in stappen: runs, een stap starten, laten controleren, de controlekaart boven de composer | `workflows.ts`, `features/brain/workflows.tsx`, de routes `/workflows/…` | Lege lijst | Eruit; de commando's uit `HARNESS/vault/` zijn de werkwijzen |
+| J | De controle van stapcontracten bij het vastleggen | `icm.ts`, aangeroepen in `sync.ts` | Draait niet zonder `workflows/` | Eruit, samen met I |
+
+**Onderdelen die een nieuwe plek nodig hebben**
+
+| | Onderdeel | De vraag | Advies |
+|---|---|---|---|
+| K | Taken (`taken.md`) | Staan de taken van een project in de werkmap (privé) of in de gedeelde laag (het team ziet ze)? | Beide kunnen: eigen taken in de werkmap, teamtaken in de gedeelde laag. Afvinken in de gedeelde laag deelt na 5 seconden (V3) |
+| L | Geschiedenis en "Herstellen" | Voor de werkmap, voor de gedeelde laag, of beide? | Beide tonen, apart. Iets terugzetten in de gedeelde laag is een deelactie en vraagt een bevestiging |
+| M | Updates van een project | Toont nu wat er in het brein is vastgelegd | Alleen wat er gedeeld is, van wie |
+| N | Vertrouwen (kaart "Toestaan", sparse-checkout) | De kloon is niet meer de map van de sessie | De kaart blijft, vóór de app skills en commando's van het team koppelt; de sparse-checkout kan weg |
+| O | Conflicten: "Laat de AI het samenvoegen" en "Bewaar mijn versie apart" | Een conflict kan alleen nog bij het delen van dezelfde notitie door twee mensen | Eén eenvoudige weg: de eigen notitie blijft in de werkmap, de gebruiker deelt opnieuw op de nieuwe stand. Beide oude wegen eruit |
+| P | "Deel als nieuw brein" en "Als brein synchroniseren" (een bestaande map wordt een brein) | Een project is geen brein meer | Vervangen door "Gedeelde laag toevoegen" aan een project: een nieuwe of bestaande repository |
+| Q | Uitgesloten mappen van het persoonlijke brein | Bedoeld voor privémappen in een brein dat in elk project meetelt | Blijft; met projectwerk in het persoonlijke brein is het eerder nuttiger |
 
 ## 10. Nog te meten
 

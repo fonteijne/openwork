@@ -1,9 +1,9 @@
 # Logboek
 
 ## 2026-12-14
+* **Creation**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Per beurt vastleggen en versturen](besluiten/breinen/per-beurt-vastleggen.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](besluiten/breinen/vervangen-zonder-schakelaar.md) - sessie op claude/laughing-thompson-1ta5vn
 
 ## 2026-12-08
