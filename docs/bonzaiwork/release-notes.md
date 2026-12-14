@@ -161,13 +161,12 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Weg uit de app:** de lijst met kennis op het tabblad Brein en op de pagina Agent, de knop "Klopt" en de
   regel over wie een notitie nakeek (naast een document), de routines "Wat is er nieuw in je breinen" en
   "Wekelijks onderhoud", de knop "Brein inrichten", en de werkwijzen in stappen met hun controlekaart boven
-  het invoerveld. Je notities blijven gewoon staan en de AI kan ze blijven lezen. Een lege repository
-  inrichten met het sjabloon kan nog steeds, bij "Deel als nieuw brein" en bij "Brein ophalen".
+  het invoerveld.
 - **Op een telefoon of smal venster** is de onderste tabbalk weg; de zijbalk schuift uit met de knop
   linksboven.
 - **Een nieuw gedeeld brein begint met het PARACODE-sjabloon** (`AGENTS.md` als router, `_system/Registry.md`,
   `HARNESS/` met werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`), niet meer met
-  `knowledge/` en `workflows/`. Bestaande breinen veranderen niet.
+  `knowledge/` en `workflows/`.
 - **Een nieuwe agent begint met het BonzaiWork-brein** ("Maak je agent"): `AGENTS.md` als router, `SOUL.md`
   (wie de agent is), `USER.md` (wie jij bent; vul die zelf in), `_system/Registry.md`, `HARNESS/` met
   werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. `SOUL.md` en `USER.md` gaan mee in
