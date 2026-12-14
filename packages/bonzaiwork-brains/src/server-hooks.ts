@@ -12,6 +12,7 @@ import { composeHarness, isTextFile, personalItems, type HarnessView } from "./h
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
+import { createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
 import { remoteProblemMessage } from "./messages.ts";
 import { BrainRegistry } from "./registry.ts";
@@ -208,12 +209,17 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let git: Git | null = null;
   const syncs = new Map<string, BrainSync>();
   const jobs = new Map<string, Job>();
-  const running = new Map<string, Set<string>>();
-  const lastChat = new Map<string, string>();
-  /** Turns the pull announced that no event has confirmed yet, with the time of the pull. */
-  const announced = new Map<string, number>();
-  const announcedGraceMs = options.announcedGraceMs ?? 10_000;
-  const quietTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Which brain a turn belongs to, and when every chat in it is quiet (brain-activity.ts).
+  const activity = createBrainActivity({
+    host: () => host,
+    brains: () => [...syncs.entries()].map(([id, sync]) => ({ id, path: sync.snapshot.path })),
+    platform,
+    quietMs,
+    announcedGraceMs: options.announcedGraceMs ?? 10_000,
+    // Every workspace counts while there is a personal brain: a chat anywhere may write in it.
+    tracked: (workspaceId, brain) => brain !== null || Boolean(personal()) || registry.reads(workspaceId).length > 0,
+    quiet: (turn) => finish(turn),
+  });
   let policySignature = "";
   /** The closed folders the open engine folders were built with; null until the first write. */
   let appliedFolders: string | null = null;
@@ -278,12 +284,20 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /** Periodic fetch: only looks, never changes the folder; a brain with a running chat waits. */
   async function fetchQuietBrains(): Promise<void> {
     for (const [id, sync] of syncs) {
-      if (!sync.snapshot.remote || (await host?.runningSessions(id))?.length) continue;
+      if (!sync.snapshot.remote || (await activity.engineRunning(id))?.length) continue;
       await sync.fetchOnly().catch((error: unknown) => log("warn", "periodic brain fetch failed", { brain: id, error: String(error) }));
     }
   }
   const mcpToken = `bwb_${randomBytes(32).toString("base64url")}`;
-  let personalDirty = false;
+  /**
+   * The personal brain was written through its tools: by one of these chats (the ones that ran at
+   * that moment; the tools do not say which chat calls them). Their quiet moment records it under
+   * their title. `personalUnheard`: written while no chat was known to run.
+   */
+  const personalWriters = new Set<string>();
+  let personalUnheard = false;
+  /** The user's own change (Vandaag, a skill) while chats ran: "Eigen wijzigingen" once all are quiet. */
+  let personalOwnPending = false;
   let globalContext = "";
   let personalWarning: string | null = null;
   const proposalsFile = join(stateDirectory, "proposals.json");
@@ -322,10 +336,12 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record) });
   }
 
-  /** A chat runs that may write in this brain: its own project, or for the personal brain any project. */
+  /**
+   * A chat runs that may write in this brain: in its own workspace or one in its folder, and for the
+   * personal brain any chat (its tools reach it from every project).
+   */
   function chatsWriteIn(record: Pick<BrainRecord, "id" | "kind">): boolean {
-    if (record.kind === "personal") return [...running.values()].some((set) => set.size > 0);
-    return (running.get(record.id)?.size ?? 0) > 0;
+    return record.kind === "personal" ? activity.anyRunning() : activity.writing(record.id);
   }
 
   const personal = (): BrainSync | undefined => [...syncs.values()].find((sync) => sync.snapshot.kind === "personal");
@@ -435,7 +451,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /** After the user changed their own skills: recorded in the personal brain's history and live in the engine. */
   async function personalChanged(own: BrainSync): Promise<void> {
     if (!chatsWriteIn(own.snapshot)) await own.share();
-    else personalDirty = true;
+    else personalOwnPending = true;
     await refreshGlobalContext();
   }
 
@@ -535,12 +551,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     teamBrains: () => Promise.all([...syncs.values()].filter((sync) => sync.snapshot.kind === "project").map(describeBrain)),
     refresh: async (id) => {
       const sync = syncs.get(id);
-      if (!sync || (await host?.runningSessions(id))?.length) return;
+      if (!sync || (await activity.engineRunning(id))?.length) return;
       await Promise.race([sync.prepareTurn(), new Promise((resolve) => setTimeout(resolve, 3_000))]);
     },
     root: () => personal()?.snapshot.path ?? null,
     excluded: () => personal()?.snapshot.excluded ?? [],
-    wrote: () => { personalDirty = true; },
+    wrote: () => {
+      const live = activity.liveSessions();
+      for (const id of live) personalWriters.add(id);
+      if (!live.length) personalUnheard = true;
+    },
     propose: async (preference, reason, target) => {
       const file = target?.file ?? null;
       const replaces = target?.replaces ?? null;
@@ -613,6 +633,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function activate(record: BrainRecord, path: string): Promise<BrainSync> {
     const sync = syncFor({ ...record, path });
     syncs.set(record.id, sync);
+    await activity.refresh();
     await sync.open().catch((error: unknown) => log("warn", "Brain could not be opened", { brain: record.id, error: String(error) }));
     return sync;
   }
@@ -628,7 +649,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const path = workspaces.get(record.id);
       if (path && !syncs.has(record.id)) await activate(record, path);
     }
-    for (const workspaceId of running.keys()) await pruneRunning(workspaceId).catch(() => undefined);
+    await activity.refresh();
+    await activity.pruneAll();
     await refreshPolicies();
     await dreaming.reconcile().catch((error: unknown) => log("warn", "Dream routine not reconciled", { error: String(error) }));
   }
@@ -642,94 +664,29 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return { id: sessionId, title: info?.title ?? "Chat" };
   }
 
-  function onActivity(activity: SessionActivity): void {
-    dreaming.onActivity(activity);
-    // Every project counts: a chat anywhere may write in the personal brain.
-    if (!syncs.has(activity.workspaceId) && !personal() && !registry.reads(activity.workspaceId).length) return;
-    const set = running.get(activity.workspaceId) ?? new Set<string>();
-    running.set(activity.workspaceId, set);
-    const timer = quietTimers.get(activity.workspaceId);
-    if (timer) { clearTimeout(timer); quietTimers.delete(activity.workspaceId); }
-    announced.delete(activity.sessionId);
-    if (activity.state === "running") {
-      set.add(activity.sessionId);
-      return;
-    }
-    set.delete(activity.sessionId);
-    lastChat.set(activity.workspaceId, activity.sessionId);
-    if (set.size === 0) {
-      quietSoon(activity.workspaceId);
-      return;
-    }
-    void pruneRunning(activity.workspaceId).catch(() => undefined);
-  }
-
   /**
-   * An idle event can be missed (the engine restarted, the feed reconnects without replay): ask the
-   * engine which chats really run, so a project never stays "running" for good (review #5). Runs on
-   * every idle event and every reconcile. Only ids known before the question can go: a chat that
-   * starts while it is asked stays.
+   * Every chat in a brain's folder is quiet (brain-activity.ts): the turn is recorded in that brain
+   * under the chat's title. What a chat wrote in the personal brain through its tools is recorded
+   * there under that chat's title too; what the user changed meanwhile waits for all chats.
    */
-  async function pruneRunning(workspaceId: string): Promise<void> {
-    const set = running.get(workspaceId);
-    if (!set?.size) return;
-    // A turn the pull just announced may not run in the engine yet: it is not over before it began.
-    const since = Date.now() - announcedGraceMs;
-    const asked = [...set].filter((id) => (announced.get(id) ?? 0) < since);
-    if (!asked.length) return;
-    const live = await host?.runningSessions(workspaceId);
-    if (!live) return;
-    const gone = asked.filter((id) => !live.includes(id));
-    if (!gone.length) return;
-    for (const id of gone) { set.delete(id); announced.delete(id); }
-    // Its turn ended unheard: record it like any other.
-    const latest = gone.at(-1);
-    if (latest) lastChat.set(workspaceId, latest);
-    if (set.size === 0 && !quietTimers.has(workspaceId)) quietSoon(workspaceId);
-  }
-
-  /**
-   * The pull comes right before a turn: the turn counts as running from here, so that when its
-   * events are missed after all, the periodic check (pruneRunning) still records it.
-   */
-  function announceTurn(workspaceId: string, sessionId: string): void {
-    const set = running.get(workspaceId) ?? new Set<string>();
-    running.set(workspaceId, set);
-    if (set.has(sessionId)) return;
-    set.add(sessionId);
-    announced.set(sessionId, Date.now());
-  }
-
-  function quietSoon(workspaceId: string): void {
-    const quiet = setTimeout(() => {
-      quietTimers.delete(workspaceId);
-      void finish(workspaceId);
-    }, quietMs);
-    quiet.unref?.();
-    quietTimers.set(workspaceId, quiet);
-  }
-
-  async function finish(workspaceId: string): Promise<void> {
-    const sync = syncs.get(workspaceId);
-    const chatId = lastChat.get(workspaceId);
-    if (!chatId) return;
-    // The engine may know of a run the event stream missed.
-    const busy = await host?.runningSessions(workspaceId);
-    if (busy && busy.length > 0) return;
+  async function finish({ scope, chatId, sessions }: QuietTurn): Promise<void> {
+    const sync = syncs.get(scope);
     const { id: chat, title } = await rootChat(chatId);
+    const own = personal();
+    const wrote = personalUnheard || [...sessions].some((id) => personalWriters.has(id));
+    for (const id of sessions) personalWriters.delete(id);
     try {
       if (sync) await sync.finishTurn({ title, chatId: chat });
-      // What a chat elsewhere wrote in the personal brain is recorded under that chat too.
-      const own = personal();
-      if (own && own !== sync && personalDirty) {
-        personalDirty = false;
-        await own.finishTurn({ title, chatId: chat });
+      if (own && (own === sync || wrote)) personalUnheard = false;
+      if (own && own !== sync && wrote) await own.finishTurn({ title, chatId: chat });
+      if (own && personalOwnPending && !activity.anyRunning() && !activity.quietPending()) {
+        personalOwnPending = false;
+        await own.recordOwn();
       }
-      if (sync?.snapshot.kind === "personal") personalDirty = false;
       await refreshPolicies();
       await refreshGlobalContext();
     } catch (error) {
-      log("error", "Brain could not record a turn", { brain: workspaceId, error: String(error) });
+      log("error", "Brain could not record a turn", { brain: scope, error: String(error) });
     }
   }
 
@@ -918,7 +875,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     await dreaming.answerQuestions().catch((error: unknown) => log("warn", "dream question not answered", { error: String(error) }));
     if (!host?.engineRequest) return;
     for (const [workspaceId, allowed] of Object.entries(registry.allReads)) {
-      for (const sessionId of running.get(workspaceId) ?? []) {
+      for (const sessionId of activity.sessionsIn(workspaceId)) {
         await answerBrainReads({ request: host.engineRequest, workspaceId, sessionId, allowed, brains: access.teamBrains, log: (message, fields) => log("info", message, fields) })
           .catch((error: unknown) => log("warn", "brain read question not answered", { error: String(error) }));
       }
@@ -947,6 +904,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     sync?.dispose();
     syncs.delete(workspaceId);
     await registry.remove(workspaceId);
+    await activity.refresh();
     await refreshPolicies();
     return json({ ok: true });
   }
@@ -956,21 +914,26 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return json({ brains });
   }
 
-  /** UserPromptSubmit (plan §2): waits at most ~5 s, then the turn goes on. */
+  /**
+   * UserPromptSubmit (plan §2): waits at most ~5 s, then the turn goes on. The brain that holds the
+   * workspace is brought up to date (the workspace itself, or the brain whose folder it is in), and
+   * the personal brain; `status` is that brain's.
+   */
   async function pull(request: Request, workspaceId: string): Promise<Response> {
     const body = (await readBody(request)) ?? {};
     const sessionId = text(body, "sessionId");
     // A rebuild of the engine folders happens between turns, never into one: this turn waits for it.
     await reloadFoldersWhenQuiet(sessionId);
-    const sync = known(workspaceId);
+    const brain = activity.brainOf(workspaceId);
+    const sync = brain ? known(brain) : undefined;
     const own = personal();
     if (!sync && !own) return notABrain();
     // The engine does not replay events: the turn is only heard when the folder's stream is open
     // before the prompt goes out (a project made a moment ago has none yet).
     const following = host?.followSessions?.(workspaceId) ?? Promise.resolve(true);
-    if (sessionId) announceTurn(workspaceId, sessionId);
-    const others = (await host?.runningSessions(workspaceId))?.filter((id) => id !== sessionId) ?? [];
-    // Never update while another chat in this project runs (plan §4.2); fetching is fine.
+    if (sessionId) activity.announce(workspaceId, sessionId);
+    const others = (await activity.engineRunning(brain ?? workspaceId))?.filter((id) => id !== sessionId) ?? [];
+    // Never update while another chat in this brain's folder runs (plan §4.2); fetching is fine.
     const work = sync ? (others.length ? sync.fetchOnly() : sync.prepareTurn()) : Promise.resolve(null);
     const personalWork = own && own !== sync ? own.prepareTurn() : Promise.resolve(null);
     const both = Promise.all([work, personalWork]);
@@ -1160,12 +1123,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       author,
       /** Whether a personal brain is connected; null while the brains are still starting. */
       personalConnected: (): boolean | null => (ready ? registry.brains.some((brain) => brain.kind === "personal") : null),
-      /** Recorded now when no chat writes in the brain; otherwise the end of that chat's turn records it. */
+      /**
+       * The user's own change: recorded now when no chat writes in the brain. Otherwise a quiet
+       * moment of a chat in that brain takes it along; in the personal brain it is recorded as the
+       * user's own once every chat is quiet.
+       */
       changed: async (id: string): Promise<void> => {
         const sync = syncs.get(id);
         if (!sync) return;
         if (chatsWriteIn(sync.snapshot)) {
-          if (sync.snapshot.kind === "personal") personalDirty = true;
+          if (sync.snapshot.kind === "personal") personalOwnPending = true;
           return;
         }
         await sync.recordOwn().catch((error: unknown) => log("warn", "Brain change from Vandaag not recorded", { brain: id, error: String(error) }));
@@ -1194,7 +1161,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await next.updateEngineMcp({
           breinen: { type: "remote", url: `http://127.0.0.1:${next.port}/bonzaiwork/brains/mcp`, headers: { authorization: `Bearer ${mcpToken}` }, codemode: false },
         });
-        stopActivity = next.onSessionActivity(onActivity);
+        stopActivity = next.onSessionActivity((event) => {
+          dreaming.onActivity(event);
+          activity.onActivity(event);
+        });
         reconcileTimer = setInterval(() => { void reconcile().catch(() => undefined); }, options.reconcileEveryMs ?? 10_000);
         reconcileTimer.unref?.();
         readsTimer = setInterval(() => { void answerProjectReads(); }, options.readsEveryMs ?? 1_500);
@@ -1216,7 +1186,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (fetchTimer) clearInterval(fetchTimer);
       if (folderReloadTimer) clearInterval(folderReloadTimer);
       if (readsTimer) clearInterval(readsTimer);
-      for (const timer of quietTimers.values()) clearTimeout(timer);
+      activity.stop();
       for (const sync of syncs.values()) sync.dispose();
     },
   };
