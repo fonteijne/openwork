@@ -433,6 +433,31 @@ test("een werkmap in een projectbrein telt mee voor dat projectbrein", async () 
   expect((await world.git.ok(["log", "-1", "--format=%s|%(trailers:key=BonzaiWork-Chat,valueonly)", "main"], { cwd: world.bare })).trim()).toBe("Offerte in de werkmap|ses_werk");
 });
 
+test("vóór een beurt wacht niets buiten de tijdslimiet op de engine, en zonder brein om bij te werken wordt hij niet gevraagd", async () => {
+  const { host } = await personalWorld([
+    { id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") },
+    { id: "ws_los", path: (root) => join(root, "..", "Los") },
+  ]);
+  hooks.stop();
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, prepareTimeoutMs: 200, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await hooks.start(host);
+  // The engine is slow to say what runs (an engine busy with a long history).
+  let asked = 0;
+  host.runningSessions = (workspaceId) => {
+    asked += 1;
+    return new Promise((resolve) => setTimeout(resolve, 3_000, host.running[workspaceId] ?? []));
+  };
+  // A loose project: only the personal brain is brought up to date, which never asks what runs.
+  const loose = await call("/bonzaiwork/brains/ws_los/pull", { method: "POST", body: { sessionId: "ses_los" } });
+  expect(loose.body).toMatchObject({ status: null, waited: "updated" });
+  expect(asked).toBe(0);
+  // In a werkmap of the brain: the question counts within the limit.
+  const startedAt = Date.now();
+  const inBrain = await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
+  expect(inBrain.body.waited).toBe("timeout");
+  expect(Date.now() - startedAt).toBeLessThan(1_500);
+});
+
 test("het persoonlijke brein loskoppelen wordt geweigerd; het blijft meetellen", async () => {
   const { host } = await personalWorld([]);
   const refused = await call("/bonzaiwork/brains/ws_mijn", { method: "DELETE" });

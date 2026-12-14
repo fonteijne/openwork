@@ -1,4 +1,4 @@
-import { realpath } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { posix, win32 } from "node:path";
 
 import type { BrainsHost, SessionActivity } from "./server-hooks.ts";
@@ -22,8 +22,12 @@ function pathApi(platform: NodeJS.Platform) {
   return platform === "win32" ? win32 : posix;
 }
 
-/** Written the way samePath (server-hooks.ts) compares: on Windows either separator, any case. */
-function normal(path: string, platform: NodeJS.Platform): string {
+/**
+ * One folder, written one way, so two ways of writing it compare equal (`samePath` in
+ * server-hooks.ts, `folderContains` here). On Windows the app may build `C:\\Users\\x\\BonzaiWork/Sales`
+ * while the server keeps backslashes, and case does not matter there (docs/bonzaiwork/windows.md).
+ */
+export function comparablePath(path: string, platform: NodeJS.Platform): string {
   if (platform !== "win32") return posix.resolve(path);
   return win32.resolve(path.replace(/\//g, "\\")).toLowerCase();
 }
@@ -31,7 +35,7 @@ function normal(path: string, platform: NodeJS.Platform): string {
 /** Whether `child` is `parent` or lies somewhere inside it. A sibling that starts with the same name is not inside. */
 export function folderContains(parent: string, child: string, platform: NodeJS.Platform): boolean {
   const api = pathApi(platform);
-  const inside = api.relative(normal(parent, platform), normal(child, platform));
+  const inside = api.relative(comparablePath(parent, platform), comparablePath(child, platform));
   return inside === "" || (inside !== ".." && !inside.startsWith(`..${api.sep}`) && !api.isAbsolute(inside));
 }
 
@@ -44,7 +48,7 @@ export function containingBrain(workspace: Folder, brains: readonly Folder[], pl
   const folder = real(workspace.path);
   let nearest: { id: string; length: number } | null = null;
   for (const brain of brains) {
-    const root = normal(real(brain.path), platform);
+    const root = comparablePath(real(brain.path), platform);
     if (!folderContains(root, folder, platform)) continue;
     if (!nearest || root.length > nearest.length) nearest = { id: brain.id, length: root.length };
   }
@@ -63,13 +67,14 @@ export type BrainActivityOptions = {
   tracked: (workspaceId: string, brain: string | null) => boolean;
   /** Every chat in the scope is quiet, also in the engine, and stayed so for `quietMs`. */
   quiet: (turn: QuietTurn) => Promise<void>;
-  /**
-   * When the quiet moment came but the engine still says something runs in the scope (a chat the
-   * events missed, or one whose home it cannot read): how long until it is asked again.
-   * Default 4 × `quietMs` (a minute): a long turn is normal, so it asks rarely.
-   */
-  busyRecheckMs?: number;
 };
+
+/**
+ * When the quiet moment came but the engine still says something runs in the scope (a chat the
+ * events missed, or one whose home it cannot read), it is asked again after this many `quietMs`
+ * (a minute): a long turn is normal, so it asks rarely.
+ */
+const BUSY_RECHECK_QUIET_PERIODS = 4;
 
 export function createBrainActivity(options: BrainActivityOptions) {
   const { platform } = options;
@@ -81,9 +86,23 @@ export function createBrainActivity(options: BrainActivityOptions) {
   /** Turns the pull announced that no event has confirmed yet, with the time of the pull. */
   const announced = new Map<string, number>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** Real paths (links resolved) of the workspace and brain folders, refreshed with `refresh`. */
-  let real = new Map<string, string>();
-  const realOf = (path: string) => real.get(path) ?? path;
+  /**
+   * Real paths (links resolved) of the workspace and brain folders, looked up when first asked: a
+   * workspace made a moment ago in a brain behind a link belongs to it from its first turn. A
+   * folder that cannot be resolved (yet) is not kept. `refresh` forgets them all.
+   */
+  const real = new Map<string, string>();
+  function realOf(path: string): string {
+    const known = real.get(path);
+    if (known !== undefined) return known;
+    try {
+      const resolved = realpathSync(path);
+      real.set(path, resolved);
+      return resolved;
+    } catch {
+      return path;
+    }
+  }
 
   function brainOf(workspaceId: string): string | null {
     const brains = options.brains();
@@ -137,17 +156,24 @@ export function createBrainActivity(options: BrainActivityOptions) {
   }
 
   async function finish(scope: string): Promise<void> {
-    const chatId = lastChat.get(scope);
-    if (!chatId) return;
+    if (!lastChat.has(scope)) return;
     // The engine may know of a run the event stream missed. It may also never send an event for
     // it (a chat whose home it cannot read), so the scope is looked at again later; the turn
     // keeps its chat until then.
-    if ((await engineRunning(scope))?.length) {
-      if (!timers.has(scope) && quietIn(scope)) quietSoon(scope, options.busyRecheckMs ?? 4 * options.quietMs);
+    const live = await engineRunning(scope);
+    // Meanwhile a chat may have started (or ended, with a quiet moment of its own on the way):
+    // that later quiet moment records this turn with its own.
+    if (timers.has(scope) || !quietIn(scope)) return;
+    if (live?.length) {
+      quietSoon(scope, BUSY_RECHECK_QUIET_PERIODS * options.quietMs);
       return;
     }
+    // Taken now, after the question: what is recorded is the turn that is quiet now.
+    const chatId = lastChat.get(scope);
+    if (!chatId) return;
     const sessions = turns.get(scope) ?? new Set<string>();
     turns.delete(scope);
+    lastChat.delete(scope);
     await options.quiet({ scope, chatId, sessions });
   }
 
@@ -177,7 +203,6 @@ export function createBrainActivity(options: BrainActivityOptions) {
 
   return {
     brainOf,
-    scopeOf,
     onActivity(activity: SessionActivity): void {
       const brain = brainOf(activity.workspaceId);
       if (!options.tracked(activity.workspaceId, brain)) return;
@@ -218,12 +243,9 @@ export function createBrainActivity(options: BrainActivityOptions) {
     /** A scope whose chats went quiet but whose turn is not recorded yet. */
     quietPending: (): boolean => timers.size > 0,
     engineRunning,
-    /** Real paths of every workspace and brain folder (links resolved), for `brainOf`. */
-    async refresh(): Promise<void> {
-      const paths = new Set([...(options.host()?.workspaces().map((workspace) => workspace.path) ?? []), ...options.brains().map((brain) => brain.path)]);
-      const next = new Map<string, string>();
-      for (const path of paths) next.set(path, await realpath(path).catch(() => path));
-      real = next;
+    /** Forgets the real paths: a link that changed, or a folder that went, is looked up afresh. */
+    refresh(): void {
+      real.clear();
     },
     stop(): void {
       for (const timer of timers.values()) clearTimeout(timer);

@@ -36,10 +36,8 @@ test("echte paden: een werkmap via een link naar de map van het brein hoort bij 
       brains: () => [{ id: "mijn", path: brain }],
       platform: "linux", quietMs: 10, announcedGraceMs: 10, tracked: () => true, quiet: async () => {},
     });
-    expect(activity.brainOf("alfa")).toBe(null);
-    await activity.refresh();
     expect(activity.brainOf("alfa")).toBe("mijn");
-    expect(activity.scopeOf("onbekend")).toBe("onbekend");
+    expect(activity.brainOf("onbekend")).toBe(null);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -85,7 +83,7 @@ function brainWithFolders(count: number) {
   const activity = createBrainActivity({
     host: () => fake.host,
     brains: () => [{ id: "mijn", path: brainFolder }],
-    platform: "linux", quietMs: 20, busyRecheckMs: 40, announcedGraceMs: 10, tracked: () => true,
+    platform: "linux", quietMs: 20, announcedGraceMs: 10, tracked: () => true,
     quiet: async (turn) => { turns.push({ chatId: turn.chatId, sessions: [...turn.sessions] }); },
   });
   return { fake, turns, activity };
@@ -124,14 +122,70 @@ test("een chat die echt lang loopt houdt het brein bezig zonder vastlegging, en 
     activity.onActivity({ workspaceId: "mijn", sessionId: "ses_kort", state: "idle", outcome: "succeeded" });
     await wait(400);
     expect(turns).toEqual([]);
-    // First look after 20 ms, then every 40 ms: one engine request each, not a spin.
-    expect(fake.requests()).toBeGreaterThan(3);
-    expect(fake.requests()).toBeLessThanOrEqual(11);
+    // First look after 20 ms, then every 80 ms (four quiet periods): one engine request each, not a spin.
+    expect(fake.requests()).toBeGreaterThan(2);
+    expect(fake.requests()).toBeLessThanOrEqual(6);
     fake.engine.delete("ses_lang");
     await until(() => turns.length > 0);
     expect(turns).toEqual([{ chatId: "ses_kort", sessions: ["ses_kort"] }]);
   } finally {
     activity.stop();
+  }
+});
+
+test("een chat die start terwijl het brein de engine vraagt of het stil is, wacht op zijn eigen stilte", async () => {
+  const workspaces = [{ id: "mijn", path: brainFolder }, { id: "alfa", path: `${brainFolder}/10 Projects/Alfa` }];
+  // The engine answers only when the test lets it: the order is the test's, not the clock's.
+  const questions: Array<() => void> = [];
+  const turns: Array<{ chatId: string; sessions: string[] }> = [];
+  const activity = createBrainActivity({
+    host: () => ({ workspaces: () => workspaces, runningSessions: () => new Promise<string[]>((resolve) => questions.push(() => resolve([]))) }),
+    brains: () => [{ id: "mijn", path: brainFolder }],
+    platform: "linux", quietMs: 5, announcedGraceMs: 10, tracked: () => true,
+    quiet: async (turn) => { turns.push({ chatId: turn.chatId, sessions: [...turn.sessions] }); },
+  });
+  try {
+    activity.onActivity({ workspaceId: "mijn", sessionId: "ses_a", state: "running" });
+    activity.onActivity({ workspaceId: "mijn", sessionId: "ses_a", state: "idle", outcome: "succeeded" });
+    await until(() => questions.length > 0);
+    // Chat B starts in a werkmap while the brain waits for the engine's answer about A's quiet moment.
+    activity.onActivity({ workspaceId: "alfa", sessionId: "ses_b", state: "running" });
+    for (const answer of questions.splice(0)) answer();
+    await wait(30);
+    expect(turns).toEqual([]);
+    expect(activity.writing("mijn")).toBe(true);
+    // B's own quiet moment records both, under B: the chat that went quiet last.
+    activity.onActivity({ workspaceId: "alfa", sessionId: "ses_b", state: "idle", outcome: "succeeded" });
+    await until(() => questions.length > 0);
+    for (const answer of questions.splice(0)) answer();
+    await until(() => turns.length > 0);
+    expect(turns).toEqual([{ chatId: "ses_b", sessions: ["ses_a", "ses_b"] }]);
+  } finally {
+    activity.stop();
+  }
+});
+
+test("een werkmap die net in een brein onder een koppeling is gemaakt, hoort meteen bij dat brein", async () => {
+  const root = await mkdtemp(join(tmpdir(), "brain-activity-"));
+  try {
+    // The brain is reached through a link (macOS /var → /private/var, a synced folder).
+    await mkdir(join(root, "echt", "Mijn agent"), { recursive: true });
+    await symlink(join(root, "echt"), join(root, "koppeling"));
+    const brain = join(root, "koppeling", "Mijn agent");
+    const workspaces = [{ id: "mijn", path: brain }];
+    const activity = createBrainActivity({
+      host: () => ({ workspaces: () => workspaces, runningSessions: async () => [] }),
+      brains: () => [{ id: "mijn", path: brain }],
+      platform: "linux", quietMs: 10, announcedGraceMs: 10, tracked: () => true, quiet: async () => {},
+    });
+    await activity.refresh();
+    // A project made after the last refresh, its first turn before the next one.
+    await mkdir(join(brain, "10 Projects", "Nieuw"), { recursive: true });
+    workspaces.push({ id: "nieuw", path: join(brain, "10 Projects", "Nieuw") });
+    expect(activity.brainOf("nieuw")).toBe("mijn");
+    expect(activity.brainOf("onbekend")).toBe(null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 

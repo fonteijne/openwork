@@ -12,7 +12,7 @@ import { composeHarness, isTextFile, personalItems, type HarnessView } from "./h
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
-import { createBrainActivity, type QuietTurn } from "./brain-activity.ts";
+import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
 import { remoteProblemMessage } from "./messages.ts";
 import { BrainRegistry } from "./registry.ts";
@@ -138,16 +138,9 @@ const BODY_LIMIT = 64 * 1024;
 const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
 const KINDS: readonly BrainKind[] = ["project", "personal"];
 
-/**
- * One folder, however it is written. On Windows the app may build `C:\\Users\\x\\BonzaiWork/Sales`
- * while the server keeps backslashes, and case does not matter there (docs/bonzaiwork/windows.md).
- */
+/** One folder, however it is written (`comparablePath`). */
 export function samePath(a: string, b: string, platform: NodeJS.Platform): boolean {
-  const normal = (path: string) => {
-    const trimmed = path.replace(/[\\/]+$/, "");
-    return platform === "win32" ? trimmed.replace(/\//g, "\\").toLowerCase() : trimmed;
-  };
-  return normal(a) === normal(b);
+  return comparablePath(a, platform) === comparablePath(b, platform);
 }
 
 function json(value: unknown, status = 200): Response {
@@ -633,7 +626,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function activate(record: BrainRecord, path: string): Promise<BrainSync> {
     const sync = syncFor({ ...record, path });
     syncs.set(record.id, sync);
-    await activity.refresh();
+    activity.refresh();
     await sync.open().catch((error: unknown) => log("warn", "Brain could not be opened", { brain: record.id, error: String(error) }));
     return sync;
   }
@@ -649,7 +642,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const path = workspaces.get(record.id);
       if (path && !syncs.has(record.id)) await activate(record, path);
     }
-    await activity.refresh();
+    activity.refresh();
     await activity.pruneAll();
     await refreshPolicies();
     await dreaming.reconcile().catch((error: unknown) => log("warn", "Dream routine not reconciled", { error: String(error) }));
@@ -904,7 +897,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     sync?.dispose();
     syncs.delete(workspaceId);
     await registry.remove(workspaceId);
-    await activity.refresh();
+    activity.refresh();
     await refreshPolicies();
     return json({ ok: true });
   }
@@ -932,9 +925,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     // before the prompt goes out (a project made a moment ago has none yet).
     const following = host?.followSessions?.(workspaceId) ?? Promise.resolve(true);
     if (sessionId) activity.announce(workspaceId, sessionId);
-    const others = (await activity.engineRunning(brain ?? workspaceId))?.filter((id) => id !== sessionId) ?? [];
     // Never update while another chat in this brain's folder runs (plan §4.2); fetching is fine.
-    const work = sync ? (others.length ? sync.fetchOnly() : sync.prepareTurn()) : Promise.resolve(null);
+    // Asking the engine counts within the limit, and only when there is a brain to update.
+    let others: string[] = [];
+    const work = sync && brain ? activity.engineRunning(brain).then((live) => {
+      others = live?.filter((id) => id !== sessionId) ?? [];
+      return others.length ? sync.fetchOnly() : sync.prepareTurn();
+    }) : Promise.resolve(null);
     const personalWork = own && own !== sync ? own.prepareTurn() : Promise.resolve(null);
     const both = Promise.all([work, personalWork]);
     const timeout = new Promise<null>((resolve) => setTimeout(resolve, prepareTimeoutMs, null));
