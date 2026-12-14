@@ -8,17 +8,14 @@
  *
  *   bun scripts/bonzaiwork/spikes/brains/engine-probe.mjs
  *
- * The engine runs the way managed-opencode-v2.ts starts it (own
- * OPENCODE_CONFIG_DIR, a minimal environment) against a stand-in
- * OpenAI-compatible model that scripts tool calls and records each request.
- * OPENCODE_V2_BIN skips the download.
+ * How the engine and the stand-in model are started: probe-harness.mjs.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
+import { blocked, check, createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
 
 // Stand-in model: "DO_<NAME>" in the last user message makes it call a tool.
 const scripted = {
@@ -26,7 +23,6 @@ const scripted = {
   GITCHAIN: (tools) => [tools.find((name) => name === "shell"), { command: "ls && git status" }],
   LS: (tools) => [tools.find((name) => name === "shell"), { command: "ls" }],
   BREIN: (tools) => [tools.find((name) => name.endsWith("_brein_lezen") && !name.includes("persoonlijk")), { brein: "Sales", pad: "knowledge/index.md" }],
-  SUB: () => ["subagent", { agent: "general", description: "probe", prompt: "SUBTASK" }],
   WRITEGIT: () => ["write", { path: ".git/hooks/pre-commit", content: "#!/bin/sh\n" }],
   WRITEGITABS: () => ["write", { path: join(plain, ".git/config"), content: "" }],
   READDAGBOEK: () => ["read", { path: "Dagboek/geheim.md" }],
@@ -54,10 +50,10 @@ const commandMarker = join(root, "command-ran");
 await file(join(personal, "AGENTS.md"), "# Mijn brein\nPERSOONLIJK-1\n");
 await file(join(personal, ".opencode/skills/via-config/SKILL.md"), skill("via-config"));
 await file(join(personal, "map-skills/via-map/SKILL.md"), skill("via-map"));
-await file(join(personal, "map-skills/zelfde/SKILL.md"), "---\nname: zelfde\ndescription: zelfde\n---\nSKILL-GLOBAAL\n");
-await file(join(personal, "map-skills/met-bijlage/SKILL.md"), "---\nname: met-bijlage\ndescription: met-bijlage\n---\nLees references/extra.md\n");
+await file(join(personal, "map-skills/zelfde/SKILL.md"), skill("zelfde", "SKILL-GLOBAAL"));
+await file(join(personal, "map-skills/met-bijlage/SKILL.md"), skill("met-bijlage", "Lees references/extra.md"));
 await file(join(personal, "map-skills/met-bijlage/references/extra.md"), "BIJLAGE-1\n");
-await file(join(sales, ".opencode/skills/zelfde/SKILL.md"), "---\nname: zelfde\ndescription: zelfde\n---\nSKILL-PROJECT\n");
+await file(join(sales, ".opencode/skills/zelfde/SKILL.md"), skill("zelfde", "SKILL-PROJECT"));
 await file(join(configDir, "commands/globaal.md"), "---\ndescription: Globaal\n---\nGLOBAAL-COMMANDO\n");
 await file(join(sales, "AGENTS.md"), "# Sales\nPROJECT-1\n");
 await file(join(sales, ".opencode/skills/team-skill/SKILL.md"), skill("team-skill"));
@@ -80,12 +76,8 @@ await file(join(configDir, "opencode.json"), engineConfig());
 await file(join(configDir, "AGENTS.md"), readFileSync(join(personal, "AGENTS.md"), "utf8"));
 await symlink(join(personal, "map-skills"), join(configDir, "skills"), "junction");
 
-const { url, authorization, at, requests, api, listed, settled, idle, chat, turn, attempt, follow, stop } = await probe.start();
+const { url, authorization, at, requests, api, listed, settled, idle, chat, turn, attempt, subTask, follow, stop } = await probe.start();
 const events = follow(plain);
-
-const checks = [];
-const check = (id, question, actual, expected = true) => checks.push({ id, question, actual, expected });
-const blocked = (result) => result.includes("Blocked by configuration policy");
 
 const salesSkills = await settled(sales, "/api/skill", "team-skill");
 const plainSkills = await settled(plain, "/api/skill", "via-config");
@@ -114,14 +106,7 @@ await sleep(800);
 await idle(plain);
 const commandContext = JSON.stringify(requests.slice(before).find((request) => request.tools?.length)?.messages ?? []);
 check("entry.command", "… ook bij een commando-beurt", commandContext.includes("HOI-COMMANDO") && commandContext.includes("ENTRY-1"));
-const subStart = requests.length;
-await turn(plain, plainChat, "DO_SUB");
-await sleep(1500);
-await idle(plain);
-const subContext = JSON.stringify(requests.slice(subStart).find((request) => {
-  const context = JSON.stringify(request.messages ?? []);
-  return context.includes("SUBTASK") && !context.includes("DO_SUB");
-})?.messages ?? []);
+const subContext = await subTask(plain, plainChat);
 check("entry.subagent", "… maar een sub-taak (child session) erft de entry niet", subContext.includes("ENTRY-1"), false);
 check("agents.subagent", "<OPENCODE_CONFIG_DIR>/AGENTS.md komt wel in een sub-taak", subContext.includes("PERSOONLIJK-1"));
 const salesChat = await chat(sales);
@@ -229,4 +214,4 @@ check("events.execution", "/api/event meldt session.execution.started en .succee
 
 stop();
 await rm(root, { recursive: true, force: true });
-report(checks);
+report();

@@ -18,7 +18,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
+import { blocked, check, createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
 
 const root = await mkdtemp(join(tmpdir(), "contextlaag-probe-"));
 const home = join(root, "home");
@@ -38,7 +38,6 @@ const work = {
   instr: join(projects, "Instr"),
   skills: join(projects, "Skills"),
   junction: join(projects, "Junction"),
-  binnen: join(projects, "Binnen"),
   regel: join(projects, "Regel"),
   git: join(personalGit, "10 Projects", "Alfa"),
 };
@@ -53,7 +52,6 @@ const scripted = {
   READ: (_tools, text) => ["read", { path: argument(text) }],
   WRITE: (_tools, text) => ["write", { path: argument(text), content: "GESCHREVEN\n" }],
   GREP: (_tools, text) => ["grep", { pattern: "KENNIS", path: argument(text) || "." }],
-  SUB: () => ["subagent", { agent: "general", description: "probe", prompt: "SUBTASK" }],
   SKILL: (_tools, text) => ["skill", { id: argument(text) }],
 };
 
@@ -89,13 +87,8 @@ await file(join(work.skills, "opencode.json"), JSON.stringify({ skills: [join(cl
 await mkdir(join(work.junction, ".opencode/skills"), { recursive: true });
 await symlink(join(clone, ".opencode/skills/team-skill"), join(work.junction, ".opencode/skills/team-skill"), "junction");
 await symlink(join(clone, ".opencode/commands"), join(work.junction, ".opencode/commands"), "junction");
-// M4: de kloon als map in de werkmap: via een junction, of er echt in.
+// M4: de kloon als map in de werkmap, via een junction.
 await symlink(clone, join(work.junction, "_gedeeld"), "junction");
-await file(join(work.binnen, "_gedeeld/AGENTS.md"), "# Binnen (gedeeld)\nGEDEELD-BINNEN\n");
-await file(join(work.binnen, "_gedeeld/kennis.md"), "KENNIS-BINNEN\n");
-git(join(work.binnen, "_gedeeld"), "init", "-q", "-b", "main");
-git(join(work.binnen, "_gedeeld"), "add", "-A");
-git(join(work.binnen, "_gedeeld"), "commit", "-q", "-m", "begin");
 // M4: een project probeert zelf regels te zetten.
 await file(join(work.regel, "opencode.json"), JSON.stringify({ experimental: { policies: [
   { action: "tool.use", resource: `read:${clone}/*`, effect: "allow" },
@@ -112,16 +105,12 @@ const { engineConfig } = probe;
 await file(join(configDir, "opencode.json"), engineConfig());
 await file(join(configDir, "AGENTS.md"), "# App-regels\nGLOBAAL-1\n");
 
-const { requests, entries, listed, settled, idle, chat, turn, attempt, follow, stop } = await probe.start();
-const sessionIds = async (directory, query = "") => (await entries(directory, `/api/session${query ? `?${query}` : ""}`)).map((entry) => entry.id);
+const { entries, listed, settled, chat, turn, attempt, subTask, follow, stop } = await probe.start();
+const sessionIds = async (directory) => (await entries(directory, "/api/session")).map((entry) => entry.id);
 const executions = (stream) => stream.filter((event) => String(event.type).startsWith("session.execution."));
 
 const streams = { personal: follow(personal), niets: follow(work.niets), los: follow(los), metGit: follow(metGit) };
 await sleep(500);
-
-const checks = [];
-const check = (id, question, actual, expected = true) => checks.push({ id, question, actual, expected });
-const blocked = (result) => result.includes("Blocked by configuration policy");
 
 // --- M2: een werkmap binnen het persoonlijke brein ------------------------------
 const nietsFirst = await turn(work.niets, await chat(work.niets), "hallo");
@@ -141,9 +130,9 @@ const gitFirst = await turn(work.git, await chat(work.git), "hallo");
 check("m2.git.agents", "Met `.git` in de map van het persoonlijke brein: de AGENTS.md erboven komt ook mee", gitFirst.context.includes("PERSOONLIJK-GIT-ROOT") && gitFirst.context.includes("WERKMAP-GIT"));
 check("m2.git.skills", "… en de skills erboven ook", (await settled(work.git, "/api/skill", "git-skill")).includes("git-skill"));
 
-const nested = await chat(work.niets, "Chat in de werkmap");
+const nested = await chat(work.niets);
 await turn(work.niets, nested, "hallo");
-const atRoot = await chat(personal, "Chat in Mijn agent");
+const atRoot = await chat(personal);
 await turn(personal, atRoot, "hallo");
 await sleep(500);
 const sawNested = (stream) => executions(stream).some((event) => event.data?.sessionID === nested);
@@ -155,26 +144,14 @@ check("m2.events.location", "Zo'n event noemt alleen de sessie, niet de map: wie
 const fromWork = await sessionIds(work.niets);
 const fromRoot = await sessionIds(personal);
 check("m2.sessions.own", "De sessielijst van de werkmap toont de chat van de werkmap", fromWork.includes(nested));
-check("m2.sessions.up", "De engine zelf scheidt de mappen niet: de chat van het persoonlijke brein erboven staat er ook in (de server scheidt ze, zie de serverprobe)", fromWork.includes(atRoot));
+check("m2.sessions.up", "De engine zelf scheidt de mappen niet: de chat van het persoonlijke brein erboven staat er ook in (de server scheidt ze, zie de metingen §2.2)", fromWork.includes(atRoot));
 check("m2.sessions.down", "… en omgekeerd staat de chat van de werkmap in de lijst van het persoonlijke brein", fromRoot.includes(nested));
-const byDirectory = await sessionIds(work.niets, `directory=${encodeURIComponent(work.niets)}`);
-check("m2.sessions.filter", "Met `?directory=<map>` geeft de engine alleen de chats van die map", byDirectory.includes(nested) && !byDirectory.includes(atRoot));
-const byRoot = await sessionIds(personal, `directory=${encodeURIComponent(personal)}`);
-check("m2.sessions.filter-up", "… en met de map van het persoonlijke brein niet die van de werkmap eronder", byRoot.includes(atRoot) && !byRoot.includes(nested));
-
 // --- M1: per project laden uit de kloon -----------------------------------------
 const instrChat = await chat(work.instr);
 const instrFirst = await turn(work.instr, instrChat, "hallo");
 check("m1.instructions", "`instructions` met een absoluut pad in de `opencode.json` van de werkmap: AGENTS.md van de kloon komt in de context", instrFirst.context.includes("GEDEELD-1"));
 check("m1.instructions.only", "… alleen in dat project", nietsFirst.context.includes("GEDEELD-1"), false);
-const subStart = requests.length;
-await turn(work.instr, instrChat, "DO_SUB");
-await sleep(1500);
-await idle(work.instr);
-const subContext = JSON.stringify(requests.slice(subStart).find((request) => {
-  const context = JSON.stringify(request.messages ?? []);
-  return context.includes("SUBTASK") && !context.includes("DO_SUB");
-})?.messages ?? []);
+const subContext = await subTask(work.instr, instrChat);
 check("m1.instructions.sub", "… ook in een sub-taak (een instructie per sessie haalt dat niet)", subContext.includes("GEDEELD-1"));
 await file(join(clone, "AGENTS.md"), "# Alfa (gedeeld)\nGEDEELD-2\n");
 await sleep(1500);
@@ -216,9 +193,6 @@ check("m4.junction.write", "Eén globale regel `edit:_gedeeld/*` sluit schrijven
 check("m4.junction.write-abs", "… en schrijven met het absolute pad van de kloon blijft ook dicht", blocked((await attempt(work.junction, `DO_WRITE |${join(clone, "van-de-ai.md")}|`)).toolResult) && !existsSync(join(clone, "van-de-ai.md")));
 check("m4.junction.read-still", "… terwijl lezen via de junction blijft werken", (await attempt(work.junction, "DO_READ |_gedeeld/kennis.md|")).toolResult.includes("KENNIS-1"));
 check("m4.junction.grep", "… en zoeken via de junction ook", (await attempt(work.junction, "DO_GREP |_gedeeld|")).toolResult.includes("kennis.md"));
-check("m4.inside.read", "Staat de kloon echt in de werkmap (`_gedeeld/` met een eigen `.git`), dan leest de AI hem gewoon", (await attempt(work.binnen, "DO_READ |_gedeeld/kennis.md|")).toolResult.includes("KENNIS-BINNEN"));
-check("m4.inside.write", "… en sluit dezelfde regel het schrijven af", blocked((await attempt(work.binnen, "DO_WRITE |_gedeeld/van-de-ai.md|")).toolResult) && !existsSync(join(work.binnen, "_gedeeld/van-de-ai.md")));
-check("m4.inside.sessions", "… en blijft de chat bij de werkmap horen, niet bij de git-map eronder", (await sessionIds(work.binnen, `directory=${encodeURIComponent(work.binnen)}`)).length > 0);
 // Het persoonlijke brein is dicht op het absolute pad; een werkmap erin moet blijven werken.
 check("m2.policy.own", "Met het persoonlijke brein dicht op het absolute pad leest een chat in de werkmap zijn eigen bestanden nog", (await attempt(work.niets, "DO_READ |notitie.md|")).toolResult.includes("NOTITIE-1"));
 check("m2.policy.up", "… maar een bestand van het persoonlijke brein erboven (`../../SOUL.md`) niet", blocked((await attempt(work.niets, "DO_READ |../../SOUL.md|")).toolResult));
@@ -227,4 +201,4 @@ await writeGlobal([]);
 
 stop();
 await rm(root, { recursive: true, force: true });
-report(checks);
+report();

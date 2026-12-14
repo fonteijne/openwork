@@ -5,12 +5,15 @@
  * script runs what the pipeline runs.
  *
  *   bun scripts/bonzaiwork/prepush.ts          run the pipeline for the checked-out commit
+ *   bun scripts/bonzaiwork/prepush.ts --vrij   the confidentiality reviewer found nothing in this
+ *                                              commit (.claude/agents/vertrouwelijkheid-review.md)
  *   bun scripts/bonzaiwork/prepush.ts --gate   Claude Code hook (.claude/settings.json): refuse
- *                                              `git push` until that commit has passed
+ *                                              `git push` until both hold for that commit
  *
- * A pass is recorded per tree in the git dir (`git rev-parse --git-path bonzaiwork-prepush`),
- * never in the repo. A change that only touches documentation passes without running anything,
- * by the same rule as the pipeline (ci-scope.mjs).
+ * Both are recorded in the git dir (`git rev-parse --git-path bonzaiwork-…`), never in the repo:
+ * the pipeline per tree, the release per commit, because commit messages are published too. A
+ * change that only touches documentation passes the pipeline without running anything, by the
+ * same rule as the pipeline (ci-scope.mjs); it still needs the release.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -28,14 +31,23 @@ if (gate && !PUSH.test(String(JSON.parse(await Bun.stdin.text() || "{}").tool_in
 const git = (...args: string[]) => spawnSync("git", args, { encoding: "utf8" }).stdout.trim();
 const root = git("rev-parse", "--show-toplevel");
 process.chdir(root);
-const marker = join(root, git("rev-parse", "--git-path", "bonzaiwork-prepush"));
+const record = (name: string) => join(root, git("rev-parse", "--git-path", `bonzaiwork-${name}`));
+const holds = (name: string, value: string) => { try { return readFileSync(record(name), "utf8").trim() === value; } catch { return false; } };
 const tree = git("rev-parse", "HEAD^{tree}");
+const commit = git("rev-parse", "HEAD");
+
+if (process.argv.includes("--vrij")) {
+  writeFileSync(record("vertrouwelijk"), commit);
+  process.exit(0);
+}
 
 if (gate) {
-  let passed = "";
-  try { passed = readFileSync(marker, "utf8").trim(); } catch { /* never ran */ }
-  if (passed === tree) process.exit(0);
-  console.error("Deze commit is nog niet door de pipeline-checks. Draai eerst `bun scripts/bonzaiwork/prepush.ts` en push daarna.");
+  const open = [
+    ...(holds("prepush", tree) ? [] : ["Deze commit is nog niet door de pipeline-checks: draai `bun scripts/bonzaiwork/prepush.ts`."]),
+    ...(holds("vertrouwelijk", commit) ? [] : ["Deze commit is nog niet vrijgegeven op vertrouwelijkheid: start de subagent vertrouwelijkheid-review."]),
+  ];
+  if (!open.length) process.exit(0);
+  console.error(open.join("\n"));
   process.exit(2);
 }
 
@@ -48,7 +60,7 @@ const workflow = Bun.YAML.parse(readFileSync(".github/workflows/bonzaiwork.yml",
 const base = `origin/${workflow.on.push.branches[0]}`;
 const scope = spawnSync("node", ["scripts/bonzaiwork/ci-scope.mjs", base, "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 if (scope.stdout.includes("code=false")) {
-  writeFileSync(marker, tree);
+  writeFileSync(record("prepush"), tree);
   process.exit(0);
 }
 
@@ -70,5 +82,5 @@ for (const [name, job] of gated) {
     }
   }
 }
-writeFileSync(marker, tree);
+writeFileSync(record("prepush"), tree);
 console.log("\nAlle checks van de pipeline zijn geslaagd voor deze commit.");

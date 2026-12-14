@@ -4,20 +4,20 @@ Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) §3a. Stand 11 december 2026
 
 Gemeten in een Linux-container met de vastgepinde engine **OpenCode v2.2.6** (`constants.json`) en de
 echte openwork-server met de BonzaiWork-haken. Niets hiervan is op macOS of Windows gemeten; wat daar
-anders kan lopen staat in §6.
+anders kan lopen staat in §5.
 
 Twee soorten metingen:
 
 - **Herhaalbaar, op de engine:** `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`, met
-  dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`: eigen `OPENCODE_CONFIG_DIR`, een nep-model
-  dat tool-calls doet). Draai hem na elke engine-update; een antwoord dat verandert geeft `UNEXPECTED` en
-  exitcode 1. Uitkomst nu: 50 × `ok`. Dit zijn de vragen waar het model op blijft leunen (§1, §2.1, §4).
-- **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3) en alles
-  over chats bij een verhuizing (§3). Ze beschrijven de server van vóór de bouw of een geval dat het plan
-  heeft geschrapt, en worden niet herhaald. De scripts staan in de geschiedenis van de repo
-  (`context-layer-server-probe.ts` en de M3-controles van de engine-probe, commit `3c0aedb2`).
+  dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`). Draai hem na elke engine-update; een
+  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 45 × `ok`. Dit zijn de
+  vragen waar het model op blijft leunen (§1, §2.1, §4).
+- **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3) en de
+  vraag over chats bij een verhuizing (§3). Ze beschrijven de server van vóór de bouw, of een geval dat
+  het plan heeft geschrapt, en worden niet herhaald. De scripts staan in de geschiedenis van de repo
+  (commit `3c0aedb2`).
 
-De namen tussen haakjes (`m1.instructions`) zijn de controles in de probe; met "server:" of bij §3 die uit
+De namen tussen haakjes (`m1.instructions`) zijn de controles in de probe; met "server:" ervoor die uit
 de eenmalige meting.
 
 ## Samenvatting
@@ -26,11 +26,10 @@ de eenmalige meting.
 |---|---|---|
 | M1 | Kan de engine per project instructies, skills en commando's laden uit een map buiten de werkmap, met het vertrouwen per gebruiker intact? | **Ja**, op drie manieren, zonder patch. Wat de kloon aan code meebrengt laadt niet |
 | M2 | Kan een project een workspace zijn ín de map van het persoonlijke brein? | **Ja.** De engine neemt `AGENTS.md`, skills, commando's en `opencode.json` van het persoonlijke brein erboven vanzelf mee. Twee dingen moeten daarbij recht: `AGENTS.md` staat dan dubbel in de context, en de server schrijft een beurt aan elke workspace toe |
-| M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | **Niet vanzelf, wel met een omzetting.** De server bewaart per chat de map waar hij thuishoort. Blijft de map staan en gaat alleen de kloon eruit, dan verandert er niets aan de chats |
+| M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | Eenmalig gemeten; het plan zet geen bestaande projecten om (§3) |
 | M4 | Kunnen engine-regels per project verschillen, zodat lezen in de eigen kloon mag? | **Nee, maar het hoeft niet.** Een junction in de werkmap geeft lezen; één globale regel sluit schrijven af |
 
-Geen van de vier houdt het omgekeerde model tegen. Er is geen onderdeel meer waarvan onbekend is of het
-kan.
+Geen van de vier houdt het model tegen.
 
 ## 1. Per project laden uit de kloon (M1)
 
@@ -50,10 +49,8 @@ Opzet: de werkmap `Mijn agent/10 Projects/<project>/`, de gedeelde kloon in een 
 **Gevolg.**
 
 - Er is geen nieuw mechanisme nodig: de app schrijft een `opencode.json` of junctions in de werkmap.
-- Vertrouwen wordt eenvoudiger. Nu houdt een sparse-checkout wat niet vertrouwd is buiten de map
-  (`trust.ts`), omdat de engine alles in de map van de chat laadt. Staat de kloon buiten de werkmap, dan
-  laadt alleen wat de app zelf koppelt. Skills en commando's koppelt de app pas na akkoord van de
-  gebruiker; een commando-sjabloon kan nog steeds shell draaien (fase 0 §6.2).
+- Staat de kloon buiten de werkmap, dan laadt alleen wat de app zelf koppelt. Wat de app koppelt is
+  besloten in het plan (§9a, N): alleen skills en commando's die uit tekst bestaan.
 - De `opencode.json` in de werkmap kan de AI zelf bewerken: de werkmap is zijn eigen map. Een globale
   regel op `edit:opencode.json` sluit dat af; een relatieve regel geldt in elk project (fase 0 §6.4).
   **[VERIFIEER]** voor precies dit bestand. Met junctions in plaats van config speelt dit niet.
@@ -109,7 +106,7 @@ bij de thuismap van de sessie; `workspaceForSession` bestaat daarvoor al.
 
 - Een project in het persoonlijke brein werkt, zonder patch.
 - Eigen skills en commando's van Mijn agent gelden in zo'n project vanzelf. Het samenstellen in
-  `harness.ts` is daar niet meer voor nodig; voor projecten buiten het persoonlijke brein wel.
+  `harness.ts` is daar niet meer voor nodig.
 - `AGENTS.md` van het persoonlijke brein moet één keer in de context: voor projecten in het persoonlijke
   brein hoort hij niet meer in de globale kopie.
 - De rest van het persoonlijke brein (mensen, andere projecten, `SOUL.md`) blijft voor een chat in de
@@ -119,32 +116,8 @@ bij de thuismap van de sessie; `workspaceForSession` bestaat daarvoor al.
 
 ## 3. Chats als de werkmap verhuist (M3)
 
-Eenmalig gemeten. Het plan zet geen bestaande projecten om, dus dit is niet meer nodig voor de bouw; het
-blijft staan voor wie later toch een werkmap wil verhuizen.
-
-| Vraag | Gemeten | Controle |
-|---|---|---|
-| Krijgt een workspace op de nieuwe map hetzelfde id? | Nee: het id is een hash van het pad | server: `m3.new-id` |
-| Staat de chat in de sessielijst van de nieuwe workspace? | Nee | server: `m3.lost` |
-| Mag de nieuwe workspace hem op zijn id opvragen? | Nee (404) | server: `m3.refused` |
-| Waar ligt dat aan? | De server bewaart per chat een thuismap (`opencode_v2_session_homes` in `runtime.sqlite`, `apps/server/src/opencode-v2-session-home.ts`) en de engine bewaart de map waarin de chat draait | `m3.renamed.location` |
-| Kan de chat mee? | Ja: de thuismap omzetten, daarna `POST /api/session/:id/move` met de nieuwe map | server: `m3.rehomed.list`, `m3.rehomed.move` |
-| Met zijn geschiedenis, en draait de volgende beurt in de nieuwe map? | Ja | server: `m3.rehomed.history`, `m3.rehomed.cwd` |
-| Krijgt hij daar de `AGENTS.md` van het persoonlijke brein? | Ja | `m3.move.agents` |
-| Is er een uitwijk? | `GET /api/experimental/session/:id/export` geeft de chat als JSON; importeren is niet gemeten | `m3.export` |
-| Wat als de map blijft en alleen `.git` eruit gaat (de kloon verhuist)? | De chat blijft in de lijst en loopt door met zijn geschiedenis | `m3.git-removed.list`, `m3.git-removed.turn` |
-
-**Gevolg.**
-
-- **De kleinere stap kost geen chats.** Blijft de werkmap van een bestaand brein-project waar hij is en
-  gaat alleen de kloon naar een eigen plek, dan blijven workspace-id, key, routines en chats staan.
-- **Een werkmap echt verhuizen kan, maar is een omzetting**, geen bestandsverplaatsing. De thuismap is in
-  de meting rechtstreeks in de tabel omgezet; de app heeft daarvoor een functie op de server nodig. Dat
-  raakt `opencode-v2-session-home.ts` (upstream) of vraagt een host-methode in het aanhaakpunt; hoe dan
-  ook een regel in `PATCHES.md`.
-- **Het id moet mee.** Aan het id hangen de key (in de modus per project), het breinrecord, routines en
-  projectmeta. De serverconfig kent een expliciet `id` per workspace (`workspaces.ts`), maar er is geen
-  route om het pad van een bestaande workspace te wijzigen.
+Eenmalig gemeten, en niet meer nodig: het plan zet geen bestaande projecten om (plan §9, V4). De
+uitkomst en het script staan in de geschiedenis van dit bestand (commit `3c0aedb2`).
 
 ## 4. Lezen in de eigen kloon, schrijven niet (M4)
 
@@ -158,30 +131,19 @@ blijft staan voor wie later toch een werkmap wil verhuizen.
 | Schrijft de AI via die junction ook in de kloon, zonder extra regel? | Ja | `m4.junction.write-open` |
 | Sluit één globale regel `edit:_gedeeld/*` dat af? | Ja, in elk project; ook met het absolute pad blijft schrijven dicht | `m4.junction.write`, `m4.junction.write-abs` |
 | Blijven lezen en zoeken via de junction dan werken? | Ja | `m4.junction.read-still`, `m4.junction.grep` |
-| En als de kloon echt in de werkmap staat (`_gedeeld/` met een eigen `.git`)? | Lezen werkt, dezelfde regel sluit schrijven af, de chat blijft bij de werkmap horen | `m4.inside.*` |
 
 **Gevolg.**
 
 - Regels per project zijn niet nodig. Een junction `_gedeeld` in de werkmap plus één globale regel geeft
   precies wat het model vraagt: de gedeelde laag is te lezen als gewone bestanden, en schrijven kan
   alleen de server.
-- De junction is beter dan de kloon in de werkmap zelf: anders staat een git-repo van het team in de
-  boom van het persoonlijke brein en moet de geschiedenis daarvan hem uitsluiten.
+- De kloon staat buiten de werkmap en komt er via de junction in: anders staat een git-repo van het
+  team in de boom van het persoonlijke brein.
 - Het blijft een vangrail, geen slot: `shell` gaat langs `edit:`-regels (fase 0 §6.4). Vóór elke
   deelactie controleert de server daarom dat de kloon schoon is; wat er onverwacht in staat, wordt
   gemeld en niet gedeeld.
 
-## 5. Wat dit aan het plan verandert
-
-| Punt uit §3a | Voor de meting | Na de meting |
-|---|---|---|
-| Instructies, skills en commando's van het team | "Kan nu alleen globaal of via de map zelf" | Kan per project, via config of junctions (§1) |
-| Lezen in het gedeelde brein | Uitzondering per project of `brein_lezen` zonder vraag | Junction plus één globale regel (§4) |
-| Eigen skills en commando's in elk project | Samenstellen in `harness.ts` | Vanzelf voor projecten in het persoonlijke brein (§2) |
-| Bestaande projecten | "Omzetten mag geen chats kosten; of dat kan is onbekend" | Kan. Zonder verhuizen kost het niets; met verhuizen is het een omzetting (§3) |
-| Nieuw gevonden werk | – | De toeschrijving van beurten (§2.3), `AGENTS.md` één keer in de context (§2.2), de omzetting van thuismappen (§3) |
-
-## 6. Nog te doen op echte machines
+## 5. Nog te doen op echte machines
 
 - **Windows:** junctions naar de kloon (`_gedeeld`, `.opencode/skills/<naam>`, `.opencode/commands`) en
   of de engine er hetzelfde pad voor teruggeeft; een junction voor een map werkt daar zonder rechten
@@ -190,4 +152,3 @@ blijft staan voor wie later toch een werkmap wil verhuizen.
   anderhalve seconde, één keer gemeten).
 - **De thuismap van de engine:** het omhooglopen stopt bij de thuismap. Staat het persoonlijke brein in
   een cloudmap buiten de thuismap, dan is niet gemeten wat de engine doet.
-- **Importeren** van een geëxporteerde chat (`/api/experimental/session/import`).

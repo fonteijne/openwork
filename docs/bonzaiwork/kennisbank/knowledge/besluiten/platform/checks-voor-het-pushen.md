@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: "Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS"
-description: "Niets gaat naar GitHub zonder dat de stappen van de pipeline hier geslaagd zijn; een hook houdt de push tot dan tegen. Code krijgt daarbij een review op DRY, YAGNI en KISS door een aparte subagent die alleen rapporteert."
+title: "Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS"
+description: "Niets gaat naar GitHub zonder dat de stappen van de pipeline hier geslaagd zijn en een reviewer de push op vertrouwelijkheid heeft vrijgegeven; een hook houdt de push tot dan tegen. Code krijgt daarbij een review op DRY, YAGNI en KISS. Reviewers zijn subagents die alleen rapporteren."
 tags: [werkwijze, ci, kwaliteit]
 decision_id: kennisbank/checks-voor-het-pushen
 decision_status: genomen
@@ -15,15 +15,19 @@ sources:
   - id: skill
     resource: ../../../../../../.claude/agents/principes-review.md
     title: "Subagent principes-review"
-generated: {by: claude-code, at: 2026-12-14T12:17:37.946Z}
+  - id: vertrouwelijk
+    resource: ../../../../../../.claude/agents/vertrouwelijkheid-review.md
+    title: "Subagent vertrouwelijkheid-review"
+generated: {by: claude-code, at: 2026-12-14T12:31:41.654Z}
 status: draft
 ---
-# Vóór het pushen: de pipeline lokaal en een review op DRY, YAGNI en KISS
+# Vóór het pushen: de pipeline lokaal, vertrouwelijkheid, en een review op DRY, YAGNI en KISS
 
 ## Context
 
 De pipeline op GitHub kan door limieten niet draaien, en op een draft-PR draait hij nooit.[^readme] Wat
-gepusht wordt, is dan door niets gecontroleerd. Tegelijk begint de bouw van delen op verzoek, een grote
+gepusht wordt, is dan door niets gecontroleerd. Ook de controle op vertrouwelijkheid draaide daar, en de
+repo is openbaar: een lek is niet terug te draaien. Tegelijk begint de bouw van delen op verzoek, een grote
 wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 
 ## Besluit
@@ -31,9 +35,12 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 - **Eerst de pipeline hier, dan pushen.** `bun scripts/bonzaiwork/prepush.ts` draait de stappen van
   `.github/workflows/bonzaiwork.yml` op de eigen machine. Het leest ze uit dat bestand; ze staan nergens
   een tweede keer.[^prepush]
-- **Een hook dwingt het af.** In een Claude Code-sessie weigert een hook `git push` tot de commit die
-  gepusht wordt geslaagd is. Een geslaagde run wordt per commit onthouden in de git-map, niet in de
-  repo.[^prepush]
+- **Een reviewer geeft de push vrij op vertrouwelijkheid.** De subagent `vertrouwelijkheid-review`
+  beoordeelt wat de push openbaar maakt tegen de regel in `AGENTS.md` en de bestaande regels van Warden,
+  en geeft de push vrij als hij niets vindt. Zijn rapport noemt plaatsen, nooit de inhoud.[^vertrouwelijk]
+- **Een hook dwingt beide af.** In een Claude Code-sessie weigert een hook `git push` tot de commit die
+  gepusht wordt geslaagd en vrijgegeven is. Een geslaagde run wordt voor de inhoud van de commit onthouden in de git-map, niet
+  in de repo.[^prepush]
 - **Code krijgt een review op drie principes:** DRY (dezelfde kennis op één plek), YAGNI (niet bouwen wat
   de eerste versie niet nodig heeft) en KISS (de eenvoudigste vorm die werkt). De subagent
   `principes-review` doet die review tegen de scope van het plan.[^skill]
@@ -44,7 +51,11 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 ## Gevolgen
 
 - Hoe het script werkt en waar het minder doet dan de pipeline staat in de README.[^readme]
-- De review is een oordeel van een model, geen vaste controle: hij houdt een push niet tegen.
+- De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De vrijgave
+  op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
+  te herstellen.
+- `check-patches.mjs` waarschuwt als een upstream-bestand op de branch wijzigde en zijn rij in `PATCHES.md`
+  niet.[^readme]
 
 ## Niet gekozen
 
@@ -58,3 +69,4 @@ wijziging waarbij veel oude code weg moet en weinig nieuws erbij mag.
 [^readme]: README, "CI" en "Vóór het pushen: de pipeline op je eigen machine".
 [^prepush]: `prepush.ts`, de kop en `--gate`.
 [^skill]: `principes-review`, de kop en de stappen 2 tot en met 4.
+[^vertrouwelijk]: `vertrouwelijkheid-review`, de stappen 1, 2 en 4.

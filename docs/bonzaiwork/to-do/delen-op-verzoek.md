@@ -276,10 +276,25 @@ voor; die tekst en de checklist in het sjabloon gaan mee.
 
 Uitkomst: houden, vereenvoudigen of weghalen, vastgelegd als besluit.
 
+### 9c. Controles en reviewers tijdens de bouw
+
+Wat er nu is staat in de README ("Vóór het pushen"): de pipeline lokaal, de reviewer op DRY, YAGNI en
+KISS, en de reviewer op vertrouwelijkheid. Voor elke reviewer geldt: hij rapporteert alleen, de bouwer
+lost op, en elke ronde krijgt een nieuwe reviewer.
+
+Wat erbij komt, bij het werkpakket uit §3a waar het voor nodig is:
+
+| Reviewer of toets | Bij werkpakket | Wat hij doet |
+|---|---|---|
+| Lektoets voor `/delen` | 4 (delen) | Een vaste set transcripten met gemarkeerde gevoelige onderwerpen; een beoordelaar die de notities niet zelf schreef gaat na dat niets wat niet gekozen is in een gedeelde notitie staat |
+| `/security-review` | na 4 (delen) | De server schrijft in een kloon en er komt een junction; geen eigen reviewer, het bestaande commando |
+| Ontwerp en teksten | 7 (UI) | Screenshots van de demo tegen `DESIGN.md` en `.warden/skills/design-spec-review`: gewone woorden, geen begrippen uit git |
+| Gebruikerstest | 4 en 7, zodra de flow klikbaar is | Een agent die de flow headless doorloopt als iemand die het plan niet kent en meldt waar hij vastloopt |
+
 ## 10. Nog te meten
 
 - **[VERIFIEER]** Een commando kan in de v2-engine een vraagkaart met meerkeuze en vrije tekst stellen en
   op het antwoord verder werken.
 
 Wat op macOS en Windows nog gemeten moet worden, staat in
-[`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) §6.
+[`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) §5.

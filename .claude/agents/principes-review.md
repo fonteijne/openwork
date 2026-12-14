@@ -28,7 +28,7 @@ overbodige lagen zie je pas in de context.
 De scope staat op één plek en wordt hier niet herhaald. Lees vóór je oordeelt in
 `docs/bonzaiwork/to-do/delen-op-verzoek.md`:
 
-- §3a, "Uitgangspunt": er zijn nog geen gebruikers, dus geen schakelaar, geen oud pad, geen overgang;
+- §3a, de alinea "Er zijn nog geen gebruikers": geen schakelaar, geen oud pad, geen overgang;
 - §8, "Na de MVP": wat bewust niet in de eerste versie zit;
 - §9 en §9a: wat besloten is, en per onderdeel of het blijft, verandert of eruit gaat;
 - §9b: wat vóór de livegang nog moet.

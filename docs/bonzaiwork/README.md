@@ -337,14 +337,24 @@ documentatie, dan slaagt het meteen, volgens dezelfde regel als de pipeline (`ci
 Linux-build met smoketest draait alleen op Linux; elders slaat het script die over en zegt dat. De
 stappen draaien met de node, bun en pnpm van deze machine, niet met de versies die de pipeline vastpint.
 
-Een geslaagde run wordt per commit onthouden in de git-map. In een Claude Code-sessie houdt een hook
-(`.claude/settings.json`) `git push` tegen tot de commit die je pusht geslaagd is. Wie zonder die hook
-pusht, draait het script zelf.
+Daarnaast gaat er niets naar deze openbare repo dat een klant, prospect, partner of buitenstaander
+herkenbaar maakt (`AGENTS.md`). De subagent `vertrouwelijkheid-review` beoordeelt wat de push openbaar
+maakt, ook de commitberichten en de branchnaam, en geeft de push vrij als hij niets vindt. Zijn rapport
+noemt alleen plaatsen, nooit de inhoud.
+
+Beide uitkomsten worden onthouden in de git-map: de pipeline voor de inhoud van de commit, de vrijgave
+voor de commit zelf. In een Claude Code-sessie houdt een hook (`.claude/settings.json`) `git push` tegen
+tot beide er zijn. Wie zonder die hook pusht, draait het script en de review zelf.
 
 Bij code hoort daar een review op DRY, YAGNI en KISS bij, tegen de scope van het plan: de subagent
-`principes-review` (`.claude/agents/principes-review.md`). Hij beoordeelt alleen en geeft een rapport
-terug; de agent die het werk deed lost de bevindingen op en start daarna een nieuwe reviewer. Zo
-beoordeelt niemand zijn eigen werk.
+`principes-review`. Die houdt een push niet tegen.
+
+De reviewers staan in `.claude/agents/`. Ze beoordelen alleen en geven een rapport terug; de agent die het
+werk deed lost de bevindingen op en start daarna een nieuwe reviewer. Zo beoordeelt niemand zijn eigen
+werk.
+
+`check-patches.mjs` waarschuwt bovendien als een upstream-bestand op de branch is gewijzigd en zijn rij in
+`PATCHES.md` niet: de reden in die rij kan dan verouderd zijn.
 
 Upstream heeft ±50 eigen workflows. Veel daarvan draaien op `push` naar
 `dev`, publiceren naar hun releases of hebben hun secrets nodig. Zet ze uit in GitHub → Actions per

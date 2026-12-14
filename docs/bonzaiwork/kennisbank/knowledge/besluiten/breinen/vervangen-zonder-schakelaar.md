@@ -12,7 +12,7 @@ sources:
   - id: agents
     resource: ../../../../../../AGENTS.md
     title: "AGENTS.md van de repo"
-generated: {by: claude-code, at: 2026-12-14T09:49:42.360Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T12:23:03.166Z}
 status: draft
 ---
 # Delen op verzoek vervangt vastleggen per beurt zonder schakelaar
@@ -48,4 +48,4 @@ overgang voor bestaande breinen.[^plan]
 Het precedent is [De nieuwe UI vervangt de oude volledig, zonder flag](../platform/ui-v2-volledige-vervanging.md).
 
 [^agents]: AGENTS.md, "Coding".
-[^plan]: Plan delen op verzoek, §3a ("Uitgangspunt: breinen worden nog niet gebruikt") en §9 (V7).
+[^plan]: Plan delen op verzoek, §3a (de alinea "Er zijn nog geen gebruikers") en §9 (V7).

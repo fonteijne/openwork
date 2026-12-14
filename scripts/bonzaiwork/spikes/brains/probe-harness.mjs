@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dirname, "../../../..");
-export const version = JSON.parse(readFileSync(join(repoRoot, "constants.json"), "utf8")).opencodeV2Version;
+const version = JSON.parse(readFileSync(join(repoRoot, "constants.json"), "utf8")).opencodeV2Version;
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 export const file = async (path, content) => { await mkdir(resolve(path, ".."), { recursive: true }); await writeFile(path, content); };
 export const skill = (name, body = name) => `---\nname: ${name}\ndescription: ${name}\n---\n${body}\n`;
@@ -23,6 +23,8 @@ async function engineBinary() {
   const { installOpencodeV2Binary } = await import(join(repoRoot, "apps/server/src/opencode-v2-binary.ts"));
   return installOpencodeV2Binary(join(homedir(), ".cache", "bonzaiwork-spikes", "opencode-v2"), version);
 }
+
+const SUB = () => ["subagent", { agent: "general", description: "probe", prompt: "SUBTASK" }];
 
 /**
  * Starts the stand-in model. "DO_<NAME>" in the last user message makes it call the tool that
@@ -40,7 +42,7 @@ export async function createProbe({ root, home, configDir, scripted }) {
     const last = (parsed.messages ?? []).at(-1);
     const text = last?.role === "user" ? (typeof last.content === "string" ? last.content : JSON.stringify(last.content)) : "";
     const tools = (parsed.tools ?? []).map((tool) => tool.function?.name ?? "");
-    const step = scripted[/DO_([A-Z]+)/.exec(text)?.[1] ?? ""];
+    const step = { SUB, ...scripted }[/DO_([A-Z]+)/.exec(text)?.[1] ?? ""];
     const [name, args] = step ? step(tools, text.replaceAll("\\\\", "\\")) : [undefined, undefined];
     response.writeHead(200, { "content-type": "text/event-stream" });
     const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -105,8 +107,8 @@ export async function createProbe({ root, home, configDir, scripted }) {
     async function idle(directory) {
       for (let attempt = 0; attempt < 120 && await running(directory); attempt += 1) await sleep(250);
     }
-    async function chat(directory, title) {
-      const session = await api(directory, "/api/session", "POST", { model: { providerID: "standin", id: "m" }, location: { directory }, ...(title ? { title } : {}) });
+    async function chat(directory) {
+      const session = await api(directory, "/api/session", "POST", { model: { providerID: "standin", id: "m" }, location: { directory } });
       return session?.data?.id ?? session?.id;
     }
     // Skip the title request; the turn's own requests carry the tools.
@@ -159,15 +161,31 @@ export async function createProbe({ root, home, configDir, scripted }) {
       })();
       return seen;
     }
+    /** The context of the sub-task that a "DO_SUB" turn in `session` starts (scripted.SUB below). */
+    async function subTask(directory, session) {
+      const before = requests.length;
+      await turn(directory, session, "DO_SUB");
+      await sleep(1500);
+      await idle(directory);
+      return JSON.stringify(requests.slice(before).find((request) => {
+        const context = JSON.stringify(request.messages ?? []);
+        return context.includes("SUBTASK") && !context.includes("DO_SUB");
+      })?.messages ?? []);
+    }
     const stop = () => { streams.abort(); child.kill(); model.close(); };
-    return { url, authorization, at, requests, api, entries, listed, settled, idle, chat, turn, attempt, follow, stop };
+    return { url, authorization, at, requests, api, entries, listed, settled, idle, chat, turn, attempt, subTask, follow, stop };
   }
 
   return { engineConfig, start };
 }
 
+const checks = [];
+/** Records one answer; `expected` is what the findings say. */
+export const check = (id, question, actual, expected = true) => { checks.push({ id, question, actual, expected }); };
+export const blocked = (result) => result.includes("Blocked by configuration policy");
+
 /** Prints every check; a changed answer prints UNEXPECTED and exits 1. */
-export function report(checks) {
+export function report() {
   let unexpected = 0;
   console.log(`OpenCode ${version}\n`);
   const width = Math.max(...checks.map((entry) => entry.id.length)) + 1;

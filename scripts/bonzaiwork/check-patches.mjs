@@ -30,12 +30,25 @@ const changes = execFileSync("git", ["diff", "--name-status", "--no-renames", ba
   });
 const upstreamChanges = changes.filter(({ path }) => !OWN.some((own) => path.startsWith(own)) && !GENERATED.includes(path));
 
-const listed = new Set([...readFileSync("PATCHES.md", "utf8").matchAll(/^\|\s*`([^`]+)`/gm)].map((match) => match[1]));
-const missing = upstreamChanges.filter(({ path }) => !listed.has(path));
-const stale = [...listed].filter((path) => !upstreamChanges.some((change) => change.path === path));
+/** Path → its whole row in a PATCHES.md text. */
+const rows = (text) => new Map([...text.matchAll(/^\|\s*`([^`]+)`.*$/gm)].map((match) => [match[1], match[0]]));
+const now = rows(readFileSync("PATCHES.md", "utf8"));
+const missing = upstreamChanges.filter(({ path }) => !now.has(path));
+const stale = [...now.keys()].filter((path) => !upstreamChanges.some((change) => change.path === path));
 
 for (const { status, path } of missing) console.error(`PATCHES.md misses ${status === "A" ? "new file" : "change"}: ${path}`);
 for (const path of stale) console.error(`PATCHES.md lists ${path}, which no longer differs from upstream`);
+
+// A row explains its file. When the file changed on this branch and its row did not, the reason
+// may be out of date. Only a warning: a small change often leaves the reason true.
+const quiet = (args) => { try { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
+const branchBase = quiet(["merge-base", "origin/nightly", "HEAD"]).trim();
+if (branchBase) {
+  const before = rows(quiet(["show", `${branchBase}:PATCHES.md`]));
+  for (const path of quiet(["diff", "--name-only", branchBase, "HEAD"]).split("\n")) {
+    if (before.has(path) && before.get(path) === now.get(path)) console.warn(`PATCHES.md: ${path} changed on this branch and its row did not. Check that the reason still holds.`);
+  }
+}
 const patched = upstreamChanges.filter(({ status }) => status !== "A").length;
 console.log(`${patched} patched upstream file(s), ${upstreamChanges.length - patched} new file(s) in upstream folders`);
 if (patched > SOFT_LIMIT) console.warn(`More than ${SOFT_LIMIT} patched upstream files: revisit the approach (README "Gouden regel").`);
