@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isAbsolute, join } from "node:path";
 
@@ -89,8 +89,9 @@ export type DownstreamServerHost = {
    * Conversations running now whose home is this workspace's folder (the same meaning as
    * `workspaceId` in {@link DownstreamSessionActivity}; a workspace inside another's folder counts
    * apart), or null when the engine cannot say. A running conversation whose home cannot be read
-   * counts in every workspace for up to 10 minutes: better wait too long than commit too early.
-   * Calls made together (for several workspaces at once) share one request to the engine.
+   * counts in every workspace for up to 10 minutes from the first failed read: better wait too long
+   * than commit too early. Calls made together (for several workspaces at once) share one request
+   * to the engine.
    */
   runningSessions(workspaceId: string): Promise<string[] | null>;
   /** Title and parent of an engine conversation, or null when unknown. */
@@ -261,7 +262,7 @@ export type DownstreamStartInput = {
   };
   markReloadPending(): void;
   logger: { log(level: "info" | "warn" | "error", message: string, attributes?: Record<string, unknown>): void };
-  /** Tests: the clock for how long an unreadable conversation counts and when it is read again. */
+  /** Tests: the clock for how long a conversation whose home cannot be read counts as running. */
   now?: () => number;
 };
 
@@ -296,150 +297,98 @@ type FollowedStream = {
   wake: (() => void) | null;
 };
 
-/** Homes kept in memory; the oldest used goes first. A home never changes, so this only bounds memory. */
-const SESSION_HOME_CACHE_LIMIT = 1_000;
-/** Pauses before reading a home again after a failure (an engine restarting, a parent not yet readable). */
+/** Pauses between tries on the path of the events, where a turn whose home is not found goes unheard. */
 const SESSION_HOME_RETRY_DELAYS_MS = [250, 1_000];
 /**
  * How long a running conversation whose home cannot be read still counts as running in every
- * workspace (`runningSessions`), counted from its first failed read. Past this it is left out, so
- * one conversation that can never be looked up does not keep every workspace busy for good.
+ * workspace (`runningSessions`), from its first failed read. Past this it is left out, so one
+ * conversation that can never be looked up does not keep every workspace busy for good.
  */
 const UNREADABLE_SESSION_BUSY_MS = 10 * 60_000;
-/**
- * How long `runningSessions` takes a failed read of a home as the answer before reading it again
- * (with its retries). An event always reads again: it says the conversation is there now.
- */
-const UNREADABLE_SESSION_RECHECK_MS = 30_000;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The engine's answer (a home, or null for a record without a folder), or why it could not be read. */
+type HomeRead = { home: string | null } | { failure: string };
+
+/** One run per key at a time: callers that come while it is under way share it. */
+function shared<T>(runs: Map<string, Promise<T>>, key: string, run: () => Promise<T>): Promise<T> {
+  const pending = runs.get(key);
+  if (pending) return pending;
+  const started = run().finally(() => runs.delete(key));
+  runs.set(key, started);
+  return started;
+}
+
 /**
- * Which workspace a conversation belongs to: the one whose folder is its home. Reading a home can
- * cost the engine a whole history scan the first time, so it is read once and shared by every
- * caller (each event stream, `workspaceForSession`).
+ * Which workspace a conversation belongs to: the one whose folder is its home. `readHome` keeps a
+ * home it found (opencode-v2-session-home.ts) and answers it again without the engine; null is
+ * the engine's record without a folder (it belongs to no workspace), a throw a failed read. Reads
+ * of one conversation that come together share one request. Folders are compared the way the
+ * home was stored (`canonical`, links resolved).
  *
- * What is kept is the home folder, not the workspace: a home never changes, while workspaces come
- * and go, so a conversation whose home becomes a workspace later is attributed from then on. A
- * failure or an empty answer is retried a few times and logged once (not again until a read
- * succeeds). It is never kept for good: an event reads afresh, and `runningSessions` does once
- * the failure is `UNREADABLE_SESSION_RECHECK_MS` old.
+ * A failed read is not an answer. The events try a few times with pauses (a turn would go unheard);
+ * `runningSessions` reads once, and a running conversation it still cannot read counts in every
+ * workspace for `UNREADABLE_SESSION_BUSY_MS` from the first failure. That failure is logged once,
+ * and again only after a read succeeded.
  */
 function createSessionWorkspaces(
   workspaces: () => Array<{ id: string; path: string }>,
   readHome: (sessionId: string) => Promise<string | null>,
+  canonical: (path: string) => Promise<string>,
   log: DownstreamServerHost["log"],
   now: () => number,
 ) {
-  const homes = new Map<string, string>();
-  const reading = new Map<string, Promise<string | null>>();
-  /** Workspace folder → its real path; a folder that cannot be resolved (yet) is not kept. */
-  const folders = new Map<string, string>();
-  /**
-   * Conversations whose home could not be read, until a read succeeds: since the first failure,
-   * and when the last read (with its retries) failed.
-   */
-  const unreadable = new Map<string, { since: number; failedAt: number }>();
+  const reading = new Map<string, Promise<HomeRead>>();
+  const retrying = new Map<string, Promise<HomeRead>>();
+  /** Conversations whose home could not be read: since their first failure, until a read succeeds. */
+  const unreadable = new Map<string, number>();
 
-  async function readWithRetries(sessionId: string): Promise<{ home: string } | { failure: string }> {
-    let failure = "the engine gave the conversation no folder";
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        const home = await readHome(sessionId);
-        if (home) return { home };
-        failure = "the engine gave the conversation no folder";
-      } catch (error) {
-        failure = errorMessage(error);
-      }
-      const pause = SESSION_HOME_RETRY_DELAYS_MS[attempt];
-      if (pause === undefined) return { failure };
+  const readOnce = (sessionId: string) => shared(reading, sessionId, () => readHome(sessionId).then(
+    (home): HomeRead => { unreadable.delete(sessionId); return { home }; },
+    (error: unknown): HomeRead => ({ failure: errorMessage(error) }),
+  ));
+
+  const readWithRetries = (sessionId: string) => shared(retrying, sessionId, async () => {
+    let read = await readOnce(sessionId);
+    for (const pause of SESSION_HOME_RETRY_DELAYS_MS) {
+      if (!("failure" in read)) break;
       await new Promise((resolve) => setTimeout(resolve, pause));
+      read = await readOnce(sessionId);
     }
-  }
-
-  /** `recentFailure`: a failure younger than `UNREADABLE_SESSION_RECHECK_MS` is the answer, without a read. */
-  function homeOf(sessionId: string, recentFailure: boolean): Promise<string | null> {
-    const known = homes.get(sessionId);
-    if (known !== undefined) {
-      homes.delete(sessionId);
-      homes.set(sessionId, known);
-      return Promise.resolve(known);
-    }
-    // One read per conversation at a time: every stream sees every event, and they all wait on it.
-    const pending = reading.get(sessionId);
-    if (pending) return pending;
-    const failed = unreadable.get(sessionId);
-    if (recentFailure && failed && now() - failed.failedAt < UNREADABLE_SESSION_RECHECK_MS) return Promise.resolve(null);
-    const read = readWithRetries(sessionId).then((result) => {
-      reading.delete(sessionId);
-      if ("failure" in result) {
-        const before = unreadable.get(sessionId);
-        if (!before) {
-          log("warn", "Conversation not attributed to a workspace: its home folder could not be read", { session: sessionId, error: result.failure });
-        }
-        // Newest last: bounded like the homes, the oldest failure goes first.
-        unreadable.delete(sessionId);
-        unreadable.set(sessionId, { since: before?.since ?? now(), failedAt: now() });
-        for (const oldest of unreadable.keys()) {
-          if (unreadable.size <= SESSION_HOME_CACHE_LIMIT) break;
-          unreadable.delete(oldest);
-        }
-        return null;
-      }
-      const { home } = result;
-      unreadable.delete(sessionId);
-      homes.set(sessionId, home);
-      for (const oldest of homes.keys()) {
-        if (homes.size <= SESSION_HOME_CACHE_LIMIT) break;
-        homes.delete(oldest);
-      }
-      return home;
-    });
-    reading.set(sessionId, read);
     return read;
-  }
+  });
 
-  async function folderOf(path: string): Promise<string> {
-    const known = folders.get(path);
-    if (known !== undefined) return known;
-    try {
-      const real = await realpath(path);
-      folders.set(path, real);
-      return real;
-    } catch {
-      return path;
+  /** Never rejects. Equal folders only: a workspace inside another's folder is its own workspace. */
+  async function workspaceOfHome(read: HomeRead, sessionId: string): Promise<{ workspaceId: string | null } | { unreadableSince: number }> {
+    if ("failure" in read) {
+      let since = unreadable.get(sessionId);
+      if (since === undefined) {
+        since = now();
+        unreadable.set(sessionId, since);
+        log("warn", "Conversation not attributed to a workspace: its home folder could not be read", { session: sessionId, error: read.failure });
+      }
+      return { unreadableSince: since };
     }
-  }
-
-  /**
-   * Never rejects. Equal folders only: a workspace inside another's folder is its own workspace.
-   * `unreadableSince` when the home could not be read (after the retries), else the workspace or null.
-   */
-  async function lookUp(sessionId: string, recentFailure: boolean): Promise<{ workspaceId: string | null } | { unreadableSince: number }> {
-    if (!sessionId.startsWith("ses_")) return { workspaceId: null };
-    const home = await homeOf(sessionId, recentFailure);
-    if (!home) return { unreadableSince: unreadable.get(sessionId)?.since ?? now() };
+    if (read.home === null) return { workspaceId: null };
     for (const workspace of workspaces()) {
-      if (await folderOf(workspace.path) === home) return { workspaceId: workspace.id };
+      if (await canonical(workspace.path) === read.home) return { workspaceId: workspace.id };
     }
     return { workspaceId: null };
   }
 
   async function workspaceOf(sessionId: string): Promise<string | null> {
-    const found = await lookUp(sessionId, false);
+    if (!sessionId.startsWith("ses_")) return null;
+    const found = await workspaceOfHome(await readWithRetries(sessionId), sessionId);
     return "workspaceId" in found ? found.workspaceId : null;
   }
 
-  /**
-   * Whether a running conversation counts as running in this workspace. One whose home cannot be
-   * read counts in every workspace, for a while: a brain that commits while a chat still writes
-   * in it is worse than one that waits longer. `UNREADABLE_SESSION_BUSY_MS` bounds that wait.
-   * Asked often (every quiet moment, every pull), so a recent failure is not read again here.
-   */
+  /** Whether a running conversation counts as running in this workspace. */
   async function runsIn(sessionId: string, workspaceId: string): Promise<boolean> {
-    const found = await lookUp(sessionId, true);
+    if (!sessionId.startsWith("ses_")) return false;
+    const found = await workspaceOfHome(await readOnce(sessionId), sessionId);
     if ("workspaceId" in found) return found.workspaceId === workspaceId;
     return now() - found.unreadableSince < UNREADABLE_SESSION_BUSY_MS;
   }
@@ -461,8 +410,9 @@ function createSessionWorkspaces(
  * Finding the home is asynchronous (and the first time possibly slow), so the
  * events of one conversation are handled in a chain per stream: they wait for the
  * same lookup and reach the listeners in the engine's order, `running` before
- * `idle`. A lookup that fails is logged (once, until a read succeeds) and that event
- * is not passed on; the next event of the conversation looks again.
+ * `idle`. A lookup that fails after its tries is logged (once, until a read
+ * succeeds) and that event is not passed on; the next event of the conversation
+ * looks again.
  */
 function createSessionActivityFeed(
   workspaces: () => Array<{ id: string; path: string }>,
@@ -616,13 +566,15 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
     if (!response.ok) throw new Error(`Engine returned HTTP ${response.status}`);
     return response.json();
   };
-  // The home OpenWork recorded when the conversation was made (no engine request), else the one
-  // the engine's record and history establish; a sub-task's is its parent's.
+  // The home OpenWork recorded (when the app made the conversation, or when it was first resolved;
+  // no engine request), else the one the engine's record and history establish, which is then
+  // recorded; a sub-task's is its parent's.
   const homes = createV2SessionHomes(config, readEngine);
   const sessions = createSessionWorkspaces(
     () => config.workspaces.map((workspace) => ({ id: workspace.id, path: workspace.path })),
     async (sessionId) => await homes.stored(sessionId)
       ?? await homes.resolve(await readEngine(`/api/session/${encodeURIComponent(sessionId)}`)),
+    homes.canonical,
     log,
     input.now ?? Date.now,
   );

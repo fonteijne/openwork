@@ -51,7 +51,8 @@ function testConfig(root: string, workspaces: Array<{ id: string; path: string }
   };
 }
 
-type FakeSession = { directory: string; parentID?: string; title?: string; /** Reads that fail first. */ failures?: number };
+/** `directory` null: a record the engine gives without a folder. */
+type FakeSession = { directory: string | null; parentID?: string; title?: string; /** Reads that fail first. */ failures?: number };
 
 /**
  * An engine that, like the real one, answers per engine and not per folder: every event stream
@@ -94,7 +95,8 @@ async function fakeEngine(sessions: Map<string, FakeSession>) {
       response.writeHead(500).end();
       return;
     }
-    response.end(JSON.stringify({ data: { id, title: session.title ?? id, parentID: session.parentID ?? null, location: { directory: session.directory } } }));
+    const location = session.directory === null ? {} : { location: { directory: session.directory } };
+    response.end(JSON.stringify({ data: { id, title: session.title ?? id, parentID: session.parentID ?? null, ...location } }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -557,16 +559,16 @@ test("host: running sessions are those whose home is the workspace's folder, wha
     ["ses_loose", { directory: loose }],
     ["ses_child", { directory: worktree, parentID: "ses_loose" }],
     ["ses_elsewhere", { directory: elsewhere }],
-    // Its record cannot be read (the first lookup's three tries).
-    ["ses_unreadable", { directory: loose, failures: 3 }],
+    // Its record cannot be read, twice.
+    ["ses_unreadable", { directory: loose, failures: 2 }],
+    ["ses_nofolder", { directory: null }],
   ]);
   const engine = await fakeEngine(sessions);
   const restore = isolateEnvironment();
   const config = testConfig(root, [{ id: "ws_personal", path: personal }, { id: "ws_alfa", path: nested }, { id: "ws_loose", path: loose }]);
   const logs: string[] = [];
-  let clock = 1_000_000;
   try {
-    const host = await startHost(config, engine.url, logs, () => clock);
+    const host = await startHost(config, engine.url, logs);
     const all = async () => Object.fromEntries(await Promise.all(["ws_personal", "ws_alfa", "ws_loose"].map(async (id) => [id, (await host.runningSessions(id))?.sort()] as const)));
 
     // One running turn, in the workspace inside the personal folder: only that workspace is busy.
@@ -581,23 +583,29 @@ test("host: running sessions are those whose home is the workspace's folder, wha
 
     // A running conversation whose home cannot be read counts everywhere: waiting longer is safer
     // than committing while it may still write. The failure is logged once, not per workspace.
+    // The question is not held up: one read for all workspaces together, no tries with pauses.
     engine.running.add("ses_unreadable");
+    let asked = Date.now();
     assert.deepEqual(await all(), {
       ws_personal: ["ses_personal", "ses_unreadable"], ws_alfa: ["ses_alfa", "ses_unreadable"], ws_loose: ["ses_child", "ses_unreadable"],
     });
+    assert.ok(Date.now() - asked < 200, "no pauses between tries");
+    assert.equal(engine.reads.get("ses_unreadable"), 1);
     assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_unreadable")).length, 1);
-    assert.equal(engine.reads.get("ses_unreadable"), 3);
-    // The failure is the answer for a while: no new tries (and their pauses) on every question.
-    const asked = Date.now();
-    assert.deepEqual(await all(), {
-      ws_personal: ["ses_personal", "ses_unreadable"], ws_alfa: ["ses_alfa", "ses_unreadable"], ws_loose: ["ses_child", "ses_unreadable"],
-    });
-    assert.equal(engine.reads.get("ses_unreadable"), 3);
-    assert.ok(Date.now() - asked < 250);
-    // A while later it is read again; now that its home can be read, it counts only where it belongs.
-    clock += 30_000;
+    // Every question reads it again (one read); once its home can be read, it counts only where it belongs.
+    asked = Date.now();
+    assert.deepEqual((await all()).ws_alfa, ["ses_alfa", "ses_unreadable"]);
+    assert.ok(Date.now() - asked < 200, "no pauses between tries");
+    assert.equal(engine.reads.get("ses_unreadable"), 2);
     assert.deepEqual(await all(), { ws_personal: ["ses_personal"], ws_alfa: ["ses_alfa"], ws_loose: ["ses_child", "ses_unreadable"] });
-    assert.equal(engine.reads.get("ses_unreadable"), 4);
+    assert.equal(engine.reads.get("ses_unreadable"), 3);
+    assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_unreadable")).length, 1);
+
+    // A record the engine gives without a folder is an answer: it belongs to no workspace, at once.
+    engine.running.add("ses_nofolder");
+    assert.deepEqual(await all(), { ws_personal: ["ses_personal"], ws_alfa: ["ses_alfa"], ws_loose: ["ses_child", "ses_unreadable"] });
+    assert.equal(engine.reads.get("ses_nofolder"), 1);
+    assert.deepEqual(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_nofolder")), []);
 
     engine.running.clear();
     assert.deepEqual(await all(), { ws_personal: [], ws_alfa: [], ws_loose: [] });
@@ -609,7 +617,7 @@ test("host: running sessions are those whose home is the workspace's folder, wha
   }
 });
 
-test("host: a conversation whose home stays unreadable counts as running for 10 minutes, read again now and then, logged once", async () => {
+test("host: a conversation whose home stays unreadable counts as running for 10 minutes from its first failure, logged once", async () => {
   const root = await mkdtemp(join(tmpdir(), "downstream-unreadable-"));
   const project = join(root, "Project");
   const other = join(root, "Ander");
@@ -622,23 +630,17 @@ test("host: a conversation whose home stays unreadable counts as running for 10 
   let clock = 1_000_000;
   try {
     const host = await startHost(config, engine.url, logs, () => clock);
-    const both = async () => [await host.runningSessions("ws_project"), await host.runningSessions("ws_other")];
+    const both = () => Promise.all([host.runningSessions("ws_project"), host.runningSessions("ws_other")]);
     engine.running.add("ses_lost");
 
     assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
-    assert.equal(engine.reads.get("ses_lost"), 3);
-    // Within the half minute: the failure is the answer, in every workspace, without a read.
-    clock += 29_000;
+    // A failed read later on does not move the start of the term.
+    clock += 10 * 60_000 - 1;
     assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
-    assert.equal(engine.reads.get("ses_lost"), 3);
-    // Past it: read again (one read with its tries for both workspaces), still busy everywhere.
-    clock = 1_000_000 + 10 * 60_000 - 1_000;
-    assert.deepEqual(await both(), [["ses_lost"], ["ses_lost"]]);
-    assert.equal(engine.reads.get("ses_lost"), 6);
     // Ten minutes after its first failure it no longer keeps every workspace busy.
-    clock += 1_000;
+    clock += 1;
     assert.deepEqual(await both(), [[], []]);
-    assert.equal(engine.reads.get("ses_lost"), 6);
+    assert.equal(engine.reads.get("ses_lost"), 3);
     // One warning for the whole time, not one per question.
     assert.equal(logs.filter((line) => line.startsWith("warn:") && line.includes("ses_lost")).length, 1);
   } finally {
