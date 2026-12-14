@@ -926,15 +926,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const following = host?.followSessions?.(workspaceId) ?? Promise.resolve(true);
     if (sessionId) activity.announce(workspaceId, sessionId);
     // Never update while another chat in this brain's folder runs (plan §4.2); fetching is fine.
-    // Asking the engine counts within the limit, and only when there is a brain to update.
+    // Asking the engine counts within the limit, and only when there is a brain to update. An
+    // answer that comes after the limit is too late to merge on: the turn has started and writes,
+    // and what ran is the picture of that moment. Then it only fetches.
     let others: string[] = [];
+    let late = false;
     const work = sync && brain ? activity.engineRunning(brain).then((live) => {
       others = live?.filter((id) => id !== sessionId) ?? [];
-      return others.length ? sync.fetchOnly() : sync.prepareTurn();
+      return others.length || late ? sync.fetchOnly() : sync.prepareTurn();
     }) : Promise.resolve(null);
     const personalWork = own && own !== sync ? own.prepareTurn() : Promise.resolve(null);
     const both = Promise.all([work, personalWork]);
-    const timeout = new Promise<null>((resolve) => setTimeout(resolve, prepareTimeoutMs, null));
+    const timeout = new Promise<null>((resolve) => setTimeout(() => { late = true; resolve(null); }, prepareTimeoutMs));
     const [done, heard] = await Promise.all([Promise.race([both, timeout]), following]);
     if (!heard) log("warn", "The engine's events for this project are not followed yet; the periodic check records the turn", { brain: workspaceId });
     void both.then(() => refreshPolicies()).catch(() => undefined);

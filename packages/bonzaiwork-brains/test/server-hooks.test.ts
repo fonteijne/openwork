@@ -458,6 +458,29 @@ test("vóór een beurt wacht niets buiten de tijdslimiet op de engine, en zonder
   expect(Date.now() - startedAt).toBeLessThan(1_500);
 });
 
+test("een antwoord van de engine na de tijdslimiet voegt niets meer samen in de map van het brein", async () => {
+  world = await createWorld();
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, prepareTimeoutMs: 200, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  const host = fakeHost();
+  await hooks.start(host);
+  const folder = join(world.root, "Sales");
+  const cloned = await call("/bonzaiwork/brains/clone", { method: "POST", body: { url: world.url, folderPath: folder } });
+  const jobId = String(cloned.body.jobId);
+  await until(async () => (await call(`/bonzaiwork/brains/jobs/${jobId}`)).body.state === "done", "clone");
+  host.workspaceList = [{ id: "ws", path: folder }];
+  await call("/bonzaiwork/brains/ws", { method: "PUT", body: { jobId } });
+  await world.seed({ "knowledge/te-laat.md": "te laat\n" });
+  // The engine says nothing else runs, but only after the limit: the turn has started by then.
+  let answered = false;
+  host.runningSessions = () => new Promise((resolve) => setTimeout(() => { answered = true; resolve([]); }, 600));
+  const pulled = await call("/bonzaiwork/brains/ws/pull", { method: "POST", body: { sessionId: "ses_mine" } });
+  expect(pulled.body.waited).toBe("timeout");
+  await until(() => answered, "the engine answered");
+  await Bun.sleep(400);
+  expect(existsSync(join(folder, "knowledge/te-laat.md"))).toBe(false);
+  expect((await call("/bonzaiwork/brains/ws/status")).body).toMatchObject({ behind: 1 });
+});
+
 test("het persoonlijke brein loskoppelen wordt geweigerd; het blijft meetellen", async () => {
   const { host } = await personalWorld([]);
   const refused = await call("/bonzaiwork/brains/ws_mijn", { method: "DELETE" });
