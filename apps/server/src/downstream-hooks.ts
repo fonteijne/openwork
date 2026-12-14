@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isAbsolute, join } from "node:path";
 
@@ -327,7 +327,7 @@ function shared<T>(runs: Map<string, Promise<T>>, key: string, run: () => Promis
  * home it found (opencode-v2-session-home.ts) and answers it again without the engine; null is
  * the engine's record without a folder (it belongs to no workspace), a throw a failed read. Reads
  * of one conversation that come together share one request. Folders are compared the way the
- * home was stored (`canonical`, links resolved).
+ * home was stored (`folder`, links resolved).
  *
  * A failed read is not an answer. The events try a few times with pauses (a turn would go unheard);
  * `runningSessions` reads once, and a running conversation it still cannot read counts in every
@@ -337,7 +337,7 @@ function shared<T>(runs: Map<string, Promise<T>>, key: string, run: () => Promis
 function createSessionWorkspaces(
   workspaces: () => Array<{ id: string; path: string }>,
   readHome: (sessionId: string) => Promise<string | null>,
-  canonical: (path: string) => Promise<string>,
+  folder: (path: string) => Promise<string>,
   log: DownstreamServerHost["log"],
   now: () => number,
 ) {
@@ -374,7 +374,7 @@ function createSessionWorkspaces(
     }
     if (read.home === null) return { workspaceId: null };
     for (const workspace of workspaces()) {
-      if (await canonical(workspace.path) === read.home) return { workspaceId: workspace.id };
+      if (await folder(workspace.path) === read.home) return { workspaceId: workspace.id };
     }
     return { workspaceId: null };
   }
@@ -570,11 +570,18 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
   // no engine request), else the one the engine's record and history establish, which is then
   // recorded; a sub-task's is its parent's.
   const homes = createV2SessionHomes(config, readEngine);
+  // A workspace folder compares the way a home is stored (`homes.canonical`), but only once it can
+  // be resolved: `canonical` keeps its first answer for good, also the unresolved path of a folder
+  // that is missing then (an external drive, a folder not made yet), and that would never equal the
+  // real path of a home the engine resolves later. A missing folder compares as it is, and is
+  // looked up again next time.
+  const workspaceFolder = async (path: string): Promise<string> =>
+    await realpath(path).then(() => true, () => false) ? homes.canonical(path) : path;
   const sessions = createSessionWorkspaces(
     () => config.workspaces.map((workspace) => ({ id: workspace.id, path: workspace.path })),
     async (sessionId) => await homes.stored(sessionId)
       ?? await homes.resolve(await readEngine(`/api/session/${encodeURIComponent(sessionId)}`)),
-    homes.canonical,
+    workspaceFolder,
     log,
     input.now ?? Date.now,
   );

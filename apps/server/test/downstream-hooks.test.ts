@@ -494,6 +494,44 @@ test("host: a turn is activity of the workspace of its conversation's home, once
   }
 });
 
+test("host: a workspace whose folder is missing at first matches its conversations once the folder is there", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-missing-"));
+  const drive = join(root, "schijf");
+  // The workspace is reached through a link that is not there yet (a drive not mounted).
+  const project = join(root, "koppeling", "Project");
+  const other = join(root, "Ander");
+  await mkdir(other, { recursive: true });
+  const engine = await fakeEngine(new Map<string, FakeSession>([
+    ["ses_other", { directory: other }],
+    // The engine names the folder by its real path, not by the link.
+    ["ses_project", { directory: join(drive, "Project") }],
+  ]));
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_project", path: project }, { id: "ws_other", path: other }]);
+  const events: string[] = [];
+  try {
+    const host = await startHost(config, engine.url);
+    const stop = host.onSessionActivity((activity) => events.push(`${activity.workspaceId}:${activity.sessionId}:${activity.state}`));
+    for (const id of ["ws_project", "ws_other"]) assert.equal(await host.followSessions(id), true);
+    // Compares the missing folder first: it cannot be resolved now.
+    assert.equal(await host.workspaceForSession("ses_other"), "ws_other");
+
+    await mkdir(join(drive, "Project"), { recursive: true });
+    await symlink(drive, join(root, "koppeling"), "junction");
+    engine.broadcast("session.execution.started", "ses_project");
+    engine.broadcast("session.execution.succeeded", "ses_project");
+    await until(() => events.length >= 2);
+    assert.deepEqual(events, ["ws_project:ses_project:running", "ws_project:ses_project:idle"]);
+    engine.running.add("ses_project");
+    assert.deepEqual(await host.runningSessions("ws_project"), ["ses_project"]);
+    stop();
+  } finally {
+    engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("host: a home that could not be read is tried again, and a failed lookup does not hide the conversation for good", async () => {
   const root = await mkdtemp(join(tmpdir(), "downstream-retry-"));
   const project = join(root, "Project");
