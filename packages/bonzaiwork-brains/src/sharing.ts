@@ -6,14 +6,14 @@ import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
-import { freshFolder, plainFolder, readKeptJson, writeNewFileIn } from "./plain-fs.ts";
+import { plainFolder, readKeptJson, writeNewTree } from "./plain-fs.ts";
 import {
   appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
   shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal,
   type ShareProposalView, type ShareRouteError, type ShareState,
 } from "./share.ts";
 import { stampOf, type Author, type BrainSync, type TeamRefusal, type TeamSend } from "./sync.ts";
-import { isRecord } from "./trust.ts";
+import { isRecord, keptPaths } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: the share proposals and what happens with them (D1 to D3, D8 to D15). The AI offers
@@ -218,8 +218,10 @@ export function createSharing(host: SharingHost) {
 
   /**
    * The user's own version where it is not lost (D10): every note as `<werkmap>/Niet gedeeld/<stamp>/<path>`, in a
-   * folder of its own (never over anything, never through a link), recorded in the personal brain. Null when that
-   * could not be done: the content then stays in `shares.json`.
+   * folder of its own (never over anything, never through a link, whole or not at all), recorded in the personal
+   * brain. The names as in `_bewaard` (`keptPaths`): never one an engine loads as instructions; a note with a part
+   * that starts with a dot is left out, as no proposal can have one (`sharedPathRefusal`; ronde 8, V7). Null when
+   * that could not be done: the content then stays in `shares.json`.
    */
   async function keep(share: ShareProposal): Promise<string | null> {
     const werkmap = host.werkmap(share.workspaceId);
@@ -227,8 +229,10 @@ export function createSharing(host: SharingHost) {
       if (!werkmap || !(await lstat(werkmap).catch(() => null))?.isDirectory()) throw new Error("no werkmap");
       const top = join(werkmap, NOT_SHARED_FOLDER);
       if (await plainFolder(top) !== "ok") throw new Error(`${NOT_SHARED_FOLDER} is in the way`);
-      const folder = await freshFolder(top, stampOf(now(), true));
-      for (const note of share.notes) await writeNewFileIn(folder, note.path.split("/"), Buffer.from(note.content, "utf8"));
+      const shown = share.notes.filter((note) => !note.path.split("/").some((part) => part.startsWith(".")));
+      if (shown.length < share.notes.length) host.log("warn", "notes with a hidden name are not kept in the werkmap", { share: share.id, count: share.notes.length - shown.length });
+      const files = shown.map((note): [string[], Buffer] => [note.path.split("/"), Buffer.from(note.content, "utf8")]);
+      const folder = await writeNewTree(top, stampOf(now(), true), keptPaths(files));
       await host.recordPersonal().catch((error: unknown) => host.log("warn", "kept share not recorded in the personal brain yet", { error: String(error) }));
       return `${NOT_SHARED_FOLDER}/${basename(folder)}`;
     } catch (error) {

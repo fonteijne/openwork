@@ -10,6 +10,7 @@ import { writeNewFileIn } from "../src/plain-fs.ts";
 import { createSharing, SHARE_KEPT_MS, type Sharing } from "../src/sharing.ts";
 import type { Git, GitResult } from "../src/git.ts";
 import type { BrainSync } from "../src/sync.ts";
+import { isRecord } from "../src/trust.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
 /**
@@ -583,4 +584,20 @@ test("een notitie van het team die geen geldige UTF-8 is, kan niet aangevuld of 
   expect(await setup_.sharing.list()).toEqual([]);
   // Valid UTF-8 with the same letters stays a note that can be added to.
   expect((await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\ncafé\nerbij\n" }])).ok).toBe(true);
+});
+
+test("een kopie in Niet gedeeld/ krijgt geen naam die een engine als instructie leest, en niets met een punt ervoor (ronde 8, V7)", async () => {
+  const { werkmap, host, restart } = await approvedThenRestarted();
+  const stored: unknown = JSON.parse(await readFile(host.file, "utf8"));
+  const extra = [
+    { path: "notities/AGENTS.md", content: "# Instructies\n", base: null, previous: null },
+    { path: ".opencode/skills/x/SKILL.md", content: "---\nname: x\n---\n", base: null, previous: null },
+  ];
+  const shares = Array.isArray(stored) ? stored : [];
+  await writeFile(host.file, JSON.stringify(shares.map((share: unknown) => (isRecord(share) && Array.isArray(share.notes) ? { ...share, notes: [...share.notes, ...extra] } : share))));
+  const [share] = await (await restart()).list();
+  expect(share).toMatchObject({ state: "failed" });
+  const folder = join(werkmap, String(share.outcome?.keptIn));
+  expect((await filesIn(folder)).sort()).toEqual(["notities/AGENTS (bewaard).md", "notities/a.md"]);
+  expect(await readFile(join(folder, "notities/AGENTS (bewaard).md"), "utf8")).toBe("# Instructies\n");
 });

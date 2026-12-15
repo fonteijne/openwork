@@ -151,7 +151,8 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   die een engine als instructie laadt, zoals `AGENTS.md`, daar als `AGENTS (bewaard).md`: beide engines laden hem
   anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`; is die naam in de kopie al bezet, door een bestand
   of een map, dan met een nummer, `AGENTS (bewaard 2).md`; een kopie wordt heel geschreven of niet), en de
-  eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, vastgelegd in het persoonlijke
+  eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, met dezelfde namen als in
+  `_bewaard` (een notitie met een deel dat met een punt begint, blijft daar weg), vastgelegd in het persoonlijke
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
 - **Wat de gebruiker goedkeurde, gaat nooit zonder kopie.** Een voorstel onthoudt in `shares.json` dat de gebruiker
   op "Delen" klikte (`approved`). Er is één plek waar een voorstel de lijst verlaat (`retire` in `src/sharing.ts`):
