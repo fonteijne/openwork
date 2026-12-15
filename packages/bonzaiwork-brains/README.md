@@ -11,7 +11,8 @@ Twee soorten (`BrainKind`):
   chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
   Wat het deelt en wat het uit die repository aanneemt, volgt één regel op het pad (`personalRefuses` in
   `src/trust.ts`; fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Geweigerd, op elke diepte,
-  zonder op hoofdletters te letten en ook als korte Windows-naam (`OPENCO~1`): wat geen gewoon bestand is (een link,
+  zonder op hoofdletters te letten en voor een map van de engine ook als korte Windows-naam (`OPENCO~1`; een gewone
+  map als `Git~1` of `Obsidi~1` gaat gewoon mee): wat geen gewoon bestand is (een link,
   een verwijzing naar een andere repository), wat geen Markdown is (dus ook `opencode.json(c)`, `.mcp.json`,
   `.gitattributes`, `.gitignore` en scripts), alles in een map `.opencode`, `.claude` of `.agents`, alles in een map
   die nooit gedeeld wordt (`.obsidian`, `.trash`, `.logseq`, `.git`, `_bewaard` in de wortel, `_gedeeld` en

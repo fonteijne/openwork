@@ -580,8 +580,9 @@ export class BrainSync {
     if (!head || await this.isAncestor(head, remote)) {
       const merged = await this.run(["merge", "--ff-only", "-q", this.remoteRef()]);
       if (merged.exitCode !== 0) {
-        // Git refuses to overwrite a changed file and names it; nothing in the folder changed.
-        const named = merged.stderr.split("\n").filter((line) => /^\t/.test(line)).map((line) => line.trim());
+        // Git refuses to overwrite a changed file and names it, in a list or, without a commit yet, in one line
+        // (F5); nothing in the folder changed.
+        const named = merged.stderr.split("\n").flatMap((line) => /^\t/.test(line) ? [line.trim()] : /^error: Untracked working tree file '(.+)' would be overwritten/.exec(line)?.slice(1) ?? []);
         this.problem = { kind: "error", cause: "local", message: await this.waitsOn(named.length ? named : unrecorded) };
         this.log("info", "brain update waits for local changes", { files: named });
         return;
@@ -753,7 +754,8 @@ export class BrainSync {
    * that is a link here (X1, `refusedForKind`), or else a file that could not be recorded.
    */
   private async waitsOn(files: readonly string[]): Promise<string> {
-    const here = rawEntries(await this.ok(["diff", "--raw", "-z", "--no-renames", "HEAD"]));
+    // Without a commit yet nothing here was shared before, so nothing is a note that became a link (F5).
+    const here = await this.hasCommit("HEAD") ? rawEntries(await this.ok(["diff", "--raw", "-z", "--no-renames", "HEAD"])) : [];
     const links = here.filter((entry) => {
       const refusal = files.includes(entry.path) ? this.refuses(entry.path, entry.mode) : null;
       return refusal !== null && refusedForKind(refusal);

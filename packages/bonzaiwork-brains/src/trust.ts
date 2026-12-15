@@ -204,16 +204,17 @@ function nameKey(part: string): string {
 const SHORT_NAME = /^([^. ]{1,6})~\d{1,6}(?:\.([^.]{1,3}))?$/;
 
 /**
- * The folder a part of a path can be a Windows short name of (`OPENCO~1` for `.opencode`), so that it
- * is treated as that folder (ronde 5, U1). An ordinary name with a tilde (`todo~1.md`, `Q1~2`) is no
- * short name of any of them, and stays what it is.
+ * The folder of the engine a part of a path can be a Windows short name of (`OPENCO~1` for `.opencode`), so
+ * that it is treated as that folder (ronde 5, U1). Only the folders of the engine (ronde 6, F6): an ordinary
+ * folder such as `Git~1`, `Trash~2` or `Obsidi~1` is shared as what it is, and an ordinary name with a tilde
+ * (`todo~1.md`, `Q1~2`) is no short name of any of them either.
  */
 function folderNameOf(key: string): string | null {
   const short = SHORT_NAME.exec(key);
   if (!short || short[2]) return null;
   const start = short[1];
   const hashed = start.length === 6 && /^[0-9a-f]{4}$/.test(start.slice(2));
-  return [...ENGINE_FOLDERS, ...ALWAYS_EXCLUDED_FOLDERS].find((name) => {
+  return ENGINE_FOLDERS.find((name) => {
     const long = name.replace(/^\.+/, "");
     return long.startsWith(start) || hashed && long.startsWith(start.slice(0, 2));
   }) ?? null;
@@ -238,7 +239,7 @@ function inExcluded(keys: readonly string[], excluded: readonly string[]): boole
  * The one rule of the personal brain for its own repository, the same for what it shares and what it
  * takes in, by path and kind only: what goes between the user's devices are notes, text (fase 4, ronde
  * 5 of the regie). The folders of the engine stay on the device where they are, and keep working there.
- * Refused, at any depth, in any case and for a Windows short name too:
+ * Refused, at any depth, in any case (and for a Windows short name of a folder of the engine):
  * 1. anything that is not a regular file (a link, mode 120000; a reference to another repository, 160000);
  * 2. anything that is not Markdown (`opencode.json`, `.mcp.json`, `.gitattributes`, `.gitignore`, a script);
  * 3. anything in a folder `.opencode`, `.claude` or `.agents`, or with that name;

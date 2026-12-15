@@ -199,10 +199,17 @@ describe("de regel van het persoonlijke brein: alleen op het pad, voor delen en 
   });
 
   test("alles in een map die nooit gedeeld wordt, en _tools in de wortel", () => {
-    for (const path of [".obsidian/notitie.md", "sub/.obsidian/x.md", ".trash/oud.md", ".logseq/a.md", "OBSIDI~1/a.md", "_bewaard/x/a.md", "10 Projects/Beta/_gedeeld/AGENTS.md", "10 Projects/Beta/_bewaard/x/a.md", "10 projects/beta/_GEDEELD/a.md"]) {
+    for (const path of [".obsidian/notitie.md", "sub/.obsidian/x.md", ".trash/oud.md", ".logseq/a.md", ".OBSIDIAN./a.md", "_bewaard/x/a.md", "10 Projects/Beta/_gedeeld/AGENTS.md", "10 Projects/Beta/_bewaard/x/a.md", "10 projects/beta/_GEDEELD/a.md"]) {
       expect(personalRefuses(path, "100644", [])).toBe("kept_here");
     }
     expect(personalRefuses("_tools/uitleg.md", "100644", [])).toBe("tools");
+  });
+
+  test("een korte naam van Windows telt alleen voor de mappen van de engine; een gewone map met een tilde gaat mee (F6)", () => {
+    for (const path of ["Git~1/a.md", "Trash~2/a.md", "Obsidi~1/a.md", "OBSIDI~1/a.md", "LOGSEQ~1/a.md", "_BEWAA~1/a.md"]) {
+      expect(personalRefuses(path, "100644", [])).toBeNull();
+    }
+    expect(personalRefuses("AGENTS~1/a.md", "100644", [])).toBe("engine");
   });
 
   test("alles in een map die de gebruiker op dit apparaat uitsloot, met dezelfde naamvergelijking (F1)", () => {

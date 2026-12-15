@@ -1619,6 +1619,27 @@ describe("terugzetten neemt alleen een pad in zijn gewone vorm (fase 4, ronde 6,
   });
 });
 
+describe("bijwerken wacht met een gewone zin, ook zonder eigen geschiedenis (fase 4, ronde 6, F5)", () => {
+  test("een nieuw apparaat met een te grote notitie op de plek van een gedeelde: de zin, geen fout van git", async () => {
+    world = await createWorld();
+    const path = join(world.root, "Nieuw");
+    const gitDir = join(world.root, "history", "Nieuw.git");
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, "AGENTS.md"), "x".repeat(200));
+    const shared = { git: world.git, author: () => ({ name: "Nieuw", email: "nieuw@example.invalid" }), save: async () => {}, sizeLimitBytes: 64 };
+    const local = await BrainSync.initLocal({ ...shared, id: "Nieuw", path, gitDir });
+    local.dispose();
+    await world.git.ok(["remote", "add", "origin", world.url], { cwd: path, gitDir, workTree: path });
+    const sync = new BrainSync({ ...shared, record: { ...local.snapshot, remote: world.url, gitConfig: null } });
+    await sync.open();
+    const status = await sync.prepareTurn();
+    sync.dispose();
+    expect(status.state).toBe("error");
+    expect(status.error).toBe(SYNC_MESSAGES.localChanges(["AGENTS.md"]));
+    expect(await readFile(join(path, "AGENTS.md"), "utf8")).toBe("x".repeat(200));
+  });
+});
+
 describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
   test("een .gitignore van B die een uitgesloten map, de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
     world = await createWorld();
