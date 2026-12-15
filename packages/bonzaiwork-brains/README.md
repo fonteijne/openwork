@@ -9,6 +9,13 @@ Twee soorten (`BrainKind`):
 
 - **Het persoonlijke brein** (`personal`, "Mijn agent"): elke beurt wordt erin vastgelegd onder de titel van de
   chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
+  Wat uit die repository binnenkomt en iets kan laten uitvoeren, neemt het niet aan (ronde 3, M1): vóór elke vorm van
+  samenvoegen (ook bij het eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar mijn versie
+  apart") kijkt de server naar wat de kant op afstand veranderde sinds de gemeenschappelijke geschiedenis
+  (`incomingRisk`, `incomingContentRisk` in `src/trust.ts`): een link, `opencode.json(c)` in elke map, `.mcp.json`,
+  `.opencode/plugin(s)|agent(s)|mode(s)/`, `_tools/`, en Markdown in `.opencode/`, `.claude/` of `.agents/` met een kop
+  in een andere taal dan YAML (`---js`) of een commando met een shell-aanroep. Staat er iets van in, dan wordt er niets
+  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`), tot het daar weg is.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
   overnemen), nooit vastgelegd en nooit verstuurd. Alles wat het team vastlegde staat erin (geen sparse-checkout, geen
@@ -64,7 +71,7 @@ leesbaar zijn.
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
 | `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
-| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath`, en wat een commando van het team anders dan tekst laat doen (`commandRunsShell`, `commandReferences`, `configVariable`) |
+| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath`, wat het persoonlijke brein niet aanneemt (`incomingRisk`, `incomingContentRisk`, `headLanguage`), en wat een commando van het team anders dan tekst laat doen (`commandRunsShell`, `commandReferences`, `configVariable`) |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |

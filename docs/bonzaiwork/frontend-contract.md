@@ -515,6 +515,11 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
 
+Het persoonlijke brein met een eigen repository neemt niets aan wat iets kan laten uitvoeren (een plugin, agent,
+`opencode.json`, `.mcp.json`, `_tools/`, een link, een commando met een shell-aanroep, een kop als `---js`): dan
+wordt er niets bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt, tot het daar weg is
+("Opnieuw proberen"; `repairable: false`). Er is geen kaart om het toe te staan.
+
 Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
 vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`): een commando van
 het team dat de shell zou starten, een bestand of agent met `@` zou ophalen, of `{env:…}`/`{file:…}` bevat, komt er

@@ -1,6 +1,19 @@
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import type { RemoteProblem } from "./ssh.ts";
+import type { IncomingRisk } from "./trust.ts";
+
+/** What came in, in words (SYNC_MESSAGES.incomingRefused). */
+const INCOMING_WHAT: Record<IncomingRisk, string> = {
+  config: "een instellingenbestand voor de AI",
+  plugin: "een plugin",
+  agent: "een agent",
+  tools: "een hulpmiddel dat iets uitvoert",
+  mcp: "een verbinding met een ander programma (MCP)",
+  link: "een snelkoppeling naar een andere plek",
+  command: "een commando dat zelf iets uitvoert",
+  head: "een skill of commando met een kop die als code draait",
+};
 
 /**
  * What a brain's status says when something stops it (BrainStatus.error).
@@ -68,5 +81,7 @@ export const SYNC_MESSAGES = {
   /** Status of a project's shared layer while its server does not answer (it only receives; fase 3). */
   unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
+  /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
+  incomingRefused: (path: string, risk: IncomingRisk) => `Bijwerken gestopt: er kwam ${INCOMING_WHAT[risk]} binnen in je agent (${path}). BonzaiWork neemt dat niet over, want het kan iets uitvoeren op deze computer. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;

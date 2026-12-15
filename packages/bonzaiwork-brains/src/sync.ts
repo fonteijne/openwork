@@ -9,7 +9,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { isTextFile } from "./harness.ts";
-import { isPersonalHarnessPath, personalExcludes, unsafePath, withLocalExcludes } from "./trust.ts";
+import { incomingContentChecked, incomingContentRisk, incomingRisk, isPersonalHarnessPath, personalExcludes, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -102,7 +102,7 @@ export type BrainSyncOptions = {
   busy?: () => Promise<boolean>;
 };
 
-type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local";
+type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local" | "incoming";
 
 type Problem =
   | { kind: "offline"; message: string }
@@ -391,7 +391,7 @@ export class BrainSync {
       this.log("warn", "brain remote history was rewritten", { last, remote });
       return;
     }
-    if (this.problem?.kind === "error" && this.problem.cause === "local") this.problem = null;
+    if (this.problem?.kind === "error" && (this.problem.cause === "local" || this.problem.cause === "incoming")) this.problem = null;
     const head = await this.revParse("HEAD");
     // The shared layer has nothing of the user's: a change or a commit made in it outside
     // BonzaiWork (in Obsidian through `_gedeeld`) goes back to the team's version, and nothing is
@@ -419,6 +419,7 @@ export class BrainSync {
       await this.persist({ lastSyncedRemote: remote });
       return;
     }
+    if (!await this.incomingAllowed(head, remote)) return;
     if (!head || await this.isAncestor(head, remote)) {
       const merged = await this.run(["merge", "--ff-only", "-q", this.remoteRef()]);
       if (merged.exitCode !== 0) {
@@ -445,6 +446,49 @@ export class BrainSync {
       return;
     }
     await this.persist({ lastSyncedRemote: remote });
+  }
+
+  /**
+   * The personal brain takes in nothing from its own repository that can make the engine or the
+   * server run something (ronde 3, M1): what the remote side changed since the common history (all
+   * of it without one) is checked before any merge (`incomingRisk`, `incomingContentRisk`). Found:
+   * nothing is merged, and the brain stops with a sentence that names the path, until it is gone
+   * there. What was the user's already (the same path and content as in the common history) is not
+   * looked at again.
+   */
+  private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
+    const found = await this.refusedIncoming(head, remote);
+    if (!found) return true;
+    this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.risk) };
+    this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, risk: found.risk });
+    return false;
+  }
+
+  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; risk: IncomingRisk } | null> {
+    const base = head ? await this.run(["merge-base", head, remote]) : null;
+    const entries: Array<{ path: string; mode: string; blob: string }> = [];
+    if (base && base.exitCode === 0 && base.stdout.trim()) {
+      const fields = splitNul(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", base.stdout.trim(), remote]));
+      for (let at = 0; at + 1 < fields.length; at += 2) {
+        const [, mode, , blob, status] = fields[at].split(" ");
+        if (status !== "D" && mode && blob) entries.push({ path: fields[at + 1], mode, blob });
+      }
+    } else {
+      for (const entry of splitNul(await this.ok(["ls-tree", "-r", "-z", "--full-tree", remote]))) {
+        const match = /^(\d+) \w+ ([0-9a-f]+)\t(.+)$/s.exec(entry);
+        if (match) entries.push({ path: match[3], mode: match[1], blob: match[2] });
+      }
+    }
+    for (const entry of entries) {
+      const risk = incomingRisk(entry.path, entry.mode);
+      if (risk) return { path: entry.path, risk };
+    }
+    for (const entry of entries) {
+      if (!incomingContentChecked(entry.path) || entry.mode === "160000") continue;
+      const risk = incomingContentRisk(entry.path, (await this.ok(["cat-file", "blob", entry.blob])));
+      if (risk) return { path: entry.path, risk };
+    }
+    return null;
   }
 
   private async conflictFiles(): Promise<string[]> {
@@ -626,6 +670,8 @@ export class BrainSync {
         const own = await this.commitOwn();
         if (own.blockedBy) return { files: [], by: null, prompt: null, status: await this.statusNow() };
         this.problem = conflict;
+        const remote = await this.revParse(this.remoteRef());
+        if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote)) return { files: [], by: null, prompt: null, status: await this.statusNow() };
         const merged = await this.run(["merge", "--no-ff", "--no-commit", "-q", this.remoteRef()], { config: this.author() });
         if (merged.exitCode !== 0 && !await this.mergeInProgress()) {
           this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
@@ -696,6 +742,9 @@ export class BrainSync {
       const own = await this.commitOwn();
       if (own.blockedBy) return { branch: null, status: await this.statusNow() };
       this.problem = conflict;
+      // The remote's version comes in by the reset below: checked like every merge (M1), before anything is sent.
+      const remote = await this.revParse(this.remoteRef());
+      if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote)) return { branch: null, status: await this.statusNow() };
       const pushed = await this.run(["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`], { timeoutMs: 60_000 });
       if (pushed.exitCode !== 0) {
         this.log("warn", "could not keep the local version apart", { stderr: pushed.stderr.trim().slice(-300) });

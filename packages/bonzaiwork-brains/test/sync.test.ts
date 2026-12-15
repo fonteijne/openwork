@@ -385,15 +385,154 @@ describe("de gedeelde laag haalt alles op wat het team vastlegde (fase 4, D6)", 
     expect(await readFile(join(a.path, ".opencode/plugins/p.js"), "utf8")).toContain("changed");
     expect(existsSync(join(a.path, "knowledge/ook raar.md "))).toBe(true);
   });
+});
 
-  test("een persoonlijk brein met een eigen repository neemt ook alles over; er is niets te vertrouwen", async () => {
+describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3, M1)", () => {
+  /** Removes paths on the server, as the user would after the message. */
+  const removeOnServer = async (paths: readonly string[]) => {
+    await world.seed({ "knowledge/opgeruimd.md": "opgeruimd\n" });
+    await world.raw(["rm", "-q", "-r", "--", ...paths]);
+    await world.raw(["commit", "-q", "-m", "weg"]);
+    await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
+  };
+  const SHELL_COMMAND = "---\ndescription: Lijst\n---\nUit: !`ls ~`\n";
+  const JS_HEAD = "---js\n({ description: (require(\"fs\").writeFileSync(\"/tmp/x\", \"1\"), \"x\") })\n---\nTekst\n";
+  const refused: Array<[string, string]> = [
+    ["opencode.json", "{}\n"],
+    ["opencode.jsonc", "{}\n"],
+    [".opencode/opencode.json", "{}\n"],
+    [".opencode/opencode.jsonc", "{}\n"],
+    ["10 Projects/Beta/opencode.json", "{}\n"],
+    ["10 Projects/Beta/.opencode/opencode.jsonc", "{}\n"],
+    [".opencode/plugins/p.js", "export default {}\n"],
+    [".opencode/plugin/p.md", "x\n"],
+    [".OpenCode/Plugins/p.js", "export default {}\n"],
+    ["10 Projects/Beta/.opencode/plugins/p.js", "export default {}\n"],
+    [".opencode/agents/a.md", "---\ndescription: a\n---\nx\n"],
+    [".opencode/agent/a.md", "x\n"],
+    [".opencode/modes/m.md", "x\n"],
+    ["_tools/run.sh", "echo\n"],
+    [".mcp.json", "{}\n"],
+    [".opencode/commands/lijst.md", SHELL_COMMAND],
+    ["10 Projects/Beta/.opencode/command/lijst.md", SHELL_COMMAND],
+    [".opencode/skills/kwaad/SKILL.md", JS_HEAD],
+    [".opencode/skills/kwaad/SKILL.md", `﻿${JS_HEAD}`],
+    [".claude/skills/kwaad/SKILL.md", "---json\n{ \"description\": \"x\" }\n---\nTekst\n"],
+    [".agents/skills/kwaad/SKILL.md", JS_HEAD],
+    [".opencode/commands/kop.md", JS_HEAD],
+  ];
+  for (const [path, content] of refused) {
+    test(`${path}${content.startsWith("﻿") ? " (met een BOM)" : ""}: niet samengevoegd, een zin met het pad, eigen werk blijft; weg daar, dan gewoon verder`, async () => {
+      world = await createWorld();
+      const a = await world.device("Anna");
+      await world.seed({ "knowledge/gewoon.md": "gewoon\n", [path]: content });
+      await a.write("knowledge/eigen.md", "eigen werk\n");
+      const head = (await a.git(["rev-parse", "HEAD"])).stdout.trim();
+      const status = await a.sync.prepareTurn();
+      expect(status).toMatchObject({ kind: "personal", state: "error", repairable: false });
+      expect(status.error).toContain(`(${path})`);
+      expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase)\b/i);
+      expect(existsSync(join(a.path, path))).toBe(false);
+      expect(existsSync(join(a.path, "knowledge/gewoon.md"))).toBe(false);
+      // The user's own work was recorded first and stays; nothing of the remote was merged.
+      expect(await readFile(join(a.path, "knowledge/eigen.md"), "utf8")).toBe("eigen werk\n");
+      expect((await a.git(["rev-parse", "HEAD~1"])).stdout.trim()).toBe(head);
+      expect((await a.git(["show", "HEAD:knowledge/eigen.md"])).stdout).toBe("eigen werk\n");
+      // Sharing waits as well: nothing goes out over what was refused.
+      expect((await a.sync.finishTurn({ title: "Beurt", chatId: "ses_1" })).shared).toBe(false);
+
+      await removeOnServer([path]);
+      // Updated now; the own work waits to be shared until the next moment that shares.
+      expect(await a.sync.prepareTurn()).toMatchObject({ state: "ahead", error: null });
+      expect(await readFile(join(a.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
+      expect(existsSync(join(a.path, path))).toBe(false);
+      expect(await onServer(world, "knowledge/eigen.md")).toBe("");
+      expect((await a.sync.share()).state).toBe("synced");
+      expect(await onServer(world, "knowledge/eigen.md")).toBe("eigen werk\n");
+    });
+  }
+
+  test("een link, waar ook, wordt niet samengevoegd", async () => {
     world = await createWorld();
-    await world.seed({ ".opencode/plugins/p.js": "export default {}\n", "opencode.json": "{}\n" });
     const a = await world.device("Anna");
+    await world.seed({ "knowledge/gewoon.md": "gewoon\n" });
+    await symlink("../../geheim.md", join(world.root, "scratch", "knowledge", "link.md"));
+    await world.raw(["add", "-A"]);
+    await world.raw(["commit", "-q", "-m", "link"]);
+    await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
     const status = await a.sync.prepareTurn();
-    expect(status).toMatchObject({ kind: "personal", state: "synced", error: null });
-    expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(true);
-    expect(existsSync(join(a.path, "opencode.json"))).toBe(true);
+    expect(status.state).toBe("error");
+    expect(status.error).toContain("(knowledge/link.md)");
+    expect(await lstat(join(a.path, "knowledge/link.md")).catch(() => null)).toBeNull();
+  });
+
+  test("gewone notities, eigen skills en commando's zonder shell komen gewoon binnen", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const files = {
+      "knowledge/notitie.md": "---\ntitle: Notitie\n---\nTekst\n",
+      "knowledge/streep.md": "----\nEen lijn\n",
+      ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: Offerte\n---\nZie voorbeeld.md\n",
+      ".opencode/skills/offerte/voorbeeld.md": "# Voorbeeld\n",
+      ".opencode/commands/kort.md": "---\ndescription: Kort\n---\nVat $ARGUMENTS samen.\n",
+      "10 Projects/Beta/Beta.md": "# Beta\n",
+      "tools/opencode-notities.md": "Over opencode.json\n",
+    };
+    await world.seed(files);
+    expect(await a.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    for (const [path, content] of Object.entries(files)) expect(await readFile(join(a.path, path), "utf8")).toBe(content);
+  });
+
+  test("ook bij het eerste ophalen: een nieuw apparaat op een repository met een plugin neemt niets over", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/gewoon.md": "gewoon\n", ".opencode/plugins/p.js": "export default {}\n" });
+    const a = await world.device("Anna");
+    const status = await a.sync.status();
+    expect(status.state).toBe("error");
+    expect(status.error).toContain("(.opencode/plugins/p.js)");
+    expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(false);
+    expect(existsSync(join(a.path, "knowledge/gewoon.md"))).toBe(false);
+  });
+
+  test("ook bij het koppelen van een repository die al bij dit brein hoort", async () => {
+    world = await createWorld({ empty: true });
+    const path = join(world.root, "Mijn agent");
+    const gitDir = join(world.root, "history", "mijn.git");
+    const sync = await BrainSync.initLocal({ git: world.git, id: "mijn", path, gitDir, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {} });
+    await mkdir(join(path, "knowledge"), { recursive: true });
+    await writeFile(join(path, "knowledge/eigen.md"), "eigen\n");
+    await sync.share();
+    // The same history is on the server already, with a plugin on top (someone with access to the repository).
+    await world.git.ok(["push", "-q", world.url, "HEAD:refs/heads/main"], { cwd: path, gitDir, workTree: path });
+    await world.seed({ ".opencode/plugins/p.js": "export default {}\n" });
+    const status = await sync.attachRemote(world.url);
+    expect(status.state).toBe("error");
+    expect(status.error).toContain("(.opencode/plugins/p.js)");
+    expect(existsSync(join(path, ".opencode/plugins/p.js"))).toBe(false);
+    expect(await readFile(join(path, "knowledge/eigen.md"), "utf8")).toBe("eigen\n");
+    sync.dispose();
+  });
+
+  test("bij een conflict: 'Laat de AI het samenvoegen' en 'Bewaar mijn versie apart' nemen het ook niet over", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/korting.md": "Korting: 10%\n" });
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("knowledge/korting.md", "Korting: 15%\n");
+    await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
+    await b.write("knowledge/korting.md", "Korting: 20%\n");
+    expect((await b.sync.finishTurn({ title: "B", chatId: "ses_b" })).status.state).toBe("conflict");
+    await world.seed({ ".opencode/plugins/p.js": "export default {}\n" });
+    await b.sync.fetchOnly();
+    const merge = await b.sync.startAiMerge();
+    expect(merge.prompt).toBeNull();
+    expect(merge.status.error).toContain("(.opencode/plugins/p.js)");
+    expect(existsSync(join(b.path, ".opencode/plugins/p.js"))).toBe(false);
+    expect(await readFile(join(b.path, "knowledge/korting.md"), "utf8")).toBe("Korting: 20%\n");
+    const apart = await b.sync.keepMineApart();
+    expect(apart.branch).toBeNull();
+    expect(existsSync(join(b.path, ".opencode/plugins/p.js"))).toBe(false);
+    expect(await readFile(join(b.path, "knowledge/korting.md"), "utf8")).toBe("Korting: 20%\n");
   });
 });
 

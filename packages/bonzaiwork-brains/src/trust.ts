@@ -93,7 +93,57 @@ export function configVariable(content: string): boolean {
   return textForms(content).some((text) => /\{(?:env|file):/i.test(text));
 }
 
-const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
+/**
+ * The language gray-matter (the engine's parser for skills, commands and agents) takes from the
+ * first line of a head: what follows `---` there, after a byte order mark. Empty is YAML; any other
+ * picks another parser, and `js` or `javascript` runs the head as code (`eval`). Null: no head
+ * (`----` is none for gray-matter either).
+ */
+export function headLanguage(content: string): string | null {
+  const text = content.startsWith("﻿") ? content.slice(1) : content;
+  if (!text.startsWith("---") || text.charAt(3) === "-") return null;
+  return text.slice(3, text.search(/\r?\n|$/)).trim();
+}
+
+/** What a personal brain does not take in from its own repository (`incomingRisk`, `incomingContentRisk`). */
+export type IncomingRisk = "config" | "plugin" | "agent" | "tools" | "mcp" | "link" | "command" | "head";
+
+/**
+ * What can make the engine or the server run something, by name and kind, wherever it is in the
+ * tree (delen-op-verzoek fase 4, ronde 3, M1): a link (mode 120000); `opencode.json(c)` in any folder
+ * (the root, `.opencode/`, a werkmap); `.mcp.json`; `.opencode/plugin(s)/`, `.opencode/agent(s)/` and
+ * `.opencode/mode(s)/`; `_tools/`. At least what the trust of fase 3 held back (`riskKind`).
+ * Case does not matter: on macOS and Windows `.OpenCode/Plugins/x.js` is the same file.
+ */
+export function incomingRisk(path: string, mode: string): IncomingRisk | null {
+  if (mode === "120000") return "link";
+  const lower = `/${path.toLowerCase()}`;
+  const name = lower.slice(lower.lastIndexOf("/") + 1);
+  if (name === "opencode.json" || name === "opencode.jsonc") return "config";
+  if (name === ".mcp.json") return "mcp";
+  if (/\/\.opencode\/plugins?\//.test(lower)) return "plugin";
+  if (/\/\.opencode\/(?:agents?|modes?)\//.test(lower)) return "agent";
+  if (lower.includes("/_tools/")) return "tools";
+  return null;
+}
+
+/** A file whose content `incomingContentRisk` checks: Markdown in a folder the engine reads skills, commands or agents from. */
+export function incomingContentChecked(path: string): boolean {
+  return /\.md$/i.test(path) && path.toLowerCase().split("/").slice(0, -1).some((part) => part === ".opencode" || part === ".claude" || part === ".agents");
+}
+
+/**
+ * What the content of such a file can make the engine run: a head in another language than YAML
+ * (`headLanguage`: `---js` is code), or a command that runs shell (`commandRunsShell`), as the trust
+ * of fase 3 held back.
+ */
+export function incomingContentRisk(path: string, content: string): IncomingRisk | null {
+  if (headLanguage(content)) return "head";
+  if (/(?:^|\/)\.opencode\/commands?\//i.test(path) && commandRunsShell(content)) return "command";
+  return null;
+}
+
+const EXCLUDE_START ="# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";
 
 /**
