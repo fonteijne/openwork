@@ -600,7 +600,8 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
       expect(await onServer(world, "knowledge/eigen.md")).toBe("");
       expect((await a.sync.share()).state).toBe("synced");
       expect(await onServer(world, "knowledge/eigen.md")).toBe("eigen werk\n");
-    });
+      // Many git steps in one case: under load (four test runs at once) one takes longer than the default five seconds.
+    }, 20_000);
   }
 
   test("een map die van een andere plek komt (een verwijzing naar een andere repository) heeft een eigen zin (U6)", async () => {
