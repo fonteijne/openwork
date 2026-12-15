@@ -267,7 +267,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect(window.location.hash).not.toContain("brein");
   });
 
-  it("na een mislukte poging staat het project: de naam ligt vast in dit venster, de link niet, en er komt geen tweede project", async () => {
+  it("na een mislukte poging staat het project: alles van het project ligt vast in dit venster, de link niet, en er komt geen tweede project", async () => {
     const backend = demo();
     await render(backend);
     await fromTeam(SSH("mislukt"));
@@ -275,7 +275,13 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await until(() => alertText().includes(copy.brain.shared.failed(SHARED_LAYER_MESSAGES.fetchOffline)));
     const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
     expect(name?.disabled).toBe(true);
-    expect(textOf()).toContain(copy.newProject.nameFixed);
+    expect(textOf()).toContain(copy.newProject.projectFixed);
+    // The next try only fetches: what the project is (client, who sees it, model, instructions) is not asked again.
+    expect(document.querySelector<HTMLInputElement>('[data-testid="project-client"]')?.disabled).toBe(true);
+    expect(document.querySelector("textarea")?.disabled).toBe(true);
+    const choices = [...document.querySelectorAll('[role="radio"]')];
+    expect(choices.length).toBeGreaterThan(0);
+    expect(choices.filter((choice) => !choice.hasAttribute("data-disabled"))).toEqual([]);
     expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.disabled).toBe(false);
     act(() => create()?.click());
     await until(() => window.location.hash.includes("brein"));

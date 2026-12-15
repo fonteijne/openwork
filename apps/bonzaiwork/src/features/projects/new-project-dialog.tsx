@@ -63,11 +63,11 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const [moreOpen, setMoreOpen] = useState(false);
   // One busy state for the whole action (P11): making the project and fetching its layer are steps of it.
   const [busy, setBusy] = useState(false);
-  // The project made by this attempt. `draft.create` forgets it once it has succeeded, and a failed
-  // fetch must not make a second project: the next try only fetches. From then on its name is fixed
-  // in this window (`madeName`): a new name would never become a project.
-  const made = useRef<Project | null>(null);
-  const [madeName, setMadeName] = useState(false);
+  // The project made by an earlier try in this window. `draft.create` forgets it once it has
+  // succeeded, and a failed fetch must not make a second project: the next try only fetches. So from
+  // then on all of the project is fixed here (`fixed`); only the link can change.
+  const [made, setMade] = useState<Project | null>(null);
+  const fixed = made !== null;
   const running = useRef(false);
   const shared = useAddShared(null, { projectIsNew: true });
   const { reset, abandon } = draft;
@@ -86,8 +86,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     if (!props.open) {
       // Closing stops the wait, not the fetch: the server links the layer by itself when it is done.
       stopWaiting();
-      if (made.current) void client.invalidateQueries({ queryKey: keys.projects });
-      made.current = null;
+      if (made) void client.invalidateQueries({ queryKey: keys.projects });
+      setMade(null);
       abandon();
       return;
     }
@@ -97,8 +97,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     setFormError(null);
     setMoreOpen(false);
     setBusy(false);
-    made.current = null;
-    setMadeName(false);
+    setMade(null);
     shared.clearError();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.open, reset, abandon, stopWaiting, client]);
@@ -117,12 +116,11 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     running.current = true;
     setBusy(true);
     try {
-      let project = made.current;
+      let project = made;
       if (!project) {
         project = await draft.create({ requireKey: false });
         if (!project) return;
-        made.current = project;
-        setMadeName(true);
+        setMade(project);
       }
       if (fromTeam && check?.ok) {
         // The project stands; its shared layer is fetched next, by the same action as "Gedeelde laag toevoegen".
@@ -132,7 +130,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       }
       void client.invalidateQueries({ queryKey: keys.clients });
       rememberProject(project.id);
-      made.current = null;
+      setMade(null);
       props.onOpenChange(false);
       if (!fromTeam) toast(t.created);
       if (fromTeam) {
@@ -194,8 +192,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
           if (canCreate) void submit();
         }}
       >
-        <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} fixed={madeName} />
-        <ClientField value={draft.client} onChange={draft.setClient} disabled={busy} />
+        <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} fixed={fixed} />
+        <ClientField value={draft.client} onChange={draft.setClient} disabled={busy || fixed} />
 
         <div className="flex flex-col gap-3">
           <span id="new-project-visibility" className="text-base font-semibold text-foreground">
@@ -205,7 +203,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             value={visibility}
             onValueChange={draft.setVisibility}
             labelledBy="new-project-visibility"
-            disabled={busy}
+            disabled={busy || fixed}
             items={[
               { value: "private", label: t.private },
               { value: "team", label: t.team, lockedReason: sharing ? undefined : t.teamLocked },
@@ -215,7 +213,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
         </div>
 
         {/* Not rare where it applies: a project in workspace mode, or a person without a key, needs it to start. */}
-        <KeyField draft={draft} required={false} size="lg" />
+        <KeyField draft={draft} required={false} size="lg" disabled={fixed} />
 
         {/* Rare decisions (P3); every one is editable later in the project's Instellingen. */}
         <Disclosure label={t.more} size="md" className="-mx-1" panelClassName="ps-1 pt-4" open={moreOpen} onOpenChange={setMoreOpen} keepMounted testId="new-project-more">
@@ -237,7 +235,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                 label={t.source}
                 size="lg"
                 fill
-                disabled={busy}
+                disabled={busy || fixed}
               />
             ) : null}
             {fromTeam ? (
@@ -264,7 +262,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                     onValueChange={draft.setModel}
                     items={models.map((entry) => ({ value: entry.id, label: entry.name }))}
                     placeholder={copy.settings.defaultModelNone}
-                    disabled={busy}
+                    disabled={busy || fixed}
                     className={cn(CONTROL_LG, "h-12 rounded-lg")}
                   />
                 )}
@@ -279,7 +277,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                   onChange={(event) => draft.setInstructions(event.target.value)}
                   placeholder={copy.newProject.instructionsPlaceholder}
                   rows={3}
-                  disabled={busy}
+                  disabled={busy || fixed}
                 />
               )}
             </Field>

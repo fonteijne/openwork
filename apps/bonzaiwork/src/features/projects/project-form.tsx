@@ -275,13 +275,13 @@ export function NameField(props: {
   size?: "md" | "lg";
   /** The color/icon tile in front of the field; off in the new-project dialog (the look is automatic there, editable later). */
   look?: boolean;
-  /** The project exists already (an earlier try in the same window): the name is locked, with the reason (P4). */
+  /** The project exists already (an earlier try in the same window): the name is locked, with the reason for the whole form (P4). */
   fixed?: boolean;
 }) {
   const { draft } = props;
   const invalid = draft.error?.field === "name";
   return (
-    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} hint={props.fixed ? copy.newProject.nameFixed : undefined} size={props.size}>
+    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} hint={props.fixed ? copy.newProject.projectFixed : undefined} size={props.size}>
       {(id, describedBy) => (
         <div className="flex items-center gap-2.5">
           {props.look === false ? null : <LookTile look={draft.look} name={draft.name} onChange={draft.setLook} disabled={draft.busy} size={props.size} />}
@@ -315,7 +315,7 @@ export function StarterField(props: { draft: ProjectDraft }) {
  * `litellm-key-input`; `required` drops "(optioneel)". The hint explains where the key comes from
  * only on the first run, where nothing else does.
  */
-export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?: boolean; testId?: string; size?: "md" | "lg" }) {
+export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?: boolean; testId?: string; size?: "md" | "lg"; disabled?: boolean }) {
   const status = useStatus();
   const { draft } = props;
   if (!draft.asksKey) return null;
@@ -330,7 +330,7 @@ export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?:
           describedBy={describedBy}
           invalid={invalid}
           placeholder={copy.newProject.keyPlaceholder}
-          disabled={draft.busy}
+          disabled={draft.busy || props.disabled}
           testId={props.testId}
           size={props.size}
           onPresenceChange={() => draft.setError(draft.error?.field === "key" ? null : draft.error)}

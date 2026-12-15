@@ -460,8 +460,8 @@ export const copy = {
     nameInvalid: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
     nameTooLong: `Deze naam is te lang. Houd hem op ${PROJECT_FOLDER_NAME_MAX} tekens of minder.`,
     nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
-    /** The project was made by an earlier try in this window: its name (and folder) is fixed now (P4). */
-    nameFixed: "Het project is al gemaakt. De naam wijzig je later bij Instellingen.",
+    /** The project was made by an earlier try in this window: all of it is fixed here now, only the link is not (P4). */
+    projectFixed: "Het project is al gemaakt. Hier wijzig je alleen de link nog; de rest wijzig je later bij Instellingen.",
     // Where a new project starts from (Meer opties).
     sourceNew: "Leeg project",
     sourceTeam: "Van je team",
