@@ -4,7 +4,7 @@
  * people manage "projecten" and "connecties", not workspaces or MCP (C3),
  * errors say what happened and what to do next (C6), sentence case (C7).
  */
-import { PROJECT_FOLDER_NAME_MAX, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ChatErrorKind, ProjectIcon } from "./backend/types";
 import { globalCopy } from "./copy/global";
@@ -1201,9 +1201,7 @@ export const copy = {
       /** In the project's Brein tab: the project was there already. */
       failedHere: (reason: string) => `De gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw.`,
       interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
-      // Why a fetch failed (the job's `problem`); git and ssh problems keep the server's sentence (B12).
-      notABrain: SHARED_LAYER_MESSAGES.notABrain,
-      noConnection: "Er is geen verbinding met de server van dit brein.",
+      // Why a fetch failed is the server's sentence (the job's `error`, B12); only this one is the app's.
       cancelled: "Het ophalen is gestopt: de gedeelde laag of het project werd intussen weggehaald.",
       // What the server refuses about a shared layer (also SERVER_MESSAGES in live/http.ts).
       already: "Dit project heeft al een gedeelde laag.",

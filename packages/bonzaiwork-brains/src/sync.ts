@@ -1,9 +1,11 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { applyTemplate } from "./template.ts";
-import { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
+import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { isTextFile } from "./harness.ts";
@@ -223,7 +225,7 @@ export class BrainSync {
 
   private fail(cause: RemoteProblem | "git", stderr: string): Problem {
     const problem: Problem = cause === "offline" || cause === "unreachable"
-      ? { kind: "offline", message: !this.receives ? remoteProblemMessage(cause, this.options.platform) : cause === "offline" ? SYNC_MESSAGES.offlineShared : SYNC_MESSAGES.unreachableShared }
+      ? { kind: "offline", message: !this.receives ? remoteProblemMessage(cause, this.options.platform) : cause === "offline" ? SHARED_LAYER_MESSAGES.offline : SYNC_MESSAGES.unreachableShared }
       : cause === "read_only"
         ? { kind: "read_only", message: remoteProblemMessage("read_only", this.options.platform) }
         : { kind: "error", cause, message: remoteProblemMessage(cause === "git" ? "unknown" : cause, this.options.platform) };
@@ -1010,7 +1012,7 @@ export class BrainSync {
       await rm(input.path, { recursive: true, force: true });
       const problem = classifyGitError(cloned.stderr, cloned.timedOut);
       input.log?.("warn", "brain clone failed", { problem, stderr: cloned.stderr.trim().slice(-500) });
-      throw new BrainCloneError(problem, remoteProblemMessage(problem, input.platform));
+      throw new BrainCloneError(problem, fetchProblemMessage(problem, input.platform));
     }
     try {
       const base = { cwd: input.path };
@@ -1025,7 +1027,7 @@ export class BrainSync {
       if (await sync.hasCommit(remoteRef)) {
         // Delen (fase 5) writes notes by the brain's own Registry.md (plan §3, step 4).
         if ((await input.git.run(["cat-file", "-e", `${remoteRef}:_system/Registry.md`], base)).exitCode !== 0) {
-          throw new BrainCloneError("not_a_brain", SYNC_MESSAGES.notABrain);
+          throw new BrainCloneError("not_a_brain", SHARED_LAYER_MESSAGES.notABrain);
         }
         if (!await sync.applyTrust(remoteRef)) throw new BrainCloneError("unsafe_name", (await sync.status()).error ?? SYNC_MESSAGES.unsafeName(""));
         await input.git.ok(["checkout", "-q", "--no-track", "-B", branch, remoteRef], base);
@@ -1041,7 +1043,7 @@ export class BrainSync {
           const output = `${pushed.stdout}\n${pushed.stderr}`;
           const problem = classifyGitError(output, pushed.timedOut);
           input.log?.("warn", "setting up an empty brain failed", { problem, stderr: output.trim().slice(-500) });
-          throw new BrainCloneError(problem, remoteProblemMessage(problem, input.platform));
+          throw new BrainCloneError(problem, fetchProblemMessage(problem, input.platform));
         }
         const first = (await input.git.ok(["rev-parse", "HEAD"], base)).trim();
         await input.git.ok(["update-ref", remoteRef, first], base);

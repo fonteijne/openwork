@@ -422,7 +422,7 @@ test("de gedeelde laag weghalen terwijl hij wordt opgehaald: de job registreert 
   const clone = join(world.root, "state-app", "shared", "ws_alfa");
   const started = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
   expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
-  expect(await jobDone(started.body.jobId)).toMatchObject({ state: "failed", status: null });
+  expect(await jobDone(started.body.jobId)).toMatchObject({ state: "failed", problem: "cancelled", error: null, status: null });
   expect(existsSync(clone)).toBe(false);
   expect(await registered("ws_alfa")).toBe(false);
   await Bun.sleep(150);

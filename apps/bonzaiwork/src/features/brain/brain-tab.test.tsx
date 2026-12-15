@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,6 +11,7 @@ import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { BrainTab } from "./brain-tab";
+import { jobReason } from "./use-add-shared";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -93,6 +95,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("waarom het ophalen mislukte", () => {
+  it("is de zin van de server, ook bij geen verbinding of geen teambrein; alleen een afgezegd ophalen zegt de app zelf", () => {
+    for (const problem of ["offline", "unreachable", "not_a_brain", "no_access"]) {
+      expect(jobReason({ problem, error: "De zin van de server." })).toBe("De zin van de server.");
+    }
+    expect(jobReason({ problem: "cancelled", error: null })).toBe(copy.brain.shared.cancelled);
+    expect(jobReason({ problem: "unknown", error: null })).toBe(copy.errors.generic);
+  });
+});
+
 describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
   it("biedt de link en één knop, en niets van delen of synchroniseren", async () => {
     await render(demo(), "p-website");
@@ -125,12 +137,12 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await giveLink(SSH("geen-brein"));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => alertText().includes("Op deze plek staat geen teambrein."));
-    expect(alertText()).toContain(copy.brain.shared.failedHere(copy.brain.shared.notABrain));
+    expect(alertText()).toContain(copy.brain.shared.failedHere(SHARED_LAYER_MESSAGES.notABrain));
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
 
     await giveLink(SSH("mislukt"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes(copy.brain.shared.noConnection));
+    await until(() => alertText().includes(copy.brain.shared.failedHere(SHARED_LAYER_MESSAGES.fetchOffline)));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);

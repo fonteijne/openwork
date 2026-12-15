@@ -9,21 +9,12 @@ import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 
 /**
- * Why a fetch failed, from its code: the app's own sentence where it has one (the live server and the
- * demo give the same code), else the server's sentence for a git or ssh problem (B12).
+ * Why a fetch failed: the sentence the server (or the demo) gives in `error` (B12). Only a fetch that
+ * was cancelled, because the layer or the project went meanwhile, the app says itself.
  */
 export function jobReason(job: Pick<CloneJob, "problem" | "error">): string {
-  switch (job.problem) {
-    case "not_a_brain":
-      return copy.brain.shared.notABrain;
-    case "offline":
-    case "unreachable":
-      return copy.brain.shared.noConnection;
-    case "cancelled":
-      return copy.brain.shared.cancelled;
-    default:
-      return job.error ?? copy.errors.generic;
-  }
+  if (job.problem === "cancelled") return copy.brain.shared.cancelled;
+  return job.error ?? copy.errors.generic;
 }
 
 /** "done": the layer is linked (also when it was already). "closed": the wait was stopped; the fetch goes on. */

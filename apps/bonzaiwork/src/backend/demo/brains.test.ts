@@ -1,3 +1,4 @@
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendError } from "../types";
@@ -213,8 +214,8 @@ describe("demo: de gedeelde laag", () => {
   it("een plek die geen teambrein is: het ophalen mislukt met de code van de server, en er blijft niets achter", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("geen-brein"));
-    // The same code as the server's job; the app says it (jobReason).
-    expect(job).toMatchObject({ state: "failed", problem: "not_a_brain", status: null });
+    // The same code and sentence as the server's job; the app shows the sentence.
+    expect(job).toMatchObject({ state: "failed", problem: "not_a_brain", error: SHARED_LAYER_MESSAGES.notABrain, status: null });
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
     // Een andere link werkt daarna, op hetzelfde project.
     expect((await fetched(backend, "p-website", SSH("website"))).job.state).toBe("done");
@@ -223,11 +224,18 @@ describe("demo: de gedeelde laag", () => {
   it("zonder verbinding mislukt het ophalen; de tweede poging haalt opnieuw op en slaagt, zonder iets dubbel te maken", async () => {
     const backend = demo(false);
     const first = await fetched(backend, "p-website", SSH("mislukt"));
-    expect(first.job).toMatchObject({ state: "failed", problem: "offline" });
+    expect(first.job).toMatchObject({ state: "failed", problem: "offline", error: SHARED_LAYER_MESSAGES.fetchOffline });
     const second = await fetched(backend, "p-website", SSH("mislukt"));
     expect(second.jobId).not.toBe(first.jobId);
     expect(second.job.state).toBe("done");
     expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);
+  }, 15_000);
+
+  it("een server die niet antwoordt: het ophalen mislukt met de zin van de server; de tweede poging slaagt", async () => {
+    const backend = demo(false);
+    const first = await fetched(backend, "p-website", SSH("onbereikbaar"));
+    expect(first.job).toMatchObject({ state: "failed", problem: "unreachable", error: SHARED_LAYER_MESSAGES.fetchUnreachable });
+    expect((await fetched(backend, "p-website", SSH("onbereikbaar"))).job.state).toBe("done");
   }, 15_000);
 
   it("een onderbroken ophalen (de server herstartte) is weg: 404 job_not_found, en opnieuw proberen gaat verder", async () => {

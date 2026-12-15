@@ -38,6 +38,16 @@ export function remoteProblemMessage(problem: RemoteProblem, platform: NodeJS.Pl
   }
 }
 
+/**
+ * Why fetching a project's shared layer failed (a job's `error`, contract B8): it only receives, so
+ * no connection is not about sharing. The sentences the demo gives too are in `@bonzaiwork/policy`.
+ */
+export function fetchProblemMessage(problem: RemoteProblem, platform: NodeJS.Platform = process.platform): string {
+  if (problem === "offline") return SHARED_LAYER_MESSAGES.fetchOffline;
+  if (problem === "unreachable") return SHARED_LAYER_MESSAGES.fetchUnreachable;
+  return remoteProblemMessage(problem, platform);
+}
+
 export const SYNC_MESSAGES = {
   // Every file at once, with the kind and the line: a chat fixes them in one go instead of one per round.
   secret: (hits: ReadonlyArray<{ path: string; reason: string; line?: number }>) => {
@@ -55,10 +65,8 @@ export const SYNC_MESSAGES = {
   mergeUnfinished: (count: number) => `In ${count === 1 ? "één notitie staan" : `${count} notities staan`} nog twee versies. Laat de AI het opnieuw doen, of voeg ze zelf samen.`,
   revertConflict: "Deze beurt is niet zomaar terug te draaien: er is daarna nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
   unrelatedRemote: "Deze repository is niet leeg en hoort niet bij dit brein. Kies een lege, private repository.",
-  // The shared layer of a project only receives (delen-op-verzoek fase 3): the app shows these too.
-  offlineShared: SHARED_LAYER_MESSAGES.offline,
-  unreachableShared: SHARED_LAYER_MESSAGES.unreachable,
-  notABrain: SHARED_LAYER_MESSAGES.notABrain,
+  /** Status of a project's shared layer while its server does not answer (it only receives; fase 3). */
+  unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
   unsafeName: (path: string) => `Dit brein bevat een bestandsnaam die BonzaiWork niet veilig kan verwerken${path ? ` (${JSON.stringify(path)})` : ""}: met een regeleinde of een spatie aan het eind. Vraag de beheerder hem te hernoemen; tot dan wordt niets bijgewerkt.`,

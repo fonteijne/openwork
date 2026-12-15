@@ -25,7 +25,7 @@ workspace-id van de werkmap als `id` en de kloon als `path`.
 | `src/git.ts` | Elke git-aanroep: opgebouwde omgeving, geen config van de gebruiker, `-c`-opties vóór de repo-config (geen hooks, fsmonitor, signing, LFS), alleen SSH (`file://` alleen in tests). Gebruikt de meegeleverde dugite-native-git als `gitDirectory` is gezet, anders git van het `PATH` |
 | `src/remote.ts` | Browserlinks en `git@`/`ssh://` naar de SSH-vorm |
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
-| `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error`; die over de gedeelde laag die de app ook toont, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
+| `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
 | `src/trust.ts` | Wat code kan draaien (plugins, agents, `opencode.json`, commando's met shell, `_tools/`) en de sparse-checkout-regels die het buiten de map houden |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |

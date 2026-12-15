@@ -31,7 +31,8 @@ import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
  *
  * Links to try in "Gedeelde laag toevoegen": `geen-brein` (not a team brain), `onderbroken` (the
  * first fetch is lost, like a restart of the server), `mislukt` (the first fetch has no
- * connection), `leeg` or `nieuw` (an empty place, set up by BonzaiWork).
+ * connection), `onbereikbaar` (the first fetch finds no server), `leeg` or `nieuw` (an empty place,
+ * set up by BonzaiWork).
  */
 
 const MIN = 60_000;
@@ -154,7 +155,7 @@ const later = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 const sharedPath = (projectId: string) => `${DEMO_STATE_DIR}/shared/${projectId}`;
 
 /** A fetch of a shared layer: it runs by itself and links the layer when it is done, like the server's job (same problem codes). */
-type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; problem: string | null; status: BrainStatus | null };
+type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
 export type DemoBrainsApi = Backend["brains"] & {
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
@@ -213,13 +214,15 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     if (!job || job.state !== "running") return;
     const { projectId, url } = job;
     running.delete(projectId);
-    const fail = (problem: string) => {
+    /** Like the server: the code, and the sentence for it (a cancelled fetch has none: the app says it). */
+    const fail = (problem: string, error: string | null) => {
       job.state = "failed";
       job.problem = problem;
+      job.error = error;
     };
     // Like the server: a project that went, or a layer taken away meanwhile, gets nothing linked.
     if (input.projectPath(projectId) === null) {
-      fail("cancelled");
+      fail("cancelled", null);
       return;
     }
     if (/onderbroken/i.test(url) && !failedOnce.has(url)) {
@@ -230,11 +233,16 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     }
     if (/mislukt/i.test(url) && !failedOnce.has(url)) {
       failedOnce.add(url);
-      fail("offline");
+      fail("offline", SHARED_LAYER_MESSAGES.fetchOffline);
+      return;
+    }
+    if (/onbereikbaar/i.test(url) && !failedOnce.has(url)) {
+      failedOnce.add(url);
+      fail("unreachable", SHARED_LAYER_MESSAGES.fetchUnreachable);
       return;
     }
     if (/geen-brein/i.test(url)) {
-      fail("not_a_brain");
+      fail("not_a_brain", SHARED_LAYER_MESSAGES.notABrain);
       return;
     }
     const empty = /leeg|nieuw/i.test(url);
@@ -302,7 +310,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const going = running.get(projectId);
       if (going && jobs.get(going)?.state === "running") return { jobId: going };
       const jobId = `job-${Math.random().toString(36).slice(2, 10)}`;
-      jobs.set(jobId, { projectId, url, state: "running", problem: null, status: null });
+      jobs.set(jobId, { projectId, url, state: "running", problem: null, error: null, status: null });
       running.set(projectId, jobId);
       setTimeout(() => finishJob(jobId), FETCH_MS);
       return { jobId };
@@ -312,8 +320,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         signal?.throwIfAborted();
         const job = jobs.get(jobId);
         if (!job) throw new BackendError("job_not_found", copy.brain.shared.interrupted, 404);
-        // The demo gives the code only; the app says it (`jobReason`), like it does for the server.
-        if (job.state !== "running") return { state: job.state, problem: job.problem, error: null, status: job.status ? structuredClone(job.status) : null };
+        if (job.state !== "running") return { state: job.state, problem: job.problem, error: job.error, status: job.status ? structuredClone(job.status) : null };
         await later(200);
       }
     },
@@ -350,7 +357,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       delete state.history[projectId];
       // A fetch that runs for it links nothing any more (the server's job is cancelled).
       const going = jobs.get(running.get(projectId) ?? "");
-      if (going?.state === "running") Object.assign(going, { state: "failed", problem: "cancelled" });
+      if (going?.state === "running") Object.assign(going, { state: "failed", problem: "cancelled", error: null });
       running.delete(projectId);
       save();
     },

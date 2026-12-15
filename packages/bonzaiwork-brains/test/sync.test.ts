@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { BrainCloneError, BrainSync } from "../src/sync.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
@@ -562,7 +564,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     offline = true;
     await world.seed({ "knowledge/nieuw.md": "nieuw\n" });
     const status = await layer.sync.prepareTurn();
-    expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.offlineShared });
+    expect(status).toMatchObject({ state: "offline", error: SHARED_LAYER_MESSAGES.offline });
     offline = false;
     for (let attempt = 0; attempt < 80 && (await layer.sync.status()).state !== "synced"; attempt += 1) await Bun.sleep(25);
     expect((await layer.sync.status()).state).toBe("synced");
@@ -582,8 +584,22 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     const error = await clone(world, world.url).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(BrainCloneError);
     expect(error instanceof BrainCloneError && error.problem).toBe("not_a_brain");
-    expect(error instanceof Error && error.message).toBe(SYNC_MESSAGES.notABrain);
+    expect(error instanceof Error && error.message).toBe(SHARED_LAYER_MESSAGES.notABrain);
     expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
+  });
+
+  test("ophalen zonder verbinding of van een server die niet antwoordt: de zin gaat over ophalen, niet over delen", async () => {
+    world = await createWorld();
+    for (const [stderr, problem, message] of [
+      [offlineError, "offline", SHARED_LAYER_MESSAGES.fetchOffline],
+      ["ssh: connect to host gitlab.com port 22: Connection refused\nfatal: Could not read from remote repository.", "unreachable", SHARED_LAYER_MESSAGES.fetchUnreachable],
+    ] as const) {
+      const git = failing(world.git, (args) => args.includes("clone") ? fail(stderr) : null);
+      const error = await clone(world, world.url, git).catch((caught: unknown) => caught);
+      expect(error instanceof BrainCloneError && error.problem).toBe(problem);
+      expect(error instanceof Error && error.message).toBe(message);
+      expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
+    }
   });
 
   test("een lege repository waar niet naar verstuurd mag worden: niets blijft achter, niets is verstuurd", async () => {

@@ -864,7 +864,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           await rm(path, { recursive: true, force: true }).catch(() => undefined);
           job.state = "failed";
           job.problem = job.cancelled ? "cancelled" : error instanceof BrainCloneError ? error.problem : "unknown";
-          job.error = error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
+          // The sentence for this failed fetch (the app shows it); a cancelled one the app says itself.
+          job.error = job.cancelled ? null : error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
           if (!job.cancelled && !(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
         } else {
           log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) });

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -261,9 +262,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await render(backend);
     await fromTeam(SSH("mislukt"));
     act(() => create()?.click());
-    await until(() => alertText().includes(copy.brain.shared.noConnection));
-    // The fetch had no connection: the app's own sentence, never "je wijzigingen worden gedeeld".
-    expect(alertText()).not.toContain("gedeeld zodra");
+    await until(() => alertText().includes(copy.brain.shared.failed(SHARED_LAYER_MESSAGES.fetchOffline)));
     const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
     expect(name?.disabled).toBe(true);
     expect(textOf()).toContain(copy.newProject.nameFixed);
@@ -274,15 +273,14 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect((await backend.projects.list()).filter((project) => project.name !== "mislukt" && project.path.endsWith("/mislukt"))).toEqual([]);
   });
 
-  it("zegt de reden van een mislukt ophalen uit de code: een kloon zonder verbinding krijgt de zin van de app", async () => {
+  it("zegt de reden van een mislukt ophalen met de zin van de server", async () => {
     const backend = demo();
-    const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "unreachable", error: "De server van dit brein is niet bereikbaar. Je wijzigingen worden gedeeld zodra hij terug is.", status: null });
+    const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "unreachable", error: "De zin van de server.", status: null });
     await render({ ...backend, brains: { ...backend.brains, job } });
     await fromTeam(SSH("ergens"));
     act(() => create()?.click());
     await until(() => alertText() !== "");
-    expect(alertText()).toContain(copy.brain.shared.noConnection);
-    expect(alertText()).not.toContain("Je wijzigingen worden gedeeld");
+    expect(alertText()).toContain(copy.brain.shared.failed("De zin van de server."));
   });
 
   it("zet een naam die geen map kan zijn, of al bestaat, onder de naam en laat de rest staan", async () => {

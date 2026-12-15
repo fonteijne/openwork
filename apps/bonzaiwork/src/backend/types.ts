@@ -504,11 +504,11 @@ export type RemoteCheck =
   | { ok: true; sshUrl: string; name: string; empty: boolean }
   | { ok: false; sshUrl: string | null; name: string | null; problem: RemoteProblem | "link"; message: string; host: { name: string; fingerprints: string[] } | null };
 
-/** The job of `brains.addShared`; `error` is the sentence to show, `status` the shared layer once it is linked. */
 /**
- * A fetch of a shared layer. `problem`: why it failed, a code (`not_a_brain`, `cancelled`, or a git/ssh
- * problem such as `offline` or `no_access`); the app says it from copy.ts where it has a sentence for
- * it, else `error` (the server's sentence for git and ssh, B12).
+ * The job of `brains.addShared` (a fetch of a shared layer); `status` is the shared layer once it is
+ * linked. `problem`: why it failed, a code (`not_a_brain`, `cancelled`, or a git/ssh problem such as
+ * `offline` or `no_access`). `error`: the sentence to show for it, from the server (or the demo); only
+ * `cancelled` has none, the app says that one itself (B12).
  */
 export type CloneJob = { state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
