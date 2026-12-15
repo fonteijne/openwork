@@ -28,7 +28,7 @@ describe("het harnas", () => {
     const items = harnessItems();
     expect(items.map((item) => `${item.kind}:${item.name}`)).toEqual(expect.arrayContaining([
       "skill:brein-mensen",
-      "command:capture", "command:triage", "command:retrieve", "command:review", "command:record-decision", "command:express", "command:session-close", "command:onthoud",
+      "command:capture", "command:triage", "command:retrieve", "command:review", "command:record-decision", "command:express", "command:session-close", "command:onthoud", "command:delen", "command:share",
       "agent:agent",
     ]));
     for (const item of items) {
@@ -46,12 +46,22 @@ describe("het harnas", () => {
     expect(manifest.version).toBe(HARNESS_VERSION);
   });
 
+  test("/delen en /share zijn één tekst onder twee namen", () => {
+    const delen = HARNESS_FILES.get("commands/delen.md");
+    expect(delen).toBeDefined();
+    expect(HARNESS_FILES.get("commands/share.md")).toBe(delen);
+    // It asks with the question card, offers through brein_delen, and never writes in the team brain itself.
+    expect(delen).toContain("`question`");
+    expect(delen).toContain("`brein_delen`");
+    expect(delen).toContain("$ARGUMENTS");
+  });
+
   test("geen commando zoekt een brein in de projectmap; naar het team gaat alleen /delen", () => {
     for (const [path, content] of HARNESS_FILES) {
       if (!path.startsWith("commands/")) continue;
       expect(content, path).not.toContain("HARNESS/MAP.md");
       expect(content, path).not.toContain("projectbrein");
-      if (content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
+      if (path !== "commands/delen.md" && path !== "commands/share.md" && content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
     }
   });
 

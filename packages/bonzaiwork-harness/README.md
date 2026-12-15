@@ -7,7 +7,7 @@ van het brein zelf (PARACODE: `fonteijne/project-brain-template`, `fonteijne/bon
 
 | Map of bestand | Wat |
 |---|---|
-| `harness/commands/<naam>.md` | `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` (elk één alinea die naar `HARNESS/vault/<naam>.md` van het brein wijst) en `/onthoud` (projectoverstijgend vastleggen in het persoonlijke brein) |
+| `harness/commands/<naam>.md` | `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` (elk één alinea die naar `HARNESS/vault/<naam>.md` van het persoonlijke brein wijst; `_gedeeld/` alleen lezen), `/onthoud` (projectoverstijgend vastleggen in het persoonlijke brein) en `/delen` (de gebruiker kiest wat er naar het team gaat; de AI schrijft alleen dat als notities van het team en biedt ze aan met `brein_delen`). `share.md` is dezelfde tekst als `delen.md`, byte voor byte (de test bewaakt het) |
 | `harness/skills/brein-mensen/` | iemand opzoeken of bijwerken in `31 People/` van het persoonlijke brein |
 | `harness/agents/agent.md` | de agent "Agent", standaard op Mijn agent en kiesbaar in elk project; zijn prompt verwijst naar `SOUL.md` en `USER.md` van het brein |
 | `harness.json` | versie en per onderdeel de vingerafdruk van elke ooit meegeleverde versie |

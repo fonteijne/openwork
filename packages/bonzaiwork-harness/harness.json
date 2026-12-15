@@ -60,6 +60,16 @@
         "1.0.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc",
         "1.1.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc"
       }
+    },
+    "command:delen": {
+      "versions": {
+        "1.1.0": "748bde9b4d204f2c6c2f8f02040294ab8c9ff2711c03394ba59f12758540856e"
+      }
+    },
+    "command:share": {
+      "versions": {
+        "1.1.0": "ee7ecaf879b7b4761f9f1cbfcc5fea9298c436590fe835cd5619dd5b952c631f"
+      }
     }
   }
 }
