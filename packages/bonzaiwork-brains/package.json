@@ -22,6 +22,8 @@
   "dependencies": {
     "@bonzaiwork/harness": "workspace:*",
     "@bonzaiwork/policy": "workspace:*",
+    "@openwork/paths": "workspace:*",
+    "jsonc-parser": "^3.3.1",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
