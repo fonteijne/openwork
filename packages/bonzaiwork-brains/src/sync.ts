@@ -132,6 +132,9 @@ type Problem =
 /** Plan §7.4: what guard() checks before any git work; only "Herstellen" lifts these. */
 const GUARDED: readonly ErrorCause[] = ["config", "remote", "branch", "history"];
 
+/** What is wrong in the brain itself, not in the connection: a fetch that works does not lift it. */
+const LOCAL_CAUSES: readonly ErrorCause[] = [...GUARDED, "secret", "git", "local", "incoming"];
+
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
 
 /** A note for the team (delen-op-verzoek fase 5): its path in the layer, its whole text, and what it builds on. */
@@ -561,9 +564,12 @@ export class BrainSync {
 
   private async fetch(): Promise<boolean> {
     const result = await this.run(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${this.record.branch}:${this.remoteRef()}`], { timeoutMs: 30_000 });
-    if (result.exitCode === 0 && !result.timedOut) return true;
     // A remote without commits yet has no branch to fetch.
-    if (/couldn't find remote ref/i.test(result.stderr)) return true;
+    if ((result.exitCode === 0 && !result.timedOut) || /couldn't find remote ref/i.test(result.stderr)) {
+      // A shared layer reached its team: a problem of the connection is over (B1). What is wrong here stays.
+      if (this.receives && (this.problem?.kind === "read_only" || (this.problem?.kind === "error" && !LOCAL_CAUSES.includes(this.problem.cause)))) this.problem = null;
+      return true;
+    }
     this.problem = this.fail(classifyGitError(result.stderr, result.timedOut), result.stderr);
     if (this.problem.kind === "offline") this.scheduleRetry();
     return false;
@@ -1376,12 +1382,15 @@ export class BrainSync {
           written = null;
           if (!await this.backTo(before, plan)) return failed("not_clean");
           if (sent.cause === "rejected") continue;
-          this.problem = this.fail(sent.cause, sent.output);
-          if (this.problem.kind === "offline") {
+          const problem = this.fail(sent.cause, sent.output);
+          if (problem.kind === "offline") {
+            this.problem = problem;
             this.scheduleRetry();
             return { state: "waiting" };
           }
-          return failed(this.connectionProblem());
+          // A refusal of this one push is its outcome, not a state of the layer: it still receives, and the next
+          // share or update is not held back by it (B1).
+          return failed(sent.cause === "read_only" || sent.cause === "no_access" ? sent.cause : "unknown");
         }
         this.log("warn", "sharing gave up: someone else was first every time", { attempts: MAX_PUSH_ATTEMPTS });
         return failed("unknown");

@@ -367,3 +367,29 @@ test("een geheim in de titel gaat niet in de geschiedenis van het team, ook niet
   expect(await send(layer, [note("a.md", "# A\n")], `Overleg ghp_${"a1B2c3D4e5".repeat(4)}`)).toEqual({ state: "failed", problem: "secret", path: null, line: null });
   expect(await onTeam()).toBe(before);
 });
+
+test("na een mislukte verzending of een mislukt ophalen kan een volgende deling uit die laag wel, en wachtende delingen worden weer geprobeerd (B1)", async () => {
+  world = await createWorld();
+  let refuse: "push" | "fetch" | null = "push";
+  const rights = failing(world.git, (args) => {
+    if (refuse === "push" && args[0] === "push") return fail("remote: You are not allowed to push code to protected branches on this project.");
+    if (refuse === "fetch" && args[0] === "fetch") return fail("git@example.invalid: Permission denied (publickey).");
+    return null;
+  });
+  let updated = 0;
+  const layer = await world.layer("alfa", { git: rights, updated: () => { updated += 1; } });
+  expect(await send(layer, [note("a.md", "# A\n")])).toMatchObject({ state: "failed", problem: "read_only" });
+  // The rights are granted later.
+  refuse = null;
+  await layer.sync.prepareTurn();
+  expect(updated).toBe(1);
+  expect((await layer.sync.status()).state).toBe("synced");
+  expect((await send(layer, [note("a.md", "# A\n")])).state).toBe("shared");
+  // A fetch without access, and then with it again.
+  refuse = "fetch";
+  expect(await send(layer, [note("b.md", "# B\n")])).toMatchObject({ state: "failed", problem: "no_access" });
+  refuse = null;
+  expect((await send(layer, [note("b.md", "# B\n")])).state).toBe("shared");
+  await layer.sync.prepareTurn();
+  expect(updated).toBe(2);
+});
