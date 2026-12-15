@@ -153,7 +153,7 @@ test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles dr
   await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n- [ ] collega\n" }, "collega");
   const sent = await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n", base)]);
   expect(sent.state).toBe("shared");
-  const diff = (await world.git.ok(["diff", "-U0", "main~1", "main", "--", "taken.md"], { cwd: world.bare })).split("\n").filter((line) => /^[-+][^-+]/.test(line));
+  const diff = (await world.git.ok(["diff", "-U0", "main~1", "main", "--", "taken.md"], { cwd: world.bare })).split("\n").filter((line) => /^[-+]/.test(line) && !/^(---|\+\+\+) /.test(line));
   expect(diff).toEqual(["+- [ ] van mij"]);
 });
 
