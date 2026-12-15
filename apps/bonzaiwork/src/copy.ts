@@ -393,6 +393,8 @@ export const copy = {
     beginning: "Beginnen…",
     /** Where the first start finds no folder to put the agent and the project in (a server reached from a browser). */
     noFolder: "BonzaiWork weet nog niet waar op deze computer je agent en je projecten mogen komen. Open BonzaiWork op je eigen computer, of vraag je beheerder een map in te stellen.",
+    /** A server without the brains: every project is a folder in Mijn agent, so the first start cannot run there. */
+    noBrains: "Deze server kan je agent niet maken, en zonder agent kan er geen project komen. Open BonzaiWork op je eigen computer, of vraag je beheerder de server bij te werken.",
   },
 
   keys: {

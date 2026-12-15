@@ -28,8 +28,11 @@ export function Onboarding() {
   const rememberProject = useUi((state) => state.rememberProject);
   const { draft, begin: start } = useFirstStart();
   const readOnly = status.data?.readOnly ?? false;
+  // Every project is a folder in Mijn agent (delen-op-verzoek fase 2, 3): a server without the brains
+  // cannot make it, so nothing starts there (no key linked halfway), and the screen says why (P4).
+  const brainsOn = backend.capabilities.brains;
   // The button and Enter in a field (which sends the form past a disabled button) ask the same.
-  const canBegin = !draft.busy && !readOnly;
+  const canBegin = !draft.busy && !readOnly && brainsOn;
 
   const begin = async () => {
     const project = await start();
@@ -83,6 +86,7 @@ export function Onboarding() {
           </p>
         ) : null}
         {readOnly ? <Locked>{copy.settings.readOnly}</Locked> : null}
+        {brainsOn ? null : <Locked>{copy.onboarding.noBrains}</Locked>}
 
         <Button type="submit" variant="primary" size="lg" className="mt-2 h-12 rounded-full text-base" disabled={!canBegin} data-testid="litellm-key-submit">
           {draft.busy ? copy.onboarding.beginning : copy.onboarding.begin}

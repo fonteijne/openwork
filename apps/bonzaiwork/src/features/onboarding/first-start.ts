@@ -72,18 +72,13 @@ export function useFirstStart() {
     }
   };
 
+  // Only with the brains: the screen does not start without them (onboarding.tsx).
   const run = async (): Promise<Project | null> => {
-    const withAgent = backend.capabilities.brains;
     // The first project is a werkmap in Mijn agent, so the personal brain comes first.
-    const project = await draft.create({
-      requireKey: true,
-      before: withAgent
-        ? async () => [await ensurePersonalBrain(backend, newProjectModels(status.data))]
-        : undefined,
-    });
+    const project = await draft.create({ requireKey: true, before: async () => [await ensurePersonalBrain(backend, newProjectModels(status.data))] });
     if (!project) return null;
     // The list the gate reads, after the projects it counts.
-    if (withAgent) await client.invalidateQueries({ queryKey: keys.brains });
+    await client.invalidateQueries({ queryKey: keys.brains });
     return project;
   };
 

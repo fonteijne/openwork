@@ -137,6 +137,21 @@ describe("De eerste start", () => {
     expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
   });
 
+  it("op een server zonder breinen: één duidelijke melding, en er wordt niets begonnen (geen key, geen project)", async () => {
+    const backend = empty("user");
+    await render({ ...backend, capabilities: { ...backend.capabilities, brains: false } });
+    // Every project is a folder in Mijn agent: without the brains the first start cannot end.
+    expect(document.body.textContent).toContain(copy.onboarding.noBrains);
+    expect(button()?.disabled).toBe(true);
+    type(field("project-name"), "Offertes");
+    type(field("litellm-key-input"), GOOD_KEY);
+    pressEnter(field("litellm-key-input"));
+    await settle(900);
+    expect((await backend.status()).user.hasKey).toBe(false);
+    expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
+    expect(alertText()).toBe("");
+  });
+
   it("blijft zolang het duurt bij één knop die bezig is, en doet niets twee keer bij nog een klik", async () => {
     const backend = empty();
     let release: () => void = () => undefined;
@@ -285,26 +300,6 @@ describe("De eerste start", () => {
     await settle();
     expect(document.body.textContent).toContain(copy.newProject.keyRequired);
     expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
-  });
-
-  it("zegt op een server zonder breinen dat een project maken nog niet kan, en raakt geen brein aan", async () => {
-    const backend = empty();
-    let touched = false;
-    const watch = <T extends unknown[], R>(call: (...args: T) => R) => (...args: T): R => { touched = true; return call(...args); };
-    // Een project is een werkmap in Mijn agent: zonder breinen op de server is er niets om het in te zetten.
-    const unsupported = new BackendError("unsupported", "Een project maken is in deze versie van de app nog niet beschikbaar.", 501);
-    await render({
-      ...backend,
-      capabilities: { ...backend.capabilities, brains: false },
-      projects: { ...backend.projects, create: async () => { throw unsupported; } },
-      brains: { ...backend.brains, list: watch(backend.brains.list), register: watch(backend.brains.register) },
-    });
-    type(field("project-name"), "Offertes");
-    type(field("litellm-key-input"), GOOD_KEY);
-    await begin();
-    await until(() => alertText().includes("nog niet beschikbaar"));
-    expect(touched).toBe(false);
-    expect(await backend.projects.list()).toEqual([]);
   });
 
   it("zegt in gewone woorden dat er geen map is, zonder naar instellingen te verwijzen die hier nog niet bereikbaar zijn", async () => {
