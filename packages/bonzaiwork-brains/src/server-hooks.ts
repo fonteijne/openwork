@@ -183,13 +183,14 @@ function suggestedAuthor(environment: NodeJS.ProcessEnv): Author | null {
 
 /**
  * Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done
- * (contract B8). `cancelled`: the shared layer was taken away while it ran (`unregister`), it then
- * registers nothing. `registering`: set once it registers, so `unregister` waits for that and then
- * takes it away. `over`: the job has ended and its folder is clean.
+ * (contract B8). `cancelled`: the shared layer was taken away while it ran (`unregister`); it then
+ * registers nothing, or what it registered is taken away, and it ends as cancelled. `registering`:
+ * set once it registers, so `unregister` waits for that and then takes it away; it says whether the
+ * layer was written to brains.json. `over`: the job has ended and its folder is clean.
  */
 type Job = {
   state: "running" | "done" | "failed"; workspaceId: string; error: string | null; problem: string | null; status: BrainStatus | null;
-  cancelled: boolean; registering: Promise<void> | null; over: Promise<void>;
+  cancelled: boolean; registering: Promise<boolean> | null; over: Promise<void>;
 };
 
 export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
@@ -853,28 +854,39 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           job.cancelled = true;
           throw new Error("cancelled");
         }
+        let notWritten: unknown = null;
         job.registering = (async () => {
-          await registry.upsert(record);
-          await activate(record);
+          try {
+            await registry.upsert(record);
+          } catch (error) {
+            notWritten = error;
+            return false;
+          }
+          // Registered: the layer is there, whatever comes next.
+          await activate(record).catch((error: unknown) => log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) }));
+          return true;
         })();
-        await job.registering;
-      } catch (error) {
-        // Not registered: nothing is left behind. Registered: the layer is there, whatever came next.
-        if (!job.registering) {
-          await rm(path, { recursive: true, force: true }).catch(() => undefined);
-          job.state = "failed";
-          job.problem = job.cancelled ? "cancelled" : error instanceof BrainCloneError ? error.problem : "unknown";
-          // The sentence for this failed fetch (the app shows it); a cancelled one the app says itself.
-          job.error = job.cancelled ? null : error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
-          if (!job.cancelled && !(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
-        } else {
-          log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) });
+        if (!await job.registering) throw notWritten;
+        if (!job.cancelled) {
+          await refreshPolicies().catch((error: unknown) => log("warn", "policies not refreshed after a shared layer", { error: String(error) }));
+          job.status = await known(workspaceId)?.status().catch(() => null) ?? null;
         }
-      }
-      if (job.registering) {
-        await refreshPolicies().catch((error: unknown) => log("warn", "policies not refreshed after a shared layer", { error: String(error) }));
-        job.status = await known(workspaceId)?.status().catch(() => null) ?? null;
-        job.state = "done";
+        // Taken away while it registered (`unregister` removed it): it ends like a job cancelled before.
+        if (job.cancelled) {
+          job.state = "failed";
+          job.problem = "cancelled";
+          job.status = null;
+        } else {
+          job.state = "done";
+        }
+      } catch (error) {
+        // Not registered: nothing is left behind.
+        await rm(path, { recursive: true, force: true }).catch(() => undefined);
+        job.state = "failed";
+        job.problem = job.cancelled ? "cancelled" : error instanceof BrainCloneError ? error.problem : "unknown";
+        // The sentence for this failed fetch (the app shows it); a cancelled one the app says itself.
+        job.error = job.cancelled ? null : error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
+        if (!job.cancelled && !(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
       }
       end();
       const forget = setTimeout(() => { if (jobs.get(jobId) === job) jobs.delete(jobId); }, JOB_KEPT_MS);
@@ -932,8 +944,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     // is registering already is waited for, and then taken away like any layer.
     const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
     for (const job of fetching) job.cancelled = true;
-    await Promise.all(fetching.map((job) => job.registering?.catch(() => undefined)));
-    const clearing = fetching.some((job) => !job.registering);
+    // A job that did not register (or could not) clears its own folder.
+    const clearing = (await Promise.all(fetching.map((job) => job.registering ?? false))).includes(false);
     const found = known(workspaceId);
     found?.dispose();
     syncs.delete(workspaceId);

@@ -96,9 +96,19 @@ export class BrainRegistry {
     return this.flush();
   }
 
-  upsert(record: BrainRecord): Promise<void> {
+  /** A record that cannot be written is not kept in memory either: the one before it comes back. */
+  async upsert(record: BrainRecord): Promise<void> {
+    const previous = this.find(record.id);
     this.data = { ...this.data, brains: [...this.data.brains.filter((brain) => brain.id !== record.id), record] };
-    return this.flush();
+    try {
+      await this.flush();
+    } catch (error) {
+      // Unless a later upsert replaced it meanwhile.
+      if (this.data.brains.includes(record)) {
+        this.data = { ...this.data, brains: [...this.data.brains.filter((brain) => brain !== record), ...(previous ? [previous] : [])] };
+      }
+      throw error;
+    }
   }
 
   remove(id: string): Promise<void> {

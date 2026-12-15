@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { callBrainTool } from "../src/mcp.ts";
@@ -451,6 +451,44 @@ test("een fout rond het registreren laat geen half geheel achter: record en kloo
     expect([id, existsSync(clone)]).toEqual([id, kept]);
     expect([id, job.state === "done"]).toEqual([id, kept]);
   }
+});
+
+test("de laag kan niet in brains.json: de job mislukt en laat niets achter, ook niet in het geheugen; daarna kan hij opnieuw", async () => {
+  const { host } = await personalWorld([]);
+  await project(host, "ws_alfa", "Alfa");
+  const file = join(world.root, "state-app", "brains.json");
+  const clone = join(world.root, "state-app", "shared", "ws_alfa");
+  // Writing brains.json fails: a folder stands where the file goes.
+  await rm(file);
+  await mkdir(file);
+  expect(await addShared("ws_alfa", world.url)).toMatchObject({ state: "failed", problem: "unknown", status: null });
+  expect(existsSync(clone)).toBe(false);
+  expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
+  // Nothing was kept in memory either: a new try is not "already shared", and it is linked.
+  await rm(file, { recursive: true });
+  expect(await addShared("ws_alfa", world.url)).toMatchObject({ state: "done" });
+  expect(await registered("ws_alfa")).toBe(true);
+});
+
+test("de gedeelde laag weghalen terwijl de job registreert: de job meldt afgezegd, en de laag is weg", async () => {
+  const { host } = await personalWorld([]);
+  await project(host, "ws_alfa", "Alfa");
+  const clone = join(world.root, "state-app", "shared", "ws_alfa");
+  const list = host.workspaces;
+  const removed: Array<Promise<{ status: number; body: Record<string, unknown> }>> = [];
+  // Right after the job's last check (the clone is there), while it registers, the layer is taken away.
+  host.workspaces = () => {
+    if (!removed.length && existsSync(join(clone, "AGENTS.md"))) removed.push(Promise.resolve().then(() => call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })));
+    return list();
+  };
+  const job = await addShared("ws_alfa", world.url);
+  host.workspaces = list;
+  expect(removed).toHaveLength(1);
+  expect((await removed[0])?.body).toEqual({ ok: true });
+  expect(job).toMatchObject({ state: "failed", problem: "cancelled", error: null });
+  expect(await registered("ws_alfa")).toBe(false);
+  expect(existsSync(clone)).toBe(false);
+  expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
 });
 
 // --- the personal brain (delen-op-verzoek §3a, fase 2) -----------------------------------
