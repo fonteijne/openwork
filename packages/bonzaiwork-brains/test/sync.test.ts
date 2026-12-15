@@ -1402,23 +1402,88 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(modes).not.toContain("120000");
   });
 
-  test("een notitie van B op een plek waar hier iets staat dat niet gedeeld wordt (een uitgesloten map): niets overschreven", async () => {
+  test("een notitie van B op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een bestand waar een map komt): niets overschreven", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
-    await a.sync.setExcluded(["Dagboek"]);
-    await a.write("Dagboek/vandaag.md", "Alleen voor mij\n");
-    await world.seed({ "Dagboek/vandaag.md": "Van B\n", "knowledge/b.md": "b\n" });
+    await a.write("bijlagen", "Alleen voor mij\n");
+    await world.seed({ "bijlagen/a.md": "Van B\n", "knowledge/b.md": "b\n" });
     const status = await a.sync.prepareTurn();
     expect(status.state).toBe("error");
-    expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal("Dagboek/vandaag.md"));
-    expect(await readFile(join(a.path, "Dagboek/vandaag.md"), "utf8")).toBe("Alleen voor mij\n");
-    // Gone there: then on as usual, and the excluded note stays as it is.
-    await world.raw(["rm", "-q", "--", "Dagboek/vandaag.md"]);
+    expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal("bijlagen"));
+    expect(await readFile(join(a.path, "bijlagen"), "utf8")).toBe("Alleen voor mij\n");
+    // Gone there: then on as usual, and the local file stays as it is.
+    await world.raw(["rm", "-q", "--", "bijlagen/a.md"]);
     await commitAs("weg");
     expect(await send()).toBe(0);
     expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
     expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
-    expect(await readFile(join(a.path, "Dagboek/vandaag.md"), "utf8")).toBe("Alleen voor mij\n");
+    expect(await readFile(join(a.path, "bijlagen"), "utf8")).toBe("Alleen voor mij\n");
+  });
+});
+
+describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niets teruggezet (fase 4, ronde 6, F1)", () => {
+  test("B legt een lege notitie vast in een uitgesloten map, ook in een andere schrijfwijze: niet aangenomen, en wat de gebruiker daar later schrijft, wordt niet gedeeld (E1)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.sync.setExcluded(["Dagboek"]);
+    await a.write("Dagboek/2026-12-14.md", "gisteren: prive\n");
+    await a.sync.finishTurn({ title: "t0", chatId: "ses_0" });
+    for (const path of ["Dagboek/2026-12-16.md", "dagboek/2026-12-16.md"]) {
+      await world.seed({ [path]: "" }, "planted");
+      const status = await a.sync.prepareTurn();
+      expect(status.state).toBe("error");
+      expect(status.error).toBe(SYNC_MESSAGES.incomingRefused(path, "excluded"));
+      expect(existsSync(join(a.path, path))).toBe(false);
+      await world.raw(["reset", "-q", "--hard", "HEAD~1"]);
+      expect((await world.raw(["push", "-q", "-f", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    }
+    // The user writes tomorrow's note: it stays here.
+    await a.write("Dagboek/2026-12-16.md", "prive\n");
+    await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
+    expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-16.md"], { cwd: world.bare })).exitCode).not.toBe(0);
+    expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-14.md"], { cwd: world.bare })).exitCode).not.toBe(0);
+  });
+
+  test("terugdraaien van de beurt waarin de map werd uitgesloten en terugzetten van een notitie daarin: de nieuwere versie op schijf blijft, en er wordt niets gedeeld (E5)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write("Prive/geheim.md", "oud\n");
+    await a.sync.finishTurn({ title: "t1", chatId: "s" });
+    const first = (await a.sync.history())[0].commit;
+    await a.write("Prive/geheim.md", "ouder\n");
+    await a.sync.finishTurn({ title: "t2", chatId: "s" });
+    const second = (await a.sync.history())[0].commit;
+    await a.sync.setExcluded(["Prive"]);
+    await a.write("Prive/geheim.md", "nieuw en prive\n");
+    const [excluded] = await a.sync.history();
+    expect(excluded.title).toBe("Mappen uitgesloten");
+    expect((await a.sync.revertCommit(excluded.commit)).warnings).toEqual([SYNC_MESSAGES.notReverted]);
+    expect((await a.sync.revertCommit(second)).warnings).toEqual([SYNC_MESSAGES.notReverted]);
+    expect((await a.sync.restoreFile(second, "Prive/geheim.md")).warnings).toEqual([SYNC_MESSAGES.notRestored]);
+    expect((await a.sync.restoreFile(first, "prive/GEHEIM.md")).warnings).toEqual([SYNC_MESSAGES.notRestored]);
+    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nieuw en prive\n");
+    await a.write("Prive/geheim.md", "nog nieuwer\n");
+    await a.sync.finishTurn({ title: "t3", chatId: "s" });
+    expect((await world.git.run(["cat-file", "-e", "main:Prive/geheim.md"], { cwd: world.bare })).exitCode).not.toBe(0);
+    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nog nieuwer\n");
+  });
+
+  test("wat al gevolgd wordt in een uitgesloten map, ook in een andere schrijfwijze, gaat uit de geschiedenis en blijft op schijf", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write("Prive/a.md", "a\n");
+    await a.write("PRIVE/b.md", "b\n");
+    await a.write("knowledge/c.md", "c\n");
+    await a.sync.finishTurn({ title: "t1", chatId: "s" });
+    expect(await onServer(world, "PRIVE/b.md")).toBe("b\n");
+    const status = await a.sync.setExcluded(["Prive"]);
+    expect(status.excluded).toEqual(["Prive"]);
+    expect((await a.git(["ls-files"])).stdout.trim().split("\n").sort()).toEqual(["AGENTS.md", "_system/Registry.md", "knowledge/c.md"]);
+    expect((await a.sync.history())[0].title).toBe("Mappen uitgesloten");
+    expect(await readFile(join(a.path, "Prive/a.md"), "utf8")).toBe("a\n");
+    expect(await readFile(join(a.path, "PRIVE/b.md"), "utf8")).toBe("b\n");
+    await a.sync.share();
+    expect((await world.git.run(["cat-file", "-e", "main:PRIVE/b.md"], { cwd: world.bare })).exitCode).not.toBe(0);
   });
 });
 

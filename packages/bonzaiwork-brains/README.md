@@ -15,7 +15,10 @@ Twee soorten (`BrainKind`):
   een verwijzing naar een andere repository), wat geen Markdown is (dus ook `opencode.json(c)`, `.mcp.json`,
   `.gitattributes`, `.gitignore` en scripts), alles in een map `.opencode`, `.claude` of `.agents`, alles in een map
   die nooit gedeeld wordt (`.obsidian`, `.trash`, `.logseq`, `.git`, `_bewaard` in de wortel, `_gedeeld` en
-  `_bewaard` in een werkmap) en `_tools/` in de wortel. Bij het delen beslist de regel als laatste: wat git klaarzet
+  `_bewaard` in een werkmap), alles in een map die de gebruiker op dit apparaat uitsloot ("Uitgesloten mappen",
+  met dezelfde naamvergelijking; fase 4, ronde 6) en `_tools/` in de wortel. In een uitgesloten map komt dus niets
+  binnen, gaat niets weg en wordt niets teruggezet of overschreven; wat er al gevolgd werd toen de map werd
+  uitgesloten, gaat uit de geschiedenis en blijft op schijf. Bij het delen beslist de regel als laatste: wat git klaarzet
   en de regel weigert, gaat er weer uit (de uitsluitingen van git houden de mappen van de engine alleen grof buiten,
   zodat git ze niet bij elke beurt doorloopt). Alleen de regels van BonzaiWork tellen: een `.gitignore` op welke
   diepte ook (van de gebruiker, de AI of de repository) weegt voor git zwaarder dan `.git/info/exclude`, en wordt
@@ -29,8 +32,8 @@ Twee soorten (`BrainKind`):
   die binnenkomt én naar elke commit onderweg, tegen elk van zijn ouders (ook een samenvoeging aan de andere kant):
   wat de regel weigert, komt ook niet voor één commit in de geschiedenis. Weghalen is dan niet genoeg; de privérepo
   moet terug naar een stand van ervoor. Duizend commits kosten zo een paar honderd milliseconden. Er komt ook niets
-  binnen op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een notitie in een
-  uitgesloten map: git zou die zonder vragen overschrijven; `SYNC_MESSAGES.incomingOverLocal`). "Zet deze notitie
+  binnen op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een bestand waar een
+  map komt: git zou het zonder vragen overschrijven; `SYNC_MESSAGES.incomingOverLocal`). "Zet deze notitie
   terug" en "Draai deze beurt terug" werken alleen op een beurt van de eigen geschiedenis, met een pad dat geen
   patroon is, en zetten niets op schijf wat de regel weigert (een beurt die zoiets veranderde, wordt niet
   teruggedraaid); wat de AI bij "Laat de AI het samenvoegen" maakt, gaat door dezelfde regel voor het wordt

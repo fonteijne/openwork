@@ -177,7 +177,7 @@ export function othersText(text: string): TextRisk | null {
  * Why the personal brain neither shares a file with its own repository nor takes it in from there
  * (`personalRefuses`).
  */
-export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "tools";
+export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "excluded" | "tools";
 
 /** The folders the engine reads skills, commands, agents, plugins and settings from. */
 const ENGINE_FOLDERS = [".opencode", ".claude", ".agents"];
@@ -215,6 +215,16 @@ function pathKeys(path: string): string[] {
   return path.split("/").map(nameKey).map((key) => folderNameOf(key) ?? key);
 }
 
+/** In (or at) one of the folders the user excluded on this device (`BrainRecord.excluded`), compared as the rule compares. */
+function inExcluded(keys: readonly string[], excluded: readonly string[]): boolean {
+  return excluded.some((folder) => {
+    const trimmed = folder.replace(/^\/+|\/+$/g, "");
+    if (!trimmed) return false;
+    const folderKeys = pathKeys(trimmed);
+    return folderKeys.length <= keys.length && folderKeys.every((key, at) => key === keys[at]);
+  });
+}
+
 /**
  * The one rule of the personal brain for its own repository, the same for what it shares and what it
  * takes in, by path and kind only: what goes between the user's devices are notes, text (fase 4, ronde
@@ -225,13 +235,16 @@ function pathKeys(path: string): string[] {
  * 3. anything in a folder `.opencode`, `.claude` or `.agents`, or with that name;
  * 4. anything in a folder that never leaves a device: `ALWAYS_EXCLUDED_FOLDERS` (Obsidian's settings and
  *    plugins among them) at any depth, `_bewaard` at the root, `_gedeeld` and `_bewaard` in a werkmap;
- * 5. `_tools/` at the root, where the trust of fase 3 looked.
+ * 5. anything in a folder the user excluded on this device (`excluded`, "Uitgesloten mappen"; fase 4, ronde 6,
+ *    F1): nothing comes in there, nothing leaves, and nothing there is put on disk or overwritten;
+ * 6. `_tools/` at the root, where the trust of fase 3 looked.
  */
-export function personalRefuses(path: string, mode: string): Refusal | null {
+export function personalRefuses(path: string, mode: string, excluded: readonly string[]): Refusal | null {
   if (mode === "160000") return "nested";
   if (mode !== "100644" && mode !== "100755") return "link";
   const keys = pathKeys(path);
   if (keys.some((key) => ENGINE_FOLDERS.includes(key))) return "engine";
+  if (inExcluded(keys, excluded)) return "excluded";
   if (keys.some((key) => ALWAYS_EXCLUDED_FOLDERS.includes(key))) return "kept_here";
   if (keys.length > 1 && keys[0] === KEPT_FOLDER) return "kept_here";
   if (keys.length > 3 && keys[0] === PROJECTS_FOLDER.toLowerCase() && (keys[2] === SHARED_FOLDER.toLowerCase() || keys[2] === KEPT_FOLDER)) return "kept_here";

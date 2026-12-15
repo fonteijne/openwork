@@ -11,6 +11,7 @@ const INCOMING: Record<Refusal, { what: string; why: string }> = {
   not_markdown: { what: "een bestand dat geen notitie is", why: "want tussen je apparaten gaan alleen notities heen en weer" },
   engine: { what: "een skill, commando of instelling voor de AI", why: "want die blijven op het apparaat waar ze gemaakt zijn" },
   kept_here: { what: "een bestand in een map die nooit gedeeld wordt", why: "want wat daarin staat, blijft op elk apparaat zoals het daar is" },
+  excluded: { what: "een notitie in een map die je op dit apparaat hebt uitgesloten", why: "want wat in een uitgesloten map staat, gaat niet heen en weer" },
   tools: { what: "een hulpmiddel dat iets uitvoert", why: RUNS },
 };
 
@@ -93,13 +94,13 @@ export const SYNC_MESSAGES = {
   /** A note shared before is no regular file here any more (a link): it is not recorded, and an update waits on it (X1). */
   notAFile: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier geen gewone notitie meer maar een snelkoppeling, en die deelt BonzaiWork niet. Maak er weer een gewone notitie van, of haal de snelkoppeling weg, en probeer het opnieuw.`,
   /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
-  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw.`,
+  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren. ${refusal === "excluded" ? "Wil je die map op dit apparaat toch delen, haal hem dan weg bij Uitgesloten mappen en probeer het opnieuw. Anders helpt alleen weghalen niet, want het staat ook in de geschiedenis: zet je privérepo dan terug naar de stand van vóór dit bestand." : "Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw."}`,
   /** Something of the repository would land on a file of this computer that is not shared, such as one in an excluded folder (W1). */
   incomingOverLocal: (path: string) => `Bijwerken wacht: er komt een notitie binnen op een plek waar op deze computer al iets staat dat niet gedeeld wordt (${path}). Er is niets bijgewerkt en niets overschreven. Verplaats het hier naar een andere plek, of haal de notitie in je privérepo weg, en probeer het opnieuw.`,
   /** "Zet deze notitie terug" for what the personal brain does not share (W1). */
-  notRestored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is.",
+  notRestored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, het staat in een map die niet gedeeld wordt, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is.",
   /** "Draai deze beurt terug" for a turn that also changed what the personal brain does not share (W1). */
-  notReverted: "Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug.",
+  notReverted: "Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is, in een map staat die niet gedeeld wordt, of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug.",
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */
