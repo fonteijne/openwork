@@ -64,7 +64,8 @@ Twee soorten (`BrainKind`):
   terugzetten toch nog gewijzigd heet (twee namen die op macOS of Windows één bestand zijn), wordt niet bij elke beurt
   opnieuw bewaard zolang het zo blijft. `_bewaard` in een werkmap blijft buiten
   de geschiedenis van het persoonlijke brein. "Herstellen" doet hetzelfde en neemt na een herschreven geschiedenis de stand van het team over. De enige uitzondering op "nooit
-  verstuurd" is het inrichten van een lege repository met het sjabloon.
+  verstuurd" is wat de gebruiker deelt: een deelkaart waarop hij "Delen" klikt (zie "Delen" hieronder), en het
+  inrichten van een lege repository met het sjabloon; allebei langs dezelfde weg (`pushToTeam`).
 
 Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/<map>/`, met een hub
 (`<map>/<map>.md`) en een regel in `_system/Index.md`. Een beurt in een werkmap komt in de geschiedenis van het
@@ -106,8 +107,38 @@ bestand met een BOM, een eerste regel die met `---` begint maar niet precies `--
 biedt elke skill ook als commando aan (`/naam`, met de tekst van de skill als sjabloon): daarom gaat elk
 Markdown-bestand van een skill, de kop meegerekend, door dezelfde controle als een commando (`othersText` in
 `src/trust.ts`: geen shell-aanroep, geen `@`-verwijzing, geen `{file:…}` of `{env:…}`; ronde 4, S3). Schrijven in
-`<state>/context/` is voor de AI dicht (`edit`-deny); lezen kan zonder regel, zodat de bijlagen van een skill
-leesbaar zijn.
+de hele map van de app (`<state>/`, met de kopieën, de klonen, `shares.json` en `brains.json`) is voor de AI dicht
+(één `edit`-deny, fase 5 R12); lezen kan zonder regel, zodat de bijlagen van een skill leesbaar zijn.
+
+**Delen** (delen-op-verzoek fase 5, `src/share.ts`, `src/sharing.ts`, `BrainSync.sendToTeam`). Naar het team gaat
+alleen wat de gebruiker op een kaart goedkeurt. De AI biedt het aan met `brein_delen` (titel en per notitie pad en
+hele tekst); het doel is altijd de gedeelde laag van het project van de chat die aanroept. Welke chat dat is, zegt de
+engine in `params._meta["ai.opencode/sessionID"]` van `tools/call`, nooit een argument; engine v1 (1.18.33) stuurt het
+niet mee (gemeten, `scripts/bonzaiwork/spikes/brains/mcp-session-probe.mjs`), en daar weigert het hulpmiddel met een
+zin. De server controleert bij het voorstel de padregel (`sharedPathRefusal`: de regel van het persoonlijke brein,
+plus geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/`CONTEXT.md` op welke diepte ook, niets in `HARNESS/` of
+`_bewaard`/`_gedeeld`, in `_system/` alleen `Index.md`, elke naam zoals `projectFolderName` hem laat, hoogstens 200
+tekens), de grenzen (`SHARE_LIMITS`: 20 notities, 256 KiB elk, 1 MiB samen, titel 100 tekens; een MCP-verzoek boven
+2 MiB komt niet binnen), geheimen, code voor plug-ins van Obsidian (`dataviewjs`, `$=`, `<% %>`), en tegen de stand
+van het team: een naam die alleen in schrijfwijze verschilt van wat er staat, een map in de weg, een pad dat het team
+negeert, een snelkoppeling. Dan bevriest hij het voorstel in het geheugen (`shares.json` is de bewaring, alleen bij
+de start gelezen), met de versie van het team waarop elke notitie voortbouwt en een `version` over alles wat de kaart
+toont. Eén open voorstel per chat; een nieuw vervangt het. Het akkoord (`POST /bonzaiwork/brains/proposals/share_…`,
+alleen met het token van de host en de `version` van de kaart, en alleen met een ingestelde naam en e-mail) schrijft
+uit het geheugen: bijwerken (wat buiten BonzaiWork om in de kloon stond, gaat eerst naar `_bewaard/` in de werkmap),
+nagaan dat de kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden
+vastleggen (`--literal-pathspecs`, zonder `-f`), elk object in de index en de commit vergelijken met de tekst in het
+geheugen, en die commit bij zijn hash naar de hoofdbranch van het team sturen, nooit met force. Onderwerp is de titel
+van de kaart, met "Gedeeld via BonzaiWork" en geen chat-id. Wijzigde een collega een notitie intussen, dan gaat niets
+van het voorstel (alles of niets), behalve bij `taken.md`, een hub en `_system/Index.md`: daar blijven beide
+toevoegingen (`git merge-file --union` op objecten, niet in de kloon), en wat daaruit komt gaat door dezelfde
+controles. Iemand was eerder: opnieuw bijgewerkt en verstuurd, hoogstens drie keer. Geen verbinding: het voorstel
+wacht (`waiting`), zonder commit van ons in de kloon, en gaat na het eerstvolgende geslaagde bijwerken van de laag of
+na een herstart. Bij elke andere uitkomst staat de kloon weer op de stand van het team en staan de eigen versies in
+`<werkmap>/Niet gedeeld/<stempel>/` (nooit over iets heen), vastgelegd in het persoonlijke brein. Een afgewezen
+voorstel gaat meteen weg, een open voorstel en een uitkomst na 24 uur; wat niet in de werkmap kon, blijft. Weghalen
+van de laag wacht op wat er in zijn rij loopt. De shell blijft de grens: een AI met de shell kan het token van de
+host lezen (een vangrail, geen slot).
 
 | Bestand | Wat |
 |---|---|
@@ -122,13 +153,14 @@ leesbaar zijn.
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
 | `src/template-files.ts` | Alle bestanden onder `templates/` als tekst, gegenereerd met `bun scripts/template-manifest.ts`. Skills en commando's horen niet in een sjabloon: die komen uit `@bonzaiwork/harness` |
 | `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Ligt Mijn agent in de thuismap, dan vindt de engine zijn eigen skills en commando's zelf (elke chat draait erin of eronder): die staan dan alleen in de lijst, niet nog eens in de config-map. `BONZAIWORK_HARNESS=0` zet het uit |
-| `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB; `AGENTS.md` niet als Mijn agent in de thuismap ligt, want dan geeft de engine hem zelf mee), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
+| `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB; `AGENTS.md` niet als Mijn agent in de thuismap ligt, want dan geeft de engine hem zelf mee), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen`, `dromen_chats_lezen` en `brein_delen` |
+| `src/share.ts`, `src/sharing.ts` | Delen: het contract met de app, de regels die bij voorstel en akkoord gelden (padregel, grenzen, geheimen, code voor Obsidian, `version`), en de deelvoorstellen met hun stappen (`shares.json`, `Niet gedeeld/`) |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
 | `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`readSkill`, `textOnlyCommand`, `frontmatter`), de kopieën van de skills (`writeCopies`, `removeLayerCopies`), de koppeling van ons (`linkInto`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
 | `src/plain-fs.ts` | Lezen en schrijven waar iemand anders bepaalt wat er op schijf staat (de kloon, de werkmap): nooit door een link, elk bestand één keer gelezen (`readPlainFile`), weggooien met `unlink` voor een link (`removeTree`) |
-| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `<werkmap>/_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
+| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `<werkmap>/_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`, en `sendToTeam`: de ene weg naar het team), met de controles van plan §7.4 |
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:
 twee apparaten op één persoonlijk brein, en gedeelde lagen die alleen ontvangen (`test/world.ts`). De SSH-tests
