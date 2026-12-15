@@ -441,3 +441,14 @@ test("een sleutel in het pad wordt bij het akkoord ook gezien, en de uitkomst no
   expect(await teamCount()).toBe(1);
   expect(await clean(layer)).toBe(true);
 });
+
+test("een eenmalige weigering van de verzending is de uitkomst van die deling, niet een stop van de laag, ook in het logboek (X9)", async () => {
+  world = await createWorld();
+  const logged: string[] = [];
+  const refusing = failing(world.git, (args) => (args[0] === "push" ? fail("remote: You are not allowed to push code to protected branches on this project.") : null));
+  const layer = await world.layer("alfa", { git: refusing, log: (_level, message) => { logged.push(message); } });
+  expect(await send(layer, [note("notities/a.md", "# A\n")])).toMatchObject({ state: "failed", problem: "read_only" });
+  expect(logged).not.toContain("brain sync stopped");
+  expect(logged).toContain("the team refused this share");
+  expect(await layer.sync.status()).toMatchObject({ error: null });
+});

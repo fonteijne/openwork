@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createGit, type Git, type GitResult } from "../src/git.ts";
-import { BrainSync, type BrainRecord } from "../src/sync.ts";
+import { BrainSync, type BrainRecord, type BrainSyncOptions } from "../src/sync.ts";
 
 /**
  * A bare repository as the "server" (plan §11): real git over file://, since SSH plays no part in
@@ -29,7 +29,7 @@ export type World = {
   /** Raw git in a scratch clone (for force-pushes and other things BonzaiWork never does). */
   raw(args: readonly string[], cwd?: string): Promise<GitResult>;
   device(name: string, options?: BrainOptions): Promise<Device>;
-  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[]; keepIn?: () => string | null; updated?: () => void }): Promise<Device>;
+  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[]; keepIn?: () => string | null; updated?: () => void; log?: BrainSyncOptions["log"] }): Promise<Device>;
   dispose(): Promise<void>;
 };
 
@@ -115,6 +115,7 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
         git: layerOptions.git ?? git, author: author(name), save: async (record: BrainRecord) => { saved.push(record); },
         retryDelaysMs: layerOptions.retryDelaysMs ?? [60_000], keepIn: layerOptions.keepIn ?? (() => werkmap),
         ...(layerOptions.updated ? { updated: layerOptions.updated } : {}),
+        ...(layerOptions.log ? { log: layerOptions.log } : {}),
       };
       // As the app does (server-hooks.ts): the clone's BrainSync is put away, the registry starts one from its record (U5).
       const cloned = await BrainSync.clone({ ...options, id: name, remote: url, path });

@@ -121,7 +121,16 @@ export type BrainSyncOptions = {
   updated?: () => void;
 };
 
-type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local" | "incoming";
+/** Plan §7.4: what guard() checks before any git work; only "Herstellen" lifts these. */
+const GUARDED = ["config", "remote", "branch", "history"] as const;
+
+/** What is wrong in the brain itself, not in the connection: a fetch that works does not lift it (A5: the one list). */
+const LOCAL_CAUSES = [...GUARDED, "secret", "git", "local", "incoming"] as const;
+
+/** Why a brain stopped: the connection (`RemoteProblem`), or the brain itself (`LOCAL_CAUSES`). */
+type ErrorCause = RemoteProblem | (typeof LOCAL_CAUSES)[number];
+
+const isCause = (causes: readonly ErrorCause[], cause: ErrorCause): boolean => causes.includes(cause);
 
 type Problem =
   | { kind: "offline"; message: string }
@@ -129,11 +138,6 @@ type Problem =
   | { kind: "conflict"; message: string; files: string[]; by: string | null; merging?: boolean }
   | { kind: "error"; message: string; cause: ErrorCause };
 
-/** Plan §7.4: what guard() checks before any git work; only "Herstellen" lifts these. */
-const GUARDED: readonly ErrorCause[] = ["config", "remote", "branch", "history"];
-
-/** What is wrong in the brain itself, not in the connection: a fetch that works does not lift it. */
-const LOCAL_CAUSES: readonly ErrorCause[] = [...GUARDED, "secret", "git", "local", "incoming"];
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
 
@@ -163,6 +167,9 @@ export type TeamSendInput = { notes: readonly TeamNote[]; message: string; autho
 type Planned = { path: string; content: string; object: string };
 
 const failed = (problem: ShareProblem, path: string | null = null, line: number | null = null): TeamSend => ({ state: "failed", problem, path, line });
+
+/** What a failed fetch or push of a share means for the user (A6, the one conversion): only these reach them as themselves. */
+const shareProblemOf = (cause: ErrorCause): ShareProblem => (cause === "read_only" || cause === "no_access" ? cause : "unknown");
 
 /**
  * What a shared layer keeps at most in one go of what was changed in it outside BonzaiWork (ronde 4,
@@ -295,7 +302,7 @@ export class BrainSync {
   }
 
   private get repairable(): boolean {
-    return this.problem?.kind === "error" && GUARDED.includes(this.problem.cause);
+    return this.problem?.kind === "error" && isCause(GUARDED, this.problem.cause);
   }
 
   private author(): Record<string, string> {
@@ -567,7 +574,7 @@ export class BrainSync {
     // A remote without commits yet has no branch to fetch.
     if ((result.exitCode === 0 && !result.timedOut) || /couldn't find remote ref/i.test(result.stderr)) {
       // A shared layer reached its team: a problem of the connection is over (B1). What is wrong here stays.
-      if (this.receives && (this.problem?.kind === "read_only" || (this.problem?.kind === "error" && !LOCAL_CAUSES.includes(this.problem.cause)))) this.problem = null;
+      if (this.receives && (this.problem?.kind === "read_only" || (this.problem?.kind === "error" && !isCause(LOCAL_CAUSES, this.problem.cause)))) this.problem = null;
       return true;
     }
     this.problem = this.fail(classifyGitError(result.stderr, result.timedOut), result.stderr);
@@ -1397,15 +1404,15 @@ export class BrainSync {
           written = null;
           if (!await this.backTo(before, plan)) return failed("not_clean");
           if (sent.cause === "rejected") continue;
-          const problem = this.fail(sent.cause, sent.output);
-          if (problem.kind === "offline") {
-            this.problem = problem;
+          if (sent.cause === "offline" || sent.cause === "unreachable") {
+            this.problem = this.fail(sent.cause, sent.output);
             this.scheduleRetry();
             return { state: "waiting" };
           }
           // A refusal of this one push is its outcome, not a state of the layer: it still receives, and the next
-          // share or update is not held back by it (B1).
-          return failed(sent.cause === "read_only" || sent.cause === "no_access" ? sent.cause : "unknown");
+          // share or update is not held back by it (B1), nor is it logged as if the layer stopped (X9).
+          this.log("warn", "the team refused this share", { cause: sent.cause, stderr: sent.output.trim().slice(-500) });
+          return failed(shareProblemOf(sent.cause));
         }
         this.log("warn", "sharing gave up: someone else was first every time", { attempts: MAX_PUSH_ATTEMPTS });
         return failed("unknown");
@@ -1426,10 +1433,10 @@ export class BrainSync {
     return null;
   }
 
-  /** The code of the problem a fetch or push left: only these reach the user as themselves. */
+  /** The code of the problem a fetch left (`shareProblemOf`). */
   private connectionProblem(): ShareProblem {
     if (this.problem?.kind === "read_only") return "read_only";
-    return this.problem?.kind === "error" && this.problem.cause === "no_access" ? "no_access" : "unknown";
+    return this.problem?.kind === "error" ? shareProblemOf(this.problem.cause) : "unknown";
   }
 
   /**
