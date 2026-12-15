@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
 // The ESM build: bundled with `bun build --target node` (server-hooks.js), the package's UMD main loses `./impl/*`.
-import { applyEdits, modify, parse, type ParseError } from "jsonc-parser/lib/esm/main.js";
+import { findNodeAtLocation, getNodeValue, parseTree, type Node, type ParseError } from "jsonc-parser/lib/esm/main.js";
 import { parse as parseYaml } from "yaml";
 
 import { comparablePath, folderContains } from "./brain-activity.ts";
@@ -382,20 +382,17 @@ export function skillCopies(contextRoot: string, layer: string): string {
  */
 async function writeCopies(contextRoot: string, layer: string, skills: readonly CheckedSkill[], log: Log): Promise<string[]> {
   if (!skills.length) return [];
-  await mkdir(contextRoot, { recursive: true });
+  await mkdir(contextRoot, { recursive: true }).catch(() => undefined);
   const root = await lstat(contextRoot);
   const folder = skillCopies(contextRoot, layer);
-  if (!root.isDirectory() || await plainFolder(join(contextRoot, layer)) !== "ok" || await plainFolder(folder) !== "ok") {
+  if (!root.isDirectory() || await ownFolder(join(contextRoot, layer)) !== "ok" || await ownFolder(folder) !== "ok") {
     log("warn", "the folder for the copies of the team's skills is not a real folder; no skills", { folder });
     return [];
   }
   const written: string[] = [];
   for (const skill of skills) {
     const target = join(folder, skill.name);
-    if ((await plainFolder(target)) === "taken") {
-      await unlink(target);
-      await plainFolder(target);
-    }
+    await ownFolder(target);
     // `SKILL.md` last: the engine reads the skill again on a change, and then finds its files.
     const paths = [...skill.files.keys()].sort((a, b) => Number(a === "SKILL.md") - Number(b === "SKILL.md") || a.localeCompare(b));
     for (const path of paths) {
@@ -403,10 +400,7 @@ async function writeCopies(contextRoot: string, layer: string, skills: readonly 
       let at = target;
       for (const part of parts.slice(0, -1)) {
         at = join(at, part);
-        if ((await plainFolder(at)) === "taken") {
-          await unlink(at);
-          await plainFolder(at);
-        }
+        await ownFolder(at);
       }
       const content = skill.files.get(path) ?? Buffer.alloc(0);
       const current = await readPlainFile(target, parts);
@@ -419,6 +413,13 @@ async function writeCopies(contextRoot: string, layer: string, skills: readonly 
   return written;
 }
 
+/** A folder of ours in `<contextRoot>`: a link or a file in its place is removed itself (`unlink`, never followed) and the folder made. */
+async function ownFolder(path: string): Promise<"ok" | "taken"> {
+  if (await plainFolder(path) === "ok") return "ok";
+  await unlink(path);
+  return plainFolder(path);
+}
+
 /** Everything in a copy that is not one of its files goes (`removeTree`: never through a link). */
 async function pruneFolder(folder: string, prefix: string, keep: ReadonlySet<string>): Promise<void> {
   for (const entry of await readdir(folder)) {
@@ -429,36 +430,63 @@ async function pruneFolder(folder: string, prefix: string, keep: ReadonlySet<str
   }
 }
 
-/** The copies of a layer that are not in `keep` go (all of them for an empty `keep`); never through a link, and not when the context folder itself is not a real folder. */
+/** The copies of a layer that are not in `keep` go (all of them for an empty `keep`); never through a link, and not when a folder above them is not a real folder. */
 async function pruneCopies(contextRoot: string, layer: string, keep: readonly string[]): Promise<void> {
-  if (!(await lstat(contextRoot).catch(() => null))?.isDirectory()) return;
-  const own = join(contextRoot, layer);
+  const folder = skillCopies(contextRoot, layer);
+  for (const path of [contextRoot, join(contextRoot, layer)]) if (!(await lstat(path).catch(() => null))?.isDirectory()) return;
   if (!keep.length) {
-    await removeTree(own);
+    await removeTree(folder);
     return;
   }
-  const folder = skillCopies(contextRoot, layer);
-  if (!(await lstat(own).catch(() => null))?.isDirectory() || !(await lstat(folder).catch(() => null))?.isDirectory()) return;
+  if (!(await lstat(folder).catch(() => null))?.isDirectory()) return;
   for (const entry of await readdir(folder)) if (!keep.includes(entry)) await removeTree(join(folder, entry));
 }
 
-/** The layer is gone: its copies go (ronde 3, H1). Never through a link. */
-export function removeLayerCopies(contextRoot: string, layer: string): Promise<void> {
-  return LAYER_ID.test(layer) ? pruneCopies(contextRoot, layer, []) : Promise.resolve();
+/** The layer is gone: its folder in `<contextRoot>` goes, with the copies of its skills (ronde 3, H1). Never through a link. */
+export async function removeLayerCopies(contextRoot: string, layer: string): Promise<void> {
+  if (!LAYER_ID.test(layer) || !(await lstat(contextRoot).catch(() => null))?.isDirectory()) return;
+  await removeTree(join(contextRoot, layer));
 }
 
-const FORMAT = { formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" } };
+const PARSE = { allowTrailingComma: true, disallowComments: false } as const;
+
+/** The text without `node` and the separator that came with it: the inverse of `appendChild`, so adding and taking away gives the file back byte for byte. */
+function removeChild(text: string, parent: Node, child: Node): string {
+  const siblings = parent.children ?? [];
+  const index = siblings.indexOf(child);
+  const end = child.offset + child.length;
+  const previous = siblings[index - 1];
+  const next = siblings[index + 1];
+  if (previous) return text.slice(0, previous.offset + previous.length) + text.slice(end);
+  if (next) return text.slice(0, child.offset) + text.slice(next.offset);
+  return text.slice(0, parent.offset + 1) + text.slice(end);
+}
+
+/** `content` as the last child of `parent`: right after the last one (`, x` in a list, `,\n  "k": v` in an object), or right after the opening bracket. */
+function appendChild(text: string, parent: Node, content: string): string {
+  const last = parent.children?.at(-1);
+  const at = last ? last.offset + last.length : parent.offset + 1;
+  const separator = parent.type === "array" ? (last ? ", " : "") : last ? ",\n  " : "\n  ";
+  return text.slice(0, at) + separator + content + text.slice(at);
+}
+
+/** One property or list entry as JSON text, indented as one level in the root object. */
+const jsonText = (value: unknown): string => JSON.stringify(value, null, 2).replace(/\n/g, "\n  ");
 
 /**
  * The three keys in the config upstream uses for the werkmap (the first of `opencode.jsonc`,
  * `opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json` that exists, else
- * `opencode.jsonc`). Everything else in it stays as it is, comments too. `instructions` keeps the
- * user's own entries (any not through `_gedeeld/`), `skills` too (any not in `contextRoot` and not
- * through `_gedeeld/`); `commands` is the server's. Written only when it changes, through a
- * temporary file. "invalid": not JSONC, not an object, a link, or `instructions`/`skills` that are
- * not a list: nothing is written.
+ * `opencode.jsonc`). `instructions` keeps the user's own entries (any not through `_gedeeld/`),
+ * `skills` too (any not in `contextRoot` and not through `_gedeeld/`); `commands` is the server's.
+ * Only our entries are touched, in the text itself (ronde 3, C4): ours go out with the separator
+ * that came with them, new ones go after the last entry; a key we add goes after the last key, and
+ * one that has nothing left goes. So linking and unlinking give an existing file back byte for byte,
+ * comments, indentation and line ends as the user had them. A file the server made itself
+ * (`made`) goes again when nothing is left in it. Written only when it changes, through a temporary
+ * file. "invalid": not JSONC, not an object, a link, or `instructions`/`skills` that are not a list:
+ * nothing is written.
  */
-async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
+async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, memory: ConfigMemory, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
   const file = resolveWorkspaceOpencodeConfigPath(werkmap);
   const info = await lstat(file).catch(() => null);
   if (info && (info.isSymbolicLink() || !info.isFile())) {
@@ -466,44 +494,126 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
     return "invalid";
   }
   const current = info ? await readFile(file, "utf8") : null;
-  let text = current?.trim() ? current : "{}";
+  const empty = !Object.keys(wanted.commands).length && !wanted.instructions.length && !wanted.skills.length;
+  if (current === null) {
+    if (empty) return "ok";
+    const content: Record<string, unknown> = {};
+    if (wanted.instructions.length) content.instructions = wanted.instructions;
+    if (wanted.skills.length) content.skills = wanted.skills;
+    if (Object.keys(wanted.commands).length) content.commands = wanted.commands;
+    await replaceConfig(file, `${JSON.stringify(content, null, 2)}\n`, 0o644);
+    await memory.save({ file, made: true, keys: Object.keys(content) });
+    return "ok";
+  }
+  const state = await memory.load(file);
+  let text = current.trim() ? current : "{}";
   const errors: ParseError[] = [];
-  const root: unknown = parse(text, errors, { allowTrailingComma: true, disallowComments: false });
-  if (errors.length || !isRecord(root)) {
+  const tree = parseTree(text, errors, PARSE);
+  if (errors.length || tree?.type !== "object") {
     log("warn", "the werkmap's config is not valid JSONC; the shared layer's keys are not written", { file });
     return "invalid";
   }
   for (const key of ["instructions", "skills"] as const) {
-    const existing = root[key];
-    if (existing !== undefined && !Array.isArray(existing)) {
+    const value = findNodeAtLocation(tree, [key]);
+    if (value && value.type !== "array") {
       log("warn", "the werkmap's config has a key of the shared layer that is not a list; nothing is written", { file, key });
       return "invalid";
     }
   }
-  const set = (key: string, existing: unknown, next: unknown) => {
-    if (JSON.stringify(existing) === JSON.stringify(next)) return;
-    text = applyEdits(text, modify(text, [key], next, FORMAT));
-  };
+  const root = (): Node => parseTree(text, [], PARSE) ?? tree;
   const ours = { instructions: throughLink, skills: (entry: unknown) => ourSkill(entry, contextRoot, platform) };
   for (const key of ["instructions", "skills"] as const) {
-    const existing = root[key];
-    // The user's own entries first, ours at the end; the key in one go (the list may be laid out anew).
-    const next = [...(Array.isArray(existing) ? existing.filter((entry) => !ours[key](entry)) : []), ...wanted[key]];
-    set(key, existing, next.length ? next : undefined);
+    const list = findNodeAtLocation(root(), [key]);
+    const entries = list?.children?.map(getNodeValue) ?? [];
+    const own = entries.filter((entry) => ours[key](entry));
+    if (JSON.stringify(own) === JSON.stringify(wanted[key]) && own.every((entry, index) => entries.indexOf(entry) === entries.length - own.length + index)) continue;
+    // Ours out, last first, each with its own separator.
+    for (let index = entries.length - 1; index >= 0; index -= 1) {
+      if (!ours[key](entries[index])) continue;
+      const fresh = findNodeAtLocation(root(), [key]);
+      const child = fresh?.children?.[index];
+      if (fresh && child) text = removeChild(text, fresh, child);
+    }
+    const top = root();
+    const left = findNodeAtLocation(top, [key]);
+    if (left?.parent && !left.children?.length && !wanted[key].length && state.keys.includes(key)) {
+      // The server added the key itself and nothing is left in it: it goes too.
+      text = removeChild(text, top, left.parent);
+      state.keys = state.keys.filter((name) => name !== key);
+      continue;
+    }
+    for (const entry of wanted[key]) {
+      const list = findNodeAtLocation(root(), [key]);
+      if (list) {
+        text = appendChild(text, list, JSON.stringify(entry));
+      } else {
+        text = appendChild(text, root(), `${JSON.stringify(key)}: [${JSON.stringify(entry)}]`);
+        state.keys = [...new Set([...state.keys, key])];
+      }
+    }
   }
-  set("commands", root.commands, Object.keys(wanted.commands).length ? wanted.commands : undefined);
-  if (current === null && text === "{}") return "ok";
+  const top = root();
+  const commands = findNodeAtLocation(top, ["commands"]);
+  const next = Object.keys(wanted.commands).length ? wanted.commands : undefined;
+  if (JSON.stringify(commands ? getNodeValue(commands) : undefined) !== JSON.stringify(next)) {
+    if (commands?.parent) text = removeChild(text, top, commands.parent);
+    if (next) text = appendChild(text, root(), `"commands": ${jsonText(next)}`);
+  }
   if (text === current) return "ok";
-  const content = current === null && !text.endsWith("\n") ? `${text}\n` : text;
+  // A file the server made, with nothing in it any more: it goes again.
+  if (!root().children?.length && state.made) {
+    await unlink(file);
+    await memory.save({ file, made: false, keys: [] });
+    return "ok";
+  }
+  await replaceConfig(file, text, info ? info.mode & 0o777 : 0o644);
+  await memory.save(state);
+  return "ok";
+}
+
+/** The werkmap's config, through a temporary file. */
+async function replaceConfig(file: string, content: string, mode: number): Promise<void> {
   const temporary = `${file}.tmp-${randomBytes(6).toString("hex")}`;
   try {
-    await writeFile(temporary, content, { mode: info ? info.mode & 0o777 : 0o644 });
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(temporary, content, { mode });
     await rename(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => undefined);
     throw error;
   }
-  return "ok";
+}
+
+/**
+ * What the server added to the werkmap's config itself (ronde 3, C4), in `<contextRoot>/<layer>/config.json`:
+ * the file, whether the server made it, and the keys it added. Only those go again when nothing of
+ * ours is left in them; a key or file that was there before stays, empty or not.
+ */
+type ConfigState = { file: string; made: boolean; keys: string[] };
+type ConfigMemory = { load(file: string): Promise<ConfigState>; save(state: ConfigState): Promise<void> };
+
+function configMemory(contextRoot: string, layer: string): ConfigMemory {
+  const folder = join(contextRoot, layer);
+  return {
+    async load(file) {
+      const raw = (await readPlainFile(folder, ["config.json"]))?.toString("utf8") ?? "";
+      let parsed: unknown = null;
+      try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
+      if (!isRecord(parsed) || parsed.file !== file) return { file, made: false, keys: [] };
+      const keys = Array.isArray(parsed.keys) ? parsed.keys.filter((key): key is string => typeof key === "string") : [];
+      return { file, made: parsed.made === true, keys };
+    },
+    async save(state) {
+      const marker = join(folder, "config.json");
+      if (!state.made && !state.keys.length) {
+        if ((await lstat(marker).catch(() => null))?.isFile()) await unlink(marker);
+        return;
+      }
+      await mkdir(contextRoot, { recursive: true }).catch(() => undefined);
+      if (!(await lstat(contextRoot).catch(() => null))?.isDirectory() || await ownFolder(folder) !== "ok") return;
+      await replaceFile(folder, "config.json", Buffer.from(`${JSON.stringify(state)}\n`, "utf8"));
+    },
+  };
 }
 
 /**
@@ -536,7 +646,7 @@ export async function syncContextLayer(input: {
   const link = join(werkmap, SHARED_FOLDER);
   const result = (state: ContextLayerResult["state"], blockedBy: ContextLayerResult["blockedBy"] = null, skipped: SkippedItem[] = []): ContextLayerResult =>
     ({ state, blockedBy, skills: [], commands: [], skipped });
-  const config = (wanted: Wanted) => writeConfig(werkmap, wanted, contextRoot, platform, log);
+  const config = (wanted: Wanted) => writeConfig(werkmap, wanted, contextRoot, configMemory(contextRoot, layer), platform, log);
 
   const folder = await lstat(werkmap).catch(() => null);
   if (!folder?.isDirectory()) {
@@ -548,7 +658,7 @@ export async function syncContextLayer(input: {
   if (input.clone === null) {
     await removeLink(link, sharedRoot, platform);
     const written = await config(NOTHING);
-    await pruneCopies(contextRoot, layer, []);
+    await removeLayerCopies(contextRoot, layer);
     return written === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
   }
 

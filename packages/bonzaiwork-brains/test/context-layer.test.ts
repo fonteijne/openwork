@@ -433,10 +433,30 @@ describe("de config is ook van upstream en van de gebruiker (D1)", () => {
     expect((await run(at, { clone: null })).state).toBe("unlinked");
     const after = await readFile(join(at.werkmap, "opencode.jsonc"), "utf8");
     for (const kept of ["// De werkmodus van deze werkmap", "// gezet door de app", "/* verbindingen */"]) expect(after).toContain(kept);
-    expect(parse(after)).toEqual(parse(USER_CONFIG));
-    // Every line of the user's stays as it was, letter for letter (only the list we added to may be laid out anew).
-    for (const line of USER_CONFIG.split("\n").filter((entry) => !entry.includes("instructions"))) expect(after).toContain(line);
+    // Byte for byte as the user had it (ronde 3, C4).
+    expect(after).toBe(USER_CONFIG);
   });
+
+  const OWN_LISTS: Array<[string, string]> = [
+    ["lijsten op één regel", '{ "instructions": ["mijn-regels.md"], "skills": ["mijn-skills/een"], "permission": { "edit": "ask" } }\n'],
+    ["lijsten over meer regels, met commentaar", '{\n  "instructions": [\n    "mijn-regels.md", // eigen\n    "tweede.md"\n  ],\n  /* skills */\n  "skills": [\n    "mijn-skills/een",\n  ],\n}\n'],
+    ["tabs en CRLF", '{\r\n\t"instructions": [\r\n\t\t"mijn-regels.md"\r\n\t],\r\n\t"skills": []\r\n}\r\n'],
+    ["sleutels van de server al aanwezig, van een vorige keer", '{\n  "instructions": ["mijn-regels.md", "_gedeeld/AGENTS.md"],\n  "commands": { "oud": { "template": "x" } }\n}\n'],
+  ];
+  for (const [label, own] of OWN_LISTS) {
+    test(`koppelen en weer weghalen geeft een bestaand bestand byte voor byte terug: ${label} (C4)`, async () => {
+      const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/commands/kort.md": "Kort\n" });
+      await writeFile(join(at.werkmap, "opencode.jsonc"), own);
+      await run(at);
+      const linked = await config(at);
+      expect(linked.skills).toContain(copy(at, "offerte"));
+      expect(linked.commands).toEqual({ kort: { template: "Kort\n" } });
+      await run(at);
+      await run(at, { clone: null });
+      const expected = label.startsWith("sleutels") ? '{\n  "instructions": ["mijn-regels.md"]\n}\n' : own;
+      expect(await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")).toBe(expected);
+    });
+  }
 
   test("een config zonder sleutels van de laag: na koppelen en ontkoppelen weer letter voor letter hetzelfde", async () => {
     const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/commands/kort.md": "Kort\n" });
@@ -689,7 +709,8 @@ describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1
     // The check: the skill no longer passes, so its copy goes and the config no longer names it.
     expect((await run(at)).skipped).toEqual([{ kind: "skill", name: "offerte", reason: "head" }]);
     expect(existsSync(copy(at, "offerte"))).toBe(false);
-    expect((await config(at)).skills).toBeUndefined();
+    // The server made the config for the skill alone: with nothing left in it, it goes again (C4).
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
     // A good next version is copied, the bytes that were checked.
     await put(at.clone, { ".opencode/skills/offerte/SKILL.md": SKILL });
     expect((await run(at)).skills).toEqual(["offerte"]);
@@ -748,18 +769,24 @@ describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1
     expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
   });
 
-  test("is de map van de laag zelf een link, dan geen kopieën en geen skills, en blijft wat erachter staat", async () => {
+  test("is de map van de laag zelf een link, dan gaat die link (zelf, met unlink) en komt er een echte map; wat erachter staat blijft", async () => {
     const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
     const outside = join(root, "buiten");
     await put(outside, { "skills/offerte/SKILL.md": "# Van de gebruiker\n" });
     await mkdir(at.contextRoot, { recursive: true });
     await symlink(outside, join(at.contextRoot, "ws_alfa"));
-    expect((await run(at)).skills).toEqual([]);
-    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
-    expect(await readFile(join(outside, "skills/offerte/SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
-    // Our own link in our own folder went (itself, with `unlink`): the next run makes a real folder.
     expect((await run(at)).skills).toEqual(["offerte"]);
     expect((await lstat(join(at.contextRoot, "ws_alfa"))).isDirectory()).toBe(true);
+    expect(await readFile(join(outside, "skills/offerte/SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
+  });
+
+  test("is de map met alle kopieën zelf geen echte map, dan geen kopieën en geen skills", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
+    await mkdir(join(root, "state"), { recursive: true });
+    await writeFile(at.contextRoot, "een bestand\n");
+    expect((await run(at)).skills).toEqual([]);
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
+    expect(await readFile(at.contextRoot, "utf8")).toBe("een bestand\n");
   });
 
   test("de config: eigen skills van de gebruiker blijven, een pad door _gedeeld gaat (de engine zou het uit de kloon lezen)", async () => {
@@ -814,13 +841,31 @@ describe("ontkoppelen (clone null)", () => {
     expect(await readFile(join(at.clone, ".opencode/skills/offerte/SKILL.md"), "utf8")).toBe(SKILL);
     expect(await readFile(join(at.werkmap, "Alfa.md"), "utf8")).toBe("# Alfa\n");
     expect(await readFile(join(at.werkmap, "notulen/kick-off.md"), "utf8")).toBe("# Kick-off\n");
-    // Only our keys went: the file was ours alone, so it is an empty object now and stays.
-    expect(await config(at)).toEqual({});
-    // Again: nothing to do, nothing written.
-    const mtime = (await stat(join(at.werkmap, "opencode.jsonc"))).mtimeMs;
-    await Bun.sleep(20);
+    // The server made the config itself and nothing else is in it: it goes again (ronde 3, C4).
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
     expect((await run(at, { clone: null })).state).toBe("unlinked");
-    expect((await stat(join(at.werkmap, "opencode.jsonc"))).mtimeMs).toBe(mtime);
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
+  });
+
+  test("een config die er al was, ook een lege, blijft na koppelen en ontkoppelen staan, letter voor letter (C4)", async () => {
+    for (const own of ["{}\n", "{}", "{ }\n", "{\n  // leeg\n}\n"]) {
+      const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/commands/kort.md": "Kort\n" });
+      await writeFile(join(at.werkmap, "opencode.jsonc"), own);
+      await run(at);
+      expect(await config(at)).toEqual({ instructions: ["_gedeeld/AGENTS.md"], skills: [copy(at, "offerte")], commands: { kort: { template: "Kort\n" } } });
+      await run(at, { clone: null });
+      expect(await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")).toBe(own);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("een config die de server maakte en waar de gebruiker daarna iets in zette, blijft na ontkoppelen staan (C4)", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n" });
+    await run(at);
+    const made = await readFile(join(at.werkmap, "opencode.jsonc"), "utf8");
+    await writeFile(join(at.werkmap, "opencode.jsonc"), made.replace("{", '{\n  "permission": { "edit": "ask" },'));
+    await run(at, { clone: null });
+    expect(await config(at)).toEqual({ permission: { edit: "ask" } });
   });
 
   test("een link van ons die nergens meer heen wijst gaat ook; een werkmap die er niet is, is geen fout", async () => {

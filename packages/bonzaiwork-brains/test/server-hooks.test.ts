@@ -354,7 +354,8 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   expect(existsSync(join(world.root, "state-app", "context", "ws_sales"))).toBe(false);
   expect(await readFile(join(folder, "notulen.md"), "utf8")).toBe("# Notulen\n");
   expect(existsSync(join(folder, "Sales.md"))).toBe(true);
-  expect(await configOf(folder)).toEqual({});
+  // The server made the config itself and nothing else is in it: it goes again (ronde 3, C4).
+  expect(existsSync(join(folder, "opencode.jsonc"))).toBe(false);
 });
 
 test("de laag wordt af en toe en vóór lezen opnieuw gekoppeld; bij het starten ook", async () => {

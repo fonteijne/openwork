@@ -41,7 +41,9 @@ gewone bestanden. In het config-bestand dat upstream voor de werkmap kiest (het 
 `opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json`, anders `opencode.jsonc`) zet de server alleen
 `instructions` (`_gedeeld/AGENTS.md`), `skills` en `commands`, met `jsonc-parser`: commentaar, werkmodus,
 verbindingen en plugins blijven staan, net als eigen regels in `instructions` en `skills`; `commands` is van de
-server. Alleen wat uit tekst bestaat komt erin: een skill met alleen Markdown zonder shell-aanroep, zonder links, binnen
+server. De server raakt alleen zijn eigen regels aan, in de tekst zelf: koppelen en weer weghalen geeft een bestaand
+bestand byte voor byte terug, en een bestand dat de server zelf maakte gaat weer weg als er niets anders in staat
+(wat de server toevoegde, staat in `<state>/context/<workspace-id>/config.json`). Alleen wat uit tekst bestaat komt erin: een skill met alleen Markdown zonder shell-aanroep, zonder links, binnen
 de grenzen (`CONTEXT_LAYER_LIMITS`) en zonder andere `name:` in de kop dan zijn map; een commando zonder shell-aanroep,
 zonder `@`-verwijzing naar een bestand of agent en zonder `{env:…}` of `{file:…}` (die vult de engine in bij het laden
 van de config); hoogstens 50 skills en 50 commando's; en geen naam van een skill of commando van de app of van Mijn
