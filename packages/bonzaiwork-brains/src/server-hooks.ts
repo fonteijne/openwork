@@ -134,8 +134,10 @@ export type BrainsHooksOptions = {
  * fase 4 (K4, D2, D3): nothing is written in a project's shared layer through `_gedeeld`, from the
  * werkmap or from Mijn agent (`10 Projects/X/_gedeeld/…`), nor in any opencode.json(c), where the
  * server names the layer's instructions, skills and commands; and a chat reads another project's
- * layer only through the brain tools: its own `_gedeeld/…` (no `/` before it) stays readable. A
- * guard rail: the shell gets past.
+ * layer only through the brain tools: its own `_gedeeld/…` (no `/` before it) stays readable. Searching
+ * another layer from a werkmap beside it is closed too (`external_directory`), as is the list of a
+ * `_gedeeld` from Mijn agent; searching from Mijn agent has no rule (measured, fase 4). A guard rail:
+ * the shell gets past.
  */
 export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
   { action: "tool.use", resource: "shell:git *", effect: "deny" },
@@ -146,6 +148,10 @@ export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
   { action: "tool.use", resource: "edit:opencode.json*", effect: "deny" },
   { action: "tool.use", resource: "edit:*/opencode.json*", effect: "deny" },
   { action: "tool.use", resource: `read:*/${SHARED_LINK}/*`, effect: "deny" },
+  // Searching (grep, glob) checks `read` on its pattern, not its path; with a path outside the chat it asks `external_directory`.
+  { action: "tool.use", resource: `external_directory:*/${SHARED_LINK}/*`, effect: "deny" },
+  // The list of a `_gedeeld` itself, from Mijn agent (`10 Projects/X/_gedeeld`): the path of the folder is not under `*/_gedeeld/*`.
+  { action: "tool.use", resource: `read:*/${SHARED_LINK}`, effect: "deny" },
 ];
 
 const BODY_LIMIT = 64 * 1024;

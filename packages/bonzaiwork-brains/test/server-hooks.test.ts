@@ -389,13 +389,17 @@ test("de laag weghalen van een project waarvan de workspace al weg is: de link i
   expect(existsSync(join(folder, "Alfa.md"))).toBe(true);
 });
 
-test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen in de laag van een ander project", async () => {
+test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen en zoeken in de laag van een ander project", async () => {
   await personalWorld([]);
   const resources = hooks.enginePolicies().map((policy) => `${policy.action} ${policy.effect} ${policy.resource}`);
   for (const rule of ["edit:_gedeeld/*", "edit:*/_gedeeld/*", "edit:opencode.json*", "edit:*/opencode.json*", "read:*/_gedeeld/*"]) {
     expect(resources).toContain(`tool.use deny ${rule}`);
   }
-  expect(resources).not.toContain("tool.use deny read:_gedeeld/*");
+  // Searching in another project's layer from the werkmap beside it, and listing a `_gedeeld` from Mijn agent (N2).
+  expect(resources).toContain("tool.use deny external_directory:*/_gedeeld/*");
+  expect(resources).toContain("tool.use deny read:*/_gedeeld");
+  // The werkmap's own `_gedeeld` stays open: to read, to list and to search.
+  for (const open of ["read:_gedeeld/*", "read:_gedeeld", "external_directory:_gedeeld/*"]) expect(resources).not.toContain(`tool.use deny ${open}`);
 });
 
 test("de bestanden van de gedeelde laag: wat het team vastlegde, zonder punt-mappen; alleen voor een project met een laag", async () => {
