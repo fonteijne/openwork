@@ -146,6 +146,12 @@ const SHOWS_NOTHING = "\\p{Default_Ignorable_Code_Point}\\u2800\\u{16FE4}\\u{1D1
 const EMOJI = "(?=\\p{Extended_Pictographic})\\p{Emoji}";
 
 /**
+ * VS15 and VS16 (U+FE0E, U+FE0F): where they choose how an emoji shows, and where they hide something, is decided in one
+ * place, `HIDDEN_CHARACTER`. A rule that looks at combining marks (share.ts `INVISIBLE_MARK`) leaves them to it (ronde 7, Z1).
+ */
+export const PRESENTATION_SELECTOR = "[\\uFE0E\\uFE0F]";
+
+/**
  * A character that shows nothing, or shows text otherwise than it is: control characters, format characters
  * (direction overrides and isolates U+202A–202E and U+2066–2069, zero-width U+200B, U+200D, U+2060, U+FEFF), lone
  * surrogates, line and paragraph separators, the two non-characters, and everything that shows nothing
@@ -155,7 +161,7 @@ const EMOJI = "(?=\\p{Extended_Pictographic})\\p{Emoji}";
  * joiner between two emoji is let through only in the text of a note (`hiddenLine` in share.ts).
  */
 export const HIDDEN_CHARACTER = new RegExp(
-  `(?![\\uFE0E\\uFE0F])[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${EMOJI})(?<![0-9#*](?=\\uFE0F\\u20E3))[\\uFE0E\\uFE0F]`,
+  `(?!${PRESENTATION_SELECTOR})[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${EMOJI})(?<![0-9#*](?=\\uFE0F\\u20E3))${PRESENTATION_SELECTOR}`,
   "u",
 );
 

@@ -4,7 +4,7 @@ import { folderNameProblem, SHARED_FOLDER, type FolderNameProblem } from "@bonza
 
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
-import { EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath, visibleText } from "./trust.ts";
+import { EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, PRESENTATION_SELECTOR, unsafePath, visibleText } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
@@ -179,9 +179,10 @@ export const SHARE_PATH_MAX = 200;
 /**
  * Een combinerend teken dat in een naam niets zichtbaar toevoegt (ronde 5, S1): op niets (aan het begin van een deel,
  * na een spatie of een leesteken), of direct na hetzelfde teken (dat valt erover). Zo lijkt `Alfa` + zo'n teken op de
- * map `Alfa` van het team. Een accent op een letter (ook los, in NFD) blijft gewoon.
+ * map `Alfa` van het team. Een accent op een letter (ook los, in NFD) blijft gewoon. VS15 en VS16 niet: of die iets
+ * verbergen, zegt `HIDDEN_CHARACTER` (na een emoji kiezen ze hoe hij toont, ronde 7 Z1).
  */
-const INVISIBLE_MARK = /(?<![\p{L}\p{N}\p{M}])\p{M}|(\p{M})\1/u;
+const INVISIBLE_MARK = new RegExp(`(?!${PRESENTATION_SELECTOR})(?:(?<![\\p{L}\\p{N}\\p{M}])\\p{M}|(\\p{M})\\1)`, "u");
 
 /** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
 export type SharedPathRefusal =
