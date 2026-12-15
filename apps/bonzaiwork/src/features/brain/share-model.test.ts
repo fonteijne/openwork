@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { sharedNoteName, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -298,7 +298,9 @@ describe("de regel na het delen noemt de notities (U5)", () => {
 
   it("valt terug op de korte zin als er geen notities meer zijn (24 uur na de uitkomst)", () => {
     expect(text()).toBe("Gedeeld met het team");
-    expect(noteTitle("a/b/Notitie.MD")).toBe("Notitie");
+    expect(sharedNoteName("a/b/Notitie.MD")).toBe("Notitie");
+    // Letterlijk, anders dan de titel in de geschiedenis: geen hoofdletter, streepjes blijven (W2).
+    expect(sharedNoteName("a/kortings-beleid_2026.md")).toBe("kortings-beleid_2026");
   });
 });
 
