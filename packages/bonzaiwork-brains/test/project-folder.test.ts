@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -65,6 +65,46 @@ describe("de werkmap van een project", () => {
     expect(withIndexLine("# Index\n\n## Projects\n", "Beta", null)).toBe("# Index\n\n## Projects\n\n- [[Beta]]\n");
     expect(withIndexLine("## Projects\n\n- [[beta|Het project]]\n", "Beta", null)).toBeNull();
     expect(withIndexLine("## Projects\n\n- [[Beta#Status]]\n", "Beta", null)).toBeNull();
+  });
+
+  test("een link met het pad naar de hub telt ook: geen tweede regel", () => {
+    expect(withIndexLine("## Projects\n\n- [[10 Projects/Acme/Acme|Acme]]\n", "Acme", null)).toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[10 Projects/acme]]\n", "Acme", null)).toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[10 Projects/Acme/Notities|Acme]]\n", "Acme", null)).not.toBeNull();
+  });
+
+  test("twee aanvragen tegelijk voor verschillende namen: beide regels staan in de Index", async () => {
+    const personal = await vault();
+    const names = ["Alfa", "Beta", "Gamma", "Delta"];
+    await Promise.all(names.map((name) => makeProjectFolder({ personalRoot: personal, name, taken: () => false, today: "2026-12-15" })));
+    const index = await readFile(join(personal, "_system", "Index.md"), "utf8");
+    for (const name of names) expect(index).toContain(`- [[${name}]]`);
+  });
+
+  test("een bestaande agents.md in kleine letters wordt niet overschreven", async () => {
+    const personal = await vault();
+    await mkdir(join(personal, "10 Projects", "Alfa"), { recursive: true });
+    await writeFile(join(personal, "10 Projects", "Alfa", "agents.md"), "Eigen instructies.\n");
+    const made = await makeProjectFolder({ personalRoot: personal, name: "Alfa", instructions: "Nieuw.", taken: () => false, today: "2026-12-15" });
+    expect(made).toMatchObject({ ok: true, written: ["10 Projects/Alfa/Alfa.md", "_system/Index.md"] });
+    expect((await readdir(join(personal, "10 Projects", "Alfa"))).sort()).toEqual(["Alfa.md", "agents.md"]);
+  });
+
+  test("op de plek van de map staat iets wat geen map is: project_exists, er wordt niets geschreven", async () => {
+    const personal = await vault();
+    const outside = await mkdtemp(join(tmpdir(), "buiten-"));
+    try {
+      await mkdir(join(personal, "10 Projects"), { recursive: true });
+      await symlink(outside, join(personal, "10 Projects", "alfa"));
+      await writeFile(join(personal, "10 Projects", "Beta"), "een bestand\n");
+      const input = { personalRoot: personal, taken: () => false, today: "2026-12-15" };
+      expect(await makeProjectFolder({ ...input, name: "Alfa" })).toEqual({ ok: false, code: "project_exists" });
+      expect(await makeProjectFolder({ ...input, name: "Beta" })).toEqual({ ok: false, code: "project_exists" });
+      expect(await readdir(outside)).toEqual([]);
+      expect(await readFile(join(personal, "_system", "Index.md"), "utf8")).toBe(INDEX);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   test("de datum in de tijdzone van de server", () => {

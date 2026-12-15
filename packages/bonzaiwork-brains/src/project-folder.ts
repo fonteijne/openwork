@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { projectFolderName, sameFolderName } from "@bonzaiwork/policy";
@@ -65,7 +65,11 @@ export async function hubContent(personalRoot: string, folderName: string, descr
 
 /** `- [[<folder>]]` under `## Projects` (added when the heading is missing); nothing when a link to the folder is there. */
 export function withIndexLine(index: string, folderName: string, description: string | null | undefined): string | null {
-  const linked = [...index.matchAll(/\[\[([^\]|#]+)[\]|#]/g)].some((match) => sameFolderName((match[1] ?? "").trim(), folderName));
+  // `[[Acme]]`, and a link with the path to the hub: `[[10 Projects/Acme/Acme|Acme]]`.
+  const linked = [...index.matchAll(/\[\[([^\]|#]+)[\]|#]/g)].some((match) => {
+    const target = (match[1] ?? "").trim();
+    return sameFolderName(target, folderName) || sameFolderName(target.split("/").filter(Boolean).at(-1) ?? "", folderName);
+  });
   if (linked) return null;
   const summary = firstLine(description);
   const line = `- [[${folderName}]]${summary ? ` — ${summary}` : ""}`;
@@ -85,15 +89,30 @@ export function withIndexLine(index: string, folderName: string, description: st
   return `${next.join("\n")}\n`;
 }
 
-export async function makeProjectFolder(input: ProjectFolderInput): Promise<ProjectFolderResult> {
+/**
+ * One werkmap at a time in this process: two requests together would each read `_system/Index.md`
+ * and the second write would lose the first one's line.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+export function makeProjectFolder(input: ProjectFolderInput): Promise<ProjectFolderResult> {
+  const next = queue.then(() => makeNow(input));
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+async function makeNow(input: ProjectFolderInput): Promise<ProjectFolderResult> {
   const named = projectFolderName(input.name);
   if (!named.ok) return { ok: false, code: named.reason === "too_long" ? "name_too_long" : "invalid_name" };
   const projects = join(input.personalRoot, PROJECTS_FOLDER);
   // An existing folder of the same name is the project's, with its own spelling (B4).
   const entries = await readdir(projects, { withFileTypes: true }).catch(() => []);
-  const existing = entries.find((entry) => entry.isDirectory() && sameFolderName(entry.name, named.folderName));
+  const existing = entries.find((entry) => sameFolderName(entry.name, named.folderName));
   const folderName = existing?.name ?? named.folderName;
   const folderPath = join(projects, folderName);
+  // Something that is not a real folder (a link, a file) is never followed or replaced: that could
+  // write outside the brain.
+  if (existing && !(await lstat(folderPath).catch(() => null))?.isDirectory()) return { ok: false, code: "project_exists" };
   if (input.taken(folderPath)) return { ok: false, code: "project_exists" };
   await mkdir(folderPath, { recursive: true });
   const written: string[] = [];
@@ -113,7 +132,7 @@ export async function makeProjectFolder(input: ProjectFolderInput): Promise<Proj
   }
 
   const instructions = input.instructions?.trim();
-  if (instructions && !inFolder.some((entry) => entry === "AGENTS.md")) {
+  if (instructions && !inFolder.some((entry) => sameFolderName(entry, "AGENTS.md"))) {
     await writeFile(join(folderPath, "AGENTS.md"), `${instructions}\n`);
     written.push(`${PROJECTS_FOLDER}/${folderName}/AGENTS.md`);
   }
