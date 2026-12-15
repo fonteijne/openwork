@@ -1003,6 +1003,28 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       },
     },
     // Before /:workspaceId, which would take "dreaming" for a workspace id.
+    // Delen op verzoek, fase 3 (contract B1, B8): the two routes below are the contract; the server
+    // builder (3A) fills them in, the app builder (3B) calls them. Both are `writable()` (403
+    // `read_only` on a read-only device) and wait for `whenStarted`.
+    //
+    // POST /bonzaiwork/brains/project-folder   {name: string, description?: string | null, instructions?: string | null}
+    //   Makes the werkmap of a project in the personal brain: `<Mijn agent>/10 Projects/<folder>/`.
+    //   The folder name is `projectFolderName(name)` (@bonzaiwork/policy); an existing folder with the
+    //   same name (`sameFolderName`) is used, with its own spelling, and only what is missing is added:
+    //   the hub `<folder>/<folder>.md`, the line `- [[<folder>]]` under `## Projects` in
+    //   `_system/Index.md`, and `AGENTS.md` (only when `instructions` is sent). Recorded in the personal
+    //   brain. The app then creates the workspace with the upstream `POST /workspaces/local`.
+    //   200 {folderPath}. Errors: 400 invalid_name, 400 name_too_long, 409 project_exists (a workspace
+    //   hangs on that folder already), 409 personal_missing.
+    { method: "POST", path: "/bonzaiwork/brains/project-folder", auth: "host-token", handle: async () => failure(501, "not_implemented", "Fase 3: nog niet gebouwd.") },
+    // POST /bonzaiwork/brains/:workspaceId/shared   {url: string}
+    //   "Gedeelde laag toevoegen": starts a job that fetches the team's brain into
+    //   `<stateDir>/shared/<workspaceId>` and registers it itself when done (an empty repository is set
+    //   up with the template and sent to the branch). Poll with GET /bonzaiwork/brains/jobs/:jobId.
+    //   202 {jobId} (a running job for this id answers with the same jobId). Errors: 400 link_*,
+    //   404 workspace_not_found, 409 personal_missing, 409 not_a_project_folder (the workspace is not a
+    //   direct subfolder of `<personal>/10 Projects`), 409 already_shared.
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/shared", auth: "host-token", handle: async () => failure(501, "not_implemented", "Fase 3: nog niet gebouwd.") },
     { method: "GET", path: "/bonzaiwork/brains/dreaming", auth: "client", handle: async () => json(dreaming.view()) },
     {
       method: "PUT", path: "/bonzaiwork/brains/dreaming", auth: "host-token",
