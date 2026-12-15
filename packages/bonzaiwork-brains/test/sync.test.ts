@@ -436,7 +436,7 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
     // The context layer and the files route (context-layer.ts) see small text files, nothing from outside.
     const werkmap = join(world.root, "werkmap");
     await mkdir(werkmap, { recursive: true });
-    const linked = await syncContextLayer({ werkmap, clone: a.path, sharedRoot: world.root, reserved: new Set(), platform: process.platform });
+    const linked = await syncContextLayer({ werkmap, clone: a.path, sharedRoot: world.root, contextRoot: join(world.root, "context"), layer: "laag", reserved: new Set(), platform: process.platform });
     expect(linked.state).toBe("linked");
     expect(linked.skills).toEqual([]);
     const files = await sharedLayerFiles(world.git, a.path);
@@ -501,7 +501,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4)", () => {
     // The kept copy is not the team's: never an instruction, skill or command, never in the list of files.
     const werkmap = join(world.root, "werkmap");
     await mkdir(werkmap, { recursive: true });
-    const linked = await syncContextLayer({ werkmap, clone: layer.path, sharedRoot: world.root, reserved: new Set(), platform: process.platform });
+    const linked = await syncContextLayer({ werkmap, clone: layer.path, sharedRoot: world.root, contextRoot: join(world.root, "context"), layer: "laag", reserved: new Set(), platform: process.platform });
     expect(linked.skills).toEqual(["offerte"]);
     expect(await readFile(join(werkmap, "opencode.jsonc"), "utf8")).not.toContain("_bewaard");
     expect((await sharedLayerFiles(world.git, layer.path)).some((file) => file.path.startsWith("_bewaard"))).toBe(false);

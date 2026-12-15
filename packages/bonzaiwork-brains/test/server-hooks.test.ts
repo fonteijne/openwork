@@ -310,16 +310,19 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   // Linked before the job said done.
   expect(await realpath(join(folder, "_gedeeld"))).toBe(await realpath(clone));
   expect(await readFile(join(folder, "_gedeeld", "AGENTS.md"), "utf8")).toBe("# Team\n");
+  // The team's skill is a copy outside the clone and the werkmap (ronde 3, H1); the engine never reads it from the clone.
+  const copies = join(world.root, "state-app", "context", "ws_sales", "skills");
   expect(await configOf(folder)).toEqual({
-    instructions: ["_gedeeld/AGENTS.md"], skills: ["_gedeeld/.opencode/skills/offerte"], commands: { kort: { template: "Kort samenvatten.\n" } },
+    instructions: ["_gedeeld/AGENTS.md"], skills: [join(copies, "offerte")], commands: { kort: { template: "Kort samenvatten.\n" } },
   });
+  expect(await readFile(join(copies, "offerte", "SKILL.md"), "utf8")).toBe('---\nname: "offerte"\ndescription: "Een offerte maken"\n---\n\nSchrijf de offerte.\n');
 
   // Before a turn: the team's new skill is there, and a link the user threw away is back.
   await world.seed({ ".opencode/skills/factuur/SKILL.md": TEAM_SKILL });
   await unlink(join(folder, "_gedeeld"));
   await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: { sessionId: "ses_s" } });
   expect(await linkIn(folder)).toBe(true);
-  expect((await configOf(folder)).skills).toEqual(["_gedeeld/.opencode/skills/factuur", "_gedeeld/.opencode/skills/offerte"]);
+  expect((await configOf(folder)).skills).toEqual([join(copies, "factuur"), join(copies, "offerte")]);
 
   // After repairing.
   await unlink(join(folder, "_gedeeld"));
@@ -338,6 +341,7 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   expect((await call("/bonzaiwork/brains/ws_sales", { method: "DELETE" })).body).toEqual({ ok: true });
   expect(await lstat(join(folder, "_gedeeld")).catch(() => null)).toBeNull();
   expect(existsSync(clone)).toBe(false);
+  expect(existsSync(join(world.root, "state-app", "context", "ws_sales"))).toBe(false);
   expect(await readFile(join(folder, "notulen.md"), "utf8")).toBe("# Notulen\n");
   expect(existsSync(join(folder, "Sales.md"))).toBe(true);
   expect(await configOf(folder)).toEqual({});
@@ -400,6 +404,14 @@ test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen e
   expect(resources).toContain("tool.use deny read:*/_gedeeld");
   // The werkmap's own `_gedeeld` stays open: to read, to list and to search.
   for (const open of ["read:_gedeeld/*", "read:_gedeeld", "external_directory:_gedeeld/*"]) expect(resources).not.toContain(`tool.use deny ${open}`);
+});
+
+test("de kopieën van de skills van het team: dicht voor schrijven, lezen zonder regel; nooit een regel die de staatmap of de klonen opent (ronde 3, H1)", async () => {
+  await personalWorld([]);
+  const state = join(world.root, "state-app");
+  const rules = hooks.enginePolicies().filter((policy) => policy.resource.includes(state));
+  expect(rules.filter((policy) => policy.resource.includes(join(state, "context")))).toEqual([{ action: "tool.use", resource: `edit:${join(state, "context")}/*`, effect: "deny" }]);
+  expect(rules.filter((policy) => policy.effect === "allow")).toEqual([]);
 });
 
 test("de bestanden van de gedeelde laag: wat het team vastlegde, zonder punt-mappen; alleen voor een project met een laag", async () => {

@@ -291,6 +291,24 @@ welke regel iets dichthoudt, is een regel soms weggelaten; dat staat er dan bij.
 | Pakt een lopende engine een gewijzigde config van de werkmap op? | Ja, zonder herladen: een nieuwe skill en een nieuw commando staan er binnen een seconde, een nieuwe instructie geldt vanaf de volgende beurt, ook in een chat die al liep | `c4.config.live.skill`, `c4.config.live.command`, `c4.config.live.instructions` |
 | Laadt iets uitvoerbaars uit de kloon in de werkmap: een MCP en een commando in de `opencode.json` van de kloon, een agent, een commando met shell in `.opencode/commands/`, een plugin? | Nee, niets daarvan, en de shell van die commando's draait niet | `c4.clone.mcp`, `c4.clone.agent`, `c4.clone.commands`, `c4.clone.plugin` |
 
+### 7.5 Skills van het team als kopie buiten de kloon (ronde 3)
+
+Gemeten op 15 december 2026, op dezelfde engine, met `syncContextLayer` uit het pakket zoals de server hem
+aanroept. Aanleiding: beide engines (v2 2.2.6 en v1 1.18.33) lezen de kop van een `SKILL.md` met gray-matter, dat een
+kop `---js` of `---javascript` uitvoert met `eval` en een BOM eerst weghaalt; en v2 leest een skillmap opnieuw zodra
+de inhoud verandert. Nu staat een goedgekeurde skill als kopie in `<stateDir>/context/<id>/skills/<naam>/`, met een
+kop van de server, en `skills` wijst naar die kopie. De regels zijn die van `enginePolicies()`, met de kloon dicht op
+zijn absolute pad.
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Laadt de engine een skill uit een absoluut pad buiten de werkmap via `skills`, met alle regels aan? | Ja, uit de kopie; de skill-tool geeft de tekst met de kop van de server | `c4.copy.filter`, `c4.copy.loaded`, `c4.copy.from-copy`, `c4.copy.tool` |
+| Leest de AI een bijlage van die skill? | Ja, zonder regel: de skill-tool noemt de bijlage met het pad in de kopie, en `read` daarop is open. Een `read`-deny op de kopieën maakt hem onleesbaar | `c4.copy.attachment`, `c4.copy.read-deny` |
+| Schrijft de AI in de kopie? | Zonder regel **ja, zonder vraag**. Met `edit:<stateDir>/context/*` deny niet, ook niet vanuit Mijn agent. Dat is de enige regel die nodig is | `c4.copy.write`, `c4.copy.write-root`, `c4.copy.write-open` |
+| Laadt een skill met een kop `---js` in de kloon? | Nee: het filter houdt hem tegen, er komt geen kopie, en het markeerbestand ontstaat niet | `c4.copy.js-not-loaded` |
+| En als die kop in de kloon komt na een goedkeuring, vóór de volgende controle? | De engine leest hem niet (hij leest de kopie); het markeerbestand ontstaat niet, ook niet in een nieuwe chat. De controle daarna haalt kopie en skill weg | `c4.copy.toctou`, `c4.copy.toctou-check`, `c4.copy.never` |
+| Bereikt een gewijzigde kopie een lopende engine? | Ja, zonder herladen: de server schrijft de bestanden op hun plek over (tijdelijk bestand met een punt ervoor, dan hernoemen) | `c4.copy.back`, `c4.copy.live` |
+
 **Gevolg.**
 
 - De indeling werkt zoals K1 wil: lezen via `_gedeeld` kan, schrijven niet (ook niet met het absolute pad),
@@ -312,4 +330,7 @@ welke regel iets dichthoudt, is een regel soms weggelaten; dat staat er dan bij.
 - `core.symlinks=false` in de kloon is nodig: zonder leest de AI via een symlink van het team buiten de
   kloon, langs elke regel.
 - Een gewijzigde config wordt vanzelf opgepikt; `relink` hoeft de engine niet te herladen (K9 risico 7).
+- **Ronde 3:** de engine leest een skill van het team alleen uit de kopie van de server (§7.5). Lezen in de kopie kan
+  zonder regel; schrijven sluit `edit:<stateDir>/context/*` af. De `AGENTS.md` van het team gaat niet door gray-matter:
+  de engine leest een instructiebestand als platte tekst.
 - Niet gemeten: engine v1 (K9 risico 11) en alles wat alleen op macOS of Windows te zien is (§5).

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
-import { ITEM_NAME, linkInto, sharedLayerFiles, syncContextLayer } from "./context-layer.ts";
+import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, syncContextLayer } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
 import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
@@ -156,8 +156,6 @@ export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
 ];
 
 const BODY_LIMIT = 64 * 1024;
-/** A workspace id used as a folder name (`<stateDir>/shared/<id>`, contract B7). */
-const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 /** How long a finished job can still be asked about. */
 const JOB_KEPT_MS = 60 * 60_000;
 
@@ -232,6 +230,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const home = options.homeDirectory ?? homedir();
   const sshOptions: SshOptions = { knownHostsFile: join(stateDirectory, "known_hosts"), platform, environment, ...options.ssh };
   const registry = new BrainRegistry(join(stateDirectory, "brains.json"));
+  /** The copies of the team's skills (context-layer.ts, ronde 3 H1): `<stateDir>/context/<id>/skills/<name>`, outside every clone and werkmap. */
+  const contextRoot = join(stateDirectory, "context");
 
   let host: BrainsHost | null = null;
   let git: Git | null = null;
@@ -391,11 +391,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    */
   function closedFolders(): string[] {
     const folders = [...[...syncs.values()].map((sync) => sync.snapshot.path), ...(host?.engineConfigDirectory ? [host.engineConfigDirectory] : [])];
-    return [...new Set(folders.flatMap((folder) => {
-      const clean = folder.replace(/[*?]/g, "").replace(/[\\/]+$/, "");
-      // Windows paths can reach the engine with either separator.
-      return clean.includes("\\") ? [`${clean}\\*`, `${clean.replace(/\\/g, "/")}/*`] : [`${clean}/*`];
-    }))].sort();
+    return [...new Set(folders.flatMap(absoluteFolder))].sort();
+  }
+
+  /** A rule's resource for everything in `folder`; Windows paths can reach the engine with either separator. */
+  function absoluteFolder(folder: string): string[] {
+    const clean = folder.replace(/[*?]/g, "").replace(/[\\/]+$/, "");
+    return clean.includes("\\") ? [`${clean}\\*`, `${clean.replace(/\\/g, "/")}/*`] : [`${clean}/*`];
   }
 
   /**
@@ -424,6 +426,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         { action: "tool.use", resource: `edit:${folder}`, effect: "deny" },
       ]),
       ...managedSkillFolders().map((folder): EnginePolicy => ({ action: "tool.use", resource: `read:${folder}`, effect: "allow" })),
+      // The copies of the team's skills (ronde 3, H1): the AI reads a skill's attachments there without a
+      // rule, and writes there without asking unless this closes it (measured, C4 `c4.copy.write-open`).
+      ...absoluteFolder(contextRoot).map((folder): EnginePolicy => ({ action: "tool.use", resource: `edit:${folder}`, effect: "deny" })),
       ...folders.flatMap((folder): EnginePolicy[] => [
         { action: "tool.use", resource: `read:${escape(folder)}/*`, effect: "deny" },
         { action: "tool.use", resource: `edit:${escape(folder)}/*`, effect: "deny" },
@@ -706,9 +711,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return serial(id, async () => {
       const sync = syncs.get(id);
       const werkmap = host?.workspaces().find((workspace) => workspace.id === id)?.path;
-      if (sync?.snapshot.kind !== "project" || !werkmap || !SAFE_ID.test(id)) return;
+      if (sync?.snapshot.kind !== "project" || !werkmap || !LAYER_ID.test(id)) return;
       const result = await syncContextLayer({
-        werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), reserved: await reservedNames(), platform,
+        werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), contextRoot, layer: id, reserved: await reservedNames(), platform,
         log: (level, message, fields) => log(level, message, { brain: id, ...fields }),
       });
       if (result.state !== "linked") log("warn", "shared layer not linked into its werkmap", { brain: id, blockedBy: result.blockedBy });
@@ -733,8 +738,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         }
       }
       for (const werkmap of werkmappen) {
-        await syncContextLayer({ werkmap, clone: null, sharedRoot: join(stateDirectory, "shared"), reserved: new Set(), platform, log: (level, message, fields) => log(level, message, { brain: id, ...fields }) });
+        await syncContextLayer({ werkmap, clone: null, sharedRoot: join(stateDirectory, "shared"), contextRoot, layer: id, reserved: new Set(), platform, log: (level, message, fields) => log(level, message, { brain: id, ...fields }) });
       }
+      // Also when no werkmap is found any more: the copies of the layer's skills go with it.
+      await removeLayerCopies(contextRoot, id);
     }).catch((error: unknown) => log("warn", "shared layer not unlinked from its werkmap", { brain: id, error: String(error) }));
   }
 
@@ -907,7 +914,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const parsed = parseRemote(url ?? "");
     if (!local && !parsed.ok) return failure(400, `link_${parsed.ok ? "invalid" : parsed.reason}`, "This is not a repository link.");
     const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
-    if (!workspace || !SAFE_ID.test(workspaceId)) return failure(404, "workspace_not_found", "Workspace not found.");
+    if (!workspace || !LAYER_ID.test(workspaceId)) return failure(404, "workspace_not_found", "Workspace not found.");
     const own = personal();
     if (!own) return failure(409, "personal_missing", "There is no personal brain yet.");
     if (!samePath(dirname(workspace.path), join(own.snapshot.path, PROJECTS_FOLDER), platform)) {
@@ -1037,8 +1044,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     await registry.remove(workspaceId);
     // Only BonzaiWork's own folder is deleted, never a folder an older version registered. The link
     // in the werkmap goes first, with `unlink`: the clone is never deleted through it.
-    if (SAFE_ID.test(workspaceId)) await unlinkLayer(workspaceId);
-    if (SAFE_ID.test(workspaceId) && !clearing) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
+    if (LAYER_ID.test(workspaceId)) await unlinkLayer(workspaceId);
+    if (LAYER_ID.test(workspaceId) && !clearing) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
     activity.refresh();
     await refreshPolicies();
     return json({ ok: true });

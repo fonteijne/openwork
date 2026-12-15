@@ -1,0 +1,107 @@
+import { randomBytes } from "node:crypto";
+import { constants, type Stats } from "node:fs";
+import { lstat, mkdir, open, readdir, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+/**
+ * Reading and writing files where someone else decides what is on disk (a project's clone, the
+ * user's werkmap), without ever following a link (delen-op-verzoek fase 4, ronde 3). Every folder on
+ * the way is checked to be a real folder; a file is read once, from the very file that was checked,
+ * and whatever is decided about it is decided about those bytes. Removing never goes through a link:
+ * a link is removed itself (`unlink`), never what it points at.
+ */
+
+/** Not on Windows: there a junction or symlink in the last part is caught by the inode check. */
+const NO_FOLLOW = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0;
+
+/** One part of a relative path: a name, never empty, `.`, `..`, or with a separator or a control character in it. */
+export function plainPart(part: string): boolean {
+  return part !== "" && part !== "." && part !== ".." && !/[\\/\p{Cc}]/u.test(part);
+}
+
+const same = (a: Stats, b: Stats): boolean => a.dev === b.dev && a.ino === b.ino;
+
+/**
+ * The bytes of `<root>/<parts…>`, read once: `root` and every folder below it a real folder (not a
+ * link), the file a regular file, and the file read is the one that was checked (same device and
+ * inode, opened without following a link where the system can). After reading, every folder on the
+ * way is checked again: one that was swapped for a link meanwhile makes it null. Null too for more
+ * than `limit` bytes, and for anything missing.
+ */
+export async function readPlainFile(root: string, parts: readonly string[], limit = Number.POSITIVE_INFINITY): Promise<Buffer | null> {
+  if (!parts.length || !parts.every(plainPart)) return null;
+  const folders: Array<[string, Stats]> = [];
+  let path = root;
+  for (const part of ["", ...parts.slice(0, -1)]) {
+    path = part ? join(path, part) : path;
+    const info = await lstat(path).catch(() => null);
+    if (!info?.isDirectory()) return null;
+    folders.push([path, info]);
+  }
+  const file = join(path, parts[parts.length - 1]);
+  const checked = await lstat(file).catch(() => null);
+  if (!checked?.isFile() || checked.size > limit) return null;
+  const handle = await open(file, constants.O_RDONLY | NO_FOLLOW).catch(() => null);
+  if (!handle) return null;
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile() || !same(opened, checked) || opened.size > limit) return null;
+    const content = await handle.readFile();
+    if (content.length > limit) return null;
+    for (const [folder, before] of folders) {
+      const now = await lstat(folder).catch(() => null);
+      if (!now?.isDirectory() || !same(now, before)) return null;
+    }
+    return content;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Removes `path` and, when it is a real folder, everything in it; a link anywhere is removed itself
+ * (`unlink`), never followed. Nothing there is not an error.
+ */
+export async function removeTree(path: string): Promise<void> {
+  const info = await lstat(path).catch(() => null);
+  if (!info) return;
+  if (!info.isDirectory()) {
+    await unlink(path);
+    return;
+  }
+  for (const name of await readdir(path)) await removeTree(join(path, name));
+  await rmdir(path);
+}
+
+/**
+ * `path` as a real folder: made when it is not there. "taken": something else is there (a link, a
+ * file) and stays as it is.
+ */
+export async function plainFolder(path: string): Promise<"ok" | "taken"> {
+  const info = await lstat(path).catch(() => null);
+  if (info) return info.isDirectory() ? "ok" : "taken";
+  await mkdir(path).catch((error: unknown) => {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  });
+  return (await lstat(path)).isDirectory() ? "ok" : "taken";
+}
+
+/** A file in `folder` (one of ours) with exactly `content`, through a temporary file and a rename: never written through a link. */
+export async function replaceFile(folder: string, name: string, content: Uint8Array): Promise<void> {
+  const target = join(folder, name);
+  if ((await lstat(target).catch(() => null))?.isDirectory()) await removeTree(target);
+  // A name with a dot first: the engine's watcher passes it over until the rename.
+  const temporary = join(folder, `.tmp-${randomBytes(6).toString("hex")}`);
+  try {
+    await writeFile(temporary, content, { flag: "wx", mode: 0o644 });
+    await rename(temporary, target);
+  } catch (error) {
+    await unlink(temporary).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** A new file: never over something that is there already, never through a link (`wx`). */
+export function writeNewFile(path: string, content: Uint8Array): Promise<void> {
+  return writeFile(path, content, { flag: "wx", mode: 0o644 });
+}

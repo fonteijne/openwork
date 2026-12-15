@@ -518,7 +518,9 @@ type BrainStatus = {
 Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
 vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`): een commando van
 het team dat de shell zou starten, een bestand of agent met `@` zou ophalen, of `{env:…}`/`{file:…}` bevat, komt er
-niet in, net als een skill met iets anders dan Markdown. De app toont wat is overgeslagen niet. Een link uit de
+niet in, net als een skill met iets anders dan Markdown of met een kop die de engine anders kan lezen (een BOM,
+`---js`, `---json`). Een skill van het team leest de engine uit een kopie van de server
+(`<state>/context/<workspace-id>/skills/<naam>/`), nooit uit de kloon. De app toont wat is overgeslagen niet. Een link uit de
 repository van het team staat in de kloon als klein tekstbestand. Een wijziging in de kloon buiten BonzaiWork om
 (bijvoorbeeld in Obsidian via `_gedeeld`) gaat bij het bijwerken terug naar de stand van het team; een kopie staat
 dan in `_bewaard/<tijd>/` in de kloon. De app meldt dat nog niet.

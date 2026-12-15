@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { lstat, readdir, readFile, readlink, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
@@ -10,15 +10,22 @@ import { parse as parseYaml } from "yaml";
 
 import { comparablePath, folderContains } from "./brain-activity.ts";
 import type { Git } from "./git.ts";
+import { plainFolder, plainPart, readPlainFile, removeTree, replaceFile } from "./plain-fs.ts";
 import { commandReferences, commandRunsShell, configVariable } from "./trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4): a chat in a project's werkmap reads the
  * project's shared layer (the clone in `<stateDir>/shared/<id>`) as plain files through one link,
  * `_gedeeld`, and gets the team's instructions, skills and commands through three keys in the
- * werkmap's config. Only what is made of text gets in (`textOnlySkill`, `textOnlyCommand`); the
- * team's agents, plugins and config never do. The AI is kept from writing there by engine rules
+ * werkmap's config. Only what is made of text gets in (`readSkill`, `textOnlyCommand`); the team's
+ * agents, plugins and config never do. The AI is kept from writing there by engine rules
  * (`BASE_ENGINE_POLICIES`); the server never writes in the clone through the link.
+ *
+ * The engine never reads a team's skill from the clone (ronde 3, H1): it parses the head of a
+ * `SKILL.md` with gray-matter, which runs a head that starts with `---js` as code. A skill that
+ * passes is copied to `<stateDir>/context/<id>/skills/<name>/` (`writeCopies`), the bytes that were
+ * checked and nothing else, with a head the server writes itself (`skillFile`); `skills` names the
+ * copy. What the team puts in the clone afterwards reaches the engine only through the next check.
  */
 
 /** The limits of "only what is made of text" (K2, D13), in one place. */
@@ -39,12 +46,23 @@ export const CONTEXT_LAYER_LIMITS = {
   commands: 50,
   /** Files the route `GET /bonzaiwork/brains/:workspaceId/files` lists at most. */
   listedFiles: 1000,
+  /** Characters of a skill's description in the head the server writes: longer is cut. */
+  descriptionChars: 1024,
 } as const;
 
 /** The name rule of a skill or command: the team's here, the user's own in server-hooks.ts (as the junctions in downstream-hooks.ts). */
 export const ITEM_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "config_variable" | "too_large" | "too_many" | "no_skill_md";
+/** A layer's id as a folder name (`<stateDir>/shared/<id>`, `<stateDir>/context/<id>`). */
+export const LAYER_ID = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * `head`: a head the engine could read otherwise than we do: a file that starts with a byte order
+ * mark, a first line that starts with `---` but is not `---` (`---js`, `---json`, `--- x`), a head
+ * that does not end in a line `---`, one that is not a YAML mapping, a `description` that is not
+ * text, or a second `SKILL.md` in a skill (case does not matter).
+ */
+export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "config_variable" | "too_large" | "too_many" | "no_skill_md" | "head";
 export type SkippedItem = { kind: "skill" | "command"; name: string; reason: SkipReason };
 
 export type ContextLayerResult = {
@@ -70,8 +88,12 @@ export type ConfigCommand = { template: string; description?: string };
 type Wanted = { instructions: string[]; skills: string[]; commands: Record<string, ConfigCommand> };
 const NOTHING: Wanted = { instructions: [], skills: [], commands: {} };
 
-/** An entry of `instructions` or `skills` that is ours: a path through `_gedeeld`. */
-const ours = (entry: unknown): boolean => typeof entry === "string" && (entry.startsWith(`${SHARED_FOLDER}/`) || entry.startsWith(`${SHARED_FOLDER}\\`));
+/** A path through `_gedeeld`: our entry of `instructions`, and never a skill (the engine would read it from the clone). */
+const throughLink = (entry: unknown): boolean => typeof entry === "string" && (entry.startsWith(`${SHARED_FOLDER}/`) || entry.startsWith(`${SHARED_FOLDER}\\`));
+
+/** An entry of `skills` that is ours: a copy in `<stateDir>/context`, or a path through `_gedeeld` (which goes, whoever wrote it). */
+const ourSkill = (entry: unknown, contextRoot: string, platform: NodeJS.Platform): boolean =>
+  throughLink(entry) || (typeof entry === "string" && isAbsolute(entry) && folderContains(contextRoot, entry, platform));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -125,84 +147,154 @@ async function realFolder(path: string): Promise<boolean> {
 /** Text: no NUL byte (as `isTextFile` in harness.ts). */
 const isText = (content: Buffer): boolean => !content.includes(0);
 
+/** The head of a Markdown file as gray-matter (the engine's parser) finds it, or "bad" for one it could read otherwise. */
+export type Frontmatter = { kind: "none"; body: string } | { kind: "head"; yaml: string; body: string } | { kind: "bad" };
+
 /**
- * K2 for one skill folder `<clone>/.opencode/skills/<name>/`: `SKILL.md` directly in it, only regular
- * folders and files (no link anywhere), every file Markdown, text and without a shell call
- * (`commandRunsShell`), within the limits, and a `name:` in the head of `SKILL.md` that is missing
- * or the folder's name (V5). One file that fails keeps the whole skill out. The caller checks the
- * folder's name.
+ * The head of a Markdown file, split the way gray-matter splits it, and only when that leaves no
+ * doubt (ronde 3, H1): gray-matter strips a byte order mark, takes what follows `---` on the first
+ * line as the language of the head (`---js` is run with `eval`, `---json` is parsed as JSON), and
+ * ends the head at the first line that starts with `---`, whatever follows it there. So "bad": a
+ * byte order mark, a first line that starts with `---` but is not exactly `---`, a head without an
+ * end, or one that ends in a line that is not exactly `---`. A file whose first line does not start
+ * with `---` has no head for gray-matter either.
  */
-async function textOnlySkill(folder: string, name: string): Promise<SkipReason | null> {
-  const self = await lstat(folder).catch(() => null);
-  if (!self || self.isSymbolicLink()) return "link";
-  if (!self.isDirectory()) return "no_skill_md";
-  const skill = await lstat(join(folder, "SKILL.md")).catch(() => null);
-  if (skill?.isSymbolicLink()) return "link";
-  if (!skill?.isFile()) return "no_skill_md";
-  let files = 0;
+export function frontmatter(text: string): Frontmatter {
+  if (text.startsWith("﻿")) return { kind: "bad" };
+  const firstEnd = text.indexOf("\n");
+  const first = (firstEnd < 0 ? text : text.slice(0, firstEnd)).replace(/\r$/, "");
+  if (!first.startsWith("---")) return { kind: "none", body: text };
+  if (first !== "---" || firstEnd < 0) return { kind: "bad" };
+  // From the newline that ends the first line: gray-matter looks for "\n---" from there.
+  const rest = text.slice(firstEnd);
+  const close = rest.indexOf("\n---", 1);
+  if (close < 0) return { kind: "bad" };
+  const after = rest.slice(close + 1);
+  const lineEnd = after.indexOf("\n");
+  const closing = (lineEnd < 0 ? after : after.slice(0, lineEnd)).replace(/\r$/, "");
+  if (closing !== "---") return { kind: "bad" };
+  return { kind: "head", yaml: rest.slice(1, close).replace(/\r$/, ""), body: lineEnd < 0 ? "" : after.slice(lineEnd + 1) };
+}
+
+/** The head as a YAML mapping: empty without a head, null for a head that is not a mapping (or a bad one). */
+function headOf(parsed: Frontmatter): Record<string, unknown> | null {
+  if (parsed.kind === "bad") return null;
+  if (parsed.kind === "none" || !parsed.yaml.replace(/^\s*#[^\n]*$/gm, "").trim()) return {};
+  try {
+    const value: unknown = parseYaml(parsed.yaml);
+    return isRecord(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One line of plain text for a head the server writes: no line break or other control or format character, no lone surrogate, at most `max` characters. */
+export function plainLine(value: string, max: number): string {
+  const line = value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}￾￿]/gu, " ").replace(/\s+/g, " ").trim();
+  return Array.from(line).slice(0, max).join("").trim();
+}
+
+/**
+ * The `SKILL.md` of a copy (ronde 3, H1): a head the server writes itself, `name` the folder's name
+ * and `description` the team's as one quoted line (a JSON string is a YAML double-quoted scalar),
+ * then the text of the skill. Nothing the team wrote in its head comes along otherwise, and no text
+ * of the team's can break out of the value.
+ */
+export function skillFile(name: string, description: string, body: string): string {
+  const line = plainLine(description, CONTEXT_LAYER_LIMITS.descriptionChars);
+  return `---\nname: ${JSON.stringify(name)}\n${line ? `description: ${JSON.stringify(line)}\n` : ""}---\n${body}`;
+}
+
+/** A skill that passed K2: its files as they were checked (relative path → bytes), `SKILL.md` as the server wrote it. */
+type CheckedSkill = { name: string; files: Map<string, Buffer> };
+
+/**
+ * K2 for one skill folder `<clone>/.opencode/<container>/<name>/` (the caller checks the name): only
+ * regular folders and files (no link anywhere), every file Markdown, text, without a shell call
+ * (`commandRunsShell`) and without a head the engine could read otherwise (`frontmatter`), within
+ * the limits; exactly one file named `SKILL.md` in any case, directly in the folder, whose head is a
+ * YAML mapping with a `name` that is missing or the folder's name (V5) and a `description` that is
+ * text. One file that fails keeps the whole skill out. Each file is read once (`readPlainFile`): what
+ * is checked is what is copied, also when the clone changes meanwhile.
+ */
+async function readSkill(clone: string, container: string, name: string): Promise<{ ok: true; skill: CheckedSkill } | { ok: false; reason: SkipReason }> {
+  const base = [".opencode", container, name];
+  const self = await lstat(join(clone, ...base)).catch(() => null);
+  if (!self || self.isSymbolicLink()) return { ok: false, reason: "link" };
+  if (!self.isDirectory()) return { ok: false, reason: "no_skill_md" };
+  const files = new Map<string, Buffer>();
   let bytes = 0;
-  async function walk(dir: string, depth: number): Promise<SkipReason | null> {
-    const names = (await readdir(dir)).sort();
-    for (const name of names) {
-      const path = join(dir, name);
-      const info = await lstat(path);
-      if (info.isSymbolicLink()) return "link";
+  let skillMd = false;
+  async function walk(parts: readonly string[]): Promise<SkipReason | null> {
+    const names = (await readdir(join(clone, ...base, ...parts)).catch(() => null))?.sort();
+    if (!names) return "link";
+    for (const entry of names) {
+      if (!plainPart(entry)) return "not_text";
+      const info = await lstat(join(clone, ...base, ...parts, entry)).catch(() => null);
+      if (!info || info.isSymbolicLink()) return "link";
       if (info.isDirectory()) {
-        if (depth + 1 > CONTEXT_LAYER_LIMITS.skillDepth) return "too_large";
-        const inner = await walk(path, depth + 1);
+        if (parts.length + 1 > CONTEXT_LAYER_LIMITS.skillDepth) return "too_large";
+        const inner = await walk([...parts, entry]);
         if (inner) return inner;
         continue;
       }
       if (!info.isFile()) return "not_text";
-      files += 1;
-      bytes += info.size;
-      if (files > CONTEXT_LAYER_LIMITS.skillFiles || bytes > CONTEXT_LAYER_LIMITS.skillBytes) return "too_large";
-      if (!/\.md$/i.test(name)) return "not_text";
-      const content = await readFile(path);
+      if (files.size + 1 > CONTEXT_LAYER_LIMITS.skillFiles || bytes + info.size > CONTEXT_LAYER_LIMITS.skillBytes) return "too_large";
+      if (!/\.md$/i.test(entry)) return "not_text";
+      if (entry.toLowerCase() === "skill.md") {
+        if (parts.length || entry !== "SKILL.md") return "head";
+        skillMd = true;
+      }
+      const content = await readPlainFile(clone, [...base, ...parts, entry], CONTEXT_LAYER_LIMITS.skillBytes - bytes);
+      // Gone, grown past the limit or swapped for a link since it was listed.
+      if (!content) return "link";
+      bytes += content.length;
       if (!isText(content)) return "not_text";
-      if (commandRunsShell(content.toString("utf8"))) return "runs_shell";
+      if (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf) return "head";
+      const text = content.toString("utf8");
+      if (frontmatter(text).kind === "bad") return "head";
+      if (commandRunsShell(text)) return "runs_shell";
+      files.set([...parts, entry].join("/"), content);
     }
     return null;
   }
-  const problem = await walk(folder, 0);
-  if (problem) return problem;
-  // The engine may take the name from the head: another name could stand in for a skill or command of the app's or the user's.
-  const { head } = splitFrontmatter(await readFile(join(folder, "SKILL.md"), "utf8"));
-  return head === null || (head.name !== undefined && head.name !== name) ? "name" : null;
-}
-
-/** Head and body of a Markdown file. `head` is empty without a head, null for one that is not a YAML mapping. */
-function splitFrontmatter(content: string): { head: Record<string, unknown> | null; body: string } {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(content);
-  if (!match) return { head: {}, body: content };
-  let head: Record<string, unknown> | null = null;
-  try {
-    const parsed: unknown = parseYaml(match[1]);
-    head = parsed === null || parsed === undefined ? {} : isRecord(parsed) ? parsed : null;
-  } catch {
-    head = null;
-  }
-  return { head, body: content.slice(match[0].length) };
+  const problem = await walk([]);
+  if (problem) return { ok: false, reason: problem };
+  const own = files.get("SKILL.md");
+  if (!skillMd || !own) return { ok: false, reason: "no_skill_md" };
+  const parsed = frontmatter(own.toString("utf8"));
+  const head = headOf(parsed);
+  if (!head || parsed.kind === "bad" || typeof head.description !== "string") return { ok: false, reason: "head" };
+  // The engine takes the name from the head: another name could stand in for a skill or command of the app's or the user's.
+  if (head.name !== undefined && head.name !== name) return { ok: false, reason: "name" };
+  files.set("SKILL.md", Buffer.from(skillFile(name, head.description, parsed.body), "utf8"));
+  return { ok: true, skill: { name, files } };
 }
 
 /**
  * K2 for one command file `<clone>/.opencode/commands/<name>.md`: a regular file (no link), text,
- * within the limit, without a shell call (`commandRunsShell`) and without a reference to a file or
- * an agent (`commandReferences`) and without `{env:…}` or `{file:…}`, which the engine fills in when
- * it loads the config (`configVariable`), in the file and in its description. What passes is the command for the config: the text after
- * the frontmatter and its description; `agent`, `model` and `subtask` are never taken over.
+ * within the limit, with a head that leaves no doubt (`frontmatter`), without a shell call
+ * (`commandRunsShell`) and without a reference to a file or an agent (`commandReferences`) and
+ * without `{env:…}` or `{file:…}`, which the engine fills in when it loads the config
+ * (`configVariable`), in the file and in its description. What passes is the command for the config:
+ * the text after the frontmatter and its description; `agent`, `model` and `subtask` are never taken
+ * over.
  */
-async function textOnlyCommand(file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
-  const info = await lstat(file).catch(() => null);
+async function textOnlyCommand(clone: string, container: string, file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
+  const info = await lstat(join(clone, ".opencode", container, file)).catch(() => null);
   if (!info || info.isSymbolicLink()) return { ok: false, reason: "link" };
   if (!info.isFile()) return { ok: false, reason: "not_text" };
   if (info.size > CONTEXT_LAYER_LIMITS.commandBytes) return { ok: false, reason: "too_large" };
-  const content = await readFile(file);
+  const content = await readPlainFile(clone, [".opencode", container, file], CONTEXT_LAYER_LIMITS.commandBytes);
+  if (!content) return { ok: false, reason: "link" };
   if (!isText(content)) return { ok: false, reason: "not_text" };
   const text = content.toString("utf8");
+  const parsed = frontmatter(text);
+  const head = headOf(parsed);
+  if (parsed.kind === "bad" || (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf)) return { ok: false, reason: "head" };
   if (commandRunsShell(text)) return { ok: false, reason: "runs_shell" };
-  const { head, body } = splitFrontmatter(text);
-  const description = typeof head?.description === "string" ? head.description.replace(/\s+/g, " ").trim() || null : null;
+  const body = parsed.kind === "head" ? parsed.body : text;
+  const description = typeof head?.description === "string" ? plainLine(head.description, CONTEXT_LAYER_LIMITS.descriptionChars) || null : null;
   // The description as YAML reads it too: an escape there (`\x40`) is not in the file as it is.
   if (description !== null && commandRunsShell(description)) return { ok: false, reason: "runs_shell" };
   if (commandReferences(text) || (description !== null && commandReferences(description))) return { ok: false, reason: "reference" };
@@ -210,12 +302,12 @@ async function textOnlyCommand(file: string): Promise<{ ok: true; command: Confi
   return { ok: true, command: { template: body.replace(/^(?:\r?\n)+/, ""), ...(description ? { description } : {}) } };
 }
 
-type Scan = { wanted: Wanted; skills: string[]; commands: string[]; skipped: SkippedItem[] };
+type Scan = { instructions: string[]; skills: CheckedSkill[]; commands: Record<string, ConfigCommand>; skipped: SkippedItem[] };
 
 /** What the clone brings that passes K2. Agents, plugins, config, `_tools/`, `.mcp.json`, `.claude/**` and `CLAUDE.md` are never looked at. */
 async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log): Promise<Scan> {
   const skipped: SkippedItem[] = [];
-  const skills = new Map<string, string>();
+  const skills = new Map<string, CheckedSkill>();
   const commands = new Map<string, ConfigCommand>();
   const dot = join(clone, ".opencode");
   const openDot = await realFolder(dot);
@@ -229,12 +321,12 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
     }
     for (const name of (await readdir(base)).sort()) {
       if (name.startsWith(".")) continue;
-      const reason = skills.size >= CONTEXT_LAYER_LIMITS.skills ? "too_many"
-        : !ITEM_NAME.test(name) ? "name"
-          : reserved.has(name) || skills.has(name) ? "name_taken"
-            : await textOnlySkill(join(base, name), name);
-      if (reason) skipped.push({ kind: "skill", name, reason });
-      else skills.set(name, `${SHARED_FOLDER}/.opencode/${container}/${name}`);
+      if (skills.size >= CONTEXT_LAYER_LIMITS.skills) { skipped.push({ kind: "skill", name, reason: "too_many" }); continue; }
+      if (!ITEM_NAME.test(name)) { skipped.push({ kind: "skill", name, reason: "name" }); continue; }
+      if (reserved.has(name) || skills.has(name)) { skipped.push({ kind: "skill", name, reason: "name_taken" }); continue; }
+      const checked = await readSkill(clone, container, name);
+      if (checked.ok) skills.set(name, checked.skill);
+      else skipped.push({ kind: "skill", name, reason: checked.reason });
     }
   }
 
@@ -250,13 +342,13 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
       if (commands.size >= CONTEXT_LAYER_LIMITS.commands) { skipped.push({ kind: "command", name, reason: "too_many" }); continue; }
       if (!ITEM_NAME.test(name)) { skipped.push({ kind: "command", name, reason: "name" }); continue; }
       if (reserved.has(name) || commands.has(name)) { skipped.push({ kind: "command", name, reason: "name_taken" }); continue; }
-      const checked = await textOnlyCommand(join(base, file));
+      const checked = await textOnlyCommand(clone, container, file);
       if (checked.ok) commands.set(name, checked.command);
       else skipped.push({ kind: "command", name, reason: checked.reason });
     }
   }
 
-  // Only the AGENTS.md at the clone's root, a regular text file within the limit.
+  // Only the AGENTS.md at the clone's root, a regular text file within the limit. The engine reads it as plain text (no head).
   const agents = join(clone, "AGENTS.md");
   const agentsInfo = await lstat(agents).catch(() => null);
   let instructions: string[] = [];
@@ -266,18 +358,93 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
     log("info", "the shared layer's AGENTS.md is not given as instructions", { link: agentsInfo.isSymbolicLink(), bytes: agentsInfo.size });
   }
 
-  const skillNames = [...skills.keys()].sort();
   const commandNames = [...commands.keys()].sort();
   return {
-    wanted: {
-      instructions,
-      skills: skillNames.map((name) => skills.get(name) ?? ""),
-      commands: Object.fromEntries(commandNames.map((name): [string, ConfigCommand] => [name, commands.get(name) ?? { template: "" }])),
-    },
-    skills: skillNames,
-    commands: commandNames,
+    instructions,
+    skills: [...skills.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    commands: Object.fromEntries(commandNames.map((name): [string, ConfigCommand] => [name, commands.get(name) ?? { template: "" }])),
     skipped,
   };
+}
+
+/** Where the copies of a layer's skills are: `<contextRoot>/<layer>/skills`. */
+export function skillCopies(contextRoot: string, layer: string): string {
+  return join(contextRoot, layer, "skills");
+}
+
+/**
+ * The copies of a layer's skills that passed (ronde 3, H1): `<contextRoot>/<layer>/skills/<name>/`
+ * holds exactly the files of the check, written from memory, through a temporary file and a rename
+ * (never through a link); a copy that is the same already is not written again, so the engine sees
+ * no change. Copies of other names are not touched here (`pruneCopies`). Returns the names whose
+ * copy is in place: none when the folder of the copies cannot be made as a real folder (something of
+ * someone else's is in the way).
+ */
+async function writeCopies(contextRoot: string, layer: string, skills: readonly CheckedSkill[], log: Log): Promise<string[]> {
+  if (!skills.length) return [];
+  await mkdir(contextRoot, { recursive: true });
+  const root = await lstat(contextRoot);
+  const folder = skillCopies(contextRoot, layer);
+  if (!root.isDirectory() || await plainFolder(join(contextRoot, layer)) !== "ok" || await plainFolder(folder) !== "ok") {
+    log("warn", "the folder for the copies of the team's skills is not a real folder; no skills", { folder });
+    return [];
+  }
+  const written: string[] = [];
+  for (const skill of skills) {
+    const target = join(folder, skill.name);
+    if ((await plainFolder(target)) === "taken") {
+      await unlink(target);
+      await plainFolder(target);
+    }
+    // `SKILL.md` last: the engine reads the skill again on a change, and then finds its files.
+    const paths = [...skill.files.keys()].sort((a, b) => Number(a === "SKILL.md") - Number(b === "SKILL.md") || a.localeCompare(b));
+    for (const path of paths) {
+      const parts = path.split("/");
+      let at = target;
+      for (const part of parts.slice(0, -1)) {
+        at = join(at, part);
+        if ((await plainFolder(at)) === "taken") {
+          await unlink(at);
+          await plainFolder(at);
+        }
+      }
+      const content = skill.files.get(path) ?? Buffer.alloc(0);
+      const current = await readPlainFile(target, parts);
+      if (current?.equals(content)) continue;
+      await replaceFile(at, parts[parts.length - 1], content);
+    }
+    await pruneFolder(target, "", new Set(paths));
+    written.push(skill.name);
+  }
+  return written;
+}
+
+/** Everything in a copy that is not one of its files goes (`removeTree`: never through a link). */
+async function pruneFolder(folder: string, prefix: string, keep: ReadonlySet<string>): Promise<void> {
+  for (const entry of await readdir(folder)) {
+    const relative = prefix ? `${prefix}/${entry}` : entry;
+    const info = await lstat(join(folder, entry));
+    if (info.isDirectory() && [...keep].some((path) => path.startsWith(`${relative}/`))) await pruneFolder(join(folder, entry), relative, keep);
+    else if (!(info.isFile() && keep.has(relative))) await removeTree(join(folder, entry));
+  }
+}
+
+/** The copies of a layer that are not in `keep` go (all of them for an empty `keep`); never through a link, and not when the context folder itself is not a real folder. */
+async function pruneCopies(contextRoot: string, layer: string, keep: readonly string[]): Promise<void> {
+  if (!(await lstat(contextRoot).catch(() => null))?.isDirectory()) return;
+  const own = join(contextRoot, layer);
+  if (!keep.length) {
+    await removeTree(own);
+    return;
+  }
+  const folder = skillCopies(contextRoot, layer);
+  if (!(await lstat(own).catch(() => null))?.isDirectory() || !(await lstat(folder).catch(() => null))?.isDirectory()) return;
+  for (const entry of await readdir(folder)) if (!keep.includes(entry)) await removeTree(join(folder, entry));
+}
+
+/** The layer is gone: its copies go (ronde 3, H1). Never through a link. */
+export function removeLayerCopies(contextRoot: string, layer: string): Promise<void> {
+  return LAYER_ID.test(layer) ? pruneCopies(contextRoot, layer, []) : Promise.resolve();
 }
 
 const FORMAT = { formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" } };
@@ -285,12 +452,13 @@ const FORMAT = { formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" 
 /**
  * The three keys in the config upstream uses for the werkmap (the first of `opencode.jsonc`,
  * `opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json` that exists, else
- * `opencode.jsonc`). Everything else in it stays as it is, comments too. `instructions` and `skills`
- * keep the user's own entries (any not through `_gedeeld/`); `commands` is the server's. Written
- * only when it changes, through a temporary file. "invalid": not JSONC, not an object, a link, or
- * `instructions`/`skills` that are not a list: nothing is written.
+ * `opencode.jsonc`). Everything else in it stays as it is, comments too. `instructions` keeps the
+ * user's own entries (any not through `_gedeeld/`), `skills` too (any not in `contextRoot` and not
+ * through `_gedeeld/`); `commands` is the server's. Written only when it changes, through a
+ * temporary file. "invalid": not JSONC, not an object, a link, or `instructions`/`skills` that are
+ * not a list: nothing is written.
  */
-async function writeConfig(werkmap: string, wanted: Wanted, log: Log): Promise<"ok" | "invalid"> {
+async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
   const file = resolveWorkspaceOpencodeConfigPath(werkmap);
   const info = await lstat(file).catch(() => null);
   if (info && (info.isSymbolicLink() || !info.isFile())) {
@@ -316,10 +484,11 @@ async function writeConfig(werkmap: string, wanted: Wanted, log: Log): Promise<"
     if (JSON.stringify(existing) === JSON.stringify(next)) return;
     text = applyEdits(text, modify(text, [key], next, FORMAT));
   };
+  const ours = { instructions: throughLink, skills: (entry: unknown) => ourSkill(entry, contextRoot, platform) };
   for (const key of ["instructions", "skills"] as const) {
     const existing = root[key];
     // The user's own entries first, ours at the end; the key in one go (the list may be laid out anew).
-    const next = [...(Array.isArray(existing) ? existing.filter((entry) => !ours(entry)) : []), ...wanted[key]];
+    const next = [...(Array.isArray(existing) ? existing.filter((entry) => !ours[key](entry)) : []), ...wanted[key]];
     set(key, existing, next.length ? next : undefined);
   }
   set("commands", root.commands, Object.keys(wanted.commands).length ? wanted.commands : undefined);
@@ -339,34 +508,48 @@ async function writeConfig(werkmap: string, wanted: Wanted, log: Log): Promise<"
 
 /**
  * Brings a project's werkmap in line with its shared layer (delen-op-verzoek fase 4, K5). `clone`
- * null: the layer is gone, so everything this function made goes, and nothing of the user's is
- * touched. Safe to call again and again; it changes only what differs.
+ * null: the layer is gone, so everything this function made goes (the copies of its skills too),
+ * and nothing of the user's is touched. Safe to call again and again; it changes only what differs.
+ *
+ * The order keeps the engine from ever seeing a skill that was not checked (ronde 3, H1b): the
+ * copies of what passed are written first, then the config names them, and only then do the copies
+ * that are no longer wanted go. A run that stops halfway leaves the engine an earlier approved copy,
+ * or none.
  */
 export async function syncContextLayer(input: {
   werkmap: string;
   clone: string | null;
   /** Only links into this folder count as ours (`<stateDir>/shared`). */
   sharedRoot: string;
+  /** `<stateDir>/context`: the copies of every layer's skills; an entry of `skills` in it is ours. */
+  contextRoot: string;
+  /** The layer's id (`LAYER_ID`): its copies are in `<contextRoot>/<layer>/skills`. */
+  layer: string;
   /** Names of the app's and the personal brain's own skills and commands: a team item of that name is skipped. */
   reserved: ReadonlySet<string>;
   platform: NodeJS.Platform;
   log?: Log;
 }): Promise<ContextLayerResult> {
   const log: Log = input.log ?? (() => {});
-  const { werkmap, platform, sharedRoot } = input;
+  const { werkmap, platform, sharedRoot, contextRoot, layer } = input;
+  if (!LAYER_ID.test(layer)) throw new Error(`not a layer id: ${layer}`);
   const link = join(werkmap, SHARED_FOLDER);
   const result = (state: ContextLayerResult["state"], blockedBy: ContextLayerResult["blockedBy"] = null, skipped: SkippedItem[] = []): ContextLayerResult =>
     ({ state, blockedBy, skills: [], commands: [], skipped });
+  const config = (wanted: Wanted) => writeConfig(werkmap, wanted, contextRoot, platform, log);
 
   const folder = await lstat(werkmap).catch(() => null);
   if (!folder?.isDirectory()) {
     if (input.clone !== null) log("warn", "the werkmap is not there; the shared layer is not linked", { werkmap });
+    await pruneCopies(contextRoot, layer, []);
     return result("unlinked");
   }
 
   if (input.clone === null) {
     await removeLink(link, sharedRoot, platform);
-    return (await writeConfig(werkmap, NOTHING, log)) === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
+    const written = await config(NOTHING);
+    await pruneCopies(contextRoot, layer, []);
+    return written === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
   }
 
   // The clone is a real folder directly in `<stateDir>/shared`: a link never points anywhere else.
@@ -376,20 +559,25 @@ export async function syncContextLayer(input: {
   const realRoot = await realpath(sharedRoot).catch(() => null);
   if (!cloneInfo?.isDirectory() || !realClone || !realRoot || comparablePath(dirname(realClone), platform) !== comparablePath(realRoot, platform)) {
     log("warn", "the clone is not a folder directly in the shared folder; nothing is linked", { clone });
+    await pruneCopies(contextRoot, layer, []);
     return result("unlinked");
   }
 
   if ((await ensureLink(link, clone, realClone, sharedRoot, platform)) === "taken") {
     // The user's own `_gedeeld`: never loaded as the team's instructions.
     log("warn", "the werkmap has its own _gedeeld; the shared layer is not linked", { werkmap });
-    await writeConfig(werkmap, NOTHING, log);
+    await config(NOTHING);
+    await pruneCopies(contextRoot, layer, []);
     return result("blocked", "link_taken");
   }
 
   const scan = await scanClone(clone, input.reserved, log);
   for (const item of scan.skipped) log("info", "an item of the shared layer is not used", { ...item });
-  if ((await writeConfig(werkmap, scan.wanted, log)) === "invalid") return result("blocked", "config_invalid", scan.skipped);
-  return { state: "linked", blockedBy: null, skills: scan.skills, commands: scan.commands, skipped: scan.skipped };
+  const skills = await writeCopies(contextRoot, layer, scan.skills, log);
+  const written = await config({ instructions: scan.instructions, skills: skills.map((name) => join(skillCopies(contextRoot, layer), name)), commands: scan.commands });
+  await pruneCopies(contextRoot, layer, skills);
+  if (written === "invalid") return result("blocked", "config_invalid", scan.skipped);
+  return { state: "linked", blockedBy: null, skills, commands: Object.keys(scan.commands), skipped: scan.skipped };
 }
 
 export type SharedLayerFile = { path: string; bytes: number; updatedAt: number };

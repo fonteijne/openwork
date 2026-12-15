@@ -45,6 +45,18 @@ van een `_gedeeld` vanuit Mijn agent (`*/_gedeeld`) en zoeken erin vanuit een we
 agents, `opencode.json` met MCP-servers, commando's met shell, `_tools/`) laadt dus nergens: de werkmap ziet de kloon
 alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
 
+Een skill van het team leest de engine nooit uit de kloon (ronde 3): de engine leest de kop van een `SKILL.md` met
+gray-matter, dat een kop die met `---js` begint als code uitvoert. Een skill die door de regel komt, zet de server als
+kopie in `<state>/context/<workspace-id>/skills/<naam>/`, met precies de bytes die gecontroleerd zijn (elk bestand één
+keer gelezen, zonder een link te volgen) en een kop die de server zelf schrijft (`name` en `description`, als één
+regel tussen aanhalingstekens); `skills` in de config wijst naar die kopie. Wat het team daarna in de kloon zet,
+bereikt de engine pas na de volgende controle. Eerst komen de kopieën, dan de config, dan gaan de kopieën die niet
+meer horen: halverwege stoppen laat de engine een eerder goedgekeurde kopie of niets. De regel weigert ook een
+bestand met een BOM, een eerste regel die met `---` begint maar niet precies `---` is, een kop die niet op een regel
+`---` eindigt, een tweede `SKILL.md` in een skill en een `description` die geen tekst is (reden `head`). Schrijven in
+`<state>/context/` is voor de AI dicht (`edit`-deny); lezen kan zonder regel, zodat de bijlagen van een skill
+leesbaar zijn.
+
 | Bestand | Wat |
 |---|---|
 | `src/git.ts` | Elke git-aanroep: opgebouwde omgeving, geen config van de gebruiker, `-c`-opties vóór de repo-config (geen hooks, fsmonitor, signing, LFS), alleen SSH (`file://` alleen in tests). Gebruikt de meegeleverde dugite-native-git als `gitDirectory` is gezet, anders git van het `PATH` |
@@ -60,9 +72,10 @@ alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
 | `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Ligt Mijn agent in de thuismap, dan vindt de engine zijn eigen skills en commando's zelf (elke chat draait erin of eronder): die staan dan alleen in de lijst, niet nog eens in de config-map. `BONZAIWORK_HARNESS=0` zet het uit |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB; `AGENTS.md` niet als Mijn agent in de thuismap ligt, want dan geeft de engine hem zelf mee), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
-| `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`textOnlySkill`, `textOnlyCommand`), de koppeling van ons (`linkInto`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
+| `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`readSkill`, `textOnlyCommand`, `frontmatter`), de kopieën van de skills (`writeCopies`, `removeLayerCopies`), de koppeling van ons (`linkInto`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
+| `src/plain-fs.ts` | Lezen en schrijven waar iemand anders bepaalt wat er op schijf staat (de kloon, de werkmap): nooit door een link, elk bestand één keer gelezen (`readPlainFile`), weggooien met `unlink` voor een link (`removeTree`) |
 | `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:

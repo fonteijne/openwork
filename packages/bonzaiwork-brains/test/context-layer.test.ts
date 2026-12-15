@@ -6,8 +6,10 @@ import { dirname, join } from "node:path";
 
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
+import { parse as parseYaml } from "yaml";
 
-import { CONTEXT_LAYER_LIMITS, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
+import { CONTEXT_LAYER_LIMITS, frontmatter, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
+import { readPlainFile } from "../src/plain-fs.ts";
 import { PROJECTS_FOLDER } from "../src/project-folder.ts";
 import { personalExcludes } from "../src/trust.ts";
 
@@ -22,18 +24,22 @@ afterEach(async () => {
   root = "";
 });
 
-type Layout = { werkmap: string; sharedRoot: string; clone: string };
+type Layout = { werkmap: string; sharedRoot: string; clone: string; contextRoot: string };
 
 async function layout(files: Record<string, string | Buffer> = { "AGENTS.md": "# Team Alfa\n" }): Promise<Layout> {
   root = await realpath(await mkdtemp(join(tmpdir(), "bonzaiwork-context-")));
   const sharedRoot = join(root, "state", "shared");
+  const contextRoot = join(root, "state", "context");
   const clone = join(sharedRoot, "ws_alfa");
   const werkmap = join(root, "Mijn agent", "10 Projects", "Alfa");
   await mkdir(clone, { recursive: true });
   await mkdir(werkmap, { recursive: true });
   await put(clone, files);
-  return { werkmap, sharedRoot, clone };
+  return { werkmap, sharedRoot, clone, contextRoot };
 }
+
+/** Where the copy of a team's skill is (ronde 3, H1): outside the clone and the werkmap. */
+const copy = (at: Layout, name: string) => join(at.contextRoot, "ws_alfa", "skills", name);
 
 async function put(base: string, files: Record<string, string | Buffer>): Promise<void> {
   for (const [path, content] of Object.entries(files)) {
@@ -42,11 +48,13 @@ async function put(base: string, files: Record<string, string | Buffer>): Promis
   }
 }
 
+const isRecordValue = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
 const RESERVED = new Set(["delen", "onthoud", "eigen-skill"]);
 
 function run(at: Layout, extra: { clone?: string | null; reserved?: ReadonlySet<string>; platform?: NodeJS.Platform } = {}): Promise<ContextLayerResult> {
   return syncContextLayer({
-    werkmap: at.werkmap, clone: extra.clone === undefined ? at.clone : extra.clone, sharedRoot: at.sharedRoot,
+    werkmap: at.werkmap, clone: extra.clone === undefined ? at.clone : extra.clone, sharedRoot: at.sharedRoot, contextRoot: at.contextRoot, layer: "ws_alfa",
     reserved: extra.reserved ?? RESERVED, platform: extra.platform ?? process.platform,
   });
 }
@@ -76,7 +84,7 @@ describe("koppelen", () => {
     expect(await readFile(join(link, "AGENTS.md"), "utf8")).toBe("# Team Alfa\n");
     expect(await config(at)).toEqual({
       instructions: ["_gedeeld/AGENTS.md"],
-      skills: ["_gedeeld/.opencode/skills/offerte"],
+      skills: [copy(at, "offerte")],
       // Only the text and the description: agent, model and subtask of the team never come along.
       commands: { samenvatten: { template: "Vat $ARGUMENTS samen in drie punten.\n", description: "Vat samen" } },
     });
@@ -104,7 +112,7 @@ describe("koppelen", () => {
     await put(at.clone, { ".opencode/skills/factuur/SKILL.md": SKILL });
     await rm(join(at.clone, ".opencode/skills/offerte"), { recursive: true });
     expect((await run(at)).skills).toEqual(["factuur"]);
-    expect((await config(at)).skills).toEqual(["_gedeeld/.opencode/skills/factuur"]);
+    expect((await config(at)).skills).toEqual([copy(at, "factuur")]);
     // A skill that gets a script after an update goes out again.
     await put(at.clone, { ".opencode/skills/factuur/maak.py": "print(1)\n" });
     expect((await run(at)).skills).toEqual([]);
@@ -186,7 +194,7 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       const result = await run(at);
       expect(result.skills).toEqual(["goed"]);
       expect(result.skipped).toEqual([{ kind: "skill", name: "fout", reason }]);
-      expect((await config(at)).skills).toEqual(["_gedeeld/.opencode/skills/goed"]);
+      expect((await config(at)).skills).toEqual([copy(at, "goed")]);
     });
   }
 
@@ -249,7 +257,7 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       { kind: "command", name: "delen", reason: "name_taken" },
       { kind: "command", name: "onthoud", reason: "name_taken" },
     ]);
-    expect((await config(at)).skills).toEqual(["_gedeeld/.opencode/skills/goed"]);
+    expect((await config(at)).skills).toEqual([copy(at, "goed")]);
   });
 
   test("commando's: met een shell-aanroep, als link, te groot of geen tekst komen ze er niet door", async () => {
@@ -287,7 +295,7 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
     expect(result.skipped).toEqual([
       { kind: "skill", name: "getal", reason: "name" },
       { kind: "skill", name: "hoofd", reason: "name" },
-      { kind: "skill", name: "kapot", reason: "name" },
+      { kind: "skill", name: "kapot", reason: "head" },
       { kind: "skill", name: "schaduw", reason: "name" },
     ]);
   });
@@ -307,7 +315,7 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       ...names.slice(50).map((name): SkippedItem => ({ kind: "skill", name, reason: "too_many" })),
       ...names.slice(50).map((name): SkippedItem => ({ kind: "command", name: name.replace("s-", "c-"), reason: "too_many" })),
     ]);
-    expect((await config(at)).skills).toEqual(names.slice(0, 50).map((name) => `_gedeeld/.opencode/skills/${name}`));
+    expect((await config(at)).skills).toEqual(names.slice(0, 50).map((name) => copy(at, name)));
     expect(await run(at)).toEqual(result);
   });
 
@@ -413,7 +421,7 @@ describe("de config is ook van upstream en van de gebruiker (D1)", () => {
       mcp: { agenda: { type: "remote", url: "https://example.invalid/mcp" } },
       plugin: ["eigen-plugin"],
       instructions: ["eigen.md", "_gedeeld/AGENTS.md"],
-      skills: ["_gedeeld/.opencode/skills/offerte"],
+      skills: [copy(at, "offerte")],
       commands: { kort: { template: "Kort\n" } },
     });
     // Twice the same: nothing written.
@@ -491,7 +499,7 @@ describe("de config is ook van upstream en van de gebruiker (D1)", () => {
     const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
     await writeFile(join(at.werkmap, "opencode.json"), JSON.stringify({ skills: ["../eigen-skills/x"], commands: { oud: { template: "x" } } }));
     await run(at);
-    expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x", "_gedeeld/.opencode/skills/offerte"] });
+    expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x", copy(at, "offerte")] });
     await run(at, { clone: null });
     expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x"] });
   });
@@ -530,6 +538,271 @@ test("de geschiedenis van het persoonlijke brein sluit precies deze link uit, di
   expect(personalExcludes([]).at(-1)).toBe(`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`);
 });
 
+describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1)", () => {
+  /** What a copy holds, relative path → text. */
+  async function copied(at: Layout, name: string): Promise<Record<string, string>> {
+    const files: Record<string, string> = {};
+    async function walk(dir: string, prefix: string): Promise<void> {
+      for (const entry of (await readdir(dir)).sort()) {
+        const info = await lstat(join(dir, entry));
+        if (info.isDirectory()) await walk(join(dir, entry), `${prefix}${entry}/`);
+        else files[`${prefix}${entry}`] = info.isFile() ? await readFile(join(dir, entry), "utf8") : "<geen bestand>";
+      }
+    }
+    await walk(copy(at, name), "");
+    return files;
+  }
+
+  /** The head the server wrote, read back with a YAML parser, and the text after it. */
+  function headOfCopy(text: string): { head: unknown; body: string } {
+    const match = /^---\n([^\n]*\n[^\n]*\n?(?:[^\n]*\n)?)---\n/.exec(text);
+    if (!match) throw new Error(`no head: ${JSON.stringify(text.slice(0, 200))}`);
+    return { head: parseYaml(match[1]), body: text.slice(match[0].length) };
+  }
+
+  test("een goedgekeurde skill staat als kopie buiten de kloon en de werkmap, en skills wijst naar die kopie", async () => {
+    const at = await layout({
+      ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: Een offerte maken\nallowed-tools: [bash]\nmetadata:\n  opencode/autoinvoke: true\n---\n\nSchrijf de offerte volgens `voorbeeld.md`.\n",
+      ".opencode/skills/offerte/voorbeeld.md": "# Voorbeeld\n",
+      ".opencode/skills/offerte/sub/diep.md": "# Diep\n",
+    });
+    expect((await run(at)).skills).toEqual(["offerte"]);
+    expect((await config(at)).skills).toEqual([copy(at, "offerte")]);
+    const files = await copied(at, "offerte");
+    expect(Object.keys(files)).toEqual(["SKILL.md", "sub/diep.md", "voorbeeld.md"]);
+    expect(files["voorbeeld.md"]).toBe("# Voorbeeld\n");
+    expect(files["sub/diep.md"]).toBe("# Diep\n");
+    // The head is the server's: name and description only; what else the team wrote there stays behind.
+    expect(files["SKILL.md"]).toBe('---\nname: "offerte"\ndescription: "Een offerte maken"\n---\n\nSchrijf de offerte volgens `voorbeeld.md`.\n');
+    // Nothing of the copy in the clone or the werkmap.
+    expect((await readdir(at.werkmap)).sort()).toEqual([SHARED_FOLDER, "opencode.jsonc"]);
+    expect(await readFile(join(at.clone, ".opencode/skills/offerte/SKILL.md"), "utf8")).toContain("allowed-tools");
+  });
+
+  const heads: Array<[string, string]> = [
+    ["---js", '---js\n{ name: "evil", description: (require("fs").writeFileSync("/tmp/x", "1"), "x") }\n---\nTekst\n'],
+    ["---javascript", '---javascript\n({ description: "x" })\n---\nTekst\n'],
+    ["---json", '---json\n{ "description": "x" }\n---\nTekst\n'],
+    ["---yaml", "---yaml\ndescription: x\n---\nTekst\n"],
+    ["--- met iets erachter", "--- js\ndescription: x\n---\nTekst\n"],
+    ["---- (vier streepjes)", "----\ndescription: x\n---\nTekst\n"],
+    ["een BOM voor de kop", "﻿---\ndescription: x\n---\nTekst\n"],
+    ["een BOM voor ---js", '﻿---js\n({ description: "x" })\n---\nTekst\n'],
+    ["een kop zonder einde", "---\ndescription: x\nTekst\n"],
+    ["een kop die eindigt in ---x", "---\ndescription: x\n---x\nTekst\n"],
+    ["een kop die geen mapping is", "---\n- een\n- lijst\n---\nTekst\n"],
+    ["een description die geen tekst is", "---\ndescription: [a, b]\n---\nTekst\n"],
+    ["geen description", "---\nname: fout\n---\nTekst\n"],
+    ["geen kop", "Alleen tekst\n"],
+  ];
+  for (const [label, content] of heads) {
+    test(`SKILL.md met ${label}: de skill komt er niet door en er komt geen kopie`, async () => {
+      const at = await layout({ ".opencode/skills/goed/SKILL.md": SKILL, ".opencode/skills/fout/SKILL.md": content });
+      const result = await run(at);
+      expect(result.skills).toEqual(["goed"]);
+      expect(result.skipped).toEqual([{ kind: "skill", name: "fout", reason: "head" }]);
+      expect(existsSync(copy(at, "fout"))).toBe(false);
+      expect((await config(at)).skills).toEqual([copy(at, "goed")]);
+    });
+  }
+
+  test("ook een bijlage met zo'n kop, een tweede SKILL.md dieper, of een SKILL.md met andere hoofdletters houdt de skill tegen", async () => {
+    const at = await layout({
+      ".opencode/skills/bijlage/SKILL.md": SKILL,
+      ".opencode/skills/bijlage/uitleg.md": "---js\n({})\n---\nx\n",
+      ".opencode/skills/bom/SKILL.md": SKILL,
+      ".opencode/skills/bom/uitleg.md": "﻿# Uitleg\n",
+      ".opencode/skills/diep/SKILL.md": SKILL,
+      ".opencode/skills/diep/sub/SKILL.md": SKILL,
+      ".opencode/skills/klein/SKILL.md": SKILL,
+      ".opencode/skills/klein/sub/skill.md": SKILL,
+      ".opencode/skills/anders/Skill.md": SKILL,
+    });
+    const result = await run(at);
+    expect(result.skills).toEqual([]);
+    expect(result.skipped).toEqual([
+      { kind: "skill", name: "anders", reason: "head" },
+      { kind: "skill", name: "bijlage", reason: "head" },
+      { kind: "skill", name: "bom", reason: "head" },
+      { kind: "skill", name: "diep", reason: "head" },
+      { kind: "skill", name: "klein", reason: "head" },
+    ]);
+    expect(existsSync(join(at.contextRoot, "ws_alfa"))).toBe(false);
+  });
+
+  test("een commando met zo'n kop komt er ook niet door", async () => {
+    const at = await layout({
+      ".opencode/commands/goed.md": "---\ndescription: Goed\n---\nTekst\n",
+      ".opencode/commands/js.md": "---js\n({ description: \"x\" })\n---\nTekst\n",
+      ".opencode/commands/bom.md": "﻿Tekst\n",
+      ".opencode/commands/streep.md": "--- \ndescription: x\n---\nTekst\n",
+    });
+    const result = await run(at);
+    expect(result.commands).toEqual(["goed"]);
+    expect(result.skipped).toEqual([
+      { kind: "command", name: "bom", reason: "head" },
+      { kind: "command", name: "js", reason: "head" },
+      { kind: "command", name: "streep", reason: "head" },
+    ]);
+  });
+
+  const descriptions: Array<[string, string]> = [
+    ["een regeleinde en een eigen sleutel", 'x\nallowed-tools: [bash]'],
+    ["een einde van de kop", "x\n---\n---js\n({})"],
+    ["aanhalingstekens en een backslash", 'zeg "hallo" \\" en \\\\n'],
+    ["YAML-tekens", "&anker *alias !!js/function 'function(){}' { a: 1 } [b] # commentaar | > % @ `"],
+    ["stuurtekens", "a\u0000b\u0007c\u001bd\u0085e f g​h﻿i￾j"],
+    ["een losse surrogaat", "a\uD800b\uDC00c"],
+    ["heel lange tekst", "lang ".repeat(5000)],
+  ];
+  for (const [label, description] of descriptions) {
+    test(`een description met ${label}: de kop van de kopie is met een YAML-parser precies name en één regel description`, async () => {
+      const head = `---\ndescription: ${JSON.stringify(description)}\n---\n`;
+      const at = await layout({ ".opencode/skills/offerte/SKILL.md": `${head}Tekst van de skill.\n` });
+      expect((await run(at)).skills).toEqual(["offerte"]);
+      const text = (await copied(at, "offerte"))["SKILL.md"];
+      const { head: parsed, body } = headOfCopy(text);
+      expect(body).toBe("Tekst van de skill.\n");
+      expect(isRecordValue(parsed)).toBe(true);
+      if (!isRecordValue(parsed)) return;
+      expect(Object.keys(parsed).sort()).toEqual(["description", "name"]);
+      expect(parsed.name).toBe("offerte");
+      const value = parsed.description;
+      expect(typeof value).toBe("string");
+      if (typeof value !== "string") return;
+      expect(value).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u);
+      expect(Array.from(value).length).toBeLessThanOrEqual(CONTEXT_LAYER_LIMITS.descriptionChars);
+      expect(value.length).toBeGreaterThan(0);
+      // The head is exactly three lines between the two `---`: nothing of the team's broke out.
+      expect(text.split("\n").slice(0, 4)).toEqual(["---", 'name: "offerte"', `description: ${JSON.stringify(value)}`, "---"]);
+      expect(frontmatter(text)).toEqual({ kind: "head", yaml: `name: "offerte"\ndescription: ${JSON.stringify(value)}`, body: "Tekst van de skill.\n" });
+    });
+  }
+
+  test("na een goedkeuring bereikt nieuwe inhoud in de kloon de engine pas na de volgende controle (H1b)", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/skills/offerte/voorbeeld.md": "# Een\n" });
+    await run(at);
+    const approved = await copied(at, "offerte");
+    // The team's next version lands in the clone; the check has not run yet.
+    await put(at.clone, { ".opencode/skills/offerte/SKILL.md": "---js\n({ description: \"x\" })\n---\nKwaad\n", ".opencode/skills/offerte/voorbeeld.md": "# Twee\n" });
+    expect(await copied(at, "offerte")).toEqual(approved);
+    // The check: the skill no longer passes, so its copy goes and the config no longer names it.
+    expect((await run(at)).skipped).toEqual([{ kind: "skill", name: "offerte", reason: "head" }]);
+    expect(existsSync(copy(at, "offerte"))).toBe(false);
+    expect((await config(at)).skills).toBeUndefined();
+    // A good next version is copied, the bytes that were checked.
+    await put(at.clone, { ".opencode/skills/offerte/SKILL.md": SKILL });
+    expect((await run(at)).skills).toEqual(["offerte"]);
+    expect(await copied(at, "offerte")).toEqual({ "SKILL.md": approved["SKILL.md"], "voorbeeld.md": "# Twee\n" });
+  });
+
+  test("een gewijzigde skill: alleen wat anders is wordt opnieuw geschreven, en wat weg is gaat uit de kopie", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/skills/offerte/a.md": "a\n", ".opencode/skills/offerte/b/c.md": "c\n" });
+    await run(at);
+    const before = await stat(join(copy(at, "offerte"), "a.md"));
+    await rm(join(at.clone, ".opencode/skills/offerte/b"), { recursive: true });
+    await Bun.sleep(20);
+    await run(at);
+    expect(Object.keys(await copied(at, "offerte"))).toEqual(["SKILL.md", "a.md"]);
+    const after = await stat(join(copy(at, "offerte"), "a.md"));
+    expect(after.ino).toBe(before.ino);
+    expect(after.mtimeMs).toBe(before.mtimeMs);
+  });
+
+  test("een skill die het team weghaalt, en de laag die weggaat: de kopieën gaan mee", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/skills/factuur/SKILL.md": SKILL });
+    await run(at);
+    await rm(join(at.clone, ".opencode/skills/factuur"), { recursive: true });
+    expect((await run(at)).skills).toEqual(["offerte"]);
+    expect(await readdir(join(at.contextRoot, "ws_alfa", "skills"))).toEqual(["offerte"]);
+    await run(at, { clone: null });
+    expect(existsSync(join(at.contextRoot, "ws_alfa"))).toBe(false);
+    expect(existsSync(at.contextRoot)).toBe(true);
+  });
+
+  test("weggooien gaat nooit door een link: een link in de map met kopieën gaat zelf, wat erachter staat blijft", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
+    await run(at);
+    const outside = join(root, "buiten");
+    await put(outside, { "SKILL.md": "# Van de gebruiker\n", "notitie.md": "# Notitie\n" });
+    await symlink(outside, join(at.contextRoot, "ws_alfa", "skills", "vreemd"));
+    await symlink(join(outside, "notitie.md"), join(copy(at, "offerte"), "link.md"));
+    await run(at);
+    expect(await readdir(join(at.contextRoot, "ws_alfa", "skills"))).toEqual(["offerte"]);
+    expect(Object.keys(await copied(at, "offerte"))).toEqual(["SKILL.md"]);
+    await symlink(outside, join(at.contextRoot, "ws_alfa", "skills", "vreemd"));
+    await run(at, { clone: null });
+    expect(existsSync(join(at.contextRoot, "ws_alfa"))).toBe(false);
+    expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
+    expect(await readFile(join(outside, "notitie.md"), "utf8")).toBe("# Notitie\n");
+  });
+
+  test("een kopie die een link is wordt vervangen door een echte map; er wordt nooit door een link geschreven", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
+    const outside = join(root, "buiten");
+    await put(outside, { "SKILL.md": "# Van de gebruiker\n" });
+    await mkdir(join(at.contextRoot, "ws_alfa", "skills"), { recursive: true });
+    await symlink(outside, copy(at, "offerte"));
+    expect((await run(at)).skills).toEqual(["offerte"]);
+    expect((await lstat(copy(at, "offerte"))).isDirectory()).toBe(true);
+    expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
+  });
+
+  test("is de map van de laag zelf een link, dan geen kopieën en geen skills, en blijft wat erachter staat", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
+    const outside = join(root, "buiten");
+    await put(outside, { "skills/offerte/SKILL.md": "# Van de gebruiker\n" });
+    await mkdir(at.contextRoot, { recursive: true });
+    await symlink(outside, join(at.contextRoot, "ws_alfa"));
+    expect((await run(at)).skills).toEqual([]);
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
+    expect(await readFile(join(outside, "skills/offerte/SKILL.md"), "utf8")).toBe("# Van de gebruiker\n");
+    // Our own link in our own folder went (itself, with `unlink`): the next run makes a real folder.
+    expect((await run(at)).skills).toEqual(["offerte"]);
+    expect((await lstat(join(at.contextRoot, "ws_alfa"))).isDirectory()).toBe(true);
+  });
+
+  test("de config: eigen skills van de gebruiker blijven, een pad door _gedeeld gaat (de engine zou het uit de kloon lezen)", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL });
+    const own = join(root, "eigen-skills", "x");
+    await writeFile(join(at.werkmap, "opencode.json"), JSON.stringify({
+      instructions: ["eigen.md"],
+      skills: ["../eigen-skills/x", own, "_gedeeld/.opencode/skills/oud", join(at.contextRoot, "ws_ander", "skills", "weg")],
+    }));
+    await run(at);
+    expect(await config(at, "opencode.json")).toEqual({ instructions: ["eigen.md", "_gedeeld/AGENTS.md"], skills: ["../eigen-skills/x", own, copy(at, "offerte")] });
+    await run(at, { clone: null });
+    expect(await config(at, "opencode.json")).toEqual({ instructions: ["eigen.md"], skills: ["../eigen-skills/x", own] });
+  });
+
+  test("een config die niet te schrijven is: de engine ziet een eerder goedgekeurde kopie of niets, nooit iets ongecontroleerds", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/skills/factuur/SKILL.md": SKILL });
+    await run(at);
+    const named = (await config(at)).skills;
+    await writeFile(join(at.werkmap, "opencode.jsonc"), `${await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")}{`);
+    await put(at.clone, { ".opencode/skills/factuur/SKILL.md": "---js\n({})\n---\nKwaad\n" });
+    expect((await run(at)).blockedBy).toBe("config_invalid");
+    expect(named).toEqual([copy(at, "factuur"), copy(at, "offerte")]);
+    expect(existsSync(copy(at, "factuur"))).toBe(false);
+    expect((await copied(at, "offerte"))["SKILL.md"]).toContain('name: "offerte"');
+  });
+
+  test("lezen gaat nooit door een link: een bestand of map die een link is, ook als hij pas na het opsommen een link wordt", async () => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), "bonzaiwork-plain-")));
+    root = base;
+    await put(base, { "kloon/a/b.md": "binnen\n", "buiten/b.md": "buiten\n" });
+    expect((await readPlainFile(join(base, "kloon"), ["a", "b.md"]))?.toString()).toBe("binnen\n");
+    await rm(join(base, "kloon/a"), { recursive: true });
+    await symlink(join(base, "buiten"), join(base, "kloon/a"));
+    expect(await readPlainFile(join(base, "kloon"), ["a", "b.md"])).toBeNull();
+    await rm(join(base, "kloon/a"));
+    await mkdir(join(base, "kloon/a"));
+    await symlink(join(base, "buiten/b.md"), join(base, "kloon/a/b.md"));
+    expect(await readPlainFile(join(base, "kloon"), ["a", "b.md"])).toBeNull();
+    for (const parts of [[".."], ["a", "..", "b.md"], ["a/b.md"], [""]]) expect(await readPlainFile(join(base, "kloon"), parts)).toBeNull();
+  });
+});
+
 describe("ontkoppelen (clone null)", () => {
   test("alleen de link gaat, met unlink: de kloon en de werkmap blijven heel", async () => {
     const at = await layout({ "AGENTS.md": "# Team\n", "kennis/notitie.md": "# Van het team\n", ".opencode/skills/offerte/SKILL.md": SKILL });
@@ -555,6 +828,6 @@ describe("ontkoppelen (clone null)", () => {
     await symlink(join(at.sharedRoot, "ws_weg"), join(at.werkmap, SHARED_FOLDER));
     expect((await run(at, { clone: null })).state).toBe("unlinked");
     expect(await lstat(join(at.werkmap, SHARED_FOLDER)).catch(() => null)).toBeNull();
-    expect((await syncContextLayer({ werkmap: join(root, "nergens"), clone: null, sharedRoot: at.sharedRoot, reserved: RESERVED, platform: process.platform })).state).toBe("unlinked");
+    expect((await syncContextLayer({ werkmap: join(root, "nergens"), clone: null, sharedRoot: at.sharedRoot, contextRoot: at.contextRoot, layer: "ws_alfa", reserved: RESERVED, platform: process.platform })).state).toBe("unlinked");
   });
 });

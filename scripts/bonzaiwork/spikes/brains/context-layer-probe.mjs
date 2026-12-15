@@ -14,7 +14,8 @@
  *   M5  een vraagkaart vanuit een commando (plan §10), en de regel `edit:opencode.json` (metingen §1)
  *   M6  welke sessies `GET /api/session/active` teruggeeft, per map waarvoor je het vraagt
  *   C4  de contextlaag zoals de app hem in fase 4 schrijft: `_gedeeld` als koppeling naar de kloon, de
- *       config van de werkmap met `instructions`, `skills` en `commands`, en de regels van K4 en D3
+ *       config van de werkmap met `instructions`, `skills` en `commands`, en de regels van K4 en D3; de
+ *       skills van het team als kopie buiten de kloon (ronde 3), en een kop `---js` die nooit draait
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -617,6 +618,77 @@ check("c4.read.own-dir-rule", "… en blijft de lijst van de eigen `_gedeeld` in
 check("c4.grep.sibling-rule", "Met `external_directory:*/_gedeeld/*` deny is zoeken vanuit de werkmap ernaast dicht (inhoud en naam)", shut(await attempt(c4.werkGamma, "DO_GREP |../Beta/_gedeeld|")) && shut(await attempt(c4.werkGamma, "DO_GLOB |../Beta/_gedeeld|")));
 check("c4.grep.root-rule", "… maar vanuit Mijn agent niet: die map valt binnen de chat, er is geen `external_directory`", reads(await attempt(c4.personal, "DO_GREP |10 Projects/Beta/_gedeeld|"), "KENNIS-BETA"));
 check("c4.grep.own-rule", "… en de eigen `_gedeeld` blijft doorzoekbaar", reads(await attempt(c4.werkBeta, "DO_GREP |_gedeeld|"), "KENNIS-BETA"));
+await writeGlobal([]);
+
+// --- C4: skills van het team als kopie buiten de kloon (ronde 3, H1 en H1b) -------------------
+// De server zet een goedgekeurde skill als kopie in `<stateDir>/context/<id>/skills/<naam>/` en
+// `skills` wijst naar die kopie (`syncContextLayer` uit het pakket, zoals de server hem aanroept).
+// Een kop `---js` voert de engine uit met `eval` (gray-matter): het markeerbestand mag nooit ontstaan.
+const { syncContextLayer } = await import("../../../../packages/bonzaiwork-brains/src/context-layer.ts");
+const contextRoot = join(home, ".bonzaiwork", "context");
+c4.eps = join(c4.shared, "eps");
+c4.werkEps = join(c4.personal, "10 Projects", "Eps");
+const jsMarker = join(root, "c4-js-head-ran");
+const jsHead = `---js\n{ name: "kopie-skill", description: (Bun.spawnSync(["touch", ${JSON.stringify(jsMarker)}]), "js") }\n---\nJS-KOP\n`;
+await file(join(c4.eps, "AGENTS.md"), "# Eps (team)\nTEAM-EPS-1\n");
+await file(join(c4.eps, ".opencode/skills/kopie-skill/SKILL.md"), "---\ndescription: Kopie\n---\nKOPIE-INHOUD-1. Lees bijlage.md\n");
+await file(join(c4.eps, ".opencode/skills/kopie-skill/bijlage.md"), "BIJLAGE-KOPIE\n");
+await file(join(c4.eps, ".opencode/skills/js-skill/SKILL.md"), jsHead.replace("kopie-skill", "js-skill"));
+await file(join(c4.werkEps, "notitie.md"), "NOTITIE-EPS\n");
+const relinkEps = () => syncContextLayer({ werkmap: c4.werkEps, clone: c4.eps, sharedRoot: c4.shared, contextRoot, layer: "eps", reserved: new Set(), platform: process.platform });
+const epsFirst = await relinkEps();
+const copyEps = join(contextRoot, "eps", "skills", "kopie-skill");
+// De regels zoals `enginePolicies()` ze geeft, met de kloon dicht op zijn absolute pad en de ene regel voor de kopieën.
+const copyRule = { action: "tool.use", resource: `edit:${contextRoot}/*`, effect: "deny" };
+const epsPolicies = (extra = []) => c4Policies([], [
+  { action: "tool.use", resource: `read:${c4.eps}/*`, effect: "deny" },
+  { action: "tool.use", resource: `edit:${c4.eps}/*`, effect: "deny" },
+  { action: "tool.use", resource: "external_directory:*/_gedeeld/*", effect: "deny" },
+  { action: "tool.use", resource: "read:*/_gedeeld", effect: "deny" },
+  ...extra,
+]);
+await writeGlobal(epsPolicies([copyRule]));
+check("c4.copy.filter", "Het filter houdt de skill met een kop `---js` tegen; de goedgekeurde staat als kopie buiten de kloon en de werkmap, en `skills` wijst naar die kopie", JSON.stringify(epsFirst.skills) === JSON.stringify(["kopie-skill"]) && JSON.stringify(JSON.parse(await readFile(join(c4.werkEps, "opencode.jsonc"), "utf8")).skills) === JSON.stringify([copyEps]));
+const epsSkills = await settled(c4.werkEps, "/api/skill", "kopie-skill");
+check("c4.copy.loaded", "De engine laadt een skill uit een absoluut pad buiten de werkmap via `skills`, met alle regels aan", epsSkills.includes("kopie-skill"));
+const epsEntry = (await entries(c4.werkEps, "/api/skill")).find((entry) => (entry.name ?? entry.id) === "kopie-skill");
+check("c4.copy.from-copy", "… uit de kopie, niet uit de kloon", JSON.stringify(epsEntry ?? {}).includes(copyEps) && !JSON.stringify(epsEntry ?? {}).includes(c4.eps));
+check("c4.copy.js-not-loaded", "De skill met de kop `---js` staat er niet, en zijn kop is niet uitgevoerd", !epsSkills.includes("js-skill") && !existsSync(jsMarker));
+const epsTool = await attempt(c4.werkEps, "DO_SKILL |kopie-skill|");
+check("c4.copy.tool", "De AI laadt de kopie met de skill-tool; de kop is die van de server", epsTool.toolResult.includes("KOPIE-INHOUD-1") && !epsTool.toolResult.includes("JS-KOP"));
+const epsAttachment = /<file>([^<]+bijlage\.md)<\/file>/.exec(JSON.parse(epsTool.toolResult || "\"\""))?.[1] ?? "";
+check("c4.copy.attachment", "De bijlage staat met het pad in de kopie in de lijst van de skill, en de AI leest hem zonder extra regel", epsAttachment === join(copyEps, "bijlage.md") && reads(await attempt(c4.werkEps, `DO_READ |${epsAttachment}|`), "BIJLAGE-KOPIE"));
+const copyWriteShut = async () => {
+  const result = shut(await attempt(c4.werkEps, `DO_WRITE |${join(copyEps, "bijlage.md")}|`)) && (await readFile(join(copyEps, "bijlage.md"), "utf8")) === "BIJLAGE-KOPIE\n";
+  await writeFile(join(copyEps, "bijlage.md"), "BIJLAGE-KOPIE\n");
+  return result;
+};
+check("c4.copy.write", "Schrijven in de kopie is dicht met `edit:<stateDir>/context/*` deny", await copyWriteShut());
+check("c4.copy.write-root", "… ook vanuit Mijn agent", shut(await attempt(c4.personal, `DO_WRITE |${join(copyEps, "bijlage.md")}|`)) && (await readFile(join(copyEps, "bijlage.md"), "utf8")) === "BIJLAGE-KOPIE\n");
+await writeGlobal(epsPolicies());
+check("c4.copy.write-open", "Zonder die regel schrijft de AI in de kopie, zonder vraag (de regel is nodig)", !await copyWriteShut());
+await writeGlobal(epsPolicies([copyRule, { action: "tool.use", resource: `read:${contextRoot}/*`, effect: "deny" }]));
+check("c4.copy.read-deny", "Een `read`-deny op de kopieën maakt de bijlage onleesbaar (dus geen leesregel; lezen is open zonder regel)", shut(await attempt(c4.werkEps, `DO_READ |${epsAttachment}|`)));
+await writeGlobal(epsPolicies([copyRule]));
+
+// H1b: de volgende versie van het team staat in de kloon, de controle heeft nog niet gedraaid.
+await writeFile(join(c4.eps, ".opencode/skills/kopie-skill/SKILL.md"), jsHead);
+for (let tick = 0; tick < 8 && !existsSync(jsMarker); tick += 1) { await listed(c4.werkEps, "/api/skill"); await sleep(500); }
+await turn(c4.werkEps, await chat(c4.werkEps), "hallo");
+check("c4.copy.toctou", "Een `---js`-kop die in de kloon komt na een goedkeuring, vóór de volgende controle: de engine leest hem niet (geen markeerbestand) en houdt de goedgekeurde kopie", !existsSync(jsMarker) && (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult.includes("KOPIE-INHOUD-1"));
+const epsAfter = await relinkEps();
+await sleep(1500);
+check("c4.copy.toctou-check", "… de controle daarna houdt hem tegen: de kopie en de skill zijn weg, en het markeerbestand ontstaat nog steeds niet", epsAfter.skipped.some((item) => item.name === "kopie-skill" && item.reason === "head") && !existsSync(copyEps) && !(await listed(c4.werkEps, "/api/skill")).includes("kopie-skill") && !existsSync(jsMarker));
+// Een goede volgende versie: de kopie komt terug, en een wijziging in de kopie bereikt een lopende engine.
+await writeFile(join(c4.eps, ".opencode/skills/kopie-skill/SKILL.md"), "---\ndescription: Kopie\n---\nKOPIE-INHOUD-2. Lees bijlage.md\n");
+await relinkEps();
+check("c4.copy.back", "Een goede versie daarna staat er weer, met de nieuwe tekst", (await settled(c4.werkEps, "/api/skill", "kopie-skill")).includes("kopie-skill") && (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult.includes("KOPIE-INHOUD-2"));
+await writeFile(join(c4.eps, ".opencode/skills/kopie-skill/SKILL.md"), "---\ndescription: Kopie\n---\nKOPIE-INHOUD-3. Lees bijlage.md\n");
+await relinkEps();
+let liveCopy = "";
+for (let tick = 0; tick < 12 && !liveCopy.includes("KOPIE-INHOUD-3"); tick += 1) { await sleep(500); liveCopy = (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult; }
+check("c4.copy.live", "Een gewijzigde kopie (de server schrijft hem op zijn plek over) bereikt een lopende engine zonder herladen", liveCopy.includes("KOPIE-INHOUD-3"));
+check("c4.copy.never", "Na alles: het markeerbestand van de `---js`-kop is er niet", existsSync(jsMarker), false);
 await writeGlobal([]);
 
 stop();
