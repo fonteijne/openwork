@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bundledGit, createGit } from "../src/git.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
-import { commandReferences, commandRunsShell, configVariable, personalRefuses, unsafePath, withLocalExcludes } from "../src/trust.ts";
+import { commandReferences, commandRunsShell, configVariable, normalPath, personalRefuses, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
 describe("geheimenscan (plan §7.2)", () => {
   test("namen en inhoud", () => {
@@ -151,6 +151,11 @@ describe("commando's, namen en uitsluitingen", () => {
 
   test("geen variabele van de config", () => {
     for (const text of ["Gebruik {bestand} en {env}.", "Een {{file}} in sjabloontaal", "env: file: {x}"]) expect(configVariable(text)).toBe(false);
+  });
+
+  test("een pad in zijn gewone vorm (F4)", () => {
+    for (const path of ["a.md", "k/b.md", "k/v1..2.md", "10 Projects/Beta/a.md", ".obsidian/x.md"]) expect(normalPath(path)).toBe(true);
+    for (const path of ["", ".", "..", "./a.md", "a.md/", "/a.md", "k//b.md", "k/./b.md", "k/../a.md"]) expect(normalPath(path)).toBe(false);
   });
 
   test("een naam die git niet zeker als patroon houdt", () => {

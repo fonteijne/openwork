@@ -523,7 +523,8 @@ wordt (`.obsidian`, `.trash`, `.logseq`, `_bewaard`, `_gedeeld` in een werkmap),
 is uitgesloten (`excluded`) en `_tools/` in de wortel; op elke diepte, zonder op hoofdletters te letten. Alleen deze
 regels bepalen wat gedeeld wordt: een
 `.gitignore` in de map telt niet. Eigen skills en commando's blijven dus op het apparaat waar ze gemaakt zijn
-en werken daar gewoon; de app meldt dat niet, het is het ontwerp. Komt er iets van de lijst binnen, dan wordt er niets
+en werken daar gewoon; de app meldt dat niet, het is het ontwerp. Komt er iets van de lijst binnen, of een bestand
+groter dan 10 MB, dan wordt er niets
 bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt ("Opnieuw proberen"; `repairable: false`).
 Dat geldt ook voor wat maar één commit lang in de privérepo stond: dan moet de privérepo terug naar een stand van
 ervoor. Er is geen kaart om het toe te staan. "Zet deze notitie terug" en "Draai deze beurt terug" zetten zoiets nooit

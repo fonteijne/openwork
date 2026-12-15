@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
-import { KEPT_FOLDER, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
+import { KEPT_FOLDER, normalPath, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -175,13 +175,16 @@ type Outside = { kind: "file"; content: Buffer; mode: number } | { kind: "link";
 /** A file as git records it: its path and mode. */
 type TreeEntry = { path: string; mode: string };
 
-/** The added and changed files of a raw diff (`-z --no-renames`), with the mode they get. */
-function rawEntries(output: string): TreeEntry[] {
+/** An added or changed file of a raw diff, with the object it gets. */
+type RawEntry = TreeEntry & { object: string };
+
+/** The added and changed files of a raw diff (`-z --no-renames`), with the mode and object they get. */
+function rawEntries(output: string): RawEntry[] {
   const fields = splitNul(output);
-  const entries: TreeEntry[] = [];
+  const entries: RawEntry[] = [];
   for (let at = 0; at + 1 < fields.length; at += 2) {
-    const [, mode, , , status] = fields[at].split(" ");
-    if (status !== "D" && mode) entries.push({ path: fields[at + 1], mode });
+    const [, mode, , object, status] = fields[at].split(" ");
+    if (status !== "D" && mode && object) entries.push({ path: fields[at + 1], mode, object });
   }
   return entries;
 }
@@ -413,9 +416,8 @@ export class BrainSync {
     return this.lock(async () => {
       if (this.receives) return this.statusNow();
       // Plain folder names only: no glob, no `:` magic, no `.` or `..` part (that is the whole brain,
-      // review #5); and git reads them literally.
-      const plain = (folder: string) => folder.split("/").every((part) => part !== "" && part !== "." && part !== "..");
-      const excluded = [...new Set(folders.map((folder) => folder.trim().replace(/^\/+|\/+$/g, "")).filter((folder) => folder && plain(folder) && !/[*?[\]:\\]/.test(folder) && !unsafePath(folder)))].sort();
+      // review #5; `normalPath`); and git reads them literally.
+      const excluded = [...new Set(folders.map((folder) => folder.trim().replace(/^\/+|\/+$/g, "")).filter((folder) => normalPath(folder) && !/[*?[\]:\\]/.test(folder) && !unsafePath(folder)))].sort();
       await this.persist({ excluded });
       await this.writeLocalExcludes();
       for (const folder of excluded) await this.run(["--literal-pathspecs", "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", folder]);
@@ -683,7 +685,10 @@ export class BrainSync {
   private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
     const found = await this.refusedIncoming(head, remote);
     if (found) {
-      this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal) };
+      const message = found.refusal === "too_large"
+        ? SYNC_MESSAGES.incomingTooLarge(found.path, this.options.sizeLimitBytes ?? SIZE_LIMIT)
+        : SYNC_MESSAGES.incomingRefused(found.path, found.refusal);
+      this.problem = { kind: "error", cause: "incoming", message };
       this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
       return false;
     }
@@ -696,14 +701,32 @@ export class BrainSync {
     return true;
   }
 
-  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; refusal: Refusal } | null> {
+  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
     const commits = await this.ok(["rev-list", remote, ...(head ? ["--not", head] : [])]);
-    const changes = commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "";
-    for (const entry of [...await this.treeEntries(remote), ...rawEntries(changes)]) {
+    const changes = rawEntries(commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "");
+    for (const entry of [...await this.treeEntries(remote), ...changes]) {
       const refusal = this.refuses(entry.path, entry.mode);
       if (refusal) return { path: entry.path, refusal };
     }
-    return null;
+    const large = await this.tooLargeIncoming(changes);
+    return large ? { path: large, refusal: "too_large" } : null;
+  }
+
+  /**
+   * The first file that comes in larger than what the brain shares itself (`sizeLimitBytes`; F3), in any
+   * commit on the way: what is in the tree that comes in and not in this history, came in with one of them.
+   * By the size git keeps of each object, without reading what is in it.
+   */
+  private async tooLargeIncoming(changes: readonly RawEntry[]): Promise<string | null> {
+    const objects = [...new Set(changes.map((entry) => entry.object))];
+    if (!objects.length) return null;
+    const limit = this.options.sizeLimitBytes ?? SIZE_LIMIT;
+    const sizes = new Map<string, number>();
+    for (const line of (await this.ok(["cat-file", "--batch-check=%(objectname) %(objectsize)"], { input: `${objects.join("\n")}\n` })).split("\n")) {
+      const [object, size] = line.split(" ");
+      if (object && size) sizes.set(object, Number(size));
+    }
+    return changes.find((entry) => (sizes.get(entry.object) ?? 0) > limit)?.path ?? null;
   }
 
   /**
@@ -1193,11 +1216,12 @@ export class BrainSync {
   /**
    * "Zet deze notitie terug" (personal): the file as it was before `commit`, as a commit of its own. Only
    * a regular file the rule lets through (W1): never a link, a skill or a setting of the engine, which
-   * stay as they are on this computer. The path is a path, never a pattern.
+   * stay as they are on this computer. The path is a path, never a pattern, and only in its plain form
+   * (`normalPath`, F4): looked up and compared as one and the same.
    */
   restoreFile(commit: string, path: string): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.receives || path.includes("..") || !await this.guard()) return this.statusNow();
+      if (this.receives || !normalPath(path) || !await this.guard()) return this.statusNow();
       await this.commitOwn();
       this.warnings = [];
       if (!await this.ownTurn(commit)) return this.statusNow();

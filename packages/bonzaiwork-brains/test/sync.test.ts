@@ -1565,6 +1565,60 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
   });
 });
 
+describe("wat binnenkomt heeft dezelfde grens als wat het brein deelt (fase 4, ronde 6, F3)", () => {
+  test("een notitie boven de grens wordt niet aangenomen, ook niet als ze alleen onderweg zo groot was; de fout noemt het pad", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna", { sizeLimitBytes: 1024 });
+    await world.seed({ "groot.md": "x".repeat(2048), "knowledge/b.md": "b\n" }, "groot");
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("groot.md", 1024));
+    expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase|blob)\b/i);
+    expect(existsSync(join(a.path, "groot.md"))).toBe(false);
+    expect(existsSync(join(a.path, "knowledge/b.md"))).toBe(false);
+    // Made small again in a later commit: it was in the history on the way, so still not taken.
+    await world.seed({ "groot.md": "klein\n" }, "klein");
+    expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingTooLarge("groot.md", 1024));
+    expect(existsSync(join(a.path, "groot.md"))).toBe(false);
+  });
+
+  test("precies op de grens komt gewoon binnen, en de standaardgrens is 10 MB", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna", { sizeLimitBytes: 1024 });
+    await world.seed({ "rand.md": "x".repeat(1024) }, "rand");
+    expect((await a.sync.prepareTurn()).error).toBeNull();
+    expect(await readFile(join(a.path, "rand.md"), "utf8")).toBe("x".repeat(1024));
+    expect(SYNC_MESSAGES.incomingTooLarge("a.md", 10 * 1024 * 1024)).toContain("groter is dan 10 MB");
+  });
+});
+
+describe("terugzetten neemt alleen een pad in zijn gewone vorm (fase 4, ronde 6, F4)", () => {
+  test("./a.md, a//b.md, /a.md, a.md/ en .. worden geweigerd voor er iets gebeurt; de notitie blijft", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write("a.md", "v1\n");
+    await a.write("k/b.md", "b1\n");
+    await a.sync.finishTurn({ title: "t1", chatId: "s" });
+    await a.write("a.md", "v2\n");
+    await a.write("k/b.md", "b2\n");
+    await a.sync.finishTurn({ title: "t2", chatId: "s" });
+    const [latest] = await a.sync.history();
+    for (const path of ["./a.md", "a.md/", "/a.md", "k//b.md", "k/./b.md", "k/../a.md", "", "."]) {
+      await a.sync.restoreFile(latest.commit, path);
+      expect(await readFile(join(a.path, "a.md"), "utf8")).toBe("v2\n");
+      expect(await readFile(join(a.path, "k/b.md"), "utf8")).toBe("b2\n");
+    }
+    expect((await a.sync.history())[0].commit).toBe(latest.commit);
+    // A name with two dots in it is a name, not a step up.
+    await a.write("k/v1..2.md", "x\n");
+    await a.sync.finishTurn({ title: "t3", chatId: "s" });
+    await a.write("k/v1..2.md", "y\n");
+    await a.sync.finishTurn({ title: "t4", chatId: "s" });
+    await a.sync.restoreFile((await a.sync.history())[0].commit, "k/v1..2.md");
+    expect(await readFile(join(a.path, "k/v1..2.md"), "utf8")).toBe("x\n");
+  });
+});
+
 describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
   test("een .gitignore van B die een uitgesloten map, de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
     world = await createWorld();

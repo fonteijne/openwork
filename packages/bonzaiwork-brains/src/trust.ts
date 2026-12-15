@@ -20,6 +20,15 @@ export function unsafePath(path: string): boolean {
 }
 
 /**
+ * A relative path in the one form git records it (F4): not empty, no `/` at the start or the end, no empty
+ * part, no `.` or `..` part. Anything else is refused before it is looked up, so that the path looked up is
+ * the path compared.
+ */
+export function normalPath(path: string): boolean {
+  return path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+}
+
+/**
  * The text as the engine may see it, and as a normaliser would: as it is, and in NFKC without
  * invisible format characters (a full-width `！` is `!` there, a zero-width space is gone). A NUL
  * is never in text (`isText`); it marks an argument below, so one in the input goes first.

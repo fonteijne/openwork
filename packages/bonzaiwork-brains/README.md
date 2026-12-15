@@ -28,14 +28,16 @@ Twee soorten (`BrainKind`):
   gaat vanaf nu uit de geschiedenis en blijft op schijf zoals het is; een gedeelde notitie die hier een link wordt,
   houdt haar gedeelde versie. Komt er iets binnen wat de regel weigert (vóór elke vorm van samenvoegen, ook bij het
   eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar mijn versie apart"), dan wordt er niets
-  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`). De controle kijkt naar de stand
+  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`). Net zo voor een bestand dat
+  groter is dan wat het brein zelf deelt (`sizeLimitBytes`, 10 MB; `SYNC_MESSAGES.incomingTooLarge`), geteld naar de
+  omvang die git van elk object kent, zonder de inhoud te lezen. De controle kijkt naar de stand
   die binnenkomt én naar elke commit onderweg, tegen elk van zijn ouders (ook een samenvoeging aan de andere kant):
   wat de regel weigert, komt ook niet voor één commit in de geschiedenis. Weghalen is dan niet genoeg; de privérepo
   moet terug naar een stand van ervoor. Duizend commits kosten zo een paar honderd milliseconden. Er komt ook niets
   binnen op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een bestand waar een
   map komt: git zou het zonder vragen overschrijven; `SYNC_MESSAGES.incomingOverLocal`). "Zet deze notitie
   terug" en "Draai deze beurt terug" werken alleen op een beurt van de eigen geschiedenis, met een pad dat geen
-  patroon is, en zetten niets op schijf wat de regel weigert (een beurt die zoiets veranderde, wordt niet
+  patroon is en in zijn gewone vorm staat (geen `./`, lege delen, `..` of `/` voor- of achteraan; `normalPath`), en zetten niets op schijf wat de regel weigert (een beurt die zoiets veranderde, wordt niet
   teruggedraaid); wat de AI bij "Laat de AI het samenvoegen" maakt, gaat door dezelfde regel voor het wordt
   vastgelegd.
   Bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat: speelt het de eigen, nog niet
