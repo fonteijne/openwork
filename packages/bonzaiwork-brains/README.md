@@ -121,7 +121,7 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
 - **Eén controle, twee momenten.** `notesProblems` (`src/share.ts`) is de ene plek voor de regels van de notities: de
   padregel (`sharedPathRefusal`), de grenzen (`SHARE_LIMITS`), onzichtbare tekens (`HIDDEN_CHARACTER` in
   `src/trust.ts`, de klasse die de contextlaag ook gebruikt: alles wat Unicode als onzichtbaar te negeren telt, en
-  U+200D alleen tussen twee emoji), geheimen (ook in de tekst zonder wat niets toont), code voor Obsidian, twee schrijfwijzen van één
+  U+200D alleen tussen twee emoji), geheimen (in de tekst en in het pad, ook zonder wat niets toont), code voor Obsidian, twee schrijfwijzen van één
   map of notitie binnen het voorstel, en het totaal. Hij draait bij het voorstel (nog eens op de tekst met de
   regeleinden van het team) en bij het akkoord in `planNotes` op wat echt geschreven wordt, ook het samenvoegsel. De
   titel komt in de geschiedenis van het team en wordt ook op geheimen gescand.

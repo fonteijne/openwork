@@ -1467,6 +1467,8 @@ export class BrainSync {
       const team = plan.find((note) => note.path === problem.path)?.team ?? null;
       return failed("hidden_characters", problem.path, (team === null ? null : hiddenLine(team)) ?? problem.line);
     }
+    // A key in a path: the outcome does not repeat it (S2).
+    if (problem.problem === "unsafe_path" && problem.refusal === "secret") return failed("secret");
     return failed(problem.problem === "obsidian" ? "unknown" : "unsafe_path", problem.path);
   }
 

@@ -379,3 +379,13 @@ test("kan git niet zeggen wat het team negeert, dan geen kaart (S3)", async () =
   expect((await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }])).text).toBe("De gedeelde laag van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij op het tabblad Brein kijkt.");
   expect(await setup_.sharing.list()).toEqual([]);
 });
+
+test("een sleutel in het pad: geen kaart, en de zin herhaalt de sleutel niet (S2)", async () => {
+  const setup_ = await setup();
+  const token = ["gh", "p_", "D".repeat(36)].join("");
+  const refused = await setup_.propose("ses_1", [{ pad: `notes/${token}.md`, inhoud: "# a\n" }]);
+  expect(refused.ok).toBe(false);
+  expect(refused.text).toContain("lijkt op een wachtwoord of sleutel");
+  expect(refused.text).not.toContain(token);
+  expect(await setup_.sharing.list()).toEqual([]);
+});

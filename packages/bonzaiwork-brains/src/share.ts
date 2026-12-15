@@ -194,6 +194,7 @@ export type SharedPathRefusal =
   | "name_git" // `git~1`: git weigert die naam overal (de Windows-kortnaam van `.git`)
   | "too_long"
   | "not_note" // geen Markdown
+  | "secret" // iets wat op een wachtwoord of sleutel lijkt: het pad komt in de geschiedenis van het team (S2)
   | "hidden" // een deel dat met een punt begint
   | "app_folder" // een map van de engine, van Obsidian, van de app (`_gedeeld`, `_bewaard`, `_tools`)
   | "instructions" // `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md`
@@ -213,6 +214,7 @@ export type SharedPathRefusal =
 export function sharedPathRefusal(path: string, existing = false): SharedPathRefusal | null {
   if (HIDDEN_CHARACTER.test(path) || INVISIBLE_MARK.test(path)) return "hidden_characters";
   if (!path || !normalPath(path) || (!existing && unsafePath(path))) return "form";
+  if (secretIn("", path)) return "secret";
   const parts = path.split("/");
   if (parts.some((part) => part.startsWith("."))) return "hidden";
   if (!existing) {

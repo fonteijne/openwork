@@ -432,3 +432,12 @@ test("lukt het bewaren niet als de verzending mislukt, dan staat er toch geen co
   expect(await readFile(join(layer.werkmap, "_bewaard", kept[0], "notities/plan.md"), "utf8")).toBe("# Plan\n\nMijn werk tijdens het versturen\n");
   expect(await clean(layer)).toBe(true);
 });
+
+test("een sleutel in het pad wordt bij het akkoord ook gezien, en de uitkomst noemt het pad niet (S2)", async () => {
+  world = await createWorld();
+  const layer = await world.layer("alfa");
+  const token = ["gh", "p_", "E".repeat(36)].join("");
+  expect(await send(layer, [note(`notes/${token}.md`, "# a\n")])).toEqual({ state: "failed", problem: "secret", path: null, line: null });
+  expect(await teamCount()).toBe(1);
+  expect(await clean(layer)).toBe(true);
+});

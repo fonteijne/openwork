@@ -165,6 +165,8 @@ export const SHARE_MESSAGES = {
     name_git: (path: string) => `${path} heeft een naam die git niet toelaat (git~1); kies een andere naam.`,
     too_long: (path: string) => `${path} is een te lang pad; kies kortere namen.`,
     not_note: (path: string) => `${path} is geen notitie: alleen een .md-bestand kan gedeeld worden.`,
+    // Never the path itself: that would repeat the key (S2).
+    secret: (_path: string) => "Het pad van een notitie lijkt op een wachtwoord of sleutel te bevatten; het pad komt in de geschiedenis van het team. Kies een andere naam.",
     hidden: (path: string) => `${path} heeft een naam die met een punt begint; zo'n verborgen bestand of map deelt BonzaiWork niet.`,
     app_folder: (path: string) => `${path} staat in een map van de AI, van Obsidian of van BonzaiWork; daar zet BonzaiWork geen notitie.`,
     instructions: (path: string) => `${path} is een bestand met instructies voor de AI van het team; dat deelt BonzaiWork niet.`,
