@@ -274,16 +274,11 @@ export function runsInObsidian(content: string, already: string | null = null): 
 }
 
 /**
- * De eerste regel (vanaf 1) met een teken dat de kaart anders toont dan de bytes die gaan (`HIDDEN_CHARACTER`);
- * null als er geen is. Gewoon zijn: een regeleinde, een tab, `\r` direct voor een regeleinde (de regeleinden van
+ * Elke regel (vanaf 1, oplopend, elk één keer) met een teken dat de kaart anders toont dan de bytes die gaan
+ * (`HIDDEN_CHARACTER`). Gewoon zijn: een regeleinde, een tab, `\r` direct voor een regeleinde (de regeleinden van
  * een bestaande notitie, `noteText`), en U+200D tussen twee emoji (`EMOJI_JOINER`): elders kan hij een sleutel
  * voor de controle verbergen of een tekst dragen (ronde 5, S1). Ook in een ander schrift gaat hij dus niet mee.
  */
-export function hiddenLine(content: string): number | null {
-  return hiddenLines(content)[0] ?? null;
-}
-
-/** Elke regel (vanaf 1, oplopend, elk één keer) met zo'n teken (`hiddenLine`). */
 function hiddenLines(content: string): number[] {
   const lines: number[] = [];
   for (const found of content.matchAll(new RegExp(HIDDEN_CHARACTER.source, "gu"))) {
@@ -301,7 +296,7 @@ function hiddenLines(content: string): number[] {
 /**
  * De tekst zoals hij gaat, vastgelegd bij het voorstel (de kaart toont dit, en dit gaat): regeleinden als `\n`, en
  * één regeleinde aan het eind; was de notitie van het team helemaal `\r\n`, dan houdt hij dat. Een losse `\r` blijft
- * staan en wordt geweigerd (`hiddenLine`). Zo zegt een vergelijking per regel van `previous` en `content` hetzelfde
+ * staan en wordt geweigerd (`hiddenLines`). Zo zegt een vergelijking per regel van `previous` en `content` hetzelfde
  * als de bytes.
  */
 export function noteText(content: string, previous: string | null): string {

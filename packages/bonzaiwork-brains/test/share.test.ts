@@ -2,11 +2,17 @@ import { expect, test } from "bun:test";
 
 import { APP_RULES } from "../src/personal.ts";
 import {
-  appendsTo, hiddenLine, notesProblems, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
+  appendsTo, notesProblems, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
 } from "../src/share.ts";
 
 /** One new note through the rules of a proposal. */
 const noteProblem = (path: string, content: string) => notesProblems([{ path, content, team: null, merged: false }])[0] ?? null;
+
+/** The first line of a new note with a character the card would show otherwise than it goes, or null (through `notesProblems`). */
+const hiddenLine = (content: string): number | null => {
+  const problem = noteProblem("a.md", content);
+  return problem?.problem === "hidden_characters" ? problem.line : null;
+};
 
 // --- de padregel (R5, D6) -------------------------------------------------------------------------
 
@@ -108,7 +114,6 @@ test("de regels van de app beloven niet dat BonzaiWork zelf deelt: naar het team
 // --- wat de kaart toont, is wat er gaat (review van de regie) ------------------------------------
 
 test("tekens die niets tonen of de leesrichting omdraaien: geweigerd in pad en inhoud; regeleinde, tab en U+200D niet", async () => {
-  const { hiddenLine } = await import("../src/share.ts");
   for (const mark of ["‮", "‪", "⁦", "⁩", "​", "⁠", "﻿", "\u0007", " ", "­", "\r"]) {
     expect([JSON.stringify(mark), hiddenLine(`# Kop\nveilig ${mark}tekst\n`)]).toEqual([JSON.stringify(mark), 2]);
     expect([JSON.stringify(mark), sharedPathRefusal(`notities/a${mark}b.md`)]).toEqual([JSON.stringify(mark), "hidden_characters"]);

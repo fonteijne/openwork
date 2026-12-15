@@ -158,7 +158,7 @@ export const PRESENTATION_SELECTOR = "[\\uFE0E\\uFE0F]";
  * (`SHOWS_NOTHING`), in which a text can be hidden that a reader decodes again. Except U+FE0E and U+FE0F directly
  * after an emoji, and U+FE0F in a keycap (`1️⃣`): there they choose how it shows. The one class for text of someone
  * else that the server writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5); the
- * joiner between two emoji is let through only in the text of a note (`hiddenLine` in share.ts).
+ * joiner between two emoji is let through only in the text of a note (`hiddenLines` in share.ts).
  */
 export const HIDDEN_CHARACTER = new RegExp(
   `(?!${PRESENTATION_SELECTOR})[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${EMOJI})(?<![0-9#*](?=\\uFE0F\\u20E3))${PRESENTATION_SELECTOR}`,
