@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DayItem, Meeting, Todo, TodayView, UpcomingBucket, UpcomingRow } from "~/backend/types";
 
-import { activeView, bucketTasks, meetingsToday, taskCount, taskCounts, taskRows, unlistedCount } from "./model";
+import { activeView, bucketTasks, canShareTodo, layerTasks, meetingsToday, taskCount, taskCounts, taskRows, unlistedCount } from "./model";
 
 const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({
   id, brainId: "p1", brainName: "Offertes", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "ik", due: "2026-12-01", dueKind: "deadline", mine: true, layer: "shared", projectId: "p1", ...extra,
@@ -68,5 +68,37 @@ describe("Voor jou: afspraken van vandaag", () => {
   it("laat een afspraak weg die al een eigen kaart in Wacht op jou heeft", () => {
     const card: DayItem = { kind: "meeting", key: "meeting:m", meeting, prep: null, at: 1 };
     expect(meetingsToday([meetingRow("today")], [card])).toEqual([]);
+  });
+});
+
+describe("Taken en Vandaag: twee groepen (fase 6)", () => {
+  it("zet de eigen taken en die van het team apart, eigen eerst, elk in hun emmers", () => {
+    const groups = layerTasks([row("team", "late"), row("eigen", "week", { layer: "own" }), row("eigen-laat", "late", { layer: "own" }), meetingRow("today")]);
+    expect(groups.map((group) => group.layer)).toEqual(["own", "shared"]);
+    expect(groups[0]?.groups.map((bucket) => [bucket.bucket, bucket.rows.map((entry) => entry.todo.id)])).toEqual([["late", ["eigen-laat"]], ["week", ["eigen"]]]);
+    expect(groups[1]?.groups.map((bucket) => bucket.rows.map((entry) => entry.todo.id))).toEqual([["team"]]);
+  });
+
+  it("laat een groep zonder taken weg", () => {
+    expect(layerTasks([row("eigen", "today", { layer: "own" })]).map((group) => group.layer)).toEqual(["own"]);
+  });
+
+  it("telt per groep voor Vandaag", () => {
+    const current = view([row("t", "late"), row("e1", "today", { layer: "own" }), row("e2", "late", { layer: "own" })]);
+    expect(taskCounts(current, "own")).toEqual({ late: 1, today: 1 });
+    expect(taskCounts(current, "shared")).toEqual({ late: 1, today: 0 });
+    expect(taskCounts(current)).toEqual({ late: 2, today: 1 });
+  });
+});
+
+describe("Delen met het team: alleen waar dat mag (T5)", () => {
+  const layered = new Set(["p1"]);
+  it("staat bij een eigen taak van een project met een gedeelde laag", () => {
+    expect(canShareTodo(todo("a", { layer: "own", projectId: "p1" }), layered)).toBe(true);
+  });
+  it("staat niet bij een taak van het team, van Mijn agent of van een project zonder laag", () => {
+    expect(canShareTodo(todo("team", { layer: "shared", projectId: "p1" }), layered)).toBe(false);
+    expect(canShareTodo(todo("mijn-agent", { layer: "own", projectId: null }), layered)).toBe(false);
+    expect(canShareTodo(todo("zonder-laag", { layer: "own", projectId: "p2" }), layered)).toBe(false);
   });
 });

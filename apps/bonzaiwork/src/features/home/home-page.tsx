@@ -12,7 +12,7 @@ import { cn } from "~/lib/cn";
 import { useMediaQuery, WIDE } from "~/lib/use-media";
 
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
-import { withWorld } from "../today/model";
+import { todoInView, withWorld } from "../today/model";
 import { DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
 import { AttentionSection, useVisibleAttention } from "./attention-section";
 import { HomeComposer } from "./home-composer";
@@ -159,7 +159,7 @@ export function HomePage() {
                     </Button>
                   </p>
                 ) : null}
-                {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} /> : null}
+                {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} todo={todoInView(agent, agent.focus.todoId)} /> : null}
                 {decisionWaits ? attentionSection : null}
                 {closing ? <DayCloseCard close={closing} done={agent?.done ?? []} isFocal={focal === "close"} /> : null}
                 {agent ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}

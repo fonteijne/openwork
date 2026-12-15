@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, startModel, useBrains, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
-import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView } from "~/backend/types";
+import { projectHasKey, startModel, usePersonalBrain, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
+import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView, TodoLayer } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -22,7 +22,8 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
+import { type TeamTick, useTeamTick } from "../tasks/team-tick";
+import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, ownLists, startProject } from "./model";
 
 /**
  * The personal agent's own sections (docs/bonzaiwork/persoonlijke-agent-plan.md §4), on Voor jou and
@@ -73,13 +74,48 @@ export function useTodayAction() {
   return { busy, act };
 }
 
-/** The brain a to-do lives in. `inherit` takes the surrounding colour (a quiet second line). */
+/**
+ * The project a to-do belongs to (`projectId`), else Mijn agent; the same for an own to-do and one of
+ * the team. `inherit` takes the surrounding colour (a quiet second line).
+ */
 export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project>; tone?: "inherit" }) {
-  const project = props.projects.get(props.todo.brainId);
+  const { projectId } = props.todo;
+  const project = projectId === null ? undefined : props.projects.get(projectId);
   return (
     <span className={props.tone === "inherit" ? undefined : "text-foreground"}>
       {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
-      {project?.name ?? props.todo.brainName}
+      {project?.name ?? (projectId === null ? copy.today.add.personalBrain : props.todo.brainName)}
+    </span>
+  );
+}
+
+/**
+ * "Klaar" on a card for one to-do (Start hier, the focus line): an own to-do goes at once, one of the
+ * team waits five seconds with the way back (T1), in the store Taken uses too.
+ */
+function useDone(todo: { todoId: string; text: string; layer: TodoLayer }) {
+  const backend = useBackend();
+  const { busy, act } = useTodayAction();
+  const team = useTeamTick();
+  const tick = team.ticks[todo.todoId] ?? null;
+  const done = () => {
+    if (todo.layer === "shared") team.tick({ todoId: todo.todoId, text: todo.text }, true);
+    else void act(() => backend.today.setDone(todo.todoId, true), copy.today.doneToast);
+  };
+  return { busy, act, tick, done, undo: () => team.undo(todo.todoId) };
+}
+
+/** In place of "Klaar" while a to-do of the team waits: what happens, and "Ongedaan maken" (P8). */
+function TickLine(props: { tick: TeamTick; onUndo: () => void }) {
+  const { tick } = props;
+  return (
+    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" data-testid="team-tick-state">
+      <span role="status">{tick.state === "sending" ? copy.team.tick.sending : tick.done ? copy.team.tick.waitingDone : copy.team.tick.waitingOpen}</span>
+      {tick.state === "waiting" ? (
+        <Button variant="secondary" size="sm" onClick={props.onUndo} aria-label={copy.team.tick.undoLabel(tick.text)} data-testid="team-tick-undo">
+          {copy.team.tick.undo}
+        </Button>
+      ) : null}
     </span>
   );
 }
@@ -88,10 +124,10 @@ export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Pro
 // "Je was bezig met …": the way back after a distraction
 // ---------------------------------------------------------------------------
 
-export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project> }) {
+export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project>; /** The to-do of the focus, when the list still has it: its group decides how "Klaar" goes. */ todo?: Todo | null }) {
   const backend = useBackend();
-  const { busy, act } = useTodayAction();
   const { focus } = props;
+  const { busy, act, tick, done, undo } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? "own" });
   const project = focus.brainId ? props.projects.get(focus.brainId) : undefined;
   // How long already: time is hard to feel, so the line shows it and says when a block is over.
   const [now, setNow] = useState(() => Date.now());
@@ -113,8 +149,10 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
           {copy.attention.openChat}
         </a>
       ) : null}
-      {focus.todoId ? (
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act(() => backend.today.setDone(focus.todoId ?? "", true), copy.today.doneToast)}>
+      {focus.todoId && tick ? (
+        <TickLine tick={tick} onUndo={undo} />
+      ) : focus.todoId ? (
+        <Button variant="secondary" size="sm" disabled={busy} onClick={done}>
           {copy.today.done}
         </Button>
       ) : null}
@@ -131,7 +169,7 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
 
 export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; projects: ReadonlyMap<string, Project> }) {
   const backend = useBackend();
-  const brains = useBrains();
+  const personal = usePersonalBrain();
   const refresh = useRefreshToday();
   const [text, setText] = useState("");
   const [brainId, setBrainId] = useState(PERSONAL);
@@ -139,8 +177,8 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const shared = (brains.data ?? []).filter((brain) => brain.status.kind === "project" && props.projects.has(brain.projectId));
-  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...shared.map((brain) => ({ value: brain.projectId, label: props.projects.get(brain.projectId)?.name ?? brain.projectId }))];
+  // Always the own list (fase 6): Mijn agent, or a project's own list in its werkmap; never the team's.
+  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...ownLists(props.projects, personal).map((project) => ({ value: project.id, label: project.name }))];
 
   const save = async () => {
     setTried(true);
@@ -188,7 +226,7 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
         <Field size="lg" label={copy.today.add.what} error={failure ?? (tried && !text.trim() ? copy.today.add.required : null)}>
           {(id, describedBy) => <Input size="lg" id={id} aria-describedby={describedBy} value={text} onChange={(event) => setText(event.target.value)} autoFocus data-testid="today-add-text" />}
         </Field>
-        <Field size="lg" label={copy.today.add.brain} hint={brainId === PERSONAL ? undefined : copy.today.add.shared}>
+        <Field size="lg" label={copy.today.add.brain}>
           {(id) => <Select id={id} label={copy.today.add.brain} value={brainId} onValueChange={(value) => setBrainId(value ?? PERSONAL)} items={items} className={cn(CONTROL_LG, "h-12 rounded-lg pointer-coarse:h-12")} />}
         </Field>
         <Field size="lg" label={copy.today.add.date} optional>
@@ -263,7 +301,6 @@ export function CleanupRow(props: { candidate: CleanupCandidate }) {
 function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Project>; isFocal: boolean }) {
   const backend = useBackend();
   const startChat = useStartChat();
-  const { busy, act } = useTodayAction();
   const { todo } = props.start;
 
   const begin = () =>
@@ -275,8 +312,8 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       toast(copy.today.started);
       navigate({ name: "project", projectId: started.project.id, chatId: started.chatId });
     });
-  const done = () => void act(() => backend.today.setDone(todo.id, true), copy.today.doneToast);
-  const skip = props.start.skipsLeft > 0 ? () => void act(() => backend.today.skip(todo.id)) : undefined;
+  const { busy, act, tick, done, undo } = useDone({ todoId: todo.id, text: todo.text, layer: todo.layer });
+  const skip = props.start.skipsLeft > 0 && !tick ? () => void act(() => backend.today.skip(todo.id)) : undefined;
 
   return (
     <Callout
@@ -302,9 +339,13 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
             {copy.today.start}
             <Kbd>⏎</Kbd>
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={done}>
-            {copy.today.done}
-          </Button>
+          {tick ? (
+            <TickLine tick={tick} onUndo={undo} />
+          ) : (
+            <Button variant="secondary" disabled={busy} onClick={done}>
+              {copy.today.done}
+            </Button>
+          )}
           {skip ? (
             <Button variant="ghost" disabled={busy} onClick={skip} data-testid="today-skip">
               {copy.today.notNow}

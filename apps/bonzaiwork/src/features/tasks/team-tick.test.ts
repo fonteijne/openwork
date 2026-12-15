@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BackendError } from "~/backend/types";
+import { copy } from "~/copy";
+
+import { isTodoChanged, teamErrorText } from "./team-errors";
+import { startTeamTick, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
+
+const flush = async () => {
+  for (let index = 0; index < 5; index += 1) await Promise.resolve();
+};
+
+function effects(send: () => Promise<void> = async () => undefined) {
+  return { send: vi.fn(send), sent: vi.fn(), failed: vi.fn() };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  for (const id of Object.keys(teamTicks())) undoTeamTick(id);
+  vi.useRealTimers();
+});
+
+describe("een taak van het team afvinken: vijf seconden (T1)", () => {
+  it("toont de nieuwe stand meteen, zonder de server te vragen", () => {
+    const run = effects();
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    expect(teamTicks().t1).toMatchObject({ done: true, state: "waiting" });
+    expect(run.send).not.toHaveBeenCalled();
+  });
+
+  it("stuurt niets als je binnen vijf seconden terugdraait", async () => {
+    const run = effects();
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    vi.advanceTimersByTime(TEAM_TICK_MS - 1);
+    expect(undoTeamTick("t1")).toBe(true);
+    vi.advanceTimersByTime(TEAM_TICK_MS * 2);
+    await flush();
+    expect(run.send).not.toHaveBeenCalled();
+    expect(teamTicks().t1).toBeUndefined();
+  });
+
+  it("vraagt de server na vijf seconden precies één keer, ook bij een tweede klik", async () => {
+    const run = effects();
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    vi.advanceTimersByTime(TEAM_TICK_MS - 1);
+    expect(run.send).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await flush();
+    vi.advanceTimersByTime(TEAM_TICK_MS * 2);
+    await flush();
+    expect(run.send).toHaveBeenCalledTimes(1);
+    expect(run.sent).toHaveBeenCalledTimes(1);
+    expect(teamTicks().t1).toBeUndefined();
+  });
+
+  it("kan niet meer terug zodra hij gestuurd wordt", async () => {
+    let release: () => void = () => undefined;
+    const run = effects(() => new Promise<void>((resolve) => (release = resolve)));
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    vi.advanceTimersByTime(TEAM_TICK_MS);
+    await flush();
+    expect(teamTicks().t1?.state).toBe("sending");
+    expect(undoTeamTick("t1")).toBe(false);
+    release();
+    await flush();
+    expect(teamTicks().t1).toBeUndefined();
+  });
+
+  it("zet de taak bij een fout terug zoals hij stond, en zegt dan waarom", async () => {
+    const failure = new BackendError("offline", "server", 503);
+    const order: string[] = [];
+    const run = effects(async () => {
+      throw failure;
+    });
+    run.failed.mockImplementation(() => void order.push(teamTicks().t1 ? "nog afgevinkt" : "terug"));
+    startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
+    vi.advanceTimersByTime(TEAM_TICK_MS);
+    await flush();
+    expect(run.failed).toHaveBeenCalledWith(failure);
+    expect(order).toEqual(["terug"]);
+    expect(run.sent).not.toHaveBeenCalled();
+  });
+});
+
+describe("een zin per foutcode", () => {
+  it("geeft voor elke code van het team de eigen zin van de app", () => {
+    for (const [code, sentence] of Object.entries(copy.team.errors)) expect(teamErrorText(new BackendError(code, "de zin van de server", 409))).toBe(sentence);
+  });
+
+  it("zegt bij een ontbrekende naam waar je naam en e-mail invult", () => {
+    expect(teamErrorText(new BackendError("author_missing", "x", 409))).toContain("Instellingen › Breinen");
+  });
+
+  it("houdt bij een andere fout de eigen zin", () => {
+    expect(teamErrorText(new BackendError("iets_anders", "Een eigen zin.", 409))).toBe("Een eigen zin.");
+  });
+
+  it("weet wanneer de lijst opnieuw moet", () => {
+    expect(isTodoChanged(new BackendError("todo_changed", "x", 409))).toBe(true);
+    expect(isTodoChanged(new BackendError("offline", "x", 503))).toBe(false);
+  });
+});

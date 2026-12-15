@@ -1,4 +1,4 @@
-import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Project, type TodayChatStart } from "~/backend/types";
+import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Project, type Todo, type TodayChatStart, type TodayView } from "~/backend/types";
 
 /**
  * The pure part of the personal agent's sections on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md
@@ -45,3 +45,27 @@ export function startProject(start: TodayChatStart, projects: readonly Project[]
   return projects.find((project) => project.id === start.projectId) ?? null;
 }
 
+
+const folderOf = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "");
+
+/**
+ * The projects a new to-do can go to (fase 6): each one whose folder sits directly in `10 Projects/`
+ * of Mijn agent, where its own list lives; never Mijn agent itself, never an archived one. Without the
+ * personal brain known, every listed project (the server says no when it cannot).
+ */
+export function ownLists(projects: ReadonlyMap<string, Project>, personal: { projectId: string; path: string } | null): Project[] {
+  const home = personal ? `${folderOf(personal.path)}/10 Projects` : null;
+  return [...projects.values()].filter((project) => {
+    if (project.archivedAt !== null || project.id === personal?.projectId) return false;
+    if (home === null) return true;
+    const folder = folderOf(project.path);
+    return folder.slice(0, folder.lastIndexOf("/")) === home;
+  });
+}
+
+/** A to-do the view holds (Start hier, the dated list, closing the day), for a card that only has its id. */
+export function todoInView(view: TodayView, todoId: string | null): Todo | null {
+  if (todoId === null) return null;
+  const candidates = [view.start?.todo, ...view.upcoming.map((row) => (row.kind === "todo" ? row.todo : undefined)), ...(view.close?.open ?? []), ...(view.close?.candidates ?? [])];
+  return candidates.find((todo) => todo?.id === todoId) ?? null;
+}

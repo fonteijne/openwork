@@ -125,7 +125,6 @@ export const copy = {
       date: "Datum",
       save: "Toevoegen",
       required: "Schrijf wat er moet gebeuren.",
-      shared: "Het team ziet deze taak",
     },
     plan: {
       title: (count: number) => (count === 1 ? "Dagplan · 1 blok" : `Dagplan · ${count} blokken`),

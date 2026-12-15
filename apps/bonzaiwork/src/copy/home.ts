@@ -23,7 +23,6 @@ export const homeCopy = {
     whileAway: "Terwijl je weg was",
     /** The day block: meetings, the to-dos for today, the next routine. */
     day: "Vandaag",
-    tasksTitle: "Taken",
     tasksLate: (count: number) => `${count} te laat`,
     tasksToday: (count: number) => `${count} voor vandaag`,
     openTasks: "Naar Taken",

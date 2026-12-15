@@ -1,0 +1,61 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+
+import { useBackend } from "~/backend/context";
+import { useBrains, useRefreshToday } from "~/backend/queries";
+import type { Todo } from "~/backend/types";
+import { toast } from "~/components/ui/toast";
+import { copy } from "~/copy";
+
+import { isTodoChanged, teamErrorText } from "./team-errors";
+
+/** The projects with a shared layer, from the brains list (a layer is a brain of kind `project`). */
+export function useLayeredProjects(): ReadonlySet<string> {
+  const brains = useBrains();
+  return useMemo(() => new Set((brains.data ?? []).filter((brain) => brain.status.kind === "project").map((brain) => brain.projectId)), [brains.data]);
+}
+
+/**
+ * The line that would go to the team, exactly as the server would write it, while the confirmation is
+ * open. Never cached: each opening asks again, so what the user confirms is what the server has now.
+ */
+export function useSharePreview(todoId: string | null) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: ["share-todo-preview", todoId],
+    queryFn: () => backend.today.shareTodoPreview(todoId ?? ""),
+    enabled: todoId !== null,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/**
+ * "Delen met het team" (T5): the row opens a confirmation that shows the whole line (P9); only its button
+ * sends, with the version of the line it showed. A refusal leaves the to-do in the own list and says why;
+ * when the line changed meanwhile, the list is read again.
+ */
+export function useShareTodo() {
+  const backend = useBackend();
+  const refresh = useRefreshToday();
+  const [busy, setBusy] = useState(false);
+  const share = async (todo: Pick<Todo, "id">, version: string): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      await backend.today.shareTodo(todo.id, version);
+      toast(copy.team.share.done);
+      await refresh();
+      return true;
+    } catch (failure) {
+      // Changed here is the own line (it is not the team's yet): say so in those words.
+      toast(isTodoChanged(failure) ? copy.team.share.changed : teamErrorText(failure), { tone: "error" });
+      if (isTodoChanged(failure)) await refresh();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, share };
+}

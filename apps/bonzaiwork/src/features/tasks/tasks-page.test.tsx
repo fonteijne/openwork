@@ -4,12 +4,17 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
+
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
 import type { Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
+import { toast } from "~/components/ui/toast";
+
 import { TasksPage } from "./tasks-page";
+import { TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -45,6 +50,10 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  for (const id of Object.keys(teamTicks())) undoTeamTick(id);
+  vi.useRealTimers();
+  vi.mocked(toast).mockClear();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("Taken", () => {
@@ -119,5 +128,196 @@ describe("Taken", () => {
     act(() => button?.click());
     expect(window.location.hash).toBe("#/instellingen/agent");
     expect(host.querySelector('[data-testid="tasks-add"]')).toBeNull();
+  });
+});
+
+const rowOf = (text: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="task-row"]')].find((row) => row.textContent?.includes(text)) ?? null;
+const boxOf = (text: string) => rowOf(text)?.querySelector<HTMLElement>('[role="checkbox"]') ?? null;
+/**
+ * One click on a row's box. happy-dom lets the label pass a click on the box on to the hidden input as
+ * well (two changes, where a browser gives one); the hidden input alone is the one change.
+ */
+const tickRow = (text: string) => act(() => rowOf(text)?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click());
+
+/** Fake clocks from here on; time still runs, so the queries settle, and `advance` jumps over the five seconds. */
+function fakeClock() {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+}
+
+async function advance(ms: number) {
+  await act(async () => {
+    vi.advanceTimersByTime(ms);
+    for (let index = 0; index < 10; index += 1) await Promise.resolve();
+  });
+}
+
+/** "Delen met het team" on a row, and the confirmation with its preview. */
+async function openShare(text: string) {
+  await act(async () => {
+    rowOf(text)?.querySelector<HTMLElement>('[data-testid="task-share"]')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  });
+  for (let index = 0; index < 40 && !document.querySelector('[data-testid="share-todo-line"], [data-testid="share-todo-refused"]'); index += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  }
+}
+
+/** The brains list (which projects have a shared layer) comes a little later than the to-dos. */
+async function brainsLoaded() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+}
+
+describe("Taken: eigen taken en taken van het team (fase 6)", () => {
+  it("toont twee groepen: eerst de eigen taken, dan die van het team", async () => {
+    await render(demo());
+    const groups = [...host.querySelectorAll('[data-testid^="tasks-group-"]')].map((group) => group.getAttribute("data-testid"));
+    expect(groups).toEqual(["tasks-group-own", "tasks-group-shared"]);
+    expect(host.querySelector('[data-testid="tasks-group-own"]')?.textContent).toContain(copy.team.groups.own);
+    expect(host.querySelector('[data-testid="tasks-group-shared"]')?.textContent).toContain(copy.team.groups.shared);
+    for (const row of host.querySelectorAll('[data-testid="tasks-group-shared"] [data-testid="task-row"]')) expect(row.getAttribute("data-layer")).toBe("shared");
+  });
+
+  it("biedt Delen met het team alleen bij een eigen taak van een project met een gedeelde laag", async () => {
+    await render(demo());
+    await brainsLoaded();
+    const shareable = [...host.querySelectorAll<HTMLElement>('[data-testid="task-share"]')].map((button) => button.closest("li"));
+    expect(shareable.length).toBeGreaterThan(0);
+    for (const row of shareable) expect(row?.getAttribute("data-layer")).toBe("own");
+    // Own, in a project with a layer: yes; own in a project without one, and the team's: no.
+    expect(rowOf("Prijslijst 2027")?.querySelector('[data-testid="task-share"]')).not.toBeNull();
+    expect(rowOf("Demo voorbereiden")?.querySelector('[data-testid="task-share"]')).toBeNull();
+    expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="task-share"]')).toBeNull();
+  });
+
+  it("vinkt een taak van het team pas na vijf seconden af, en binnen die tijd terugdraaien stuurt niets", async () => {
+    const backend = demo();
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    expect(boxOf("Offerte voor de gemeente")?.getAttribute("aria-checked")).toBe("true");
+    expect(rowOf("Offerte voor de gemeente")?.textContent).toContain(copy.team.tick.waitingDone);
+    await advance(TEAM_TICK_MS - 100);
+    expect(setDone).not.toHaveBeenCalled();
+    act(() => rowOf("Offerte voor de gemeente")?.querySelector<HTMLElement>('[data-testid="team-tick-undo"]')?.click());
+    await advance(TEAM_TICK_MS * 2);
+    expect(setDone).not.toHaveBeenCalled();
+    expect(boxOf("Offerte voor de gemeente")?.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("vraagt de server na vijf seconden één keer, ook als je intussen een andere pagina opent", async () => {
+    const backend = demo();
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    fakeClock();
+    const id = (await backend.today.view()).upcoming.flatMap((row) => (row.kind === "todo" && row.todo.text.startsWith("Offerte voor de gemeente") ? [row.todo.id] : []))[0];
+    tickRow("Offerte voor de gemeente");
+    // Another page: Taken is gone, the wait goes on.
+    act(() => root.render(<p>Een andere pagina</p>));
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    expect(setDone).toHaveBeenCalledTimes(1);
+    expect(setDone).toHaveBeenCalledWith(id, true);
+    expect((await backend.today.view()).done.some((entry) => entry.todoId === id && entry.layer === "shared")).toBe(true);
+  });
+
+  it("zet de taak bij een fout terug zoals hij stond, met de zin voor de code", async () => {
+    window.history.replaceState({}, "", "/?taak=offline");
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    expect(toast).toHaveBeenCalledWith(copy.team.errors.offline, { tone: "error" });
+    expect(boxOf("Offerte voor de gemeente")?.getAttribute("aria-checked")).toBe("false");
+    expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-state"]')).toBeNull();
+  });
+
+  it("toont bij Delen met het team eerst de hele regel, ook lang, met eigenaar en datum; zonder klik gaat er niets", async () => {
+    const backend = demo();
+    const long = `Prijslijst 2027 bijwerken ${"met alle tarieven per pakket en per uur ".repeat(5).trim()}`;
+    const added = await backend.today.addTodo({ text: long, projectId: "p-offertes", due: "2026-12-20" });
+    const share = vi.spyOn(backend.today, "shareTodo");
+    await render(backend);
+    await brainsLoaded();
+    await openShare(long.slice(0, 40));
+    const line = document.querySelector('[data-testid="share-todo-line"]');
+    expect(line?.textContent).toBe(`- [ ] ${long} @ik 📅 2026-12-20`);
+    expect(line?.className).toContain("whitespace-pre-wrap");
+    expect(line?.className).not.toContain("truncate");
+    expect(document.body.textContent).toContain(copy.team.share.confirmTitle("Offertes 2026"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(share).not.toHaveBeenCalled();
+    expect(added.layer).toBe("own");
+  });
+
+  it("stuurt na de klik in de bevestiging de versie van de voorvertoning mee", async () => {
+    const backend = demo();
+    const preview = vi.spyOn(backend.today, "shareTodoPreview");
+    const share = vi.spyOn(backend.today, "shareTodo");
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    const shown = await preview.mock.results[0]?.value;
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share.mock.calls[0]?.[1]).toBe(shown?.version);
+    expect(toast).toHaveBeenCalledWith(copy.team.share.done);
+    expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("shared");
+  });
+
+  it("heeft bij een geweigerde regel geen knop om te delen, en zegt waarom", async () => {
+    window.history.replaceState({}, "", "/?taak=geweigerd");
+    const backend = demo();
+    const share = vi.spyOn(backend.today, "shareTodo");
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.refused_secret);
+    expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
+    expect(share).not.toHaveBeenCalled();
+    expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
+  });
+
+  it("haalt de lijst opnieuw op als de regel intussen veranderde, en zegt dat", async () => {
+    window.history.replaceState({}, "", "/?taak=veranderd");
+    const backend = demo();
+    const view = vi.spyOn(backend.today, "view");
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    const before = view.mock.calls.length;
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(toast).toHaveBeenCalledWith(copy.team.share.changed, { tone: "error" });
+    expect(view.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("laat Klaar op Start hier ook vijf seconden wachten, in dezelfde stand als de rij in de lijst", async () => {
+    const backend = demo();
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    fakeClock();
+    const card = host.querySelector<HTMLElement>('[data-testid="today-start"]');
+    expect(card?.textContent).toContain("Offerte voor de gemeente");
+    const done = [...(card?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((button) => button.textContent === copy.today.done);
+    act(() => done?.click());
+    expect(card?.querySelector('[data-testid="team-tick-undo"]')).not.toBeNull();
+    expect(boxOf("Offerte voor de gemeente")?.getAttribute("aria-checked")).toBe("true");
+    act(() => card?.querySelector<HTMLElement>('[data-testid="team-tick-undo"]')?.click());
+    await advance(TEAM_TICK_MS * 2);
+    expect(setDone).not.toHaveBeenCalled();
   });
 });

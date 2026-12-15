@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Flag, Hourglass, ListChecks, Lock, Plus } from "lucide-react";
+import { Flag, Hourglass, ListChecks, Lock, Plus, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useProjects, useToday, useTodaySettings } from "~/backend/queries";
-import type { DoneEntry, Project, TodayView } from "~/backend/types";
+import type { DoneEntry, Project, TodayView, TodoLayer } from "~/backend/types";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -16,9 +16,12 @@ import { formatTime } from "~/lib/format";
 import { href, navigate } from "~/lib/router";
 
 import { SectionHeading } from "../home/attention-section";
-import { formatDay } from "../today/model";
+import { formatDay, todoInView } from "../today/model";
 import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection, useTodayAction } from "../today/today-sections";
-import { bucketTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
+import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
+import { useLayeredProjects } from "./share-todo";
+import { ShareTodoDialog } from "./share-todo-dialog";
+import { type TeamTick, useTeamTick } from "./team-tick";
 
 const t = copy.ui2.home.tasks;
 
@@ -30,9 +33,31 @@ const TICK_FOCUS_MS = 5_000;
 // Rows
 // ---------------------------------------------------------------------------
 
+/** The right side of a to-do of the team while its five seconds run: the state, and the way back (P8). */
+function TickState(props: { tick: TeamTick; onUndo: () => void }) {
+  const { tick } = props;
+  if (tick.state === "sending") {
+    return (
+      <span className="shrink-0 text-sm text-subtle-foreground" role="status" data-testid="team-tick-state">
+        {copy.team.tick.sending}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-2 text-sm text-subtle-foreground" data-testid="team-tick-state">
+      <span role="status">{tick.done ? copy.team.tick.waitingDone : copy.team.tick.waitingOpen}</span>
+      <Button variant="link" size="sm" onClick={props.onUndo} aria-label={copy.team.tick.undoLabel(tick.text)} data-testid="team-tick-undo">
+        {copy.team.tick.undo}
+      </Button>
+    </span>
+  );
+}
+
 function TaskItem(props: {
   row: TaskRow;
   projects: ReadonlyMap<string, Project>;
+  /** The projects with a shared layer: only there can an own to-do go to the team (T5). */
+  layered: ReadonlySet<string>;
   /** This to-do is also the "Start hier" card above the buckets. */
   isStart: boolean;
   /** Right before the tick: the list moves focus on once this row leaves (S5). */
@@ -41,17 +66,27 @@ function TaskItem(props: {
 }) {
   const backend = useBackend();
   const { busy, act } = useTodayAction();
+  const team = useTeamTick();
+  const [asking, setAsking] = useState(false);
   const { row } = props;
   const { todo } = row;
+  const tick = team.ticks[todo.id] ?? null;
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
   const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
+  const shareable = canShareTodo(todo, props.layered);
   return (
-    <li ref={props.rowRef} className={ROW} data-testid="task-row">
+    <li ref={props.rowRef} className={ROW} data-testid="task-row" data-layer={todo.layer}>
       <Checkbox
-        checked={false}
-        disabled={busy}
+        checked={tick?.done ?? false}
+        disabled={busy || tick?.state === "sending"}
         onCheckedChange={() => {
+          // A to-do of the team waits five seconds (T1); clicking it again within them is the way back.
+          if (todo.layer === "shared") {
+            if (tick) team.undo(todo.id);
+            else team.tick({ todoId: todo.id, text: todo.text }, true);
+            return;
+          }
           props.onTick();
           void act(() => backend.today.setDone(todo.id, true), copy.today.doneToast);
         }}
@@ -59,7 +94,7 @@ function TaskItem(props: {
         className="min-w-0 flex-1 px-0 text-base"
       >
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-foreground">{todo.text}</span>
+          <span className={cn("truncate", tick?.done ? "text-muted-foreground line-through decoration-subtle-foreground" : "text-foreground")}>{todo.text}</span>
           <MetaLine
             parts={[
               <BrainName key="brain" todo={todo} projects={props.projects} tone="inherit" />,
@@ -73,38 +108,94 @@ function TaskItem(props: {
           />
         </span>
       </Checkbox>
-      <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
-        {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
-        {late ? `${when} · ${t.lateSuffix}` : when}
-      </span>
+      {tick ? (
+        <TickState tick={tick} onUndo={() => team.undo(todo.id)} />
+      ) : (
+        <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
+          {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
+          {late ? `${when} · ${t.lateSuffix}` : when}
+        </span>
+      )}
+      {shareable ? (
+        <Tooltip label={copy.team.share.action}>
+          <Button
+            variant="quiet"
+            size="icon-sm"
+            aria-label={copy.team.share.actionLabel(todo.text)}
+            onClick={() => setAsking(true)}
+            data-testid="task-share"
+          >
+            <Users />
+          </Button>
+        </Tooltip>
+      ) : null}
+      {shareable ? (
+        <ShareTodoDialog
+          todo={asking ? todo : null}
+          project={(todo.projectId ? props.projects.get(todo.projectId)?.name : null) ?? todo.brainName}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
     </li>
   );
 }
 
 function Bucket(props: {
+  layer: TodoLayer;
   group: TaskGroup;
   projects: ReadonlyMap<string, Project>;
+  layered: ReadonlySet<string>;
   startId: string | null;
   onTick: (key: string) => void;
   rowRef: (key: string, element: HTMLLIElement | null) => void;
 }) {
   const { group } = props;
-  const id = `tasks-${group.bucket}`;
+  const id = `tasks-${props.layer}-${group.bucket}`;
   return (
     <section aria-labelledby={id} data-testid={`tasks-bucket-${group.bucket}`}>
-      <SectionHeading id={id} title={copy.today.buckets[group.bucket]} count={group.rows.length} tone={group.bucket === "late" ? "late" : undefined} />
+      <div className="mb-2 flex min-h-7 items-center gap-x-2">
+        <h3 id={id} className={cn("text-base font-semibold", group.bucket === "late" ? "text-warning-foreground" : "text-foreground")}>
+          {copy.today.buckets[group.bucket]}
+        </h3>
+        <span className="text-sm tabular-nums text-muted-foreground">{group.rows.length}</span>
+      </div>
       <ul className="border-t border-border">
         {group.rows.map((row) => (
           <TaskItem
             key={row.key}
             row={row}
             projects={props.projects}
+            layered={props.layered}
             isStart={row.todo.id === props.startId}
             onTick={() => props.onTick(row.key)}
             rowRef={(element) => props.rowRef(row.key, element)}
           />
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** One of the two groups (eigen, team), with its buckets. */
+function LayerSection(props: { group: LayerGroup; projects: ReadonlyMap<string, Project>; layered: ReadonlySet<string>; startId: string | null; focus: ReturnType<typeof useTickFocus> }) {
+  const { group } = props;
+  const id = `tasks-group-${group.layer}`;
+  const count = group.groups.reduce((total, bucket) => total + bucket.rows.length, 0);
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-6" data-testid={id}>
+      <SectionHeading id={id} title={copy.team.groups[group.layer]} count={count} />
+      {group.groups.map((bucket) => (
+        <Bucket
+          key={bucket.bucket}
+          layer={group.layer}
+          group={bucket}
+          projects={props.projects}
+          layered={props.layered}
+          startId={props.startId}
+          onTick={props.focus.onTick}
+          rowRef={props.focus.rowRef}
+        />
+      ))}
     </section>
   );
 }
@@ -142,22 +233,33 @@ function useTickFocus(keys: readonly string[]) {
 function DoneItem(props: { entry: DoneEntry }) {
   const backend = useBackend();
   const { busy, act } = useTodayAction();
+  const team = useTeamTick();
   const { entry } = props;
+  const tick = team.ticks[entry.todoId] ?? null;
+  // Open again: the row shows it at once; for the team it goes after five seconds (T1).
+  const open = tick !== null && !tick.done;
   return (
-    <li className={ROW}>
+    <li className={ROW} data-testid="task-done-row" data-layer={entry.layer}>
       <Checkbox
-        checked
-        disabled={busy}
-        onCheckedChange={() => void act(() => backend.today.setDone(entry.todoId, false), t.reopened)}
+        checked={!open}
+        disabled={busy || tick?.state === "sending"}
+        onCheckedChange={() => {
+          if (entry.layer === "shared") {
+            if (tick) team.undo(entry.todoId);
+            else team.tick({ todoId: entry.todoId, text: entry.text }, false);
+            return;
+          }
+          void act(() => backend.today.setDone(entry.todoId, false), t.reopened);
+        }}
         label={t.reopen(entry.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-muted-foreground line-through decoration-subtle-foreground">{entry.text}</span>
+          <span className={cn("truncate", open ? "text-foreground" : "text-muted-foreground line-through decoration-subtle-foreground")}>{entry.text}</span>
           <MetaLine parts={[entry.brainName]} />
         </span>
       </Checkbox>
-      <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>
+      {tick ? <TickState tick={tick} onUndo={() => team.undo(entry.todoId)} /> : <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>}
     </li>
   );
 }
@@ -232,18 +334,20 @@ function AgentOff(props: { killed: boolean }) {
 
 function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Project> }) {
   const { view } = props;
-  const groups = useMemo(() => bucketTasks(view.upcoming), [view.upcoming]);
+  const layers = useMemo(() => layerTasks(view.upcoming), [view.upcoming]);
+  const groups = useMemo(() => layers.flatMap((layer) => layer.groups), [layers]);
   const keys = useMemo(() => groups.flatMap((group) => group.rows.map((row) => row.key)), [groups]);
   const focus = useTickFocus(keys);
+  const layered = useLayeredProjects();
   const unlisted = unlistedCount(view);
   return (
     <div className="flex flex-col gap-10">
-      {view.focus ? <FocusLine focus={view.focus} projects={props.projects} /> : null}
+      {view.focus ? <FocusLine focus={view.focus} projects={props.projects} todo={todoInView(view, view.focus.todoId)} /> : null}
       {/* "Taak toevoegen" in the header is the page's one filled primary; the cards use ring buttons here (P7). */}
       {dayCloseShown(view.close, view.done) ? <DayCloseCard close={view.close} done={view.done} isFocal={false} /> : null}
       {view.start ? <StartSection view={view} projects={props.projects} isFocal={false} showAdd={false} showCount={false} /> : null}
-      {groups.map((group) => (
-        <Bucket key={group.bucket} group={group} projects={props.projects} startId={view.start?.todo.id ?? null} onTick={focus.onTick} rowRef={focus.rowRef} />
+      {layers.map((layer) => (
+        <LayerSection key={layer.layer} group={layer} projects={props.projects} layered={layered} startId={view.start?.todo.id ?? null} focus={focus} />
       ))}
       {!view.start && groups.length === 0 ? (
         <EmptyState className="rounded-shell bg-surface-soft" icon={<ListChecks />} title={t.emptyTitle} body={t.emptyBody} />
@@ -277,7 +381,8 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
 
 /**
  * Taken (`#/taken`, spec §10.3): the personal agent's to-dos. What you were doing, "Start hier",
- * then the dated to-dos per bucket (Te laat, Vandaag, Deze week, Later) to tick off, and what got
+ * then the dated to-dos in two groups (eigen, team; fase 6), each per bucket (Te laat, Vandaag, Deze
+ * week, Later) to tick off, and what got
  * done today behind one row. Without the agent: an empty state that says where to turn it on; on a
  * server without the agent: locked (P4).
  */
