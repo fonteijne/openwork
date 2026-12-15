@@ -1,3 +1,5 @@
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+
 import {
   BackendError,
   type Backend,
@@ -35,10 +37,6 @@ import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
 const MIN = 60_000;
 const DEMO_PROJECTS_RELATIVE = "10 Projects";
 
-/** The sentences the server gives for what the demo can play (packages/bonzaiwork-brains, `messages.ts`). */
-const OFFLINE_SHARED = "Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent.";
-const NOT_A_BRAIN = "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.";
-const FETCH_OFFLINE = "Geen verbinding met de server van dit brein.";
 /** How long the demo's fetch takes; the job goes on when the window that started it is closed. */
 const FETCH_MS = 1800;
 
@@ -79,7 +77,7 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
     on: "personal",
     patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["knowledge/schrijven/klantmails.md"], conflictBy: "Sanne de Vries", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
   },
-  offline: { on: "shared", patch: { state: "offline", error: OFFLINE_SHARED } },
+  offline: { on: "shared", patch: { state: "offline", error: SHARED_LAYER_MESSAGES.offline } },
   vertrouwen: {
     on: "shared",
     patch: {
@@ -155,8 +153,8 @@ const later = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Where the clone of a project's shared layer lives: BonzaiWork's own folder, never a workspace. */
 const sharedPath = (projectId: string) => `${DEMO_STATE_DIR}/shared/${projectId}`;
 
-/** A fetch of a shared layer: it runs by itself and links the layer when it is done, like the server's job. */
-type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
+/** A fetch of a shared layer: it runs by itself and links the layer when it is done, like the server's job (same problem codes). */
+type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; problem: string | null; status: BrainStatus | null };
 
 export type DemoBrainsApi = Backend["brains"] & {
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
@@ -205,7 +203,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   /** Sharing, resolving, restoring and linking are for the personal brain; a shared layer only receives (409, like the server). */
   const personalOnly = (projectId: string) => {
     const found = brain(projectId);
-    if (found.kind === "project") throw new BackendError("receive_only", "Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.", 409);
+    if (found.kind === "project") throw new BackendError("receive_only", copy.brain.shared.receiveOnly, 409);
     return found;
   };
   const sshUrl = (url: string) => url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git");
@@ -215,13 +213,13 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     if (!job || job.state !== "running") return;
     const { projectId, url } = job;
     running.delete(projectId);
-    const fail = (error: string | null) => {
+    const fail = (problem: string) => {
       job.state = "failed";
-      job.error = error;
+      job.problem = problem;
     };
     // Like the server: a project that went, or a layer taken away meanwhile, gets nothing linked.
     if (input.projectPath(projectId) === null) {
-      fail(null);
+      fail("cancelled");
       return;
     }
     if (/onderbroken/i.test(url) && !failedOnce.has(url)) {
@@ -232,11 +230,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     }
     if (/mislukt/i.test(url) && !failedOnce.has(url)) {
       failedOnce.add(url);
-      fail(FETCH_OFFLINE);
+      fail("offline");
       return;
     }
     if (/geen-brein/i.test(url)) {
-      fail(NOT_A_BRAIN);
+      fail("not_a_brain");
       return;
     }
     const empty = /leeg|nieuw/i.test(url);
@@ -295,16 +293,16 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const personal = listedPersonal();
       if (project === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet meer.", 404);
       if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
-      if (state.brains[projectId]?.kind === "project") throw new BackendError("already_shared", "Dit project heeft al een gedeelde laag.", 409);
+      if (state.brains[projectId]?.kind === "project") throw new BackendError("already_shared", copy.brain.shared.already, 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
       if (parentOf(project) !== `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/10 Projects`) {
-        throw new BackendError("not_a_project_folder", "Alleen een project in Mijn agent kan een gedeelde laag krijgen.", 409);
+        throw new BackendError("not_a_project_folder", copy.brain.shared.notAProjectFolder, 409);
       }
       // One fetch at a time per project: asking again joins the one that runs.
       const going = running.get(projectId);
       if (going && jobs.get(going)?.state === "running") return { jobId: going };
       const jobId = `job-${Math.random().toString(36).slice(2, 10)}`;
-      jobs.set(jobId, { projectId, url, state: "running", error: null, status: null });
+      jobs.set(jobId, { projectId, url, state: "running", problem: null, status: null });
       running.set(projectId, jobId);
       setTimeout(() => finishJob(jobId), FETCH_MS);
       return { jobId };
@@ -313,8 +311,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       for (;;) {
         signal?.throwIfAborted();
         const job = jobs.get(jobId);
-        if (!job) throw new BackendError("job_not_found", "Dit ophalen bestaat niet meer. Probeer het opnieuw.", 404);
-        if (job.state !== "running") return { state: job.state, error: job.error, status: job.status ? structuredClone(job.status) : null };
+        if (!job) throw new BackendError("job_not_found", copy.brain.shared.interrupted, 404);
+        // The demo gives the code only; the app says it (`jobReason`), like it does for the server.
+        if (job.state !== "running") return { state: job.state, problem: job.problem, error: null, status: job.status ? structuredClone(job.status) : null };
         await later(200);
       }
     },
@@ -351,7 +350,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       delete state.history[projectId];
       // A fetch that runs for it links nothing any more (the server's job is cancelled).
       const going = jobs.get(running.get(projectId) ?? "");
-      if (going?.state === "running") Object.assign(going, { state: "failed", error: null });
+      if (going?.state === "running") Object.assign(going, { state: "failed", problem: "cancelled" });
       running.delete(projectId);
       save();
     },

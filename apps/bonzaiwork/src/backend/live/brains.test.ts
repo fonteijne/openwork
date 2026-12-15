@@ -93,8 +93,9 @@ describe("brains client", () => {
   });
 
   it("waits for a fetch to finish", async () => {
-    const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "failed", error: "Geen toegang" } });
-    expect(await brains.job("job_1")).toEqual({ state: "failed", error: "Geen toegang", status: null });
+    const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "failed", error: "Geen toegang", problem: "no_access" } });
+    // The code goes along: the app says it from copy.ts where it has a sentence for it.
+    expect(await brains.job("job_1")).toEqual({ state: "failed", problem: "no_access", error: "Geen toegang", status: null });
   });
 
   it("reads the status of a finished fetch: the shared layer, linked", async () => {

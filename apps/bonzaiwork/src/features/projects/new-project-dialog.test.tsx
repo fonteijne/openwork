@@ -256,6 +256,35 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect(window.location.hash).not.toContain("brein");
   });
 
+  it("na een mislukte poging staat het project: de naam ligt vast in dit venster, de link niet, en er komt geen tweede project", async () => {
+    const backend = demo();
+    await render(backend);
+    await fromTeam(SSH("mislukt"));
+    act(() => create()?.click());
+    await until(() => alertText().includes(copy.brain.shared.noConnection));
+    // The fetch had no connection: the app's own sentence, never "je wijzigingen worden gedeeld".
+    expect(alertText()).not.toContain("gedeeld zodra");
+    const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
+    expect(name?.disabled).toBe(true);
+    expect(textOf()).toContain(copy.newProject.nameFixed);
+    expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.disabled).toBe(false);
+    act(() => create()?.click());
+    await until(() => window.location.hash.includes("brein"));
+    expect(await projectsNamed(backend, "mislukt")).toHaveLength(1);
+    expect((await backend.projects.list()).filter((project) => project.name !== "mislukt" && project.path.endsWith("/mislukt"))).toEqual([]);
+  });
+
+  it("zegt de reden van een mislukt ophalen uit de code: een kloon zonder verbinding krijgt de zin van de app", async () => {
+    const backend = demo();
+    const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "unreachable", error: "De server van dit brein is niet bereikbaar. Je wijzigingen worden gedeeld zodra hij terug is.", status: null });
+    await render({ ...backend, brains: { ...backend.brains, job } });
+    await fromTeam(SSH("ergens"));
+    act(() => create()?.click());
+    await until(() => alertText() !== "");
+    expect(alertText()).toContain(copy.brain.shared.noConnection);
+    expect(alertText()).not.toContain("Je wijzigingen worden gedeeld");
+  });
+
   it("zet een naam die geen map kan zijn, of al bestaat, onder de naam en laat de rest staan", async () => {
     const backend = demo();
     await render(backend);

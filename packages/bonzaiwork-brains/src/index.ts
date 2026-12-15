@@ -4,7 +4,7 @@ export {
   BUNDLED_KNOWN_HOSTS, checkConnection, classifyGitError, ensureKnownHosts, scanHostKeys, sshArguments, sshCommand,
   systemSshPath, trustHostKeys, type ConnectionCheck, type RemoteProblem, type ScannedHost, type SshOptions,
 } from "./ssh.ts";
-export { PROJECT_MESSAGES, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
+export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
 export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
 export {

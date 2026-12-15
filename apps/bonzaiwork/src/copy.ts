@@ -4,6 +4,8 @@
  * people manage "projecten" and "connecties", not workspaces or MCP (C3),
  * errors say what happened and what to do next (C6), sentence case (C7).
  */
+import { PROJECT_FOLDER_NAME_MAX, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+
 import type { ChatErrorKind, ProjectIcon } from "./backend/types";
 import { globalCopy } from "./copy/global";
 import { homeCopy } from "./copy/home";
@@ -447,10 +449,13 @@ export const copy = {
     name: "Naam",
     namePlaceholder: "Bijv. Offertes 2026",
     nameRequired: "Geef het project een naam.",
-    // A project is a folder in Mijn agent (delen-op-verzoek fase 3): these three answer what the server refuses.
+    // A project is a folder in Mijn agent (delen-op-verzoek fase 3): these three answer what the server
+    // refuses (invalid_name, name_too_long, project_exists; also SERVER_MESSAGES in live/http.ts).
     nameInvalid: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
-    nameTooLong: "Deze naam is te lang. Houd hem korter dan 80 tekens.",
+    nameTooLong: `Deze naam is te lang. Houd hem op ${PROJECT_FOLDER_NAME_MAX} tekens of minder.`,
     nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
+    /** The project was made by an earlier try in this window: its name (and folder) is fixed now (P4). */
+    nameFixed: "Het project is al gemaakt. De naam wijzig je later bij Instellingen.",
     // Where a new project starts from (Meer opties).
     sourceNew: "Leeg project",
     sourceTeam: "Van je team",
@@ -1191,6 +1196,14 @@ export const copy = {
       /** In the project's Brein tab: the project was there already. */
       failedHere: (reason: string) => `De gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw.`,
       interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
+      // Why a fetch failed (the job's `problem`); git and ssh problems keep the server's sentence (B12).
+      notABrain: SHARED_LAYER_MESSAGES.notABrain,
+      noConnection: "Er is geen verbinding met de server van dit brein.",
+      cancelled: "Het ophalen is gestopt: de gedeelde laag of het project werd intussen weggehaald.",
+      // What the server refuses about a shared layer (also SERVER_MESSAGES in live/http.ts).
+      already: "Dit project heeft al een gedeelde laag.",
+      notAProjectFolder: "Alleen een project in Mijn agent kan een gedeelde laag krijgen.",
+      receiveOnly: "Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.",
       remove: "Gedeelde laag weghalen",
       removeBody: "Je project en alles wat je erin maakte blijven staan. BonzaiWork haalt niets meer van je team op.",
       removed: "Gedeelde laag weggehaald",

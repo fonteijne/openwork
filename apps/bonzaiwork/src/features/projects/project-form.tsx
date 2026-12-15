@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
+import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
@@ -23,7 +24,7 @@ export function errorFor(failure: unknown): FormError {
     // A project is a folder in Mijn agent: what the server refuses about the name lands under the name (fase 3, B12).
     if (failure.code === "invalid_name") return { field: "name", message: copy.newProject.nameInvalid };
     if (failure.code === "name_too_long") return { field: "name", message: copy.newProject.nameTooLong };
-    if (failure.code === "project_exists" || failure.code === "conflict") return { field: "name", message: copy.newProject.nameTaken };
+    if (failure.code === "project_exists") return { field: "name", message: copy.newProject.nameTaken };
     if (failure.code === "personal_missing") return { field: "form", message: copy.brain.personalMissing };
     if (failure.code === "key_rejected") return { field: "key", message: copy.newProject.keyRejected };
     if (failure.code === "invalid_key") return { field: "key", message: copy.newProject.keyRequired };
@@ -272,11 +273,13 @@ export function NameField(props: {
   size?: "md" | "lg";
   /** The color/icon tile in front of the field; off in the new-project dialog (the look is automatic there, editable later). */
   look?: boolean;
+  /** The project exists already (an earlier try in the same window): the name is locked, with the reason (P4). */
+  fixed?: boolean;
 }) {
   const { draft } = props;
   const invalid = draft.error?.field === "name";
   return (
-    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} size={props.size}>
+    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} hint={props.fixed ? copy.newProject.nameFixed : undefined} size={props.size}>
       {(id, describedBy) => (
         <div className="flex items-center gap-2.5">
           {props.look === false ? null : <LookTile look={draft.look} name={draft.name} onChange={draft.setLook} disabled={draft.busy} size={props.size} />}
@@ -289,9 +292,9 @@ export function NameField(props: {
             value={draft.name}
             onChange={(event) => draft.setName(event.target.value)}
             placeholder={props.placeholder ?? copy.newProject.namePlaceholder}
-            maxLength={80}
+            maxLength={PROJECT_FOLDER_NAME_MAX}
             autoFocus={props.autoFocus}
-            disabled={draft.busy}
+            disabled={draft.busy || props.fixed}
             autoComplete="off"
             data-testid="project-name"
           />

@@ -505,7 +505,12 @@ export type RemoteCheck =
   | { ok: false; sshUrl: string | null; name: string | null; problem: RemoteProblem | "link"; message: string; host: { name: string; fingerprints: string[] } | null };
 
 /** The job of `brains.addShared`; `error` is the sentence to show, `status` the shared layer once it is linked. */
-export type CloneJob = { state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
+/**
+ * A fetch of a shared layer. `problem`: why it failed, a code (`not_a_brain`, `cancelled`, or a git/ssh
+ * problem such as `offline` or `no_access`); the app says it from copy.ts where it has a sentence for
+ * it, else `error` (the server's sentence for git and ssh, B12).
+ */
+export type CloneJob = { state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
 /** The files of the personal brain that say who the user is and who the agent is (in every chat). */
 export type IdentityFile = "USER.md" | "SOUL.md";

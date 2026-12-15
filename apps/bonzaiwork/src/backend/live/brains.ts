@@ -172,7 +172,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
         const payload = await req(`/bonzaiwork/brains/jobs/${enc(jobId)}`, host);
         const state = str(payload, "state");
         if (state === "done" || state === "failed") {
-          return { state, error: str(payload, "error") ?? null, status: readBrainStatus(field(payload, "status")) };
+          return { state, problem: str(payload, "problem") ?? null, error: str(payload, "error") ?? null, status: readBrainStatus(field(payload, "status")) };
         }
         await wait(500);
       }

@@ -14,7 +14,7 @@ import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, t
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
-import { PROJECT_MESSAGES, remoteProblemMessage } from "./messages.ts";
+import { remoteProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
@@ -784,7 +784,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const body = await readBody(request);
     if (!body) return failure(400, "invalid_body", "Expected a JSON object.");
     const own = personal();
-    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.", { userMessage: PROJECT_MESSAGES.personalMissing });
+    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.");
     const made = await makeProjectFolder({
       personalRoot: own.snapshot.path,
       name: typeof body.name === "string" ? body.name : "",
@@ -794,9 +794,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       today: dateIn(timezone),
     });
     if (!made.ok) {
-      if (made.code === "project_exists") return failure(409, made.code, "A workspace uses this folder already.", { userMessage: PROJECT_MESSAGES.projectExists });
-      if (made.code === "name_too_long") return failure(400, made.code, "The name is too long for a folder.", { userMessage: PROJECT_MESSAGES.nameTooLong });
-      return failure(400, made.code, "No folder can be made from this name.", { userMessage: PROJECT_MESSAGES.invalidName });
+      if (made.code === "project_exists") return failure(409, made.code, "A workspace uses this folder already.");
+      if (made.code === "name_too_long") return failure(400, made.code, "The name is too long for a folder.");
+      return failure(400, made.code, "No folder can be made from this name.");
     }
     if (made.written.length) {
       if (!chatsWriteIn(own.snapshot)) await own.share();
@@ -823,13 +823,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
     if (!workspace || !SAFE_ID.test(workspaceId)) return failure(404, "workspace_not_found", "Workspace not found.");
     const own = personal();
-    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.", { userMessage: PROJECT_MESSAGES.personalMissing });
+    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.");
     if (!samePath(dirname(workspace.path), join(own.snapshot.path, PROJECTS_FOLDER), platform)) {
       return failure(409, "not_a_project_folder", "Only a project folder directly in the personal brain's 10 Projects gets a shared layer.");
     }
     const running = [...jobs.entries()].find(([, job]) => job.workspaceId === workspaceId && job.state === "running" && !job.cancelled);
     if (running) return json({ jobId: running[0] }, 202);
-    if (registry.find(workspaceId)) return failure(409, "already_shared", "This project has a shared layer already.", { userMessage: PROJECT_MESSAGES.alreadyShared });
+    if (registry.find(workspaceId)) return failure(409, "already_shared", "This project has a shared layer already.");
     if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
     const remote = local ?? (parsed.ok ? parsed.link.sshUrl : "");
     const jobId = `job_${randomBytes(8).toString("hex")}`;

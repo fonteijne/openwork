@@ -61,10 +61,13 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const [check, setCheck] = useState<RemoteCheck | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [fetching, setFetching] = useState(false);
+  // One busy state for the whole action (P11): making the project and fetching its layer are steps of it.
+  const [busy, setBusy] = useState(false);
   // The project made by this attempt. `draft.create` forgets it once it has succeeded, and a failed
-  // fetch must not make a second project: the next try only fetches.
+  // fetch must not make a second project: the next try only fetches. From then on its name is fixed
+  // in this window (`madeName`): a new name would never become a project.
   const made = useRef<Project | null>(null);
+  const [madeName, setMadeName] = useState(false);
   const running = useRef(false);
   const shared = useAddShared(null, { projectIsNew: true });
   const { reset, abandon } = draft;
@@ -93,8 +96,9 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     setCheck(null);
     setFormError(null);
     setMoreOpen(false);
-    setFetching(false);
+    setBusy(false);
     made.current = null;
+    setMadeName(false);
     shared.clearError();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.open, reset, abandon, stopWaiting, client]);
@@ -111,13 +115,14 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     setFormError(null);
     shared.clearError();
     running.current = true;
-    setFetching(true);
+    setBusy(true);
     try {
       let project = made.current;
       if (!project) {
         project = await draft.create({ requireKey: false });
         if (!project) return;
         made.current = project;
+        setMadeName(true);
       }
       if (fromTeam && check?.ok) {
         // The project stands; its shared layer is fetched next, by the same action as "Gedeelde laag toevoegen".
@@ -139,7 +144,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       focusComposerWhenReady();
     } finally {
       running.current = false;
-      setFetching(false);
+      setBusy(false);
     }
   };
 
@@ -147,7 +152,6 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const startsWith = newProjectModels(status.data);
   const models = (status.data?.models ?? []).filter((entry) => !startsWith || startsWith.includes(entry.id));
   const readOnly = status.data?.readOnly ?? false;
-  const busy = draft.busy || fetching || shared.busy;
   const message = draft.error?.field === "form" ? draft.error.message : (formError ?? shared.error);
   const sharing = backend.capabilities.sharing;
   const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
@@ -190,7 +194,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
           if (canCreate) void submit();
         }}
       >
-        <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} />
+        <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} fixed={madeName} />
         <ClientField value={draft.client} onChange={draft.setClient} disabled={busy} />
 
         <div className="flex flex-col gap-3">

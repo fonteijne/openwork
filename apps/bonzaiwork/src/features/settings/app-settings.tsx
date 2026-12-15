@@ -18,7 +18,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { APP_SETTINGS_GROUPS, href, navigate, type AppSettingsGroup } from "~/lib/router";
-import { readLocal, writeLocal } from "~/lib/storage";
+import { DEFAULT_FOLDER_KEY, readLocal, writeLocal } from "~/lib/storage";
 import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 
 import { DreamingSection } from "../brain/dreaming-settings";
@@ -128,8 +128,7 @@ function AccessGroup() {
 // Weergave: theme, language (locked), the folder of Mijn agent
 // ---------------------------------------------------------------------------
 
-/** Where Mijn agent is made on the first start; the projects are folders in it, not in the default folder. */
-const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
+/** Where Mijn agent is made on the first start (DEFAULT_FOLDER_KEY); the projects are folders in it, not in the default folder. */
 const FALLBACK_FOLDER = "~/BonzaiWork";
 
 function AppearanceGroup() {

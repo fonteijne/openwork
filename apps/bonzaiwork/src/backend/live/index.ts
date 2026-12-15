@@ -40,7 +40,7 @@ import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
 import { projectFolderName } from "@bonzaiwork/policy";
 import { copy } from "~/copy";
-import { readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
+import { DEFAULT_FOLDER_KEY, readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
  * The live backend: the local OpenWork server the desktop shell starts, its
@@ -620,7 +620,7 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Where a new project's folder goes (`resolveDefaultFolder`). */
   async function defaultFolder(): Promise<string> {
     const known = workspaces.size ? [...workspaces.values()] : await listWorkspaces();
-    return resolveDefaultFolder({ stored: readLocal("bonzaiwork.defaultFolder"), known: known.map((entry) => entry.path), desktopHome: homeDirectory });
+    return resolveDefaultFolder({ stored: readLocal(DEFAULT_FOLDER_KEY), known: known.map((entry) => entry.path), desktopHome: homeDirectory });
   }
 
   async function uploadToInbox(projectId: string, file: File, path: string): Promise<string> {

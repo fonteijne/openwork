@@ -199,10 +199,11 @@ describe("demo: de gedeelde laag", () => {
     expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Brein ingericht"]);
   }, 15_000);
 
-  it("een plek die geen teambrein is: het ophalen mislukt met de zin van de server, en er blijft niets achter", async () => {
+  it("een plek die geen teambrein is: het ophalen mislukt met de code van de server, en er blijft niets achter", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("geen-brein"));
-    expect(job).toMatchObject({ state: "failed", error: "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.", status: null });
+    // The same code as the server's job; the app says it (jobReason).
+    expect(job).toMatchObject({ state: "failed", problem: "not_a_brain", status: null });
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
     // Een andere link werkt daarna, op hetzelfde project.
     expect((await fetched(backend, "p-website", SSH("website"))).job.state).toBe("done");
@@ -211,7 +212,7 @@ describe("demo: de gedeelde laag", () => {
   it("zonder verbinding mislukt het ophalen; de tweede poging haalt opnieuw op en slaagt, zonder iets dubbel te maken", async () => {
     const backend = demo(false);
     const first = await fetched(backend, "p-website", SSH("mislukt"));
-    expect(first.job).toMatchObject({ state: "failed", error: "Geen verbinding met de server van dit brein." });
+    expect(first.job).toMatchObject({ state: "failed", problem: "offline" });
     const second = await fetched(backend, "p-website", SSH("mislukt"));
     expect(second.jobId).not.toBe(first.jobId);
     expect(second.job.state).toBe("done");
@@ -271,7 +272,7 @@ describe("demo: de gedeelde laag", () => {
     const backend = demo(false);
     const { jobId } = await backend.brains.addShared("p-website", SSH("website"));
     await backend.brains.unregister("p-website");
-    expect(await backend.brains.job(jobId)).toMatchObject({ state: "failed", status: null });
+    expect(await backend.brains.job(jobId)).toMatchObject({ state: "failed", problem: "cancelled", status: null });
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
     // A new try is a new job.
     expect((await fetched(backend, "p-website", SSH("website"))).job.state).toBe("done");
@@ -279,7 +280,7 @@ describe("demo: de gedeelde laag", () => {
     const other = await backend.projects.create(project("Nieuw project"));
     const started = await backend.brains.addShared(other.id, SSH("website"));
     await backend.projects.remove(other.id);
-    expect(await backend.brains.job(started.jobId)).toMatchObject({ state: "failed", status: null });
+    expect(await backend.brains.job(started.jobId)).toMatchObject({ state: "failed", problem: "cancelled", status: null });
   }, 15_000);
 
   it("'Gedeelde laag weghalen' haalt de laag weg en laat het project staan; opnieuw toevoegen kan", async () => {

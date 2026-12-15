@@ -10,8 +10,10 @@ Twee soorten (`BrainKind`):
 - **Het persoonlijke brein** (`personal`, "Mijn agent"): elke beurt wordt erin vastgelegd onder de titel van de
   chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
-  `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en vooruitspoelen), nooit
-  vastgelegd en nooit verstuurd. De enige uitzondering is het inrichten van een lege repository met het sjabloon.
+  `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
+  overnemen), nooit vastgelegd en nooit verstuurd. Een wijziging of commit die er buiten BonzaiWork om in kwam,
+  vervalt bij het bijwerken; "Herstellen" na een herschreven geschiedenis neemt de stand van het team over. De enige
+  uitzondering op "nooit verstuurd" is het inrichten van een lege repository met het sjabloon.
 
 Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/<map>/`, met een hub
 (`<map>/<map>.md`) en een regel in `_system/Index.md`. Een beurt in een werkmap komt in de geschiedenis van het
@@ -23,7 +25,7 @@ workspace-id van de werkmap als `id` en de kloon als `path`.
 | `src/git.ts` | Elke git-aanroep: opgebouwde omgeving, geen config van de gebruiker, `-c`-opties vóór de repo-config (geen hooks, fsmonitor, signing, LFS), alleen SSH (`file://` alleen in tests). Gebruikt de meegeleverde dugite-native-git als `gitDirectory` is gezet, anders git van het `PATH` |
 | `src/remote.ts` | Browserlinks en `git@`/`ssh://` naar de SSH-vorm |
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
-| `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` |
+| `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error`; die over de gedeelde laag die de app ook toont, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
 | `src/trust.ts` | Wat code kan draaien (plugins, agents, `opencode.json`, commando's met shell, `_tools/`) en de sparse-checkout-regels die het buiten de map houden |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
@@ -34,7 +36,7 @@ workspace-id van de werkmap als `id` en de kloon als `path`.
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
-| `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt |
+| `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
 | `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken), met de controles van plan §7.4 |
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:

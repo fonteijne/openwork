@@ -119,18 +119,18 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     expect(textOf()).toContain(copy.newProject.team.empty);
   });
 
-  it("zegt waarom het ophalen mislukte, in de zin van de server, en probeert de tweede keer opnieuw op te halen", async () => {
+  it("zegt waarom het ophalen mislukte, uit de code van de server, en probeert de tweede keer opnieuw op te halen", async () => {
     const backend = demo();
     await render(backend, "p-website");
     await giveLink(SSH("geen-brein"));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => alertText().includes("Op deze plek staat geen teambrein."));
-    expect(alertText()).toContain(copy.brain.shared.failedHere("Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek."));
+    expect(alertText()).toContain(copy.brain.shared.failedHere(copy.brain.shared.notABrain));
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
 
     await giveLink(SSH("mislukt"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes("Geen verbinding"));
+    await until(() => alertText().includes(copy.brain.shared.noConnection));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);

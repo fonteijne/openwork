@@ -1,3 +1,5 @@
+import { copy } from "~/copy";
+
 import { BackendError } from "../types";
 
 import { str } from "./read";
@@ -89,18 +91,19 @@ const SERVER_MESSAGES: Record<string, string> = {
   link_unsupported: "Deze link werkt niet. Kopieer de SSH-link uit GitLab of GitHub.",
   link_credentials: "Deze link bevat een wachtwoord of token. Gebruik de SSH-link zonder inloggegevens.",
   host_key_mismatch: "De server toont nu een andere sleutel dan die je bevestigde. Test de verbinding opnieuw.",
-  invalid_name: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
-  name_too_long: "Deze naam is te lang. Houd hem korter dan 80 tekens.",
-  project_exists: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
-  personal_missing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
-  already_shared: "Dit project heeft al een gedeelde laag.",
-  not_a_project_folder: "Alleen een project in Mijn agent kan een gedeelde laag krijgen.",
-  receive_only: "Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.",
+  // The project model (delen-op-verzoek fase 3): the server sends only the code; the demo says the same.
+  invalid_name: copy.newProject.nameInvalid,
+  name_too_long: copy.newProject.nameTooLong,
+  project_exists: copy.newProject.nameTaken,
+  personal_missing: copy.brain.personalMissing,
+  already_shared: copy.brain.shared.already,
+  not_a_project_folder: copy.brain.shared.notAProjectFolder,
+  receive_only: copy.brain.shared.receiveOnly,
   personal_exists: "Je hebt al een persoonlijk brein.",
   chat_running: "Er loopt nog een chat. Wacht tot die klaar is en probeer het opnieuw.",
   cloud_folder: "Deze map wordt al door een clouddienst gesynchroniseerd. Kies een map buiten iCloud, OneDrive of Dropbox.",
   brain_not_found: "Dit project is geen brein.",
-  job_not_found: "Dit ophalen bestaat niet meer. Probeer het opnieuw.",
+  job_not_found: copy.brain.shared.interrupted,
   proposal_not_found: "Dit voorstel bestaat niet meer. Ververs de lijst.",
   invalid_decision: "Kies overnemen of afwijzen.",
   unsupported_strategy: "Deze manier van samenvoegen bestaat niet.",

@@ -2,6 +2,9 @@
  * localStorage that never throws (private windows, blocked site data). Only for
  * per-device conveniences: theme, remembered panel state, drafts.
  */
+/** Where Mijn agent is made on the first start (Instellingen → Weergave); the live backend reads it. */
+export const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
+
 export function readLocal(key: string): string | null {
   try {
     return window.localStorage.getItem(key);

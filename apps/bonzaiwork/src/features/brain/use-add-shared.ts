@@ -3,10 +3,28 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
-import { BackendError } from "~/backend/types";
+import { BackendError, type CloneJob } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
+
+/**
+ * Why a fetch failed, from its code: the app's own sentence where it has one (the live server and the
+ * demo give the same code), else the server's sentence for a git or ssh problem (B12).
+ */
+export function jobReason(job: Pick<CloneJob, "problem" | "error">): string {
+  switch (job.problem) {
+    case "not_a_brain":
+      return copy.brain.shared.notABrain;
+    case "offline":
+    case "unreachable":
+      return copy.brain.shared.noConnection;
+    case "cancelled":
+      return copy.brain.shared.cancelled;
+    default:
+      return job.error ?? copy.errors.generic;
+  }
+}
 
 /** "done": the layer is linked (also when it was already). "closed": the wait was stopped; the fetch goes on. */
 export type AddSharedOutcome = "done" | "failed" | "closed" | "busy";
@@ -61,7 +79,7 @@ export function useAddShared(projectId: string | null, options: { projectIsNew?:
         const job = await backend.brains.job(jobId, controller.signal);
         if (controller.signal.aborted) return "closed";
         if (job.state !== "done") {
-          setError(sentence(job.error ?? copy.errors.generic));
+          setError(sentence(jobReason(job)));
           return "failed";
         }
         await refresh(target);

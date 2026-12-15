@@ -186,14 +186,17 @@ test("twee projectnamen die op dezelfde map uitkomen: de tweede wordt geweigerd;
   for (const name of ["Klant A-B", "klant a-b", "  Klant A/B. "]) {
     const taken = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
     expect(taken.status).toBe(409);
-    expect(taken.body).toMatchObject({ code: "project_exists", userMessage: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam." });
+    // The app has the sentence for each code (copy.ts): the server sends only the code.
+    expect(taken.body).toMatchObject({ code: "project_exists" });
+    expect(taken.body.userMessage).toBeUndefined();
   }
   for (const name of ["CON", " ... ", "", "nul.txt"]) {
     expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } })).body).toMatchObject({ code: "invalid_name" });
   }
   const long = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "x".repeat(81) } });
   expect(long.status).toBe(400);
-  expect(long.body).toMatchObject({ code: "name_too_long", userMessage: "Deze naam is te lang. Houd hem korter dan 80 tekens." });
+  expect(long.body).toMatchObject({ code: "name_too_long" });
+  expect(long.body.userMessage).toBeUndefined();
   expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "x".repeat(80) } })).status).toBe(200);
 });
 
@@ -243,7 +246,7 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   // Nothing went into the werkmap: the link is in brains.json only.
   expect(existsSync(join(folder, "AGENTS.md"))).toBe(false);
   expect((await call("/bonzaiwork/brains")).body.brains).toEqual(expect.arrayContaining([expect.objectContaining({ workspaceId: "ws_sales", path: clone })]));
-  expect((await call("/bonzaiwork/brains/ws_sales/shared", { method: "POST", body: { url: world.url } })).body).toMatchObject({ code: "already_shared", userMessage: "Dit project heeft al een gedeelde laag." });
+  expect((await call("/bonzaiwork/brains/ws_sales/shared", { method: "POST", body: { url: world.url } })).body).toMatchObject({ code: "already_shared" });
 
   const resources = () => hooks.enginePolicies().map((policy) => `${policy.effect} ${policy.resource}`);
   expect(resources()).toContain("deny mcp:rogue");

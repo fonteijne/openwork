@@ -1,3 +1,5 @@
+import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+
 import type { RemoteProblem } from "./ssh.ts";
 
 /**
@@ -53,23 +55,11 @@ export const SYNC_MESSAGES = {
   mergeUnfinished: (count: number) => `In ${count === 1 ? "één notitie staan" : `${count} notities staan`} nog twee versies. Laat de AI het opnieuw doen, of voeg ze zelf samen.`,
   revertConflict: "Deze beurt is niet zomaar terug te draaien: er is daarna nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
   unrelatedRemote: "Deze repository is niet leeg en hoort niet bij dit brein. Kies een lege, private repository.",
-  // The shared layer of a project only receives (delen-op-verzoek fase 3, contract §3, §5).
-  offlineShared: "Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent.",
-  unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
-  notABrain: "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.",
+  // The shared layer of a project only receives (delen-op-verzoek fase 3): the app shows these too.
+  offlineShared: SHARED_LAYER_MESSAGES.offline,
+  unreachableShared: SHARED_LAYER_MESSAGES.unreachable,
+  notABrain: SHARED_LAYER_MESSAGES.notABrain,
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
   unsafeName: (path: string) => `Dit brein bevat een bestandsnaam die BonzaiWork niet veilig kan verwerken${path ? ` (${JSON.stringify(path)})` : ""}: met een regeleinde of een spatie aan het eind. Vraag de beheerder hem te hernoemen; tot dan wordt niets bijgewerkt.`,
-} as const;
-
-/**
- * The project routes (delen-op-verzoek fase 3, contract §5, B12): the app shows its own text for
- * each code (copy.ts); this `userMessage` is the same text, as a fallback.
- */
-export const PROJECT_MESSAGES = {
-  invalidName: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
-  nameTooLong: "Deze naam is te lang. Houd hem korter dan 80 tekens.",
-  projectExists: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
-  personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
-  alreadyShared: "Dit project heeft al een gedeelde laag.",
 } as const;

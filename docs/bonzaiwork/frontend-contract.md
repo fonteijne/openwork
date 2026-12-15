@@ -100,7 +100,11 @@ het client-token; `GET jobs/:jobId` vraagt ook het host-token (zie de tabel). Oo
 **Foutmeldingen.** Een fout is `{ code, message }`; `message` is Engelse uitleg voor de log, de app toont
 een eigen zin per `code` (`apps/bonzaiwork/src/backend/live/http.ts`). BonzaiWork-routes sturen soms ook
 `userMessage`: een zin die al voor de gebruiker geschreven is (een brein dat niet opgehaald kan worden, een
-ontbrekende invoer van een werkwijze); die gaat dan voor.
+ontbrekende invoer van een werkwijze); die gaat dan voor. De fouten van het projectmodel (`invalid_name`,
+`name_too_long`, `project_exists`, `personal_missing`, `already_shared`) zijn alleen een code: de zin staat in
+`copy.ts`. Een mislukte job (`jobs/:jobId`) zegt de app ook uit zijn `problem`; alleen voor een probleem van git of
+ssh toont hij `error`, de zin van de server. Zinnen over de gedeelde laag die in een status van de server meekomen
+en die de demo ook toont, staan in `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`).
 
 **Live bijwerken.** De engine levert een live eventstream (`GET /workspace/:id/opencode2/api/event`, SSE) voor streaming
 tekst, toolactiviteit, toestemmingsvragen en status. De huidige spike pollt nog; de nieuwe UI gebruikt de stream.
