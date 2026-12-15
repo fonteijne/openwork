@@ -40,7 +40,8 @@ daar niet meer bij.[^plan]
   elke meegeleverde versie. BonzaiWork schrijft ze bij elke start naar `<state>/harness/<versie>/` en zet ze via de
   config-map van de engine in elk project; een brein krijgt geen kopie.[^plan]
 - De eigen skills en commando's van de gebruiker (`.opencode/skills/`, `.opencode/commands/` van Mijn agent) tellen in
-  elk project mee en gaan als tekstbestanden mee in de geschiedenis van Mijn agent. Voorrang bij dezelfde naam:
+  elk project mee. Ze blijven op het apparaat waar ze gemaakt zijn: ze staan niet in de geschiedenis van Mijn agent
+  en gaan niet mee naar een eigen repository ([Alleen tekst uit de gedeelde laag](alleen-tekst-uit-de-gedeelde-laag.md)). Voorrang bij dezelfde naam:
   project, dan eigen, dan BonzaiWork. Beheer op de pagina Agent ("Werkwijzen en skills") en met "Overal gebruiken"
   bij een projectskill; de AI maakt of wijzigt geen eigen skill.[^readme]
 - `BONZAIWORK_HARNESS=0` zet het geheel uit en vervangt `BONZAIWORK_MANAGED_SKILLS=0`.[^readme]

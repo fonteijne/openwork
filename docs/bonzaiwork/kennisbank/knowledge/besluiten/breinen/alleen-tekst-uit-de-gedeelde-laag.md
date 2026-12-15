@@ -41,10 +41,15 @@ een eigen map buiten de kloon en de werkmap, met precies de bytes die hij contro
 YAML uitvoert, en hij leest een skillmap opnieuw zodra de inhoud verandert; uit de kloon lezen gaf een collega
 zo een weg om iets uit te voeren.[^afwijkingen]
 
-Het persoonlijke brein met een eigen repository neemt niets aan dat iets kan uitvoeren: komt er van die
-repository een plugin, een agent, een configuratiebestand van de engine, een commando met een shell-aanroep of
-een link binnen, dan wordt er niet samengevoegd en krijgt het brein een fout die het pad noemt. Er is geen
-kaart meer om het toe te staan.[^afwijkingen]
+Voor het persoonlijke brein met een eigen repository geldt een eenvoudiger regel: **tussen apparaten gaan
+alleen notities heen en weer.** De mappen van de engine (`.opencode`, `.claude`, `.agents`) blijven op het
+apparaat: ze worden niet gedeeld naar de eigen repository en niet aangenomen van de eigen repository. Eigen
+skills en commando's werken dus alleen op het apparaat waar ze gemaakt zijn. Wat geen gewone Markdown is, een
+link, of iets in een map die de gebruiker uitsloot, gaat ook niet heen en weer. Komt er van de repository
+toch iets anders binnen, dan wordt er niet samengevoegd en krijgt het brein een fout die het pad noemt; elke
+stap van wat binnenkomt wordt gecontroleerd, niet alleen de eindstand. Er is geen kaart meer om iets toe te
+staan. De gebruiker heeft dit besloten op 15 december 2026, nadat vier reviewrondes telkens een nieuwe weg
+vonden waarlangs iemand met toegang tot die repository iets kon laten uitvoeren (P21).[^afwijkingen]
 
 **Wat het filter doorlaat** (`context-layer.ts` en `trust.ts` in `packages/bonzaiwork-brains`):[^afwijkingen]
 
