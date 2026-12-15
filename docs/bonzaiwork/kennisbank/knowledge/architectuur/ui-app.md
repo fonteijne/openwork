@@ -26,7 +26,7 @@ sources:
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
-generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:26.170Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
 status: draft
 ---
 # De BonzaiWork-app

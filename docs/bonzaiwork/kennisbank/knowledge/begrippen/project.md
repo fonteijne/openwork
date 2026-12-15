@@ -16,7 +16,7 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
 status: draft
 ---
 # Project

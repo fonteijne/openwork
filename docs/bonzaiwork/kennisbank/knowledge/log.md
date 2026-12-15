@@ -1,6 +1,23 @@
 # Logboek
 
 ## 2026-12-15
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Project](begrippen/project.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Alleen SSH met de sleutels die er al zijn](besluiten/breinen/alleen-ssh.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Deprecation**: [Modi per brein](besluiten/breinen/modi-per-brein.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Per beurt vastleggen en versturen](besluiten/breinen/per-beurt-vastleggen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Synchronisatie is code, geen instructie](besluiten/breinen/sync-is-code.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Vertrouwen per gebruiker](besluiten/breinen/vertrouwen-per-gebruiker.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Taken als Markdown-checkbox in de breinen](besluiten/functies/taken-als-checkbox.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Project is een workspace](besluiten/platform/project-is-workspace.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op worktree-agent-a10ac50162bf5c2ea
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a10ac50162bf5c2ea
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op worktree-agent-a10ac50162bf5c2ea

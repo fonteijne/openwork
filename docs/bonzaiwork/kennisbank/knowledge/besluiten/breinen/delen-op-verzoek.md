@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
 status: draft
 ---
 # Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag

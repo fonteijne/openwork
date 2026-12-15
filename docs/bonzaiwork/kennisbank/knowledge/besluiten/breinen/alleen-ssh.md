@@ -12,7 +12,7 @@ sources:
   - id: fase0
     resource: ../../references/project-breinen-fase0.md
     title: "Project-breinen: fase 0"
-generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
 status: draft
 ---
 # Alleen SSH met de sleutels die er al zijn
