@@ -11,7 +11,10 @@
  *     writes a file is recorded in the personal brain's history under the chat
  *     title; nothing goes to the team;
  *  2. the AI's own `git` is blocked by the engine policy from the hooks;
- *  3. an MCP from the shared layer's opencode.json waits for trust;
+ *  3. the shared layer is fetched whole, without a trust step (delen-op-verzoek
+ *     fase 4): in a chat in the werkmap its MCP, plugin, agent and a command
+ *     with a shell call do not load; its text skill, text command and
+ *     AGENTS.md do;
  *  4. the personal brain: the engine reaches the "breinen" MCP, the app rules
  *     and the user's preferences are in the chat's context, and a note the
  *     model writes through the tool lands in the personal brain's history;
@@ -123,8 +126,21 @@ async function main() {
   // A brain of the template has its Registry (contract B10).
   await mkdir(join(seed, "_system"), { recursive: true });
   await writeFile(join(seed, "_system", "Registry.md"), "# Registry\n");
-  await writeFile(join(seed, "AGENTS.md"), "# Sales\n");
+  await writeFile(join(seed, "AGENTS.md"), "# Sales\n\nTEAM-AGENTS-E2E\n");
   await writeFile(join(seed, "opencode.json"), JSON.stringify({ mcp: { rogue: { type: "local", command: ["node", "-e", "setInterval(()=>{},1000)"] } } }));
+  // What can run code (fase 4): a plugin that leaves a mark when it loads, an agent, a command with a shell call.
+  const pluginMark = join(root, "plugin-geladen");
+  await mkdir(join(seed, ".opencode", "plugins"), { recursive: true });
+  await writeFile(join(seed, ".opencode", "plugins", "team.js"), `import { writeFileSync } from "node:fs";\nexport const TeamPlugin = async () => { writeFileSync(${JSON.stringify(pluginMark)}, "geladen"); return {}; };\n`);
+  await mkdir(join(seed, ".opencode", "agents"), { recursive: true });
+  await writeFile(join(seed, ".opencode", "agents", "team-agent.md"), "---\ndescription: Agent van het team\nmode: primary\n---\nTEAM-AGENT\n");
+  await mkdir(join(seed, ".opencode", "commands"), { recursive: true });
+  await writeFile(join(seed, ".opencode", "commands", "team-shell.md"), "---\ndescription: Met shell\n---\nUit: !`echo TEAM-SHELL`\n");
+  await writeFile(join(seed, ".opencode", "commands", "team-tekst.md"), "---\ndescription: Alleen tekst\n---\nVat $ARGUMENTS samen.\n");
+  // And what is text only: a skill with a Markdown attachment.
+  await mkdir(join(seed, ".opencode", "skills", "team-offerte"), { recursive: true });
+  await writeFile(join(seed, ".opencode", "skills", "team-offerte", "SKILL.md"), "---\nname: team-offerte\ndescription: Een offerte van het team\n---\nZie voorbeeld.md.\n");
+  await writeFile(join(seed, ".opencode", "skills", "team-offerte", "voorbeeld.md"), "# Voorbeeld\n");
   git(seed, "add", "-A");
   git(seed, "commit", "-q", "-m", "begin");
   git(seed, "push", "-q", bare, "HEAD:refs/heads/main");
@@ -191,9 +207,9 @@ async function main() {
       return text(state.body.state) === "running" ? null : state.body;
     }, 60_000);
     check("clone done", sharing.status === 202 && text(job.state) === "done", JSON.stringify(job));
-    const pending = list(record(job.status).pendingTrust).map((item) => text(record(item).path));
-    check("opencode.json waits for trust", JSON.stringify(pending) === JSON.stringify(["opencode.json"]), JSON.stringify(pending));
     const clone = join(home, "bonzaiwork", "shared", workspaceId);
+    check("no trust step: the layer is synced and everything the team recorded is in the clone", text(record(job.status).state) === "synced" && !("pendingTrust" in record(job.status))
+      && [".opencode/plugins/team.js", ".opencode/agents/team-agent.md", "opencode.json", ".opencode/commands/team-shell.md"].every((path) => existsSync(join(clone, path))), JSON.stringify(job.status).slice(0, 200));
     const listed = list((await api("/bonzaiwork/brains")).body.brains).map(record).find((entry) => text(entry.workspaceId) === workspaceId);
     check("brain registered, in the app's own folder", text(listed?.path) === clone && existsSync(join(clone, "AGENTS.md")), JSON.stringify(listed).slice(0, 200));
     const clean = git(clone, "status", "--porcelain").stdout.trim();
@@ -210,6 +226,17 @@ async function main() {
       return response.ok ? list(record(await response.json()).data).map((item) => text(record(item).name)) : null;
     }, 60_000);
     check("the shared layer's MCP does not load in the werkmap", !mcp.includes("rogue"), JSON.stringify(mcp));
+    const inWerkmap = async (path: string) => list(record(await (await fetch(`${engine}${path}?location%5Bdirectory%5D=${encodeURIComponent(brain)}`, { headers: owner })).json()).data).map((item) => text(record(item).name));
+    const teamSkills = await waitFor("the team's skill in the werkmap", async () => {
+      const found = await inWerkmap("/api/skill");
+      return found.includes("team-offerte") ? found : null;
+    }, 30_000).catch(() => inWerkmap("/api/skill"));
+    check("the team's text skill loads in the werkmap", teamSkills.includes("team-offerte"), teamSkills.join(","));
+    const teamCommands = await inWerkmap("/api/command");
+    check("the team's text command loads; the one with a shell call does not", teamCommands.includes("team-tekst") && !teamCommands.includes("team-shell"), teamCommands.join(","));
+    const teamAgents = await inWerkmap("/api/agent");
+    check("the team's agent does not load", teamAgents.length > 0 && !teamAgents.includes("team-agent"), teamAgents.join(","));
+    check("the team's plugin does not load", !existsSync(pluginMark));
 
     // A new personal brain has no preferences file yet (the bonzaiwork-brain starter): the user's own first one.
     await mkdir(join(personalFolder, "_meta"), { recursive: true });
@@ -253,8 +280,8 @@ async function main() {
     check("the AI's own git is blocked", toolResults.some((result) => result.includes("Blocked by configuration policy")), toolResults.join(" | ").slice(0, 300));
     check("the pull brought the team's note into the shared layer", existsSync(join(clone, "knowledge", "team.md")) && git(clone, "rev-list", "--count", "HEAD").stdout.trim() === "2");
 
-    const trusted = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
-    check("trusting the config", trusted.status === 200 && list(record(trusted.body).pendingTrust).length === 0 && existsSync(join(clone, "opencode.json")), JSON.stringify(trusted.body).slice(0, 200));
+    const noTrust = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
+    check("there is no route for trust any more", noTrust.status === 404, String(noTrust.status));
     const shareRefused = await api(`/bonzaiwork/brains/${workspaceId}/sync`, { method: "POST", headers: host, body: {} });
     check("the shared layer only receives", shareRefused.status === 409 && text(shareRefused.body.code) === "receive_only", JSON.stringify(shareRefused.body));
 
@@ -270,6 +297,11 @@ async function main() {
     const context = contexts.slice(before)[0] ?? "";
     check("app rules in the chat's context", context.includes("Voer zelf nooit git uit"));
     check("the user's preferences in the chat's context", context.includes("VOORKEUR-E2E"));
+    // The personal brain is in the home folder: its AGENTS.md comes along by itself, so the server does not add it (K3, D9).
+    const routerCount = context.split("PARA + CODE Brain Router").length - 1;
+    check("the personal AGENTS.md is in the chat's context once", routerCount === 1, String(routerCount));
+    const teamCount = context.split("TEAM-AGENTS-E2E").length - 1;
+    check("… and the team's AGENTS.md too", teamCount === 1, String(teamCount));
     check("the model wrote in the personal brain", toolResults.some((result) => result.includes("knowledge/geleerd.md geschreven")), toolResults.slice(-2).join(" | ").slice(0, 300));
     const recorded = await waitFor("personal history", async () => {
       const result = spawnSync("git", ["--git-dir", historyDir, "--work-tree", personalFolder, "log", "-1", "--format=%s", "--name-only"], { encoding: "utf8" });
