@@ -174,7 +174,8 @@ function useRefreshShares(projectId: string) {
   return () => refresh(...ATTENTION_KEYS, keys.files(projectId));
 }
 
-export function ShareCard(props: { share: ShareProposal; projectName: string; className?: string }) {
+/** `visible` is false while the card is mounted but hidden (the chat's Bronnen): the wait only runs while it can be seen (Y1). */
+export function ShareCard(props: { share: ShareProposal; projectName: string; visible?: boolean; className?: string }) {
   const { share } = props;
   const backend = useBackend();
   const client = useQueryClient();
@@ -214,11 +215,13 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
     return next;
   };
   const folded = foldedNotes(share.notes, wholes, opened);
+  // The wait counts from the moment the card can be seen: hidden before it ended, it starts over on view (Y1).
+  const visible = props.visible ?? true;
   useEffect(() => {
-    if (!settling) return;
+    if (!settling || !visible) return;
     const timer = setTimeout(() => setSettling(false), CHANGE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [settling, changes]);
+  }, [settling, changes, visible]);
   // An answer about what the card showed before a change does not belong on what it shows now.
   const latestChanges = useRef(changes);
   useEffect(() => {
@@ -291,7 +294,12 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
       label={copy.share.label}
       decision={share.state === "open"}
       icon={<Users />}
-      title={copy.share.title(props.projectName)}
+      title={
+        // Focus lands here after "Bekijken en beslissen" (Y2): by script only, never by Tab.
+        <span data-share-heading="" tabIndex={-1} className="rounded-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          {copy.share.title(props.projectName)}
+        </span>
+      }
       state={
         <>
           <span className="block text-foreground">{share.title}</span>

@@ -63,6 +63,36 @@ function toItems(messages: Message[]): Item[] {
   return items;
 }
 
+/** The items before message `id` (an undo hides it and all after it): the first items, the turn it stands in cut short. */
+function itemsBefore(items: readonly Item[], id: string): Item[] {
+  const out: Item[] = [];
+  for (const item of items) {
+    if (item.kind === "user") {
+      if (item.message.id === id) break;
+      out.push(item);
+      continue;
+    }
+    const at = item.messages.findIndex((message) => message.id === id);
+    if (at < 0) {
+      out.push(item);
+      continue;
+    }
+    if (at > 0) out.push({ ...item, messages: item.messages.slice(0, at) });
+    break;
+  }
+  return out;
+}
+
+/**
+ * Where the answer stands (see `place`):
+ * - `open`: the next layout of the loaded answer places it, once it has loaded.
+ * - `card`: held at the top of the share card through reflows, until the person scrolls.
+ * - `question`: held at the last question through reflows, until the person scrolls.
+ * - `follow`: at the end while it grows.
+ * - `free`: where the person scrolled; "Naar nieuwste bericht" is offered when the end is out of view.
+ */
+type Goal = "open" | "card" | "question" | "follow" | "free";
+
 const EMPTY: Message[] = [];
 
 const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
@@ -172,14 +202,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const content = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const infoAnchor = useRef<HTMLSpanElement>(null);
-  const stick = useRef(true);
-  /** The next layout of a loaded answer places it: a finished session at its last question, a running one at the end. */
-  const anchor = useRef(true);
-  /** Placed at the last question and not scrolled by the person since: no "Naar nieuwste bericht" yet. */
-  const placed = useRef(false);
-  /** A share card that just appeared: the next placement of a loaded answer shows its top, whatever loaded first (V4). */
-  const revealCard = useRef<HTMLElement | null>(null);
-  /** The chat's share card, while it has one: the line under Bronnen brings it back in view (V3). */
+  /** Where the answer stands now and on its next layout: see `place`. The view is mounted once per chat, so this starts at "open". */
+  const goal = useRef<Goal>("open");
+  /** "Bekijken en beslissen" was pressed: placing the card puts focus on its heading too, once (Y2). */
+  const focusCard = useRef(false);
+  /** The chat's share card, while it has one (V3, V4). */
   const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
@@ -208,11 +235,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const openFile = useOpenProjectFile(project, props.chatId);
   const opened = useOpenedFile(project.id);
 
+  // The view is mounted per chat (`key` in project-page): where the answer stands starts over with the
+  // refs themselves. Resetting it here, after the share card's layout effect, undid the card's place (Y3).
   useEffect(() => {
-    stick.current = true;
-    anchor.current = true;
-    placed.current = false;
-    revealCard.current = null;
     searchedPages.current = 0;
     setSearchFailed(false);
     setShowJump(false);
@@ -224,12 +249,15 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const messages = entry?.list ?? EMPTY;
   const revertAt = chat?.revertMessageId ? messages.findIndex((message) => message.id === chat.revertMessageId) : -1;
   const visible = revertAt >= 0 ? messages.slice(0, revertAt) : messages;
-  const items = useMemo(() => toItems(visible), [visible]);
+  // An undo hides everything from one question on: the items on screen are the first ones of all (A2).
+  const allItems = useMemo(() => toItems(messages), [messages]);
+  const revertId = revertAt >= 0 ? (chat?.revertMessageId ?? null) : null;
+  const items = useMemo(() => (revertId ? itemsBefore(allItems, revertId) : allItems), [allItems, revertId]);
   const running = chat?.status === "running" || chat?.status === "waiting";
   // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
   // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
-  const turnStarts = useMemo(() => toItems(messages).flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [messages]);
+  const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
   const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
@@ -281,10 +309,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const loaded = entry?.state === "ready" && items.length > 0;
   /**
-   * Where the answer stands: a finished session opens at its last question (sketch 04), a running one
-   * follows the end while it streams, unless the person scrolled up to read.
-   */
-  /**
    * "Naar nieuwste bericht" floats over the end of the scroll area: while the share card is in view it
    * would lie over the card's text and catch clicks meant for it, so it waits until the card is out of view (V7).
    */
@@ -293,41 +317,47 @@ export function SessionView(props: { project: Project; chatId: string }) {
     const card = shareCard.current;
     setShowJump(wanted && !(element && card?.isConnected && inView(element, card)));
   };
+  /** The element a held goal keeps at the top: the share card, or the last question. */
+  const held = (element: HTMLElement): Element | null => {
+    if (goal.current === "card") return shareCard.current?.isConnected ? shareCard.current : null;
+    if (goal.current !== "question") return null;
+    const questions = element.querySelectorAll('[data-role="user"]');
+    return questions[questions.length - 1] ?? null;
+  };
+  /**
+   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat), on the way
+   * back to Antwoord and when a share card appears; once the answer has loaded it becomes:
+   * - `card` while the chat has a share card: its top is what the person reads first, whatever loaded first (V4, Y3, Y4);
+   * - else `question` for a finished chat (sketch 04), `follow` for a running one.
+   * A sent question follows the end (Y5). A held goal (`card`, `question`) keeps its element at the top
+   * through reflows until the person scrolls; the question gives way to `follow` once the end is in view.
+   * Only the chat's own scroll moves, never the app around it (V1).
+   */
   const place = useRef<() => void>(() => undefined);
   place.current = () => {
     const element = scroller.current;
     if (!element || view !== "answer") return;
     const atBottom = () => element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-    const card = revealCard.current;
-    if (card && loaded) {
-      // The top of a new proposal is what the person reads first: it wins over the opening place and
-      // the end-follow. Only the chat's own scroll moves, never the app around it (V1).
-      revealCard.current = null;
-      anchor.current = false;
-      placed.current = false;
-      stick.current = false;
-      if (card.isConnected) scrollToTop(element, card, QUESTION_OFFSET_PX);
-      setShowJump(false);
-      return;
-    }
-    if (anchor.current) {
+    if (goal.current === "open") {
       if (!loaded) return;
-      anchor.current = false;
-      placed.current = !running;
+      goal.current = shareCard.current?.isConnected ? "card" : running ? "follow" : "question";
+      const card = goal.current === "card" ? shareCard.current : null;
+      // "Bekijken en beslissen" leaves focus on a line that is gone: it goes to the card's heading (Y2).
+      if (card && focusCard.current) card.querySelector<HTMLElement>("[data-share-heading]")?.focus({ preventScroll: true });
+      focusCard.current = false;
     }
-    if (placed.current) {
-      const questions = element.querySelectorAll('[data-role="user"]');
-      const last = questions[questions.length - 1];
-      if (last) {
-        scrollToTop(element, last, QUESTION_OFFSET_PX);
-        stick.current = atBottom();
-        if (stick.current) placed.current = false;
+    if (goal.current === "card" || goal.current === "question") {
+      const target = held(element);
+      if (target) {
+        scrollToTop(element, target, QUESTION_OFFSET_PX);
+        if (goal.current === "question" && atBottom()) goal.current = "follow";
         setShowJump(false);
         return;
       }
-      placed.current = false;
+      // The card went (decided, here or elsewhere): the page stays where it is, or follows a running answer.
+      goal.current = goal.current === "question" || running ? "follow" : "free";
     }
-    if (stick.current) element.scrollTop = element.scrollHeight;
+    if (goal.current === "follow") element.scrollTop = element.scrollHeight;
     else offerJump(!atBottom());
   };
 
@@ -354,39 +384,49 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const onScroll = () => {
     const element = scroller.current;
-    if (!element || view !== "answer") return;
+    if (!element || view !== "answer" || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-    stick.current = atBottom;
-    if (atBottom) placed.current = false;
-    // Placed at the question: the rest of the answer is below on purpose, the jump waits until the person scrolls.
-    offerJump(!atBottom && !placed.current);
+    const target = held(element);
+    // A held goal stays while its element is where it was put (a reflow, the browser keeping its place).
+    if (target && Math.abs(target.getBoundingClientRect().top - element.getBoundingClientRect().top - QUESTION_OFFSET_PX) < 2) {
+      if (goal.current === "question" && atBottom) goal.current = "follow";
+      // Placed at the question or the card: the rest is below on purpose, the jump waits until the person scrolls.
+      setShowJump(false);
+      return;
+    }
+    goal.current = atBottom ? "follow" : "free";
+    offerJump(!atBottom);
   };
-  /** The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its opening place. */
+  /** The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its place. */
   const released = () => {
-    placed.current = false;
+    if (goal.current === "card" || goal.current === "question") goal.current = "free";
   };
 
   const changeView = (next: View) => {
-    if (next === "answer") {
-      anchor.current = true;
-      stick.current = true;
-    }
+    if (next === "answer") goal.current = "open";
     setShowJump(false);
     setView(next);
   };
-  /** From Bronnen to the share card: Antwoord, at the card's top (V3). */
+  /** From Bronnen to the share card: Antwoord, at the card's top, with focus on its heading (V3, Y2). */
   const showShareCard = () => {
-    revealCard.current = shareCard.current;
+    focusCard.current = true;
     changeView("answer");
+  };
+  /** The chat's share card appeared (a new proposal) or went: an appearing one is placed (V4). */
+  const onShareCard = (card: HTMLElement | null) => {
+    shareCard.current = card;
+    if (!card) return;
+    goal.current = "open";
+    place.current();
   };
 
   const send = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => {
       if (!model) return false;
       const local = runtime.addLocalMessage(props.chatId, input.command ? `/${input.command} ${input.text}`.trim() : input.text, input.attachments);
-      stick.current = true;
-      placed.current = false;
-      // A question asked from Bronnen is answered in Antwoord.
+      // The answer to it is followed, also when asked from Bronnen and a card was still to be shown (Y5).
+      goal.current = "follow";
+      focusCard.current = false;
       setView("answer");
       try {
         await backend.chats.send(project.id, props.chatId, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills });
@@ -806,16 +846,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 {awaitingFirstStep ? <ThinkingLine /> : null}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard
-                  projectId={project.id}
-                  projectName={project.name}
-                  chatId={props.chatId}
-                  onShown={(card) => {
-                    shareCard.current = card;
-                    revealCard.current = card;
-                    place.current();
-                  }}
-                />
+                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} visible={view === "answer"} onCard={onShareCard} />
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />
@@ -841,8 +872,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   size="sm"
                   className="pointer-events-auto rounded-full bg-background shadow-card"
                   onClick={() => {
-                    stick.current = true;
-                    placed.current = false;
+                    goal.current = "follow";
                     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: scrollBehavior() });
                   }}
                 >

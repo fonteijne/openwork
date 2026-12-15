@@ -355,24 +355,28 @@ export function SharePendingLine(props: { projectId: string; chatId: string; onS
 
 /**
  * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
- * the brain's own decision comes first (B11). `onShown` is told when a proposal appears, in the same
- * layout pass as the chat places its answer, so the chat can bring the card's top into view whatever
- * loaded first (V4).
+ * the brain's own decision comes first (B11). `onCard` is told the card's element when a proposal
+ * appears, in the same layout pass as the chat places its answer, so the chat can bring the card's top
+ * into view whatever loaded first (V4); and null once it is gone. `visible` is false while the chat
+ * shows Bronnen: the card stays mounted, but its wait only runs while it can be seen (Y1).
  */
-export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onShown?: (card: HTMLElement) => void }) {
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; visible?: boolean; onCard?: (card: HTMLElement | null) => void }) {
   const share = useChatShare(props.projectId, props.chatId);
   const holder = useRef<HTMLDivElement>(null);
   const id = share?.id ?? null;
-  const onShown = useRef(props.onShown);
-  onShown.current = props.onShown;
+  const onCard = useRef(props.onCard);
+  onCard.current = props.onCard;
   useLayoutEffect(() => {
-    if (id !== null && holder.current) onShown.current?.(holder.current);
+    const element = holder.current;
+    if (id === null || !element) return;
+    onCard.current?.(element);
+    return () => onCard.current?.(null);
   }, [id]);
   if (!share) return null;
   // No key: a new proposal in the same place is a change on the same card, which says so (B3).
   return (
     <div ref={holder}>
-      <ShareCard share={share} projectName={props.projectName} />
+      <ShareCard share={share} projectName={props.projectName} visible={props.visible} />
     </div>
   );
 }

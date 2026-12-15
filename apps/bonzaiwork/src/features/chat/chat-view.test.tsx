@@ -37,19 +37,24 @@ const NOW = Date.now();
  */
 let CHAT = "";
 let SECOND_QUESTION = "";
+/** Another seeded chat of the project, without a proposal. */
+let OTHER_CHAT = "";
 beforeAll(async () => {
   const { createDemoBackend } = await import("~/backend/demo");
   const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
-  for (const chat of (await backend.chats.list("p-offertes", null)).items) {
+  const chats = (await backend.chats.list("p-offertes", null)).items;
+  for (const chat of chats) {
     const questions = (await backend.chats.messages("p-offertes", chat.id)).filter((message) => message.role === "user");
     const second = questions[1];
     if (second) {
       CHAT = chat.id;
       SECOND_QUESTION = second.id;
-      return;
+      break;
     }
   }
-  throw new Error("geen chat met twee vragen in de demo");
+  if (!CHAT) throw new Error("geen chat met twee vragen in de demo");
+  OTHER_CHAT = chats.find((chat) => chat.id !== CHAT)?.id ?? "";
+  if (!OTHER_CHAT) throw new Error("geen tweede chat in de demo");
 });
 const LONG: ShareNote = { path: "10 Projects/Alfa/Lang.md", content: Array.from({ length: 30 }, (_, i) => `Regel ${i + 1}`).join("\n"), previous: null, appends: false };
 const open = (patch: Partial<ShareProposal> = {}): ShareProposal => ({
@@ -61,7 +66,11 @@ const open = (patch: Partial<ShareProposal> = {}): ShareProposal => ({
 
 const delay = (ms: number | undefined) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 
-/** `sharesAfter` / `messagesAfter`: that answer comes only after this many ms, so the other is there first. */
+/**
+ * `sharesAfter` / `messagesAfter`: that answer comes only after this many ms, so the other is there first.
+ * `shares` is read on every fetch: change it and call `refreshShares` for what the server says next.
+ * `show` opens another chat in the same app, as the tabs do (one view per chat).
+ */
 async function render(shares: ShareProposal[], options: { sharesAfter?: number; messagesAfter?: number; revertTo?: string } = {}) {
   // A project's runtime is kept per project for the whole app: each test loads the modules afresh, so
   // its messages come from this test's backend (and its timing), not from the test before.
@@ -94,17 +103,27 @@ async function render(shares: ShareProposal[], options: { sharesAfter?: number; 
   const project = (await backend.projects.list()).find((entry) => entry.id === "p-offertes");
   if (!project) throw new Error("project missing");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await act(async () => {
-    root.render(
-      <QueryClientProvider client={client}>
-        <BackendProvider backend={backend}>
-          <ProjectRuntimeProvider projectId="p-offertes">
-            <SessionView project={project} chatId={CHAT} />
-          </ProjectRuntimeProvider>
-        </BackendProvider>
-      </QueryClientProvider>,
-    );
-  });
+  const show = async (chatId: string) => {
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <BackendProvider backend={backend}>
+            <ProjectRuntimeProvider projectId="p-offertes">
+              <SessionView key={chatId} project={project} chatId={chatId} />
+            </ProjectRuntimeProvider>
+          </BackendProvider>
+        </QueryClientProvider>,
+      );
+    });
+  };
+  await show(CHAT);
+  const refreshShares = async () => {
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ["brain-shares"] });
+    });
+    await settle();
+  };
+  return { show, refreshShares };
 }
 
 beforeEach(() => {
@@ -124,10 +143,14 @@ afterEach(() => {
 const scroller = () => document.querySelector<HTMLElement>('[data-testid="chat-scroller"]');
 const card = () => document.querySelector<HTMLElement>('[data-testid="share-card"]');
 
-/** A layout for happy-dom: the chat's scroll area starts at 100 px, the share card at 900 px. */
+/**
+ * A layout for happy-dom: the chat's scroll area starts at 100 px, the share card 900 px down, and the card
+ * moves up as the area scrolls (the chat keeps the card's top in place through reflows, so it measures again).
+ */
 function layout() {
   return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const top = this.getAttribute("data-testid") === "chat-scroller" ? 100 : this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card" ? 900 : 0;
+    const isCard = this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card";
+    const top = this.getAttribute("data-testid") === "chat-scroller" ? 100 : isCard ? 900 - (scroller()?.scrollTop ?? 0) : 0;
     return DOMRect.fromRect({ x: 0, y: top, width: 800, height: 10 });
   });
 }
@@ -288,6 +311,183 @@ describe("Naar nieuwste bericht en de deelkaart (V7)", { timeout: 30_000 }, () =
       // Ver omhoog gescrold: de kaart is uit beeld, de knop helpt weer.
       await scrollTo(0);
       expect(jump()).not.toBeNull();
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
+
+/**
+ * A layout that scrolls: the chat's scroll area runs from 100 to 700 px and holds 3000 px; within it the
+ * questions start 500 px down and the share card 900 px. What the chat puts where follows from `scrollTop`.
+ */
+function scrollingPage() {
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const area = scroller();
+    if (this === area) return DOMRect.fromRect({ x: 0, y: 100, width: 800, height: 600 });
+    const isCard = this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card";
+    const at = isCard ? 900 : this.getAttribute("data-role") === "user" ? 500 : null;
+    return DOMRect.fromRect({ x: 0, y: at === null ? 0 : 100 + at - (area?.scrollTop ?? 0), width: 800, height: 10 });
+  });
+  const isArea = (element: Element) => element.getAttribute("data-testid") === "chat-scroller";
+  const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+    return isArea(this) ? END : 0;
+  });
+  const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return isArea(this) ? 600 : 0;
+  });
+  return {
+    mockRestore() {
+      rect.mockRestore();
+      height.mockRestore();
+      client.mockRestore();
+    },
+  };
+}
+/** Where the chat stands: the top of the card, the last question, or the end. */
+const AT_CARD = 900 - 32;
+const AT_QUESTION = 500 - 32;
+const END = 3000;
+const answerReady = () => until(() => document.querySelector('[data-role="user"]') !== null);
+
+/** A ResizeObserver that reports each observed element once, a moment after `observe`, as a browser does after layout. */
+class ReportingObserver implements ResizeObserver {
+  private live = true;
+  constructor(private readonly callback: ResizeObserverCallback) {}
+  observe() {
+    setTimeout(() => {
+      if (this.live) this.callback([], this);
+    }, 0);
+  }
+  unobserve() {}
+  disconnect() {
+    this.live = false;
+  }
+}
+
+describe("waar de chat staat (Y3, Y4, Y5)", { timeout: 30_000 }, () => {
+  it("terug naar een chat met een open voorstel opent bij de kaart, ook als alles al geladen was (Y3)", async () => {
+    const rect = scrollingPage();
+    vi.stubGlobal("ResizeObserver", ReportingObserver);
+    try {
+      const { show } = await render([open()]);
+      await until(() => card() !== null);
+      await answerReady();
+      await settle(200);
+      expect(scroller()?.scrollTop).toBe(AT_CARD);
+      await show(OTHER_CHAT);
+      await answerReady();
+      await settle(200);
+      await show(CHAT);
+      await until(() => card() !== null);
+      await settle(300);
+      expect(scroller()?.scrollTop).toBe(AT_CARD);
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("terug naar Antwoord na een voorstel dat onder Bronnen kwam en weer verdween: bij de laatste vraag, niet bovenaan (Y4)", async () => {
+    const rect = scrollingPage();
+    try {
+      const shares: ShareProposal[] = [];
+      const { refreshShares } = await render(shares);
+      await answerReady();
+      await settle(200);
+      expect(scroller()?.scrollTop).toBe(AT_QUESTION);
+      await press(tab(copy.ui2.session.tabs.sources));
+      shares.push(open());
+      await refreshShares();
+      // Elders beslist: de kaart is weer weg voordat de persoon terugkomt.
+      shares.length = 0;
+      await refreshShares();
+      await press(tab(copy.ui2.session.tabs.answer));
+      await settle(100);
+      expect(card()).toBeNull();
+      expect(scroller()?.scrollTop).toBe(AT_QUESTION);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("een vraag vanuit Bronnen wordt in Antwoord gevolgd, ook als er net een voorstel kwam (Y5)", async () => {
+    const rect = scrollingPage();
+    try {
+      const shares: ShareProposal[] = [];
+      const { refreshShares } = await render(shares);
+      await answerReady();
+      await settle(200);
+      await press(tab(copy.ui2.session.tabs.sources));
+      shares.push(open());
+      await refreshShares();
+      const input = document.querySelector<HTMLTextAreaElement>('[data-testid="composer-input"]');
+      if (!input) throw new Error("geen invoerveld");
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      await act(async () => {
+        setter?.call(input, "Nog een vraag");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await press(document.querySelector<HTMLElement>('[data-testid="composer-send"]'));
+      await until(() => tab(copy.ui2.session.tabs.answer)?.getAttribute("aria-selected") === "true");
+      await settle(200);
+      expect(scroller()?.scrollTop).toBe(END);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
+
+describe("de wachttijd en de focus bij Bekijken en beslissen (Y1, Y2)", { timeout: 30_000 }, () => {
+  const share = () => buttonNamed(copy.share.share);
+
+  it("de wachttijd loopt niet terwijl de kaart onder Bronnen verborgen is: hij begint als de kaart in beeld komt (Y1)", async () => {
+    await render([open()]);
+    await until(() => card() !== null);
+    await answerReady();
+    // Binnen de wachttijd naar Bronnen, en daar langer wachten dan de wachttijd.
+    await press(tab(copy.ui2.session.tabs.sources));
+    await settle(CHANGE_WAIT_MS + 200);
+    await press(buttonNamed(copy.share.review));
+    expect(share()?.disabled).toBe(true);
+    await settle(CHANGE_WAIT_MS + 100);
+    expect(share()?.disabled).toBe(false);
+  });
+
+  it("een gewijzigd voorstel dat binnenkomt terwijl Bronnen open staat, wacht pas als de kaart in beeld is (Y1)", async () => {
+    const shares = [open()];
+    const { refreshShares } = await render(shares);
+    await until(() => card() !== null);
+    await answerReady();
+    await settle(CHANGE_WAIT_MS + 100);
+    expect(share()?.disabled).toBe(false);
+    await press(tab(copy.ui2.session.tabs.sources));
+    shares[0] = open({ version: "v2", title: "Overleg over Alfa, aangepast" });
+    await refreshShares();
+    await settle(CHANGE_WAIT_MS + 200);
+    await press(buttonNamed(copy.share.review));
+    expect(document.querySelector('[data-testid="share-changed"]')).not.toBeNull();
+    expect(share()?.disabled).toBe(true);
+    await settle(CHANGE_WAIT_MS + 100);
+    expect(share()?.disabled).toBe(false);
+  });
+
+  it("Bekijken en beslissen zet de focus op de kop van de kaart, zonder te scrollen; anders neemt de kaart geen focus (Y2)", async () => {
+    const rect = scrollingPage();
+    try {
+      await render([open()]);
+      await until(() => card() !== null);
+      await answerReady();
+      await settle(200);
+      // Bij het openen van de chat steelt de kaart de focus niet.
+      expect(card()?.contains(document.activeElement)).toBe(false);
+      await press(tab(copy.ui2.session.tabs.sources));
+      await press(buttonNamed(copy.share.review));
+      const heading = card()?.querySelector("[data-share-heading]");
+      expect(heading).not.toBeNull();
+      expect(document.activeElement).toBe(heading);
+      expect(heading?.getAttribute("tabindex")).toBe("-1");
+      expect(scroller()?.scrollTop).toBe(AT_CARD);
     } finally {
       rect.mockRestore();
     }
