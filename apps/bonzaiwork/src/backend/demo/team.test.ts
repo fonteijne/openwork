@@ -103,6 +103,14 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     expect((await ownTodoOf(backend, "p-offertes"))?.id).toBe(own.id);
   });
 
+  it("deelt geen afgevinkte taak", async () => {
+    const backend = demo();
+    const own = await ownTodoOf(backend, "p-offertes");
+    if (!own) throw new Error("no own to-do");
+    await backend.today.setDone(own.id, true);
+    await expect(backend.today.shareTodoPreview(own.id)).rejects.toMatchObject({ code: "not_open", status: 409, message: copy.team.errors.not_open });
+  });
+
   it("weigert een regel die te lang is al in de voorvertoning", async () => {
     const backend = demo();
     const added = await backend.today.addTodo({ text: "Lang ".repeat(120), projectId: "p-offertes", due: null });

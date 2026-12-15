@@ -217,8 +217,11 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     const own = todoOf(todoId);
     if (own.layer !== "own") throw new BackendError("not_own", "Deze taak staat al bij het team.", 409);
     if (own.projectId === null) throw new BackendError("no_project", "Een taak van Mijn agent hoort bij geen team.", 409);
+    if (own.done) throw teamError("not_open");
     const project = input.projects().find((entry) => entry.id === own.projectId);
     if (!project || !input.team.hasLayer(project.id)) throw teamError("no_layer");
+    // Only a line of the project's own list goes this way, not a box in another note.
+    if (own.path !== ownPath(project)) throw teamError("not_in_list");
     const line = formatTodoLine({ text: own.text, owner: own.owner ?? "ik", due: own.due, dueKind: own.dueKind ?? "deadline" });
     const switched = todoSwitchError(input.search);
     if (step === "preview" && switched?.code === "refused_secret") throw switched;

@@ -39,11 +39,11 @@ export function layerTasks(upcoming: readonly UpcomingRow[]): LayerGroup[] {
 }
 
 /**
- * Where "Delen met het team" may stand (T5): an own to-do of a project that has a shared layer.
+ * Where "Delen met het team" may stand (T5): an open own to-do of a project that has a shared layer.
  * `layered` holds the projects with a shared layer, as the brains list says.
  */
 export function canShareTodo(todo: Todo, layered: ReadonlySet<string>): boolean {
-  return todo.layer === "own" && todo.projectId !== null && layered.has(todo.projectId);
+  return todo.layer === "own" && !todo.done && todo.projectId !== null && layered.has(todo.projectId);
 }
 
 /** The view, when the agent is on and can run; null otherwise (off, not loaded). */

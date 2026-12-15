@@ -100,5 +100,6 @@ describe("Delen met het team: alleen waar dat mag (T5)", () => {
     expect(canShareTodo(todo("team", { layer: "shared", projectId: "p1" }), layered)).toBe(false);
     expect(canShareTodo(todo("mijn-agent", { layer: "own", projectId: null }), layered)).toBe(false);
     expect(canShareTodo(todo("zonder-laag", { layer: "own", projectId: "p2" }), layered)).toBe(false);
+    expect(canShareTodo(todo("afgevinkt", { layer: "own", projectId: "p1", done: true }), layered)).toBe(false);
   });
 });
