@@ -45,7 +45,7 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
 
 ## Gevolgen
 
-- Dat is het enige dat nu naar het team gaat; `/delen` komt in fase 5 ([Het projectmodel](../../architectuur/projectmodel.md)).
+- Verder gaat er alleen iets naar het team met `/delen` ([Delen met het team](../../architectuur/delen.md)).
 - Het sjabloon staat daarmee in deze openbare repository en in elke build.
 - De eerste commit neemt ook de bestanden mee die geen Markdown zijn (`.gitkeep`, `.gitignore`,
   `.gitlab-ci.yml`, het Python-controlescript); daarna gaat alleen Markdown vanzelf mee.

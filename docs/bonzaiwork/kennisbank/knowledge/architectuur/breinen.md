@@ -87,7 +87,7 @@ kent alleen dat brein: in een gedeelde laag draait geen chat.[^delen]
 
 Het persoonlijke brein legt per beurt vast en handelt zijn eigen conflicten af. Een gedeelde laag niet: die
 ontvangt alleen. Sinds fase 4 ziet een sessie de gedeelde laag in haar werkmap en krijgt ze er de tekst van het
-team uit ([De contextlaag](projectmodel.md#de-contextlaag)). Nog niet gebouwd: `/delen` (fase 5), taken,
+team uit ([De contextlaag](projectmodel.md#de-contextlaag)). Naar het team gaat alleen iets met `/delen` ([Delen met het team](delen.md)). Nog niet gebouwd: taken,
 geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of bewaard (fase 7).
 
 ## Code
@@ -100,7 +100,7 @@ pull/commit/push, conflicten; soort `personal` en soort `project`, de gedeelde l
 ## De BonzaiWork-onderdelen en eigen skills
 
 De commando's `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close`
-en `/onthoud`, de skill `brein-mensen` en de agent "Agent" levert de app zelf uit `packages/bonzaiwork-harness`
+en `/onthoud` en `/delen` (`/share`), de skill `brein-mensen` en de agent "Agent" levert de app zelf uit `packages/bonzaiwork-harness`
 (`harness.json` met versie en vingerafdruk per onderdeel), via de config-map van de engine in elk project. Een
 brein krijgt er geen kopie van; elk commando volgt `HARNESS/vault/` van het brein waarin de sessie loopt.
 `packages/bonzaiwork-brains/src/harness.ts` stelt die onderdelen samen met de eigen skills en commando's van Mijn
@@ -115,7 +115,8 @@ ligt eronder), en geeft de app ze niet een tweede keer mee; ligt het daarbuiten,
 - [Git gaat mee in de app](../besluiten/breinen/git-meegeleverd.md)
 - [Alleen SSH met de sleutels die er al zijn](../besluiten/breinen/alleen-ssh.md)
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md) (deels vervangen: geldt nog voor het persoonlijke brein)
-- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 4)
+- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 5)
+- [Delen met het team](delen.md) en [De lektoets](lektoets.md)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md) (vervangen)
 - [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)

@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag"
-description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; gebouwd t/m fase 4 (project als werkmap, gedeelde laag die alleen ontvangt, de contextlaag met alleen tekst), /delen nog niet."
+description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; gebouwd t/m fase 5 (project als werkmap, gedeelde laag die alleen ontvangt, de contextlaag met alleen tekst, /delen met de deelkaart)."
 tags: [breinen, git, delen, privacy]
 decision_id: delen-op-verzoek/V0
 decision_status: genomen
@@ -29,13 +29,12 @@ git-werkmap van het brein is.[^plan]
 
 ## Besluit
 
-Het is **deels gebouwd**, tot en met fase 4. Het persoonlijke brein is verplicht, een project is een werkmap in
+Het is **deels gebouwd**, tot en met fase 5 (`/delen`: zie [Delen met het team](../../architectuur/delen.md)). Het persoonlijke brein is verplicht, een project is een werkmap in
 het persoonlijke brein, en het brein van het team is een gedeelde laag die alleen ontvangt; zie
 [Het projectmodel](../../architectuur/projectmodel.md). Sinds fase 4 ziet een sessie de gedeelde laag in haar werkmap
 (de koppeling `_gedeeld`) en krijgt ze de instructies, skills en commando's van het team, alleen als die uit tekst
 bestaan; zie [Uit de gedeelde laag laadt alleen tekst](alleen-tekst-uit-de-gedeelde-laag.md). Nog **niet**
-gebouwd: `/delen` en de deelkaart (fase 5; tot dan kan er niets naar het team behalve het inrichten van een lege
-repository), taken, geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of
+gebouwd: taken, geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of
 bewaard (fase 7).
 
 - **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent": het eerste scherm maakt eerst het persoonlijke
@@ -120,7 +119,7 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
 - **Niets raakt stil kwijt in de kopie van het team.** Wat daar buiten BonzaiWork om is gewijzigd, bijvoorbeeld
   in Obsidian via `_gedeeld`, gaat bij het bijwerken terug naar de stand van het team, maar wordt eerst bewaard
   in de werkmap van het project, in `_bewaard/` (P18). Die bewaarde kopieën stapelen zich op (G52).[^afwijkingen]
-- Wat nog niet kan, tot de latere fasen: `/delen` ontbreekt (fase 5); taken, geschiedenis en Updates per laag
+- Wat nog niet kan, tot de latere fasen: taken, geschiedenis en Updates per laag
   volgen (fase 6); meldingen in de app over wat is overgeslagen of bewaard volgen in fase 7.[^plan][^afwijkingen]
 - Tot een bestaande map als extra map gekoppeld kan worden, kan werk in een map buiten het persoonlijke
   brein niet aan een project hangen.[^afwijkingen]

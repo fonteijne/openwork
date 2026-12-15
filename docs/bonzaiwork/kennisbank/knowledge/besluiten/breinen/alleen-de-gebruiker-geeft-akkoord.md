@@ -1,0 +1,47 @@
+---
+type: Decision
+title: "Alleen de gebruiker geeft akkoord, met het token van de host"
+description: "Het akkoord op een deelvoorstel loopt over een route die alleen het token van de host aanneemt; de AI heeft geen hulpmiddel dat akkoord geeft of iets naar het team stuurt. Bekende grens: een AI met de shell kan het token lezen."
+tags: [breinen, delen, beveiliging]
+decision_id: delen-op-verzoek/G63
+decision_status: genomen
+sources:
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+generated: {by: claude-code, at: "2026-12-15T13:00:00.000Z"}
+status: draft
+---
+# Alleen de gebruiker geeft akkoord, met het token van de host
+
+## Context
+
+Het hele model hangt aan één vraag: kan iets anders dan de gebruiker iets naar het team laten gaan? Tekst die de AI
+ergens leest (een transcript, een notitie van een collega) kan hem iets laten aanbieden. Dat mag hooguit een
+voorstel opleveren.[^afwijkingen]
+
+## Besluit
+
+- De AI heeft één hulpmiddel, `brein_delen`, dat een voorstel doet. Het geeft geen akkoord en verstuurt niets. De AI
+  doet geen git ([Synchronisatie is code](sync-is-code.md)).
+- Het akkoord is een aanroep van dezelfde route die de voorkeurskaarten gebruiken (`POST /bonzaiwork/brains/proposals/…`),
+  met een id dat met `share_` begint, en die alleen het **token van de host** aanneemt. De chat en het project komen
+  uit wat de engine meestuurt, niet uit wat de AI opgeeft.[^afwijkingen]
+- Het akkoord stuurt de versie mee die de kaart toonde ([Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er-gaat.md)).
+
+## Gevolgen
+
+- **Bekende grens (G63):** het token van de desktop-app staat in een bestand dat elk programma van dezelfde gebruiker kan
+  lezen. Een AI die de shell gebruikt, kan daarmee zelf akkoord geven op een voorstel, of buiten BonzaiWork om naar
+  het team versturen. De kaart beschermt tegen de hulpmiddelen van de AI en tegen tekst van het team die de AI iets
+  laat aanbieden, niet tegen een AI die de shell misbruikt. Dit is niet opgelost; het wordt aan de gebruiker voorgelegd bij het
+  stoppunt van de fase.[^afwijkingen]
+- Dezelfde grens geldt voor [Alleen de gebruiker verstuurt](../functies/alleen-gebruiker-verstuurt.md) en voor de regels
+  van de engine in het algemeen: ze zijn een vangrail, geen slot.
+
+Zie [Delen met het team](../../architectuur/delen.md).
+
+[^afwijkingen]: Afwijkingen, G63 (fase 5); plan §3.

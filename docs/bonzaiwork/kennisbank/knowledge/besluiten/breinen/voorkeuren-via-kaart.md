@@ -36,4 +36,6 @@ die bestanden doet, gaat gewoon mee.[^breinen]
 - `edit:_meta/voorkeuren.md` kan als deny in de engine; `edit:AGENTS.md` niet, omdat dat elk `AGENTS.md`
   in elk project zou dichtzetten. Bash blijft een omweg.[^breinen]
 
+De deelkaart van [Delen met het team](../../architectuur/delen.md) bouwt hierop voort: de AI stelt voor, de gebruiker klikt, de server schrijft.
+
 [^breinen]: Breinenplan §7.3.

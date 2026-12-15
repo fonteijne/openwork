@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Het projectmodel"
-description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Gebouwd t/m fase 4: de contextlaag met alleen tekst uit de gedeelde laag; delen en taken nog niet."
+description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Gebouwd t/m fase 5: de contextlaag met alleen tekst uit de gedeelde laag en delen met /delen; taken nog niet."
 tags: [breinen, projecten, git, delen]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -24,7 +24,7 @@ sessies en daar komt alles wat ze maken, dus alles is vanzelf privé en heeft ge
 brein. Het project blijft een workspace ([Project is een workspace](../besluiten/platform/project-is-workspace.md)),
 dus een key per project kan nog. De workspace staat op dat pad; een map kiezen kan niet meer.[^plan]
 
-Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 4 van het
+Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 5 van het
 bouwplan.[^plan]
 
 ## Wat er in de werkmap staat
@@ -63,8 +63,8 @@ een sessie in.[^plan]
   stand van het team, maar de wijziging wordt eerst bewaard in de werkmap van het project, in `_bewaard/`.
   Lukt het bewaren niet, dan wordt de kloon niet teruggezet en krijgt de laag een fout.[^afwijkingen]
 - Een link in de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^afwijkingen]
-- Eén uitzondering: een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
-  ingericht", en wordt verstuurd. Dat is het enige dat nu naar het team gaat.[^afwijkingen]
+- Eén uitzondering op "alleen ontvangen": een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
+  ingericht", en wordt verstuurd. Verder gaat er alleen iets naar het team als de gebruiker er met `/delen` voor kiest en op de kaart akkoord geeft ([Delen met het team](delen.md)).[^afwijkingen]
 - Een repository zonder `_system/Registry.md` wordt **geweigerd**: delen schrijft later notities volgens de
   indeling van het brein zelf.[^afwijkingen]
 - Toevoegen is een job (`POST /bonzaiwork/brains/:workspaceId/shared`, in `server-hooks.ts`). Alleen een project
@@ -118,8 +118,6 @@ kiezen is er niet meer. Een bestaande map als project of als extra map kan niet.
 
 ## Wat nog niet gebouwd is
 
-- **`/delen` en de deelkaart** (fase 5): tot dan kan er niets naar het team, behalve het inrichten van een
-  lege repository.
 - **Taken, geschiedenis en Updates per laag** (fase 6).
 - **Meldingen in de app** over wat is overgeslagen of bewaard (fase 7): nu staat het alleen in het logboek.
 
@@ -143,6 +141,8 @@ inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bon
 `project-folder-name.ts`. De app: `apps/bonzaiwork/src/features/brain/`.
 
 ## Besluiten
+
+- Delen met het team staat in [Delen met het team](delen.md), met de besluiten daar.
 
 - [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md)
 - [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)

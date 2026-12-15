@@ -33,7 +33,7 @@ daar niet meer bij.[^plan]
 ## Besluit
 
 - De OKF/ICM-skills en -commando's zijn vervangen door `/capture`, `/triage`, `/retrieve`, `/review`,
-  `/record-decision`, `/express`, `/session-close` en `/onthoud`: elk routeert naar `HARNESS/vault/<naam>.md` van
+  `/record-decision`, `/express`, `/session-close`, `/onthoud` en `/delen` (`/share`): elk routeert naar `HARNESS/vault/<naam>.md` van
   het brein waarin de sessie loopt. Daarnaast de skill `brein-mensen` (`31 People/`) en de agent "Agent", met
   `SOUL.md` van Mijn agent als prompt.[^readme]
 - Ze komen uit `packages/bonzaiwork-harness` met `harness.json`: een versie en per onderdeel de vingerafdruk van
@@ -44,6 +44,7 @@ daar niet meer bij.[^plan]
   en gaan niet mee naar een eigen repository ([Alleen tekst uit de gedeelde laag](alleen-tekst-uit-de-gedeelde-laag.md)). Voorrang bij dezelfde naam:
   project, dan eigen, dan BonzaiWork. Beheer op de pagina Agent ("Werkwijzen en skills") en met "Overal gebruiken"
   bij een projectskill; de AI maakt of wijzigt geen eigen skill.[^readme]
+- `/delen` stelt notities voor het team voor ([Delen met het team](../../architectuur/delen.md)). Sinds fase 5 gaan de andere commando's uit van een project als werkmap in Mijn agent en van een brein van het team dat alleen te lezen is; `/onthoud` zegt dat er naar het team alleen iets gaat met `/delen`.
 - `BONZAIWORK_HARNESS=0` zet het geheel uit en vervangt `BONZAIWORK_MANAGED_SKILLS=0`.[^readme]
 
 ## Gevolgen

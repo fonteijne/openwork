@@ -22,7 +22,7 @@ status: draft
 > op afstand heeft. Het geldt **niet meer voor een project**: de gedeelde laag van een project ontvangt alleen,
 > er wordt nooit in vastgelegd en er gaat niets naartoe. Een beurt in een project komt in de geschiedenis van het
 > persoonlijke brein ([Het projectmodel](../../architectuur/projectmodel.md)). Wat per beurt naar het team gaat,
-> komt op verzoek in fase 5.[^plan]
+> gaat sinds fase 5 alleen op verzoek, met [Delen met het team](../../architectuur/delen.md).[^plan]
 
 ## Context
 
