@@ -478,6 +478,12 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await head(layer)).toBe(await team());
     expect((await layer.git(["log", "--format=%an"])).stdout.trim().split("\n").every((name) => name === "Teamlid")).toBe(true);
     expect(await onServer(world, "knowledge/lokaal.md")).toBe("");
+    // A loose file the team does not have stays, and blocks nothing; one the team adds gets the team's version.
+    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("?? knowledge/lokaal.md");
+    await layer.write("knowledge/ook-team.md", "los\n");
+    await world.seed({ "knowledge/ook-team.md": "van het team\n" });
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await readFile(join(layer.path, "knowledge/ook-team.md"), "utf8")).toBe("van het team\n");
 
     // Also without news from the team: a change in the clone is put back on the next update.
     await layer.write("knowledge/a.md", "weer anders\n");
