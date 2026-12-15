@@ -64,6 +64,18 @@ describe("de beschrijving van een eigen skill (ronde 5, U4)", () => {
     expect(read).toBe(description);
     expect(skillFile("groet", read ?? "", "\nGroet.\n")).toBe(file);
   });
+
+  test("een bestaande skill of een commando met een kop die geen geldige YAML is, toont zijn beschrijving zoals vroeger (X2)", async () => {
+    const personal = await mkdtemp(join(tmpdir(), "eigen-"));
+    cleanup.push(personal);
+    await mkdir(join(personal, ".opencode/skills/week"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/week/SKILL.md"), "---\nname: week\ndescription: Doel: weekoverzicht maken\n---\nTekst\n");
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/kort.md"), "---\ndescription: 'Kort: samenvatten\n---\nVat samen.\n");
+    const items = await personalItems(personal);
+    expect(items.find((item) => item.name === "week")?.description).toBe("Doel: weekoverzicht maken");
+    expect(items.find((item) => item.name === "kort")?.description).toBe("Kort: samenvatten");
+  });
 });
 
 describe("de BonzaiWork-onderdelen in de config-map", () => {

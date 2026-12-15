@@ -128,8 +128,6 @@ const GUARDED: readonly ErrorCause[] = ["config", "remote", "branch", "history"]
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
 
-export { KEPT_FOLDER };
-
 /**
  * What a shared layer keeps at most in one go of what was changed in it outside BonzaiWork (ronde 4,
  * S4): more, and nothing is kept and nothing put back, with an error that says so. Never silently
@@ -572,7 +570,7 @@ export class BrainSync {
       if (merged.exitCode !== 0) {
         // Git refuses to overwrite a changed file and names it; nothing in the folder changed.
         const named = merged.stderr.split("\n").filter((line) => /^\t/.test(line)).map((line) => line.trim());
-        this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(named.length ? named : unrecorded) };
+        this.problem = { kind: "error", cause: "local", message: await this.waitsOn(named.length ? named : unrecorded) };
         this.log("info", "brain update waits for local changes", { files: named });
         return;
       }
@@ -580,7 +578,7 @@ export class BrainSync {
       return;
     }
     if (unrecorded.length) {
-      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(unrecorded) };
+      this.problem = { kind: "error", cause: "local", message: await this.waitsOn(unrecorded) };
       return;
     }
     const rebased = await this.run(["rebase", "-q", this.remoteRef()], { config: this.author() });
@@ -647,6 +645,19 @@ export class BrainSync {
     if (!present.length) return null;
     const ignored = await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${present.join("\0")}\0` });
     return splitNul(ignored.stdout)[0] ?? null;
+  }
+
+  /**
+   * Why an update waits on changes here that were not recorded, in one sentence: a note shared before
+   * that is a link here (X1, `refusedForKind`), or else a file that could not be recorded.
+   */
+  private async waitsOn(files: readonly string[]): Promise<string> {
+    const here = rawEntries(await this.ok(["diff", "--raw", "-z", "--no-renames", "HEAD"]));
+    const links = here.filter((entry) => {
+      const refusal = files.includes(entry.path) ? personalRefuses(entry.path, entry.mode) : null;
+      return refusal !== null && refusedForKind(refusal);
+    }).map((entry) => entry.path);
+    return links.length ? SYNC_MESSAGES.notAFile(links) : SYNC_MESSAGES.localChanges(files);
   }
 
   private async conflictFiles(): Promise<string[]> {
@@ -830,7 +841,7 @@ export class BrainSync {
         if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote)) return { files: [], by: null, prompt: null, status: await this.statusNow() };
         const merged = await this.run(["merge", "--no-ff", "--no-commit", "-q", this.remoteRef()], { config: this.author() });
         if (merged.exitCode !== 0 && !await this.mergeInProgress()) {
-          this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
+          this.problem = { kind: "error", cause: "local", message: await this.waitsOn(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
           return { files: [], by: null, prompt: null, status: await this.statusNow() };
         }
       }

@@ -125,7 +125,8 @@ export function frontmatter(text: string): Head {
   return { kind: "head", yaml: rest.slice(1, close).replace(/\r$/, ""), body: lineEnd < 0 ? "" : after.slice(lineEnd + 1) };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** A plain object (not null, not an array): what JSON or YAML gives for a mapping. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

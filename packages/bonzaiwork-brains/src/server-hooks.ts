@@ -22,6 +22,7 @@ import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { isRecord } from "./trust.ts";
 
 /**
  * openwork-server hooks for brains (plan §3, §8.1). The types mirror
@@ -172,9 +173,6 @@ function failure(status: number, code: string, message: string, extra: Record<st
   return json({ code, message, ...extra }, status);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
   const text = await request.text();

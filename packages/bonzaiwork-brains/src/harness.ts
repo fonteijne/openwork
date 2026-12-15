@@ -35,10 +35,17 @@ export type ComposedHarness = {
   agents: Record<string, string>;
 };
 
-/** The description in a head, read the way it is written (`skillFile`) and the way the engine reads it: as YAML (ronde 5, U4). */
+/**
+ * The description in a head, read the way it is written (`skillFile`) and the way the engine reads it:
+ * as YAML (ronde 5, U4). A head that is no valid YAML (`description: Doel: weekoverzicht maken`, written
+ * before U4) is read as before, from the line itself (X2).
+ */
 function frontmatterDescription(content: string): string {
-  const description = headFields(frontmatter(content))?.description;
-  return typeof description === "string" ? description : "";
+  const fields = headFields(frontmatter(content));
+  if (fields) return typeof fields.description === "string" ? fields.description : "";
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
+  const line = match?.[1].split(/\r?\n/).find((entry) => entry.startsWith("description:"));
+  return line ? line.slice("description:".length).trim().replace(/^["']|["']$/g, "") : "";
 }
 
 const TEXT_PROBE = 8 * 1024;

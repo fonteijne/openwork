@@ -10,7 +10,7 @@ import { findNodeAtLocation, getNodeValue, parseTree, type Node, type ParseError
 import { comparablePath, folderContains } from "./brain-activity.ts";
 import type { Git } from "./git.ts";
 import { plainFolder, plainPart, readPlainFile, removeTree, replaceFile } from "./plain-fs.ts";
-import { frontmatter, headFields, othersText } from "./trust.ts";
+import { frontmatter, headFields, isRecord, othersText } from "./trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4): a chat in a project's werkmap reads the
@@ -94,9 +94,6 @@ const throughLink = (entry: unknown): boolean => typeof entry === "string" && (e
 const ourSkill = (entry: unknown, contextRoot: string, platform: NodeJS.Platform): boolean =>
   throughLink(entry) || (typeof entry === "string" && isAbsolute(entry) && folderContains(contextRoot, entry, platform));
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * A link of ours: `path` is a link (a junction on Windows) whose target lies in `folder` (also one

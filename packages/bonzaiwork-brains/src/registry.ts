@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { Author, BrainKind, BrainRecord } from "./sync.ts";
+import { isRecord } from "./trust.ts";
 
 /**
  * Which folders are brains, per user (userData/bonzaiwork/brains.json; plan
@@ -16,9 +17,6 @@ type RegistryFile = {
   reads: Record<string, string[]>;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const KINDS: readonly BrainKind[] = ["project", "personal"];
 

@@ -455,6 +455,33 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect(refused.error).toContain("(OPENCO~1/skills/x/SKILL.md)");
   });
 
+  test("een gedeelde notitie die hier een link wordt: de gedeelde versie blijft, en als bijwerken daarop wacht, zegt de zin waarom (X1)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("knowledge/a.md", "a\n");
+    await a.write("knowledge/doel.md", "doel\n");
+    await a.sync.finishTurn({ title: "Eerst", chatId: "ses_1" });
+    expect(await b.sync.prepareTurn()).toMatchObject({ error: null });
+    await rm(join(a.path, "knowledge/a.md"));
+    await symlink("doel.md", join(a.path, "knowledge/a.md"));
+    await a.write("knowledge/eigen.md", "eigen\n");
+    await b.write("knowledge/van-b.md", "b\n");
+    await b.sync.finishTurn({ title: "B", chatId: "ses_b" });
+    const turn = await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
+    expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
+    expect(turn.status.state).toBe("error");
+    expect(turn.status.error).toBe(SYNC_MESSAGES.notAFile(["knowledge/a.md"]));
+    expect(turn.status.error).not.toContain("10 MB");
+    expect((await lstat(join(a.path, "knowledge/a.md"))).isSymbolicLink()).toBe(true);
+    // A note again: on as usual.
+    await rm(join(a.path, "knowledge/a.md"));
+    await a.write("knowledge/a.md", "a, weer gewoon\n");
+    expect((await a.sync.finishTurn({ title: "Weer", chatId: "ses_a" })).status).toMatchObject({ state: "synced", error: null });
+    expect(await onServer(world, "knowledge/van-b.md")).toBe("b\n");
+    expect(await onServer(world, "knowledge/a.md")).toBe("a, weer gewoon\n");
+  });
+
   test("een link naar een notitie gaat niet mee: hij blijft hier en het andere apparaat werkt gewoon bij", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
@@ -1016,10 +1043,11 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await kept(layer)).toEqual([]);
   });
 
-  test("de zin bij te veel om te bewaren zegt wat echt helpt, en noemt nooit 0,0 MB (U6)", () => {
+  test("de zin bij te veel om te bewaren zegt wat echt helpt, noemt nooit 0,0 MB, en geen omvang als het aantal de reden is (U6, X3)", () => {
     const small = SYNC_MESSAGES.keepTooMuch({ files: 201, bytes: 402 }, SHARED_KEEP_LIMITS);
-    expect(small).not.toContain("0,0 MB");
-    expect(small).toContain("1 kB");
+    expect(small).toContain("(201 bestanden; hoogstens 100 bestanden)");
+    expect(small).not.toMatch(/\b(kB|MB)\b/);
+    expect(SYNC_MESSAGES.keepTooMuch({ files: 101, bytes: 0 }, SHARED_KEEP_LIMITS)).not.toContain("kB");
     expect(small).toContain("Kopieer eerst wat je wilt houden uit _gedeeld naar je eigen map. Haal daarna de gedeelde laag weg bij het project en voeg hem opnieuw toe");
     expect(SYNC_MESSAGES.keepTooMuch({ files: 2, bytes: 3 * 1024 * 1024 }, SHARED_KEEP_LIMITS)).toContain("3,0 MB");
   });
