@@ -727,8 +727,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
             : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
         }
         const projectsPath = `${personal.path}/10 Projects`;
-        // "A/B" and "A-B" are one folder; so is a project that was archived.
-        if (state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
+        // "A/B" and "A-B" are one folder; so is a project that was archived, and the agent's own name.
+        if (sameFolderName(personal.path.split("/").at(-1) ?? "", folder.folderName) || state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
           throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
         }
         brains.recordProject(folder.folderName);

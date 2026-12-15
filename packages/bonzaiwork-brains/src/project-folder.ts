@@ -1,5 +1,5 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
@@ -104,6 +104,9 @@ export function makeProjectFolder(input: ProjectFolderInput): Promise<ProjectFol
 async function makeNow(input: ProjectFolderInput): Promise<ProjectFolderResult> {
   const named = projectFolderName(input.name);
   if (!named.ok) return { ok: false, code: named.reason === "too_long" ? "name_too_long" : "invalid_name" };
+  // The personal brain's own name ("Mijn agent") is taken: a second one in its 10 Projects would be
+  // a project the app shows with the same title.
+  if (sameFolderName(named.folderName, basename(input.personalRoot))) return { ok: false, code: "project_exists" };
   const projects = join(input.personalRoot, PROJECTS_FOLDER);
   // An existing folder of the same name is the project's, with its own spelling (B4).
   const entries = await readdir(projects, { withFileTypes: true }).catch(() => []);

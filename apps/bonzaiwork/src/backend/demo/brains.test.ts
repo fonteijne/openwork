@@ -128,6 +128,9 @@ describe("demo: een project is een werkmap in Mijn agent", () => {
     expect(await refused("Verhuizing kantoor")).toMatchObject({ code: "project_exists" });
     await backend.projects.create(project("Klant A/B"));
     expect(await refused("Klant A-B")).toMatchObject({ code: "project_exists" });
+    // De naam van je agent zelf is ook bezet: geen tweede "Mijn agent".
+    expect(await refused("Mijn agent")).toMatchObject({ code: "project_exists", status: 409 });
+    expect(await refused("mijn AGENT")).toMatchObject({ code: "project_exists" });
     // Niets is dubbel gemaakt.
     expect((await backend.projects.list()).filter((entry) => /^Klant A/.test(entry.name))).toHaveLength(1);
   });

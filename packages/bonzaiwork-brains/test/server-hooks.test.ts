@@ -190,6 +190,12 @@ test("twee projectnamen die op dezelfde map uitkomen: de tweede wordt geweigerd;
     expect(taken.body).toMatchObject({ code: "project_exists" });
     expect(taken.body.userMessage).toBeUndefined();
   }
+  // The personal brain's own name is taken too: never a second "Mijn agent" in its 10 Projects.
+  for (const name of ["Mijn agent", "mijn AGENT"]) {
+    const own = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
+    expect([own.status, own.body.code]).toEqual([409, "project_exists"]);
+  }
+  expect(existsSync(join(personal, "10 Projects", "Mijn agent"))).toBe(false);
   for (const name of ["CON", " ... ", "", "nul.txt"]) {
     expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } })).body).toMatchObject({ code: "invalid_name" });
   }
