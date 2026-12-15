@@ -179,12 +179,14 @@ test("wat het hulpmiddel weigert, zegt het per pad, en er komt geen kaart; een t
   // Against the team's version: another spelling of what is there.
   expect((await tool(host, { titel: "Iets", notities: [{ pad: "10 projects/alfa/alfa.md", inhoud: "# x\n" }] }, "ses_alfa")).text).toContain("er staat al een notitie met bijna dezelfde naam: 10 Projects");
   for (const titel of ["", "a\nb", "x".repeat(101)]) expect((await tool(host, { titel, notities: [{ pad: "a.md", inhoud: "x" }] }, "ses_alfa")).isError).toBe(true);
-  expect((await tool(host, { titel: "x", notities: [] }, "ses_alfa")).text).toContain("Bied 1 tot 20 notities");
+  expect((await tool(host, { titel: "x", notities: [] }, "ses_alfa")).text).toContain("Bied minstens één notitie aan");
   expect((await tool(host, { titel: "x", notities: Array.from({ length: 21 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "x" })) }, "ses_alfa")).isError).toBe(true);
   expect((await tool(host, { titel: "x", notities: [{ pad: "a.md", inhoud: "x" }, { pad: "A.md", inhoud: "y" }] }, "ses_alfa")).text).toContain("A.md botst met a.md in dit voorstel");
   expect(await shares()).toEqual([]);
   const huge = await tool(host, {}, "ses_alfa", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: SHARE_TOOL_NAME, arguments: { titel: "x", notities: [{ pad: "a.md", inhoud: "a".repeat(SHARE_LIMITS.requestBytes) }] } } }));
   expect(huge.status).toBe(413);
+  // A sentence the AI can act on (the engine shows the body of a refused request), not a bare error (B10).
+  expect(huge.text).toContain("Dit voorstel is te groot om in één keer te delen (meer dan 2,0 MB samen)");
   expect(await shares()).toEqual([]);
 });
 
@@ -406,4 +408,41 @@ test("de werkmap verdwijnt buiten de route om terwijl een deling wacht: niet ged
   expect(gone.notes).toMatchObject([{ content: OFFER.notities[0].inhoud }, { content: OFFER.notities[1].inhoud }]);
   expect(await readFile(join(world.root, "state-app", "shares.json"), "utf8")).toContain("Plan B.");
   expect(await teamCount()).toBe(2);
+});
+
+test("wat niet in één keer past, zegt dat: de gebruiker kiest minder of deelt in twee keer; de AI biedt niet zelf een deel aan of laat iets weg (D4)", async () => {
+  const { host } = await started();
+  const many = await tool(host, { titel: "Veel", notities: Array.from({ length: 21 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "x" })) }, "ses_alfa");
+  const large = await tool(host, { titel: "Groot", notities: Array.from({ length: 5 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "a".repeat(250_000) })) }, "ses_alfa");
+  for (const answer of [many, large]) {
+    expect(answer.isError).toBe(true);
+    expect(answer.text).toContain("niet in één keer past");
+    expect(answer.text).toContain("de tweede keer pas als hij over de eerste kaart besliste");
+    expect(answer.text).toContain("Bied niet zelf een deel aan");
+    expect(answer.text).not.toContain("bied minder tegelijk aan");
+    expect(answer.text).not.toContain("Los dit op en bied alles opnieuw aan");
+  }
+  // What the AI can fix within the user's choice, it fixes; nothing chosen is left out.
+  const fixable = await tool(host, { titel: "Iets", notities: [{ pad: "AGENTS.md", inhoud: "# x\n" }] }, "ses_alfa");
+  expect(fixable.text).toContain("laat niets weg wat de gebruiker koos");
+  expect(await shares()).toEqual([]);
+});
+
+test("een verzoek zonder Content-Length wordt niet verder gelezen dan de grens (B10)", async () => {
+  const { host } = await started();
+  const route = hooks.routes.find((candidate) => candidate.method === "POST" && candidate.path === "/bonzaiwork/brains/mcp");
+  const headers = host.mcp.breinen?.headers;
+  const authorization = typeof headers === "object" && headers !== null ? String(Reflect.get(headers, "authorization")) : "";
+  let sent = 0;
+  // A body without end: read whole, this never answers.
+  const endless = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      sent += 64 * 1024;
+      controller.enqueue(new Uint8Array(64 * 1024).fill(97));
+    },
+  });
+  const response = await route?.handle(new Request("http://local/bonzaiwork/brains/mcp", { method: "POST", headers: { authorization }, body: endless }), {});
+  expect(response?.status).toBe(413);
+  expect(await response?.text()).toContain("te groot om in één keer te delen");
+  expect(sent).toBeLessThan(SHARE_LIMITS.requestBytes + 512 * 1024);
 });

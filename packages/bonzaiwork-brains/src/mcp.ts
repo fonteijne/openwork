@@ -4,6 +4,7 @@ import { dirname, join, posix } from "node:path";
 
 import { DREAM_NAME, DREAM_READ_TOOL } from "./dream.ts";
 import { brainPath, IDENTITY_FILES, INSTRUCTION_FILES, type IdentityFile } from "./personal.ts";
+import { SHARE_MESSAGES } from "./messages.ts";
 import { SHARE_LIMITS, SHARE_TOOL, SHARE_TOOL_NAME } from "./share.ts";
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
@@ -286,17 +287,37 @@ function tokenMatches(header: string | null, token: string): boolean {
 const rpc = (id: unknown, result: unknown) => ({ jsonrpc: "2.0", id, result });
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
+/** The body as text, read up to `limit` bytes and no further: null when there is more. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** MCP over HTTP (JSON-RPC in a POST, a JSON answer): enough for the engine's client. */
 export async function handleMcpRequest(request: Request, token: string, access: PersonalAccess): Promise<Response> {
   if (!tokenMatches(request.headers.get("authorization"), token)) return new Response("Unauthorized", { status: 401 });
   if (request.method === "GET") return new Response(null, { status: 405, headers: { allow: "POST" } });
   if (request.method === "DELETE") return new Response(null, { status: 204 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
-  // A share proposal is the largest thing that comes in (fase 5, R3): anything larger is no call of ours.
-  const tooLarge = () => Response.json(rpcError(null, -32600, "Request too large"), { status: 413 });
+  // A share proposal is the largest thing that comes in (fase 5, R3): anything larger is not read further than the
+  // limit, and gets a sentence the AI can act on (B10); the engine shows the body of a refused request to the AI.
+  const tooLarge = () => Response.json(rpcError(null, -32600, SHARE_MESSAGES.request(SHARE_LIMITS.requestBytes)), { status: 413 });
   if (Number(request.headers.get("content-length") ?? 0) > SHARE_LIMITS.requestBytes) return tooLarge();
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > SHARE_LIMITS.requestBytes) return tooLarge();
+  const raw = await readLimited(request, SHARE_LIMITS.requestBytes);
+  if (raw === null) return tooLarge();
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 }); }
   const messages = Array.isArray(body) ? body : [body];

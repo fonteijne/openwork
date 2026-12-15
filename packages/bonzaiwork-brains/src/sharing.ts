@@ -112,7 +112,7 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
   const titled = titleProblem(title);
   if (titled) problems.push(titled === "too_long" ? SHARE_MESSAGES.title.too_long(SHARE_LIMITS.titleChars) : SHARE_MESSAGES.title[titled]);
   const given = Array.isArray(args.notities) ? args.notities : [];
-  if (given.length < 1 || given.length > SHARE_LIMITS.notes) problems.push(SHARE_MESSAGES.count(SHARE_LIMITS.notes));
+  if (given.length < 1 || given.length > SHARE_LIMITS.notes) problems.push(SHARE_MESSAGES.count(given.length, SHARE_LIMITS.notes));
   const notes: Array<{ path: string; content: string }> = [];
   for (const item of given.slice(0, SHARE_LIMITS.notes)) {
     if (!isRecord(item) || typeof item.pad !== "string" || typeof item.inhoud !== "string") {

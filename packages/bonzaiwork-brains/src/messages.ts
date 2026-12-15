@@ -122,6 +122,12 @@ export const SYNC_MESSAGES = {
  * (and for a secret the line, never the text), so that it can fix it and offer again. The user reads none of
  * these; what the user reads is in the app (`copy.ts`), from the codes.
  */
+/**
+ * What does not fit in one proposal (D4): the user chooses less, or shares in two goes. Never the AI on its own: a new
+ * proposal replaces the card that is open in the chat, so a second part would take the first card away unseen.
+ */
+const NOT_AT_ONCE = "Zeg de gebruiker dat het niet in één keer past: hij kiest minder, of deelt in twee keer, de tweede keer pas als hij over de eerste kaart besliste. Bied niet zelf een deel aan: een nieuw voorstel vervangt de kaart die nu open staat in deze chat.";
+
 export const SHARE_MESSAGES = {
   proposed: (count: number, project: string) => `De deelkaart staat bij de gebruiker (${count === 1 ? "één notitie" : `${count} notities`} voor het team van ${project}). Stop nu. Schrijf niets meer en zeg niet dat het gedeeld is: dat gebeurt pas als de gebruiker klikt.`,
   noSession: "Ik weet niet uit welke chat dit komt; delen lukt nu niet.",
@@ -129,15 +135,17 @@ export const SHARE_MESSAGES = {
   readOnly: "Op dit apparaat kun je niet delen.",
   busy: "Er wordt al iets gedeeld uit deze chat; wacht tot dat klaar is.",
   unreadable: "De gedeelde laag van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij op het tabblad Brein kijkt.",
-  refused: (problems: readonly string[]) => `Niet aangeboden. Los dit op en bied alles opnieuw aan met brein_delen:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
+  refused: (problems: readonly string[]) => `Niet aangeboden; er staat geen kaart bij de gebruiker:\n${problems.map((problem) => `- ${problem}`).join("\n")}\nLos op wat je binnen de keuze van de gebruiker kunt oplossen en bied dan alles opnieuw aan met brein_delen; laat niets weg wat de gebruiker koos. Wat je zo niet kunt oplossen, zeg je de gebruiker in deze woorden, en dan stop je.`,
   title: {
     empty: "Geef een titel: één regel die zegt wat je deelt.",
     too_long: (limit: number) => `De titel is langer dan ${limit} tekens.`,
     not_one_line: "De titel is één regel, zonder regeleinden of onzichtbare tekens.",
     secret: "In de titel staat iets wat op een wachtwoord of sleutel lijkt; de titel komt in de geschiedenis van het team. Haal het weg.",
   },
-  count: (limit: number) => `Bied 1 tot ${limit} notities tegelijk aan.`,
-  total: (bytes: number) => `De notities zijn samen groter dan ${megabytes(bytes)}; bied minder tegelijk aan.`,
+  count: (given: number, limit: number) => given < 1 ? "Bied minstens één notitie aan." : `Dat zijn meer dan ${limit} notities: zoveel past niet op één kaart. ${NOT_AT_ONCE}`,
+  total: (bytes: number) => `De notities zijn samen groter dan ${megabytes(bytes)}: dat past niet op één kaart. ${NOT_AT_ONCE}`,
+  /** A request to the brain tools over `SHARE_LIMITS.requestBytes` (B10): it is not even read. */
+  request: (bytes: number) => `Dit voorstel is te groot om in één keer te delen (meer dan ${megabytes(bytes)} samen). ${NOT_AT_ONCE}`,
   shape: "Elke notitie heeft een pad en een inhoud, allebei tekst.",
   spelling: (path: string, other: string) => path === other
     ? `${path} staat twee keer in dit voorstel.`
