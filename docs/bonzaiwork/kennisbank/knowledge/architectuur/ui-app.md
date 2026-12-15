@@ -26,7 +26,7 @@ sources:
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -95,6 +95,39 @@ weg.[^delen]
 - Een **sessie** toont een kruimelpad, Antwoord en Bronnen, een documentpaneel naast het antwoord, en een
   sessiemenu met model, werkwijze, uitvoermodus, sessie-info en archiveren. Dat vervangt de oude Details-kolom.[^uiv2]
 
+## Delen in de chat
+
+Een deelvoorstel van `/delen` ([Delen met het team](delen.md)) verschijnt als **deelkaart in de chat zelf**, na de
+beurten, niet in het vak onder de chat. Een lange notitie lees je door de pagina te scrollen; de kaart heeft geen vak
+met een eigen scrollbalk. Code: `src/features/brain/` (`share-card.tsx`, `share-model.ts`, `share-declined.ts`, en
+`ChatShareCard` en `SharePendingLine` in `cards.tsx`).[^afwijkingen]
+
+- **Wat erop staat:** per notitie de mappen klein en de naam groot, een label (Nieuw, Gewijzigd of Aanvulling) met een
+  regel uitleg, en de tekst letter voor letter in een vaste letter. Een gewijzigde notitie toont het verschil met de
+  versie van het team, met een knop voor de hele notitie. Een notitie die op de kaart meer dan 15 regels inneemt, is ingeklapt, nooit
+  afgekapt. Ontbreken naam of e-mailadres, dan vraagt de kaart ze.
+- **"Delen" pas als niets meer ingeklapt is.** Zolang er een notitie ingeklapt is, staat "Delen" uit en toont de kaart
+  "Bekijk eerst alle notities: nog N ingeklapt", een knop die naar de eerste ingeklapte notitie gaat. "Niet delen"
+  werkt altijd ([Delen pas als alles gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)).
+- **Geen sneltoetsen.** De kaart heeft geen eigen toetsen en neemt zelf geen focus. Akkoord kan alleen met de knop
+  "Delen" onderaan de kaart, na alle notities; Tab brengt hem in beeld
+  ([De deelkaart staat in de chat zelf](../besluiten/breinen/deelkaart-in-de-chat.md)).
+- **Een kaart die verandert of net verschijnt** wacht een seconde (zolang hij te zien is) voordat een klik telt.
+  Verandert het voorstel, dan zegt de kaart dat en begint het uitklappen opnieuw. De klik stuurt de `version` mee
+  die de kaart toonde.
+- **Onder Bronnen** staat de kaart niet in beeld. Dan staat onder de chat één regel voor een open voorstel ("Een
+  voorstel om te delen met het team wacht op jou: …") met de knop "Bekijken en beslissen", die naar Antwoord gaat, de
+  kaart bovenaan zet en de focus op de kop zet. Er is geen tweede kaart: beslissen gebeurt alleen op de kaart zelf.
+- **De uitkomst staat als regel onder de beurt die het voorstel deed**, niet aan het eind van de chat: gedeeld (met
+  de namen van de notities), wacht op verbinding (met "Niet meer delen"), of waarom niets gedeeld is en waar de eigen
+  versie staat. Een mislukte poging verdwijnt zodra er een nieuwer voorstel op de kaart staat.
+- **"Niet gedeeld" onthoudt de app zelf.** De server gooit een afgewezen voorstel meteen weg; de app bewaart op dit
+  apparaat (`localStorage`, per project en chat) dat dit voorstel is afgewezen, zodat de regel "Niet gedeeld: … Er is
+  niets naar het team gegaan." ook na een herstart onder de beurt blijft, 24 uur lang. Kent de server het voorstel nog,
+  dan geldt de server.
+- **Voor jou** toont een open voorstel met "Bekijken en beslissen", en een conflict of fout die pas na het wachten
+  kwam.
+
 ## Twee backends, één interface
 
 Alle schermen praten met `Backend` (`src/backend/types.ts`); `src/backend/select.ts` kiest er één.[^app]
@@ -135,6 +168,8 @@ besloten.[^mobiel]
 - [Demo werkt volledig, live doet nooit alsof](../besluiten/platform/live-doet-niet-alsof.md) (V2-6)
 - [Eén begrip Agent](../besluiten/functies/een-begrip-agent.md)
 - [De app opent op Vandaag](../besluiten/functies/vandaag-als-start.md) (vervangen)
+- [Delen pas als alles op de kaart gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)
+- [De deelkaart staat in de chat zelf, zonder sneltoetsen](../besluiten/breinen/deelkaart-in-de-chat.md)
 
 [^app]: App-README, inleiding, "Twee backends", "Wat de live backend doet" en "Stack".
 [^uiv2]: UI v2, "Besluiten", "Opbouw van het venster", "Schermen", "Code" en "Bewust anders dan DESIGN.md".
@@ -142,4 +177,4 @@ besloten.[^mobiel]
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
 [^mobiel]: Mobiele-appplan, status en §0.
 [^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
-[^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4).
+[^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4), P30 en P33 (fase 5).

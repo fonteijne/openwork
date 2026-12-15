@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen
@@ -31,7 +31,10 @@ opnieuw bij het akkoord, op wat er werkelijk geschreven wordt.
 
 **Het pad.**[^afwijkingen]
 
-- Alleen gewone Markdown, in één vorm die op elk systeem dezelfde is; niet te lang.
+- Alleen gewone Markdown, in één vorm die op elk systeem dezelfde is.
+- Een **nieuw** pad volgt de regel voor mapnamen van projecten in elk deel en is hoogstens 200 bytes. Een pad dat
+  **precies zo** bij het team bestaat, mag bijgewerkt worden zonder die regel en die lengte (een lange naam, een
+  dubbele spatie): anders kan zo'n notitie van het team nooit bijgewerkt worden. De regels hieronder gelden altijd.
 - Geen map van de engine, van Obsidian of van de app, en geen verborgen naam (een deel dat met een punt begint).
 - Geen `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md`, op welke diepte ook.
 - Niet in `HARNESS/`, de werkwijzen van het team.
@@ -43,7 +46,9 @@ opnieuw bij het akkoord, op wat er werkelijk geschreven wordt.
 **De inhoud.**
 
 - Geen tekens die niets tonen of de leesrichting omdraaien. Dat geldt ook voor variatietekens en andere tekens die
-  niets tonen. De lijm in samengestelde emoji mag.
+  niets tonen, zoals het lege brailleteken. Een variatieteken na een emoji mag, en in de tekst de lijm in samengestelde
+  emoji. In een pad ook geen combinerend teken dat niets zichtbaar toevoegt. Staat zo'n teken in een regel die het
+  team al had, dan zegt de zin dat een collega het daar moet weghalen (`hidden_characters`).
 - Geen wachtwoorden of sleutels: dezelfde geheimenscan als bij het synchroniseren, met de regel waarop het staat.
 - Geen code die een plug-in van Obsidian bij een collega uitvoert (een codeblok `dataviewjs`, een inline `$=` of een
   `<% … %>` van Templater).
@@ -59,6 +64,10 @@ een teken of geheim weghalen) en anders de gebruiker te vertellen waarom het nie
 - Een notitie met een plug-in voor Obsidian die al in het team staat en waaraan wordt toegevoegd, is van het team;
   alleen eigen tekst wordt hierop gecontroleerd.
 - Er is één bron voor de regel. Een tweede lijst die kan uiteenlopen was in fase 4 telkens de oorzaak van een opening.
+- De regel tegen onzichtbare tekens weigert ook gewone tekst: variatietekens bij Chinese en Japanse tekens en het lege
+  brailleteken. Versoepelen als een gebruiker ertegenaan loopt, zolang de kaart blijft tonen wat een mens ziet.
+- Tekens die op een ander teken lijken (een Cyrillische А voor een Latijnse A) worden niet geweigerd; een nieuw pad kan
+  er zo uitzien als een bestaande map.[^afwijkingen]
 
 ## Niet gekozen
 
@@ -67,4 +76,4 @@ een teken of geheim weghalen) en anders de gebruiker te vertellen waarom het nie
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P26 (fase 5), met de bevindingen van de reviews over onzichtbare tekens.
+[^afwijkingen]: Afwijkingen, P26, P32, G70 en G71 (fase 5).

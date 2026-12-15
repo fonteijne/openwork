@@ -14,7 +14,10 @@ sources:
   - id: routes
     resource: ../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+  - id: afwijkingen
+    resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+generated: {by: claude-code, at: 2026-12-15T16:12:38.161Z}
 status: draft
 ---
 # Persoonlijke agent
@@ -33,7 +36,8 @@ een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
 - `packages/bonzaiwork-today` (server): een taakindex over de breinen, "Start hier", kaarten voor mail,
   beloftes en afspraken, en de tools en rondes van de agent. `./model` deelt de logica met de UI.
 - Taken zijn Markdown-checkboxen in het persoonlijke brein en in project-breinen (nu nog de gedeelde laag, zie [Het projectmodel](projectmodel.md)); de server indexeert ze
-  zonder model.
+  zonder model. De mappen waar BonzaiWork kopieën bewaart, `_bewaard` en `Niet gedeeld`, slaat de index over (zonder op
+  hoofdletters te letten), zodat taken uit zo'n kopie niet dubbel verschijnen ([Delen met het team](delen.md#kopieën-in-de-werkmap)).[^afwijkingen]
 - Vandaag en de rondes van de agent werken van het persoonlijke brein uit. Dat brein is verplicht en ontstaat bij
   de eerste start. Vóór de eerste start, als de app de gebruiker nog niet doorlaat, is Vandaag leeg, zijn er nog
   geen rondes en wordt een gedachte parkeren geweigerd.
@@ -52,3 +56,4 @@ De koppeling met Microsoft 365 is alleen tegen een nagebouwde tegenhanger getest
 [^plan]: Plan persoonlijke agent, status, §0, §1 en §7.
 [^uiv2]: UI v2, "Schermen", "Waar oude functies naartoe zijn" en "Code".
 [^routes]: Ontbrekende server-routes, "Taken".
+[^afwijkingen]: Afwijkingen, G67 (fase 5).

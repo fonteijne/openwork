@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Delen met het team"
-description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Gebouwd in fase 5."
+description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Gebouwd in fase 5."
 tags: [breinen, delen, beveiliging, kaart]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -11,43 +11,53 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: fase5
+    resource: ../../../to-do/delen-op-verzoek-fase5/contract.md
+    title: "Fase 5: besluiten van de regie (het contract)"
   - id: contract
     resource: ../references/frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Delen met het team
 
 Wat een project in een chat maakt, staat in het persoonlijke brein van de gebruiker en is dus privé. Naar het team
-gaat alleen wat de gebruiker daarvoor kiest: met het commando `/delen` (of `/share`, dezelfde tekst onder een
-tweede naam). De AI stelt voor, de gebruiker beslist op een kaart, en de **server** doet het werk. De AI doet geen
+gaat alleen wat de gebruiker daarvoor kiest: met het commando `/delen` (of `/share`, een tweede naam voor dezelfde
+tekst). De AI stelt voor, de gebruiker beslist op een kaart, en de **server** doet het werk. De AI doet geen
 git en kan zelf geen akkoord geven.[^plan][^afwijkingen]
 
 ## Hoe het gaat
 
 1. De gebruiker typt `/delen`, eventueel met een aanwijzing ("alleen de besluiten"). Het commando hoort bij de
-   BonzaiWork-onderdelen en komt uit `packages/bonzaiwork-harness`.
+   BonzaiWork-onderdelen en komt uit `packages/bonzaiwork-harness` ([Breinen](breinen.md#de-bonzaiwork-onderdelen-en-eigen-skills)).
 2. Heeft het project geen gedeelde laag (`_gedeeld/_system/Registry.md` ontbreekt), dan zegt de AI dat de gebruiker er
-   een kan toevoegen en stopt.
+   een kan toevoegen op het tabblad Brein en stopt.
 3. De AI zet op een rij wat het team uit deze chat kan gebruiken en stelt één **vraag** met een optie per notitie
    of onderwerp. Wat over één persoon gaat, bedragen en interne afspraken, en namen bij een fout krijgen een eigen optie.
    De gebruiker kiest; sluit hij de vraag of kiest hij niets, dan wordt er niets gedeeld.
 4. De AI schrijft per gekozen onderdeel een volledige notitie volgens de werkwijze van het brein van het team
    (`HARNESS/vault/`). Wat niet gekozen is, bestaat voor die notities niet, en de AI leest ze daarna na als een
-   collega ([Wat niet gekozen is, bestaat niet](../besluiten/breinen/niet-gekozen-bestaat-niet.md)).
+   collega ([Wat niet gekozen is, bestaat niet](../besluiten/breinen/niet-gekozen-bestaat-niet.md)). Een notitie noemt
+   de chat nooit als bron, ook niet met alleen de dag ervan; een veld dat het team eist maar waarvoor geen notitie
+   bestaat, blijft leeg ([Een gedeelde notitie noemt de chat niet](../besluiten/breinen/gedeelde-notitie-noemt-chat-niet.md)).
 5. De AI biedt alles in één keer aan met het hulpmiddel **`brein_delen`**: een titel van één regel en per notitie het
    pad in de gedeelde laag en de volledige tekst. Hij schrijft niets zelf in `_gedeeld/`.
 6. De server controleert het voorstel en **bevriest** het in zijn eigen opslag ([Het voorstel staat bij de server](../besluiten/breinen/voorstel-staat-bij-de-server.md)).
-7. In de chat verschijnt **één kaart** met alles wat er gaat: per notitie het pad en de hele tekst (bij een
-   bestaande notitie het verschil met de versie van het team), de titel, waar het heen gaat, en onder welke naam en
-   welk e-mailadres het wordt gedeeld ([Wat op de kaart staat, is wat er gaat](../besluiten/breinen/kaart-toont-wat-er-gaat.md), [De naam en het e-mailadres](../besluiten/breinen/naam-en-email-op-de-kaart.md)).
-   De tekst op de kaart is niet te bewerken.
-8. De gebruiker klikt **Delen** of **Niet delen**. De klik gaat met het token van de host naar de server ([Alleen de
-   gebruiker geeft akkoord](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)).
+   Elk probleem krijgt een zin voor de AI, allemaal tegelijk; wat de AI kan oplossen, lost hij op en hij biedt opnieuw aan.
+7. In de chat zelf, na de beurten, verschijnt **één kaart** met alles wat er gaat: per notitie het pad en de hele
+   tekst (bij een bestaande notitie het verschil met de versie van het team), de titel, waar het heen gaat, en onder
+   welke naam en welk e-mailadres het wordt gedeeld ([Wat op de kaart staat, is wat er gaat](../besluiten/breinen/kaart-toont-wat-er-gaat.md), [De naam en het e-mailadres](../besluiten/breinen/naam-en-email-op-de-kaart.md)).
+   De tekst op de kaart is niet te bewerken. Hoe de kaart in de app staat: [De BonzaiWork-app](ui-app.md#delen-in-de-chat).
+8. De gebruiker klikt **Delen** of **Niet delen**. "Delen" werkt pas als geen notitie meer ingeklapt is
+   ([Delen pas als alles gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)). De klik gaat met het token van
+   de host naar de server ([Alleen de gebruiker geeft akkoord](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)).
 9. Pas dan schrijft de server precies die inhoud in de kopie van het team, legt die vast onder de titel van de kaart
-   en verstuurt naar de hoofdbranch van het team. Daarna meldt de AI in één zin dat de kaart klaarstond; hij zegt
-   nooit dat er iets gedeeld is.[^plan][^afwijkingen]
+   en verstuurt naar de hoofdbranch van het team. De AI meldt na het aanbieden in één zin dat de kaart klaarstaat; hij
+   zegt nooit dat er iets gedeeld is.[^plan][^afwijkingen]
+
+Een nieuw voorstel in dezelfde chat vervangt het open voorstel; het oude id bestaat dan niet meer. Wordt er uit de chat
+al iets gedeeld of wacht er iets op verbinding, dan weigert `brein_delen` een nieuw voorstel tot dat klaar is.
 
 ## Wat de server doet bij het akkoord
 
@@ -57,16 +67,48 @@ De server leest niets meer van de AI of van schijf: hij werkt met wat bevroren i
 - Hij controleert elke notitie opnieuw: de regel voor paden en inhoud, de grenzen en geheimen
   ([De regel voor paden en inhoud](../besluiten/breinen/regel-voor-paden-en-inhoud.md)).
 - Heeft een collega een van de notities sinds het voorstel gewijzigd, dan gaat er niets heen
-  ([Alles of niets bij een conflict](../besluiten/breinen/alles-of-niets-bij-conflict.md)).
+  ([Alles of niets bij een conflict](../besluiten/breinen/alles-of-niets-bij-conflict.md)). Staat een notitie al precies
+  zo bij het team, dan is er voor die notitie niets te schrijven; is er voor geen enkele notitie iets te schrijven, dan
+  is de uitkomst "gedeeld".
 - Hij schrijft de notities en legt precies die paden vast; daarna controleert hij dat wat is vastgelegd gelijk is aan
   wat op de kaart stond. Is dat niet zo, dan stopt hij.
 - Hij verstuurt naar de hoofdbranch van het team, nooit met geweld. Was een collega net eerder, dan werkt hij bij en
   probeert hij het opnieuw, hoogstens drie keer.
 - Mislukt het, dan staat de kopie van het team weer op de stand van het team en staat de eigen versie van de
-  gebruiker in `Niet gedeeld/` in zijn werkmap ([Na een mislukte verzending](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)).
+  gebruiker in `Niet gedeeld/<stempel>/` in zijn werkmap ([Na een mislukte verzending](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)).
 
 Wat naar het team gaat heet naar de titel op de kaart, met de zin "Gedeeld via BonzaiWork". Er komt geen kenmerk
-van de chat in de geschiedenis van het team ([Een gedeelde notitie noemt de chat niet](../besluiten/breinen/gedeelde-notitie-noemt-chat-niet.md)).
+van de chat in de geschiedenis van het team. Wel staan daar, zoals altijd bij git, de naam en het e-mailadres van wie
+op "Delen" klikte en de tijdzone van zijn computer.[^afwijkingen]
+
+## Paden die het team al heeft
+
+Een **nieuw** pad volgt de strenge regel voor namen: elk deel moet op elk systeem kunnen (de regel voor mapnamen van
+projecten), en het pad is hoogstens 200 bytes. Een pad dat **precies zo** in de stand van het team staat, mag bijgewerkt
+worden zonder die regel en die lengte, bijvoorbeeld met een lange naam of een dubbele spatie: anders kan zo'n notitie
+van het team nooit bijgewerkt worden. Wat een collega als instructie of werkwijze zou volgen, verborgen namen en
+onzichtbare tekens blijven ook dan geweigerd.[^afwijkingen]
+
+## Onzichtbare tekens
+
+De kaart moet tonen wat er gaat. Daarom weigert de server in een pad, een titel en de tekst van een notitie elk teken
+dat niets toont of de tekst anders toont dan hij is (`HIDDEN_CHARACTER` in `trust.ts`): stuurtekens en opmaaktekens
+(ook die de leesrichting omdraaien), tekens zonder breedte, variatietekens en alles wat Unicode als "toont niets"
+kent, en een paar tekens die leeg ogen, zoals het lege brailleteken. Mag wel: een variatieteken direct na een emoji of
+in een cijfer-emoji, en in de tekst van een notitie de lijm tussen twee emoji. In een pad weigert de server ook een
+combinerend teken dat niets zichtbaar toevoegt (aan het begin van een deel, na een spatie of dubbel).[^afwijkingen]
+
+Staat zo'n teken in een regel die precies zo in de notitie van het team staat, dan is het probleem
+**`hidden_characters`**: het teken is van het team, en de zin zegt welke regel het is en dat een collega het daar moet
+weghalen. Bij het voorstel krijgt de AI die zin; komt het pas bij het akkoord aan het licht (een aanvulling op een
+notitie die een collega intussen wijzigde), dan is het de uitkomst van het voorstel.[^afwijkingen]
+
+De grenzen van deze regel:
+
+- Hij weigert ook gewone tekst: variatietekens bij Chinese en Japanse tekens en het lege brailleteken. Een notitie
+  met zo'n teken kan niet gedeeld worden, en een notitie van het team met zo'n teken niet aangevuld.
+- Tekens die op een ander teken lijken (een Cyrillische А voor een Latijnse A) worden niet geweigerd. Een pad kan er
+  zo uitzien als een bestaande map; de gebruiker ziet het verschil op de kaart niet.[^afwijkingen]
 
 ## Grenzen
 
@@ -76,32 +118,55 @@ van de chat in de geschiedenis van het team ([Een gedeelde notitie noemt de chat
 | Grootte van één notitie | 256 KiB |
 | Samen | 1 MiB |
 | Titel | één regel, hoogstens 100 tekens |
+| Een nieuw pad | 200 bytes |
+| Eén verzoek aan het hulpmiddel | 2 MiB; daarboven leest de server het niet en krijgt de AI een zin |
 
-Dat is strenger dan het gewone synchroniseren (10 MB): de gebruiker moet kunnen lezen wat er gaat.[^afwijkingen]
+Dat is strenger dan het gewone synchroniseren (10 MB): de gebruiker moet kunnen lezen wat er gaat. De grenzen staan
+op één plek, `SHARE_LIMITS` in `share.ts`.[^afwijkingen][^fase5]
 
 ## Uitkomsten en bewaren
 
 Een voorstel heeft de toestanden open, bezig, wachtend, gedeeld, conflict, mislukt en afgewezen.
 
-- **Wachtend:** er was geen verbinding. Het voorstel gaat vanzelf mee zodra de gedeelde laag weer bijgewerkt kan
-  worden. Na een herstart van de server staat een wachtend voorstel weer open en vraagt de kaart opnieuw om akkoord.
-- **Conflict of mislukt:** niets is gedeeld; de kaart zegt waarom en waar de eigen versie staat.
+- **Wachtend:** er was geen verbinding. Het voorstel gaat vanzelf mee zodra de gedeelde laag weer online bijgewerkt
+  is, onder de naam van wie klikte. Tot dan kan de gebruiker het terugnemen ("Niet meer delen").
+- **Conflict of mislukt:** niets is gedeeld; de regel in de chat zegt waarom en waar de eigen versie staat.
 - **Afgewezen:** het voorstel en zijn inhoud gaan meteen weg. Elk ander voorstel gaat 24 uur na de uitkomst weg, op
   twee na: wat nog onderweg is, en wat niet gedeeld kon worden en ook niet in de werkmap bewaard kon worden (dan is de
   opslag van de server de enige kopie).
-- Een nieuw voorstel in dezelfde chat vervangt het open voorstel; het oude id bestaat dan niet meer.
+- **Na een herstart van de server** staat alles wat onderweg was (bezig of wachtend) weer open, met een nieuwe
+  tijd, en de kaart vraagt opnieuw om akkoord. De server verstuurt alleen op een klik die hij in dezelfde looptijd zag,
+  en hij gaat bij de start niet na of een eerdere verzending aankwam. Klikt de gebruiker opnieuw en staat de inhoud al
+  bij het team, dan is de uitkomst "gedeeld" ([Na een herstart staat alles weer open](../besluiten/breinen/na-herstart-weer-open.md)).
 - "Voor jou" toont open voorstellen, en een conflict of fout die pas na het wachten kwam.
 
-De routes en velden staan in het [frontend-contract](../references/frontend-contract.md): `GET /bonzaiwork/brains/shares`
-en `POST /bonzaiwork/brains/proposals/share_…`. De zinnen die de gebruiker leest staan voorlopig in `copy.ts`; de
-definitieve tekst volgt in fase 7.[^contract]
+De opslag is `shares.json` in de map van de app. Wat daar bij de start in staat en nog kan gaan, gaat opnieuw door
+dezelfde controles als bij het voorstel. De routes en velden staan in [Server-hooks](server-hooks.md#delen-met-het-team)
+en in het [frontend-contract](../references/frontend-contract.md). De zinnen die de gebruiker leest staan voorlopig in
+`copy.ts`.[^contract][^afwijkingen]
 
 ## Welke chat en welk project
 
 De server weet uit welke chat een aanroep van `brein_delen` komt doordat de engine dat bij elke aanroep meestuurt;
-de AI geeft het niet zelf op. Engine v2 doet dat; engine v1 niet, dus daar kan niet gedeeld worden
-([Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)). Het doel is altijd de gedeelde laag
-van het project van die chat.[^afwijkingen]
+de AI geeft het niet zelf op ([Server-hooks](server-hooks.md#delen-met-het-team)). Engine v2 doet dat; engine v1 niet,
+dus daar kan niet gedeeld worden ([Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)). Het
+doel is altijd de gedeelde laag van het project van die chat.[^afwijkingen]
+
+## Kopieën in de werkmap
+
+BonzaiWork bewaart op twee plekken in de werkmap van een project een kopie, en zet daar nooit iets overheen:
+
+- `Niet gedeeld/<stempel>/<pad>`: de eigen versie van een voorstel dat niet gedeeld is (conflict of fout).
+- `_bewaard/<stempel>/<pad>`: wat buiten BonzaiWork om in de kopie van het team gewijzigd was, vóór het bijwerken
+  ([Het projectmodel](projectmodel.md#de-gedeelde-laag)).
+
+Een kopie van `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md` in `_bewaard` heet `X (bewaard).md`, bijvoorbeeld
+`AGENTS (bewaard).md`. Beide engines laden een `AGENTS.md` in `_bewaard/<stempel>/` als instructies zodra de AI daar
+leest; met een andere naam blijft het tekst. In `Niet gedeeld` speelt dat niet: zo'n naam kan geen gedeelde notitie
+zijn.[^afwijkingen]
+
+Vandaag slaat `_bewaard` en `Niet gedeeld` over (zonder op hoofdletters te letten), zodat de taken uit zo'n kopie
+van `taken.md` niet dubbel verschijnen.[^afwijkingen]
 
 ## De lektoets
 
@@ -110,29 +175,32 @@ Of `/delen` niets meeneemt wat de gebruiker niet koos, toetst de bouw met een ei
 ## De bekende grens
 
 Het token van de desktop-app staat in een bestand dat elk programma van dezelfde gebruiker kan lezen. Een AI die de
-shell gebruikt, kan daarmee zelf akkoord geven op een voorstel, of buiten BonzaiWork om naar het team versturen
-(G63). De kaart beschermt tegen de hulpmiddelen van de AI en tegen tekst van het team die de AI iets laat aanbieden,
-niet tegen een AI die de shell misbruikt. Dat is niet opgelost en staat in de PR; de regels van de engine zijn hier
-een vangrail, geen slot ([Server-hooks](server-hooks.md)). De hele map van de app is dicht voor de
-schrijfhulpmiddelen van de AI, zodat het voorstel en de kopie van het team daar niet via die weg te wijzigen zijn.[^afwijkingen]
+shell gebruikt, kan daarmee zelf akkoord geven op een voorstel, of buiten BonzaiWork om naar het team versturen.
+De kaart beschermt tegen de hulpmiddelen van de AI en tegen tekst van het team die de AI iets laat aanbieden,
+niet tegen een AI die de shell misbruikt. Dat is niet opgelost; de regels van de engine zijn hier een vangrail, geen
+slot ([Server-hooks](server-hooks.md)). De hele map van de app is dicht voor de schrijfhulpmiddelen van de AI, zodat
+het voorstel en de kopie van het team daar niet via die weg te wijzigen zijn.[^afwijkingen]
 
-## Wat nog niet vaststaat
+## Wat nog niet gebouwd is
 
-- Een bevinding van de reviews op de server wordt nog opgelost; wat daaruit volgt voor details staat hier pas als het vastligt.
-- Het commando en de zinnen op de kaart krijgen in fase 7 hun definitieve tekst.
-- Taken, geschiedenis en Updates per laag komen in fase 6.
+- Taken, geschiedenis en Updates per laag (fase 6).
+- De definitieve tekst van het commando en van de zinnen op de kaart (fase 7).
 
 ## Code
 
 `packages/bonzaiwork-brains`: `share.ts` (het contract, de grenzen en de regels), `sharing.ts` (opslag en stappen van
-een voorstel), `sync.ts` (het schrijven en versturen), `mcp.ts` (het hulpmiddel) en `messages.ts` (de zinnen voor
-de AI). `packages/bonzaiwork-harness`: `harness/commands/delen.md` en `share.md` (`/share` is een kopie met dezelfde
-tekst; een test eist dat ze gelijk zijn). De kaart: `apps/bonzaiwork/src/features/brain/share-card.tsx`.
+een voorstel), `sync.ts` (`teamBase` en `sendToTeam`: lezen, schrijven en versturen), `trust.ts` (de onzichtbare tekens
+en de namen van bewaarde kopieën), `mcp.ts` (het hulpmiddel), `server-hooks.ts` (de routes) en `messages.ts` (de zinnen
+voor de AI). `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
+zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card.tsx`, `share-model.ts`,
+`share-declined.ts`, `cards.tsx`).
 
 ## Besluiten
 
 - [Het voorstel staat bij de server, niet in de werkmap](../besluiten/breinen/voorstel-staat-bij-de-server.md)
 - [Wat op de kaart staat, is wat er gaat](../besluiten/breinen/kaart-toont-wat-er-gaat.md)
+- [Delen pas als alles op de kaart gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)
+- [De deelkaart staat in de chat zelf, zonder sneltoetsen](../besluiten/breinen/deelkaart-in-de-chat.md)
 - [De naam en het e-mailadres staan op de kaart](../besluiten/breinen/naam-en-email-op-de-kaart.md)
 - [Alleen de gebruiker geeft akkoord, met het token van de host](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)
 - [Alles of niets bij een conflict](../besluiten/breinen/alles-of-niets-bij-conflict.md)
@@ -140,10 +208,12 @@ tekst; een test eist dat ze gelijk zijn). De kaart: `apps/bonzaiwork/src/feature
 - [Een gedeelde notitie noemt de chat niet](../besluiten/breinen/gedeelde-notitie-noemt-chat-niet.md)
 - [Wat niet gekozen is, bestaat niet](../besluiten/breinen/niet-gekozen-bestaat-niet.md)
 - [Na een mislukte verzending staat de eigen versie in Niet gedeeld](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)
+- [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
 - [Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)
 
 Zie ook [Het projectmodel](projectmodel.md) en [Breinen](breinen.md).
 
 [^plan]: Plan delen op verzoek, §2 en §3.
-[^afwijkingen]: Afwijkingen, P22 tot en met P29, B26 tot en met B28 en G62 tot en met G66 (fase 5).
+[^afwijkingen]: Afwijkingen, P22 tot en met P34, B26 tot en met B28, G62 tot en met G67, G70, G71 en G77 (fase 5).
+[^fase5]: Contract van fase 5, R3.
 [^contract]: Frontend-contract, de routes voor deelvoorstellen.

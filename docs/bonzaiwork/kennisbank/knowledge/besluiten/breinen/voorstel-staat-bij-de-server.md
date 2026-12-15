@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Het voorstel staat bij de server, niet in de werkmap
@@ -31,7 +31,8 @@ van schijf. Bij het akkoord schrijft hij precies deze tekst. Het voorstel staat 
 project.[^afwijkingen]
 
 Een voorstel blijft niet eeuwig staan: een afgewezen voorstel gaat meteen weg, elk ander 24 uur na de uitkomst. Na een
-herstart van de server staat een wachtend voorstel weer open en vraagt de kaart opnieuw om akkoord.
+herstart van de server staat alles wat onderweg was (bezig of wachtend) weer open en vraagt de kaart opnieuw om akkoord
+([Na een herstart staat alles weer open](na-herstart-weer-open.md)).
 
 ## Gevolgen
 
@@ -50,4 +51,4 @@ herstart van de server staat een wachtend voorstel weer open en vraagt de kaart 
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P22 (fase 5); plan §9a (O).
+[^afwijkingen]: Afwijkingen, P22 en P34 (fase 5); plan §9a (O).

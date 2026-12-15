@@ -23,7 +23,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Server-hooks
@@ -63,6 +63,36 @@ workspace maakt de app daarna zelf), en `POST /bonzaiwork/brains/:workspaceId/sh
 als job. Weghalen van de gedeelde laag haalt eerst de contextlaag weg en gooit dan de kloon weg. Beide vragen het
 host-token. De derde, `GET /bonzaiwork/brains/:workspaceId/files`, geeft de bestanden van de gedeelde laag voor het
 tabblad Bestanden van de app: wat het team vastlegde, zonder koppelingen te volgen.[^afwijkingen]
+
+## Delen met het team
+
+Voor `/delen` ([Delen met het team](delen.md)) heeft de breinenhook een hulpmiddel en twee routes.[^afwijkingen]
+
+- **`brein_delen`** is een hulpmiddel van de MCP-server "breinen" (`/bonzaiwork/brains/mcp`, met een eigen token; de
+  engine toont het als `breinen_brein_delen`). De AI geeft een `titel` en per notitie een `pad` en een `inhoud`; de
+  server bevriest het voorstel (`sharing.ts`) of antwoordt met een zin per probleem. Een verzoek boven 2 MiB leest de
+  server niet verder en beantwoordt hij met een JSON-RPC-fout met een zin voor de AI.
+- **`GET /bonzaiwork/brains/shares`** (een gewoon clienttoken) geeft de deelvoorstellen van alle chats: open, bezig,
+  wachtend, en wat de laatste 24 uur afliep. Per voorstel het project, de chat, de titel, de notities (pad, tekst,
+  de tekst van het team, of het een aanvulling is), de `version`, de auteur, de toestand en de uitkomst. Na een
+  afwijzing en 24 uur na de uitkomst zijn de notities leeg.
+- **`POST /bonzaiwork/brains/proposals/:id`** (alleen het host-token) is dezelfde route als voor de voorstelkaarten
+  van voorkeuren. Een id met `share_` ervoor is een deelvoorstel: de body is `{ decision: "accept" | "reject", version }`
+  met de `version` die de kaart toonde. Het antwoord is `200 { share }`, ook bij een conflict, een fout of wachten;
+  dat is een uitkomst. Fouten van de route: `400 invalid_decision` en `version_missing`, `404 proposal_not_found`
+  (ook als een nieuw voorstel het verving), `409 share_changed`, `share_decided` en `author_missing`, en `403 read_only`.
+
+**De chat en het project komen uit `_meta`.** Bij `tools/call` stuurt engine v2 in `params._meta["ai.opencode/sessionID"]`
+mee welke sessie aanroept; dat staat buiten de argumenten, dus de AI kan het niet zetten. Ontbreekt het (engine v1),
+dan weigert `brein_delen` ([Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)). De server
+zoekt daarbij de chat die de gebruiker ziet (een deeltaak telt als zijn ouder) en de workspace: uit de beurten die hij
+volgt, anders uit de lopende chats van elk project met een gedeelde laag. Het doel is de gedeelde laag van die
+workspace; zonder gedeelde laag weigert het hulpmiddel.[^afwijkingen]
+
+De voorstellen staan in het geheugen van de server, met `shares.json` in de map van de app als bewaring. De hele map
+van de app is dicht voor de schrijfhulpmiddelen van de AI (`edit:<stateDir>` in de regels van de engine). Haalt de
+gebruiker een gedeelde laag weg, dan wacht dat tot een lopende deelactie klaar is; een open voorstel vervalt en een
+wachtend voorstel mislukt met de eigen versie in de werkmap.[^afwijkingen]
 
 ## De contextlaag en de regels van de engine
 
@@ -104,10 +134,12 @@ leest.[^feedback]
 - [Een eigen aanhaakpunt voor server-uitbreidingen](../besluiten/platform/server-hooks-aanhaakpunt.md)
 - [Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md): een beurt hoort bij één workspace
 - [Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
+- [Alleen de gebruiker geeft akkoord, met het token van de host](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)
+- [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4).
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, G63 en G64 (fase 5).

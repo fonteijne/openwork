@@ -23,7 +23,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Breinen
@@ -109,6 +109,16 @@ project, dan eigen, dan BonzaiWork. Ligt het persoonlijke brein in de thuismap, 
 ligt eronder), en geeft de app ze niet een tweede keer mee; ligt het daarbuiten, dan blijft het zoals het was.
 `BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas][^afwijkingen]
 
+De commando's gaan uit van het projectmodel (harness 1.1.0). Elk commando werkt in het persoonlijke brein, met de
+`persoonlijk_brein_*`-hulpmiddelen, en volgt `AGENTS.md` en `HARNESS/vault/<naam>.md` daar. In een project is de map van
+de chat de map van dat project in het persoonlijke brein (`10 Projects/<project>/`). `_gedeeld/` is het brein van het
+team: daar leest de AI alleen, en naar het team gaat iets alleen met `/delen`. `/onthoud` legt vast in het persoonlijke
+brein en schrijft niets in `_gedeeld/`.[^afwijkingen]
+
+`/share` is een tweede naam van `/delen`: alleen `harness/commands/delen.md` staat op schijf, en het manifest
+(`scripts/manifest.mjs`) geeft dezelfde tekst ook als `commands/share.md`, met een eigen regel in `harness.json`. Een
+test eist dat beide gelijk zijn. Hoe `/delen` werkt: [Delen met het team](delen.md).[^afwijkingen]
+
 ## Besluiten
 
 - [Synchronisatie is code, geen instructie](../besluiten/breinen/sync-is-code.md)
@@ -133,4 +143,4 @@ ligt eronder), en geeft de app ze niet een tweede keer mee; ligt het daarbuiten,
 [^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
 [^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
-[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3) en P20 (fase 4).
+[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P20 (fase 4) en G62 (fase 5).

@@ -1,6 +1,21 @@
 # Logboek
 
 ## 2026-12-15
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Het projectmodel](architectuur/projectmodel.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Brein](begrippen/brein.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Project](begrippen/project.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Wat op de kaart staat, is wat er gaat](besluiten/breinen/kaart-toont-wat-er-gaat.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Update**: [Het voorstel staat bij de server, niet in de werkmap](besluiten/breinen/voorstel-staat-bij-de-server.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Creation**: [De deelkaart staat in de chat zelf, zonder sneltoetsen](besluiten/breinen/deelkaart-in-de-chat.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Creation**: [Delen pas als alles op de kaart gezien is](besluiten/breinen/delen-pas-na-alles-gezien.md) - sessie op worktree-agent-a36a44957be3085fb
+* **Creation**: [Na een herstart staat alles wat onderweg was weer open](besluiten/breinen/na-herstart-weer-open.md) - sessie op worktree-agent-a36a44957be3085fb
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/laughing-thompson-1ta5vn

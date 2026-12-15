@@ -13,7 +13,7 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # Brein
@@ -23,7 +23,9 @@ status: draft
   van het sjabloon (`AGENTS.md` als router). Een project is zelf geen brein maar een werkmap in het persoonlijke
   brein, waarin de gedeelde laag als `_gedeeld` te lezen is. Uit de gedeelde laag laadt alleen tekst: instructies,
   skills en commando's van het team ([Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).
-  In code heet het nog `kind: "project"`.[^breinen][^readme][^delen]
+  Vanuit BonzaiWork komt er alleen iets in als de gebruiker het met `/delen` deelt (en eenmalig het sjabloon in een
+  lege repository); dan schrijft de server het erin
+  ([Delen met het team](../architectuur/delen.md)). In code heet het nog `kind: "project"`.[^breinen][^readme][^delen]
 - **Persoonlijk brein**: één per gebruiker, verplicht, met eigen voorkeuren, kennis en werkwijzen die in elk
   project meetellen.[^breinen][^delen] Het ontstaat bij de eerste start, vóór het eerste project, en laat zich niet loskoppelen. In de UI heet het
   "Mijn agent"; in code en tools nog `persoonlijk_brein_*` en `kind: "personal"`.[^readme]

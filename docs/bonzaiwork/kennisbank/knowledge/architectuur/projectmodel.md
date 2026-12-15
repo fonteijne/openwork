@@ -15,7 +15,7 @@ sources:
     resource: ../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 ---
 # Het projectmodel
 
@@ -61,7 +61,9 @@ een sessie in.[^plan]
   (`sync.ts`, soort `project`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
   BonzaiWork om (bijvoorbeeld in Obsidian via `_gedeeld`), dan gaat de kloon bij het bijwerken terug naar de
   stand van het team, maar de wijziging wordt eerst bewaard in de werkmap van het project, in `_bewaard/`.
-  Lukt het bewaren niet, dan wordt de kloon niet teruggezet en krijgt de laag een fout.[^afwijkingen]
+  Lukt het bewaren niet, dan wordt de kloon niet teruggezet en krijgt de laag een fout. Een kopie van `AGENTS.md`,
+  `CLAUDE.md` of `CONTEXT.md` heet daar `X (bewaard).md`, zodat een engine hem niet als instructies laadt
+  ([Kopieën in de werkmap](delen.md#kopieën-in-de-werkmap)).[^afwijkingen]
 - Een link in de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^afwijkingen]
 - Eén uitzondering op "alleen ontvangen": een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
   ingericht", en wordt verstuurd. Verder gaat er alleen iets naar het team als de gebruiker er met `/delen` voor kiest en op de kaart akkoord geeft ([Delen met het team](delen.md)).[^afwijkingen]
@@ -116,6 +118,12 @@ agent kan de engine niet afsluiten (G55). De regels zijn een vangrail: de shell 
 In de app heet het scherm "Nieuw project", met de bronnen "Leeg project" en "Van je team". Een rij om een map te
 kiezen is er niet meer. Een bestaande map als project of als extra map kan niet.[^plan]
 
+## Delen met het team
+
+Wat in de werkmap ontstaat, blijft privé. Naar de gedeelde laag gaat alleen wat de gebruiker in een chat met `/delen`
+kiest en op de deelkaart goedkeurt; de server schrijft het in de kloon, legt het vast en verstuurt het. Wat niet
+gedeeld kon worden, komt in de werkmap in `Niet gedeeld/`. Zie [Delen met het team](delen.md).
+
 ## Wat nog niet gebouwd is
 
 - **Taken, geschiedenis en Updates per laag** (fase 6).
@@ -143,7 +151,6 @@ inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bon
 ## Besluiten
 
 - Delen met het team staat in [Delen met het team](delen.md), met de besluiten daar.
-
 - [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md)
 - [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
@@ -151,5 +158,5 @@ inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bon
 Zie ook [Breinen](breinen.md) en [Project](../begrippen/project.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9 (V0, V1 en V9) en §9a.
-[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4).
+[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4), P22 (fase 5).
 [^metingen]: Metingen §7.

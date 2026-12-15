@@ -18,7 +18,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
 status: draft
 ---
 # BonzaiWork-onderdelen met versie en skills in drie lagen
@@ -44,7 +44,12 @@ daar niet meer bij.[^plan]
   en gaan niet mee naar een eigen repository ([Alleen tekst uit de gedeelde laag](alleen-tekst-uit-de-gedeelde-laag.md)). Voorrang bij dezelfde naam:
   project, dan eigen, dan BonzaiWork. Beheer op de pagina Agent ("Werkwijzen en skills") en met "Overal gebruiken"
   bij een projectskill; de AI maakt of wijzigt geen eigen skill.[^readme]
-- `/delen` stelt notities voor het team voor ([Delen met het team](../../architectuur/delen.md)). Sinds fase 5 gaan de andere commando's uit van een project als werkmap in Mijn agent en van een brein van het team dat alleen te lezen is; `/onthoud` zegt dat er naar het team alleen iets gaat met `/delen`.
+- `/delen` stelt notities voor het team voor ([Delen met het team](../../architectuur/delen.md)). `share` is een tweede
+  naam van `delen`: alleen `delen.md` staat op schijf, het manifest geeft dezelfde tekst ook als `share.md`, en een test
+  eist dat beide gelijk zijn.[^afwijkingen]
+- Sinds harness 1.1.0 gaan de andere commando's uit van een project als werkmap in Mijn agent en van een brein van het
+  team dat alleen te lezen is: ze zoeken geen `HARNESS/MAP.md` meer in de map van het project, en `/onthoud` zegt niet
+  meer dat het projectbrein vanzelf wordt bijgehouden ([Breinen](../../architectuur/breinen.md#de-bonzaiwork-onderdelen-en-eigen-skills)).[^afwijkingen]
 - `BONZAIWORK_HARNESS=0` zet het geheel uit en vervangt `BONZAIWORK_MANAGED_SKILLS=0`.[^readme]
 
 ## Gevolgen
@@ -70,4 +75,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 [^readme]: README, "Genomen beslissingen" (P1 en P3).
 [^plan]: Plan BonzaiWork-onderdelen, fase 3 (P1–P3) en fase 4 §4.1.
 [^lagen]: Plan skills in drie lagen, "Hoe het nu werkt" en "Open vragen".
-[^afwijkingen]: Afwijkingen, P16 en P20 (fase 4).
+[^afwijkingen]: Afwijkingen, P16 en P20 (fase 4) en G62 (fase 5).
