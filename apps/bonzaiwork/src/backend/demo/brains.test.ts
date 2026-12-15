@@ -177,11 +177,11 @@ describe("demo: de gedeelde laag", () => {
       ["p-service", "/Users/demo/.bonzaiwork/shared/p-service"],
       ["p-offertes", "/Users/demo/.bonzaiwork/shared/p-offertes"],
     ]);
-    // Wat de kloon heeft is het werk van het team, nooit een beurt van de gebruiker zelf.
+    // Wat de kloon heeft is wat het team deelde, ook door de gebruiker zelf (`mine`), maar nooit een beurt.
     for (const brain of layers) {
       const history = await backend.brains.history(brain.projectId);
       expect(history.length).toBeGreaterThan(0);
-      expect(history.every((entry) => entry.chatId === null && entry.author !== "Jij")).toBe(true);
+      expect(history.every((entry) => entry.chatId === null)).toBe(true);
     }
   });
 
@@ -191,7 +191,7 @@ describe("demo: de gedeelde laag", () => {
     expect(job).toMatchObject({ state: "done", error: null, status: { kind: "project", remote: SSH("website") } });
     const layer = (await backend.brains.list()).find((brain) => brain.projectId === "p-website");
     expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "project", state: "synced" } });
-    expect((await backend.brains.history("p-website")).map((entry) => entry.author)).toContain("Sanne de Vries");
+    expect((await backend.brains.history("p-website")).map((entry) => entry.author)).toContain("De boekhouder");
   }, 15_000);
 
   it("de bestanden van de gedeelde laag staan bij de bestanden van het project, als _gedeeld/…, en zijn te lezen", async () => {

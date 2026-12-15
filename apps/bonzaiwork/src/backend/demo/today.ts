@@ -6,15 +6,21 @@ import {
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { BackendError, type TodayBackend } from "../types";
+import { teamError, todoSwitchError, type DemoTeamActionKind } from "./team-layer";
 
 /**
  * Vandaag's personal agent in the browser: seeded to-dos, a mail with a draft, a promise, an
  * appointment that starts soon and a day plan. It chooses and groups with the same
  * functions as the server (`@bonzaiwork/today/model`). `?agent=uit` starts with the feature off,
  * `?agent=leeg` on but with nothing found yet, `?agent=avond` at the end of the day ("Dag afsluiten").
+ *
+ * Like the server since fase 6 (D1): a project's own to-dos stand in its werkmap in Mijn agent
+ * (`10 Projects/<map>/taken.md`, `brainId` the personal brain), the team's in `taken.md` of its shared
+ * layer. Adding goes to an own list, never to the team's. Ticking a to-do of the team and sharing an own
+ * one leave an entry in the shared history; `?taak=` makes them fail (demo/team-layer.ts).
  */
 type DemoToday = {
-  version: 2;
+  version: 3;
   settings: TodaySettings;
   todos: Todo[];
   items: DayItem[];
@@ -30,54 +36,84 @@ type DemoToday = {
   pinned: { todoId: string; after: string } | null;
 };
 
-type DemoProject = { id: string; name: string };
+/** A listed project; `folder` is "10 Projects/<map>" when its folder sits directly in Mijn agent (where its own list lives). */
+type DemoProject = { id: string; name: string; folder: string | null };
 
-/** As the server reads it for now (fase 6, ronde 1): a project's to-dos are the team's, the rest are own, of Mijn agent. */
-const layerOf = (brain: DemoProject | null): Pick<Todo, "layer" | "projectId"> => (brain ? { layer: "shared", projectId: brain.id } : { layer: "own", projectId: null });
+/** What the demo's to-dos need of the brains: which projects have a shared layer, and the shared history. */
+export type DemoTodayTeam = {
+  personalId: string;
+  hasLayer(projectId: string): boolean;
+  record(projectId: string, kind: DemoTeamActionKind, path: string): void;
+};
 
 const HOUR = 60 * 60_000;
+const TODO_FILE = "taken.md";
+/** The longest line the demo shares as one to-do (the server has its own limit). */
+const MAX_SHARED_LINE = 500;
 
-function seed(now: number, projects: readonly DemoProject[], mode: string | null): DemoToday {
+/** A version of a line: the same line gives the same version, another line another. */
+function versionOf(line: string): string {
+  let hash = 5381;
+  for (const char of line) hash = ((hash * 33) ^ (char.codePointAt(0) ?? 0)) >>> 0;
+  return `v${hash.toString(16)}-${line.length}`;
+}
+
+/** Where an own to-do stands: the werkmap's list of a project, or Mijn agent's own. */
+const ownPath = (project: DemoProject | null) => (project?.folder ? `${project.folder}/${TODO_FILE}` : TODO_FILE);
+
+function ownTodo(team: DemoTodayTeam, id: string, project: DemoProject | null, parsed: NonNullable<ReturnType<typeof parseTodoLine>>): Todo {
+  return {
+    ...parsed, id, brainId: team.personalId, brainName: "Mijn agent", brainKind: "personal", path: ownPath(project), line: 1,
+    mine: parsed.owner ? parsed.owner === "ik" : true, layer: "own", projectId: project?.id ?? null,
+  };
+}
+
+function teamTodo(id: string, project: DemoProject, parsed: NonNullable<ReturnType<typeof parseTodoLine>>): Todo {
+  return { ...parsed, id, brainId: project.id, brainName: project.name, brainKind: "project", path: TODO_FILE, line: 1, mine: parsed.owner === "ik", layer: "shared", projectId: project.id };
+}
+
+function seed(now: number, projects: readonly DemoProject[], team: DemoTodayTeam, mode: string | null): DemoToday {
   const today = localDate(now);
-  const personal = "demo-persoonlijk";
-  const first = projects[0] ?? { id: "demo-project", name: "Project" };
-  const second = projects[1] ?? first;
-  const line = (id: string, brain: DemoProject | null, text: string): Todo | null => {
+  const layered = projects.filter((project) => team.hasLayer(project.id));
+  const plain = projects.filter((project) => project.folder !== null && !team.hasLayer(project.id));
+  const [teamA = null, teamB = teamA] = layered;
+  const [ownA = null] = plain;
+  /** A line of the team's list; without a project with a shared layer it stays in the own list. */
+  const line = (id: string, project: DemoProject | null, layer: "own" | "shared", text: string): Todo | null => {
     const parsed = parseTodoLine(text);
     if (!parsed) return null;
-    return {
-      ...parsed, id, brainId: brain?.id ?? personal, brainName: brain?.name ?? "Mijn agent", brainKind: brain ? "project" : "personal", path: "taken.md", line: 1,
-      mine: parsed.owner ? parsed.owner === "ik" : !brain, ...layerOf(brain),
-    };
+    return layer === "shared" && project && team.hasLayer(project.id) ? teamTodo(id, project, parsed) : ownTodo(team, id, project, parsed);
   };
   const todos = mode === "leeg" ? [] : [
-    line("t-offerte", first, `- [ ] Offerte voor de gemeente nalopen en versturen @ik 📅 ${addDays(today, -1)}`),
-    line("t-prijslijst", first, `- [ ] Prijslijst 2027 bijwerken @ik 📅 ${today}`),
-    line("t-wacht", second, `- [ ] Cijfers van Q3 van finance @ik ⏳ ${addDays(today, 2)}`),
-    line("t-demo", second, `- [ ] Demo voorbereiden voor de klantdag @ik 📅 ${addDays(today, 4)}`),
-    line("t-belasting", null, `- [ ] Aangifte nakijken 📅 ${addDays(today, 12)}`),
-    line("t-boek", null, "- [ ] Hoofdstuk 3 uitlezen"),
-    line("t-team", first, "- [ ] Website nalopen op oude prijzen"),
-    line("t-ander", first, `- [ ] Contract nalezen @robin 📅 ${addDays(today, 1)}`),
+    line("t-offerte", teamA, "shared", `- [ ] Offerte voor de gemeente nalopen en versturen @ik 📅 ${addDays(today, -1)}`),
+    line("t-prijslijst", teamA, "own", `- [ ] Prijslijst 2027 bijwerken @ik 📅 ${today}`),
+    line("t-wacht", ownA, "own", `- [ ] Cijfers van Q3 van finance @ik ⏳ ${addDays(today, 2)}`),
+    line("t-demo", ownA, "own", `- [ ] Demo voorbereiden voor de klantdag @ik 📅 ${addDays(today, 4)}`),
+    line("t-retour", teamB, "shared", `- [ ] Retourbeleid nalopen met het team @ik 📅 ${today}`),
+    line("t-faq", teamB, "own", `- [ ] Antwoorden op veelgestelde vragen bijwerken @ik 📅 ${addDays(today, 3)}`),
+    line("t-belasting", null, "own", `- [ ] Aangifte nakijken 📅 ${addDays(today, 12)}`),
+    line("t-boek", null, "own", "- [ ] Hoofdstuk 3 uitlezen"),
+    line("t-team", teamA, "shared", "- [ ] Website nalopen op oude prijzen"),
+    line("t-ander", teamA, "shared", `- [ ] Contract nalezen @collega 📅 ${addDays(today, 1)}`),
   ].flatMap((todo) => (todo ? [todo] : []));
-  const meeting: Meeting = { id: "m-klant", title: "Klantoverleg gemeente", start: now + 20 * 60_000, end: now + 80 * 60_000, allDay: false, location: "Zaal 2", organizer: "Robin de Vries", link: null };
+  const meeting: Meeting = { id: "m-klant", title: "Klantoverleg gemeente", start: now + 20 * 60_000, end: now + 80 * 60_000, allDay: false, location: "Zaal 2", organizer: "De projectleider", link: null };
   const items: DayItem[] = mode === "leeg" ? [] : [
     {
       kind: "meeting", key: "meeting:m-klant", meeting, at: now - HOUR,
       prep: "- Doel: akkoord op de offerte, of weten wat er nog mist\n- Beslissen: of de korting van 5% blijft staan\n- Open: de planning van de oplevering staat nog niet in het brein",
     },
     {
-      kind: "message", key: "mail:demo-1", source: "mail", title: "Offerte akkoord?", from: "Robin de Vries", at: now - 2 * HOUR,
-      why: "Robin wacht sinds gisteren op je akkoord voor de offerte", link: null, reply: { via: "mail", messageId: "demo-1" },
-      draft: "Hoi Robin,\n\nAkkoord, met één wijziging: de oplevering wordt week 49 in plaats van week 48. Ik stuur de aangepaste versie vanmiddag.\n\nGroet",
+      kind: "message", key: "mail:demo-1", source: "mail", title: "Offerte akkoord?", from: "De projectleider", at: now - 2 * HOUR,
+      why: "De projectleider wacht sinds gisteren op je akkoord voor de offerte", link: null, reply: { via: "mail", messageId: "demo-1" },
+      draft: "Hallo,\n\nAkkoord, met één wijziging: de oplevering wordt week 49 in plaats van week 48. Ik stuur de aangepaste versie vanmiddag.\n\nGroet",
     },
     {
-      kind: "commitment", key: "belofte:mail:demo-2", source: "mail", text: "De planning van de oplevering sturen", who: "mine", person: "Robin de Vries",
-      due: addDays(today, 3), brainId: first.id, link: null, at: now - 3 * HOUR,
+      kind: "commitment", key: "belofte:mail:demo-2", source: "mail", text: "De planning van de oplevering sturen", who: "mine", person: "De projectleider",
+      due: addDays(today, 3), brainId: teamA?.id ?? null, link: null, at: now - 3 * HOUR,
     },
   ];
   return {
-    version: 2,
+    version: 3,
     settings: { ...DEFAULT_SETTINGS, enabled: mode !== "uit", calendar: mode !== "uit", mail: mode !== "uit", handle: "ik" },
     todos, items, later: {}, skips: { date: today, ids: [] },
     steps: mode === "leeg" ? {} : { "t-offerte": { step: "Open de offerte en controleer de drie bedragen in de tabel", why: "De gemeente verwachtte hem gisteren" } },
@@ -86,19 +122,22 @@ function seed(now: number, projects: readonly DemoProject[], mode: string | null
       blocks: [{ start: "10:30", end: "11:15", label: "Offerte gemeente", todoId: "t-offerte" }, { start: "13:00", end: "14:00", label: "Prijslijst 2027", todoId: "t-prijslijst" }, { start: "15:30", end: "16:00", label: "Demo klantdag", todoId: "t-demo" }],
     },
     focus: null, inbox: [], closed: "", pinned: null,
-    done: mode === "leeg" ? [] : [{ todoId: "t-klaar-1", text: "Planning rondgestuurd", brainName: first.name, at: now - 3 * HOUR, layer: "shared" }, { todoId: "t-klaar-2", text: "Notulen gedeeld", brainName: second.name, at: now - 2 * HOUR, layer: "shared" }],
-    sent: mode === "leeg" ? [] : [{ key: "mail:demo-0", via: "mail", title: "Vraag over de factuur", to: "Sam Jansen", at: now - 4 * HOUR }],
+    done: mode === "leeg" ? [] : [
+      { todoId: "t-klaar-1", text: "Planning rondgestuurd", brainName: teamA?.name ?? "Mijn agent", at: now - 3 * HOUR, layer: teamA ? "shared" : "own" },
+      { todoId: "t-klaar-2", text: "Notulen uitgewerkt", brainName: ownA?.name ?? "Mijn agent", at: now - 2 * HOUR, layer: "own" },
+    ],
+    sent: mode === "leeg" ? [] : [{ key: "mail:demo-0", via: "mail", title: "Vraag over de factuur", to: "De boekhouder", at: now - 4 * HOUR }],
   };
 }
 
-export function createDemoToday(input: { storageKey: string; search: string; now?: () => number; projects: () => DemoProject[] }): TodayBackend & { reset(): void } {
+export function createDemoToday(input: { storageKey: string; search: string; now?: () => number; projects: () => DemoProject[]; team: DemoTodayTeam }): TodayBackend & { reset(): void } {
   const mode = new URLSearchParams(input.search).get("agent");
   const key = `${input.storageKey}.today.${mode ?? "normaal"}`;
   const now = input.now ?? Date.now;
-  const valid = (value: unknown): value is DemoToday => typeof value === "object" && value !== null && Reflect.get(value, "version") === 2;
+  const valid = (value: unknown): value is DemoToday => typeof value === "object" && value !== null && Reflect.get(value, "version") === 3;
   const stored = readLocalJson(key);
   // A seed of an earlier day would show yesterday's appointment: start again each day.
-  let state: DemoToday = valid(stored) && stored.skips.date === localDate(now()) ? stored : seed(now(), input.projects(), mode);
+  let state: DemoToday = valid(stored) && stored.skips.date === localDate(now()) ? stored : seed(now(), input.projects(), input.team, mode);
   const save = () => writeLocalJson(key, state);
   const missing = () => new BackendError("item_not_found", "Deze kaart is er niet meer.", 404);
 
@@ -158,14 +197,41 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     state.items = state.items.filter((item) => item.key !== key);
     save();
   };
-  const add = (text: string, brainId: string | null, due: string | null, waiting: boolean): Todo => {
-    const brain = input.projects().find((project) => project.id === brainId) ?? null;
-    const parsed = parseTodoLine(formatTodoLine({ text, owner: brain ? "ik" : null, due, dueKind: waiting ? "waiting" : "deadline" }));
+  /** Always in an own list (fase 6): Mijn agent's, or a project's in its werkmap; never in the team's. */
+  const add = (text: string, projectId: string | null, due: string | null, waiting: boolean): Todo => {
+    const personal = projectId === null || projectId === input.team.personalId;
+    const project = personal ? null : (input.projects().find((entry) => entry.id === projectId && entry.folder !== null) ?? null);
+    if (!personal && !project) throw new BackendError("project_not_found", "Dit project staat niet in Mijn agent.", 404);
+    const parsed = parseTodoLine(formatTodoLine({ text, owner: null, due, dueKind: waiting ? "waiting" : "deadline" }));
     if (!parsed) throw new BackendError("invalid_todo", "Een taak heeft tekst nodig.", 400);
-    const todo: Todo = { ...parsed, id: `t-${Date.now().toString(36)}`, brainId: brain?.id ?? "demo-persoonlijk", brainName: brain?.name ?? "Mijn agent", brainKind: brain ? "project" : "personal", path: "taken.md", line: 1, mine: true, ...layerOf(brain) };
+    const todo = ownTodo(input.team, `t-${Date.now().toString(36)}`, project, parsed);
     state.todos = [...state.todos, todo];
     save();
     return todo;
+  };
+  /**
+   * Sharing an own to-do, in two steps like the server (T5): the line exactly as the team's `taken.md` gets it,
+   * and its checks. `?taak=geweigerd` refuses the preview; the other switches fail the share itself.
+   */
+  const sharePlan = (todoId: string, step: "preview" | "share") => {
+    const own = todoOf(todoId);
+    if (own.layer !== "own") throw new BackendError("not_own", "Deze taak staat al bij het team.", 409);
+    if (own.projectId === null) throw new BackendError("no_project", "Een taak van Mijn agent hoort bij geen team.", 409);
+    const project = input.projects().find((entry) => entry.id === own.projectId);
+    if (!project || !input.team.hasLayer(project.id)) throw teamError("no_layer");
+    const line = formatTodoLine({ text: own.text, owner: own.owner ?? "ik", due: own.due, dueKind: own.dueKind ?? "deadline" });
+    const switched = todoSwitchError(input.search);
+    if (step === "preview" && switched?.code === "refused_secret") throw switched;
+    if (line.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
+    if (/!\[|<[a-z!/]/i.test(line)) throw teamError("refused_content");
+    if (step === "share") teamCheck(project.id);
+    return { own, project, line };
+  };
+  /** A team action without a card: what `?taak=` asks for, else what the server checks first. */
+  const teamCheck = (projectId: string | null) => {
+    const switched = todoSwitchError(input.search);
+    if (switched) throw switched;
+    if (projectId === null || !input.team.hasLayer(projectId)) throw teamError("no_layer");
   };
 
   return {
@@ -184,13 +250,36 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     addTodo: async ({ text, projectId, due }) => add(text, projectId, due, false),
     setDone: async (todoId, done) => {
       const todo = todoOf(todoId);
+      if (todo.layer === "shared") {
+        // Ticked for the team (T2): already so is a change by someone else; else one entry in the shared history.
+        teamCheck(todo.projectId);
+        if (todo.done === done) throw teamError("todo_changed");
+        input.team.record(todo.projectId ?? todo.brainId, done ? "todo_done" : "todo_open", todo.path);
+      }
       todo.done = done;
       if (done && state.focus?.todoId === todoId) state.focus = null;
       state.done = state.done.filter((entry) => entry.todoId !== todoId);
       if (done) state.done.push({ todoId, text: todo.text, brainName: todo.brainName, at: now(), layer: todo.layer });
       save();
     },
-    shareTodo: async () => { throw new BackendError("not_built", "Een taak delen met het team kan nog niet.", 501); },
+    async shareTodoPreview(todoId) {
+      const { line } = sharePlan(todoId, "preview");
+      return { line, version: versionOf(line) };
+    },
+    async shareTodo(todoId, version) {
+      const { own, project, line } = sharePlan(todoId, "share");
+      // The confirmation showed another line than the server would send now.
+      if (versionOf(line) !== version) throw teamError("todo_changed");
+      // Twice is once (T5): an open to-do of the team with the same text stays the only one.
+      const same = state.todos.find((todo) => todo.layer === "shared" && todo.projectId === project.id && !todo.done && todo.text.toLowerCase() === own.text.toLowerCase());
+      const parsed = parseTodoLine(line);
+      if (!parsed) throw new BackendError("invalid_todo", "Een taak heeft tekst nodig.", 400);
+      const shared = same ?? teamTodo(`t-team-${Date.now().toString(36)}`, project, parsed);
+      state.todos = [...state.todos.filter((todo) => todo.id !== own.id), ...(same ? [] : [shared])];
+      input.team.record(project.id, "todo_shared", TODO_FILE);
+      save();
+      return structuredClone(shared);
+    },
     skip: async (todoId) => {
       const today = localDate(now());
       const ids = state.skips.date === today ? state.skips.ids : [];
@@ -209,7 +298,8 @@ export function createDemoToday(input: { storageKey: string; search: string; now
       state.focus = focus;
       save();
       const projects = input.projects();
-      const projectId = projects.find((project) => project.id === todo.brainId)?.id ?? projects[0]?.id ?? todo.brainId;
+      const home = todo.projectId ?? todo.brainId;
+      const projectId = projects.find((project) => project.id === home)?.id ?? projects[0]?.id ?? home;
       const prompt = [`Ik wil nu beginnen aan deze taak: "${todo.text}" (uit ${todo.path} in ${todo.brainName}).`, step ? `De eerste stap die klaarstond: ${step}` : "", "Help me starten. Doe de eerste stap van ongeveer vijf minuten zelf waar dat kan en laat me het resultaat zien."].filter(Boolean).join("\n\n");
       return { focus, chat: { projectId, title: todo.text.slice(0, 80), prompt, model: null } };
     },
@@ -253,7 +343,7 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     },
     runRound: async () => undefined,
     reset() {
-      state = seed(now(), input.projects(), mode);
+      state = seed(now(), input.projects(), input.team, mode);
       save();
     },
   };

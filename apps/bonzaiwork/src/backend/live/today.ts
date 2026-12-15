@@ -3,7 +3,7 @@ import { readChatStart, readConnectors, readFocus, readSettings, readTodo, readV
 import { BackendError, type TodayBackend, type TodaySettingsView } from "../types";
 
 import { enc, type request } from "./http";
-import { bool, field } from "./read";
+import { bool, field, str } from "./read";
 
 /**
  * The routes behind Voor jou and Taken, from packages/bonzaiwork-today (docs/bonzaiwork/persoonlijke-agent-plan.md).
@@ -44,7 +44,14 @@ export function createTodayClient(req: Request, options: { available: boolean })
     addTodo: (input) => guard(async () => todo(await post("/todos", input))),
     // A to-do of the team goes to the team (fase 6): like accepting a share proposal, that can take about three minutes.
     setDone: (todoId, done) => guard(async () => void (await post(`/todos/${enc(todoId)}/done`, { done }, 240_000))),
-    shareTodo: (todoId) => guard(async () => todo(await post(`/todos/${enc(todoId)}/share`, {}, 240_000))),
+    async shareTodoPreview(todoId) {
+      const payload = await guard(() => req(`${BASE}/todos/${enc(todoId)}/share`));
+      const line = str(payload, "line");
+      const version = str(payload, "version");
+      if (line === undefined || !version) throw invalid();
+      return { line, version };
+    },
+    shareTodo: (todoId, version) => guard(async () => todo(await post(`/todos/${enc(todoId)}/share`, { version }, 240_000))),
     skip: (todoId) => guard(async () => void (await post(`/todos/${enc(todoId)}/skip`))),
     park: (text) => guard(async () => void (await post("/park", { text }))),
     focus: (todoId, chatId) =>

@@ -30,10 +30,10 @@ import { copy } from "~/copy";
 import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
-import { createDemoBrains } from "./brains";
+import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
 import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, titleFrom, type Step } from "./replies";
-import { createSeed, type DemoState } from "./seed";
+import { createSeed, DEMO_PROJECTS_PATH, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
 /**
@@ -162,10 +162,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const extras = createDemoExtras({
     empty: options.empty,
     projects: () => state.projects.map((project) => ({ id: project.id, archived: project.archivedAt !== null })),
-  });
-  const today = createDemoToday({
-    storageKey, search: typeof window === "undefined" ? "" : window.location.search,
-    projects: () => state.projects.filter((project) => project.archivedAt === null).map((project) => ({ id: project.id, name: project.name })),
   });
 
   // -------------------------------------------------------------------------
@@ -620,6 +616,16 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   });
 
   const keepPersonal = (projectId: string) => keepPersonalProject(projectId, () => brains.list());
+
+  // The to-dos know which projects have a shared layer and write the team's history through the brains (fase 6).
+  const today = createDemoToday({
+    storageKey, search: typeof window === "undefined" ? "" : window.location.search,
+    projects: () =>
+      state.projects
+        .filter((project) => project.archivedAt === null)
+        .map((project) => ({ id: project.id, name: project.name, folder: project.path.slice(0, project.path.lastIndexOf("/")) === DEMO_PROJECTS_PATH ? `10 Projects/${project.path.slice(project.path.lastIndexOf("/") + 1)}` : null })),
+    team: { personalId: DEMO_BRAINS.personal, hasLayer: (projectId) => brains.hasSharedLayer(projectId), record: (projectId, kind, path) => brains.recordTeamAction(projectId, kind, path) },
+  });
 
   // -------------------------------------------------------------------------
   // Attention: what waits on the person (ui-ux-overhaul §5, §9)

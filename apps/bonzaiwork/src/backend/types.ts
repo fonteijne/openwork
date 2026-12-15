@@ -964,8 +964,14 @@ export type TodayBackend = {
   /** A new to-do in the own list: a project's (`projectId`) or, with null, Mijn agent's. Never in the team's list. */
   addTodo(input: { text: string; projectId: string | null; due: string | null }): Promise<Todo>;
   setDone(todoId: string, done: boolean): Promise<void>;
-  /** "Delen met het team" (fase 6, T5): an own to-do of a project goes to the team; the answer is the team's to-do, with a new id. */
-  shareTodo(todoId: string): Promise<Todo>;
+  /**
+   * "Delen met het team" (fase 6, T5), step one: the line exactly as it would go into the team's `taken.md` (box, text,
+   * owner, date), and a version of it. Refusals: not_own, no_project, no_layer, refused_too_long, refused_content,
+   * refused_secret, refused_hidden_characters.
+   */
+  shareTodoPreview(todoId: string): Promise<{ line: string; version: string }>;
+  /** Step two, after the confirmation: the answer is the team's to-do, with a new id. `todo_changed` when the line is no longer `version`. */
+  shareTodo(todoId: string, version: string): Promise<Todo>;
   /** "Niet nu": the next to-do in "Start hier". */
   skip(todoId: string): Promise<void>;
   /** "Parkeren": the thought goes to the inbox of the personal brain. */

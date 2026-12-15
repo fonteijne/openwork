@@ -12,6 +12,7 @@ import { homeCopy } from "./copy/home";
 import { projectCopy } from "./copy/project";
 import { sessionCopy } from "./copy/session";
 import { shellCopy } from "./copy/shell";
+import { teamCopy } from "./copy/team";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
 export function listNames(names: string[]): string {
@@ -1467,6 +1468,9 @@ export const copy = {
       unknown: { text: "Het antwoord is mislukt", action: "Opnieuw" },
     } satisfies Record<ChatErrorKind, { text: string; action: string }>,
   },
+
+  /** Working with the team without a share card (fase 6). */
+  team: teamCopy,
 
   /** The new UI (docs/bonzaiwork/ui-v2.md): one file per area so parallel work does not collide. */
   ui2: {
