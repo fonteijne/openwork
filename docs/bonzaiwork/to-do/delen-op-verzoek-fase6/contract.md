@@ -49,3 +49,17 @@ versie).
 - Een hele wijziging in de gedeelde laag terugdraaien.
 - Een wachtrij voor acties zonder kaart als er geen verbinding is.
 - Uitgesloten mappen van het persoonlijke brein: die blijven zoals ze zijn (bouwplan, fase 6).
+
+## De uitwerking, en wat de regie over de open punten besliste
+
+De ontwerper heeft de besluiten uitgewerkt in `uitwerking.md`: de ene ingang naar het team zonder kaart
+(`shareToTeam`), de types en routes, wat de app per scherm krijgt, wie welk bestand schrijft en welke tests er
+moeten bestaan. Dat bestand is bindend, met deze aanvullingen:
+
+| | Besluit |
+|---|---|
+| A1 | **Een vakje in een bestand dat de padregel weigert** (`_system/…` behalve de index, `harness/…`, een instructiebestand) staat wel in de lijst maar kan niet afgevinkt worden; de app zegt waarom. Geen uitzondering op de padregel |
+| A2 | **Een actie zonder kaart voegt nooit samen.** Ze stuurt het bestand als gewone wijziging; wijzigde het team het bestand intussen, dan leest de server opnieuw en past hij de actie opnieuw toe, hooguit drie keer. Het samenvoegen van aanvullingen blijft alleen voor een deelvoorstel met kaart |
+| A3 | **Terugzetten in de gedeelde laag noemt wat de gebruiker zag** (`seen`: de bovenste regel van de gedeelde geschiedenis in de app). Kwam er daarna iets bij voor die notitie, dan gaat er niets |
+| A4 | **In de eigen geschiedenis van een project kan alleen een notitie teruggezet worden.** Een hele beurt terugdraaien raakt ook wat buiten de werkmap veranderde; dat blijft op de pagina van "Mijn agent" |
+| A5 | **Aangenomen zoals geadviseerd:** bij "geen verbinding" kan een verzending toch zijn aangekomen en ziet de gebruiker dat pas na het bijwerken; een collega die een regel met dezelfde tekst erboven zet, kan het vinkje op de andere regel laten komen; twee vensters kunnen vijf seconden iets anders tonen; iets nieuws rechtstreeks voor het team toevoegen kan niet (eerst eigen, dan delen, of `/delen`); "Delen met het team" bij een taak vraagt geen extra bevestiging; `brainKind` blijft naast `layer` tot fase 7 |
