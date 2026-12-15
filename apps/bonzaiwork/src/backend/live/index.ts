@@ -1,6 +1,7 @@
 import {
   BackendError,
   PROJECT_COLORS,
+  shareAttention,
   sortAttention,
   type AppStatus,
   type AttentionItem,
@@ -589,11 +590,12 @@ export async function createLiveBackend(): Promise<Backend> {
   async function attentionList(): Promise<AttentionItem[]> {
     const projects = await liveProjects();
     const live = new Set(projects.map(({ entry }) => entry.id));
-    const [perProject, routines, brainList, proposals] = await Promise.all([
+    const [perProject, routines, brainList, proposals, shares] = await Promise.all([
       Promise.all(projects.map(({ entry, projectMeta }) => attentionOf(entry, projectMeta).catch((): AttentionItem[] => []))),
       routinesList(null).catch((): Routine[] => []),
       capabilities.brains ? brains.list().catch(() => []) : Promise.resolve([]),
       capabilities.brains ? brains.proposals().catch(() => []) : Promise.resolve([]),
+      capabilities.brains ? brains.shares().catch(() => []) : Promise.resolve([]),
     ]);
     const items = perProject.flat();
     for (const routine of routines) {
@@ -613,6 +615,7 @@ export async function createLiveBackend(): Promise<Backend> {
       items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
+    items.push(...shareAttention(shares, live, Date.now()));
     return sortAttention(items);
   }
 

@@ -1,0 +1,189 @@
+import { describe, expect, it } from "vitest";
+
+import { shareAttention, sortAttention, type AttentionItem, type ShareProposal } from "~/backend/types";
+import { copy } from "~/copy";
+import { attentionKey, attentionProjectId } from "../home/model";
+
+import { COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+
+const NOW = 1_800_000_000_000;
+const HOUR = 60 * 60_000;
+
+function share(patch: Partial<ShareProposal> = {}): ShareProposal {
+  return {
+    id: "share_000000000001",
+    projectId: "p1",
+    chatId: "c1",
+    title: "Vergadering",
+    notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "Tekst\n", previous: null, appends: false }],
+    version: "v1",
+    author: { name: "De planner", email: "planner@voorbeeld.nl" },
+    at: NOW - 1000,
+    state: "open",
+    outcome: null,
+    ...patch,
+  };
+}
+
+const outcome = (patch: Partial<NonNullable<ShareProposal["outcome"]>> = {}) => ({ at: NOW - HOUR, commit: null, problem: null, path: null, line: null, by: null, keptIn: null, later: false, ...patch });
+
+describe("splitLines", () => {
+  it("telt de laatste regel zonder regeleinde niet als lege regel", () => {
+    expect(splitLines("a\nb\n")).toEqual(["a", "b"]);
+    expect(splitLines("a\r\nb")).toEqual(["a", "b"]);
+    expect(splitLines("")).toEqual([]);
+  });
+});
+
+describe("diffLines", () => {
+  it("toont wat erbij komt en wat weggaat, en laat de rest staan", () => {
+    const rows = diffLines("a\nb\nc\n", "a\nB\nc\nd\n");
+    expect(rows).toEqual([
+      { kind: "same", text: "a" },
+      { kind: "removed", text: "b" },
+      { kind: "added", text: "B" },
+      { kind: "same", text: "c" },
+      { kind: "added", text: "d" },
+    ]);
+  });
+
+  it("geeft elke regel van beide teksten terug, ook als de tekst te groot is om te vergelijken", () => {
+    const before = Array.from({ length: 3000 }, (_, i) => `oud ${i}`).join("\n");
+    const after = Array.from({ length: 3000 }, (_, i) => `nieuw ${i}`).join("\n");
+    const rows = diffLines(before, after);
+    expect(rows.filter((row) => row.kind === "removed")).toHaveLength(3000);
+    expect(rows.filter((row) => row.kind === "added")).toHaveLength(3000);
+  });
+
+  it("is leeg bij twee gelijke teksten niet: elke regel staat erin als ongewijzigd", () => {
+    expect(diffLines("a\nb", "a\nb").every((row) => row.kind === "same")).toBe(true);
+  });
+});
+
+describe("diffRows", () => {
+  it("laat ongewijzigde regels ver van een wijziging weg en zegt hoeveel", () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `regel ${i}`);
+    const next = [...lines];
+    next[15] = "veranderd";
+    const rows = diffRows(diffLines(lines.join("\n"), next.join("\n")));
+    expect(rows.some((row) => row.kind === "gap")).toBe(true);
+    expect(rows.filter((row) => row.kind === "same" || row.kind === "gap").length).toBeLessThan(30);
+    // Wat verandert staat er altijd in.
+    expect(rows.filter((row) => row.kind === "added").map((row) => row.kind === "added" && row.text)).toEqual(["veranderd"]);
+    expect(rows.filter((row) => row.kind === "removed").map((row) => row.kind === "removed" && row.text)).toEqual(["regel 15"]);
+  });
+});
+
+describe("noteKind", () => {
+  it("noemt een notitie nieuw, gewijzigd of een aanvulling", () => {
+    expect(noteKind({ path: "a.md", content: "x", previous: null, appends: false })).toBe("new");
+    expect(noteKind({ path: "a.md", content: "x", previous: "y", appends: false })).toBe("changed");
+    expect(noteKind({ path: "taken.md", content: "x", previous: "y", appends: true })).toBe("appended");
+    // Een aanvulling op iets wat er niet is, is gewoon nieuw.
+    expect(noteKind({ path: "taken.md", content: "x", previous: null, appends: true })).toBe("new");
+  });
+});
+
+describe("shareForChat", () => {
+  it("geeft alleen het voorstel van die chat, en alleen als het nog open of bezig is", () => {
+    const here = share({ id: "share_a", chatId: "c1" });
+    const other = share({ id: "share_b", chatId: "c2" });
+    const done = share({ id: "share_c", chatId: "c1", state: "shared" });
+    expect(shareForChat([other, here, done], "c1")?.id).toBe("share_a");
+    expect(shareForChat([other, here, done], "c2")?.id).toBe("share_b");
+    expect(shareForChat([other, here, done], "c3")).toBeNull();
+    expect(shareForChat([done], "c1")).toBeNull();
+  });
+
+  it("neemt het nieuwste als er twee zijn", () => {
+    const old = share({ id: "share_old", at: 1 });
+    const fresh = share({ id: "share_new", at: 2 });
+    expect(shareForChat([old, fresh], "c1")?.id).toBe("share_new");
+  });
+});
+
+describe("shareNotice", () => {
+  it("zegt hoeveel notities er gedeeld zijn", () => {
+    const shared = share({ state: "shared", outcome: outcome({ commit: "abc1234" }) });
+    expect(shareNotice(shared)).toEqual({ tone: "done", text: copy.share.done(1), keptIn: null, canWithdraw: false });
+  });
+
+  it("zegt dat het wacht op verbinding en laat intrekken toe", () => {
+    expect(shareNotice(share({ state: "waiting" }))).toMatchObject({ tone: "waiting", text: copy.share.waiting, canWithdraw: true });
+  });
+
+  it("noemt bij een conflict wie, welke notitie en waar de eigen versie staat", () => {
+    const conflict = share({ state: "conflict", outcome: outcome({ problem: "conflict", path: "10 Projects/Alfa/Overleg.md", by: "De boekhouder", keptIn: "Niet gedeeld/2026-12-15 10.30" }) });
+    const notice = shareNotice(conflict);
+    expect(notice?.tone).toBe("problem");
+    expect(notice?.text).toContain("De boekhouder");
+    expect(notice?.text).toContain("10 Projects/Alfa/Overleg.md");
+    expect(notice?.keptIn).toBe("Niet gedeeld/2026-12-15 10.30");
+  });
+
+  it("valt niet om bij een mislukking zonder uitkomst of met een onbekende reden", () => {
+    expect(shareNotice(share({ state: "failed", outcome: null }))?.text).toBe(copy.share.problem.unknown);
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: null }) }))?.text).toBe(copy.share.problem.unknown);
+    expect(shareNotice(share({ state: "conflict", outcome: outcome({ problem: null }) }))?.text).toBe(copy.share.problem.unknown);
+  });
+
+  it("zegt niets over een open, bezig of afgewezen voorstel: dat staat op de kaart of is voorbij", () => {
+    expect(shareNotice(share({ state: "open" }))).toBeNull();
+    expect(shareNotice(share({ state: "sharing" }))).toBeNull();
+    expect(shareNotice(share({ state: "rejected" }))).toBeNull();
+  });
+
+  it("laat het woord uit git nergens zien", () => {
+    const problems = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown"] as const;
+    for (const problem of problems) {
+      const text = shareNotice(share({ state: "failed", outcome: outcome({ problem, path: "a.md", by: "De boekhouder", line: 3 }) }))?.text ?? "";
+      expect(text).not.toMatch(/\b(git|commit|branch|push|pull|merge|repo|remote|rebase)\b/i);
+    }
+  });
+});
+
+describe("shareAttention (Voor jou, R20)", () => {
+  const projects = new Set(["p1"]);
+
+  it("toont een open voorstel", () => {
+    const items = shareAttention([share()], projects, NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]?.kind).toBe("share");
+  });
+
+  it("toont een conflict of fout alleen als het pas na het wachten kwam, tot 24 uur erna", () => {
+    const later = share({ state: "conflict", outcome: outcome({ problem: "conflict", later: true }) });
+    const direct = share({ id: "share_d", state: "failed", outcome: outcome({ problem: "unknown", later: false }) });
+    const old = share({ id: "share_o", state: "failed", outcome: outcome({ problem: "unknown", later: true, at: NOW - 25 * HOUR }) });
+    expect(shareAttention([later, direct, old], projects, NOW).map((item) => item.kind === "share" && item.share.id)).toEqual(["share_000000000001"]);
+  });
+
+  it("toont niets van gedeeld, wachtend, bezig of afgewezen, en niets van een project dat weg is", () => {
+    const rest = (["shared", "waiting", "sharing", "rejected"] as const).map((state) => share({ id: `share_${state}`, state, outcome: outcome({ later: true }) }));
+    expect(shareAttention(rest, projects, NOW)).toEqual([]);
+    expect(shareAttention([share({ projectId: "weg" })], projects, NOW)).toEqual([]);
+  });
+
+  it("staat in de volgorde direct na een vraag en vóór de rest", () => {
+    const items: AttentionItem[] = [
+      { kind: "brain", projectId: "p1", state: "error", at: 9 },
+      { kind: "share", share: share(), at: 5 },
+      { kind: "question", projectId: "p1", chatId: "c", chatTitle: "Vraag", request: { id: "q", chatId: "c", fields: [] }, at: 1 },
+      { kind: "chat_failed", projectId: "p1", chatId: "f", chatTitle: "Mislukt", error: { kind: "unknown", detail: null }, at: 7 },
+    ];
+    expect(sortAttention(items).map((item) => item.kind)).toEqual(["question", "share", "chat_failed", "brain"]);
+  });
+
+  it("heeft een sleutel per voorstel en staat, en een project", () => {
+    const open: AttentionItem = { kind: "share", share: share(), at: 1 };
+    const ended: AttentionItem = { kind: "share", share: share({ state: "failed" }), at: 1 };
+    expect(attentionKey(open)).not.toBe(attentionKey(ended));
+    expect(attentionProjectId(open)).toBe("p1");
+  });
+});
+
+describe("COLLAPSE_LINES", () => {
+  it("is ongeveer vijftien regels", () => {
+    expect(COLLAPSE_LINES).toBe(15);
+  });
+});

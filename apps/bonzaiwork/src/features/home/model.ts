@@ -29,12 +29,16 @@ export function attentionKey(item: AttentionItem): string {
       return `brain:${item.projectId}:${item.state}`;
     case "proposal":
       return `proposal:${item.proposal.id}`;
+    case "share":
+      // The state is part of the key: a proposal that ends after waiting is a new card, not the answered one.
+      return `share:${item.share.id}:${item.share.state}`;
     case "world":
       return `world:${item.item.key}`;
   }
 }
 
 export function attentionProjectId(item: AttentionItem): string | null {
+  if (item.kind === "share") return item.share.projectId;
   return item.kind === "proposal" || item.kind === "world" ? null : item.projectId;
 }
 

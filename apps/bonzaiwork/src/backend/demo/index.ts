@@ -2,6 +2,7 @@ import { PREFERRED_MODEL_IDS, projectFolderName, sameFolderName } from "@bonzaiw
 
 import {
   BackendError,
+  shareAttention,
   sortAttention,
   type AppStatus,
   type AttentionItem,
@@ -639,13 +640,14 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       }
     }
     // The brains keep their own state (demo/brains.ts): read them through the same calls screens use.
-    const [brainList, proposals] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => [])]);
+    const [brainList, proposals, shares] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => []), brains.shares().catch(() => [])]);
     for (const brain of brainList) {
       const brainState = brain.status.state;
       if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
+    items.push(...shareAttention(shares, live, Date.now()));
     return items;
   }
 

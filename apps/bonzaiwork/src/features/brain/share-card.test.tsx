@@ -1,0 +1,338 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BackendProvider } from "~/backend/context";
+import { createDemoBackend } from "~/backend/demo";
+import { BackendError, type Backend, type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
+import { copy } from "~/copy";
+import { AttentionCard } from "../home/attention-cards";
+
+import { BrainCards } from "./cards";
+import { ShareCard, ShareTurnLine } from "./share-card";
+
+Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+let host: HTMLElement;
+let root: Root;
+
+const AUTHOR: HistoryAuthor = { name: "De planner", email: "planner@voorbeeld.nl" };
+const NOW = Date.now();
+
+const longText = Array.from({ length: 40 }, (_, i) => `Regel ${i + 1} van de lange notitie`).join("\n");
+const NOTES: ShareNote[] = [
+  { path: "10 Projects/Alfa/Resources/Meetings/Overleg.md", content: "# Overleg\n\nWe kiezen voor de tweede optie.\n", previous: null, appends: false },
+  { path: "10 Projects/Alfa/Resources/Lang.md", content: longText, previous: null, appends: false },
+  { path: "10 Projects/Alfa/Alfa.md", content: "# Alfa\n\nOude regel\nNieuwe regel\nStaat\nOok\nzo\nin\nde\nnotitie\nmaar\nver\nweg\nvan\nde\nwijziging\neind\n", previous: "# Alfa\n\nOude regel\nStaat\nOok\nzo\nin\nde\nnotitie\nmaar\nver\nweg\nvan\nde\nwijziging\neind\n", appends: false },
+];
+
+function share(patch: Partial<ShareProposal> = {}): ShareProposal {
+  return { id: "share_000000000001", projectId: "p-offertes", chatId: "c1", title: "Overleg over Alfa", notes: NOTES, version: "versie-1", author: AUTHOR, at: NOW, state: "open", outcome: null, ...patch };
+}
+
+type Calls = { decide: Array<[string, "accept" | "reject", string]>; setAuthor: HistoryAuthor[] };
+
+function stub(shares: ShareProposal[], options: { decide?: Backend["brains"]["decideShare"]; author?: HistoryAuthor | null } = {}) {
+  const base = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+  const calls: Calls = { decide: [], setAuthor: [] };
+  const backend: Backend = {
+    ...base,
+    brains: {
+      ...base.brains,
+      shares: async () => structuredClone(shares),
+      author: async () => ({ author: options.author === undefined ? AUTHOR : options.author, suggested: { name: "Voorgesteld", email: "voorgesteld@voorbeeld.nl" } }),
+      setAuthor: async (author) => void calls.setAuthor.push(author),
+      decideShare:
+        options.decide ??
+        (async (id, decision, version) => {
+          calls.decide.push([id, decision, version]);
+          return share({ id, version, state: decision === "accept" ? "shared" : "rejected" });
+        }),
+    },
+  };
+  return { backend, calls };
+}
+
+async function mount(backend: Backend, node: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <BackendProvider backend={backend}>{node}</BackendProvider>
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+}
+
+async function settle(ms = 30) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+const text = () => document.body.textContent ?? "";
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim().startsWith(label)) ?? null;
+const click = async (target: HTMLElement | null) => {
+  if (!target) throw new Error("niets om op te klikken");
+  await act(async () => {
+    target.click();
+  });
+  await settle();
+};
+function type(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>("input")].find((entry) => entry.labels?.[0]?.textContent?.startsWith(label)) ?? null;
+
+beforeEach(() => {
+  localStorage.clear();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  document.body.innerHTML = "";
+});
+
+describe("de deelkaart: wat erop staat is wat er gaat", () => {
+  it("toont van elke notitie het pad en de hele tekst, ook van een lange", async () => {
+    const { backend } = stub([share()]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    expect(text()).toContain(copy.share.title("Offertes 2026"));
+    expect(text()).toContain("Overleg over Alfa");
+    for (const note of NOTES) expect(text()).toContain(note.path);
+    // Een nieuwe notitie: de tekst staat er helemaal.
+    expect(text()).toContain("We kiezen voor de tweede optie.");
+    // Een lange notitie is ingeklapt, maar elke regel staat er nog.
+    for (let line = 1; line <= 40; line += 1) expect(text()).toContain(`Regel ${line} van de lange notitie`);
+    expect(document.querySelector('[data-collapsed="true"]')).not.toBeNull();
+    expect(button(copy.share.showAll)).not.toBeNull();
+    await click(button(copy.share.showAll));
+    expect(document.querySelector('[data-collapsed="true"]')).toBeNull();
+    expect(button(copy.share.showLess)).not.toBeNull();
+  });
+
+  it("toont bij een gewijzigde notitie het verschil, en met één klik de hele notitie", async () => {
+    const { backend } = stub([share()]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    const changed = NOTES[2];
+    expect(changed).toBeDefined();
+    // Het verschil: de nieuwe regel staat erin als "erbij"; een regel ver van de wijziging staat er niet.
+    const diff = document.querySelector('[data-testid="share-diff"]');
+    expect(diff?.textContent).toContain("Nieuwe regel");
+    expect(diff?.textContent).not.toContain("eind");
+    await click(button(copy.share.showWhole));
+    expect(document.querySelector('[data-testid="share-diff"]')).toBeNull();
+    for (const line of (changed?.content ?? "").split("\n").filter(Boolean)) expect(text()).toContain(line);
+    expect(button(copy.share.showChanges)).not.toBeNull();
+  });
+
+  it("heeft geen veld om de tekst te bewerken", async () => {
+    const { backend } = stub([share()]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    expect(document.querySelectorAll("textarea, [contenteditable]")).toHaveLength(0);
+    expect(document.querySelectorAll("input")).toHaveLength(0);
+    expect(button(copy.share.share)).not.toBeNull();
+    expect(button(copy.share.reject)).not.toBeNull();
+  });
+
+  it("noemt de naam en het e-mailadres waaronder het gedeeld wordt", async () => {
+    const { backend } = stub([share()]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    expect(text()).toContain(copy.share.as(AUTHOR.name, AUTHOR.email));
+  });
+});
+
+describe("het akkoord", () => {
+  it("stuurt precies de versie mee die de kaart toonde", async () => {
+    const { backend, calls } = stub([share({ version: "versie-A" })]);
+    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-A"]]);
+  });
+
+  it("stuurt na een verandering van het voorstel de nieuwe versie, de versie van wat nu op de kaart staat", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await mount(backend, <ShareCard share={share({ version: "versie-B" })} projectName="Offertes 2026" />);
+    await click(button(copy.share.share));
+    expect(calls.decide.map((call) => call[2])).toEqual(["versie-B"]);
+  });
+
+  it("stuurt bij Niet delen de versie ook mee", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await click(button(copy.share.reject));
+    expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-A"]]);
+  });
+
+  it("laat de kaart opnieuw laden en zegt dat het voorstel veranderd is bij share_changed", async () => {
+    const fresh = share({ version: "versie-nieuw", title: "Nieuwe titel" });
+    let list = [share({ version: "versie-A" })];
+    const { backend } = stub([], {
+      decide: async () => {
+        list = [fresh];
+        throw new BackendError("share_changed", copy.share.errors.changed, 409);
+      },
+    });
+    const live: Backend = { ...backend, brains: { ...backend.brains, shares: async () => structuredClone(list) } };
+    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    expect(text()).toContain("Overleg over Alfa");
+    await click(button(copy.share.share));
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(copy.share.errors.changed);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    expect(text()).toContain("Nieuwe titel");
+  });
+
+  it("zegt bij een vervangen voorstel dat de agent een nieuw voorstel deed", async () => {
+    const { backend } = stub([], { decide: async () => Promise.reject(new BackendError("proposal_not_found", "Dit voorstel bestaat niet meer.", 404)) });
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await click(button(copy.share.share));
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(copy.share.errors.replaced);
+  });
+});
+
+describe("naam en e-mail (R9)", () => {
+  it("laat zonder ingestelde naam en e-mail niet delen, en vraagt ze op de kaart", async () => {
+    const { backend, calls } = stub([], { author: null });
+    await mount(backend, <ShareCard share={share({ author: null })} projectName="Offertes 2026" />);
+    expect(field(copy.share.authorName)).not.toBeNull();
+    expect(field(copy.share.authorEmail)).not.toBeNull();
+    // De suggestie staat erin, maar wordt pas gebruikt na jouw klik.
+    expect(field(copy.share.authorName)?.value).toBe("Voorgesteld");
+    type(field(copy.share.authorName) as HTMLInputElement, "");
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+    type(field(copy.share.authorName) as HTMLInputElement, "De planner");
+    type(field(copy.share.authorEmail) as HTMLInputElement, "geen-adres");
+    expect(button(copy.share.share)?.disabled).toBe(true);
+  });
+
+  it("zet eerst naam en e-mail en deelt dan", async () => {
+    const order: string[] = [];
+    const { backend, calls } = stub([], { author: null });
+    const wrapped: Backend = {
+      ...backend,
+      brains: {
+        ...backend.brains,
+        setAuthor: async (author) => {
+          order.push("setAuthor");
+          calls.setAuthor.push(author);
+        },
+        decideShare: async (id, decision, version) => {
+          order.push("decideShare");
+          calls.decide.push([id, decision, version]);
+          return share({ id, state: "shared" });
+        },
+      },
+    };
+    await mount(wrapped, <ShareCard share={share({ author: null })} projectName="Offertes 2026" />);
+    type(field(copy.share.authorName) as HTMLInputElement, "De planner");
+    type(field(copy.share.authorEmail) as HTMLInputElement, "planner@voorbeeld.nl");
+    await click(button(copy.share.share));
+    expect(order).toEqual(["setAuthor", "decideShare"]);
+    expect(calls.setAuthor).toEqual([{ name: "De planner", email: "planner@voorbeeld.nl" }]);
+  });
+});
+
+describe("de kaart staat alleen in de chat van het voorstel", () => {
+  it("toont de kaart in chat c1 en niets in chat c2", async () => {
+    const { backend } = stub([share({ chatId: "c1" })]);
+    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    expect(text()).toContain(copy.share.title("Offertes 2026"));
+    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c2" />);
+    expect(text()).not.toContain(copy.share.title("Offertes 2026"));
+    expect(document.querySelector('[data-testid="share-card"]')).toBeNull();
+  });
+
+  it("toont tijdens het delen dezelfde kaart zonder knoppen, met 'Bezig met delen'", async () => {
+    const { backend } = stub([share({ state: "sharing" })]);
+    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    expect(text()).toContain("We kiezen voor de tweede optie.");
+    expect(text()).toContain(copy.share.sharing);
+    expect(button(copy.share.share)).toBeNull();
+  });
+});
+
+describe("de melding na de beurt", () => {
+  const ended = (patch: Partial<ShareProposal>) => share({ state: "shared", outcome: { at: NOW, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false }, ...patch });
+
+  it("zegt dat het gedeeld is, met het aantal notities", async () => {
+    const { backend } = stub([ended({})]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toContain(copy.share.done(3));
+  });
+
+  it("zegt niets in een andere chat", async () => {
+    const { backend } = stub([ended({})]);
+    await mount(backend, <ShareTurnLine chatId="c2" />);
+    expect(text()).toBe("");
+  });
+
+  it("zegt dat het wacht op verbinding en laat het intrekken", async () => {
+    const { backend, calls } = stub([share({ state: "waiting", version: "versie-W" })]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toContain(copy.share.waiting);
+    await click(button(copy.share.withdraw));
+    expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-W"]]);
+  });
+
+  it("zegt bij een conflict wie, welke notitie en waar de eigen versie staat", async () => {
+    const conflict = ended({ state: "conflict", outcome: { at: NOW, commit: null, problem: "conflict", path: "10 Projects/Alfa/Alfa.md", line: null, by: "De boekhouder", keptIn: "Niet gedeeld/2026-12-15 10.30", later: false } });
+    const { backend } = stub([conflict]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toContain("De boekhouder");
+    expect(text()).toContain("10 Projects/Alfa/Alfa.md");
+    expect(text()).toContain(copy.share.keptIn("Niet gedeeld/2026-12-15 10.30"));
+  });
+
+  it("valt niet om bij een mislukking zonder uitkomst", async () => {
+    const { backend } = stub([share({ state: "failed", outcome: null })]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toContain(copy.share.problem.unknown);
+  });
+
+  it("noemt een afgewezen voorstel niet", async () => {
+    const { backend } = stub([share({ state: "rejected", notes: [] })]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toBe("");
+  });
+});
+
+describe("Voor jou", () => {
+  it("toont een open voorstel met een knop naar de chat, zonder daar te delen", async () => {
+    const { backend } = stub([]);
+    const project = (await backend.projects.list()).find((entry) => entry.id === "p-offertes");
+    expect(project).toBeDefined();
+    const item = { kind: "share" as const, share: share(), at: NOW };
+    await mount(backend, <AttentionCard item={item} project={project ?? null} brain={null} routine={null} onResolved={() => undefined} cardRef={() => undefined} isFocal />);
+    expect(text()).toContain(copy.share.title(project?.name ?? ""));
+    const link = [...document.querySelectorAll("a")].find((entry) => entry.textContent === copy.share.review);
+    expect(link?.getAttribute("href")).toContain("c1");
+    expect(button(copy.share.share)).toBeNull();
+  });
+
+  it("toont een conflict dat na het wachten kwam met zijn zin", async () => {
+    const { backend } = stub([]);
+    const project = (await backend.projects.list()).find((entry) => entry.id === "p-offertes");
+    const item = { kind: "share" as const, share: share({ state: "failed", outcome: { at: NOW, commit: null, problem: "no_access", path: null, line: null, by: null, keptIn: "Niet gedeeld/x", later: true } }), at: NOW };
+    await mount(backend, <AttentionCard item={item} project={project ?? null} brain={null} routine={null} onResolved={() => undefined} cardRef={() => undefined} isFocal />);
+    expect(text()).toContain(copy.share.problem.no_access);
+    expect(text()).toContain(copy.share.keptIn("Niet gedeeld/x"));
+  });
+});
+
+vi.setConfig({ testTimeout: 15_000 });

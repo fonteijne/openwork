@@ -22,6 +22,7 @@ import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
 import { BrainCards } from "~/features/brain/cards";
+import { ShareTurnLine } from "~/features/brain/share-card";
 import { BrainTurnLine } from "~/features/brain/turn-line";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
@@ -763,6 +764,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   )}
                   {awaitingFirstStep ? <ThinkingLine /> : null}
                   {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
+                  {!running && items.length ? <ShareTurnLine chatId={props.chatId} /> : null}
                   {revertAt >= 0 ? (
                     <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                       <RotateCcw className="size-4 shrink-0" />
@@ -843,7 +845,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   }}
                 />
               ) : (
-                <BrainCards projectId={project.id} />
+                <BrainCards projectId={project.id} projectName={project.name} chatId={props.chatId} />
               )}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">

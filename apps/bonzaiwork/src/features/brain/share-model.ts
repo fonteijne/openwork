@@ -1,0 +1,183 @@
+import type { ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
+import { copy } from "~/copy";
+
+/**
+ * The pure part of the share card (delen op verzoek, fase 5): how a note is named, how a changed
+ * note is compared with what the team has now, which proposal belongs to a chat and what the line
+ * after the turn says. No React, so it tests in node.
+ */
+
+/** A note longer than this many lines is folded on the card; it is never cut and never summarised. */
+export const COLLAPSE_LINES = 15;
+
+/** A comparison of two texts is only worked out up to this many cells; beyond it every line counts as changed. */
+const MAX_DIFF_CELLS = 4_000_000;
+/** Unchanged lines kept around a change in the compact view. */
+const CONTEXT_LINES = 2;
+
+/** The lines of a text without the line ending of its last line; an empty text has none. */
+export function splitLines(text: string): string[] {
+  if (!text) return [];
+  const lines = text.split(/\r\n|\r|\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+}
+
+export type DiffLine = { kind: "same" | "added" | "removed"; text: string };
+
+/**
+ * Every line of both texts, in order, each marked as unchanged, removed or added. Equal beginning and
+ * end are matched first; the part between them is compared line by line. A text too large for that
+ * comparison shows all its old lines as removed and all its new ones as added: nothing is left out.
+ */
+export function diffLines(previous: string, next: string): DiffLine[] {
+  const a = splitLines(previous);
+  const b = splitLines(next);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA -= 1;
+    endB -= 1;
+  }
+  const head = a.slice(0, start).map((text): DiffLine => ({ kind: "same", text }));
+  const tail = a.slice(endA).map((text): DiffLine => ({ kind: "same", text }));
+  const midA = a.slice(start, endA);
+  const midB = b.slice(start, endB);
+  return [...head, ...diffMiddle(midA, midB), ...tail];
+}
+
+function diffMiddle(a: string[], b: string[]): DiffLine[] {
+  const removedAll = () => [...a.map((text): DiffLine => ({ kind: "removed", text })), ...b.map((text): DiffLine => ({ kind: "added", text }))];
+  if (!a.length || !b.length || (a.length + 1) * (b.length + 1) > MAX_DIFF_CELLS) return removedAll();
+  // Longest common subsequence of lines, filled from the end so it reads forward.
+  const width = b.length + 1;
+  const table = new Uint32Array((a.length + 1) * width);
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      table[i * width + j] = a[i] === b[j] ? (table[(i + 1) * width + j + 1] ?? 0) + 1 : Math.max(table[(i + 1) * width + j] ?? 0, table[i * width + j + 1] ?? 0);
+    }
+  }
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const lineA = a[i] ?? "";
+    const lineB = b[j] ?? "";
+    if (lineA === lineB) {
+      out.push({ kind: "same", text: lineA });
+      i += 1;
+      j += 1;
+    } else if ((table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
+      out.push({ kind: "removed", text: lineA });
+      i += 1;
+    } else {
+      out.push({ kind: "added", text: lineB });
+      j += 1;
+    }
+  }
+  for (; i < a.length; i += 1) out.push({ kind: "removed", text: a[i] ?? "" });
+  for (; j < b.length; j += 1) out.push({ kind: "added", text: b[j] ?? "" });
+  return out;
+}
+
+export type DiffRow = DiffLine | { kind: "gap"; lines: number };
+
+/** The compact view of a comparison: the changes with a little around them, and one row for each stretch left out. */
+export function diffRows(lines: readonly DiffLine[]): DiffRow[] {
+  const near = new Set<number>();
+  lines.forEach((line, index) => {
+    if (line.kind === "same") return;
+    for (let at = Math.max(0, index - CONTEXT_LINES); at <= Math.min(lines.length - 1, index + CONTEXT_LINES); at += 1) near.add(at);
+  });
+  const rows: DiffRow[] = [];
+  let skipped = 0;
+  lines.forEach((line, index) => {
+    if (line.kind !== "same" || near.has(index)) {
+      if (skipped) rows.push({ kind: "gap", lines: skipped });
+      skipped = 0;
+      rows.push(line);
+    } else {
+      skipped += 1;
+    }
+  });
+  if (skipped) rows.push({ kind: "gap", lines: skipped });
+  return rows;
+}
+
+export type NoteKind = "new" | "changed" | "appended";
+
+/** New (the team has nothing there), changed, or an addition to a note the team and the person both extend. */
+export function noteKind(note: ShareNote): NoteKind {
+  if (note.previous === null) return "new";
+  return note.appends ? "appended" : "changed";
+}
+
+/**
+ * The proposal a chat shows as a card: the newest one still waiting for the click or busy being
+ * shared. A proposal belongs to exactly one chat (`chatId`); in any other chat there is none.
+ */
+export function shareForChat(shares: readonly ShareProposal[], chatId: string): ShareProposal | null {
+  let found: ShareProposal | null = null;
+  for (const share of shares) {
+    if (share.chatId !== chatId || (share.state !== "open" && share.state !== "sharing")) continue;
+    if (!found || share.at > found.at) found = share;
+  }
+  return found;
+}
+
+export type ShareNotice = {
+  tone: "done" | "waiting" | "problem";
+  text: string;
+  /** Where the person's own versions are now, relative to the project's folder; null when nothing was written there. */
+  keptIn: string | null;
+  /** Waiting for a connection can still be taken back. */
+  canWithdraw: boolean;
+};
+
+/** The sentence for a problem; a code this app does not know, or none, reads as "unknown" (never a blank). */
+export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"]): string {
+  const where = { path: outcome?.path ?? null, line: outcome?.line ?? null, by: outcome?.by ?? null };
+  switch (problem) {
+    case "unsafe_path":
+      return copy.share.problem.unsafe_path(where);
+    case "too_large":
+      return copy.share.problem.too_large(where);
+    case "secret":
+      return copy.share.problem.secret(where);
+    case "not_clean":
+      return copy.share.problem.not_clean;
+    case "read_only":
+      return copy.share.problem.read_only;
+    case "no_access":
+      return copy.share.problem.no_access;
+    case "conflict":
+      return copy.share.problem.conflict(where);
+    case "layer_gone":
+      return copy.share.problem.layer_gone;
+    case "unknown":
+    case null:
+      return copy.share.problem.unknown;
+  }
+}
+
+/**
+ * What the chat says after the turn about a share that is no longer open: shared, waiting for a
+ * connection, or why nothing was shared. Null while the card is still there (open, busy) and after a "no".
+ */
+export function shareNotice(share: ShareProposal): ShareNotice | null {
+  switch (share.state) {
+    case "shared":
+      return { tone: "done", text: copy.share.done(share.notes.length), keptIn: null, canWithdraw: false };
+    case "waiting":
+      return { tone: "waiting", text: copy.share.waiting, keptIn: null, canWithdraw: true };
+    case "conflict":
+    case "failed":
+      return { tone: "problem", text: problemText(share.outcome?.problem ?? null, share.outcome), keptIn: share.outcome?.keptIn ?? null, canWithdraw: false };
+    case "open":
+    case "sharing":
+    case "rejected":
+      return null;
+  }
+}

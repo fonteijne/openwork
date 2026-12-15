@@ -29,6 +29,7 @@ export const keys = {
   brains: ["brains"] as const,
   brainHistory: (projectId: string) => ["brains", projectId, "history"] as const,
   proposals: ["brain-proposals"] as const,
+  shares: ["brain-shares"] as const,
   dreaming: ["brain-dreaming"] as const,
   harness: ["brain-harness"] as const,
   brainAuthor: ["brain-author"] as const,
@@ -158,6 +159,15 @@ export function useProposals() {
   return useQuery({ queryKey: keys.proposals, queryFn: () => backend.brains.proposals(), enabled: backend.capabilities.brains, refetchInterval: 5_000 });
 }
 
+/**
+ * Share proposals of every chat (delen op verzoek, fase 5): the card in its chat, the line after the
+ * turn and "Voor jou" read this one list. Polled, because the sharing itself happens on the server.
+ */
+export function useShares() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.shares, queryFn: () => backend.brains.shares(), enabled: backend.capabilities.brains, refetchInterval: 5_000 });
+}
+
 export function useBrainAuthor() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.brainAuthor, queryFn: () => backend.brains.author(), enabled: backend.capabilities.brains });
@@ -210,7 +220,7 @@ export function useRecentChats() {
  * runs or fixes a routine, settles a brain or decides a proposal refreshes these afterwards
  * (`useRefreshAttention`), so the card leaves Vandaag without waiting for the next poll.
  */
-export const ATTENTION_KEYS: readonly (readonly unknown[])[] = [keys.attention, keys.recent, keys.summaries, keys.allRoutines, keys.brains, keys.proposals];
+export const ATTENTION_KEYS: readonly (readonly unknown[])[] = [keys.attention, keys.recent, keys.summaries, keys.allRoutines, keys.brains, keys.proposals, keys.shares];
 
 /** `const refreshAttention = useRefreshAttention(); await backend.…; await refreshAttention();` */
 export function useRefreshAttention() {

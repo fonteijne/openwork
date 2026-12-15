@@ -19,7 +19,7 @@ import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { AttentionCard } from "../home/attention-cards";
-import { attentionKey } from "../home/model";
+import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
 import { ProjectSwitcher } from "../project/project-switcher";
 import { recentDocuments } from "../project/project-model";
@@ -58,7 +58,7 @@ function ProjectAttention(props: { project: Project }) {
   const items = useMemo(
     () =>
       (attention.data ?? []).filter(
-        (item) => item.kind !== "proposal" && item.kind !== "world" && item.projectId === props.project.id && !hidden.has(attentionKey(item)),
+        (item) => attentionProjectId(item) === props.project.id && !hidden.has(attentionKey(item)),
       ),
     [attention.data, props.project.id, hidden],
   );

@@ -233,6 +233,20 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
             run: () => go({ name: "project", projectId: item.projectId, chatId: item.chatId }),
           };
         }
+        case "share": {
+          listedChatIds.add(item.share.chatId);
+          return {
+            id: `share-${item.share.id}`,
+            group: "waiting",
+            label: item.share.title,
+            detail: copy.share.need(item.share),
+            icon: <MessageSquare />,
+            project: byId.get(item.share.projectId) ?? null,
+            status: { status: item.share.state === "open" ? "waiting" : "failed" },
+            time: relativeTime(item.at),
+            run: () => go({ name: "project", projectId: item.share.projectId, chatId: item.share.chatId }),
+          };
+        }
         case "routine": {
           const routine = routines.data?.find((entry) => entry.id === item.routineId) ?? null;
           listedRoutineIds.add(item.routineId);

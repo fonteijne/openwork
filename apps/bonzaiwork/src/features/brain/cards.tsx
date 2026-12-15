@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent } from "react";
 import { CircleAlert, GitMerge, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrain, useProposals, useRefreshAttention } from "~/backend/queries";
+import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
 import type { IdentityFile, PreferenceProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -17,6 +17,8 @@ import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
 import { attentionKind, brainRecovery } from "./model";
+import { ChatShareCard } from "./share-card";
+import { shareForChat } from "./share-model";
 import { useStartChat } from "./start-chat";
 
 /**
@@ -312,11 +314,14 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
 }
 
 /**
- * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
- * decision, then a preference proposal.
+ * Above the chat composer (brief §7, §8), most urgent first and one at a time: this chat's share
+ * proposal (it asks for a click and belongs to this chat only), the brain's own decision, then a
+ * preference proposal.
  */
-export function BrainCards(props: { projectId: string }) {
+export function BrainCards(props: { projectId: string; projectName: string; chatId: string }) {
   const brain = useBrain(props.projectId);
+  const shares = useShares();
+  if (shareForChat(shares.data ?? [], props.chatId)) return <ChatShareCard chatId={props.chatId} projectName={props.projectName} />;
   const kind = brain ? attentionKind(brain.status) : null;
   if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
   return (

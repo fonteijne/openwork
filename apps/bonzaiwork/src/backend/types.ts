@@ -299,11 +299,13 @@ export type AttentionItem =
     }
   | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
+  /** A share proposal (delen op verzoek, fase 5): one still open, or one whose outcome came while the person was away. */
+  | { kind: "share"; share: ShareProposal; at: number }
   /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
 
 /** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
-export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "world", "chat_failed", "routine", "brain", "proposal"];
+export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "share", "world", "chat_failed", "routine", "brain", "proposal"];
 const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>["reason"][] = ["needs_attention", "failed", "missed"];
 
 /**
@@ -321,6 +323,27 @@ export function sortAttention(items: AttentionItem[]): AttentionItem[] {
     return item.kind === "routine" ? base + ROUTINE_REASON_ORDER.indexOf(item.reason) : base;
   };
   return [...items].sort((a, b) => rank(a) - rank(b) || b.at - a.at);
+}
+
+/** How long a share's outcome stays on "Voor jou" (and in the chat) after it came. */
+export const SHARE_OUTCOME_VISIBLE_MS = 24 * 60 * 60_000;
+
+/**
+ * The share proposals "Voor jou" lists (R20): one waiting on the person's click, and one that ended in
+ * a conflict or a failure only after waiting for a connection (`outcome.later`), until 24 hours after
+ * that outcome. Everything else the person sees in the chat it came from. Both backends use this,
+ * so the two lists cannot drift apart. `projects`: the projects that still exist.
+ */
+export function shareAttention(shares: readonly ShareProposal[], projects: ReadonlySet<string>, now: number): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  for (const share of shares) {
+    if (!projects.has(share.projectId)) continue;
+    if (share.state === "open") items.push({ kind: "share", share, at: share.at });
+    else if ((share.state === "conflict" || share.state === "failed") && share.outcome?.later && now - share.outcome.at < SHARE_OUTCOME_VISIBLE_MS) {
+      items.push({ kind: "share", share, at: share.outcome.at });
+    }
+  }
+  return items;
 }
 
 export type SendInput = {
@@ -524,11 +547,6 @@ export type PreferenceProposal = { id: string; preference: string; reason: strin
 
 export type HistoryAuthor = { name: string; email: string };
 
-/*
- * Left to the app builder (5B), because it forces the screens that read AttentionItem: `{ kind: "share"; share: ShareProposal; at: number }`
- * in `AttentionItem` and "share" right after "question" in `ATTENTION_ORDER`. "Voor jou" lists a proposal in state "open", and one in
- * "conflict" or "failed" with `outcome.later`, until 24 hours after its outcome.
- */
 /** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
 export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
 /** Why nothing was shared. Offline is no problem but the state "waiting". */

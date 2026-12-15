@@ -24,6 +24,7 @@ import { href, navigate, type Route } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
+import { attentionProjectId } from "../home/model";
 import { useUi } from "../shell/ui-store";
 
 type Sort = "activity" | "name";
@@ -33,7 +34,7 @@ const SEARCHABLE_FROM = 8;
 
 /** The first thing in a project that needs the person; the list is already sorted by urgency. */
 function needOf(projectId: string, items: readonly AttentionItem[]): AttentionItem | null {
-  return items.find((item) => item.kind !== "proposal" && item.kind !== "world" && item.projectId === projectId) ?? null;
+  return items.find((item) => attentionProjectId(item) === projectId) ?? null;
 }
 
 /** The chats of a project that wait for a decision, for the row's destination. */
@@ -41,13 +42,14 @@ function waitingChats(projectId: string, items: readonly AttentionItem[]): strin
   const ids = new Set<string>();
   for (const item of items) {
     if ((item.kind === "permission" || item.kind === "question") && item.projectId === projectId) ids.add(item.chatId);
+    if (item.kind === "share" && item.share.state === "open" && item.share.projectId === projectId) ids.add(item.share.chatId);
   }
   return [...ids];
 }
 
 function projectStatus(hasKey: boolean, summary: ProjectSummary | undefined, need: AttentionItem | null): ChipStatus {
   if (!hasKey) return "locked";
-  if (summary?.waitingCount || need?.kind === "permission" || need?.kind === "question") return "waiting";
+  if (summary?.waitingCount || need?.kind === "permission" || need?.kind === "question" || (need?.kind === "share" && need.share.state === "open")) return "waiting";
   if (summary?.failedCount || need?.kind === "chat_failed") return "failed";
   if (summary?.runningCount) return "running";
   return "idle";
@@ -166,6 +168,13 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
     return (
       <a href={href({ name: "project", projectId: project.id, chatId: need.chatId })} className={SECOND_LINK} data-testid="project-need">
         {need.chatTitle}
+      </a>
+    );
+  }
+  if (need?.kind === "share") {
+    return (
+      <a href={href({ name: "project", projectId: project.id, chatId: need.share.chatId })} className={SECOND_LINK} data-testid="project-need">
+        {copy.share.need(need.share)}
       </a>
     );
   }

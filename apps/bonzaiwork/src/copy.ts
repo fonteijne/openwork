@@ -6,7 +6,7 @@
  */
 import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
-import type { ChatErrorKind, ProjectIcon } from "./backend/types";
+import type { ChatErrorKind, ProjectIcon, ShareOutcome, ShareProposal } from "./backend/types";
 import { globalCopy } from "./copy/global";
 import { homeCopy } from "./copy/home";
 import { projectCopy } from "./copy/project";
@@ -1320,6 +1320,68 @@ export const copy = {
       /** The server's own words for "Loskoppelen" (bonzaiwork-brains server-hooks.ts); the demo says the same. */
       requiredBrain: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee.",
     },
+  },
+
+  /**
+   * Sharing notes with the team of a project (delen op verzoek, fase 5): the card in the chat that
+   * proposed it, the line after the turn, and "Voor jou". One place for every sentence, in plain words:
+   * "het team", "notitie", never git (C3). The final wording is for fase 7.
+   */
+  share: {
+    label: "Delen met het team",
+    title: (project: string) => `Delen met het team van ${project}`,
+    /** The state line: what the team's history will say, and as whom. */
+    as: (name: string, email: string) => `Als ${name} (${email})`,
+    notes: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
+    noteKind: { new: "Nieuw", changed: "Gewijzigd", appended: "Aanvulling" },
+    /** Reads before a changed note's lines: what the colours mean, for assistive tech too. */
+    added: "Erbij",
+    removed: "Weg",
+    unchangedLines: (count: number) => (count === 1 ? "1 regel ongewijzigd" : `${count} regels ongewijzigd`),
+    empty: "Deze notitie is leeg.",
+    showWhole: "Hele notitie tonen",
+    showChanges: "Alleen wijzigingen tonen",
+    showAll: "Alles tonen",
+    showLess: "Minder tonen",
+    share: "Delen",
+    reject: "Niet delen",
+    rejected: "Niet gedeeld",
+    sharing: "Bezig met delen…",
+    withdraw: "Niet meer delen",
+    withdrawn: "Niet meer gedeeld",
+    review: "Bekijken en beslissen",
+    /** Name and email show in what the team sees: asked on the card when they are not set (R9). */
+    authorHint: "Je team ziet dit bij wat je deelt.",
+    authorName: "Naam",
+    authorEmail: "E-mail",
+    /** Under the card, once a click ended in an outcome that is not "shared". */
+    keptIn: (folder: string) => `Je versie staat in ${folder}.`,
+    // After the turn, in the chat.
+    done: (count: number) => (count > 0 ? `Gedeeld met het team: ${count === 1 ? "1 notitie" : `${count} notities`}` : "Gedeeld met het team"),
+    waiting: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",
+    problem: {
+      unsafe_path: (outcome: Pick<ShareOutcome, "path">) => `Niet gedeeld: ${outcome.path ?? "een notitie"} is geen plek in het team waar BonzaiWork een notitie mag zetten.`,
+      too_large: (outcome: Pick<ShareOutcome, "path">) => `Niet gedeeld: ${outcome.path ?? "een notitie"} is te groot om te delen.`,
+      secret: (outcome: Pick<ShareOutcome, "path" | "line">) =>
+        `Niet gedeeld: in ${outcome.path ?? "een notitie"}${outcome.line ? ` (regel ${outcome.line})` : ""} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
+      not_clean: "Niet gedeeld: de gedeelde laag van dit project kon niet worden bijgewerkt. Kijk op het tabblad Brein.",
+      read_only: "Niet gedeeld: je mag niet rechtstreeks naar het team van dit project versturen. Vraag de beheerder van het team dat aan te zetten.",
+      no_access: "Niet gedeeld: BonzaiWork heeft geen toegang tot het team van dit project. Vraag de beheerder of je toegang hebt.",
+      conflict: (outcome: Pick<ShareOutcome, "path" | "by">) =>
+        `Niet gedeeld: ${outcome.by ?? "een collega"} wijzigde ${outcome.path ?? "een van deze notities"} net eerder. Vraag de agent beide samen te voegen en deel opnieuw.`,
+      layer_gone: "Niet gedeeld: dit project heeft geen gedeelde laag meer.",
+      unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
+    },
+    // What the server answers to a click that cannot go ahead (also SERVER_MESSAGES in live/http.ts).
+    errors: {
+      changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",
+      replaced: "De agent deed intussen een nieuw voorstel; dit voorstel vervalt.",
+      decided: "Dit voorstel is al afgehandeld.",
+      authorMissing: "Vul je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
+      readOnly: "Op dit apparaat kun je niet delen.",
+    },
+    /** A share on a project's row and in the palette. */
+    need: (share: Pick<ShareProposal, "state" | "title">) => (share.state === "open" ? `Delen met het team · ${share.title}` : `Niet gedeeld · ${share.title}`),
   },
 
   // Words the primitives own: fixed statuses and progress (brief §12).

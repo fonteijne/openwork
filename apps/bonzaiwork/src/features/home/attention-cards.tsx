@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CalendarClock, CircleAlert, GitMerge, HelpCircle, ShieldQuestion, UserRoundPen } from "lucide-react";
+import { CalendarClock, CircleAlert, GitMerge, HelpCircle, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
@@ -21,6 +21,7 @@ import { href, navigate } from "~/lib/router";
 import { fileName } from "~/lib/tools";
 
 import { isBrainRead } from "../brain/brain-permission";
+import { shareNotice } from "../brain/share-model";
 import { WorldCard } from "../today/world-cards";
 import { lastUserText } from "./model";
 
@@ -35,7 +36,7 @@ const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offse
 
 export type AttentionCardProps = {
   item: AttentionItem;
-  /** Null only for a proposal (it belongs to the personal brain). */
+  /** Null only for a proposal (it belongs to the personal brain) and a world card. */
   project: Project | null;
   brain: Brain | null;
   routine: Routine | null;
@@ -589,6 +590,49 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
   );
 }
 
+// ---------------------------------------------------------------------------
+// Share proposal (delen op verzoek, fase 5): the decision itself is on the card in its chat, which
+// shows the whole text; here the person is taken to it. An outcome that came while away says why.
+// ---------------------------------------------------------------------------
+
+function ShareCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "share" }>; project: Project; cardRef: AttentionCardProps["cardRef"] }) {
+  const { share } = props.item;
+  const { project } = props;
+  const notice = shareNotice(share);
+  const chat = href({ name: "project", projectId: project.id, chatId: share.chatId });
+  return (
+    <Callout
+      ref={props.cardRef}
+      radius="shell"
+      className={CARD}
+      tabIndex={0}
+      testId="attention-share"
+      label={copy.share.label}
+      decision={share.state === "open"}
+      tone={notice?.tone === "problem" ? "failure" : "neutral"}
+      icon={notice?.tone === "problem" ? <CircleAlert /> : <Users />}
+      title={notice ? notice.text : copy.share.title(project.name)}
+      state={
+        <Context
+          project={project}
+          title={share.title}
+          at={props.item.at}
+          extra={notice?.keptIn ? copy.share.keptIn(notice.keptIn) : copy.share.notes(share.notes.length)}
+          extraOwnLine={Boolean(notice?.keptIn)}
+        />
+      }
+      actions={
+        share.state === "open" ? (
+          <a href={chat} className={linkClass(props.isFocal)}>
+            {copy.share.review}
+          </a>
+        ) : undefined
+      }
+      link={share.state === "open" ? undefined : <ChatLink projectId={project.id} chatId={share.chatId} />}
+    />
+  );
+}
+
 /** One card per kind of attention item (brief §5), all on the same Callout shell (brief §12). */
 export function AttentionCard(props: AttentionCardProps) {
   const { item, project } = props;
@@ -605,6 +649,8 @@ export function AttentionCard(props: AttentionCardProps) {
       return project ? <BrainCard isFocal={props.isFocal} item={item} project={project} brain={props.brain} cardRef={props.cardRef} /> : null;
     case "proposal":
       return <ProposalCard isFocal={props.isFocal} item={item} onResolved={props.onResolved} cardRef={props.cardRef} />;
+    case "share":
+      return project ? <ShareCard isFocal={props.isFocal} item={item} project={project} cardRef={props.cardRef} /> : null;
     case "world":
       return <WorldCard isFocal={props.isFocal} item={item.item} onResolved={props.onResolved} cardRef={props.cardRef} />;
   }
