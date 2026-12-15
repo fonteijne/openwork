@@ -8,9 +8,9 @@ import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
 import {
-  appendsTo, NOT_SHARED_FOLDER, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion, shareView, titleProblem,
-  type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal, type ShareProposalView,
-  type ShareRouteError, type ShareState,
+  appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
+  shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal,
+  type ShareProposalView, type ShareRouteError, type ShareState,
 } from "./share.ts";
 import { stampOf, type Author, type BrainSync, type TeamRefusal, type TeamSend } from "./sync.ts";
 import { isRecord } from "./trust.ts";
@@ -79,7 +79,10 @@ function readShare(value: unknown): ShareProposal | null {
     || typeof value.title !== "string" || typeof value.at !== "number" || !state || state === "rejected") return null;
   const kept = notes.filter((note): note is ShareNote => note !== null);
   if (kept.length !== notes.length) return null;
-  return { id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome) };
+  return {
+    id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome),
+    approved: value.approved === true,
+  };
 }
 
 /** The sentence for the AI for a problem of a note or of the proposal (D14). */
@@ -91,6 +94,7 @@ function noteSentence(problem: NoteProblem): string {
   }
   if (problem.problem === "too_large") return SHARE_MESSAGES.tooLarge(problem.path, SHARE_LIMITS.noteBytes);
   if (problem.problem === "secret") return SHARE_MESSAGES.secret(problem.path, problem.line, problem.reason);
+  if (problem.problem === "whitespace") return SHARE_MESSAGES.whitespace(problem.path, problem.line);
   if (problem.problem === "obsidian") return SHARE_MESSAGES.obsidian(problem.path);
   if (problem.problem === "spelling") return SHARE_MESSAGES.spelling(problem.path, problem.other);
   return SHARE_MESSAGES.total(SHARE_LIMITS.totalBytes);
@@ -107,7 +111,7 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
   const titled = titleProblem(title);
   if (titled) problems.push(titled === "too_long" ? SHARE_MESSAGES.title.too_long(SHARE_LIMITS.titleChars) : SHARE_MESSAGES.title[titled]);
   const given = Array.isArray(args.notities) ? args.notities : [];
-  if (given.length < 1 || given.length > SHARE_LIMITS.notes) problems.push(SHARE_MESSAGES.count(given.length, SHARE_LIMITS.notes));
+  if (countProblem(given.length)) problems.push(SHARE_MESSAGES.count(given.length, SHARE_LIMITS.notes));
   const notes: Array<{ path: string; content: string }> = [];
   for (const item of given.slice(0, SHARE_LIMITS.notes)) {
     if (!isRecord(item) || typeof item.pad !== "string" || typeof item.inhoud !== "string") {
@@ -122,13 +126,23 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
 /** The notes as they go, for the rules (`notesProblems`): an existing path is one the team had at the proposal (B6). */
 const asChecked = (notes: readonly ShareNote[]): CheckedNote[] => notes.map((note) => ({ path: note.path, content: note.content, team: note.previous, merged: false }));
 
+/** Why a proposal leaves the list, as the outcome the user sees when they had approved it (`retire`). */
+type Why = { problem: ShareProblem; path: string | null; line: number | null };
+
+const UNKNOWN: Why = { problem: "unknown", path: null, line: null };
+
 /**
- * Whether a proposal that can still go passes the rules of a proposal (S4): the title, the number of notes, and every
- * note as it goes. The same functions as `propose`; at the start on what `shares.json` holds, which this run did not
- * check itself.
+ * Why a proposal that can still go does not pass the rules of a proposal (S4), or null: the title, the number of notes,
+ * and every note as it goes, with the same functions as `propose`; and every note's `previous` must be the text of its
+ * `base`, so that the card compares with what the team has (ronde 7, S3). At the start, on what `shares.json` holds,
+ * which this run did not check itself.
  */
-function passes(share: ShareProposal): boolean {
-  return titleProblem(share.title) === null && share.notes.length >= 1 && share.notes.length <= SHARE_LIMITS.notes && !notesProblems(asChecked(share.notes)).length;
+function failsChecks(share: ShareProposal): Why | null {
+  if (titleProblem(share.title) !== null || countProblem(share.notes.length) !== null) return UNKNOWN;
+  const unbound = share.notes.find((note) => (note.base === null || note.previous === null ? note.base !== note.previous : blobId(note.previous, note.base) !== note.base));
+  if (unbound) return { problem: "unknown", path: unbound.path, line: null };
+  const [problem] = notesProblems(asChecked(share.notes));
+  return problem ? noteOutcome(problem) : null;
 }
 
 export function createSharing(host: SharingHost) {
@@ -196,8 +210,9 @@ export function createSharing(host: SharingHost) {
   const find = (id: string) => shares.find((share) => share.id === id);
 
   /**
-   * R14: an open proposal and an outcome go 24 hours later. What is still on its way (sharing, waiting) stays, and so
-   * does what could not be shared and could not be kept in the werkmap either (D10): then this is the only copy.
+   * R14: an open proposal and an outcome go 24 hours later (an approved one through `retire`). What is still on its way
+   * (sharing, waiting) stays, and so does what could not be shared and could not be kept in the werkmap either (D10):
+   * then this is the only copy.
    */
   function expired(share: ShareProposal): boolean {
     if (share.state === "sharing" || share.state === "waiting") return false;
@@ -206,9 +221,9 @@ export function createSharing(host: SharingHost) {
   }
 
   async function prune(): Promise<void> {
-    const kept = shares.filter((share) => !expired(share));
-    if (kept.length === shares.length) return;
-    shares = kept;
+    const lapsed = shares.filter(expired);
+    if (!lapsed.length) return;
+    await retire(lapsed.map((share) => [share, UNKNOWN]));
     await save();
   }
 
@@ -238,6 +253,34 @@ export function createSharing(host: SharingHost) {
   }
 
   const outcomeOf = (later: boolean): ShareOutcome => ({ at: now(), commit: null, problem: null, path: null, line: null, by: null, keptIn: null, later });
+
+  /**
+   * The one place where a proposal leaves the list other than by the user's own "no" (ronde 7, S1, Z2): it lapsed, a
+   * new proposal of its chat replaced it, its layer went, or it no longer passes the rules at the start. One that can
+   * still go and that the user approved (`approved`, kept in `shares.json`, also from an earlier run) never goes without
+   * a copy: its version goes to the werkmap with `keep()` (without one it stays here, as with every outcome, D10) and it
+   * ends as `failed` with `why`, an outcome the user sees. Anything else goes, without a copy: one the user never
+   * approved (the card could not show it either), or an outcome that ran its time.
+   * Every proposal is taken off the list before anything is awaited, so that it can leave only once.
+   */
+  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, Why]>): Promise<void> {
+    const kept: ShareProposal[] = [];
+    for (const [share, why] of leaving) {
+      approvals.delete(share.id);
+      sent.delete(share.id);
+      if (share.approved && (share.state === "open" || share.state === "waiting")) {
+        kept.push(put({ ...share, state: "failed", outcome: { ...outcomeOf(true), ...why } }));
+      } else {
+        shares = shares.filter((candidate) => candidate.id !== share.id);
+      }
+    }
+    for (const share of kept) {
+      const keptIn = await keep(share);
+      const current = find(share.id);
+      if (current?.outcome) put({ ...current, outcome: { ...current.outcome, keptIn } });
+      host.log("warn", "an approved share proposal could not go; the user's version is kept", { share: share.id, problem: share.outcome?.problem ?? null, keptIn });
+    }
+  }
 
   /** What `sendToTeam` did, as the outcome of the proposal (and its own version kept where it did not go). */
   async function settle(id: string, done: TeamSend, later: boolean): Promise<ShareProposal | null> {
@@ -308,12 +351,15 @@ export function createSharing(host: SharingHost) {
       }
       const read = kept.map(readShare).filter((share): share is ShareProposal => share !== null);
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
-      shares = read.map(reopened).filter((share) => {
-        // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.
-        if (share.state !== "open" || passes(share)) return true;
-        host.log("warn", "a share proposal in shares.json does not pass the checks; it is left out", { share: share.id });
-        return false;
-      });
+      shares = read.map(reopened);
+      // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.
+      const failing: Array<[ShareProposal, Why]> = [];
+      for (const share of shares) {
+        const why = share.state === "open" ? failsChecks(share) : null;
+        if (why) failing.push([share, why]);
+      }
+      for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it is left out", { share: share.id });
+      await retire(failing);
       await prune();
       await save();
     },
@@ -347,10 +393,12 @@ export function createSharing(host: SharingHost) {
         ...notesProblems(asChecked(notes)).map(noteSentence),
       ];
       if (problems.length) return refuse(SHARE_MESSAGES.refused(problems));
-      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null };
+      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, approved: false };
       // The chat may have shared meanwhile; else a new proposal replaces the open one of this chat (D2): the old id is gone.
       if (busy()) return refuse(SHARE_MESSAGES.busy);
-      shares = [...shares.filter((share) => !(share.chatId === chatId && share.state === "open")), proposal];
+      const replaced = shares.filter((share) => share.chatId === chatId && share.state === "open");
+      shares = [...shares, proposal];
+      await retire(replaced.map((share) => [share, UNKNOWN]));
       await save();
       host.log("info", "share proposed", { share: proposal.id, notes: notes.length });
       return { ok: true, text: SHARE_MESSAGES.proposed(notes.length, basename(host.werkmap(workspaceId) ?? workspaceId)) };
@@ -389,7 +437,7 @@ export function createSharing(host: SharingHost) {
       if (!author) return { ok: false, status: 409, code: "author_missing" };
       // Taken before anything waits: a second click finds it decided.
       approvals.set(id, author);
-      put({ ...share, state: "sharing" });
+      put({ ...share, state: "sharing", approved: true });
       await save();
       const settled = await run(id, false);
       return { ok: true, share: view(settled ?? { ...share, notes: [], state: "rejected" }) };
@@ -410,16 +458,14 @@ export function createSharing(host: SharingHost) {
     },
 
     /**
-     * The layer was taken away (R15, after its queue was done): an open proposal lapses without a copy, a waiting one
-     * fails (`layer_gone`) with the user's version kept in the werkmap.
+     * The layer was taken away (R15, after its queue was done): what can still go leaves the list (`retire`): an open
+     * proposal never approved without a copy; a waiting one, or one approved in an earlier run, fails (`layer_gone`)
+     * with the user's version kept in the werkmap.
      */
     async layerGone(workspaceId: string): Promise<void> {
-      const ours = shares.filter((share) => share.workspaceId === workspaceId);
+      const ours = shares.filter((share) => share.workspaceId === workspaceId && (share.state === "open" || share.state === "waiting"));
       if (!ours.length) return;
-      shares = shares.filter((share) => share.workspaceId !== workspaceId || share.state !== "open");
-      for (const share of ours.filter((candidate) => candidate.state === "waiting")) {
-        await settle(share.id, { state: "failed", problem: "layer_gone", path: null, line: null }, true);
-      }
+      await retire(ours.map((share) => [share, { problem: "layer_gone", path: null, line: null }]));
       await save();
     },
   };

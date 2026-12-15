@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
-import { notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
+import { noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, keptName, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -1466,15 +1466,11 @@ export class BrainSync {
       plan.push({ path: note.path, content, object, team: previous, merged });
     }
     // The same rules as at the proposal, on what is really written now (A3, D4): also the merge, the total, two spellings.
+    // A hidden character is usually the team's own text, in a note both added to (D2): `notesProblems` says where it is.
     const [problem] = notesProblems(plan);
     if (!problem) return plan.map(({ path, content, object }) => ({ path, content, object }));
-    if (problem.problem === "total") return failed("too_large");
-    if (problem.problem === "too_large" || problem.problem === "secret") return failed(problem.problem, problem.path, problem.problem === "secret" ? problem.line : null);
-    // Usually the team's own text, in a note both added to (D2): `notesProblems` says where it is in the team's note.
-    if (problem.problem === "hidden_characters") return failed("hidden_characters", problem.path, problem.line);
-    // A key in a path: the outcome does not repeat it (S2).
-    if (problem.problem === "unsafe_path" && problem.refusal === "secret") return failed("secret");
-    return failed(problem.problem === "obsidian" ? "unknown" : "unsafe_path", problem.path);
+    const outcome = noteOutcome(problem);
+    return failed(outcome.problem, outcome.path, outcome.line);
   }
 
   /**

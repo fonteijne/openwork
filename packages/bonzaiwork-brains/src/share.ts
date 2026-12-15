@@ -77,6 +77,11 @@ export type ShareProposal = {
   at: number;
   state: ShareState;
   outcome: ShareOutcome | null;
+  /**
+   * De gebruiker gaf akkoord (klikte "Delen"), ook in een eerdere looptijd (ronde 7, S1). Zo'n voorstel verlaat de lijst
+   * nooit zonder kopie van zijn versie in de werkmap (`Sharing`, `retire`). De app ziet dit niet.
+   */
+  approved: boolean;
 };
 
 /** Wat de app van een notitie ziet: de server laat `base` (een git-blob) weg. */
@@ -322,6 +327,8 @@ export type NoteProblem =
    * (D2): wie het daar zette, haalt het weg. Anders staat het in de eigen tekst, op `line` daarvan (X6).
    */
   | { problem: "hidden_characters"; path: string; line: number; team: boolean }
+  /** Witruimte die de kaart niet laat zien, in een regel die het voorstel toevoegt of wijzigt (ronde 7, S2). */
+  | { problem: "whitespace"; path: string; line: number }
   | { problem: "unsafe_path"; path: string; refusal: SharedPathRefusal }
   | { problem: "too_large"; path: string }
   | { problem: "secret"; path: string; line: number | null; reason: string }
@@ -337,7 +344,26 @@ export type NoteProblem =
  */
 export type CheckedNote = { path: string; content: string; team: string | null; merged: boolean };
 
-/** De padregel, de grens per notitie, onzichtbare tekens en de geheimen van één notitie. */
+/**
+ * Witruimte die op de kaart niet van een gewone spatie of van niets te onderscheiden is (ronde 7, S2): spaties of tabs
+ * aan het eind van een regel, en elke spatie uit `\p{Zs}` die geen U+0020 is (een harde spatie, U+2000 tot en met
+ * U+200A, U+202F, U+205F, U+3000). Zo kan een tekst een sleutel dragen die de kaart en de controle op geheimen niet
+ * zien. Voor een titel, en voor een regel van een notitie.
+ */
+const UNSEEN_SPACE = /[ \t]$|(?! )\p{Zs}/u;
+
+/**
+ * De eerste regel (vanaf 1) die het voorstel toevoegt of wijzigt en `UNSEEN_SPACE` heeft; null als er geen is. Een
+ * regel die het team precies zo al heeft, gaat niet nieuw mee: die telt niet, anders is een bestaande notitie met een
+ * harde spatie niet meer aan te vullen.
+ */
+function unseenSpaceLine(content: string, team: string | null): number | null {
+  const had = new Set(team?.split(/\r?\n/) ?? []);
+  const at = content.split(/\r?\n/).findIndex((line) => !had.has(line) && UNSEEN_SPACE.test(line));
+  return at < 0 ? null : at + 1;
+}
+
+/** De padregel, de grens per notitie, onzichtbare tekens, witruimte en de geheimen van één notitie. */
 function noteProblem(note: CheckedNote): NoteProblem | null {
   const refusal = sharedPathRefusal(note.path, note.team !== null);
   if (refusal) return { problem: "unsafe_path", path: note.path, refusal };
@@ -352,6 +378,8 @@ function noteProblem(note: CheckedNote): NoteProblem | null {
       ? { problem: "hidden_characters", path: note.path, line: own, team: false }
       : { problem: "hidden_characters", path: note.path, line: team.indexOf(lines[hidden[0] - 1]) + 1, team: true };
   }
+  const spaced = unseenSpaceLine(note.content, note.team);
+  if (spaced !== null) return { problem: "whitespace", path: note.path, line: spaced };
   const secret = secretIn(note.path, note.content);
   if (secret) return { problem: "secret", path: note.path, line: secret.line ?? null, reason: secret.reason };
   return runsInObsidian(note.content, note.merged ? note.team : null) ? { problem: "obsidian", path: note.path } : null;
@@ -389,12 +417,47 @@ export function notesProblems(notes: readonly CheckedNote[]): NoteProblem[] {
   return problems;
 }
 
-/** Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, niet één regel zonder onzichtbare tekens, of met iets wat op een sleutel lijkt (C5). */
-export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | "secret" | null {
+/**
+ * Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, niet één regel zonder onzichtbare tekens, met
+ * witruimte die de kaart niet laat zien (`UNSEEN_SPACE`, ronde 7 S2), of met iets wat op een sleutel lijkt (C5).
+ */
+export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | "whitespace" | "secret" | null {
   if (!title.trim()) return "empty";
   if (HIDDEN_CHARACTER.test(title)) return "not_one_line";
+  if (UNSEEN_SPACE.test(title)) return "whitespace";
   if (Array.from(title.trim()).length > SHARE_LIMITS.titleChars) return "too_long";
   return secretIn("", title) ? "secret" : null;
+}
+
+/**
+ * Het object-id dat git aan deze tekst geeft (`git hash-object`), in het formaat van `like` (40 tekens SHA-1, 64
+ * SHA-256): zo is na te gaan dat `previous` de inhoud van `base` is zonder git (ronde 7, S3).
+ */
+export function blobId(text: string, like: string): string {
+  return createHash(like.length === 64 ? "sha256" : "sha1").update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest("hex");
+}
+
+/** Waarom het aantal notities van een voorstel niet kan (R3): geen, of meer dan `SHARE_LIMITS.notes`. Bij het voorstel en bij het laden (A1). */
+export function countProblem(count: number): "none" | "too_many" | null {
+  if (count < 1) return "none";
+  return count > SHARE_LIMITS.notes ? "too_many" : null;
+}
+
+/**
+ * Een probleem van een notitie als uitkomst die de gebruiker ziet (`ShareOutcome`): bij het akkoord op wat er
+ * werkelijk geschreven wordt (sync.ts), en bij het laden van een voorstel waar de gebruiker al akkoord op gaf
+ * (sharing.ts, ronde 7 S1). Een sleutel in een pad wordt niet herhaald (S2); een onzichtbaar teken heet alleen
+ * `hidden_characters` als het in een regel van het team staat (D2).
+ */
+export function noteOutcome(problem: NoteProblem): { problem: ShareProblem; path: string | null; line: number | null } {
+  if (problem.problem === "total") return { problem: "too_large", path: null, line: null };
+  if (problem.problem === "too_large") return { problem: "too_large", path: problem.path, line: null };
+  if (problem.problem === "secret") return { problem: "secret", path: problem.path, line: problem.line };
+  // `hidden_characters` says the sign is in the team's note (the app asks a colleague to remove it); one of our own is not.
+  if (problem.problem === "hidden_characters" && problem.team) return { problem: "hidden_characters", path: problem.path, line: problem.line };
+  if (problem.problem === "unsafe_path" && problem.refusal === "secret") return { problem: "secret", path: null, line: null };
+  if (problem.problem === "unsafe_path" || problem.problem === "spelling") return { problem: "unsafe_path", path: problem.path, line: null };
+  return { problem: "unknown", path: problem.path, line: null };
 }
 
 /**

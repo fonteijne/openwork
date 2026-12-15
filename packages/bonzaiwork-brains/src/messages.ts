@@ -140,6 +140,7 @@ export const SHARE_MESSAGES = {
     empty: "Geef een titel: één regel die zegt wat je deelt.",
     too_long: (limit: number) => `De titel is langer dan ${limit} tekens.`,
     not_one_line: "De titel is één regel, zonder regeleinden of onzichtbare tekens.",
+    whitespace: "In de titel staat een spatie die geen gewone spatie is, of witruimte aan het eind: op de kaart is die niet te zien. Gebruik gewone spaties en haal de witruimte aan het eind weg.",
     secret: "In de titel staat iets wat op een wachtwoord of sleutel lijkt; de titel komt in de geschiedenis van het team. Haal het weg.",
   },
   count: (given: number, limit: number) => given < 1 ? "Bied minstens één notitie aan." : `Dat zijn meer dan ${limit} notities: zoveel past niet op één kaart. ${NOT_AT_ONCE}`,
@@ -151,6 +152,7 @@ export const SHARE_MESSAGES = {
     ? `${path} staat twee keer in dit voorstel.`
     : `${path} botst met ${other} in dit voorstel: dezelfde naam in een andere schrijfwijze, of een notitie waar een map moet. Gebruik voor één map of notitie overal precies dezelfde schrijfwijze.`,
   teamHidden: (path: string, line: number) => `In ${path} van het team (regel ${line}) staat al een onzichtbaar teken, of een teken dat de leesrichting omdraait. BonzaiWork deelt die notitie zo niet. Zeg de gebruiker dat wie het daar zette het moet weghalen; andere notities kun je wel aanbieden.`,
+  whitespace: (path: string, line: number) => `In ${path} (regel ${line}) staat witruimte aan het eind van de regel, of een spatie die geen gewone spatie is: op de kaart is die niet te zien. Haal de witruimte aan het eind van de regel weg, gebruik gewone spaties, en bied opnieuw aan.`,
   hiddenCharacters: (path: string, line: number) => `In ${path} (regel ${line}) staat een onzichtbaar teken, of een teken dat de leesrichting omdraait: op de kaart ziet de tekst er dan anders uit dan wat er naar het team gaat. Haal dat teken weg en bied opnieuw aan.`,
   path: {
     hidden_characters: (path: string) => `Het pad ${JSON.stringify(path)} bevat een onzichtbaar teken, of een teken dat de leesrichting omdraait. Haal dat teken weg en bied opnieuw aan.`,

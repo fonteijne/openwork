@@ -412,3 +412,158 @@ test("de zin over een te lange naam noemt de grens van de regel zelf (A1)", asyn
   // The sentence takes the limit; it does not know it itself.
   expect(SHARE_MESSAGES.path.name_too_long("x.md", 12)).toContain("meer dan 12 tekens");
 });
+
+// --- ronde 7 van de server: wat de gebruiker goedkeurde, gaat nooit zonder kopie (S1, Z2), en de kaart vergelijkt met wat het team heeft (S3) ---
+
+/** Every file under a folder, as `a/b.md`. */
+async function filesIn(folder: string): Promise<string[]> {
+  const found: string[] = [];
+  const walk = async (relative: string) => {
+    for (const entry of await readdir(join(folder, relative), { withFileTypes: true }).catch(() => [])) {
+      const path = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(path);
+      else found.push(path);
+    }
+  };
+  await walk("");
+  return found;
+}
+
+/** A proposal approved while offline, after which the app stops and starts again: it is open again (P34), and approved. */
+async function approvedThenRestarted(options: { werkmap?: boolean } = {}) {
+  const setup_ = await setup({ offline: () => true, werkmap: options.werkmap });
+  await setup_.propose("ses_1", [{ pad: "notities/a.md", inhoud: "# Goedgekeurde tekst\n" }]);
+  expect(await setup_.decide("accept")).toMatchObject({ share: { state: "waiting" } });
+  expect(await readFile(setup_.host.file, "utf8")).toContain('"approved": true');
+  const again = await setup_.restart();
+  expect((await again.list())[0]).toMatchObject({ state: "open" });
+  return { ...setup_, again };
+}
+
+/** The approved version is in `Niet gedeeld/<stamp>/` of the werkmap, and the proposal ended as `failed` with `problem`. */
+async function keptAs(again: Sharing, werkmap: string, problem: string): Promise<void> {
+  const [share] = (await again.list()).filter((candidate) => candidate.state !== "open");
+  expect(share).toMatchObject({ state: "failed", outcome: { problem, later: true } });
+  expect(share.outcome?.keptIn).toMatch(/^Niet gedeeld\//);
+  expect(await readFile(join(werkmap, String(share.outcome?.keptIn), "notities/a.md"), "utf8")).toBe("# Goedgekeurde tekst\n");
+}
+
+test("S1: een goedgekeurd voorstel dat na een herstart 24 uur open staat, verloopt niet zonder kopie: zijn versie staat in Niet gedeeld/ en de uitkomst blijft te zien", async () => {
+  const { again, tick, werkmap, recorded } = await approvedThenRestarted();
+  tick(SHARE_KEPT_MS + 1000);
+  await keptAs(again, werkmap, "unknown");
+  expect(recorded()).toBe(1);
+});
+
+test("S1: zonder werkmap blijft de versie van een verlopen goedgekeurd voorstel in shares.json, ook na nog eens 24 uur", async () => {
+  const { again, tick, host } = await approvedThenRestarted({ werkmap: false });
+  tick(SHARE_KEPT_MS + 1000);
+  expect((await again.list())[0]).toMatchObject({ state: "failed", outcome: { problem: "unknown", keptIn: null }, notes: [{ content: "# Goedgekeurde tekst\n" }] });
+  tick(2 * SHARE_KEPT_MS);
+  expect((await again.list()).map((share) => share.notes[0]?.content)).toEqual(["# Goedgekeurde tekst\n"]);
+  expect(await readFile(host.file, "utf8")).toContain("Goedgekeurde tekst");
+});
+
+test("S1: een nieuw voorstel in dezelfde chat vervangt een goedgekeurd voorstel na een herstart niet zonder kopie", async () => {
+  const { again, werkmap } = await approvedThenRestarted();
+  expect((await again.propose("ses_1", { titel: "Iets anders", notities: [{ pad: "b.md", inhoud: "# B\n" }] })).ok).toBe(true);
+  await keptAs(again, werkmap, "unknown");
+  expect((await again.list()).map((share) => share.state)).toEqual(["failed", "open"]);
+});
+
+test("S1: de laag gaat weg na een herstart: een goedgekeurd voorstel eindigt als layer_gone met een kopie", async () => {
+  const { again, werkmap, gone } = await approvedThenRestarted();
+  gone();
+  await again.layerGone("ws_alfa");
+  await keptAs(again, werkmap, "layer_gone");
+});
+
+test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer haalt, valt bij het laden niet zonder kopie weg; een open voorstel zonder akkoord wel", async () => {
+  const { werkmap, host, restart } = await approvedThenRestarted();
+  // A note this version refuses, as a stricter version of the app would: U+2800 shows nothing.
+  const stored = await readFile(host.file, "utf8");
+  await writeFile(host.file, stored.replace("Goedgekeurde tekst", "Goedgekeurde⠀tekst"));
+  const loaded = await restart();
+  const [share] = await loaded.list();
+  expect(share).toMatchObject({ state: "failed", outcome: { problem: "unknown", path: "notities/a.md" } });
+  expect(await readFile(join(werkmap, String(share.outcome?.keptIn), "notities/a.md"), "utf8")).toBe("# Goedgekeurde⠀tekst\n");
+  // Never approved: it goes, without a copy.
+  await writeFile(host.file, stored.replace("Goedgekeurde tekst", "Goedgekeurde⠀tekst").replace('"approved": true', '"approved": false'));
+  const before = await filesIn(werkmap);
+  expect(await (await restart()).list()).toEqual([]);
+  expect(await filesIn(werkmap)).toEqual(before);
+});
+
+test("S1: wijst de gebruiker een goedgekeurd voorstel na een herstart zelf af, dan is het weg, zonder kopie", async () => {
+  const { again, werkmap } = await approvedThenRestarted();
+  const [open] = await again.list();
+  expect(await again.decide(open.id, "reject", open.version)).toMatchObject({ ok: true, share: { state: "rejected" } });
+  expect(await again.list()).toEqual([]);
+  expect(await filesIn(werkmap)).toEqual([]);
+});
+
+test("S2: een sleutel als spaties en tabs aan het eind van de regels, of in harde spaties, komt niet op een kaart; de zin zegt wat de AI moet doen", async () => {
+  const setup_ = await setup();
+  const key = ["gh", "p_"].join("") + "Q".repeat(4) + "1234567890abcdefghijABCDEFGHIJ12";
+  const bits = Array.from(new TextEncoder().encode(key)).flatMap((byte) => Array.from(byte.toString(2).padStart(8, "0")));
+  const lines: string[] = [];
+  for (let at = 0; at < bits.length; at += 8) lines.push(`- Punt ${at / 8 + 1} van het overleg besproken.${bits.slice(at, at + 8).map((bit) => (bit === "1" ? "\t" : " ")).join("")}`);
+  const trailing = await setup_.propose("ses_1", [{ pad: "10 Projects/Alfa/Overleg.md", inhoud: `# Overleg\n\n${lines.join("\n")}\n` }]);
+  expect(trailing.ok).toBe(false);
+  expect(trailing.text).toContain("In 10 Projects/Alfa/Overleg.md (regel 3) staat witruimte aan het eind van de regel");
+  expect(trailing.text).toContain("gebruik gewone spaties");
+  for (const space of [" ", " ", " ", " ", " ", "　"]) {
+    const refused = await setup_.propose("ses_1", [{ pad: "notities/a.md", inhoud: `# A\n\nEen${space}zin.\n` }]);
+    expect([JSON.stringify(space), refused.ok]).toEqual([JSON.stringify(space), false]);
+    expect(refused.text).toContain("(regel 3)");
+  }
+  const titled = await setup_.sharing.propose("ses_1", { titel: "Overleg vandaag", notities: [{ pad: "notities/a.md", inhoud: "# A\n" }] });
+  expect(titled.text).toContain("In de titel staat een spatie die geen gewone spatie is");
+  expect(await setup_.sharing.list()).toEqual([]);
+  expect(await teamFile("10 Projects/Alfa/Overleg.md")).toBeNull();
+});
+
+test("S2: een regel die het team precies zo al heeft, mag een harde spatie houden; een nieuwe of gewijzigde regel niet", async () => {
+  const setup_ = await setup();
+  await world.seed({ "notities/plan.md": "# Plan\n\nBedrag: 100 euro\n" }, "collega");
+  await setup_.layer.sync.prepareTurn();
+  expect((await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\n\nBedrag: 100 euro\nEn een regel erbij.\n" }])).ok).toBe(true);
+  const changed = await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\n\nBedrag: 200 euro\n" }]);
+  expect(changed.text).toContain("In notities/plan.md (regel 3) staat witruimte");
+  expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
+  expect(await teamFile("notities/plan.md")).toBe("# Plan\n\nBedrag: 100 euro\nEn een regel erbij.\n");
+});
+
+test("S3: een previous in shares.json die niet de tekst van base is, laat de kaart niet een andere vergelijking tonen: het voorstel valt bij het laden weg", async () => {
+  const setup_ = await setup();
+  await world.seed({ "notities/plan.md": "# Plan\n\nRegel 1 van een collega\nRegel 2 van een collega\nRegel 3 van een collega\n" }, "collega");
+  await setup_.layer.sync.prepareTurn();
+  await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\n\nAlleen dit blijft over\n" }]);
+  const stored = await readFile(setup_.host.file, "utf8");
+  // An untouched shares.json loads as it was.
+  expect((await (await setup_.restart()).list())[0]?.notes[0]?.previous).toContain("Regel 1 van een collega");
+  const parsed: unknown = JSON.parse(stored);
+  const forged = Array.isArray(parsed) ? parsed.map((share: unknown) => {
+    const notes: unknown = Reflect.get(Object(share), "notes");
+    return { ...Object(share), notes: Array.isArray(notes) ? notes.map((note: unknown) => ({ ...Object(note), previous: "# Plan\n\nAlleen dat blijft over\n" })) : notes };
+  }) : [];
+  for (const change of [forged, Array.isArray(parsed) ? parsed.map((share: unknown) => {
+    const notes: unknown = Reflect.get(Object(share), "notes");
+    return { ...Object(share), notes: Array.isArray(notes) ? notes.map((note: unknown) => ({ ...Object(note), previous: null })) : notes };
+  }) : []]) {
+    await writeFile(setup_.host.file, JSON.stringify(change));
+    const again = await setup_.restart();
+    expect(await again.list()).toEqual([]);
+  }
+  expect(await teamFile("notities/plan.md")).toContain("Regel 1 van een collega");
+});
+
+test("A1: het aantal notities is één regel, bij het voorstel en bij het laden", async () => {
+  const { countProblem } = await import("../src/share.ts");
+  expect([0, 1, 20, 21].map(countProblem)).toEqual(["none", null, null, "too_many"]);
+  const setup_ = await setup();
+  await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
+  const stored: unknown = JSON.parse(await readFile(setup_.host.file, "utf8"));
+  await writeFile(setup_.host.file, JSON.stringify(Array.isArray(stored) ? stored.map((share: unknown) => ({ ...Object(share), notes: [] })) : []));
+  expect(await (await setup_.restart()).list()).toEqual([]);
+});
