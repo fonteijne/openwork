@@ -138,3 +138,5 @@ export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: str
   if (preferred && models.some((model) => model.id === preferred)) return preferred;
   return models[0]?.id ?? null;
 }
+
+export { PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type ProjectFolderName } from "./project-folder-name.ts";
