@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 15 december 2026.
-Fase 0 tot en met 3 zijn gebouwd; na fase 3 beslist de gebruiker of de rest erop verder bouwt. Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 3 zijn gebouwd en gepusht; fase 4 loopt. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
@@ -96,6 +96,11 @@ Alleen hier wacht je op de gebruiker. Stel de vraag kort, met je advies erbij.
 | Einde fase 5 | De uitkomst van de lektoets en van `/security-review`; delen is het gevoeligste onderdeel |
 | Einde fase 7 | De teksten (een UX-expert bepaalt ze, §9a P) en de schermen |
 | Einde fase 8 | De poort uit §9b: uitgesloten mappen houden, vereenvoudigen of weghalen; en de livegang |
+
+**Beslist op 15 december 2026, einde fase 3:** de gebruiker heeft de schermen gezien en is akkoord; fase 4
+bouwt op dit model verder. De vier keuzes waar het plan niets over zegt blijven zoals gebouwd (P9, P11, P12
+en P13 in de afwijkingen). Twee punten in de schermen gaan naar fase 7: "Van je team" zichtbaar maken in
+"Nieuw project" (G31) en de instelling "Map voor je agent" weghalen (G32).
 
 ## 3. Drukke bestanden
 
