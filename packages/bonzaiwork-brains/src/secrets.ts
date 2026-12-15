@@ -16,16 +16,19 @@ const SECRET_FILE_NAMES: Array<[RegExp, string]> = [
 
 const SECRET_CONTENT: Array<[RegExp, string]> = [
   [/-----BEGIN (?:RSA |DSA |EC |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/, "privésleutel"],
-  // LiteLLM virtual keys and OpenAI/Anthropic-style keys.
+  // LiteLLM virtual keys and OpenAI/Anthropic-style keys. The word boundary stays: without it ordinary names would be
+  // refused (`risk-ant-analyse`, `task-proj-planning`; measured in ronde 8, V10).
   [/\bsk-(?:ant-|proj-|svcacct-)?[A-Za-z0-9_-]{20,}/, "API-sleutel"],
   // A fixed prefix that no word has: no word boundary, so a letter before or a `_` after does not hide the key
   // (delen-op-verzoek fase 5, ronde 7 S5). Stripe's prefix ends ordinary names (`task_live_`): only not after a letter or digit.
   [/gh[pousr]_[A-Za-z0-9]{36,}/, "GitHub-token"],
   [/github_pat_[A-Za-z0-9_]{60,}/, "GitHub-token"],
   [/glpat-[A-Za-z0-9_-]{20,}/, "GitLab-token"],
-  [/(?:AKIA|ASIA)[0-9A-Z]{16}/, "AWS-sleutel"],
-  [/AIza[0-9A-Za-z_-]{35}/, "Google-sleutel"],
-  [/\bxox[abposr]-[A-Za-z0-9-]{10,}/, "Slack-token"],
+  // Not inside a run of capitals and digits (a word in capitals with the prefix in it), and not inside base64 (ronde 8,
+  // V10): not after a letter, digit or `+`. A `/` stays allowed before it: that is also where a folder ends in a path.
+  [/(?<![0-9A-Z])(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/, "AWS-sleutel"],
+  [/(?<![A-Za-z0-9+])AIza[0-9A-Za-z_-]{35}/, "Google-sleutel"],
+  [/xox[abposr]-[A-Za-z0-9-]{10,}/, "Slack-token"],
   [/(?<![A-Za-z0-9])(?:sk|rk)_live_[A-Za-z0-9]{20,}/, "Stripe-sleutel"],
   [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, "token"],
 ];

@@ -33,7 +33,7 @@ test("S5: een sleutel met een vast voorvoegsel wordt ook gezien met een letter e
   const pat = ["github", "_pat_"].join("") + "C".repeat(60);
   const gl = ["gl", "pat-"].join("") + "D".repeat(20);
   const stripe = ["sk", "_live_"].join("") + "E".repeat(24);
-  for (const text of [`${gh}_`, `x${gh}`, `key${aws}`, `${aws}_`, `x${google}`, `${google}x`, `x${pat}`, `x${gl}`, `key_${stripe}`, `${stripe}_`]) {
+  for (const text of [`${gh}_`, `x${gh}`, `key${aws}`, `${aws}_`, `_${google}`, `${google}x`, `x${pat}`, `x${gl}`, `key_${stripe}`, `${stripe}_`]) {
     expect([text, secretIn("", `zie ${text} hier`)?.reason ?? null]).not.toEqual([text, null]);
     expect([text, sharedPathRefusal(`notities/${text}.md`)]).toEqual([text, "secret"]);
   }

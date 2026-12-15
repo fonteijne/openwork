@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { APP_RULES } from "../src/personal.ts";
 import {
-  appendsTo, notesProblems, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
+  appendsTo, notesProblems, runsInObsidian, secretIn, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
 } from "../src/share.ts";
 
 /** One new note through the rules of a proposal. */
@@ -266,4 +266,20 @@ test("een knop van Meta Bind (meta-bind-button) voert code of een commando uit b
     "- ~~~meta-bind-button\nlabel: x\nactions:\n  - type: command\n    command: x\n~~~\n",
   ]) expect([code, runsInObsidian(code)]).toEqual([code, true]);
   expect(runsInObsidian("```meta-bind\nINPUT[toggle:x]\n```")).toBe(false);
+});
+
+test("de patronen voor geheimen raken geen gewone hoofdletters of base64, en zien een Slack-token ook na een letter (ronde 8, V10)", () => {
+  const aws = ["AK", "IA"].join("") + "ABCDEFGHIJKLMNOP";
+  const google = ["AI", "za"].join("") + "B".repeat(35);
+  const slack = ["xo", "xb-"].join("") + "1234567890-abcdef";
+  // A run of capitals and digits with the prefix inside it, visibly made up.
+  const capitals = ["X".repeat(3) + "ASIA" + "ABCDEFGHIJKLMNOP", "Q".repeat(2) + "AKIA" + "Z".repeat(16) + "7"];
+  for (const text of [...capitals, `X${aws}`, `${aws}9`, `data:image/png;base64,iVBORw0KGgo${google}`, `abc+${google}`]) {
+    expect([text, secretIn("", `zie ${text} hier`)]).toEqual([text, null]);
+  }
+  for (const text of [aws, `key${aws}`, `${aws}_`, google, `_${google}`, `=${google}`, `notities/${google}`, slack, `token${slack}`]) {
+    expect([text, secretIn("", `zie ${text} hier`)?.reason ?? null]).not.toEqual([text, null]);
+  }
+  // Without the word boundary before `sk-ant-` and `sk-proj-`, these ordinary names would be refused: it stays.
+  for (const path of ["notities/risk-ant-analyse-van-het-project-beta.md", "notities/task-proj-planning-overzicht-2026.md"]) expect([path, sharedPathRefusal(path)]).toEqual([path, null]);
 });
