@@ -116,3 +116,47 @@ export const SYNC_MESSAGES = {
   keepFolderInPlace: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (${path}). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;
+
+/**
+ * What `brein_delen` answers the AI (delen-op-verzoek fase 5, D1, D14): one sentence per problem with the path
+ * (and for a secret the line, never the text), so that it can fix it and offer again. The user reads none of
+ * these; what the user reads is in the app (`copy.ts`), from the codes.
+ */
+export const SHARE_MESSAGES = {
+  proposed: (count: number, project: string) => `De deelkaart staat bij de gebruiker (${count === 1 ? "één notitie" : `${count} notities`} voor het team van ${project}). Stop nu. Schrijf niets meer en zeg niet dat het gedeeld is: dat gebeurt pas als de gebruiker klikt.`,
+  noSession: "Ik weet niet uit welke chat dit komt; delen lukt nu niet.",
+  noLayer: "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.",
+  readOnly: "Op dit apparaat kun je niet delen.",
+  busy: "Er wordt al iets gedeeld uit deze chat; wacht tot dat klaar is.",
+  unreadable: "De gedeelde laag van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij op het tabblad Brein kijkt.",
+  refused: (problems: readonly string[]) => `Niet aangeboden. Los dit op en bied alles opnieuw aan met brein_delen:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
+  title: {
+    empty: "Geef een titel: één regel die zegt wat je deelt.",
+    too_long: (limit: number) => `De titel is langer dan ${limit} tekens.`,
+    not_one_line: "De titel is één regel, zonder regeleinden of onzichtbare tekens.",
+  },
+  count: (limit: number) => `Bied 1 tot ${limit} notities tegelijk aan.`,
+  total: (bytes: number) => `De notities zijn samen groter dan ${megabytes(bytes)}; bied minder tegelijk aan.`,
+  shape: "Elke notitie heeft een pad en een inhoud, allebei tekst.",
+  twice: (path: string) => `${path} staat twee keer in dit voorstel (of twee keer met bijna dezelfde naam).`,
+  path: {
+    form: (path: string) => `${path} is geen geldig pad: gebruik mappen en een naam zonder \\ : * ? " < > | # ^ [ ], zonder punt of spatie aan het begin of eind, en geen naam die Windows niet toelaat (zoals aux of con).`,
+    too_long: (path: string) => `${path} is een te lang pad; kies kortere namen.`,
+    not_note: (path: string) => `${path} is geen notitie: alleen een .md-bestand kan gedeeld worden.`,
+    hidden: (path: string) => `${path} heeft een naam die met een punt begint; zo'n verborgen bestand of map deelt BonzaiWork niet.`,
+    app_folder: (path: string) => `${path} staat in een map van de AI, van Obsidian of van BonzaiWork; daar zet BonzaiWork geen notitie.`,
+    instructions: (path: string) => `${path} is een bestand met instructies voor de AI van het team; dat deelt BonzaiWork niet.`,
+    harness: (path: string) => `${path} staat in HARNESS/, de werkwijzen van het team; die verandert BonzaiWork niet.`,
+    system: (path: string) => `${path} staat in _system/; daar kan alleen Index.md een regel krijgen.`,
+  },
+  team: {
+    near_name: (path: string, existing: string) => `${path}: er staat al een notitie met bijna dezelfde naam: ${existing}; gebruik precies die naam.`,
+    in_the_way: (path: string) => `${path}: op die plek staat in het team een map, of een bestand waar jouw map zou komen. Kies een andere plek.`,
+    ignored: (path: string) => `${path}: het team deelt dit pad niet. Kies een andere plek.`,
+    not_a_note: (path: string) => `${path} is in het team geen gewone notitie (bijvoorbeeld een snelkoppeling); die verandert BonzaiWork niet.`,
+    too_large: (path: string) => `${path} is in het team te groot om te wijzigen.`,
+  },
+  tooLarge: (path: string, limit: number) => `${path} is te groot om te delen (meer dan ${megabytes(limit)}); splits hem op.`,
+  secret: (path: string, line: number | null, reason: string) => `In ${path}${line ? ` (regel ${line})` : ""} staat iets wat op een ${reason} lijkt; haal het weg.`,
+  obsidian: (path: string) => `${path} bevat code die Obsidian bij een collega uitvoert (een codeblok dataviewjs, inline $= of <% %> van Templater); haal die weg.`,
+} as const;

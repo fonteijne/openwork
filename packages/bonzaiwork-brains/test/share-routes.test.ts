@@ -1,11 +1,18 @@
 import { afterEach, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks } from "../src/server-hooks.ts";
 import { BRAIN_TOOLS } from "../src/mcp.ts";
-import { NOT_SHARED_FOLDER, SHARE_LIMITS, SHARE_TOOL, SHARE_TOOL_NAME } from "../src/share.ts";
+import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
+import { SHARE_LIMITS, SHARE_TOOL_NAME } from "../src/share.ts";
 import { createWorld, type World } from "./world.ts";
 
+/**
+ * Delen op verzoek, fase 5 (D1 to D5, D14, D17, D18): `brein_delen` through the real MCP route and the decision
+ * route, against a bare repository as the team. As an attacker: the AI cannot pick the project or the chat, cannot
+ * say yes, and what is on the card is what goes; nothing else.
+ */
 let world: World;
 let hooks: BrainsServerHooks;
 afterEach(async () => {
@@ -13,61 +20,279 @@ afterEach(async () => {
   await world?.dispose();
 });
 
-const host: BrainsHost = {
-  port: 4242,
-  engineConfigDirectory: "/engine/config",
-  readOnly: false,
-  updateEngineMcp: async () => true,
-  setEngineGlobalContext: async () => {},
-  workspaces: () => [],
-  reloadEngineProviders: async () => {},
-  onSessionActivity: () => () => {},
-  runningSessions: async () => [],
-  followSessions: async () => true,
-  sessionInfo: async (id) => ({ id, title: "Chat", parentId: null }),
-  log: () => {},
-};
+type FakeHost = BrainsHost & { workspaceList: Array<{ id: string; path: string }>; mcp: Record<string, Record<string, unknown> | null>; emit(activity: SessionActivity): void; parents: Record<string, string> };
 
-async function call(path: string, method: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
+function fakeHost(): FakeHost {
+  const listeners = new Set<(activity: SessionActivity) => void>();
+  const host: FakeHost = {
+    port: 4242, engineConfigDirectory: "/engine/config", readOnly: false, mcp: {}, workspaceList: [], parents: {},
+    updateEngineMcp: async (servers) => { Object.assign(host.mcp, servers); return true; },
+    setEngineGlobalContext: async () => {},
+    workspaces: () => host.workspaceList,
+    reloadEngineProviders: async () => {},
+    onSessionActivity: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    runningSessions: async () => [],
+    followSessions: async () => true,
+    sessionInfo: async (id) => ({ id, title: "Een chat", parentId: host.parents[id] ?? null }),
+    log: () => {},
+    emit: (activity) => { for (const listener of listeners) listener(activity); },
+  };
+  return host;
+}
+
+async function call(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const method = init.method ?? "GET";
   const route = hooks.routes.find((candidate) => candidate.method === method && new RegExp(`^${candidate.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`).test(path));
   if (!route) throw new Error(`no route ${method} ${path}`);
   const names = [...route.path.matchAll(/:([a-zA-Z]+)/g)].map((match) => match[1]);
   const values = new RegExp(`^${route.path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`).exec(path)?.slice(1) ?? [];
   const params = Object.fromEntries(names.map((name, index) => [name, values[index]]));
-  const request = new Request(`http://local${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  const response = await route.handle(request, params);
+  const response = await route.handle(new Request(`http://local${path}`, { method, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) }), params);
   return { status: response.status, body: await response.json() };
 }
 
-async function started() {
-  world = await createWorld({});
-  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
-  await hooks.start(host);
+const until = async (check: () => Promise<boolean> | boolean, label: string) => {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    if (await check()) return;
+    await Bun.sleep(20);
+  }
+  throw new Error(`timed out: ${label}`);
+};
+
+let rpcId = 0;
+/** `tools/call` the way the engine sends it, through the MCP route with the engine's token; `session` goes in `_meta` (v2). */
+async function tool(host: FakeHost, args: Record<string, unknown>, session: string | null, raw?: string): Promise<{ status: number; text: string; isError: boolean }> {
+  const route = hooks.routes.find((candidate) => candidate.method === "POST" && candidate.path === "/bonzaiwork/brains/mcp");
+  const headers = host.mcp.breinen?.headers;
+  const authorization = typeof headers === "object" && headers !== null ? String(Reflect.get(headers, "authorization")) : "";
+  const body = raw ?? JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "tools/call", params: { name: SHARE_TOOL_NAME, arguments: args, ...(session ? { _meta: { "ai.opencode/sessionID": session, progressToken: 1 } } : {}) } });
+  const response = await route?.handle(new Request("http://local/bonzaiwork/brains/mcp", { method: "POST", headers: { authorization }, body }), {});
+  if (!response) throw new Error("no MCP route");
+  const answer: unknown = await response.json().catch(() => null);
+  const result: unknown = typeof answer === "object" && answer !== null ? Reflect.get(answer, "result") : null;
+  const content: unknown = typeof result === "object" && result !== null ? Reflect.get(result, "content") : null;
+  const first: unknown = Array.isArray(content) ? content[0] : null;
+  const text = typeof first === "object" && first !== null ? String(Reflect.get(first, "text")) : JSON.stringify(answer);
+  return { status: response.status, text, isError: typeof result === "object" && result !== null && Reflect.get(result, "isError") === true };
 }
 
-test("the share list route answers an empty list for everyone who may read", async () => {
-  await started();
-  const route = hooks.routes.find((candidate) => candidate.method === "GET" && candidate.path === "/bonzaiwork/brains/shares");
-  expect(route?.auth).toBe("client");
-  expect(await call("/bonzaiwork/brains/shares", "GET")).toEqual({ status: 200, body: { shares: [] } });
+const shares = async (): Promise<Array<Record<string, unknown>>> => {
+  const listed = (await call("/bonzaiwork/brains/shares")).body.shares;
+  return Array.isArray(listed) ? listed : [];
+};
+const teamCount = async () => Number((await world.git.ok(["rev-list", "--count", "main"], { cwd: world.bare })).trim());
+const teamFile = async (path: string) => {
+  const shown = await world.git.run(["show", `main:${path}`], { cwd: world.bare });
+  return shown.exitCode === 0 ? shown.stdout : null;
+};
+
+/** A personal brain, the projects Alfa (with a shared layer on the world's repository) and Beta (without), and a chat running in each. */
+async function started(options: { author?: boolean } = {}) {
+  world = await createWorld();
+  await world.seed({ "10 Projects/Alfa/Alfa.md": "# Alfa\n", "taken.md": "# Taken\n" });
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  const host = fakeHost();
+  await hooks.start(host);
+  if (options.author !== false) await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Anna Verzonnen", email: "anna@example.invalid" } });
+  const personal = join(world.root, "Mijn agent");
+  await mkdir(personal, { recursive: true });
+  host.workspaceList = [{ id: "ws_mijn", path: personal }];
+  expect((await call("/bonzaiwork/brains/ws_mijn", { method: "PUT", body: { kind: "personal" } })).status).toBe(200);
+  for (const [id, name] of [["ws_alfa", "Alfa"], ["ws_beta", "Beta"]]) {
+    const made = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
+    host.workspaceList = [...host.workspaceList, { id, path: String(made.body.folderPath) }];
+  }
+  const started = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
+  await until(async () => (await call(`/bonzaiwork/brains/jobs/${String(started.body.jobId)}`)).body.state === "done", "shared layer");
+  for (const [workspaceId, sessionId] of [["ws_alfa", "ses_alfa"], ["ws_beta", "ses_beta"], ["ws_mijn", "ses_mijn"], ["ws_alfa", "ses_alfa2"]]) host.emit({ workspaceId, sessionId, state: "running" });
+  const werkmap = join(personal, "10 Projects", "Alfa");
+  return { host, personal, werkmap, clone: join(world.root, "state-app", "shared", "ws_alfa") };
+}
+
+const OFFER = {
+  titel: "Overleg 15 december",
+  notities: [
+    { pad: "_gedeeld/10 Projects/Alfa/Resources/2026-12-15 Overleg.md", inhoud: "---\ntype: Meeting\n---\n# Overleg\n\nPlan B.\n" },
+    { pad: "_system/Index.md", inhoud: "# Index\n\n- [[2026-12-15 Overleg]]\n" },
+  ],
+};
+
+test("de AI ziet brein_delen; de chat en het project komen uit _meta, en de kaart staat alleen in die chat", async () => {
+  const { host, clone } = await started();
+  expect(BRAIN_TOOLS.map((entry) => entry.name)).toContain(SHARE_TOOL_NAME);
+  const answer = await tool(host, { ...OFFER, project: "ws_beta", brein: "Beta", chat: "ses_beta" }, "ses_alfa");
+  expect(answer.isError).toBe(false);
+  expect(answer.text).toContain("De deelkaart staat bij de gebruiker (2 notities voor het team van Alfa)");
+  expect(answer.text).toContain("zeg niet dat het gedeeld is");
+  const [share] = await shares();
+  expect(share).toMatchObject({ projectId: "ws_alfa", chatId: "ses_alfa", title: "Overleg 15 december", state: "open", outcome: null, author: { name: "Anna Verzonnen", email: "anna@example.invalid" } });
+  expect(share.notes).toEqual([
+    { path: "10 Projects/Alfa/Resources/2026-12-15 Overleg.md", content: OFFER.notities[0].inhoud, previous: null, appends: false },
+    { path: "_system/Index.md", content: OFFER.notities[1].inhoud, previous: null, appends: true },
+  ]);
+  expect(String(share.id)).toMatch(/^share_[0-9a-f]{12}$/);
+  // Nothing went anywhere yet: not to the team, not into the clone.
+  expect(await teamCount()).toBe(2);
+  expect(existsSync(join(clone, "10 Projects/Alfa/Resources"))).toBe(false);
+  // A sub-task's call is its parent's card.
+  host.parents.ses_sub = "ses_alfa2";
+  host.emit({ workspaceId: "ws_alfa", sessionId: "ses_sub", state: "running" });
+  await tool(host, { titel: "Uit een sub-taak", notities: [{ pad: "a.md", inhoud: "# A\n" }] }, "ses_sub");
+  expect((await shares()).find((entry) => entry.title === "Uit een sub-taak")?.chatId).toBe("ses_alfa2");
 });
 
-test("a share id on the decision route is not found, for accept and reject, and a preference id still is too", async () => {
-  await started();
+test("geweigerd zonder kaart: zonder sessie (engine v1), Mijn agent, een project zonder laag, een alleen-lezen-apparaat", async () => {
+  const { host } = await started();
+  expect(await tool(host, OFFER, null)).toMatchObject({ isError: true, text: "Ik weet niet uit welke chat dit komt; delen lukt nu niet." });
+  expect((await tool(host, OFFER, "ses_mijn")).text).toContain("Dit project heeft geen gedeelde laag");
+  expect((await tool(host, OFFER, "ses_beta")).text).toContain("Dit project heeft geen gedeelde laag");
+  expect((await tool(host, OFFER, "ses_onbekend")).text).toContain("Dit project heeft geen gedeelde laag");
+  host.readOnly = true;
+  expect((await tool(host, OFFER, "ses_alfa")).text).toBe("Op dit apparaat kun je niet delen.");
+  expect(await shares()).toEqual([]);
+});
+
+test("wat het hulpmiddel weigert, zegt het per pad, en er komt geen kaart; een te groot verzoek komt niet eens binnen", async () => {
+  const { host } = await started();
+  const key = `ghp_${"a".repeat(36)}`;
+  const refused = await tool(host, {
+    titel: "Iets",
+    notities: [
+      { pad: ".opencode/commands/x.md", inhoud: "# X\n" }, { pad: "AGENTS.md", inhoud: "# X\n" }, { pad: "HARNESS/vault/note-create.md", inhoud: "# X\n" },
+      { pad: "notities/sleutel.md", inhoud: `# Sleutel\n\n${key}\n` }, { pad: "notities/dv.md", inhoud: "```dataviewjs\ndv.view()\n```\n" },
+      { pad: "notities/groot.md", inhoud: "a".repeat(SHARE_LIMITS.noteBytes + 1) }, { pad: "10 projects/alfa/alfa.md", inhoud: "# x\n" },
+    ],
+  }, "ses_alfa");
+  expect(refused.isError).toBe(true);
+  for (const part of [".opencode/commands/x.md heeft een naam die met een punt begint", "AGENTS.md is een bestand met instructies", "HARNESS/vault/note-create.md staat in HARNESS/", "In notities/sleutel.md (regel 3) staat iets wat op een GitHub-token lijkt", "notities/dv.md bevat code die Obsidian", "notities/groot.md is te groot"]) {
+    expect(refused.text).toContain(part);
+  }
+  expect(refused.text).not.toContain(key);
+  // Against the team's version: another spelling of what is there.
+  expect((await tool(host, { titel: "Iets", notities: [{ pad: "10 projects/alfa/alfa.md", inhoud: "# x\n" }] }, "ses_alfa")).text).toContain("er staat al een notitie met bijna dezelfde naam: 10 Projects");
+  for (const titel of ["", "a\nb", "x".repeat(101)]) expect((await tool(host, { titel, notities: [{ pad: "a.md", inhoud: "x" }] }, "ses_alfa")).isError).toBe(true);
+  expect((await tool(host, { titel: "x", notities: [] }, "ses_alfa")).text).toContain("Bied 1 tot 20 notities");
+  expect((await tool(host, { titel: "x", notities: Array.from({ length: 21 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "x" })) }, "ses_alfa")).isError).toBe(true);
+  expect((await tool(host, { titel: "x", notities: [{ pad: "a.md", inhoud: "x" }, { pad: "A.md", inhoud: "y" }] }, "ses_alfa")).text).toContain("twee keer");
+  expect(await shares()).toEqual([]);
+  const huge = await tool(host, {}, "ses_alfa", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: SHARE_TOOL_NAME, arguments: { titel: "x", notities: [{ pad: "a.md", inhoud: "a".repeat(SHARE_LIMITS.requestBytes) }] } } }));
+  expect(huge.status).toBe(413);
+  expect(await shares()).toEqual([]);
+});
+
+test("het akkoord: alleen met de versie van de kaart en het token van de host; dan precies de kaart in de hoofdbranch van het team", async () => {
+  const { host, clone, werkmap } = await started();
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  const id = String(share.id);
+  const decide = (body: Record<string, unknown>, which = id) => call(`/bonzaiwork/brains/proposals/${which}`, { method: "POST", body });
   const route = hooks.routes.find((candidate) => candidate.method === "POST" && candidate.path === "/bonzaiwork/brains/proposals/:proposalId");
   expect(route?.auth).toBe("host-token");
-  for (const decision of ["accept", "reject"]) {
-    const answer = await call("/bonzaiwork/brains/proposals/share_0123456789ab", "POST", { decision, version: "abc" });
-    expect(answer.status).toBe(404);
-    expect(answer.body).toMatchObject({ code: "proposal_not_found" });
-  }
-  expect((await call("/bonzaiwork/brains/proposals/share_0123456789ab", "POST", { decision: "maybe" })).body).toMatchObject({ code: "invalid_decision" });
+  expect(hooks.routes.find((candidate) => candidate.path === "/bonzaiwork/brains/shares")?.auth).toBe("client");
+  expect((await decide({ decision: "accept" })).body).toMatchObject({ code: "version_missing" });
+  expect((await decide({ decision: "accept", version: "0".repeat(64) })).body).toMatchObject({ code: "share_changed" });
+  expect((await decide({ decision: "maybe", version: share.version })).body).toMatchObject({ code: "invalid_decision" });
+  expect((await decide({ decision: "accept", version: share.version }, "share_000000000000")).status).toBe(404);
+  expect(await teamCount()).toBe(2);
+  // What is in shares.json on disk changes nothing: the server shares from memory.
+  const file = join(world.root, "state-app", "shares.json");
+  await writeFile(file, (await readFile(file, "utf8")).replaceAll("Plan B.", "Plan C, van buiten"));
+  // Something changed in the clone outside BonzaiWork and in the werkmap does not go along either.
+  await writeFile(join(clone, "stiekem.md"), "# Niet op de kaart\n");
+  await writeFile(join(werkmap, "eigen.md"), "# Van mij\n");
+  const accepted = await decide({ decision: "accept", version: share.version });
+  expect(accepted.status).toBe(200);
+  const done = accepted.body.share;
+  expect(done).toMatchObject({ id, state: "shared", outcome: { problem: null, keptIn: null, later: false } });
+  expect(await teamCount()).toBe(3);
+  expect(await teamFile("10 Projects/Alfa/Resources/2026-12-15 Overleg.md")).toBe(OFFER.notities[0].inhoud);
+  expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
+  expect(await teamFile("stiekem.md")).toBeNull();
+  expect(await teamFile("eigen.md")).toBeNull();
+  const commit = (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim();
+  expect(typeof done === "object" && done !== null ? Reflect.get(Reflect.get(done, "outcome"), "commit") : null).toBe(commit);
+  expect(await world.git.ok(["log", "-1", "--format=%an <%ae>%n%B", "main"], { cwd: world.bare })).toBe("Anna Verzonnen <anna@example.invalid>\nOverleg 15 december\n\nGedeeld via BonzaiWork\n\n");
+  // The werkmap shows it through _gedeeld at once; the clone is the team's.
+  expect(await readFile(join(werkmap, "_gedeeld", "_system", "Index.md"), "utf8")).toBe(OFFER.notities[1].inhoud);
+  expect((await world.git.ok(["status", "--porcelain"], { cwd: clone })).trim()).toBe("");
+  // Twice is once.
+  expect((await decide({ decision: "accept", version: share.version })).body).toMatchObject({ code: "share_decided" });
+  expect((await decide({ decision: "reject", version: share.version })).body).toMatchObject({ code: "share_decided" });
 });
 
-test("the tool is a contract only: the AI is not offered it yet, and the limits live in one place", () => {
-  expect(BRAIN_TOOLS.map((tool) => tool.name)).not.toContain(SHARE_TOOL_NAME);
-  expect(SHARE_TOOL.name).toBe("brein_delen");
-  expect(SHARE_TOOL.inputSchema.properties.notities.maxItems).toBe(SHARE_LIMITS.notes);
-  expect(SHARE_LIMITS).toMatchObject({ notes: 20, noteBytes: 256 * 1024, totalBytes: 1024 * 1024 });
-  expect(NOT_SHARED_FOLDER).toBe("Niet gedeeld");
+test("een tweede voorstel in dezelfde chat vervangt het eerste; een andere chat heeft zijn eigen kaart", async () => {
+  const { host } = await started();
+  await tool(host, OFFER, "ses_alfa");
+  const [first] = await shares();
+  await tool(host, { titel: "Ander voorstel", notities: [{ pad: "b.md", inhoud: "# B\n" }] }, "ses_alfa");
+  await tool(host, { titel: "Uit de andere chat", notities: [{ pad: "c.md", inhoud: "# C\n" }] }, "ses_alfa2");
+  const listed = await shares();
+  expect(listed.map((share) => [share.chatId, share.title])).toEqual([["ses_alfa", "Ander voorstel"], ["ses_alfa2", "Uit de andere chat"]]);
+  const old = await call(`/bonzaiwork/brains/proposals/${String(first.id)}`, { method: "POST", body: { decision: "accept", version: first.version } });
+  expect([old.status, old.body.code]).toEqual([404, "proposal_not_found"]);
+  expect(await teamCount()).toBe(2);
+});
+
+test("niet delen: het voorstel en zijn inhoud gaan meteen weg, en er gaat niets", async () => {
+  const { host } = await started();
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  const rejected = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "reject", version: share.version } });
+  expect(rejected.body.share).toMatchObject({ state: "rejected", notes: [] });
+  expect(await shares()).toEqual([]);
+  expect(await readFile(join(world.root, "state-app", "shares.json"), "utf8")).not.toContain("Plan B");
+  expect(await teamCount()).toBe(2);
+});
+
+test("zonder ingestelde naam en e-mail geen akkoord, en er gebeurt niets; een alleen-lezen-apparaat beslist niets", async () => {
+  const { host } = await started({ author: false });
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  expect(share.author).toBeNull();
+  const refused = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect([refused.status, refused.body.code]).toEqual([409, "author_missing"]);
+  expect((await shares())[0]).toMatchObject({ state: "open" });
+  host.readOnly = true;
+  const viewer = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect([viewer.status, viewer.body.code]).toEqual([403, "read_only"]);
+  expect(await teamCount()).toBe(2);
+});
+
+test("conflict: niets gedeeld, de eigen versie in <werkmap>/Niet gedeeld/<stempel>/, vastgelegd in het persoonlijke brein, met wie het net wijzigde", async () => {
+  const { host, werkmap } = await started();
+  await tool(host, { titel: "Plan", notities: [{ pad: "10 Projects/Alfa/plan.md", inhoud: "# Plan, mijn versie\n" }, { pad: "taken.md", inhoud: "# Taken\n- [ ] van mij\n" }] }, "ses_alfa");
+  const [share] = await shares();
+  await world.seed({ "10 Projects/Alfa/plan.md": "# Plan, van een collega\n" }, "collega");
+  const before = await teamCount();
+  const decided = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect(decided.body.share).toMatchObject({ state: "conflict", outcome: { problem: "conflict", path: "10 Projects/Alfa/plan.md", by: "Teamlid", commit: null } });
+  expect(await teamCount()).toBe(before);
+  expect(await teamFile("taken.md")).toBe("# Taken\n");
+  const keptIn = String(Reflect.get(Reflect.get(Object(decided.body.share), "outcome"), "keptIn"));
+  expect(keptIn).toMatch(/^Niet gedeeld\/\d{8}-\d{6}$/);
+  expect(await readFile(join(werkmap, keptIn, "10 Projects/Alfa/plan.md"), "utf8")).toBe("# Plan, mijn versie\n");
+  expect(await readFile(join(werkmap, keptIn, "taken.md"), "utf8")).toBe("# Taken\n- [ ] van mij\n");
+  // Chats run: it is recorded in the personal brain as the user's own once they are all quiet.
+  for (const [workspaceId, sessionId] of [["ws_alfa", "ses_alfa"], ["ws_beta", "ses_beta"], ["ws_mijn", "ses_mijn"], ["ws_alfa", "ses_alfa2"]]) host.emit({ workspaceId, sessionId, state: "idle" });
+  await until(async () => JSON.stringify((await call("/bonzaiwork/brains/ws_mijn/history")).body.entries).includes(`10 Projects/Alfa/${keptIn}/taken.md`), "kept copy in the personal history");
+});
+
+test("de laag weghalen: een open voorstel vervalt zonder kopie; daarna kan geen akkoord meer iets versturen", async () => {
+  const { host, werkmap } = await started();
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
+  expect(await shares()).toEqual([]);
+  expect(existsSync(join(werkmap, "Niet gedeeld"))).toBe(false);
+  expect((await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } })).status).toBe(404);
+  expect(await teamCount()).toBe(2);
+  expect(await readdir(werkmap)).not.toContain("_gedeeld");
+});
+
+test("de AI kan de map van de app niet wijzigen: één regel op de hele staatmap", async () => {
+  await started();
+  const state = join(world.root, "state-app");
+  expect(hooks.enginePolicies()).toContainEqual({ action: "tool.use", resource: `edit:${state}/*`, effect: "deny" });
+  // And no rule asks for, or allows, the share tool: there is nothing to answer for the AI (D5).
+  expect(hooks.enginePermissions().some((rule) => rule.action.includes("brein_delen"))).toBe(false);
 });

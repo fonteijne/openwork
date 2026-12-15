@@ -4,6 +4,7 @@ import { dirname, join, posix } from "node:path";
 
 import { DREAM_NAME, DREAM_READ_TOOL } from "./dream.ts";
 import { brainPath, IDENTITY_FILES, INSTRUCTION_FILES, type IdentityFile } from "./personal.ts";
+import { SHARE_LIMITS, SHARE_TOOL, SHARE_TOOL_NAME } from "./share.ts";
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
 /**
@@ -12,7 +13,8 @@ import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
  * and never in its instructions. Other brains on this laptop are read-only;
  * brein_zoeken and brein_lezen ask the user first (engine `ask` rule). The
  * instructions change only through a card: voorkeur_voorstellen for a
- * preference, identiteit_voorstellen for `USER.md` and `SOUL.md`.
+ * preference, identiteit_voorstellen for `USER.md` and `SOUL.md`. Nothing goes to a team but through a
+ * card too: brein_delen offers notes, the user decides (sharing.ts).
  */
 export type TeamBrain = { id: string; name: string; description: string; root: string; lastSyncAt: number | null };
 
@@ -30,6 +32,11 @@ export type PersonalAccess = {
   teamBrains(): Promise<TeamBrain[]>;
   /** Brings a brain up to date before it is read, when it is quiet; never waits long. */
   refresh(id: string): Promise<void>;
+  /**
+   * `brein_delen` (delen-op-verzoek fase 5): a share card in the calling chat. `sessionId` is the chat the engine
+   * says calls (`_meta`), never an argument of the AI; null when the engine does not say.
+   */
+  share?(sessionId: string | null, args: Record<string, unknown>): Promise<{ ok: boolean; text: string }>;
 };
 
 type Json = Record<string, unknown>;
@@ -102,6 +109,7 @@ export const BRAIN_TOOLS = [
     description: `Alleen voor de droomronde ("${DREAM_NAME}"): de chats van de gebruiker sinds de vorige droomronde, in alle projecten, met wat de gebruiker en de AI schreven. Werkt niet in een andere chat.`,
     inputSchema: { type: "object", properties: {} },
   },
+  SHARE_TOOL,
 ];
 
 export function contentVersion(content: string): string {
@@ -198,9 +206,16 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
 
 const TEAM_TOOLS = new Set(["breinen_lijst", "brein_zoeken", "brein_lezen"]);
 
-export async function callBrainTool(access: PersonalAccess, name: string, args: Json): Promise<ToolResult> {
+/** The chat that calls, as the engine sends it in `params._meta` (engine v2; v1 sends none, measured in fase 5). */
+export type ToolCall = { sessionId: string | null };
+
+export async function callBrainTool(access: PersonalAccess, name: string, args: Json, call: ToolCall = { sessionId: null }): Promise<ToolResult> {
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]) : "");
   if (TEAM_TOOLS.has(name)) return teamTool(access, name, text);
+  if (name === SHARE_TOOL_NAME) {
+    const answer = access.share ? await access.share(call.sessionId, args) : { ok: false, text: "Delen is er niet op deze laptop." };
+    return answer.ok ? ok(answer.text) : refuse(answer.text);
+  }
   if (name === DREAM_READ_TOOL) {
     const read = access.dreamChats ? await access.dreamChats() : { ok: false as const, reason: "Dromen is er niet op deze laptop." };
     return read.ok ? ok(read.text) : refuse(read.reason);
@@ -277,8 +292,13 @@ export async function handleMcpRequest(request: Request, token: string, access: 
   if (request.method === "GET") return new Response(null, { status: 405, headers: { allow: "POST" } });
   if (request.method === "DELETE") return new Response(null, { status: 204 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
+  // A share proposal is the largest thing that comes in (fase 5, R3): anything larger is no call of ours.
+  const tooLarge = () => Response.json(rpcError(null, -32600, "Request too large"), { status: 413 });
+  if (Number(request.headers.get("content-length") ?? 0) > SHARE_LIMITS.requestBytes) return tooLarge();
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > SHARE_LIMITS.requestBytes) return tooLarge();
   let body: unknown;
-  try { body = JSON.parse(await request.text()); } catch { return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 }); }
+  try { body = JSON.parse(raw); } catch { return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 }); }
   const messages = Array.isArray(body) ? body : [body];
   const answers: unknown[] = [];
   for (const message of messages) {
@@ -298,8 +318,11 @@ export async function handleMcpRequest(request: Request, token: string, access: 
     } else if (method === "tools/call") {
       const name = typeof paramRecord.name === "string" ? paramRecord.name : "";
       const args: Json = typeof paramRecord.arguments === "object" && paramRecord.arguments !== null ? Object.fromEntries(Object.entries(paramRecord.arguments)) : {};
+      // Outside the arguments: the AI cannot set it (delen-op-verzoek fase 5, D1).
+      const meta: unknown = paramRecord._meta;
+      const session: unknown = typeof meta === "object" && meta !== null ? Reflect.get(meta, "ai.opencode/sessionID") : null;
       try {
-        answers.push(rpc(id, await callBrainTool(access, name, args)));
+        answers.push(rpc(id, await callBrainTool(access, name, args, { sessionId: typeof session === "string" && session ? session : null })));
       } catch (error) {
         answers.push(rpc(id, refuse(`Dat lukte niet: ${error instanceof Error ? error.message : String(error)}`)));
       }

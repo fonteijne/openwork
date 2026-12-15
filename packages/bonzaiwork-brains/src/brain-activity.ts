@@ -234,6 +234,8 @@ export function createBrainActivity(options: BrainActivityOptions) {
     /** Every chat that runs now, wherever. */
     liveSessions: (): string[] => [...running.values()].flatMap((set) => [...set]),
     sessionsIn: (workspaceId: string): readonly string[] => [...(running.get(workspaceId) ?? [])],
+    /** The workspace a running chat is in, as the events and the pull tell; null when it is not known to run. */
+    workspaceOf: (sessionId: string): string | null => [...running].find(([, set]) => set.has(sessionId))?.[0] ?? null,
     /** A scope whose chats went quiet but whose turn is not recorded yet. */
     quietPending: (): boolean => timers.size > 0,
     engineRunning,

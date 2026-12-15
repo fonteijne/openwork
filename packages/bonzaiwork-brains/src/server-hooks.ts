@@ -20,7 +20,7 @@ import { remoteProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
-import type { ShareProposalView } from "./share.ts";
+import { createSharing } from "./sharing.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 import { isRecord } from "./trust.ts";
@@ -372,6 +372,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       git, record, author, checkedOut, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record),
       // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
       keepIn: () => (record.kind === "project" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
+      // Online again: what waited to be shared with this layer's team goes now (delen-op-verzoek fase 5, D11).
+      ...(record.kind === "project" ? { updated: () => { void sharing.retry(record.id).catch((error: unknown) => log("warn", "waiting share not retried", { brain: record.id, error: String(error) })); } } : {}),
     });
   }
 
@@ -429,9 +431,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         { action: "tool.use", resource: `edit:${folder}`, effect: "deny" },
       ]),
       ...managedSkillFolders().map((folder): EnginePolicy => ({ action: "tool.use", resource: `read:${folder}`, effect: "allow" })),
-      // The copies of the team's skills (ronde 3, H1): the AI reads a skill's attachments there without a
-      // rule, and writes there without asking unless this closes it (measured, C4 `c4.copy.write-open`).
-      ...absoluteFolder(contextRoot).map((folder): EnginePolicy => ({ action: "tool.use", resource: `edit:${folder}`, effect: "deny" })),
+      // The app's own folder (delen-op-verzoek fase 5, R12): the AI's tools write nothing there: not in the share
+      // proposals, the preferences cards, brains.json, the clones or the copies of the team's skills (ronde 3, H1),
+      // whose attachments it reads without a rule (measured, C4 `c4.state.*` and `c4.copy.*`).
+      ...absoluteFolder(stateDirectory).map((folder): EnginePolicy => ({ action: "tool.use", resource: `edit:${folder}`, effect: "deny" })),
       ...folders.flatMap((folder): EnginePolicy[] => [
         { action: "tool.use", resource: `read:${escape(folder)}/*`, effect: "deny" },
         { action: "tool.use", resource: `edit:${escape(folder)}/*`, effect: "deny" },
@@ -490,10 +493,15 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return newest;
   }
 
-  /** After the user changed their own skills: recorded in the personal brain's history and live in the engine. */
-  async function personalChanged(own: BrainSync): Promise<void> {
+  /** The user's own change in the personal brain: recorded now, or as their own once every chat is quiet. */
+  async function ownChange(own: BrainSync): Promise<void> {
     if (!chatsWriteIn(own.snapshot)) await own.share();
     else personalOwnPending = true;
+  }
+
+  /** After the user changed their own skills: recorded in the personal brain's history and live in the engine. */
+  async function personalChanged(own: BrainSync): Promise<void> {
+    await ownChange(own);
     await refreshGlobalContext();
   }
 
@@ -620,7 +628,43 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       return proposal.id;
     },
     dreamChats: () => dreaming.read(),
+    share: (sessionId, args) => sharing.propose(sessionId, args),
   };
+
+  /**
+   * The workspace a chat runs in, as the events, the pull or the engine tell, and the chat the user sees (a
+   * sub-task's parent). Only from the engine: the AI has no say in it (delen-op-verzoek fase 5, D1).
+   */
+  async function chatOf(sessionId: string): Promise<{ workspaceId: string | null; chatId: string }> {
+    const { id: chatId } = await rootChat(sessionId);
+    let workspaceId = activity.workspaceOf(sessionId) ?? activity.workspaceOf(chatId);
+    for (const [id, sync] of syncs) {
+      if (workspaceId) break;
+      if (sync.snapshot.kind !== "project") continue;
+      const live = await host?.runningSessions(id).catch(() => null);
+      if (live?.includes(sessionId) || live?.includes(chatId)) workspaceId = id;
+    }
+    return { workspaceId, chatId };
+  }
+
+  // Delen op verzoek, fase 5: share proposals and the one way to the team (sharing.ts).
+  const sharing = createSharing({
+    file: join(stateDirectory, "shares.json"),
+    layer: (id) => {
+      const sync = syncs.get(id);
+      return sync?.snapshot.kind === "project" ? sync : null;
+    },
+    werkmap: (id) => host?.workspaces().find((workspace) => workspace.id === id)?.path ?? null,
+    author: () => registry.author,
+    readOnly: () => host?.readOnly ?? true,
+    chatOf,
+    refresh: (id) => access.refresh(id),
+    recordPersonal: async () => {
+      const own = personal();
+      if (own) await ownChange(own);
+    },
+    log: (level, message, fields) => log(level, message, fields),
+  });
 
   /**
    * Accepted: a preference goes into _meta/voorkeuren.md, a change to USER.md or SOUL.md replaces
@@ -894,10 +938,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (made.code === "name_too_long") return failure(400, made.code, "The name is too long for a folder.");
       return failure(400, made.code, "No folder can be made from this name.");
     }
-    if (made.written.length) {
-      if (!chatsWriteIn(own.snapshot)) await own.share();
-      else personalOwnPending = true;
-    }
+    if (made.written.length) await ownChange(own);
     log("info", "project folder ready", { written: made.written.length });
     return json({ folderPath: made.folderPath });
   }
@@ -1044,9 +1085,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     // A job that did not register (or could not) clears its own folder.
     const clearing = (await Promise.all(fetching.map((job) => job.registering?.then(() => true, () => false) ?? false))).includes(false);
     const found = known(workspaceId);
-    found?.dispose();
     syncs.delete(workspaceId);
+    // What runs in the layer's queue (sharing above all) finishes first (R15); nothing new starts there.
+    await found?.close();
     await registry.remove(workspaceId);
+    await sharing.layerGone(workspaceId);
     // Only BonzaiWork's own folder is deleted, never a folder an older version registered. The link
     // in the werkmap goes first, with `unlink`: the clone is never deleted through it.
     if (LAYER_ID.test(workspaceId)) await unlinkLayer(workspaceId);
@@ -1157,22 +1200,19 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       },
     },
     { method: "GET", path: "/bonzaiwork/brains/proposals", auth: "client", handle: async () => json({ proposals }) },
-    // Delen op verzoek, fase 5 (contract): the list of share proposals. Empty until the share flow is built.
-    {
-      method: "GET", path: "/bonzaiwork/brains/shares", auth: "client",
-      handle: async () => {
-        const shares: ShareProposalView[] = [];
-        return json({ shares });
-      },
-    },
+    // Delen op verzoek, fase 5: the share proposals of every chat (sharing.ts).
+    { method: "GET", path: "/bonzaiwork/brains/shares", auth: "client", handle: async () => json({ shares: await sharing.list() }) },
     {
       method: "POST", path: "/bonzaiwork/brains/proposals/:proposalId", auth: "host-token",
       handle: async (request, params) => {
         const body = (await readBody(request)) ?? {};
         const decision = body.decision === "accept" ? "accept" : body.decision === "reject" ? "reject" : null;
         if (!decision) return failure(400, "invalid_decision", "Send accept or reject.");
-        // A share proposal (`share_…`) is decided on the same route; none exists yet.
-        if (params.proposalId.startsWith("share_")) return failure(404, "proposal_not_found", "Proposal not found.");
+        // A share proposal (`share_…`) is decided on the same route, with the version its card showed (D3).
+        if (params.proposalId.startsWith("share_")) {
+          const decided = await sharing.decide(params.proposalId, decision, text(body, "version") ?? "");
+          return decided.ok ? json({ share: decided.share }) : failure(decided.status, decided.code, decided.code);
+        }
         return decide(params.proposalId, decision, text(body, "text") || null);
       },
     },
@@ -1342,6 +1382,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     /** Tests: the tools without the engine. */
     personalAccess: access,
+    /**
+     * The one writer to a project's team (delen-op-verzoek fase 5, D15): the share proposals use it, and fase 6 (a
+     * to-do ticked in the shared layer) will. The notes are made by the server from the action, never from a request.
+     */
+    shareToTeam: sharing.shareToTeam,
     /** Tests: the nightly dream without the clock. */
     dreaming,
     async start(next: BrainsHost) {
@@ -1355,8 +1400,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await ensureKnownHosts(sshOptions.knownHostsFile);
         await registry.load();
         await loadProposals();
+        await sharing.load();
         await dreaming.load();
         await reconcile();
+        // What waited for a connection when the app stopped is tried again (D11, step 12).
+        for (const id of sharing.waitingLayers()) void sharing.retry(id).catch((error: unknown) => log("warn", "waiting share not retried", { brain: id, error: String(error) }));
         await refreshGlobalContext();
         // The engine reaches the brain tools in every project through this one entry (plan §5.2).
         await next.updateEngineMcp({

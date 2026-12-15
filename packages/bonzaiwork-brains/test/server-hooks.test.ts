@@ -417,11 +417,14 @@ test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen e
   for (const open of ["read:_gedeeld/*", "read:_gedeeld", "external_directory:_gedeeld/*"]) expect(resources).not.toContain(`tool.use deny ${open}`);
 });
 
-test("de kopieën van de skills van het team: dicht voor schrijven, lezen zonder regel; nooit een regel die de staatmap of de klonen opent (ronde 3, H1)", async () => {
+test("de map van de app, met de kopieën van de skills van het team: dicht voor schrijven, lezen zonder regel; nooit een regel die de staatmap of de klonen opent (ronde 3, H1; fase 5, R12)", async () => {
   await personalWorld([]);
   const state = join(world.root, "state-app");
   const rules = hooks.enginePolicies().filter((policy) => policy.resource.includes(state));
-  expect(rules.filter((policy) => policy.resource.includes(join(state, "context")))).toEqual([{ action: "tool.use", resource: `edit:${join(state, "context")}/*`, effect: "deny" }]);
+  // One rule for the whole folder (shares.json, proposals.json, brains.json, the clones, the copies): no rule of its own for the copies.
+  expect(rules.filter((policy) => policy.resource === `edit:${state}/*`)).toEqual([{ action: "tool.use", resource: `edit:${state}/*`, effect: "deny" }]);
+  expect(rules.filter((policy) => policy.resource.includes(join(state, "context")))).toEqual([]);
+  expect(rules.filter((policy) => policy.action === "tool.use" && policy.resource.startsWith("read:"))).toEqual([]);
   expect(rules.filter((policy) => policy.effect === "allow")).toEqual([]);
 });
 
