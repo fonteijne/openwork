@@ -23,7 +23,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
 status: draft
 ---
 # Breinen

@@ -15,7 +15,7 @@ sources:
     resource: ../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
 status: draft
-generated: {by: claude-code, at: 2026-12-15T16:12:30.161Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
 ---
 # Het projectmodel
 

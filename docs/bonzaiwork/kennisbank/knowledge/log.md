@@ -1,6 +1,21 @@
 # Logboek
 
 ## 2026-12-15
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Project](begrippen/project.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De deelkaart staat in de chat zelf, zonder sneltoetsen](besluiten/breinen/deelkaart-in-de-chat.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Delen pas als alles op de kaart gezien is](besluiten/breinen/delen-pas-na-alles-gezien.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Wat op de kaart staat, is wat er gaat](besluiten/breinen/kaart-toont-wat-er-gaat.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Na een herstart staat alles wat onderweg was weer open](besluiten/breinen/na-herstart-weer-open.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Het voorstel staat bij de server, niet in de werkmap](besluiten/breinen/voorstel-staat-bij-de-server.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op worktree-agent-a36a44957be3085fb
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a36a44957be3085fb
 * **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-a36a44957be3085fb
@@ -16,32 +31,20 @@
 * **Creation**: [De deelkaart staat in de chat zelf, zonder sneltoetsen](besluiten/breinen/deelkaart-in-de-chat.md) - sessie op worktree-agent-a36a44957be3085fb
 * **Creation**: [Delen pas als alles op de kaart gezien is](besluiten/breinen/delen-pas-na-alles-gezien.md) - sessie op worktree-agent-a36a44957be3085fb
 * **Creation**: [Na een herstart staat alles wat onderweg was weer open](besluiten/breinen/na-herstart-weer-open.md) - sessie op worktree-agent-a36a44957be3085fb
-* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Alleen de gebruiker geeft akkoord, met het token van de host](besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Alles of niets bij een conflict, behalve voor taken, hubs en de index](besluiten/breinen/alles-of-niets-bij-conflict.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [BonzaiWork-onderdelen met versie en skills in drie lagen](besluiten/breinen/bonzaiwork-onderdelen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen kan niet op engine v1, omdat hij niet meestuurt uit welke chat een aanroep komt](besluiten/breinen/delen-niet-op-engine-v1.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Een gedeelde notitie noemt de chat nergens als bron](besluiten/breinen/gedeelde-notitie-noemt-chat-niet.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Wat op de kaart staat, is wat er gaat](besluiten/breinen/kaart-toont-wat-er-gaat.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Na een mislukte verzending staat de eigen versie in Niet gedeeld](besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [De naam en het e-mailadres staan op de kaart, zonder stille terugval](besluiten/breinen/naam-en-email-op-de-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Wat niet gekozen is, bestaat niet voor de notities, en de AI leest na als een collega](besluiten/breinen/niet-gekozen-bestaat-niet.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Per beurt vastleggen en versturen](besluiten/breinen/per-beurt-vastleggen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Voorkeuren alleen via een voorstelkaart](besluiten/breinen/voorkeuren-via-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Het voorstel staat bij de server, niet in de werkmap](besluiten/breinen/voorstel-staat-bij-de-server.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Vertrouwen per gebruiker](besluiten/breinen/vertrouwen-per-gebruiker.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Project](begrippen/project.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Alleen SSH met de sleutels die er al zijn](besluiten/breinen/alleen-ssh.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Modi per brein](besluiten/breinen/modi-per-brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Synchronisatie is code, geen instructie](besluiten/breinen/sync-is-code.md) - sessie op claude/laughing-thompson-1ta5vn
