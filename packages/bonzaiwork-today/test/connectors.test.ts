@@ -19,6 +19,7 @@ let calls: Call[];
 let sessions: Set<string>;
 let mode: { stream: boolean; status: number | null };
 let deleted: string[];
+let started: number;
 
 const body = async (request: IncomingMessage): Promise<string> => {
   let text = "";
@@ -46,6 +47,7 @@ beforeEach(async () => {
   calls = [];
   sessions = new Set();
   deleted = [];
+  started = 0;
   mode = { stream: true, status: null };
   server = createServer((request, response) => {
     void (async () => {
@@ -60,7 +62,10 @@ beforeEach(async () => {
       calls.push({ method: message.method, session, protocol: typeof request.headers["mcp-protocol-version"] === "string" ? request.headers["mcp-protocol-version"] : null, name: params.name, args: params.arguments });
       if (mode.status) { response.writeHead(mode.status).end(); return; }
       if (message.method === "initialize") {
-        const id = `s-${sessions.size + deleted.length + 1}`;
+        // Every session gets an id that was never given before, like a real server: the DELETE of a
+        // forgotten session may arrive after the new initialize and must not hit the new session.
+        started += 1;
+        const id = `s-${started}`;
         sessions.add(id);
         send(response, message.id, { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "fake", version: "0" } }, id);
         return;
