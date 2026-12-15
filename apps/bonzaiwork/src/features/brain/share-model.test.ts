@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -216,5 +216,33 @@ describe("shareAttention (Voor jou, R20)", () => {
 describe("COLLAPSE_LINES", () => {
   it("is ongeveer vijftien regels", () => {
     expect(COLLAPSE_LINES).toBe(15);
+  });
+});
+
+describe("turnOfShare en linesByTurn (U1)", () => {
+  it("kiest de laatste beurt waarvan het eerste bericht vóór het voorstel kwam", () => {
+    expect(turnOfShare(150, [100, 200, 300])).toBe(0);
+    expect(turnOfShare(200, [100, 200, 300])).toBe(1);
+    expect(turnOfShare(999, [100, 200, 300])).toBe(2);
+    // Eerder dan elke beurt (klokverschil): de eerste, nooit verloren.
+    expect(turnOfShare(50, [100, 200])).toBe(0);
+    expect(turnOfShare(50, [])).toBeNull();
+  });
+
+  it("verdeelt de regels over de beurten, en laat een afgewezen poging naast een gedeelde staan", () => {
+    const shared = share({ id: "share_een", at: 150, state: "shared", outcome: outcome({ commit: "abc1234" }) });
+    const declined = { id: "share_twee", chatId: "c1", projectId: "p", title: "Tweede", at: 250, decidedAt: 260 };
+    const lines = shareLines([shared], [declined], "c1");
+    const turns = linesByTurn(lines, [100, 200]);
+    expect(turns.map((turn) => turn.map((line) => line.notice.tone))).toEqual([["done"], ["declined"]]);
+  });
+});
+
+describe("foldedNotes (U2)", () => {
+  const long = { path: "Lang.md", content: Array.from({ length: COLLAPSE_LINES + 1 }, (_, i) => `r${i}`).join("\n"), previous: null, appends: false };
+  const short = { path: "Kort.md", content: "een\n", previous: null, appends: false };
+  it("noemt alleen wat lang is en nog niet geopend", () => {
+    expect(foldedNotes([long, short], new Set(), new Set())).toEqual(["Lang.md"]);
+    expect(foldedNotes([long, short], new Set(), new Set(["Lang.md"]))).toEqual([]);
   });
 });

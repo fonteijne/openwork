@@ -22,7 +22,7 @@ import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
 import { BrainCards, ChatShareCard } from "~/features/brain/cards";
-import { ShareTurnLine } from "~/features/brain/share-card";
+import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
 import { BrainTurnLine } from "~/features/brain/turn-line";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
@@ -220,6 +220,10 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const visible = revertAt >= 0 ? messages.slice(0, revertAt) : messages;
   const items = useMemo(() => toItems(visible), [visible]);
   const running = chat?.status === "running" || chat?.status === "waiting";
+  // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1).
+  const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
+  const turnStarts = useMemo(() => turns.map((turn) => turn.messages[0]?.createdAt ?? 0), [turns]);
+  const shareLines = useShareLines(props.chatId, turnStarts);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   const awaitingFirstStep = running && lastItem?.kind === "user";
@@ -750,21 +754,22 @@ export function SessionView(props: { project: Project; chatId: string }) {
                           onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
                         />
                       ) : (
-                        <AssistantTurn
-                          key={item.key}
-                          messages={item.messages}
-                          live={item.key === liveTurn}
-                          stopped={stoppedTurns.includes(item.key)}
-                          projectId={project.id}
-                          actions={turnActions}
-                          openedFile={opened}
-                        />
+                        <div key={item.key} className="flex flex-col gap-3">
+                          <AssistantTurn
+                            messages={item.messages}
+                            live={item.key === liveTurn}
+                            stopped={stoppedTurns.includes(item.key)}
+                            projectId={project.id}
+                            actions={turnActions}
+                            openedFile={opened}
+                          />
+                          {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                        </div>
                       ),
                     )
                   )}
                   {awaitingFirstStep ? <ThinkingLine /> : null}
                   {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
-                  {!running && items.length ? <ShareTurnLine chatId={props.chatId} /> : null}
                   {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
                   <ChatShareCard
                     projectId={project.id}

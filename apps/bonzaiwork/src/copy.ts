@@ -1365,6 +1365,8 @@ export const copy = {
     keptIn: (folder: string) => `Je versie staat in ${folder}.`,
     // After the turn, in the chat.
     done: (count: number) => (count > 0 ? `Gedeeld met het team: ${count === 1 ? "1 notitie" : `${count} notities`}` : "Gedeeld met het team"),
+    /** After "Niet delen": the chat keeps saying that nothing went to the team (U1). */
+    declined: (title: string) => `Niet gedeeld: ${title}. Er is niets naar het team gegaan.`,
     waiting: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",
     problem: {
       unsafe_path: (outcome: Pick<ShareOutcome, "path">) => `Niet gedeeld: ${outcome.path ?? "een notitie"} is geen plek in het team waar BonzaiWork een notitie mag zetten.`,

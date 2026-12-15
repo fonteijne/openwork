@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, CircleAlert, CloudOff, LoaderCircle, RefreshCw, Users } from "lucide-react";
+import { Ban, Check, CircleAlert, CloudOff, LoaderCircle, RefreshCw, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { ATTENTION_KEYS, keys, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
@@ -16,7 +16,8 @@ import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, shareChanged, shareForLine, shareNotice, shareSeen } from "./share-model";
+import { rememberDeclined, useDeclinedShares } from "./share-declined";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -220,7 +221,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
         version = fresh.version;
       }
       const result = await backend.brains.decideShare(share.id, decision, version);
-      if (result.state === "rejected") toast(copy.share.rejected);
+      if (result.state === "rejected") {
+        // The server drops a declined proposal at once; the chat keeps the fact that nothing went to the team (U1).
+        rememberDeclined(share);
+        toast(copy.share.rejected);
+      }
     } catch (failure) {
       if (latestChanges.current === about) setProblem(errorText(failure));
     } finally {
@@ -309,23 +314,32 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
 }
 
 /**
- * One quiet line after the turn about what became of the chat's last share: shared, waiting for a
- * connection (with a way to take it back), or why nothing was shared and where the own version is
- * now. State, not explanation (P1); a failure is red, a wait is not (C5).
+ * The lines under the turns about what became of the chat's share proposals, one list per turn: each
+ * proposal under the turn it was made in (U1), so a later attempt never changes what an earlier turn says.
+ * `starts` is the time of each turn's first message.
  */
-export function ShareTurnLine(props: { chatId: string }) {
-  const backend = useBackend();
+export function useShareLines(chatId: string, starts: readonly number[]): ShareLine[][] {
   const shares = useShares();
+  const declined = useDeclinedShares(chatId);
+  return useMemo(() => linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts), [shares.data, declined, chatId, starts]);
+}
+
+/**
+ * One quiet line under a turn about what became of its share: shared, waiting for a connection (with a
+ * way to take it back), why nothing was shared and where the own version is now, or that the person
+ * declined and nothing went to the team. State, not explanation (P1); a failure is red, a wait is not (C5).
+ */
+export function ShareTurnLine(props: { line: ShareLine }) {
+  const { notice, share } = props.line;
+  const backend = useBackend();
   const [busy, setBusy] = useState(false);
-  const last = shareForLine(shares.data ?? [], props.chatId);
-  const refresh = useRefreshShares(last?.projectId ?? "");
-  const notice = last ? shareNotice(last) : null;
-  if (!last || !notice) return null;
+  const refresh = useRefreshShares(share?.projectId ?? "");
   const withdraw = async () => {
-    if (busy) return;
+    if (busy || !share) return;
     setBusy(true);
     try {
-      await backend.brains.decideShare(last.id, "reject", last.version);
+      await backend.brains.decideShare(share.id, "reject", share.version);
+      rememberDeclined(share);
       toast(copy.share.withdrawn);
     } catch (failure) {
       toast(errorText(failure), { tone: "error" });
@@ -334,7 +348,7 @@ export function ShareTurnLine(props: { chatId: string }) {
       await refresh();
     }
   };
-  const icon = notice.tone === "done" ? <Check /> : notice.tone === "waiting" ? <CloudOff /> : <CircleAlert />;
+  const icon = notice.tone === "done" ? <Check /> : notice.tone === "waiting" ? <CloudOff /> : notice.tone === "declined" ? <Ban /> : <CircleAlert />;
   return (
     <p
       className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs [&_svg]:size-3.5", notice.tone === "problem" ? "text-destructive-foreground" : "text-subtle-foreground")}
@@ -345,7 +359,7 @@ export function ShareTurnLine(props: { chatId: string }) {
       {icon}
       <span>{notice.text}</span>
       {notice.keptIn ? <span className="text-muted-foreground">{copy.share.keptIn(notice.keptIn)}</span> : null}
-      {notice.canWithdraw ? (
+      {notice.canWithdraw && share ? (
         <Button variant="quiet" size="sm" className="h-6" disabled={busy} onClick={() => void withdraw()}>
           {copy.share.withdraw}
         </Button>

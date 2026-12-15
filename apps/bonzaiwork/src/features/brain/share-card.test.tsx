@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "react";
+import { act, useMemo } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,7 @@ import { copy } from "~/copy";
 import { AttentionCard } from "../home/attention-cards";
 
 import { BrainCards, ChatShareCard } from "./cards";
-import { ShareCard, ShareTurnLine } from "./share-card";
+import { ShareCard, ShareTurnLine, useShareLines } from "./share-card";
 import { CHANGE_WAIT_MS } from "./share-model";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -583,24 +583,41 @@ describe("de kaart staat alleen in de chat van het voorstel", () => {
   });
 });
 
+/** The lines of a chat's turns, each list under its turn (U1); by default one turn that began before every proposal. */
+function Lines(props: { chatId: string; starts?: number[] }) {
+  const starts = useMemo(() => props.starts ?? [NOW - 600_000], [props.starts]);
+  const turns = useShareLines(props.chatId, starts);
+  return (
+    <>
+      {turns.map((lines, turn) => (
+        <div key={turn} data-turn={turn}>
+          {lines.map((line) => (
+            <ShareTurnLine key={line.id} line={line} />
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
 describe("de melding na de beurt", () => {
   const ended = (patch: Partial<ShareProposal>) => share({ state: "shared", outcome: { at: NOW, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false }, ...patch });
 
   it("zegt dat het gedeeld is, met het aantal notities", async () => {
     const { backend } = stub([ended({})]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toContain(copy.share.done(2));
   });
 
   it("zegt niets in een andere chat", async () => {
     const { backend } = stub([ended({})]);
-    await mount(backend, <ShareTurnLine chatId="c2" />);
+    await mount(backend, <Lines chatId="c2" />);
     expect(text()).toBe("");
   });
 
   it("zegt dat het wacht op verbinding en laat het intrekken", async () => {
     const { backend, calls } = stub([share({ state: "waiting", version: "versie-W" })]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toContain(copy.share.waiting);
     await click(button(copy.share.withdraw));
     expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-W"]]);
@@ -609,7 +626,7 @@ describe("de melding na de beurt", () => {
   it("zegt bij een conflict wie, welke notitie en waar de eigen versie staat", async () => {
     const conflict = ended({ state: "conflict", outcome: { at: NOW, commit: null, problem: "conflict", path: "10 Projects/Alfa/Alfa.md", line: null, by: "De boekhouder", keptIn: "Niet gedeeld/2026-12-15 10.30", later: false } });
     const { backend } = stub([conflict]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toContain("De boekhouder");
     expect(text()).toContain("10 Projects/Alfa/Alfa.md");
     expect(text()).toContain(copy.share.keptIn("Niet gedeeld/2026-12-15 10.30"));
@@ -617,7 +634,7 @@ describe("de melding na de beurt", () => {
 
   it("valt niet om bij een mislukking zonder uitkomst", async () => {
     const { backend } = stub([share({ state: "failed", outcome: null })]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toContain(copy.share.problem.unknown);
   });
 
@@ -625,7 +642,7 @@ describe("de melding na de beurt", () => {
     const failed = ended({ id: "share_oud", state: "failed", at: NOW - 60_000, outcome: { at: NOW - 30_000, commit: null, problem: "unknown", path: null, line: null, by: null, keptIn: null, later: false } });
     const fresh = share({ id: "share_nieuw", at: NOW });
     const { backend } = stub([failed, fresh]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toBe("");
   });
 
@@ -633,14 +650,80 @@ describe("de melding na de beurt", () => {
     const waiting = share({ id: "share_oud", state: "waiting", at: NOW - 60_000 });
     const fresh = share({ id: "share_nieuw", at: NOW });
     const { backend } = stub([waiting, fresh]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toContain(copy.share.waiting);
   });
 
   it("noemt een afgewezen voorstel niet", async () => {
     const { backend } = stub([share({ state: "rejected", notes: [] })]);
-    await mount(backend, <ShareTurnLine chatId="c1" />);
+    await mount(backend, <Lines chatId="c1" />);
     expect(text()).toBe("");
+  });
+});
+
+/** U1: a line is about the proposal of its own turn, and declining stays visible in the chat. */
+describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
+  const T0 = NOW - 600_000;
+  const turnLines = () => [...document.querySelectorAll<HTMLElement>("[data-turn]")].map((turn) => turn.textContent ?? "");
+  const shared = (patch: Partial<ShareProposal>) =>
+    share({ state: "shared", outcome: { at: NOW, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false }, ...patch });
+
+  it("zet de regel onder de beurt waarin het voorstel gedaan is, niet onder de laatste", async () => {
+    const { backend } = stub([shared({ at: T0 + 30_000 })]);
+    await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000, T0 + 120_000]} />);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(2)), "", ""]);
+  });
+
+  it("een tweede poging in een latere beurt laat de regel van de eerste bij de eerste beurt", async () => {
+    const first = shared({ id: "share_een", at: T0 + 30_000 });
+    const second = shared({ id: "share_twee", at: T0 + 90_000, notes: SHORT_NOTES.slice(0, 1) });
+    const { backend } = stub([first, second]);
+    await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000]} />);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(2)), expect.stringContaining(copy.share.done(1))]);
+  });
+
+  it("na Niet delen staat er blijvend dat er niets naar het team is gegaan, ook al haalt de server het voorstel weg", async () => {
+    const { backend, calls } = stub([share({ title: "Overleg over Alfa" })]);
+    await mount(backend, <ShareCard share={share({ title: "Overleg over Alfa" })} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.reject));
+    expect(calls.decide.map(([, decision]) => decision)).toEqual(["reject"]);
+    act(() => root.unmount());
+    root = createRoot(host);
+    // De server kent het voorstel niet meer; de chat wel, ook na opnieuw openen.
+    const { backend: gone } = stub([]);
+    await mount(gone, <Lines chatId="c1" />);
+    expect(text()).toContain(copy.share.declined("Overleg over Alfa"));
+    expect(text()).not.toContain("Gedeeld met het team");
+    const line = document.querySelector('[data-testid="share-turn-line"]');
+    expect(line?.getAttribute("data-tone")).toBe("declined");
+  });
+
+  it("de afwijzing blijft bij haar eigen beurt, een latere poging die wel gedeeld is komt eronder", async () => {
+    const { backend } = stub([shared({ id: "share_twee", at: T0 + 90_000, title: "Tweede" })]);
+    await mount(backend, <ShareCard share={share({ id: "share_een", at: T0 + 30_000, title: "Eerste" })} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.reject));
+    await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000]} />);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.declined("Eerste")), expect.stringContaining(copy.share.done(2))]);
+  });
+
+  it("een andere chat ziet de afwijzing niet", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.reject));
+    await mount(backend, <Lines chatId="c2" />);
+    expect(text()).not.toContain("Niet gedeeld");
+  });
+
+  it("een voorstel dat op verbinding wachtte en is ingetrokken, staat daarna als niet gedeeld", async () => {
+    const { backend } = stub([share({ state: "waiting", title: "Wachtte" })]);
+    await mount(backend, <Lines chatId="c1" />);
+    await click(button(copy.share.withdraw));
+    const { backend: gone } = stub([]);
+    await mount(gone, <Lines chatId="c1" />);
+    expect(text()).toContain(copy.share.declined("Wachtte"));
   });
 });
 

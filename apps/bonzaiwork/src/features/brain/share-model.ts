@@ -1,6 +1,8 @@
 import type { HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 
+import type { DeclinedShare } from "./share-declined";
+
 /**
  * The pure part of the share card (delen op verzoek, fase 5): how a note is named, how a changed
  * note is compared with what the team has now, which proposal belongs to a chat and what the line
@@ -192,20 +194,8 @@ export function shareForChat(shares: readonly ShareProposal[], chatId: string): 
   return newestOfChat(shares, chatId, (share) => share.state === "open" || share.state === "sharing");
 }
 
-/**
- * The proposal the line after the turn is about: the chat's newest one that ended or waits for a
- * connection. A newer proposal on the card takes the place of an earlier attempt that ended (B12); a
- * wait stays, because it can still be taken back.
- */
-export function shareForLine(shares: readonly ShareProposal[], chatId: string): ShareProposal | null {
-  const last = newestOfChat(shares, chatId, (share) => shareNotice(share) !== null);
-  const card = shareForChat(shares, chatId);
-  if (!last || (card && last.state !== "waiting" && movedAt(card) > movedAt(last))) return null;
-  return last;
-}
-
 export type ShareNotice = {
-  tone: "done" | "waiting" | "problem";
+  tone: "done" | "waiting" | "problem" | "declined";
   text: string;
   /** Where the person's own versions are now, relative to the project's folder; null when nothing was written there. */
   keptIn: string | null;
@@ -237,4 +227,55 @@ export function shareNotice(share: ShareProposal): ShareNotice | null {
     case "rejected":
       return null;
   }
+}
+
+/** The notice for a proposal the person declined: nothing went to the team (U1). */
+export const declinedNotice = (declined: Pick<DeclinedShare, "title">): ShareNotice => ({ tone: "declined", text: copy.share.declined(declined.title), keptIn: null, canWithdraw: false });
+
+/** A line under a turn: what became of one share proposal of the chat. `share` is null for one the person declined (the server dropped it). */
+export type ShareLine = { id: string; /** When the proposal was made. */ at: number; notice: ShareNotice; share: ShareProposal | null };
+
+/**
+ * The lines the chat shows about its share proposals: shared, waiting, why nothing was shared, and what
+ * the person declined. A failed attempt is dropped once a newer proposal stands on the card (B12); a
+ * wait stays, because it can still be taken back.
+ */
+export function shareLines(shares: readonly ShareProposal[], declined: readonly DeclinedShare[], chatId: string): ShareLine[] {
+  const card = shareForChat(shares, chatId);
+  const lines: ShareLine[] = [];
+  for (const share of shares) {
+    if (share.chatId !== chatId) continue;
+    const notice = shareNotice(share);
+    if (!notice) continue;
+    if (notice.tone === "problem" && card && movedAt(card) > movedAt(share)) continue;
+    lines.push({ id: share.id, at: share.at, notice, share });
+  }
+  for (const entry of declined) {
+    if (entry.chatId === chatId) lines.push({ id: entry.id, at: entry.at, notice: declinedNotice(entry), share: null });
+  }
+  return lines.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * The turn a proposal was made in: the last one whose first message came before it. `starts` holds
+ * each turn's first message time, in order. A line belongs to that turn, not to the end of the chat,
+ * so a later attempt never makes an earlier one read as its own (U1). Null when there is no turn.
+ */
+export function turnOfShare(at: number, starts: readonly number[]): number | null {
+  if (!starts.length) return null;
+  let found = -1;
+  starts.forEach((start, index) => {
+    if (start <= at) found = index;
+  });
+  return found >= 0 ? found : 0;
+}
+
+/** The lines of each turn, by the turn's index. */
+export function linesByTurn(lines: readonly ShareLine[], starts: readonly number[]): ShareLine[][] {
+  const out: ShareLine[][] = starts.map(() => []);
+  for (const line of lines) {
+    const turn = turnOfShare(line.at, starts);
+    if (turn !== null) out[turn]?.push(line);
+  }
+  return out;
 }
