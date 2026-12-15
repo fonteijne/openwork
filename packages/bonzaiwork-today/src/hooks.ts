@@ -146,6 +146,9 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const service: TodayService = createTodayService({
     store, brains: brainFolders, author: () => options.brains?.author() ?? null,
     changed: async (id) => { await options.brains?.changed(id); },
+    projects: async () => (await options.brains?.projects()) ?? [],
+    projectOfSession: async (sessionId) => (await options.brains?.projectOfSession(sessionId)) ?? null,
+    share: (projectId, action) => options.brains ? options.brains.share(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
     ms365, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
   });
 
@@ -237,15 +240,15 @@ export function createTodayHooks(options: TodayOptions = {}) {
       handle: async (request) => {
         needsOn();
         const body = await readBody(request);
-        return json({ todo: await service.add({ text: text(body, "text") ?? "", brain: text(body, "projectId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
+        return json({ todo: await service.add({ text: text(body, "text") ?? "", projectId: text(body, "projectId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
       },
     },
     {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/done", auth: "host-token",
       handle: async (request, params) => { needsOn(); return json({ todo: await service.setDone(params.todoId ?? "", (await readBody(request)).done !== false) }); },
     },
-    // Fase 6, T5: an own to-do of a project goes to the team's `taken.md`. Ronde 1: the route stands, the work not yet.
-    { method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token", handle: async () => failure(501, "not_built", "Een taak delen met het team kan nog niet.") },
+    // Fase 6, T5: an own to-do of a project goes to the team's `taken.md`; the answer is the to-do as it stands there.
+    { method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token", handle: async (_request, params) => { needsOn(); return json({ todo: await service.shareTodo(params.todoId ?? "") }); } },
     { method: "POST", path: "/bonzaiwork/today/todos/:todoId/skip", auth: "host-token", handle: async (_request, params) => { needsOn(); await service.skip(params.todoId ?? ""); return json({ ok: true }); } },
     { method: "POST", path: "/bonzaiwork/today/park", auth: "host-token", handle: async (request) => { needsOn(); return json({ entry: await service.park(text(await readBody(request), "text") ?? "") }, 201); } },
     {

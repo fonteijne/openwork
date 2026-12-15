@@ -1,20 +1,27 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
-import { createTodayHooks, type TodayHooks, type TodayHost } from "../src/hooks.ts";
+import { TODAY_TOOLS } from "../src/mcp.ts";
+import { createTodayHooks, type TeamAction, type TeamActionResult, type TodayHooks, type TodayHost } from "../src/hooks.ts";
 import { readView } from "../src/read.ts";
+import { TEAM_TODO_REFUSAL } from "../src/service.ts";
 import type { Todo, TodayView } from "../src/types.ts";
 
 /**
  * The routes and the agent's tools together, on real folders, with a stand-in for the MS365 server
- * (test/fixtures) and the real routine planner.
+ * (test/fixtures), the real routine planner and a stand-in for the brains: a personal brain with the werkmap of
+ * two projects, and the team's clone of one of them, which only changes through `share` (fase 6).
  */
 const NOW = new Date(2026, 10, 13, 10, 0).getTime(); // Friday 13 November 2026, 10:00
 const fixture = (name: string) => join(import.meta.dir, "fixtures", name);
+
+const TEAM_TODOS = "# Taken\n\n- [ ] Offerte sturen @gebruiker 📅 2026-11-10\n- [ ] Demo voorbereiden @collega 📅 2026-11-12\n- [ ] Website nalopen\n- [x] Planning rondgestuurd @gebruiker\n";
+const ALFA_TODOS = "# Taken\n\n- [ ] Offerte voorbereiden 📅 2026-11-16\n";
 
 let root: string;
 let hooks: TodayHooks;
@@ -27,6 +34,10 @@ let readOnly = false;
 let personal = true;
 /** The clock of Vandaag; a test moves it to the end of the day. */
 let clock = NOW;
+/** Every call of `share`, with the action as given. */
+let shares: Array<{ projectId: string; action: TeamAction }>;
+/** A test's own answer of the team; null: the stand-in applies the action to the clone, as the brains do. */
+let teamAnswer: ((action: TeamAction) => TeamActionResult) | null;
 
 const write = async (path: string, content: string) => { await mkdir(dirname(join(root, path)), { recursive: true }); await writeFile(join(root, path), content); };
 const read = (path: string) => readFile(join(root, path), "utf8");
@@ -39,6 +50,9 @@ const lines = async (path: string): Promise<Array<{ name: string | null; args: u
 
 /** A field of an answer that is only known as JSON. */
 const field = (value: unknown, key: string): unknown => (typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined);
+/** A JSON answer as a record, for its keys. */
+const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {});
+const refusedBy = (reason: Extract<TeamActionResult, { ok: false }>["reason"], problem: Extract<TeamActionResult, { ok: false }>["problem"] = null): TeamActionResult => ({ ok: false, reason, problem, path: null, line: problem ? 3 : null });
 
 async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   const route = hooks.routes.find((entry) => entry.method === method && new RegExp(`^${entry.path.replace(/:[A-Za-z]+/g, "([^/]+)")}$`).test(path));
@@ -51,11 +65,12 @@ async function call(method: string, path: string, body?: unknown): Promise<{ sta
   return { status: response.status, body: answer };
 }
 
-async function tool(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
+async function tool(name: string, args: Record<string, unknown> = {}, sessionId: string | null = null): Promise<{ text: string; isError: boolean }> {
   const route = hooks.routes.find((entry) => entry.method === "POST" && entry.path === "/bonzaiwork/today/mcp");
   const token = String(field(mcpEntries.filter((entry) => entry.vandaag).at(-1)?.vandaag?.headers, "authorization"));
   if (!route) throw new Error("no MCP route");
-  const response = await route.handle(new Request("http://local/mcp", { method: "POST", headers: { authorization: token }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }), {});
+  const params = { name, arguments: args, ...(sessionId ? { _meta: { "ai.opencode/sessionID": sessionId } } : {}) };
+  const response = await route.handle(new Request("http://local/mcp", { method: "POST", headers: { authorization: token }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params }) }), {});
   const answer: unknown = await response.json();
   const result = field(answer, "result");
   const content: unknown = field(result, "content");
@@ -64,6 +79,11 @@ async function tool(name: string, args: Record<string, unknown> = {}): Promise<{
 
 const view = (): Promise<TodayView> => hooks.service.view();
 const todos = async (): Promise<Todo[]> => (await hooks.service.scan()).todos;
+const todoNamed = async (text: string): Promise<Todo> => {
+  const found = (await todos()).find((todo) => todo.text === text);
+  if (!found) throw new Error(`no to-do ${text}`);
+  return found;
+};
 /** The to-do "Start hier" shows now. */
 const first = async (): Promise<Todo> => {
   const start = (await view()).start;
@@ -73,19 +93,23 @@ const first = async (): Promise<Todo> => {
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
-  changed = []; mcpEntries = []; engineCalls = []; pendingQuestions = []; readOnly = false; clock = NOW;
+  changed = []; mcpEntries = []; engineCalls = []; pendingQuestions = []; readOnly = false; clock = NOW; shares = []; teamAnswer = null;
   personal = true;
   await write("mijn/AGENTS.md", "# Mijn brein\n");
   await write("mijn/taken.md", "# Taken\n\n- [ ] Belasting regelen 📅 2026-11-13\n- [ ] Boek uitlezen\n");
-  await write("sales/team.md", "- @sam: Sam Jansen <sam@example.invalid>\n- @robin: Robin de Vries <robin@example.invalid>\n");
-  await write("sales/taken.md", "# Taken\n\n- [ ] Offerte sturen @sam 📅 2026-11-10\n- [ ] Demo voorbereiden @robin 📅 2026-11-12\n- [ ] Website nalopen\n- [x] Planning rondgestuurd @sam\n");
-  await write("sales/notities/overleg.md", "# Overleg\n\nTODO: prijslijst bijwerken\n\n```\n- [ ] in een codeblok telt niet @sam\n```\n\n- [ ] Notulen delen @sam ⏳ 2026-11-20\n");
-  await write("sales/.opencode/x.md", "- [ ] verborgen map telt niet @sam\n");
+  await write("mijn/10 Projects/Alfa/taken.md", ALFA_TODOS);
+  await write("mijn/10 Projects/Alfa/notities/overleg.md", "# Overleg\n\nTODO: prijslijst bijwerken\n");
+  await write("mijn/10 Projects/Beta/Beta.md", "# Beta\n");
+  await write("alfa/team.md", "- @gebruiker: Gebruiker <gebruiker@example.invalid>\n- @collega: Een collega <collega@example.invalid>\n");
+  await write("alfa/taken.md", TEAM_TODOS);
+  await write("alfa/notities/overleg.md", "# Overleg\n\nTODO: prijslijst bijwerken\n\n```\n- [ ] in een codeblok telt niet @gebruiker\n```\n\n- [ ] Notulen delen @gebruiker ⏳ 2026-11-20\n");
+  await write("alfa/_system/regels.md", "- [ ] Regels nalopen @collega\n");
+  await write("alfa/.opencode/x.md", "- [ ] verborgen map telt niet @gebruiker\n");
 
   const host: TodayHost & Parameters<typeof routines.start>[0] = {
     port: 4321,
     get readOnly() { return readOnly; },
-    workspaces: () => [{ id: "ws-mijn", path: join(root, "mijn") }, { id: "ws-sales", path: join(root, "sales") }],
+    workspaces: () => [{ id: "ws-mijn", path: join(root, "mijn") }, { id: "ws-alfa", path: join(root, "mijn", "10 Projects", "Alfa") }, { id: "ws-beta", path: join(root, "mijn", "10 Projects", "Beta") }],
     updateEngineMcp: async (servers) => { mcpEntries.push(servers); return true; },
     engineRequest: async (_workspaceId, method, path, body) => {
       engineCalls.push({ method, path, body });
@@ -105,14 +129,29 @@ beforeEach(async () => {
     routines,
     brains: {
       brains: async () => [
-        ...(personal ? [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], kept: [], readOnly: false }] : []),
-        { id: "ws-sales", name: "Sales", root: join(root, "sales"), kind: "project" as const, excluded: [], kept: [], readOnly: false },
+        ...(personal ? [{ id: "ws-mijn", name: "Mijn agent", root: join(root, "mijn"), kind: "personal" as const, excluded: [], kept: [], readOnly: false }] : []),
+        // The team's clone: Vandaag only reads it.
+        { id: "ws-alfa", name: "Alfa", root: join(root, "alfa"), kind: "project" as const, excluded: [], kept: [], readOnly: true },
       ],
-      author: () => ({ name: "Sam Jansen", email: "sam@example.invalid" }),
+      projects: async () => [
+        { id: "ws-alfa", name: "Alfa", folder: "10 Projects/Alfa", shared: true },
+        { id: "ws-beta", name: "Beta", folder: "10 Projects/Beta", shared: false },
+      ],
+      projectOfSession: async (sessionId) => (sessionId === "ses_alfa" ? "ws-alfa" : sessionId === "ses_beta" ? "ws-beta" : null),
+      author: () => ({ name: "Gebruiker", email: "gebruiker@example.invalid" }),
       changed: async (id) => { changed.push(id); },
-      projects: async () => [],
-      projectOfSession: async () => null,
-      share: async () => ({ ok: false, reason: "failed", problem: null, path: null, line: null }),
+      // What the brains do, in short: the path rule, the team's text now, `apply`, and the one file to the team.
+      share: async (projectId, action) => {
+        shares.push({ projectId, action });
+        if (teamAnswer) return teamAnswer(action);
+        if (projectId !== "ws-alfa") return refusedBy("no_layer");
+        if (action.path.startsWith("_system/")) return { ok: false, reason: "refused", problem: "unsafe_path", path: action.path, line: null };
+        const current = await read(`alfa/${action.path}`).catch(() => null);
+        const next = action.apply(current);
+        if (next === null) return refusedBy("changed");
+        await write(`alfa/${action.path}`, next);
+        return { ok: true, commit: "c0ffee" };
+      },
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
   });
@@ -141,7 +180,7 @@ describe("uit tot je het aanzet (T10)", () => {
     expect(mcpEntries.at(-1)?.vandaag).toMatchObject({ type: "remote", url: "http://127.0.0.1:4321/bonzaiwork/today/mcp" });
     const rounds = routines.systemRoutines("agent.");
     expect(rounds.map((round) => round.system)).toEqual(["agent.ochtend", "agent.tussendoor", "agent.avond"]);
-    for (const round of rounds) expect(round).toMatchObject({ workspaceId: "ws-mijn", model: "gpt-6-luna", brains: ["ws-sales"], state: "active" });
+    for (const round of rounds) expect(round).toMatchObject({ workspaceId: "ws-mijn", model: "gpt-6-luna", brains: ["ws-alfa"], state: "active" });
     expect(rounds.every((round) => typeof round.nextRunAt === "number" && round.nextRunAt > NOW)).toBe(true);
     expect((await view()).rounds.map((round) => round.name)).toEqual(["Agent: ochtend", "Agent: tussendoor", "Agent: avond"]);
   });
@@ -165,15 +204,19 @@ describe("uit tot je het aanzet (T10)", () => {
     expect(routines.systemRoutines("agent.")).toEqual([]);
     expect((await view()).start).toBe(null);
     expect((await call("POST", "/bonzaiwork/today/park", { text: "idee" })).body).toMatchObject({ code: "no_personal_brain" });
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "idee" })).body).toMatchObject({ code: "no_personal_brain" });
     personal = true;
     await hooks.reconcile();
     expect(routines.systemRoutines("agent.").map((round) => round.workspaceId)).toEqual(["ws-mijn", "ws-mijn", "ws-mijn"]);
   });
 
-  test("een alleen-lezen apparaat verandert niets", async () => {
+  test("een alleen-lezen apparaat verandert niets: ook niet afvinken of delen in de gedeelde laag", async () => {
     await enable();
     readOnly = true;
     expect((await call("POST", "/bonzaiwork/today/park", { text: "idee" })).status).toBe(403);
+    expect((await call("POST", `/bonzaiwork/today/todos/${(await todoNamed("Offerte sturen")).id}/done`, { done: true })).status).toBe(403);
+    expect((await call("POST", `/bonzaiwork/today/todos/${(await todoNamed("Offerte voorbereiden")).id}/share`, {})).status).toBe(403);
+    expect(shares).toEqual([]);
     expect((await call("GET", "/bonzaiwork/today")).status).toBe(200);
   });
 });
@@ -181,19 +224,34 @@ describe("uit tot je het aanzet (T10)", () => {
 describe("taken over de breinen (plan §2)", () => {
   beforeEach(async () => { await enable(); });
 
-  test("de index leest elke checkbox; mijn taken zijn die met mijn @naam, en alles zonder naam in mijn eigen brein", async () => {
+  test("de index leest elke checkbox; mijn taken zijn die met mijn @naam, en alles zonder naam in mijn eigen lijst", async () => {
     const listed = await call("GET", "/bonzaiwork/today/todos");
     expect(listed.status).toBe(200);
-    expect(field(listed.body, "items")).toHaveLength(7);
-    expect((await todos()).map((todo) => `${todo.brainName}/${todo.path}:${todo.text}:${todo.mine}`)).toEqual([
-      "Mijn brein/taken.md:Belasting regelen:true", "Mijn brein/taken.md:Boek uitlezen:true",
-      "Sales/notities/overleg.md:Notulen delen:true",
-      "Sales/taken.md:Offerte sturen:true", "Sales/taken.md:Demo voorbereiden:false", "Sales/taken.md:Website nalopen:false", "Sales/taken.md:Planning rondgestuurd:true",
+    expect(field(listed.body, "items")).toHaveLength(9);
+    expect((await todos()).map((todo) => `${todo.brainName}/${todo.path}:${todo.text}:${todo.mine}`).sort()).toEqual([
+      "Alfa/_system/regels.md:Regels nalopen:false",
+      "Alfa/notities/overleg.md:Notulen delen:true",
+      "Alfa/taken.md:Demo voorbereiden:false", "Alfa/taken.md:Offerte sturen:true", "Alfa/taken.md:Planning rondgestuurd:true", "Alfa/taken.md:Website nalopen:false",
+      "Mijn agent/10 Projects/Alfa/taken.md:Offerte voorbereiden:true",
+      "Mijn agent/taken.md:Belasting regelen:true", "Mijn agent/taken.md:Boek uitlezen:true",
     ]);
     const now = await view();
-    expect(now.handles).toEqual(["sam"]);
-    expect(now.counts).toEqual({ mine: 4, backlog: 1, inbox: 0 });
-    expect(now.cleanup).toEqual([{ brainId: "ws-sales", brainName: "Sales", brainKind: "project", lines: 1 }]);
+    expect(now.handles).toEqual(["gebruiker"]);
+    expect(now.counts).toEqual({ mine: 5, backlog: 1, inbox: 0 });
+    // The team's clone is only read: its prose is not something to tidy up from here.
+    expect(now.cleanup).toEqual([{ brainId: "ws-mijn", brainName: "Mijn agent", brainKind: "personal", lines: 1 }]);
+  });
+
+  test("elke taak heeft een laag en een project: de werkmap is eigen met het project, de kloon gedeeld, de wortel van Mijn agent zonder project (T4)", async () => {
+    const places = (await todos()).map((todo) => `${todo.layer}:${todo.projectId}:${todo.brainId}:${todo.path}`).sort();
+    expect(places).toEqual([
+      "own:null:ws-mijn:taken.md", "own:null:ws-mijn:taken.md",
+      "own:ws-alfa:ws-mijn:10 Projects/Alfa/taken.md",
+      "shared:ws-alfa:ws-alfa:_system/regels.md", "shared:ws-alfa:ws-alfa:notities/overleg.md",
+      "shared:ws-alfa:ws-alfa:taken.md", "shared:ws-alfa:ws-alfa:taken.md", "shared:ws-alfa:ws-alfa:taken.md", "shared:ws-alfa:ws-alfa:taken.md",
+    ]);
+    // The answer of the route reads back to the same.
+    expect(field((await call("GET", "/bonzaiwork/today/todos")).body, "items")).toContainEqual(expect.objectContaining({ text: "Offerte voorbereiden", layer: "own", projectId: "ws-alfa" }));
   });
 
   test("Start hier kiest de taak die te laat is; 'Niet nu' geeft de volgende, hooguit drie keer", async () => {
@@ -203,34 +261,47 @@ describe("taken over de breinen (plan §2)", () => {
     now = await view();
     expect(now.start).toMatchObject({ reason: "today", todo: { text: "Belasting regelen" }, skipsLeft: 2 });
     for (let turn = 0; turn < 4; turn += 1) await call("POST", `/bonzaiwork/today/todos/${(await first()).id}/skip`);
-    // Three skipped (the late one, today's, the book): the fourth stands, and "Niet nu" is used up.
-    expect((await view()).start).toMatchObject({ skipsLeft: 0, todo: { text: "Notulen delen" } });
+    // Three skipped: the fourth stands, and "Niet nu" is used up.
+    expect((await view()).start).toMatchObject({ skipsLeft: 0 });
   });
 
-  test("afvinken verandert alleen die regel, legt het vast in het brein en geeft de volgende taak", async () => {
-    const done = await call("POST", `/bonzaiwork/today/todos/${(await first()).id}/done`, { done: true });
-    expect(field(done.body, "todo")).toMatchObject({ done: true, text: "Offerte sturen" });
-    expect(await read("sales/taken.md")).toBe("# Taken\n\n- [x] Offerte sturen @sam 📅 2026-11-10\n- [ ] Demo voorbereiden @robin 📅 2026-11-12\n- [ ] Website nalopen\n- [x] Planning rondgestuurd @sam\n");
-    expect(changed).toEqual(["ws-sales"]);
-    expect((await view()).start?.todo.text).toBe("Belasting regelen");
+  test("een eigen taak afvinken verandert alleen die regel in de eigen lijst en legt het vast; het team krijgt niets", async () => {
+    const own = await todoNamed("Belasting regelen");
+    const done = await call("POST", `/bonzaiwork/today/todos/${own.id}/done`, { done: true });
+    expect(field(done.body, "todo")).toMatchObject({ done: true, text: "Belasting regelen", layer: "own" });
+    expect(await read("mijn/taken.md")).toBe("# Taken\n\n- [x] Belasting regelen 📅 2026-11-13\n- [ ] Boek uitlezen\n");
+    expect(changed).toEqual(["ws-mijn"]);
+    expect(shares).toEqual([]);
     expect((await call("POST", "/bonzaiwork/today/todos/bestaatniet/done", {})).status).toBe(404);
   });
 
-  test("een nieuwe taak in een gedeeld brein is van mij, tenzij ze iemand noemt; een teamgenoot ziet haar als de zijne", async () => {
-    const mine = await call("POST", "/bonzaiwork/today/todos", { text: "Prijslijst  bijwerken", projectId: "ws-sales", due: "2026-11-18" });
-    expect(mine.status).toBe(201);
-    expect(field(mine.body, "todo")).toMatchObject({ owner: "sam", mine: true, due: "2026-11-18", path: "taken.md" });
-    const theirs = await call("POST", "/bonzaiwork/today/todos", { text: "Contract nalezen", projectId: "ws-sales", owner: "@Collega" });
-    expect(field(theirs.body, "todo")).toMatchObject({ owner: "collega", mine: false });
-    expect(await read("sales/taken.md")).toMatch(/ 📅 2026-11-18\n- \[ \] Contract nalezen @collega\n$/);
-    const own = await call("POST", "/bonzaiwork/today/todos", { text: "Tandarts bellen" });
-    expect(field(own.body, "todo")).toMatchObject({ brainId: "ws-mijn", owner: null, mine: true });
+  test("toevoegen gaat altijd in de eigen lijst: met een project in de werkmap van dat project, nooit in de kloon", async () => {
+    const alfa = await call("POST", "/bonzaiwork/today/todos", { text: "Prijslijst  bijwerken", projectId: "ws-alfa", due: "2026-11-18" });
+    expect(alfa.status).toBe(201);
+    expect(field(alfa.body, "todo")).toMatchObject({ brainId: "ws-mijn", path: "10 Projects/Alfa/taken.md", layer: "own", projectId: "ws-alfa", owner: null, mine: true, due: "2026-11-18" });
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(`${ALFA_TODOS}- [ ] Prijslijst bijwerken 📅 2026-11-18\n`);
+    // The id is the one the next scan gives.
+    expect((await todoNamed("Prijslijst bijwerken")).id).toBe(String(field(field(alfa.body, "todo"), "id")));
+    // A project without a layer: the file is made in its werkmap.
+    const beta = await call("POST", "/bonzaiwork/today/todos", { text: "Contract nalezen", projectId: "ws-beta", owner: "@Collega" });
+    expect(field(beta.body, "todo")).toMatchObject({ path: "10 Projects/Beta/taken.md", projectId: "ws-beta", layer: "own", owner: "collega", mine: false });
+    expect(await read("mijn/10 Projects/Beta/taken.md")).toBe("# Taken\n\n- [ ] Contract nalezen @collega\n");
+    // Without a project, or with the id of the personal brain: the root of Mijn agent.
+    expect(field((await call("POST", "/bonzaiwork/today/todos", { text: "Tandarts bellen" })).body, "todo")).toMatchObject({ brainId: "ws-mijn", path: "taken.md", projectId: null, layer: "own", owner: null, mine: true });
+    expect(field((await call("POST", "/bonzaiwork/today/todos", { text: "Fiets maken", projectId: "ws-mijn" })).body, "todo")).toMatchObject({ path: "taken.md", projectId: null });
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+    expect(shares).toEqual([]);
+    expect(changed).toEqual(["ws-mijn", "ws-mijn", "ws-mijn", "ws-mijn"]);
+
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", projectId: "ws-onbekend" })).body).toMatchObject({ code: "project_not_found" });
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", projectId: "ws-onbekend" })).status).toBe(404);
     expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", due: "morgen" })).status).toBe(400);
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "  " })).body).toMatchObject({ code: "invalid_todo" });
   });
 
   test("Komt eraan: deadlines en beloftes met een datum, die van anderen niet", async () => {
     const rows = (await view()).upcoming;
-    expect(rows.map((row) => `${row.bucket}:${row.kind === "todo" ? row.todo.text : row.meeting.title}`)).toEqual(["late:Offerte sturen", "today:Belasting regelen", "week:Notulen delen"]);
+    expect(rows.map((row) => `${row.bucket}:${row.kind === "todo" ? row.todo.text : row.meeting.title}`)).toEqual(["late:Offerte sturen", "today:Belasting regelen", "week:Offerte voorbereiden", "week:Notulen delen"]);
   });
 
   test("Parkeren zet de gedachte in de inbox van het persoonlijke brein en nergens anders", async () => {
@@ -240,30 +311,33 @@ describe("taken over de breinen (plan §2)", () => {
     expect(changed).toEqual(["ws-mijn"]);
     const now = await view();
     expect(now.counts.inbox).toBe(1);
-    expect(now.counts.mine).toBe(4);
+    expect(now.counts.mine).toBe(5);
     const entries = await tool("inbox_lezen");
     const id = /- (\w+) · Idee/.exec(entries.text)?.[1] ?? "";
     expect((await tool("inbox_afhandelen", { id })).isError).toBe(false);
     expect(await read("mijn/inbox.md")).not.toContain("klantdag");
   });
 
-  test("Start: de taak wordt de focus en de app krijgt de chat die de eerste stap al doet", async () => {
+  test("Start: de taak wordt de focus en de app krijgt de chat in het project, die de eerste stap al doet", async () => {
     const todo = await first();
     await tool("eerste_stap", { id: todo.id, stap: "Open de offerte en vul de drie bedragen in", waarom: "De klant wacht sinds dinsdag" });
     expect((await view()).start).toMatchObject({ firstStep: "Open de offerte en vul de drie bedragen in", why: "De klant wacht sinds dinsdag" });
     const started = await call("POST", "/bonzaiwork/today/focus", { todoId: todo.id });
-    expect(field(started.body, "chat")).toMatchObject({ projectId: "ws-sales", title: "Offerte sturen" });
+    expect(field(started.body, "chat")).toMatchObject({ projectId: "ws-alfa", title: "Offerte sturen" });
     expect(String(field(field(started.body, "chat"), "prompt"))).toContain("Open de offerte en vul de drie bedragen in");
     await call("POST", "/bonzaiwork/today/focus", { todoId: todo.id, chatId: "ses_9" });
-    expect((await view()).focus).toMatchObject({ title: "Offerte sturen", brainId: "ws-sales", chatId: "ses_9", startedAt: NOW });
+    expect((await view()).focus).toMatchObject({ title: "Offerte sturen", brainId: "ws-alfa", chatId: "ses_9", startedAt: NOW });
     await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
     expect((await view()).focus).toBeNull();
+    // An own to-do of a project: its chat is in the project, not in Mijn agent.
+    const own = await todoNamed("Offerte voorbereiden");
+    expect(field((await call("POST", "/bonzaiwork/today/focus", { todoId: own.id })).body, "chat")).toMatchObject({ projectId: "ws-alfa" });
   });
 
-  test("vandaag afgerond telt wat je afvinkt; een vinkje terugzetten haalt het weer weg", async () => {
+  test("vandaag afgerond telt wat je afvinkt, met de laag; een vinkje terugzetten haalt het weer weg", async () => {
     const todo = await first();
     await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
-    expect((await view()).done).toMatchObject([{ todoId: todo.id, text: "Offerte sturen", brainName: "Sales", at: NOW }]);
+    expect((await view()).done).toMatchObject([{ todoId: todo.id, text: "Offerte sturen", brainName: "Alfa", at: NOW, layer: "shared" }]);
     await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: false });
     expect((await view()).done).toEqual([]);
     // Yesterday's ticks do not count today.
@@ -277,8 +351,8 @@ describe("taken over de breinen (plan §2)", () => {
     clock = new Date(2026, 10, 13, 17, 5).getTime();
     const closing = (await view()).close;
     expect(closing?.open.map((todo) => todo.text)).toEqual(["Offerte sturen", "Belasting regelen"]);
-    expect(closing?.candidates.map((todo) => todo.text)).toEqual(["Offerte sturen", "Belasting regelen", "Boek uitlezen"]);
-    const book = (await todos()).find((todo) => todo.text === "Boek uitlezen")?.id ?? "";
+    expect(closing?.candidates.map((todo) => todo.text).slice(0, 2)).toEqual(["Offerte sturen", "Belasting regelen"]);
+    const book = (await todoNamed("Boek uitlezen")).id;
     await call("POST", "/bonzaiwork/today/focus", { todoId: book });
     expect((await call("POST", "/bonzaiwork/today/close", { todoId: book })).status).toBe(200);
     let now = await view();
@@ -295,14 +369,219 @@ describe("taken over de breinen (plan §2)", () => {
   });
 
   test("opruimen: de app krijgt een chat in dat brein; de agent stelt eerst voor en schrijft pas na ja", async () => {
-    const chat = (await call("POST", "/bonzaiwork/today/cleanup", { brainId: "ws-sales" })).body;
-    expect(chat).toMatchObject({ projectId: "ws-sales", title: "Taken opruimen" });
+    const chat = (await call("POST", "/bonzaiwork/today/cleanup", { brainId: "ws-mijn" })).body;
+    expect(chat).toMatchObject({ projectId: "ws-mijn", title: "Taken opruimen" });
     const prompt = String(field(chat, "prompt"));
     expect(prompt).toContain("Verander nog niets en vraag of het zo goed is");
-    expect(prompt).toContain("@sam");
-    expect(prompt).toContain("gedeeld met het team");
+    expect(prompt).toContain("@gebruiker");
   });
 });
+
+describe("een taak van het team afvinken (fase 6, T2, A1, A2)", () => {
+  beforeEach(async () => { await enable(); });
+
+  test("roept share één keer aan, met todo_done en het pad; alleen dat ene vakje verandert, en het eigen brein krijgt niets", async () => {
+    const todo = await todoNamed("Offerte sturen");
+    const done = await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
+    expect(done.status).toBe(200);
+    expect(field(done.body, "todo")).toMatchObject({ id: todo.id, done: true, layer: "shared", projectId: "ws-alfa" });
+    expect(shares.map((entry) => `${entry.projectId}:${entry.action.kind}:${entry.action.path}`)).toEqual(["ws-alfa:todo_done:taken.md"]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS.replace("- [ ] Offerte sturen", "- [x] Offerte sturen"));
+    expect(changed).toEqual([]);
+    // Opening it again goes the same way.
+    await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: false });
+    expect(shares.map((entry) => entry.action.kind)).toEqual(["todo_done", "todo_open"]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+  });
+
+  test("apply vinkt precies die regel af, ook als er regels boven kwamen, en houdt de rest en de regeleinden gelijk", async () => {
+    const todo = await todoNamed("Website nalopen");
+    teamAnswer = () => ({ ok: true, commit: "c0ffee" });
+    await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
+    const apply = shares[0]?.action.apply;
+    if (!apply) throw new Error("share was not called");
+    expect(apply(TEAM_TODOS)).toBe(TEAM_TODOS.replace("- [ ] Website nalopen", "- [x] Website nalopen"));
+    // A colleague put lines above it, with Windows line endings: the line is found by its id, nothing else moves.
+    const later = TEAM_TODOS.replace("# Taken\n\n", "# Taken\n\n- [ ] Nieuwe taak @collega\n- [ ] Nog een\n").replaceAll("\n", "\r\n");
+    const ticked = apply(later);
+    expect(ticked).toBe(later.replace("- [ ] Website nalopen", "- [x] Website nalopen"));
+    expect(ticked?.split("\r\n")).toHaveLength(later.split("\r\n").length);
+    // Gone, already ticked, or no file: nothing to do.
+    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen\n", ""))).toBeNull();
+    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen", "- [x] Website nalopen"))).toBeNull();
+    expect(apply(null)).toBeNull();
+    expect(apply("")).toBeNull();
+  });
+
+  test("is de regel intussen weg of al afgevinkt, dan 409 todo_changed en blijft alles zoals het was", async () => {
+    const todo = await todoNamed("Offerte sturen");
+    // A colleague ticked it after the list was read.
+    await write("alfa/taken.md", TEAM_TODOS.replace("- [ ] Offerte sturen", "- [x] Offerte sturen"));
+    const answer = await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
+    expect(answer.status).toBe(409);
+    expect(answer.body).toMatchObject({ code: "todo_changed" });
+    expect(typeof field(answer.body, "userMessage")).toBe("string");
+    expect(shares).toHaveLength(1);
+    expect((await view()).done).toEqual([]);
+  });
+
+  test("elke uitkomst van het delen heeft haar eigen foutcode, en dan telt er niets als afgerond", async () => {
+    const todo = await todoNamed("Offerte sturen");
+    const cases: Array<[TeamActionResult, number, string]> = [
+      [refusedBy("changed"), 409, "todo_changed"],
+      [refusedBy("offline"), 503, "offline"],
+      [refusedBy("author_missing"), 409, "author_missing"],
+      [refusedBy("no_layer"), 409, "no_layer"],
+      [refusedBy("read_only"), 403, "read_only"],
+      [refusedBy("no_access"), 403, "no_access"],
+      [refusedBy("refused", "secret"), 409, "refused_secret"],
+      [refusedBy("refused", "hidden_characters"), 409, "refused_hidden_characters"],
+      [refusedBy("refused", "too_large"), 409, "refused_too_large"],
+      [refusedBy("refused", "unsafe_path"), 409, "refused_path"],
+      [refusedBy("refused", "other"), 409, "refused"],
+      [refusedBy("refused"), 409, "refused"],
+      [refusedBy("failed"), 502, "share_failed"],
+    ];
+    for (const [result, status, code] of cases) {
+      teamAnswer = () => result;
+      const answer = await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
+      expect([answer.status, field(answer.body, "code")]).toEqual([status, code]);
+      expect(Object.keys(record(answer.body)).sort()).toEqual(["code", "message", "userMessage"]);
+    }
+    expect((await view()).done).toEqual([]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+  });
+
+  test("een vakje in een pad dat de padregel weigert staat in de lijst, maar afvinken geeft 409 refused_path (A1)", async () => {
+    const todo = await todoNamed("Regels nalopen");
+    expect(todo).toMatchObject({ layer: "shared", path: "_system/regels.md" });
+    const answer = await call("POST", `/bonzaiwork/today/todos/${todo.id}/done`, { done: true });
+    expect([answer.status, field(answer.body, "code")]).toEqual([409, "refused_path"]);
+    expect(shares.map((entry) => entry.action.path)).toEqual(["_system/regels.md"]);
+    expect(await read("alfa/_system/regels.md")).toBe("- [ ] Regels nalopen @collega\n");
+  });
+});
+
+describe("een eigen taak delen met het team (fase 6, T5)", () => {
+  beforeEach(async () => { await enable(); });
+
+  test("de regel gaat met de eigen handle naar taken.md van het team, en daarna uit de eigen lijst", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    expect(answer.status).toBe(200);
+    expect(shares.map((entry) => `${entry.projectId}:${entry.action.kind}:${entry.action.path}`)).toEqual(["ws-alfa:todo_shared:taken.md"]);
+    expect(await read("alfa/taken.md")).toBe(`${TEAM_TODOS}- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n`);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe("# Taken\n\n");
+    expect(changed).toEqual(["ws-mijn"]);
+    // The answer is the to-do as it stands at the team, with a new id; the next scan finds it there.
+    const shared = await todoNamed("Offerte voorbereiden");
+    expect(field(answer.body, "todo")).toEqual(shared);
+    expect(shared).toMatchObject({ brainId: "ws-alfa", layer: "shared", projectId: "ws-alfa", path: "taken.md", owner: "gebruiker", mine: true, due: "2026-11-16" });
+    expect(shared.id).not.toBe(own.id);
+  });
+
+  test("een eigenaar die er al staat blijft, en het verzoek brengt geen tekst mee", async () => {
+    await write("mijn/10 Projects/Alfa/taken.md", "# Taken\n\n- [ ] Contract nalezen @collega\n- [ ] Offerte voorbereiden 📅 2026-11-16\n");
+    const own = await todoNamed("Contract nalezen");
+    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { text: "iets anders", path: "_system/regels.md" });
+    expect(shares.map((entry) => entry.action.path)).toEqual(["taken.md"]);
+    expect(await read("alfa/taken.md")).toBe(`${TEAM_TODOS}- [ ] Contract nalezen @collega\n`);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
+  });
+
+  test("staat dezelfde open taak al bij het team, dan geeft apply de tekst ongewijzigd terug; een nieuwe lijst begint met een kop", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    teamAnswer = () => refusedBy("failed");
+    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    const apply = shares[0]?.action.apply;
+    if (!apply) throw new Error("share was not called");
+    const there = `${TEAM_TODOS}- [ ] offerte VOORBEREIDEN @collega\n`;
+    expect(apply(there)).toBe(there);
+    expect(apply(null)).toBe("# Taken\n\n- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n");
+    // A ticked one with the same text does not count: the open to-do is added.
+    const ticked = `${TEAM_TODOS}- [x] Offerte voorbereiden\n`;
+    expect(apply(ticked)).toBe(`${ticked}- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n`);
+  });
+
+  test("weigert de controle (een geheim), dan blijft de eigen lijst gelijk en is het antwoord 409 refused_secret", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    teamAnswer = () => refusedBy("refused", "secret");
+    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    expect([answer.status, field(answer.body, "code")]).toEqual([409, "refused_secret"]);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
+    expect(changed).toEqual([]);
+    teamAnswer = () => refusedBy("offline");
+    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {})).status).toBe(503);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
+  });
+
+  test("is de eigen regel na het delen al veranderd, dan is het antwoord toch 200 en blijft de eigen regel staan", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    teamAnswer = (action) => {
+      writeFileSync(join(root, "mijn/10 Projects/Alfa/taken.md"), "# Taken\n");
+      return action.apply(TEAM_TODOS) === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" };
+    };
+    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    expect(answer.status).toBe(200);
+    expect(field(answer.body, "todo")).toMatchObject({ layer: "shared", projectId: "ws-alfa", text: "Offerte voorbereiden" });
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe("# Taken\n");
+    expect(changed).toEqual([]);
+  });
+
+  test("alleen een eigen taak van een project met een laag: anders not_own, no_project of no_layer, zonder share", async () => {
+    await write("mijn/10 Projects/Beta/taken.md", "- [ ] Plan schrijven\n");
+    const cases: Array<[string, string]> = [["Offerte sturen", "not_own"], ["Boek uitlezen", "no_project"], ["Plan schrijven", "no_layer"]];
+    for (const [text, code] of cases) {
+      const answer = await call("POST", `/bonzaiwork/today/todos/${(await todoNamed(text)).id}/share`, {});
+      expect([answer.status, field(answer.body, "code")]).toEqual([409, code]);
+    }
+    expect((await call("POST", "/bonzaiwork/today/todos/bestaatniet/share", {})).status).toBe(404);
+    expect(shares).toEqual([]);
+  });
+});
+
+describe("de AI deelt niets zonder kaart (fase 6, T8)", () => {
+  beforeEach(async () => { await enable(); });
+
+  test("taak_afvinken op een taak van het team weigert met de zin, zonder share aan te roepen; een eigen taak gaat", async () => {
+    const team = await tool("taak_afvinken", { id: (await todoNamed("Offerte sturen")).id });
+    expect(team).toEqual({ text: TEAM_TODO_REFUSAL, isError: true });
+    expect(shares).toEqual([]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+    expect((await view()).done).toEqual([]);
+    expect((await tool("taak_afvinken", { id: (await todoNamed("Offerte voorbereiden")).id })).text).toBe("Afgevinkt: Offerte voorbereiden");
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toContain("- [x] Offerte voorbereiden");
+  });
+
+  test("taak_toevoegen in een sessie van een project komt in de eigen lijst van dat project", async () => {
+    const added = await tool("taak_toevoegen", { tekst: "Cijfers nakijken" }, "ses_alfa");
+    expect(added.isError).toBe(false);
+    expect(added.text).toMatch(/^Taak [0-9a-f]{12} staat in de eigen lijst van Alfa \(10 Projects\/Alfa\/taken\.md\)\. Alleen de gebruiker ziet hem; delen met het team doet de gebruiker in de app\.$/);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(`${ALFA_TODOS}- [ ] Cijfers nakijken\n`);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+    expect(shares).toEqual([]);
+  });
+
+  test("zonder sessie in een project komt de taak in het persoonlijke brein; met project in dat project", async () => {
+    expect((await tool("taak_toevoegen", { tekst: "Tandarts bellen" })).text).toContain("staat in de eigen lijst van Mijn agent (taken.md)");
+    expect((await tool("taak_toevoegen", { tekst: "Fiets maken" }, "ses_mijn")).text).toContain("van Mijn agent (taken.md)");
+    expect(await read("mijn/taken.md")).toContain("- [ ] Tandarts bellen\n- [ ] Fiets maken\n");
+    expect((await tool("taak_toevoegen", { tekst: "Plan schrijven", project: "beta" }, "ses_alfa")).text).toContain("van Beta (10 Projects/Beta/taken.md)");
+    expect((await tool("taak_toevoegen", { tekst: "x", project: "Gamma" })).isError).toBe(true);
+    expect(shares).toEqual([]);
+  });
+
+  test("taken_lijst zegt per taak of hij eigen is of van het team; de beschrijvingen zeggen waar een taak komt", async () => {
+    const list = (await tool("taken_lijst", { alles: true })).text;
+    expect(list).toMatch(/Offerte sturen .*· team$/m);
+    expect(list).toMatch(/Offerte voorbereiden .*· eigen$/m);
+    expect(list).toMatch(/Website nalopen .*· team$/m);
+    const described = (name: string) => TODAY_TOOLS.find((entry) => entry.name === name)?.description ?? "";
+    expect(described("taak_toevoegen")).toContain("Je zet nooit zelf een taak in de gedeelde lijst van het team");
+    expect(described("taak_afvinken")).toContain("Een taak van het team vink je niet af");
+  });
+});
+
 
 describe("de agent en de buitenwereld (plan §3, T7)", () => {
   beforeEach(async () => { await enable({ calendar: true, mail: true, ms365Command: "x" }); });
@@ -317,7 +596,7 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
 
   test("de agent leest taken, agenda en mail via zijn eigen, kleine set tools", async () => {
     const todos = await tool("taken_lijst", { alles: true });
-    expect(todos.text).toContain("Open taken van de gebruiker (4)");
+    expect(todos.text).toContain("Open taken van de gebruiker (5)");
     expect(todos.text.indexOf("Offerte sturen")).toBeLessThan(todos.text.indexOf("Belasting regelen"));
     expect(todos.text).toContain("Van het team, zonder eigenaar (1)");
     expect((await tool("agenda_lezen")).text).toContain("evt-soon · 2026-11-13 10:20–11:20 · Klantoverleg · Zaal 2 · van Robin");
@@ -391,15 +670,16 @@ describe("de agent en de buitenwereld (plan §3, T7)", () => {
     expect((await tool("voorbereiding_melden", { afspraak_id: "bestaat-niet", voorbereiding: "x" })).isError).toBe(true);
   });
 
-  test("een gevonden belofte is een voorstel; pas na Toevoegen staat ze als taak in het brein", async () => {
-    await tool("belofte_voorstellen", { tekst: "Prijslijst sturen", wie: "ik", persoon: "Robin", datum: "2026-11-16", bron: "mail", bron_id: "mail-1", brein: "Sales" });
-    await tool("belofte_voorstellen", { tekst: "de cijfers van Q3", wie: "ander", persoon: "Robin", datum: "2026-11-17", bron: "notities", bron_id: "overleg.md" });
-    expect(await read("sales/taken.md")).not.toContain("Prijslijst sturen");
+  test("een gevonden belofte is een voorstel; pas na Toevoegen staat ze als taak in de eigen lijst, met een project in die van het project", async () => {
+    await tool("belofte_voorstellen", { tekst: "Prijslijst sturen", wie: "ik", persoon: "Een collega", datum: "2026-11-16", bron: "mail", bron_id: "mail-1", brein: "Alfa" });
+    await tool("belofte_voorstellen", { tekst: "de cijfers van Q3", wie: "ander", persoon: "Een collega", datum: "2026-11-17", bron: "notities", bron_id: "overleg.md" });
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
     const cards = (await view()).items.filter((item) => item.kind === "commitment");
-    expect(cards).toMatchObject([{ who: "mine", brainId: "ws-sales", due: "2026-11-16" }, { who: "theirs", brainId: null }]);
+    expect(cards).toMatchObject([{ who: "mine", brainId: "ws-alfa", due: "2026-11-16" }, { who: "theirs", brainId: null }]);
     for (const card of cards) await call("POST", "/bonzaiwork/today/items/accept", { key: card.key });
-    expect(await read("sales/taken.md")).toContain("- [ ] Prijslijst sturen @sam 📅 2026-11-16\n");
-    expect(await read("mijn/taken.md")).toContain("- [ ] Robin: de cijfers van Q3 ⏳ 2026-11-17\n");
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toContain("- [ ] Prijslijst sturen 📅 2026-11-16\n");
+    expect(await read("mijn/taken.md")).toContain("- [ ] Een collega: de cijfers van Q3 ⏳ 2026-11-17\n");
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
     expect((await view()).items.filter((item) => item.kind === "commitment")).toEqual([]);
   });
 

@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { markdownFiles, scanBrain } from "../src/scan.ts";
+import { markdownFiles, removeTodo, scanBrain, todosInText } from "../src/scan.ts";
 
 /**
  * Delen-op-verzoek fase 4 (D8): a werkmap in the personal brain has `_gedeeld`, a link to the
@@ -66,4 +66,21 @@ test("de bewaarde mappen worden ook overgeslagen in een andere schrijfwijze, zoa
   });
   const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["taken.md"]);
+});
+
+test("een gedeelde eigen taak gaat uit de eigen lijst: alleen die regel, met de regeleinden zoals ze waren (fase 6, T5)", async () => {
+  root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
+  const brain = { id: "ws_mijn", name: "Mijn agent", kind: "personal" as const, root, excluded: [], kept: [], readOnly: false };
+  const cases: Array<[string, string, string]> = [
+    ["# Taken\r\n\r\n- [ ] eerste\r\n- [ ] tweede\r\n", "eerste", "# Taken\r\n\r\n- [ ] tweede\r\n"],
+    ["- [ ] eerste\n- [ ] tweede", "tweede", "- [ ] eerste"],
+    ["- [ ] enige", "enige", ""],
+  ];
+  for (const [text, gone, left] of cases) {
+    await writeFile(join(root, "taken.md"), text);
+    const id = todosInText(brain.id, "taken.md", text).find((todo) => todo.text === gone)?.id ?? "";
+    expect(await removeTodo(brain, id, "taken.md")).toBe(true);
+    expect(await readFile(join(root, "taken.md"), "utf8")).toBe(left);
+    expect(await removeTodo(brain, id, "taken.md")).toBe(false);
+  }
 });

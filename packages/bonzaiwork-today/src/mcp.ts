@@ -27,12 +27,12 @@ export const TODAY_TOOLS = [
   },
   {
     name: "taak_toevoegen",
-    description: "Zet een taak in een brein (in taken.md). Zonder brein: het persoonlijke brein. In een gedeeld brein ziet het hele team de taak. eigenaar is de @naam van wie het doet; datum als JJJJ-MM-DD; wacht_op=true als de gebruiker op iemand anders wacht.",
-    inputSchema: { type: "object", properties: { tekst: str, brein: { ...str, description: "Naam van het brein uit breinen_lijst; leeg voor het persoonlijke brein" }, eigenaar: str, datum: str, wacht_op: bool }, required: ["tekst"] },
+    description: "Zet een taak in de eigen lijst van de gebruiker (taken.md). In een chat in een project komt hij in de eigen lijst van dat project; met project: in dat project; anders in het persoonlijke brein. Je zet nooit zelf een taak in de gedeelde lijst van het team: een taak delen doet de gebruiker in de app, en iets nieuws voor het team gaat via /delen. eigenaar is de @naam van wie het doet; datum als JJJJ-MM-DD; wacht_op=true als de gebruiker op iemand anders wacht.",
+    inputSchema: { type: "object", properties: { tekst: str, project: { ...str, description: "Naam van het project; leeg voor het project van deze chat, of het persoonlijke brein" }, eigenaar: str, datum: str, wacht_op: bool }, required: ["tekst"] },
   },
   {
     name: "taak_afvinken",
-    description: "Vink een taak af. Alleen als de gebruiker dat vraagt of als je de taak aantoonbaar zelf hebt afgerond.",
+    description: "Vink een eigen taak af. Alleen als de gebruiker dat vraagt of als je de taak aantoonbaar zelf hebt afgerond. Een taak van het team vink je niet af: dat doet de gebruiker in de app.",
     inputSchema: { type: "object", properties: { id: str }, required: ["id"] },
   },
   {
@@ -102,7 +102,10 @@ const time = (at: number) => {
   return `${localDate(date)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 };
 
-export async function callTodayTool(service: TodayService, name: string, args: Json): Promise<ToolResult> {
+/** What the engine says about the call, outside the arguments: the AI cannot set it. */
+export type ToolContext = { sessionId: string | null };
+
+export async function callTodayTool(service: TodayService, name: string, args: Json, context: ToolContext = { sessionId: null }): Promise<ToolResult> {
   if (!service.enabled()) return refuse("De agent op Vandaag staat uit. De gebruiker zet hem aan bij Instellingen → Agent op Vandaag.");
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]).trim() : "");
   const count = (key: string, fallback: number) => (typeof args[key] === "number" && Number.isFinite(args[key]) ? Math.trunc(Number(args[key])) : fallback);
@@ -114,16 +117,28 @@ export async function callTodayTool(service: TodayService, name: string, args: J
       const today = localDate(Date.now());
       const mine = rankTodos(found.todos, { today, planTop: [] }).map((entry) => entry.todo);
       const backlog = yes("alles") ? found.todos.filter((todo) => !todo.done && !todo.mine && !todo.owner) : [];
-      const line = (todo: (typeof mine)[number]) => `- ${todo.id} · ${todo.text}${todo.due ? ` · ${todo.dueKind === "waiting" ? "wacht op, tot" : "datum"} ${todo.due}` : ""} · ${todo.brainName}${todo.owner ? ` · @${todo.owner}` : ""} · ${todo.path}`;
+      const line = (todo: (typeof mine)[number]) => `- ${todo.id} · ${todo.text}${todo.due ? ` · ${todo.dueKind === "waiting" ? "wacht op, tot" : "datum"} ${todo.due}` : ""} · ${todo.brainName}${todo.owner ? ` · @${todo.owner}` : ""} · ${todo.path} · ${todo.layer === "shared" ? "team" : "eigen"}`;
       if (!mine.length && !backlog.length) return ok("Er staan geen open taken.");
       return ok([`Vandaag is ${today}. Open taken van de gebruiker (${mine.length}):`, ...mine.slice(0, 80).map(line), ...(backlog.length ? ["", `Van het team, zonder eigenaar (${backlog.length}):`, ...backlog.slice(0, 40).map(line)] : [])].join("\n"));
     }
     case "taak_toevoegen": {
-      const todo = await service.add({ text: text("tekst"), brain: text("brein") || null, owner: text("eigenaar") || null, due: text("datum") || null, dueKind: yes("wacht_op") ? "waiting" : "deadline" });
-      return ok(`Taak ${todo.id} staat in ${todo.brainName} (${todo.path}).`);
+      // T8: named, the project; else the project of this chat; else the personal brain. Always the own list.
+      const projects = (await service.scan()).projects;
+      let projectId: string | null = null;
+      if (text("project")) {
+        const named = service.projectNamed(projects, text("project"));
+        if (named === undefined) return refuse("Dat project ken ik niet. Noem het project zoals het in de app heet, of laat project leeg.");
+        projectId = named?.id ?? null;
+      } else if (context.sessionId) {
+        const ofSession = await service.projectOfSession(context.sessionId);
+        projectId = projects.some((entry) => entry.id === ofSession) ? ofSession : null;
+      }
+      const todo = await service.add({ text: text("tekst"), projectId, owner: text("eigenaar") || null, due: text("datum") || null, dueKind: yes("wacht_op") ? "waiting" : "deadline" });
+      const project = projects.find((entry) => entry.id === todo.projectId);
+      return ok(`Taak ${todo.id} staat in de eigen lijst van ${project?.name ?? "Mijn agent"} (${todo.path}). Alleen de gebruiker ziet hem; delen met het team doet de gebruiker in de app.`);
     }
     case "taak_afvinken": {
-      const todo = await service.setDone(text("id"), true);
+      const todo = await service.setDone(text("id"), true, "ai");
       return ok(`Afgevinkt: ${todo.text}`);
     }
     case "eerste_stap":
@@ -209,8 +224,11 @@ export async function handleTodayMcp(request: Request, token: string, service: T
     } else if (method === "tools/call") {
       const name = typeof paramRecord.name === "string" ? paramRecord.name : "";
       const args: Json = typeof paramRecord.arguments === "object" && paramRecord.arguments !== null ? Object.fromEntries(Object.entries(paramRecord.arguments)) : {};
+      // Outside the arguments, as the brains server reads it: the AI cannot set it.
+      const meta: unknown = paramRecord._meta;
+      const session: unknown = typeof meta === "object" && meta !== null ? Reflect.get(meta, "ai.opencode/sessionID") : null;
       try {
-        answers.push(rpc(id, await callTodayTool(service, name, args)));
+        answers.push(rpc(id, await callTodayTool(service, name, args, { sessionId: typeof session === "string" && session ? session : null })));
       } catch (error) {
         answers.push(rpc(id, refuse(error instanceof TodayError ? error.message : `Dat lukte niet: ${error instanceof Error ? error.message : String(error)}`)));
       }
