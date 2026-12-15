@@ -26,7 +26,10 @@ sources:
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+  - id: code
+    resource: ../../../../../apps/bonzaiwork/src/features/chat/chat-view.tsx
+    title: "De chat in de app"
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -102,6 +105,10 @@ beurten, niet in het vak onder de chat. Een lange notitie lees je door de pagina
 met een eigen scrollbalk. Code: `src/features/brain/` (`share-card.tsx`, `share-model.ts`, `share-declined.ts`, en
 `ChatShareCard` en `SharePendingLine` in `cards.tsx`).[^afwijkingen]
 
+- **De kaart komt met de zin van de AI.** De app haalt de voorstellen elke 5 seconden op, en meteen zodra in de chat
+  een aanroep van `brein_delen` klaar is (`sharesOffered` in `src/features/chat/session-model.ts`, in `chat-view.tsx`).
+  Zo staat de kaart er als de AI zegt dat hij klaarstaat, en zet de gewone plaatsing zijn kop in beeld; de gebruiker
+  leest niet dat de kaart klaarstaat zonder hem te vinden.[^code]
 - **Wat erop staat:** per notitie de mappen klein en de naam groot, een label (Nieuw, Gewijzigd of Aanvulling) met een
   regel uitleg, en de tekst letter voor letter in een vaste letter. Een gewijzigde notitie toont het verschil met de
   versie van het team, met een knop voor de hele notitie. Een notitie die op de kaart meer dan 15 regels inneemt, is ingeklapt, nooit
@@ -178,3 +185,4 @@ besloten.[^mobiel]
 [^mobiel]: Mobiele-appplan, status en §0.
 [^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
 [^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4), P30 en P33 (fase 5).
+[^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).

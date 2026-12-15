@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Wat op de kaart staat, is wat er gaat
@@ -29,8 +29,11 @@ kaart die iets anders toont dan de server schrijft, is erger dan geen kaart.[^af
   "Delen" werkt pas als niets meer ingeklapt is ([Delen pas als alles gezien is](delen-pas-na-alles-gezien.md)). De
   kaart staat in de chat zelf en heeft geen sneltoetsen ([De deelkaart staat in de chat zelf](deelkaart-in-de-chat.md)).
 - De tekst op de kaart zijn **precies de bytes die gaan**: regeleinden zijn genormaliseerd, de tekst eindigt op een
-  regeleinde, en tekens die niets tonen of de leesrichting omdraaien komen er niet in voor ([De regel voor paden
-  en inhoud](regel-voor-paden-en-inhoud.md)). Een verschil per regel zegt dus hetzelfde als de bytes.
+  regeleinde, en tekens die niets tonen of de leesrichting omdraaien komen er niet in voor, net als witruimte die de
+  kaart niet toont in regels die het voorstel toevoegt of wijzigt ([De regel voor paden en inhoud](regel-voor-paden-en-inhoud.md)).
+  Een verschil per regel zegt dus hetzelfde als de bytes. De tekst van het team waarmee de kaart vergelijkt, moet
+  precies de versie zijn waarop het voorstel voortbouwt; een notitie van het team die geen geldige UTF-8 is, kan
+  daarom niet aangevuld of vervangen worden.
 - De kaart is **niet te bewerken**. Een bewerking zou iets sturen wat de controles bij het voorstel nooit zagen.
 - De **versie** van een voorstel dekt de notities én de auteur op de kaart ([naam en e-mailadres](naam-en-email-op-de-kaart.md)).
   De klik stuurt die versie mee. Is het voorstel of de auteur intussen veranderd, dan weigert de server het akkoord en
@@ -50,4 +53,4 @@ kaart die iets anders toont dan de server schrijft, is erger dan geen kaart.[^af
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P24, P30 en P33 (fase 5).
+[^afwijkingen]: Afwijkingen, P24, P30, P33, P36 en G79 (fase 5).

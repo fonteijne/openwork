@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Na een mislukte verzending staat de eigen versie in Niet gedeeld
@@ -29,8 +29,12 @@ kwijtraken. Het persoonlijke brein en de werkmap zijn van de gebruiker.[^afwijki
   team: wat BonzaiWork er schreef en vastlegde blijft niet staan, tenzij het naar het team is gegaan. De server
   controleert vóór het versturen dat wat is vastgelegd gelijk is aan wat is goedgekeurd, en gaat anders terug.
 - Wat niet gedeeld is (een conflict of een fout), komt als **eigen versie** in de werkmap van het project, in
-  `Niet gedeeld/<stempel>/<pad>`. Dat is een eigen map: nooit over iets heen en nooit door een koppeling heen. Wat
+  `Niet gedeeld/<stempel>/<pad>`. Dat is een eigen map: nooit over iets heen en nooit door een koppeling heen, en hij
+  wordt heel geschreven of niet. De namen zijn die van `_bewaard`: geen naam die een engine als instructies laadt, en
+  een bezette naam krijgt een nummer ([Kopieën in de werkmap](../../architectuur/delen.md#kopieën-in-de-werkmap)). Wat
   daar komt, gaat mee in de geschiedenis van het persoonlijke brein.
+- Hetzelfde geldt voor een voorstel waar de gebruiker op klikte en dat de lijst op een andere manier verlaat
+  ([Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](goedgekeurd-nooit-zonder-kopie.md)).
 - De kaart zegt waar de eigen versie staat.
 - Lukt het bewaren in de werkmap niet, dan blijft de tekst in de opslag van de server en gaat hij niet na 24 uur weg:
   dan is dit de enige kopie. Is de gedeelde laag weggehaald terwijl een voorstel wachtte, dan faalt dat voorstel met
@@ -44,4 +48,4 @@ kwijtraken. Het persoonlijke brein en de werkmap zijn van de gebruiker.[^afwijki
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P22 (fase 5).
+[^afwijkingen]: Afwijkingen, P22 en P35 (fase 5).

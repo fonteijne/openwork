@@ -17,7 +17,16 @@ sources:
   - id: contract
     resource: ../references/frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+  - id: readme
+    resource: ../../../../../packages/bonzaiwork-brains/README.md
+    title: "README van @bonzaiwork/brains"
+  - id: secrets
+    resource: ../../../../../packages/bonzaiwork-brains/src/secrets.ts
+    title: "De patronen voor geheimen"
+  - id: messages
+    resource: ../../../../../packages/bonzaiwork-brains/src/messages.ts
+    title: "De zinnen voor de AI"
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Delen met het team
@@ -48,7 +57,8 @@ git en kan zelf geen akkoord geven.[^plan][^afwijkingen]
 7. In de chat zelf, na de beurten, verschijnt **één kaart** met alles wat er gaat: per notitie het pad en de hele
    tekst (bij een bestaande notitie het verschil met de versie van het team), de titel, waar het heen gaat, en onder
    welke naam en welk e-mailadres het wordt gedeeld ([Wat op de kaart staat, is wat er gaat](../besluiten/breinen/kaart-toont-wat-er-gaat.md), [De naam en het e-mailadres](../besluiten/breinen/naam-en-email-op-de-kaart.md)).
-   De tekst op de kaart is niet te bewerken. Hoe de kaart in de app staat: [De BonzaiWork-app](ui-app.md#delen-in-de-chat).
+   De tekst op de kaart is niet te bewerken. De app haalt de voorstellen op zodra de aanroep van `brein_delen` klaar is,
+   zodat de kaart er staat als de AI zegt dat hij klaarstaat. Hoe de kaart in de app staat: [De BonzaiWork-app](ui-app.md#delen-in-de-chat).
 8. De gebruiker klikt **Delen** of **Niet delen**. "Delen" werkt pas als geen notitie meer ingeklapt is
    ([Delen pas als alles gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)). De klik gaat met het token van
    de host naar de server ([Alleen de gebruiker geeft akkoord](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)).
@@ -76,6 +86,9 @@ De server leest niets meer van de AI of van schijf: hij werkt met wat bevroren i
   probeert hij het opnieuw, hoogstens drie keer.
 - Mislukt het, dan staat de kopie van het team weer op de stand van het team en staat de eigen versie van de
   gebruiker in `Niet gedeeld/<stempel>/` in zijn werkmap ([Na een mislukte verzending](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)).
+- Is de gedeelde laag wel geregistreerd maar even niet actief (de werkmap ontbreekt even in de lijst, of de laag start
+  nog), dan **wacht** het voorstel, zoals zonder verbinding, en gaat het zodra de laag terug is en bijgewerkt. Alleen
+  een laag die echt is losgekoppeld, geeft `layer_gone`.[^readme]
 
 Wat naar het team gaat heet naar de titel op de kaart, met de zin "Gedeeld via BonzaiWork". Er komt geen kenmerk
 van de chat in de geschiedenis van het team. Wel staan daar, zoals altijd bij git, de naam en het e-mailadres van wie
@@ -86,8 +99,17 @@ op "Delen" klikte en de tijdzone van zijn computer.[^afwijkingen]
 Een **nieuw** pad volgt de strenge regel voor namen: elk deel moet op elk systeem kunnen (de regel voor mapnamen van
 projecten), en het pad is hoogstens 200 bytes. Een pad dat **precies zo** in de stand van het team staat, mag bijgewerkt
 worden zonder die regel en die lengte, bijvoorbeeld met een lange naam of een dubbele spatie: anders kan zo'n notitie
-van het team nooit bijgewerkt worden. Wat een collega als instructie of werkwijze zou volgen, verborgen namen en
-onzichtbare tekens blijven ook dan geweigerd.[^afwijkingen]
+van het team nooit bijgewerkt worden. Zo'n pad wordt ook niet op geheimen gescand: de naam staat al in de
+geschiedenis van het team. Wat een collega als instructie of werkwijze zou volgen, verborgen namen en onzichtbare
+tekens blijven ook dan geweigerd.[^afwijkingen]
+
+Twee gevallen weigert de server per notitie, met een zin waar de AI iets mee kan (een ander pad kiezen):
+
+- **Een notitie van het team die geen geldige UTF-8 is**, kan niet aangevuld of vervangen worden (`not_text`). Als tekst
+  gelezen zou ze andere bytes krijgen: de kaart zou met een andere tekst vergelijken, en wat gaat zou de bytes van het
+  team vervangen. De server controleert dat de tekst precies het object van het team is.
+- **Een pad onder een map die in de kopie van het team een snelkoppeling is** (daar buiten BonzaiWork om gemaakt), staat
+  in de weg (`in_the_way`). De andere notities van het voorstel houden hun eigen uitslag.[^afwijkingen][^readme]
 
 ## Onzichtbare tekens
 
@@ -109,6 +131,39 @@ De grenzen van deze regel:
   met zo'n teken kan niet gedeeld worden, en een notitie van het team met zo'n teken niet aangevuld.
 - Tekens die op een ander teken lijken (een Cyrillische А voor een Latijnse A) worden niet geweigerd. Een pad kan er
   zo uitzien als een bestaande map; de gebruiker ziet het verschil op de kaart niet.[^afwijkingen]
+
+## Witruimte die de kaart niet toont
+
+In de regels die een voorstel toevoegt of wijzigt, weigert de server witruimte die op de kaart niet van een gewone
+spatie of van niets te onderscheiden is: een spatie of tab aan het eind van een regel, en elke spatie uit `\p{Zs}` die
+geen gewone spatie is (een harde spatie, de smalle en brede spaties). Een regel die het team precies zo al heeft, telt
+niet: daar gaat niets nieuws mee, en anders is een bestaande notitie met een harde spatie niet meer aan te vullen. De
+titel krijgt dezelfde regel, en daarin ook geen twee spaties achter elkaar (de kaart toont ze als één). De AI krijgt
+een zin die zegt wat hij moet weghalen, en biedt opnieuw aan.[^afwijkingen]
+
+- **De prijs:** twee spaties aan het eind van een regel, in Markdown een harde regelovergang, en een regel met alleen
+  witruimte kunnen niet gedeeld worden.
+- **Wat een bekende grens blijft:** tabs en dubbele spaties midden in een regel (op de kaart staat een tab gelijk aan
+  spaties tot de volgende tabstop), een regel van het team met bijzondere witruimte die elders in de notitie terugkomt,
+  en de tekens die elk één bit dragen: een variatieteken na een emoji of de lijm tussen twee emoji die niets aan het
+  beeld veranderen, en een combinerend teken na een letter dat een lettertype niet toont. Woordkeus kan altijd iets
+  coderen.[^afwijkingen]
+
+## Geheimen
+
+De server scant de tekst van elke notitie, de titel en elk nieuw pad op wachtwoorden en sleutels, met dezelfde
+patronen als het vastleggen van een brein (`secrets.ts`), ook op de tekst zonder wat niets toont. De zin voor de AI
+noemt bij een sleutel in de tekst de regel; bij een sleutel in een pad noemt hij welke notitie het is ("de derde
+notitie"), nooit het pad zelf, want dat zou de sleutel herhalen.[^readme][^messages]
+
+- Een sleutel met een vast voorvoegsel dat geen woord heeft (GitHub, GitLab, Slack), wordt ook gezien met een letter
+  ervoor of een `_` erachter.
+- Een AWS-sleutel telt niet midden in een reeks hoofdletters en cijfers, en een Google-sleutel niet midden in base64
+  (direct na een letter, cijfer of `+`); een `/` ervoor mag, want zo eindigt ook een map in een pad. Een Stripe-sleutel
+  telt niet direct na een letter of cijfer.[^secrets]
+- **Grens:** een sleutel die met `sk-` begint, wordt niet gezien als er een letter direct voor staat; zonder die
+  woordgrens zouden gewone namen geweigerd worden (`task-…`). De sleutel staat dan wel zichtbaar op de kaart. Ook een
+  token dat met `eyJ` begint, houdt de woordgrens.[^afwijkingen][^secrets]
 
 ## Grenzen
 
@@ -134,14 +189,27 @@ Een voorstel heeft de toestanden open, bezig, wachtend, gedeeld, conflict, mislu
 - **Afgewezen:** het voorstel en zijn inhoud gaan meteen weg. Elk ander voorstel gaat 24 uur na de uitkomst weg, op
   twee na: wat nog onderweg is, en wat niet gedeeld kon worden en ook niet in de werkmap bewaard kon worden (dan is de
   opslag van de server de enige kopie).
+- **Goedgekeurd:** een voorstel onthoudt in `shares.json` dat de gebruiker op "Delen" klikte. Verlaat zo'n voorstel de
+  lijst zonder dat het gedeeld is (het verloopt, een nieuw voorstel van de chat vervangt het, de laag gaat weg, of het
+  haalt bij de start de controle niet meer), dan komt zijn versie eerst in `Niet gedeeld/` en eindigt het als mislukt,
+  met een regel in de chat. Zonder akkoord valt het weg zonder kopie
+  ([Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)).
 - **Na een herstart van de server** staat alles wat onderweg was (bezig of wachtend) weer open, met een nieuwe
   tijd, en de kaart vraagt opnieuw om akkoord. De server verstuurt alleen op een klik die hij in dezelfde looptijd zag,
   en hij gaat bij de start niet na of een eerdere verzending aankwam. Klikt de gebruiker opnieuw en staat de inhoud al
   bij het team, dan is de uitkomst "gedeeld" ([Na een herstart staat alles weer open](../besluiten/breinen/na-herstart-weer-open.md)).
 - "Voor jou" toont open voorstellen, en een conflict of fout die pas na het wachten kwam.
 
+- **Een harde stop midden in het versturen** laat de commit van het voorstel in de kopie van het team staan. Bij de
+  eerste keer bijwerken na de herstart gaat de kopie terug naar de stand van het team en komt die tekst in `_bewaard/`,
+  alsof iemand buiten BonzaiWork om iets wijzigde; het voorstel staat weer open. Er gaat niets verloren, maar de
+  gebruiker kan twee kopieën van dezelfde tekst krijgen.[^readme]
+
 De opslag is `shares.json` in de map van de app. Wat daar bij de start in staat en nog kan gaan, gaat opnieuw door
-dezelfde controles als bij het voorstel. De routes en velden staan in [Server-hooks](server-hooks.md#delen-met-het-team)
+dezelfde controles als bij het voorstel, en de tekst van het team die de kaart toont (`previous`) moet de inhoud zijn
+van het object waarop het voortbouwt (`base`); anders toont de kaart een andere vergelijking dan wat er gebeurt. Een
+onleesbaar `shares.json`, of een met een voorstel dat deze versie niet kan lezen, gaat opzij en wordt niet
+overschreven ([Server-hooks](server-hooks.md#de-bestanden-van-de-server)). De routes en velden staan in [Server-hooks](server-hooks.md#delen-met-het-team)
 en in het [frontend-contract](../references/frontend-contract.md). De zinnen die de gebruiker leest staan voorlopig in
 `copy.ts`.[^contract][^afwijkingen]
 
@@ -160,10 +228,17 @@ BonzaiWork bewaart op twee plekken in de werkmap van een project een kopie, en z
 - `_bewaard/<stempel>/<pad>`: wat buiten BonzaiWork om in de kopie van het team gewijzigd was, vóór het bijwerken
   ([Het projectmodel](projectmodel.md#de-gedeelde-laag)).
 
-Een kopie van `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md` in `_bewaard` heet `X (bewaard).md`, bijvoorbeeld
-`AGENTS (bewaard).md`. Beide engines laden een `AGENTS.md` in `_bewaard/<stempel>/` als instructies zodra de AI daar
-leest; met een andere naam blijft het tekst. In `Niet gedeeld` speelt dat niet: zo'n naam kan geen gedeelde notitie
-zijn.[^afwijkingen]
+Beide mappen krijgen dezelfde namen (`keptPaths` in `trust.ts`), allemaal bepaald voordat er iets geschreven wordt:
+
+- Een kopie van `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md` heet `X (bewaard).md`, bijvoorbeeld `AGENTS (bewaard).md`.
+  Beide engines laden een `AGENTS.md` in `_bewaard/<stempel>/` als instructies zodra de AI daar leest; met een andere
+  naam blijft het tekst.
+- Is een naam in de kopie al bezet, door een bestand of een map, ook als alleen hoofdletters verschillen, dan krijgt
+  hij een nummer: `AGENTS (bewaard 2).md`. Ook dat is nooit een naam die een engine laadt. Namen die blijven zoals ze
+  zijn, gaan voor, zodat alleen een nieuwe naam een nummer krijgt.
+- Een kopie wordt **heel geschreven of niet**: lukt één bestand niet, dan gaat de map met wat er al in stond weer weg.
+- In `Niet gedeeld` blijft een notitie met een deel dat met een punt begint weg (een voorstel kan zo'n pad niet hebben;
+  de server logt het).[^readme]
 
 Vandaag slaat `_bewaard` en `Niet gedeeld` over (zonder op hoofdletters te letten), zodat de taken uit zo'n kopie
 van `taken.md` niet dubbel verschijnen.[^afwijkingen]
@@ -190,10 +265,12 @@ het voorstel en de kopie van het team daar niet via die weg te wijzigen zijn.[^a
 
 `packages/bonzaiwork-brains`: `share.ts` (het contract, de grenzen en de regels), `sharing.ts` (opslag en stappen van
 een voorstel), `sync.ts` (`teamBase` en `sendToTeam`: lezen, schrijven en versturen), `trust.ts` (de onzichtbare tekens
-en de namen van bewaarde kopieën), `mcp.ts` (het hulpmiddel), `server-hooks.ts` (de routes) en `messages.ts` (de zinnen
-voor de AI). `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
+en de namen van bewaarde kopieën, `keptPaths`), `plain-fs.ts` (een kopie heel of niet schrijven, de bestanden van de
+server lezen), `secrets.ts` (de patronen voor geheimen), `mcp.ts` (het hulpmiddel), `server-hooks.ts` (de routes) en
+`messages.ts` (de zinnen voor de AI). `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
 zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card.tsx`, `share-model.ts`,
-`share-declined.ts`, `cards.tsx`).
+`share-declined.ts`, `cards.tsx`) en in `apps/bonzaiwork/src/features/chat/` het meteen ophalen na `brein_delen`
+(`chat-view.tsx`, `sharesOffered` in `session-model.ts`).
 
 ## Besluiten
 
@@ -209,11 +286,15 @@ zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card
 - [Wat niet gekozen is, bestaat niet](../besluiten/breinen/niet-gekozen-bestaat-niet.md)
 - [Na een mislukte verzending staat de eigen versie in Niet gedeeld](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)
 - [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
+- [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)
 - [Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)
 
 Zie ook [Het projectmodel](projectmodel.md) en [Breinen](breinen.md).
 
 [^plan]: Plan delen op verzoek, §2 en §3.
-[^afwijkingen]: Afwijkingen, P22 tot en met P34, B26 tot en met B28, G62 tot en met G67, G70, G71 en G77 (fase 5).
+[^afwijkingen]: Afwijkingen, P22 tot en met P36, B26 tot en met B28, G62 tot en met G67, G70, G71, G74, G77 tot en met G79 en G81 (fase 5).
+[^readme]: README van `@bonzaiwork/brains`, de alinea "Delen" en zijn punten; afwijkingen G81.
+[^secrets]: `secrets.ts`, `SECRET_CONTENT`.
+[^messages]: `messages.ts`, `SHARE_MESSAGES.pathSecret`.
 [^fase5]: Contract van fase 5, R3.
 [^contract]: Frontend-contract, de routes voor deelvoorstellen.

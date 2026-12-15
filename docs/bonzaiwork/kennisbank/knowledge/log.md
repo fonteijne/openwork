@@ -1,6 +1,15 @@
 # Logboek
 
 ## 2026-12-15
+* **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Wat op de kaart staat, is wat er gaat](besluiten/breinen/kaart-toont-wat-er-gaat.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Na een herstart staat alles wat onderweg was weer open](besluiten/breinen/na-herstart-weer-open.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Na een mislukte verzending staat de eigen versie in Niet gedeeld](besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Update**: [Het voorstel staat bij de server, niet in de werkmap](besluiten/breinen/voorstel-staat-bij-de-server.md) - sessie op worktree-agent-aca46e2b1449d8d80
+* **Creation**: [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md) - sessie op worktree-agent-aca46e2b1449d8d80
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn

@@ -6,6 +6,6 @@ okf_version: "0.2"
 
 * [Architectuur](architectuur/index.md) - 14 concepten
 * [Begrippen](begrippen/index.md) - 7 concepten
-* [Besluiten](besluiten/index.md) - 63 concepten
+* [Besluiten](besluiten/index.md) - 64 concepten
 * [Eisen](eisen/index.md) - 4 concepten
 * [References](references/index.md) - 18 concepten

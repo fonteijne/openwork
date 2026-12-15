@@ -23,7 +23,10 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+  - id: pakket
+    resource: ../../../../../packages/bonzaiwork-brains/README.md
+    title: "README van @bonzaiwork/brains"
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Server-hooks
@@ -79,7 +82,8 @@ Voor `/delen` ([Delen met het team](delen.md)) heeft de breinenhook een hulpmidd
 - **`POST /bonzaiwork/brains/proposals/:id`** (alleen het host-token) is dezelfde route als voor de voorstelkaarten
   van voorkeuren. Een id met `share_` ervoor is een deelvoorstel: de body is `{ decision: "accept" | "reject", version }`
   met de `version` die de kaart toonde. Het antwoord is `200 { share }`, ook bij een conflict, een fout of wachten;
-  dat is een uitkomst. Fouten van de route: `400 invalid_decision` en `version_missing`, `404 proposal_not_found`
+  dat is een uitkomst. Is de gedeelde laag geregistreerd maar even niet actief, dan is de uitkomst wachten; alleen
+  bij een laag die is losgekoppeld `layer_gone`. Fouten van de route: `400 invalid_decision` en `version_missing`, `404 proposal_not_found`
   (ook als een nieuw voorstel het verving), `409 share_changed`, `share_decided` en `author_missing`, en `403 read_only`.
 
 **De chat en het project komen uit `_meta`.** Bij `tools/call` stuurt engine v2 in `params._meta["ai.opencode/sessionID"]`
@@ -91,8 +95,29 @@ workspace; zonder gedeelde laag weigert het hulpmiddel.[^afwijkingen]
 
 De voorstellen staan in het geheugen van de server, met `shares.json` in de map van de app als bewaring. De hele map
 van de app is dicht voor de schrijfhulpmiddelen van de AI (`edit:<stateDir>` in de regels van de engine). Haalt de
-gebruiker een gedeelde laag weg, dan wacht dat tot een lopende deelactie klaar is; een open voorstel vervalt en een
-wachtend voorstel mislukt met de eigen versie in de werkmap.[^afwijkingen]
+gebruiker een gedeelde laag weg, dan wacht dat tot een lopende deelactie klaar is; een open voorstel zonder akkoord
+vervalt en een voorstel waar de gebruiker op klikte (ook wachtend) mislukt met de eigen versie in de werkmap
+([Wat de gebruiker goedkeurde](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)). Terwijl de route een laag
+loskoppelt, start `reconcile` hem niet opnieuw, en de route wacht ook op een laag die `reconcile` al op de achtergrond
+sluit: git kan dan nog in de kloon werken.[^afwijkingen][^pakket]
+
+## De bestanden van de server
+
+De breinenhook bewaart drie bestanden in de map van de app: `brains.json` (de breinen en lagen), `proposals.json` (de
+voorstelkaarten van voorkeuren) en `shares.json` (de deelvoorstellen). Bij de start leest hij ze met `readKeptJson`
+(`plain-fs.ts`):[^pakket]
+
+- Een bestand dat er niet is, is een gewone lege start.
+- Een bestand met kapotte inhoud gaat opzij als `<naam>.onleesbaar-<stempel>` en wordt nooit met een lege lijst
+  overschreven. Lukt opzij zetten niet, of lukt het lezen zelf even niet, dan blijft het staan en schrijft de server
+  het in die looptijd niet.
+- Houdt `shares.json` een voorstel dat deze versie niet kan lezen, dan gaat het hele bestand eerst zo opzij en gaat de
+  rest door.
+
+Voor de gebruiker betekent een onleesbaar `brains.json` dat de server met een lege lijst start: alle breinen zijn weg
+uit de app, ook het persoonlijke, tot ze opnieuw worden toegevoegd. Zonder persoonlijk brein stuurt de app naar het
+eerste scherm (`needsFirstStart`). De mappen en klonen staan nog op schijf, en de oude lijst staat in het bestand
+ernaast. Een herstelweg in de app is er nog niet.[^afwijkingen]
 
 ## De contextlaag en de regels van de engine
 
@@ -136,10 +161,12 @@ leest.[^feedback]
 - [Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Alleen de gebruiker geeft akkoord, met het token van de host](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)
 - [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
+- [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, G63 en G64 (fase 5).
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5).
+[^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag.

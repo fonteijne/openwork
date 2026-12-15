@@ -9,7 +9,10 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+  - id: readme
+    resource: ../../../../../../packages/bonzaiwork-brains/README.md
+    title: "README van @bonzaiwork/brains"
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Na een herstart staat alles wat onderweg was weer open
@@ -33,12 +36,19 @@ voorstel op "bezig" hangen, en een bewaarbestand kon er een valse "gedeeld" mee 
   zonder antwoord, onthoudt hij alleen in het geheugen, nooit in `shares.json`.
 - Er is **geen controle bij de start**. Klikt de gebruiker opnieuw en staat de inhoud al precies zo bij het team, dan
   is er niets te schrijven en is de uitkomst "gedeeld".
-- Wat bij de start nog kan gaan, gaat opnieuw door dezelfde controles als bij het voorstel; wat ze niet haalt, blijft
-  weg.[^afwijkingen]
+- Wat bij de start nog kan gaan, gaat opnieuw door dezelfde controles als bij het voorstel, en de tekst van het team
+  op de kaart (`previous`) moet bij de versie horen waarop het voortbouwt (`base`). Wat dat niet haalt, verlaat de lijst.
+- Het voorstel **onthoudt dat de gebruiker akkoord gaf**, ook na de herstart. Verloopt het daarna, vervangt een nieuw
+  voorstel het, gaat de laag weg of haalt het de controle niet meer, dan komt zijn versie eerst in `Niet gedeeld/` en
+  eindigt het als mislukt ([Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](goedgekeurd-nooit-zonder-kopie.md)).[^afwijkingen]
 
 ## Gevolgen
 
-- Er gaat niets verloren en niets gaat zonder klik naar het team.
+- Er gaat niets verloren en niets gaat zonder klik naar het team. Een voorstel waar de gebruiker al op klikte en dat
+  na de herstart open staat, verdwijnt nooit zonder kopie.
+- Stopte de server hard midden in het versturen, dan staat de commit van het voorstel nog in de kloon. Bij de eerste
+  keer bijwerken gaat de kloon terug naar de stand van het team en komt die tekst in `_bewaard/`, zoals elke wijziging
+  buiten BonzaiWork om; het voorstel staat weer open. De gebruiker kan zo twee kopieën van dezelfde tekst krijgen.[^readme]
 - In het zeldzame geval dat een verzending wel aankwam maar de server het antwoord niet meer zag, ziet de gebruiker één
   keer een kaart voor iets wat al bij het team staat.
 - Bewerkt een collega dezelfde notitie tussen de herstart en de tweede klik, dan is de uitkomst "conflict", met een
@@ -53,4 +63,5 @@ voorstel op "bezig" hangen, en een bewaarbestand kon er een valse "gedeeld" mee 
 
 Zie [Delen met het team](../../architectuur/delen.md) en [Het voorstel staat bij de server](voorstel-staat-bij-de-server.md).
 
-[^afwijkingen]: Afwijkingen, P31 en P34 (fase 5).
+[^afwijkingen]: Afwijkingen, P31, P34 en P35 (fase 5).
+[^readme]: README van `@bonzaiwork/brains`, "Nooit iets kwijt, niets van ons in de kloon"; afwijkingen G81.

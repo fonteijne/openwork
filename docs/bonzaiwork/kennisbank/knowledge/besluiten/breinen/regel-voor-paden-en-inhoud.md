@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen"
-description: "De regel voor paden en inhoud van een deelvoorstel: alleen gewone Markdown op een veilige plek, geen onzichtbare tekens, geen geheimen, geen code voor Obsidian. Dezelfde regel bij het voorstel en bij het akkoord."
+description: "De regel voor paden en inhoud van een deelvoorstel: alleen gewone Markdown op een veilige plek, geen onzichtbare tekens of witruimte die de kaart niet toont, geen geheimen, geen code voor Obsidian. Dezelfde regel bij het voorstel en bij het akkoord."
 tags: [breinen, delen, beveiliging]
 decision_id: delen-op-verzoek/P26
 decision_status: genomen
@@ -12,7 +12,10 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+  - id: ronde7
+    resource: ../../../../to-do/delen-op-verzoek-fase5/bevindingen-ronde7-server.md
+    title: "Fase 5: bevindingen van de reviews op de derde oplosronde van de server"
+generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
 status: draft
 ---
 # Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen
@@ -34,7 +37,8 @@ opnieuw bij het akkoord, op wat er werkelijk geschreven wordt.
 - Alleen gewone Markdown, in één vorm die op elk systeem dezelfde is.
 - Een **nieuw** pad volgt de regel voor mapnamen van projecten in elk deel en is hoogstens 200 bytes. Een pad dat
   **precies zo** bij het team bestaat, mag bijgewerkt worden zonder die regel en die lengte (een lange naam, een
-  dubbele spatie): anders kan zo'n notitie van het team nooit bijgewerkt worden. De regels hieronder gelden altijd.
+  dubbele spatie, een naam die op een sleutel lijkt): anders kan zo'n notitie van het team nooit bijgewerkt worden.
+  De regels hieronder gelden altijd.
 - Geen map van de engine, van Obsidian of van de app, en geen verborgen naam (een deel dat met een punt begint).
 - Geen `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md`, op welke diepte ook.
 - Niet in `HARNESS/`, de werkwijzen van het team.
@@ -49,7 +53,13 @@ opnieuw bij het akkoord, op wat er werkelijk geschreven wordt.
   niets tonen, zoals het lege brailleteken. Een variatieteken na een emoji mag, en in de tekst de lijm in samengestelde
   emoji. In een pad ook geen combinerend teken dat niets zichtbaar toevoegt. Staat zo'n teken in een regel die het
   team al had, dan zegt de zin dat een collega het daar moet weghalen (`hidden_characters`).
-- Geen wachtwoorden of sleutels: dezelfde geheimenscan als bij het synchroniseren, met de regel waarop het staat.
+- Geen witruimte die de kaart niet toont, in een regel die het voorstel toevoegt of wijzigt: geen spatie of tab aan
+  het eind van een regel, en geen spatie die geen gewone spatie is (een harde spatie, de smalle en brede spaties uit
+  `\p{Zs}`). Een regel die het team precies zo al heeft, telt niet. De titel krijgt dezelfde regel, en daarin ook geen
+  twee spaties achter elkaar.
+- Geen wachtwoorden of sleutels: dezelfde geheimenscan als bij het synchroniseren, in de tekst met de regel waarop het
+  staat, in de titel en in een nieuw pad. Een pad dat het team precies zo heeft, staat al in zijn geschiedenis en wordt
+  niet meer op geheimen gescand.
 - Geen code die een plug-in van Obsidian bij een collega uitvoert (een codeblok `dataviewjs`, een inline `$=` of een
   `<% … %>` van Templater).
 - Binnen de grenzen van [Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er-gaat.md).
@@ -68,12 +78,24 @@ een teken of geheim weghalen) en anders de gebruiker te vertellen waarom het nie
   brailleteken. Versoepelen als een gebruiker ertegenaan loopt, zolang de kaart blijft tonen wat een mens ziet.
 - Tekens die op een ander teken lijken (een Cyrillische А voor een Latijnse A) worden niet geweigerd; een nieuw pad kan
   er zo uitzien als een bestaande map.[^afwijkingen]
+- De regel voor witruimte heeft een prijs: twee spaties aan het eind van een regel (in Markdown een harde
+  regelovergang) en een regel met alleen witruimte kunnen niet gedeeld worden. De AI krijgt een zin die zegt wat hij
+  moet weghalen, en biedt opnieuw aan.
+- Wat een mens op de kaart niet ziet en toch meegaat, blijft een bekende grens: een variatieteken na een emoji en de lijm
+  tussen twee emoji die niets aan het beeld veranderen, een combinerend teken na een letter dat een lettertype niet
+  toont, tabs en dubbele spaties midden in een regel, en een regel van het team met bijzondere witruimte die elders in
+  de notitie terugkomt. Strenger kan alleen ten koste van gewone tekst.[^afwijkingen]
 
 ## Niet gekozen
 
+- **Witruimte doorlaten:** op de kaart is ze niet van een gewone spatie of van niets te onderscheiden. Een sleutel die
+  als spaties en tabs aan het eind van de regels was gecodeerd, kwam langs de controle op geheimen bij het team aan.
+  Ook regels die het team al had, beoordelen viel af: dan is een bestaande notitie met een harde spatie niet meer aan
+  te vullen.[^afwijkingen][^ronde7]
 - **Alleen binnen de kopie, niet in `.git` of `.opencode`:** te weinig. Een notitie die een collega als instructie of
   skill laadt, ligt gewoon in een map die er onschuldig uitziet.[^afwijkingen]
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P26, P32, G70 en G71 (fase 5).
+[^afwijkingen]: Afwijkingen, P26, P32, P36, G70, G71 en G74 (fase 5).
+[^ronde7]: Bevindingen ronde 7, S2.
