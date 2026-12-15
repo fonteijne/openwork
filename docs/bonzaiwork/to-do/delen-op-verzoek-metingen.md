@@ -1,6 +1,6 @@
 # Delen op verzoek: metingen voor het omgekeerde model
 
-Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) §3a. Stand 14 december 2026.
+Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) §3a. Stand 15 december 2026 (§7 erbij).
 
 Gemeten in een Linux-container met de vastgepinde engine **OpenCode v2.2.6** (`constants.json`) en de
 echte openwork-server met de BonzaiWork-haken. Niets hiervan is op macOS of Windows gemeten; wat daar
@@ -10,8 +10,8 @@ Twee soorten metingen:
 
 - **Herhaalbaar, op de engine:** `bun scripts/bonzaiwork/spikes/brains/context-layer-probe.mjs`, met
   dezelfde opzet als `engine-probe.mjs` (`probe-harness.mjs`). Draai hem na elke engine-update; een
-  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 84 × `ok`. Dit zijn de
-  vragen waar het model op blijft leunen (§1, §2.1, §4, §6).
+  antwoord dat verandert geeft `UNEXPECTED` en exitcode 1. Uitkomst nu: 159 × `ok`. Dit zijn de
+  vragen waar het model op blijft leunen (§1, §2.1, §4, §6, §7).
 - **Eenmalig, op 11 december 2026:** de metingen tegen de echte server met de haken (§2.2, §2.3). Ze
   beschrijven de server van vóór de bouw en worden niet herhaald. Het script staat in de geschiedenis
   van de repo (commit `3c0aedb2`).
@@ -28,6 +28,7 @@ de eenmalige meting.
 | M3 | Blijven de chats van een bestaand project bereikbaar als de werkmap verhuist? | Vervallen: het plan zet geen bestaande projecten om. Eenmalig gemeten; de uitkomst staat in commit `3c0aedb2` |
 | M4 | Kunnen engine-regels per project verschillen, zodat lezen in de eigen kloon mag? | **Nee, maar het hoeft niet.** Een junction in de werkmap geeft lezen; één globale regel sluit schrijven af |
 | M5 | Kan een commando een vraagkaart laten stellen, en sluit `edit:opencode.json` de config van de werkmap af? | **Ja, en ja voor dat ene bestand.** De engine laadt ook `opencode.jsonc` en `.opencode/opencode.json(c)`; daarvoor zijn twee regels nodig (§6) |
+| C4 | Werkt de contextlaag zoals de app hem in fase 4 schrijft (`_gedeeld`, de config van de werkmap, de regels van K4 en D3)? | **Ja**, met drie kanttekeningen: de `AGENTS.md` van het team staat na lezen in `_gedeeld/` twee keer in de context, zoeken met een pad gaat langs `read:*/_gedeeld/*`, en de engine voert `` !`…` `` in een commando uit (§7) |
 
 Geen van de vijf houdt het model tegen.
 
@@ -224,3 +225,91 @@ absolute pad al af.
 - Eén regel is niet genoeg om de config van de werkmap dicht te zetten: daarvoor zijn de twee regels
   met een `*` erachter nodig, naast de regels die het persoonlijke brein op het absolute pad dichtzetten.
 - Het blijft een vangrail, geen slot: `shell` gaat langs `edit:`-regels (fase 0 §6.4).
+
+## 7. De contextlaag zoals de app hem in fase 4 schrijft (C4)
+
+Gemeten op 15 december 2026, op dezelfde engine. Opzet zoals 4A hem schrijft: een persoonlijk brein in de
+thuismap met de werkmappen `10 Projects/Beta` en `10 Projects/Gamma`; elke kloon in een eigen map buiten
+de boom van het persoonlijke brein (in het product `<stateDir>/shared/<id>`); in elke werkmap een koppeling
+`_gedeeld` naar zijn kloon; in de `opencode.json` van de werkmap alleen `instructions:
+["_gedeeld/AGENTS.md"]`, `skills: ["_gedeeld/.opencode/skills/<naam>", …]` en `commands: { <naam>: {
+template, description } }`. Globaal de regels zoals `enginePolicies()` ze geeft: de vaste regels, daarna
+`edit:_gedeeld/*`, `edit:*/_gedeeld/*`, `edit:opencode.json*`, `edit:*/opencode.json*` en
+`read:*/_gedeeld/*` (alle `deny`, K4 en D3), daarna elke breinmap dicht op het absolute pad (het
+persoonlijke brein, beide klonen, de config-map), daarna het leesrecht op de skills van de app. Om te zien
+welke regel iets dichthoudt, is een regel soms weggelaten; dat staat er dan bij.
+
+### 7.1 De instructies
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Komt de `AGENTS.md` van het team mee via het relatieve pad `_gedeeld/AGENTS.md`, met alle regels aan? | Ja, bij het begin van de beurt, één keer, alleen in die werkmap (niet ernaast, niet in Mijn agent) | `c4.instructions`, `c4.instructions.once`, `c4.instructions.only` |
+| In een sub-taak? | Ja, één keer | `c4.instructions.sub` |
+| Na een wijziging in de kloon? | Vanaf de volgende beurt, zonder herladen | `c4.instructions.live` |
+| Staat hij er nog één keer nadat de AI een bestand in `_gedeeld/` las? | **Nee, twee keer.** Bij het lezen laadt de engine de `AGENTS.md` naast het gelezen bestand, op het echte pad in de kloon, als extra bericht in de sessie. Dat ontdubbelt alleen tegen eerder zo geladen bestanden, niet tegen `instructions`. Het blijft bij één keer extra per sessie: na nog een bestand en een volgende beurt nog steeds twee. Een sub-taak heeft hem één keer | `c4.instructions.once-after-read`, `c4.instructions.twice` |
+| En na een pull, in zo'n chat? | De nieuwe tekst staat in de context, en de oude blijft als dat extra bericht staan | `c4.instructions.live-stale` |
+| Helpt de terugval, het absolute pad van de kloon in `instructions`? | Die werkt ook (één keer bij het begin, met de kloon dicht op het absolute pad), maar ook dan staat hij na lezen twee keer | `c4.instructions.abs`, `c4.instructions.abs-twice` |
+| Komt de `AGENTS.md` van het persoonlijke brein vanzelf mee, zonder globale kopie? | Ja, één keer, ook na lezen in `_gedeeld/` | `c4.agents.once`, `c4.agents.once-after-read` |
+| Ook als het persoonlijke brein buiten de thuismap ligt? | **Nee.** De engine loopt alleen tot de thuismap omhoog als de chat daaronder valt, en anders niet verder dan de map van de chat. De `AGENTS.md` van de werkmap zelf komt wel | `c4.agents.outside-home`, `c4.agents.outside-home.own` |
+
+### 7.2 Lezen en zoeken
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Leest een chat in de werkmap via `_gedeeld`, met `read:*/_gedeeld/*` aan? | Ja: lezen, zoeken op inhoud en op naam met `path: "_gedeeld"`, en zijn eigen bestanden. De werkmap ernaast leest zijn eigen `_gedeeld/` ook | `c4.read`, `c4.grep`, `c4.glob`, `c4.read.own-file`, `c4.read.own-layer` |
+| Zoeken in de hele werkmap (`path: "."`)? | Volgt de koppeling niet: de inhoud van het team komt alleen boven als de AI in `_gedeeld` zoekt | `c4.grep.dot`, `c4.glob.dot` |
+| Leest een chat in Mijn agent de gedeelde laag van een project, via `10 Projects/Beta/_gedeeld/kennis.md`? | Nee. Zonder `read:*/_gedeeld/*` wel: die regel is nodig. De eigen bestanden van de werkmap blijven leesbaar | `c4.read.root`, `c4.read.root-open`, `c4.read.root-own` |
+| En de werkmap ernaast, via `../Beta/_gedeeld/kennis.md`? | Nee, ook zonder die regel: het pad is daar absoluut en valt onder de deny op het persoonlijke brein | `c4.read.sibling`, `c4.read.sibling-closed` |
+| Komt de inhoud van een andere gedeelde laag via **zoeken** toch boven? | **Ja.** Vanuit Mijn agent met `path: "10 Projects/Beta/_gedeeld"` (op inhoud en op naam), en vanuit de werkmap ernaast met `../Beta/_gedeeld`. `grep` en `glob` toetsen de regel `tool.use` op het **patroon**, niet op het pad; een regel op het pad houdt ze dus niet tegen. Zoeken in de hele map volgt de koppelingen niet | `c4.grep.root`, `c4.glob.root`, `c4.grep.sibling`, `c4.grep.root.dot` |
+| En de lijst van bestanden in `10 Projects/Beta/_gedeeld` (het hulpmiddel `read` op de map)? | Open: het pad van de map zelf valt niet onder `*/_gedeeld/*` | `c4.read.root-dir` |
+| Wat houdt dat wél tegen? | `external_directory:*/_gedeeld/*` deny sluit zoeken vanuit de werkmap ernaast af (`grep` en `glob` vragen `external_directory` voor een map buiten de chat), maar niet vanuit Mijn agent: daar valt de map binnen de chat. `read:*/_gedeeld` deny (zonder `/*`) sluit de lijst vanuit Mijn agent af; de eigen `_gedeeld` blijft dan open. Voor zoeken vanuit Mijn agent is er geen regel | `c4.grep.sibling-rule`, `c4.grep.root-rule`, `c4.grep.own-rule`, `c4.read.root-dir-rule`, `c4.read.own-dir-rule` |
+| Volgt de AI een symlink van het team in de kloon? | Ja: `_gedeeld/lek.md` naar de `SOUL.md` van het persoonlijke brein wordt gelezen, langs elke regel. Opgehaald met `core.symlinks=false` is het een gewoon bestand met het doel als tekst, en leest de AI niets buiten de kloon | `c4.symlink.read`, `c4.symlink.off` |
+
+### 7.3 Schrijven
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Schrijven via `_gedeeld` vanuit de werkmap: relatief, `./_gedeeld/x`, het absolute pad door de werkmap, het absolute pad van de kloon? | Alle vier dicht. Ook `edit` op een bestand van het team | `c4.write`, `c4.write.dot`, `c4.write.abs-werkmap`, `c4.write.abs-clone`, `c4.edit` |
+| Welke regel doet dat? | `edit:_gedeeld/*`. Zonder die regel zijn het relatieve pad én het absolute pad door de werkmap open: de engine maakt een pad binnen de map van de chat relatief, en kijkt niet door de koppeling | `c4.write.open`, `c4.write.abs-werkmap-open` |
+| Vanuit Mijn agent (`10 Projects/Beta/_gedeeld/x`, relatief en absoluut)? | Dicht. Zonder `edit:*/_gedeeld/*` is het relatieve pad open: die regel is nodig | `c4.write.root`, `c4.write.root-abs`, `c4.write.root-open` |
+| Vanuit de werkmap ernaast (`../Beta/_gedeeld/x`)? | Dicht, ook zonder `edit:*/_gedeeld/*` (de deny op het absolute pad van het persoonlijke brein) | `c4.write.sibling`, `c4.write.sibling-closed` |
+| Kan de AI in de werkmap zelf nog schrijven? | Ja, vanuit de werkmap en vanuit Mijn agent | `c4.write.own` |
+| De vier config-namen in de werkmap, relatief, absoluut en vanuit Mijn agent? | Alle dicht; lezen blijft werken. Zonder `edit:*/opencode.json*` zijn `.opencode/opencode.json` in de werkmap en de config van een werkmap vanuit Mijn agent open: die regel is nodig | `c4.config.write`, `c4.config.abs`, `c4.config.root`, `c4.config.read`, `c4.config.up-open` |
+| De `opencode.json` van Mijn agent zelf? | Dicht voor een chat daar (strenger dan nu, zoals K1 voorzag) | `c4.config.root-own` |
+| De shell? | Schrijft in `_gedeeld/` (bekend: een vangrail, geen slot) | `c4.shell` |
+
+### 7.4 Skills, commando's en wat de kloon meebrengt
+
+| Vraag | Gemeten | Controle |
+|---|---|---|
+| Laadt een skill van alleen tekst via `skills` met een pad door de koppeling? | Ja, alleen in die werkmap; de AI laadt hem met de skill-tool. De skill noemt zijn bijlagen met het pad door de werkmap, en dat pad is te lezen met de regels aan (geen `read`-allow per skill nodig) | `c4.skill.text`, `c4.skill.only`, `c4.skill.tool`, `c4.skill.attachment` |
+| Zoekt de engine zelf skills in `_gedeeld/.opencode/`? | Nee: alleen wat in `skills` staat | `c4.skill.not-scanned` |
+| Een skill-map met een script naast `SKILL.md`, als het filter hem zou doorlaten? | Laadt gewoon; de engine filtert niets. Het script staat in de lijst van bestanden van de skill en wordt bij het laden niet uitgevoerd. De AI kan het lezen en met de shell draaien: de grens van K2 is de enige | `c4.skill.script`, `c4.skill.script-run` |
+| Werkt een commando met alleen `template` en `description` in `commands`? | Ja; het model krijgt de tekst met de argumenten | `c4.command.text` |
+| Voert een `template` met `` !`…` `` de shell-aanroep uit? | **Ja**, in de map van de chat, zonder regel of vraag; de uitvoer komt in de tekst. Het filter van K2 is de enige grens | `c4.command.shell` |
+| Leest `@pad` in een `template` een bestand buiten de regels om? | Nee: het model krijgt de tekst zoals hij er staat, met `@../../SOUL.md` en het absolute pad van een andere kloon als gewone tekst. Er hoeft geen voorwaarde bij in K2 | `c4.command.at` |
+| Pakt een lopende engine een gewijzigde config van de werkmap op? | Ja, zonder herladen: een nieuwe skill en een nieuw commando staan er binnen een seconde, een nieuwe instructie geldt vanaf de volgende beurt, ook in een chat die al liep | `c4.config.live.skill`, `c4.config.live.command`, `c4.config.live.instructions` |
+| Laadt iets uitvoerbaars uit de kloon in de werkmap: een MCP en een commando in de `opencode.json` van de kloon, een agent, een commando met shell in `.opencode/commands/`, een plugin? | Nee, niets daarvan, en de shell van die commando's draait niet | `c4.clone.mcp`, `c4.clone.agent`, `c4.clone.commands`, `c4.clone.plugin` |
+
+**Gevolg.**
+
+- De indeling werkt zoals K1 wil: lezen via `_gedeeld` kan, schrijven niet (ook niet met het absolute pad),
+  de config is dicht, en wat de kloon aan code meebrengt laadt niet. De twee regels met `*/` zijn allebei
+  nodig, en `read:*/_gedeeld/*` ook (D2, D3).
+- **K3 klopt niet helemaal:** de `AGENTS.md` van het team staat na het eerste lezen in `_gedeeld/` een
+  tweede keer in de context, één keer extra per sessie, met de relatieve en met de absolute schrijfwijze.
+  Met de config is dat niet op te lossen; zonder `instructions` komt hij pas mee als de AI in `_gedeeld/`
+  leest (`m4.junction.nested-agents`). Na een pull blijft in zo'n chat ook de oude tekst staan.
+- **D9 klopt:** buiten de thuismap komt de `AGENTS.md` van het persoonlijke brein niet vanzelf mee; daar
+  blijft de globale kopie nodig.
+- **D3 houdt lezen tegen, maar zoeken niet:** vanuit Mijn agent vinden `grep` en `glob` de inhoud van elke
+  gedeelde laag als de AI het pad noemt, en de lijst van een `_gedeeld` is te lezen. Vanuit een werkmap
+  ernaast sluit `external_directory:*/_gedeeld/*` zoeken af; `read:*/_gedeeld` sluit de lijst af. Voor
+  zoeken vanuit Mijn agent is er geen regel. Dit is hetzelfde gat dat de deny op het absolute pad al
+  heeft ("grep with the path still gets past", `closedFolders`).
+- **K2 is de enige grens** voor shell in commando's en scripts in skills: de engine voert `` !`…` `` uit en
+  laadt een skill met script gewoon. `@pad` leest niets; daar is geen voorwaarde voor nodig.
+- `core.symlinks=false` in de kloon is nodig: zonder leest de AI via een symlink van het team buiten de
+  kloon, langs elke regel.
+- Een gewijzigde config wordt vanzelf opgepikt; `relink` hoeft de engine niet te herladen (K9 risico 7).
+- Niet gemeten: engine v1 (K9 risico 11) en alles wat alleen op macOS of Windows te zien is (§5).

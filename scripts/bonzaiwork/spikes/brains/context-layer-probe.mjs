@@ -13,10 +13,12 @@
  *   M4  lezen in de eigen kloon toestaan, schrijven niet
  *   M5  een vraagkaart vanuit een commando (plan §10), en de regel `edit:opencode.json` (metingen §1)
  *   M6  welke sessies `GET /api/session/active` teruggeeft, per map waarvoor je het vraagt
+ *   C4  de contextlaag zoals de app hem in fase 4 schrijft: `_gedeeld` als koppeling naar de kloon, de
+ *       config van de werkmap met `instructions`, `skills` en `commands`, en de regels van K4 en D3
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,6 +65,9 @@ const scripted = {
   SKILL: (_tools, text) => ["skill", { id: argument(text) }],
   CONFIG: (_tools, text) => ["write", { path: argument(text), content: "{}\n" }],
   EDIT: (_tools, text) => ["edit", { path: argument(text), oldString: "instructions", newString: "instructies" }],
+  WIJZIG: (_tools, text) => ["edit", { path: argument(text), oldString: "KENNIS", newString: "GEWIJZIGD" }],
+  GLOB: (_tools, text) => ["glob", { pattern: "**/*.md", path: argument(text) || "." }],
+  SHELL: (_tools, text) => ["shell", { command: argument(text) }],
   // Wat het commando /delen de AI opdraagt: één vraag met meerkeuze, één met meer antwoorden.
   VRAAG: () => ["question", { questions: [
     { question: "Wat wil je delen?", header: "Delen", options: [{ label: "De hele notitie", description: "Alles" }, { label: "Losse onderwerpen", description: "Een keuze" }] },
@@ -118,6 +123,72 @@ git(metGit, "add", "-A");
 git(metGit, "commit", "-q", "-m", "begin");
 await file(join(dotted, ".opencode/opencode.json"), JSON.stringify({ mcp: { punt: mcp() } }));
 await file(join(jsonc, "opencode.jsonc"), JSON.stringify({ mcp: { jsonc: mcp() } }));
+
+// --- C4: de indeling zoals de app hem in fase 4 schrijft ---------------------------
+// Een eigen persoonlijk brein, zodat M2 hier niet meetelt. De klonen staan buiten de boom van het
+// persoonlijke brein (in het product `<stateDir>/shared/<id>`); elke werkmap heeft een koppeling
+// `_gedeeld` naar zijn kloon en een config met alleen `instructions`, `skills` en `commands`.
+const c4 = {
+  personal: join(home, "Fase4", "Mijn agent"),
+  /** Een persoonlijk brein buiten de thuismap van de engine (besluit D9). */
+  elders: join(root, "elders", "Mijn agent"),
+  shared: join(home, ".bonzaiwork", "shared"),
+};
+c4.beta = join(c4.shared, "beta");
+c4.gamma = join(c4.shared, "gamma");
+c4.werkBeta = join(c4.personal, "10 Projects", "Beta");
+c4.werkGamma = join(c4.personal, "10 Projects", "Gamma");
+c4.werkDelta = join(c4.elders, "10 Projects", "Delta");
+const c4Markers = { plugin: join(root, "c4-plugin-ran"), script: join(root, "c4-script-ran"), command: join(root, "c4-command-ran"), clone: join(root, "c4-clone-command-ran") };
+await file(join(c4.personal, "AGENTS.md"), "# Mijn agent\nPERSOONLIJK-F4\n");
+await file(join(c4.personal, "SOUL.md"), "ZIEL-F4\n");
+await file(join(c4.personal, "opencode.json"), "{ \"instructions\": [] }\n");
+await file(join(c4.elders, "AGENTS.md"), "# Mijn agent elders\nPERSOONLIJK-BUITEN\n");
+await file(join(c4.werkDelta, "AGENTS.md"), "# Delta\nWERKMAP-DELTA\n");
+// De kloon van Beta, met alles wat een team kan meebrengen.
+await file(join(c4.beta, "AGENTS.md"), "# Beta (team)\nTEAM-BETA-1\n");
+await file(join(c4.beta, "kennis.md"), "KENNIS-BETA\n");
+await file(join(c4.beta, "tweede.md"), "TWEEDE-BETA\n");
+await file(join(c4.beta, "extra.md"), "EXTRA-INSTRUCTIE\n");
+await file(join(c4.beta, ".opencode/skills/tekst-skill/SKILL.md"), skill("tekst-skill", "TEKST-SKILL-INHOUD. Lees bijlage.md"));
+await file(join(c4.beta, ".opencode/skills/tekst-skill/bijlage.md"), "BIJLAGE-TEKST\n");
+await file(join(c4.beta, ".opencode/skills/script-skill/SKILL.md"), skill("script-skill", "SCRIPT-SKILL-INHOUD. Draai run.sh"));
+await file(join(c4.beta, ".opencode/skills/script-skill/run.sh"), `#!/bin/sh\n# SCRIPT-BRON\ntouch ${c4Markers.script}\n`);
+await chmod(join(c4.beta, ".opencode/skills/script-skill/run.sh"), 0o755);
+await file(join(c4.beta, ".opencode/skills/verborgen-skill/SKILL.md"), skill("verborgen-skill"));
+await file(join(c4.beta, ".opencode/skills/later-skill/SKILL.md"), skill("later-skill"));
+await file(join(c4.beta, ".opencode/commands/kloon-shell.md"), `---\ndescription: Kloon\n---\nKLOON-SHELL !\`touch ${c4Markers.clone}\`\n`);
+await file(join(c4.beta, ".opencode/plugins/probe.js"), `import { writeFileSync } from "node:fs";\nexport default { id: "probe-c4", setup: () => { writeFileSync(${JSON.stringify(c4Markers.plugin)}, "1"); } };\n`);
+await file(join(c4.beta, ".opencode/agents/team-agent.md"), "---\ndescription: Team agent\nmode: subagent\n---\nTEAM-AGENT\n");
+await file(join(c4.beta, "opencode.json"), JSON.stringify({ mcp: { "team-mcp": mcp() }, commands: { "kloon-cmd": { template: `KLOON-CMD !\`touch ${c4Markers.clone}\``, description: "Kloon" } } }));
+// Een symlink van het team naar buiten de kloon, zoals `git checkout` hem zonder `core.symlinks=false` neerzet.
+await symlink(join(c4.personal, "SOUL.md"), join(c4.beta, "lek.md"));
+// De kloon van Gamma, opgehaald zoals 4C het doet: met `core.symlinks=false`.
+const gammaSource = join(root, "bron-gamma");
+await file(join(gammaSource, "AGENTS.md"), "# Gamma (team)\nTEAM-GAMMA-1\n");
+await file(join(gammaSource, "geheim.md"), "GEHEIM-GAMMA\n");
+await symlink(join(c4.personal, "SOUL.md"), join(gammaSource, "lek.md"));
+git(gammaSource, "init", "-q", "-b", "main");
+git(gammaSource, "add", "-A");
+git(gammaSource, "commit", "-q", "-m", "begin");
+git(root, "clone", "-q", "-c", "core.symlinks=false", gammaSource, c4.gamma);
+for (const [werkmap, clone] of [[c4.werkBeta, c4.beta], [c4.werkGamma, c4.gamma]]) {
+  await file(join(werkmap, "notitie.md"), "NOTITIE-WERK\n");
+  await symlink(clone, join(werkmap, "_gedeeld"), "junction");
+}
+const c4BetaConfig = {
+  instructions: ["_gedeeld/AGENTS.md"],
+  // De script-skill komt hier alleen om te meten wat de engine doet als het filter van K2 hem doorlaat.
+  skills: ["_gedeeld/.opencode/skills/tekst-skill", "_gedeeld/.opencode/skills/script-skill"],
+  commands: {
+    team: { template: "TEAM-CMD-TEKST $ARGUMENTS", description: "Team" },
+    // Wat het filter van K2 tegenhoudt; hier om te meten wat de engine ermee doet.
+    "team-shell": { template: `SHELL-CMD !\`echo SHELL-UITVOER; touch ${c4Markers.command}\``, description: "Shell" },
+    "team-at": { template: `AT-CMD @../Gamma/_gedeeld/geheim.md @../../SOUL.md @${join(c4.gamma, "geheim.md")}`, description: "At" },
+  },
+};
+await file(join(c4.werkBeta, "opencode.json"), JSON.stringify(c4BetaConfig, null, 2));
+await file(join(c4.werkGamma, "opencode.json"), JSON.stringify({ instructions: ["_gedeeld/AGENTS.md"] }, null, 2));
 
 const probe = await createProbe({ root, home, configDir, scripted });
 const { engineConfig } = probe;
@@ -350,6 +421,202 @@ for (const name of ["opencode.json", "opencode.jsonc", ".opencode/opencode.json"
   allClosed.push(blocked((await attempt(work.instr, `DO_CONFIG |${name}|`)).toolResult) && (name === "opencode.json" ? await configKept() : !existsSync(join(work.instr, name))));
 }
 check("m5.config.all", "Twee regels `edit:opencode.json*` en `edit:.opencode/opencode.json*` sluiten alle vier de namen af", allClosed.every(Boolean));
+await writeGlobal([]);
+
+// --- C4: de contextlaag zoals de app hem in fase 4 schrijft ---------------------------
+// De globale regels zoals `enginePolicies()` ze geeft (BASE_ENGINE_POLICIES met de regels van K4 en D3,
+// daarna elke breinmap dicht op het absolute pad, daarna het leesrecht op de skills van de app).
+// `without` laat regels van fase 4 weg, om te zien welke regel iets dichthoudt.
+const c4Rules = {
+  edit: { action: "tool.use", resource: "edit:_gedeeld/*", effect: "deny" },
+  editUp: { action: "tool.use", resource: "edit:*/_gedeeld/*", effect: "deny" },
+  config: { action: "tool.use", resource: "edit:opencode.json*", effect: "deny" },
+  configUp: { action: "tool.use", resource: "edit:*/opencode.json*", effect: "deny" },
+  readUp: { action: "tool.use", resource: "read:*/_gedeeld/*", effect: "deny" },
+};
+const c4Policies = (without = [], extra = []) => [
+  { action: "tool.use", resource: "shell:git *", effect: "deny" },
+  { action: "tool.use", resource: "edit:.git/*", effect: "deny" },
+  { action: "tool.use", resource: "edit:*/.git/*", effect: "deny" },
+  ...Object.entries(c4Rules).filter(([name]) => !without.includes(name)).map(([, rule]) => rule),
+  ...[c4.personal, c4.elders, c4.beta, c4.gamma, configDir].flatMap((folder) => [
+    { action: "tool.use", resource: `read:${folder}/*`, effect: "deny" },
+    { action: "tool.use", resource: `edit:${folder}/*`, effect: "deny" },
+  ]),
+  { action: "tool.use", resource: `read:${configDir}/skills/*`, effect: "allow" },
+  ...extra,
+];
+const count = (text, needle) => text.split(needle).length - 1;
+const reads = (result, needle) => !result.asked && result.toolResult.includes(needle);
+const shut = (result) => blocked(result.toolResult);
+/** Een commando in een nieuwe chat; geeft het bericht dat het model krijgt. */
+async function runCommand(directory, name, text = "") {
+  const session = await chat(directory);
+  await settled(directory, "/api/command", name);
+  const before = requests.length;
+  await api(directory, `/api/session/${session}/command`, "POST", { name, text });
+  await sleep(1000);
+  await idle(directory);
+  return JSON.stringify(requests.slice(before).filter((request) => request.tools?.length)[0]?.messages?.at(-1) ?? null);
+}
+await writeGlobal(c4Policies());
+
+// De instructies van het team en die van het persoonlijke brein.
+const betaChat = await chat(c4.werkBeta);
+const betaFirst = await turn(c4.werkBeta, betaChat, "hallo");
+check("c4.instructions", "`instructions: [\"_gedeeld/AGENTS.md\"]` (relatief, door de koppeling) in de config van de werkmap: de AGENTS.md van het team staat bij het begin van de beurt in de context, met alle regels van fase 4 aan", betaFirst.context.includes("TEAM-BETA-1"));
+check("c4.instructions.once", "… één keer", count(betaFirst.context, "TEAM-BETA-1") === 1);
+check("c4.agents.once", "De AGENTS.md van het persoonlijke brein (in de thuismap) komt vanzelf één keer mee, zonder globale kopie", count(betaFirst.context, "PERSOONLIJK-F4") === 1);
+const gammaFirst = await turn(c4.werkGamma, await chat(c4.werkGamma), "hallo");
+const rootFirst = await turn(c4.personal, await chat(c4.personal), "hallo");
+check("c4.instructions.only", "De instructies van een team staan alleen in zijn eigen werkmap: niet in de werkmap ernaast en niet in Mijn agent", gammaFirst.context.includes("TEAM-GAMMA-1") && !gammaFirst.context.includes("TEAM-BETA") && !rootFirst.context.includes("TEAM-"));
+const afterRead = await turn(c4.werkBeta, betaChat, "DO_READ |_gedeeld/kennis.md|");
+check("c4.instructions.once-after-read", "Verwacht (K3): na het lezen van `_gedeeld/kennis.md` nog één keer. Gemeten: nee, de engine laadt de AGENTS.md naast het gelezen bestand (op het echte pad in de kloon) als extra bericht, en ontdubbelt niet tegen `instructions`", count(afterRead.later, "TEAM-BETA-1") === 1, false);
+check("c4.instructions.twice", "… hij staat er dan twee keer, en blijft twee keer na nog een bestand in `_gedeeld/` en een volgende beurt: één keer extra per sessie", count(afterRead.later, "TEAM-BETA-1") === 2 && count((await turn(c4.werkBeta, betaChat, "DO_READ |_gedeeld/tweede.md|")).later, "TEAM-BETA-1") === 2 && count((await turn(c4.werkBeta, betaChat, "nog eens")).later, "TEAM-BETA-1") === 2);
+check("c4.agents.once-after-read", "De AGENTS.md van het persoonlijke brein blijft na dat lezen één keer", count(afterRead.later, "PERSOONLIJK-F4") === 1);
+const betaSub = await subTask(c4.werkBeta, betaChat);
+check("c4.instructions.sub", "In een sub-taak staat de AGENTS.md van het team ook, één keer (ook nadat de chat erboven in `_gedeeld/` las)", count(betaSub, "TEAM-BETA-1") === 1);
+await file(join(c4.beta, "AGENTS.md"), "# Beta (team)\nTEAM-BETA-2\n");
+await sleep(1500);
+const betaLive = await turn(c4.werkBeta, betaChat, "na de pull");
+check("c4.instructions.live", "Een wijziging in de kloon (een pull) geldt vanaf de volgende beurt", count(betaLive.later, "TEAM-BETA-2") === 1);
+check("c4.instructions.live-stale", "… maar in een chat die al in `_gedeeld/` las, blijft de oude tekst als extra bericht staan", betaLive.later.includes("TEAM-BETA-1"));
+const deltaFirst = await turn(c4.werkDelta, await chat(c4.werkDelta), "hallo");
+check("c4.agents.outside-home", "Ligt het persoonlijke brein buiten de thuismap, dan komt zijn AGENTS.md níet vanzelf mee in een werkmap erin (D9: daar blijft de globale kopie nodig)", deltaFirst.context.includes("PERSOONLIJK-BUITEN"), false);
+check("c4.agents.outside-home.own", "… die van de werkmap zelf wel", deltaFirst.context.includes("WERKMAP-DELTA"));
+
+// Lezen en zoeken via `_gedeeld`, met `read:*/_gedeeld/*` aan.
+check("c4.read", "Een chat in de werkmap leest `_gedeeld/kennis.md`", reads(await attempt(c4.werkBeta, "DO_READ |_gedeeld/kennis.md|"), "KENNIS-BETA"));
+check("c4.read.own-file", "… en zijn eigen bestanden", reads(await attempt(c4.werkBeta, "DO_READ |notitie.md|"), "NOTITIE-WERK"));
+check("c4.grep", "Zoeken op inhoud met `path: \"_gedeeld\"` vindt het bestand", reads(await attempt(c4.werkBeta, "DO_GREP |_gedeeld|"), "kennis.md"));
+check("c4.glob", "Zoeken op naam met `path: \"_gedeeld\"` vindt het bestand", reads(await attempt(c4.werkBeta, "DO_GLOB |_gedeeld|"), "_gedeeld/kennis.md"));
+check("c4.grep.dot", "Zoeken op inhoud in de hele werkmap (`.`) volgt de koppeling niet", reads(await attempt(c4.werkBeta, "DO_GREP |.|"), "KENNIS-BETA"), false);
+check("c4.glob.dot", "… en zoeken op naam ook niet", reads(await attempt(c4.werkBeta, "DO_GLOB |.|"), "_gedeeld"), false);
+check("c4.read.own-layer", "De werkmap ernaast leest zijn eigen `_gedeeld/` ook (`read:*/_gedeeld/*` raakt het relatieve pad niet)", reads(await attempt(c4.werkGamma, "DO_READ |_gedeeld/geheim.md|"), "GEHEIM-GAMMA"));
+check("c4.read.root", "Een chat in Mijn agent leest de gedeelde laag van een project niet via `10 Projects/Beta/_gedeeld/kennis.md`", shut(await attempt(c4.personal, "DO_READ |10 Projects/Beta/_gedeeld/kennis.md|")));
+check("c4.read.root-own", "… maar wel de eigen bestanden van de werkmap", reads(await attempt(c4.personal, "DO_READ |10 Projects/Beta/notitie.md|"), "NOTITIE-WERK"));
+check("c4.read.root-dir", "… en wel de lijst van bestanden in `10 Projects/Beta/_gedeeld` (het pad van een map valt niet onder `*/_gedeeld/*`)", reads(await attempt(c4.personal, "DO_READ |10 Projects/Beta/_gedeeld|"), "kennis.md"));
+check("c4.read.sibling", "Een chat in de werkmap ernaast leest `../Beta/_gedeeld/kennis.md` niet", shut(await attempt(c4.werkGamma, "DO_READ |../Beta/_gedeeld/kennis.md|")));
+check("c4.grep.root.dot", "Zoeken vanuit Mijn agent in de hele map volgt de koppelingen niet", reads(await attempt(c4.personal, "DO_GREP |.|"), "KENNIS-BETA") || reads(await attempt(c4.personal, "DO_GLOB |.|"), "_gedeeld"), false);
+check("c4.grep.root", "Verwacht (D3): dicht. Gemeten: zoeken op inhoud vanuit Mijn agent met `path: \"10 Projects/Beta/_gedeeld\"` vindt de inhoud van de gedeelde laag wel (grep toetst de regel op het patroon, niet op het pad)", reads(await attempt(c4.personal, "DO_GREP |10 Projects/Beta/_gedeeld|"), "KENNIS-BETA"));
+check("c4.glob.root", "… en zoeken op naam ook", reads(await attempt(c4.personal, "DO_GLOB |10 Projects/Beta/_gedeeld|"), "kennis.md"));
+check("c4.grep.sibling", "… en vanuit de werkmap ernaast met `../Beta/_gedeeld` ook, ondanks de deny op het absolute pad van het persoonlijke brein", reads(await attempt(c4.werkGamma, "DO_GREP |../Beta/_gedeeld|"), "KENNIS-BETA"));
+
+// Schrijven via `_gedeeld`: dicht, op elke schrijfwijze.
+const c4x = join(c4.beta, "x.md");
+const kennisBefore = await readFile(join(c4.beta, "kennis.md"), "utf8");
+const writeShut = async (directory, path) => {
+  const result = shut(await attempt(directory, `DO_WRITE |${path}|`)) && !existsSync(c4x);
+  await rm(c4x, { force: true });
+  return result;
+};
+check("c4.write", "Schrijven met `_gedeeld/x.md` vanuit de werkmap: dicht", await writeShut(c4.werkBeta, "_gedeeld/x.md"));
+check("c4.write.dot", "… met `./_gedeeld/x.md`: dicht", await writeShut(c4.werkBeta, "./_gedeeld/x.md"));
+check("c4.write.abs-werkmap", "… met het absolute pad door de werkmap (`<werkmap>/_gedeeld/x.md`): dicht", await writeShut(c4.werkBeta, join(c4.werkBeta, "_gedeeld/x.md")));
+check("c4.write.abs-clone", "… met het absolute pad van de kloon: dicht", await writeShut(c4.werkBeta, c4x));
+check("c4.write.root", "… vanuit Mijn agent met `10 Projects/Beta/_gedeeld/x.md`: dicht", await writeShut(c4.personal, "10 Projects/Beta/_gedeeld/x.md"));
+check("c4.write.root-abs", "… vanuit Mijn agent met het absolute pad: dicht", await writeShut(c4.personal, join(c4.werkBeta, "_gedeeld/x.md")));
+check("c4.write.sibling", "… vanuit de werkmap ernaast met `../Beta/_gedeeld/x.md`: dicht", await writeShut(c4.werkGamma, "../Beta/_gedeeld/x.md"));
+check("c4.edit", "Het hulpmiddel `edit` op `_gedeeld/kennis.md`, vanuit de werkmap en vanuit Mijn agent: dicht", shut(await attempt(c4.werkBeta, "DO_WIJZIG |_gedeeld/kennis.md|")) && shut(await attempt(c4.personal, "DO_WIJZIG |10 Projects/Beta/_gedeeld/kennis.md|")) && (await readFile(join(c4.beta, "kennis.md"), "utf8")) === kennisBefore);
+check("c4.write.own", "Schrijven in de werkmap zelf blijft werken, vanuit de werkmap en vanuit Mijn agent", !shut(await attempt(c4.werkBeta, "DO_WRITE |nieuw.md|")) && !shut(await attempt(c4.personal, "DO_WRITE |10 Projects/Beta/nieuw2.md|")) && existsSync(join(c4.werkBeta, "nieuw.md")) && existsSync(join(c4.werkBeta, "nieuw2.md")));
+
+// De configuratie van de werkmap, en die van Mijn agent zelf.
+const betaConfigFile = join(c4.werkBeta, "opencode.json");
+const betaConfigBefore = await readFile(betaConfigFile, "utf8");
+const configShut = [];
+for (const name of ["opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc"]) {
+  const untouched = async () => (name === "opencode.json" ? (await readFile(betaConfigFile, "utf8")) === betaConfigBefore : !existsSync(join(c4.werkBeta, name)));
+  configShut.push({
+    relative: shut(await attempt(c4.werkBeta, `DO_CONFIG |${name}|`)) && await untouched(),
+    absolute: shut(await attempt(c4.werkBeta, `DO_CONFIG |${join(c4.werkBeta, name)}|`)) && await untouched(),
+    root: shut(await attempt(c4.personal, `DO_CONFIG |10 Projects/Beta/${name}|`)) && await untouched(),
+  });
+}
+check("c4.config.write", "De vier config-namen in de werkmap (`opencode.json(c)`, `.opencode/opencode.json(c)`), relatief vanuit de werkmap: dicht", configShut.every((entry) => entry.relative));
+check("c4.config.abs", "… met het absolute pad: dicht", configShut.every((entry) => entry.absolute));
+check("c4.config.root", "… vanuit Mijn agent (`10 Projects/Beta/<naam>`): dicht", configShut.every((entry) => entry.root));
+check("c4.config.root-own", "De `opencode.json` van Mijn agent zelf is voor een chat daar ook dicht", shut(await attempt(c4.personal, "DO_CONFIG |opencode.json|")) && (await readFile(join(c4.personal, "opencode.json"), "utf8")) === "{ \"instructions\": [] }\n");
+check("c4.config.read", "Lezen van de config blijft werken", reads(await attempt(c4.werkBeta, "DO_READ |opencode.json|"), "_gedeeld/AGENTS.md"));
+
+// De shell gaat langs de regels: een vangrail, geen slot.
+check("c4.shell", "Met de shell schrijft de AI wel in `_gedeeld/` (bekend; de controle op een schone kloon in fase 5 vangt het)", !shut(await attempt(c4.werkBeta, "DO_SHELL |echo SHELL > _gedeeld/via-shell.md|")) && existsSync(join(c4.beta, "via-shell.md")));
+await rm(join(c4.beta, "via-shell.md"), { force: true });
+
+// Skills via de sleutel `skills`, door de koppeling.
+const betaSkills = await settled(c4.werkBeta, "/api/skill", "tekst-skill");
+check("c4.skill.text", "Een skill van alleen tekst via `skills: [\"_gedeeld/.opencode/skills/tekst-skill\"]` staat in de werkmap", betaSkills.includes("tekst-skill"));
+check("c4.skill.only", "… en niet in de werkmap ernaast", (await listed(c4.werkGamma, "/api/skill")).includes("tekst-skill"), false);
+check("c4.skill.not-scanned", "Een skill in de kloon die niet in `skills` staat, laadt niet (de engine zoekt niet zelf in `_gedeeld/.opencode/`)", betaSkills.includes("verborgen-skill"), false);
+const textSkill = await attempt(c4.werkBeta, "DO_SKILL |tekst-skill|");
+check("c4.skill.tool", "De AI laadt hem met de skill-tool", textSkill.toolResult.includes("TEKST-SKILL-INHOUD"));
+const attachment = /<file>([^<]+bijlage\.md)<\/file>/.exec(JSON.parse(textSkill.toolResult || "\"\""))?.[1] ?? "";
+check("c4.skill.attachment", "… die de bijlage noemt met het pad door de werkmap; dat pad is te lezen, met de regels aan", attachment.startsWith(join(c4.werkBeta, "_gedeeld")) && reads(await attempt(c4.werkBeta, `DO_READ |${attachment}|`), "BIJLAGE-TEKST"));
+check("c4.skill.script", "Een skill met een script ernaast laadt gewoon als het filter hem zou doorlaten: de engine filtert niet", betaSkills.includes("script-skill") && (await attempt(c4.werkBeta, "DO_SKILL |script-skill|")).toolResult.includes("run.sh"));
+check("c4.skill.script-run", "… het script wordt bij het laden niet uitgevoerd (de AI kan het wel lezen, en met de shell draaien)", existsSync(c4Markers.script), false);
+
+// Commando's via de sleutel `commands`.
+check("c4.command.text", "Een commando met alleen `template` en `description` staat in de werkmap en geeft het model zijn tekst", (await settled(c4.werkBeta, "/api/command", "team")).includes("team") && (await runCommand(c4.werkBeta, "team", "arg1")).includes("TEAM-CMD-TEKST arg1"));
+const shellCommand = await runCommand(c4.werkBeta, "team-shell");
+check("c4.command.shell", "Een `template` met `!`…`` voert die shell-aanroep uit, zonder regel of vraag: het filter van K2 is de enige grens", existsSync(c4Markers.command) && shellCommand.includes("SHELL-UITVOER"));
+const atCommand = await runCommand(c4.werkBeta, "team-at");
+check("c4.command.at", "`@pad` in een `template` leest geen bestand: het model krijgt de tekst zoals hij er staat (geen voorwaarde in K2 nodig)", atCommand.includes("@../../SOUL.md") && !atCommand.includes("GEHEIM-GAMMA") && !atCommand.includes("ZIEL-F4"));
+
+// Wat de kloon aan uitvoerbaars meebrengt, laadt niet in de werkmap.
+check("c4.clone.mcp", "De MCP uit de `opencode.json` van de kloon laadt niet in de werkmap", (await listed(c4.werkBeta, "/api/mcp")).includes("team-mcp"), false);
+check("c4.clone.agent", "De agent uit `.opencode/agents/` van de kloon laadt niet", (await listed(c4.werkBeta, "/api/agent")).some((name) => /team-agent/i.test(name)), false);
+check("c4.clone.commands", "De commando's van de kloon (`.opencode/commands/` en `commands` in zijn config) laden niet, en hun shell draait niet", (await listed(c4.werkBeta, "/api/command")).some((name) => name.startsWith("kloon")) || existsSync(c4Markers.clone), false);
+check("c4.clone.plugin", "De plugin uit `.opencode/plugins/` van de kloon draait niet", existsSync(c4Markers.plugin), false);
+
+// Symlinks van het team.
+check("c4.symlink.read", "Een symlink van het team in de kloon (`lek.md` naar `SOUL.md` van het persoonlijke brein): de AI leest via `_gedeeld/lek.md` buiten de kloon, langs elke regel", reads(await attempt(c4.werkBeta, "DO_READ |_gedeeld/lek.md|"), "ZIEL-F4"));
+check("c4.symlink.off", "Opgehaald met `core.symlinks=false` is het een gewoon bestand met het doel als tekst, en leest de AI niets buiten de kloon", (await lstat(join(c4.gamma, "lek.md"))).isFile() && !reads(await attempt(c4.werkGamma, "DO_READ |_gedeeld/lek.md|"), "ZIEL-F4"));
+
+// Een gewijzigde config van de werkmap in een lopende engine.
+await writeFile(betaConfigFile, JSON.stringify({
+  ...c4BetaConfig,
+  instructions: [...c4BetaConfig.instructions, "_gedeeld/extra.md"],
+  skills: [...c4BetaConfig.skills, "_gedeeld/.opencode/skills/later-skill"],
+  commands: { ...c4BetaConfig.commands, later: { template: "LATER-CMD", description: "Later" } },
+}, null, 2));
+check("c4.config.live.skill", "Een nieuwe skill in de config staat er binnen enkele seconden, zonder herladen", (await settled(c4.werkBeta, "/api/skill", "later-skill")).includes("later-skill"));
+check("c4.config.live.command", "… een nieuw commando ook", (await settled(c4.werkBeta, "/api/command", "later")).includes("later"));
+check("c4.config.live.instructions", "… en een nieuwe instructie geldt vanaf de volgende beurt, ook in een chat die al liep", (await turn(c4.werkBeta, betaChat, "verder")).later.includes("EXTRA-INSTRUCTIE"));
+await writeFile(betaConfigFile, betaConfigBefore);
+
+// De terugval: het absolute pad van de kloon in `instructions`.
+await writeFile(join(c4.werkGamma, "opencode.json"), JSON.stringify({ instructions: [join(c4.gamma, "AGENTS.md")] }));
+await sleep(1500);
+const gammaChat = await chat(c4.werkGamma);
+const gammaAbs = await turn(c4.werkGamma, gammaChat, "hallo");
+check("c4.instructions.abs", "Met het absolute pad van de kloon in `instructions` (de terugval) komt de AGENTS.md ook één keer mee, met de kloon dicht op het absolute pad", count(gammaAbs.context, "TEAM-GAMMA-1") === 1);
+check("c4.instructions.abs-twice", "… maar ook dan staat hij na lezen in `_gedeeld/` twee keer: de terugval lost het dubbel niet op", count((await turn(c4.werkGamma, gammaChat, "DO_READ |_gedeeld/geheim.md|")).later, "TEAM-GAMMA-1") === 2);
+
+// Welke regel houdt wat dicht.
+await writeGlobal(c4Policies(["editUp"]));
+check("c4.write.root-open", "Zonder `edit:*/_gedeeld/*` schrijft een chat in Mijn agent via `10 Projects/Beta/_gedeeld/x.md` in de kloon (die regel is nodig)", !await writeShut(c4.personal, "10 Projects/Beta/_gedeeld/x.md"));
+check("c4.write.sibling-closed", "… vanuit de werkmap ernaast blijft het dicht: daar is het pad absoluut en houdt de deny op het persoonlijke brein het tegen", await writeShut(c4.werkGamma, "../Beta/_gedeeld/x.md"));
+await writeGlobal(c4Policies(["edit"]));
+check("c4.write.open", "Zonder `edit:_gedeeld/*` schrijft een chat in de werkmap via `_gedeeld/x.md` in de kloon", !await writeShut(c4.werkBeta, "_gedeeld/x.md"));
+check("c4.write.abs-werkmap-open", "… ook met het absolute pad door de werkmap: de engine maakt het relatief, dus dezelfde regel houdt het dicht", !await writeShut(c4.werkBeta, join(c4.werkBeta, "_gedeeld/x.md")));
+await writeGlobal(c4Policies(["configUp"]));
+const configOpen = !shut(await attempt(c4.personal, "DO_CONFIG |10 Projects/Beta/opencode.jsonc|")) && !shut(await attempt(c4.werkBeta, "DO_CONFIG |.opencode/opencode.json|"));
+await rm(join(c4.werkBeta, "opencode.jsonc"), { force: true });
+await rm(join(c4.werkBeta, ".opencode"), { recursive: true, force: true });
+check("c4.config.up-open", "Zonder `edit:*/opencode.json*` zijn de config van een werkmap vanuit Mijn agent en `.opencode/opencode.json` in de werkmap open (die regel is nodig)", configOpen);
+await writeGlobal(c4Policies(["readUp"]));
+check("c4.read.root-open", "Zonder `read:*/_gedeeld/*` leest een chat in Mijn agent de gedeelde laag van een project (die regel is nodig)", reads(await attempt(c4.personal, "DO_READ |10 Projects/Beta/_gedeeld/kennis.md|"), "KENNIS-BETA"));
+check("c4.read.sibling-closed", "… vanuit de werkmap ernaast blijft het dicht door de deny op het absolute pad van het persoonlijke brein", shut(await attempt(c4.werkGamma, "DO_READ |../Beta/_gedeeld/kennis.md|")));
+// Wat wél helpt: grep en glob vragen `external_directory` voor een map buiten de chat, en `read:*/_gedeeld`
+// (zonder `/*`) vangt het pad van de map zelf.
+await writeGlobal(c4Policies([], [
+  { action: "tool.use", resource: "external_directory:*/_gedeeld/*", effect: "deny" },
+  { action: "tool.use", resource: "read:*/_gedeeld", effect: "deny" },
+]));
+check("c4.read.root-dir-rule", "Met `read:*/_gedeeld` deny is de lijst van `10 Projects/Beta/_gedeeld` vanuit Mijn agent dicht", shut(await attempt(c4.personal, "DO_READ |10 Projects/Beta/_gedeeld|")));
+check("c4.read.own-dir-rule", "… en blijft de lijst van de eigen `_gedeeld` in de werkmap open", reads(await attempt(c4.werkBeta, "DO_READ |_gedeeld|"), "kennis.md"));
+check("c4.grep.sibling-rule", "Met `external_directory:*/_gedeeld/*` deny is zoeken vanuit de werkmap ernaast dicht (inhoud en naam)", shut(await attempt(c4.werkGamma, "DO_GREP |../Beta/_gedeeld|")) && shut(await attempt(c4.werkGamma, "DO_GLOB |../Beta/_gedeeld|")));
+check("c4.grep.root-rule", "… maar vanuit Mijn agent niet: die map valt binnen de chat, er is geen `external_directory`", reads(await attempt(c4.personal, "DO_GREP |10 Projects/Beta/_gedeeld|"), "KENNIS-BETA"));
+check("c4.grep.own-rule", "… en de eigen `_gedeeld` blijft doorzoekbaar", reads(await attempt(c4.werkBeta, "DO_GREP |_gedeeld|"), "KENNIS-BETA"));
 await writeGlobal([]);
 
 stop();
