@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { writeNewFileIn } from "../src/plain-fs.ts";
@@ -338,4 +338,25 @@ test("een nieuw bestand komt alleen onder gewone delen: geen .., geen leeg deel,
   expect(existsSync(join(world.root, "werkmap", "x.md"))).toBe(false);
   await writeNewFileIn(root, ["a", "x.md"], Buffer.from("x"));
   expect(await readFile(join(root, "a", "x.md"), "utf8")).toBe("x");
+});
+
+test("een shares.json die niet te lezen of af te kappen is, wordt niet overschreven maar opzij gezet; wat erin stond blijft (X3)", async () => {
+  const setup_ = await setup();
+  await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# Alleen hier\n" }]);
+  const whole = await readFile(setup_.host.file, "utf8");
+  for (const broken of [whole.slice(0, whole.length / 2), "{}", "\u0000"]) {
+    await writeFile(setup_.host.file, broken);
+    const again = await setup_.restart();
+    expect(await again.list()).toEqual([]);
+    const folder = dirname(setup_.host.file);
+    const aside = (await readdir(folder)).filter((name) => name.startsWith("shares.json.onleesbaar-"));
+    expect(aside.length).toBeGreaterThan(0);
+    const kept = await Promise.all(aside.map((name) => readFile(join(folder, name), "utf8")));
+    expect(kept).toContain(broken);
+    expect(existsSync(setup_.host.file) ? await readFile(setup_.host.file, "utf8") : null).not.toBe("[]\n");
+    // A new proposal is kept in a new shares.json.
+    await setup_.propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
+    expect(await readFile(setup_.host.file, "utf8")).toContain("ses_2");
+    for (const name of aside) await rm(join(folder, name));
+  }
 });

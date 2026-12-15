@@ -155,7 +155,10 @@ export function createSharing(host: SharingHost) {
    * puts it right; it never leaves a proposal halfway.
    */
   let writing: Promise<void> = Promise.resolve();
+  /** False when `shares.json` could not be read nor put aside at the start: it is never written over then (X3). */
+  let writable = true;
   function save(): Promise<void> {
+    if (!writable) return writing;
     const write = async () => {
       try {
         const text = `${JSON.stringify(shares, null, 2)}\n`;
@@ -166,6 +169,22 @@ export function createSharing(host: SharingHost) {
     };
     writing = writing.then(write);
     return writing;
+  }
+
+  /** What `shares.json` holds: empty when there is none; null when it cannot be read or is no list (X3). */
+  async function readKept(): Promise<unknown[] | null> {
+    let raw: string;
+    try {
+      raw = await readFile(host.file, "utf8");
+    } catch (error) {
+      return error instanceof Error && "code" in error && error.code === "ENOENT" ? [] : null;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
   }
 
   function put(next: ShareProposal): ShareProposal {
@@ -270,14 +289,23 @@ export function createSharing(host: SharingHost) {
      * there is no check at the start.
      */
     async load(): Promise<void> {
-      const raw = await readFile(host.file, "utf8").catch(() => "[]");
-      let read: ShareProposal[] = [];
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        read = Array.isArray(parsed) ? parsed.map(readShare).filter((share): share is ShareProposal => share !== null) : [];
-      } catch {
-        read = [];
+      approvals.clear();
+      sent.clear();
+      const kept = await readKept();
+      if (!kept) {
+        // Unreadable or cut off (X3): never written over. It goes aside, with what may be the only copy of a version.
+        shares = [];
+        const aside = `${host.file}.onleesbaar-${stampOf(now(), true)}`;
+        await rename(host.file, aside).then(
+          () => host.log("warn", "shares.json could not be read; it is kept aside", { file: aside }),
+          (error: unknown) => {
+            writable = false;
+            host.log("error", "shares.json could not be read nor put aside; it is not written in this run", { error: String(error) });
+          },
+        );
+        return;
       }
+      const read = kept.map(readShare).filter((share): share is ShareProposal => share !== null);
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
       shares = read.map(reopened).filter((share) => {
         // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.
@@ -285,8 +313,6 @@ export function createSharing(host: SharingHost) {
         host.log("warn", "a share proposal in shares.json does not pass the checks; it is left out", { share: share.id });
         return false;
       });
-      approvals.clear();
-      sent.clear();
       await prune();
       await save();
     },
