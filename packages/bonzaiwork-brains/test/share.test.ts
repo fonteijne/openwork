@@ -6,7 +6,7 @@ import {
 } from "../src/share.ts";
 
 /** One new note through the rules of a proposal. */
-const noteProblem = (path: string, content: string) => notesProblems([{ path, content, existing: false, already: null }])[0] ?? null;
+const noteProblem = (path: string, content: string) => notesProblems([{ path, content, team: null, merged: false }])[0] ?? null;
 
 // --- de padregel (R5, D6) -------------------------------------------------------------------------
 
@@ -172,7 +172,7 @@ test("de lengte van een nieuw pad telt in UTF-8-bytes, het strengst van wat de s
 });
 
 test("twee schrijfwijzen van één map of notitie in één voorstel, of een notitie waar een andere een map heeft: geweigerd (C4)", () => {
-  const notes = (...paths: string[]) => paths.map((path) => ({ path, content: "# x\n", existing: false, already: null }));
+  const notes = (...paths: string[]) => paths.map((path) => ({ path, content: "# x\n", team: null, merged: false }));
   expect(notesProblems(notes("Notities/a.md", "notities/b.md"))).toEqual([{ problem: "spelling", path: "notities/b.md", other: "Notities" }]);
   expect(notesProblems(notes("10 Projects/Alfa/a.md", "10 projects/Alfa/b.md"))).toMatchObject([{ problem: "spelling", other: "10 Projects" }]);
   expect(notesProblems(notes("a.md", "a.md/x.md"))).toMatchObject([{ problem: "spelling", path: "a.md/x.md", other: "a.md" }]);
@@ -227,4 +227,14 @@ test("een sleutel in het pad wordt gezien, ook in een pad dat het team al heeft 
   expect(sharedPathRefusal(`notes/${token}.md`)).toBe("secret");
   expect(sharedPathRefusal(`notes/${token}.md`, true)).toBe("secret");
   expect(noteProblem(`notes/${token}.md`, "# a\n")).toMatchObject({ problem: "unsafe_path", refusal: "secret" });
+});
+
+test("een onzichtbaar teken in de eigen tekst is van de AI, ook als het team elders zo'n teken heeft; alleen een regel van het team is van het team (X6)", () => {
+  const team = "# Taken\n- [ ] collega ‮verborgen\n";
+  const check = (content: string) => notesProblems([{ path: "taken.md", content, team, merged: false }])[0] ?? null;
+  // The whole text replaced, with an invisible character of its own on another line.
+  expect(check("# Taken\n- [ ] collega verborgen\n- [ ] van mij ​\n")).toEqual({ problem: "hidden_characters", path: "taken.md", line: 3, team: false });
+  expect(check("# Taken\n- [ ] collega ‮verborgen\n- [ ] van mij ​\n")).toEqual({ problem: "hidden_characters", path: "taken.md", line: 3, team: false });
+  // Only the team's line: then it is the team's, at its line in the team's note.
+  expect(check("# Taken\n\n- [ ] collega ‮verborgen\n- [ ] van mij\n")).toEqual({ problem: "hidden_characters", path: "taken.md", line: 2, team: true });
 });

@@ -389,3 +389,14 @@ test("een sleutel in het pad: geen kaart, en de zin herhaalt de sleutel niet (S2
   expect(refused.text).not.toContain(token);
   expect(await setup_.sharing.list()).toEqual([]);
 });
+
+test("de zin over een onzichtbaar teken wijst alleen naar het team als het in een regel van het team staat (X6)", async () => {
+  const setup_ = await setup();
+  await world.seed({ "notities/plan.md": "# Plan\nvan een collega ‮omgedraaid\n" }, "collega");
+  await setup_.layer.sync.prepareTurn();
+  const own = await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\nherschreven\nmet een eigen ​teken\n" }]);
+  expect(own.text).toContain("In notities/plan.md (regel 3) staat een onzichtbaar teken");
+  expect(own.text).not.toContain("van het team");
+  const theirs = await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\nvan een collega ‮omgedraaid\nerbij\n" }]);
+  expect(theirs.text).toContain("In notities/plan.md van het team (regel 2) staat al een onzichtbaar teken");
+});

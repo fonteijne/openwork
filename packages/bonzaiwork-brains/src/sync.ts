@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
-import { hiddenLine, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
+import { notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -1438,35 +1438,32 @@ export class BrainSync {
   private async planNotes(notes: readonly TeamNote[]): Promise<Planned[] | TeamSend> {
     const team = await this.teamPaths(notes.map((note) => note.path));
     if (!team) return failed("unknown");
-    const plan: Array<Planned & CheckedNote & { team: string | null }> = [];
+    const plan: Array<Planned & CheckedNote> = [];
     for (const [at, note] of notes.entries()) {
       const { refusal, base: current, previous } = team[at];
       if (refusal) return failed(refusal.kind === "too_large" ? "too_large" : "unsafe_path", note.path);
       let content = note.content;
       let object = await this.blobOf(content);
-      let already: string | null = null;
+      let merged = false;
       if (current !== note.base && current !== object) {
         if (!note.appends || current === null) return { state: "conflict", path: note.path, by: await this.lastAuthor([note.path]) };
-        const merged = await this.run(["merge-file", "--union", "-p", "--object-id", await this.blobOf(content, true), note.base ?? await this.blobOf("", true), current]);
-        if (merged.exitCode !== 0) return failed("unknown", note.path);
-        content = merged.stdout;
+        const union = await this.run(["merge-file", "--union", "-p", "--object-id", await this.blobOf(content, true), note.base ?? await this.blobOf("", true), current]);
+        if (union.exitCode !== 0) return failed("unknown", note.path);
+        content = union.stdout;
         object = await this.blobOf(content);
         // Code for Obsidian the team had already is the team's; what the merge makes new is not (C7).
-        already = previous;
+        merged = true;
       }
       if (object === current) continue;
-      plan.push({ path: note.path, content, object, existing: current !== null, already, team: previous });
+      plan.push({ path: note.path, content, object, team: previous, merged });
     }
     // The same rules as at the proposal, on what is really written now (A3, D4): also the merge, the total, two spellings.
     const [problem] = notesProblems(plan);
     if (!problem) return plan.map(({ path, content, object }) => ({ path, content, object }));
     if (problem.problem === "total") return failed("too_large");
     if (problem.problem === "too_large" || problem.problem === "secret") return failed(problem.problem, problem.path, problem.problem === "secret" ? problem.line : null);
-    if (problem.problem === "hidden_characters") {
-      // Usually the team's own text, in a note both added to (D2): say where it is in the team's note.
-      const team = plan.find((note) => note.path === problem.path)?.team ?? null;
-      return failed("hidden_characters", problem.path, (team === null ? null : hiddenLine(team)) ?? problem.line);
-    }
+    // Usually the team's own text, in a note both added to (D2): `notesProblems` says where it is in the team's note.
+    if (problem.problem === "hidden_characters") return failed("hidden_characters", problem.path, problem.line);
     // A key in a path: the outcome does not repeat it (S2).
     if (problem.problem === "unsafe_path" && problem.refusal === "secret") return failed("secret");
     return failed(problem.problem === "obsidian" ? "unknown" : "unsafe_path", problem.path);

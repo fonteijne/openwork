@@ -279,14 +279,21 @@ export function runsInObsidian(content: string, already: string | null = null): 
  * voor de controle verbergen of een tekst dragen (ronde 5, S1). Ook in een ander schrift gaat hij dus niet mee.
  */
 export function hiddenLine(content: string): number | null {
+  return hiddenLines(content)[0] ?? null;
+}
+
+/** Elke regel (vanaf 1, oplopend, elk één keer) met zo'n teken (`hiddenLine`). */
+function hiddenLines(content: string): number[] {
+  const lines: number[] = [];
   for (const found of content.matchAll(new RegExp(HIDDEN_CHARACTER.source, "gu"))) {
     const at = found.index ?? 0;
     if (found[0] === "\n" || found[0] === "\t" || (found[0] === "\r" && content[at + 1] === "\n")) continue;
     EMOJI_JOINER.lastIndex = at;
     if (found[0] === "\u200d" && EMOJI_JOINER.test(content)) continue;
-    return content.slice(0, at).split("\n").length;
+    const line = content.slice(0, at).split("\n").length;
+    if (lines.at(-1) !== line) lines.push(line);
   }
-  return null;
+  return lines;
 }
 
 
@@ -314,7 +321,11 @@ export function secretIn(path: string, text: string): SecretHit | null {
 
 /** Wat een notitie of een voorstel tegenhoudt, met het pad (en bij een geheim of een onzichtbaar teken de regel, nooit de tekst). */
 export type NoteProblem =
-  | { problem: "hidden_characters"; path: string; line: number }
+  /**
+   * `team`: het teken staat in een regel die precies zo in de tekst van het team staat, en `line` is die regel daar
+   * (D2): wie het daar zette, haalt het weg. Anders staat het in de eigen tekst, op `line` daarvan (X6).
+   */
+  | { problem: "hidden_characters"; path: string; line: number; team: boolean }
   | { problem: "unsafe_path"; path: string; refusal: SharedPathRefusal }
   | { problem: "too_large"; path: string }
   | { problem: "secret"; path: string; line: number | null; reason: string }
@@ -323,19 +334,30 @@ export type NoteProblem =
   | { problem: "spelling"; path: string; other: string }
   | { problem: "total" };
 
-/** Eén notitie zoals hij gaat: `existing` het pad staat precies zo bij het team; `already` de tekst van het team waarmee hij is samengevoegd (D9). */
-export type CheckedNote = { path: string; content: string; existing: boolean; already: string | null };
+/**
+ * Eén notitie zoals hij gaat: `team` de tekst van het team op dit pad (null: het pad staat er niet; anders mag een naam
+ * die het team al heeft, B6); `merged` de tekst is samengevoegd met die van het team (D9): code voor Obsidian die
+ * daar al stond, is van het team (C7).
+ */
+export type CheckedNote = { path: string; content: string; team: string | null; merged: boolean };
 
 /** De padregel, de grens per notitie, onzichtbare tekens en de geheimen van één notitie. */
 function noteProblem(note: CheckedNote): NoteProblem | null {
-  const refusal = sharedPathRefusal(note.path, note.existing);
+  const refusal = sharedPathRefusal(note.path, note.team !== null);
   if (refusal) return { problem: "unsafe_path", path: note.path, refusal };
   if (Buffer.byteLength(note.content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path: note.path };
-  const hidden = hiddenLine(note.content);
-  if (hidden !== null) return { problem: "hidden_characters", path: note.path, line: hidden };
+  const hidden = hiddenLines(note.content);
+  if (hidden.length) {
+    const lines = note.content.split("\n");
+    const team = note.team?.split("\n") ?? [];
+    const own = hidden.find((line) => !team.includes(lines[line - 1]));
+    return own !== undefined
+      ? { problem: "hidden_characters", path: note.path, line: own, team: false }
+      : { problem: "hidden_characters", path: note.path, line: team.indexOf(lines[hidden[0] - 1]) + 1, team: true };
+  }
   const secret = secretIn(note.path, note.content);
   if (secret) return { problem: "secret", path: note.path, line: secret.line ?? null, reason: secret.reason };
-  return runsInObsidian(note.content, note.already) ? { problem: "obsidian", path: note.path } : null;
+  return runsInObsidian(note.content, note.merged ? note.team : null) ? { problem: "obsidian", path: note.path } : null;
 }
 
 /**
