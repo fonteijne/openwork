@@ -26,8 +26,8 @@ export function isCloudFolder(path: string, home: string): boolean {
 /** BonzaiWork's own rules (plan §6.6): not in any repository, so a team cannot remove them. */
 export const APP_RULES = `# Werken in BonzaiWork
 
-- BonzaiWork haalt vóór je beurt de nieuwste versie van een brein op en deelt je wijzigingen erna. Voer zelf nooit git uit en schrijf niets in een map \`.git\`.
-- Teamkennis hoort in het projectbrein, persoonlijke voorkeuren in het persoonlijke brein. Weet je niet waar iets hoort, vraag het.
+- BonzaiWork haalt vóór je beurt de nieuwste versie van een brein op en legt je wijzigingen erna vast in het persoonlijke brein. Voer zelf nooit git uit en schrijf niets in een map \`.git\`.
+- Wat je schrijft, ook in de map van een project, blijft in het persoonlijke brein. Naar het team gaat iets alleen als de gebruiker het met \`/delen\` kiest en op de kaart goedkeurt; je biedt het dan aan met \`brein_delen\`. Persoonlijke voorkeuren horen in het persoonlijke brein. Weet je niet waar iets hoort, vraag het.
 - Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`_meta/voorkeuren.md\`.
 - \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent". Een wijziging in \`USER.md\` of \`SOUL.md\` stel je voor met \`identiteit_voorstellen\`.
 - Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
