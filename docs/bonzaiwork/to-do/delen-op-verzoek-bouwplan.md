@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 15 december 2026.
-Fase 0 tot en met 4 zijn gebouwd en gepusht; fase 5 is de volgende. Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 4 zijn gebouwd en gepusht; fase 5 loopt. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
