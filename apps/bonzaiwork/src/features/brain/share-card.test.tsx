@@ -196,11 +196,13 @@ describe("het akkoord", () => {
     expect(text()).toContain("Nieuwe titel");
   });
 
-  it("zegt bij een vervangen voorstel dat de agent een nieuw voorstel deed", async () => {
-    const { backend } = stub([], { decide: async () => Promise.reject(new BackendError("proposal_not_found", "Dit voorstel bestaat niet meer.", 404)) });
-    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
-    await click(button(copy.share.share));
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(copy.share.errors.replaced);
+  it("toont bij een weigering de zin van de backend: één vertaling van code naar zin (A2)", async () => {
+    for (const code of ["proposal_not_found", "share_changed", "share_decided", "author_missing", "read_only"]) {
+      const { backend } = stub([], { decide: async () => Promise.reject(new BackendError(code, `De zin van de backend bij ${code}`, 409)) });
+      await mount(backend, <ShareCard key={code} share={share()} projectName="Offertes 2026" />);
+      await click(button(copy.share.share));
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe(`De zin van de backend bij ${code}`);
+    }
   });
 });
 

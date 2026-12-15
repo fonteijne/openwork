@@ -4,7 +4,7 @@ import { Check, CircleAlert, CloudOff, LoaderCircle, Users } from "lucide-react"
 
 import { useBackend } from "~/backend/context";
 import { ATTENTION_KEYS, keys, useBrainAuthor, useShares } from "~/backend/queries";
-import { BackendError, type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
+import { type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Chip } from "~/components/ui/chip";
@@ -129,18 +129,6 @@ export function useRefreshShares(projectId: string) {
   };
 }
 
-/** The sentence for a decision the server could not take (C6): what happened, and the way on. */
-function failureText(failure: unknown): { text: string; reload: boolean } {
-  if (failure instanceof BackendError) {
-    if (failure.code === "share_changed" || failure.code === "version_missing") return { text: copy.share.errors.changed, reload: true };
-    if (failure.code === "proposal_not_found") return { text: copy.share.errors.replaced, reload: true };
-    if (failure.code === "share_decided") return { text: copy.share.errors.decided, reload: true };
-    if (failure.code === "author_missing") return { text: copy.share.errors.authorMissing, reload: false };
-    if (failure.code === "read_only") return { text: copy.share.errors.readOnly, reload: false };
-  }
-  return { text: errorText(failure), reload: false };
-}
-
 export function ShareCard(props: { share: ShareProposal; projectName: string; className?: string }) {
   const { share } = props;
   const backend = useBackend();
@@ -174,7 +162,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
       const result = await backend.brains.decideShare(share.id, decision, share.version);
       if (result.state === "rejected") toast(copy.share.rejected);
     } catch (failure) {
-      setProblem(failureText(failure).text);
+      setProblem(errorText(failure));
     } finally {
       setBusy(false);
       await refresh();
@@ -270,7 +258,7 @@ export function ShareTurnLine(props: { chatId: string }) {
       await backend.brains.decideShare(last.id, "reject", last.version);
       toast(copy.share.withdrawn);
     } catch (failure) {
-      toast(failureText(failure).text, { tone: "error" });
+      toast(errorText(failure), { tone: "error" });
     } finally {
       setBusy(false);
       await refresh();

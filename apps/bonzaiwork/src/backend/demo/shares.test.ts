@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { request } from "../live/http";
 import { BackendError } from "../types";
 import { DEMO_BRAINS, createDemoBrains, type DemoShareOffer } from "./brains";
 
@@ -109,6 +110,41 @@ describe("demo: een deelvoorstel", () => {
     expect(result).toMatchObject({ state: "rejected", notes: [] });
     expect(await demo.shares()).toEqual([]);
     expect(demo.sharedContent(DEMO_BRAINS.offertes, "_gedeeld/10 Projects/Offertes 2026/Resources/Meetings/2026-12-15 Overleg.md")).toBeNull();
+  });
+});
+
+describe("demo en server zeggen bij een weigering dezelfde zin (A2)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function serverSays(code: string): Promise<string> {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code, message: "English" }), { status: 409 })));
+    const failure = await request({ baseUrl: "http://127.0.0.1:1", token: "t", hostToken: "h" }, "/bonzaiwork/brains/proposals/share_x").then(() => null, (error: unknown) => error);
+    if (!(failure instanceof BackendError)) throw new Error("de server weigerde niet");
+    return failure.message;
+  }
+  const demoSays = async (attempt: Promise<unknown>) => {
+    const failure = await attempt.then(() => null, (error: unknown) => error);
+    if (!(failure instanceof BackendError)) throw new Error("de demo weigerde niet");
+    return { code: failure.code, message: failure.message };
+  };
+
+  it("bij een onbekend, veranderd, afgehandeld voorstel en zonder naam", async () => {
+    const demo = brains("?delen=naam");
+    const offered = demo.offerShare(DEMO_BRAINS.offertes, "c1", OFFER);
+    const refusals = [
+      await demoSays(demo.decideShare("share_onbekend", "accept", "x")),
+      await demoSays(demo.decideShare(offered.id, "accept", "een-oude-versie")),
+      await demoSays(demo.decideShare(offered.id, "accept", offered.version)),
+    ];
+    await demo.decideShare(offered.id, "reject", offered.version);
+    const again = demo.offerShare(DEMO_BRAINS.offertes, "c1", OFFER);
+    await demo.setAuthor({ name: "De planner", email: "planner@voorbeeld.nl" });
+    const decided = demo.decideShare(again.id, "accept", again.version);
+    await settle(2_000);
+    await decided;
+    refusals.push(await demoSays(demo.decideShare(again.id, "accept", again.version)));
+    expect(refusals.map((refusal) => refusal.code)).toEqual(["proposal_not_found", "share_changed", "author_missing", "share_decided"]);
+    for (const refusal of refusals) expect(refusal.message).toBe(await serverSays(refusal.code));
   });
 });
 

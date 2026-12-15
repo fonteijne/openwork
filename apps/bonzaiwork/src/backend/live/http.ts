@@ -104,7 +104,7 @@ const SERVER_MESSAGES: Record<string, string> = {
   cloud_folder: "Deze map wordt al door een clouddienst gesynchroniseerd. Kies een map buiten iCloud, OneDrive of Dropbox.",
   brain_not_found: "Dit project is geen brein.",
   job_not_found: copy.brain.shared.interrupted,
-  proposal_not_found: "Dit voorstel bestaat niet meer. Ververs de lijst.",
+  proposal_not_found: copy.brain.proposal.gone,
   invalid_decision: "Kies overnemen of afwijzen.",
   version_missing: copy.share.errors.changed,
   share_changed: copy.share.errors.changed,

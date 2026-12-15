@@ -1254,6 +1254,8 @@ export const copy = {
       state: "Telt daarna mee in elk project · later te verwijderen bij je agent",
       yourBrain: "Agent",
       rejected: "Geweigerd",
+      /** A preference or share proposal that is no longer there (replaced, expired): one sentence for the code `proposal_not_found`. */
+      gone: "Dit voorstel bestaat niet meer. Kijk of er een nieuw voorstel staat.",
     },
     // A change to USER.md or SOUL.md from the nightly dream (S4): one card per change.
     identity: {
@@ -1373,13 +1375,11 @@ export const copy = {
       layer_gone: "Niet gedeeld: dit project heeft geen gedeelde laag meer.",
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
-    // What the server answers to a click that cannot go ahead (also SERVER_MESSAGES in live/http.ts).
+    // What the server answers to a click that cannot go ahead: the sentences of SERVER_MESSAGES in live/http.ts, which the demo throws too.
     errors: {
       changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",
-      replaced: "De agent deed intussen een nieuw voorstel; dit voorstel vervalt.",
       decided: "Dit voorstel is al afgehandeld.",
       authorMissing: "Vul je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
-      readOnly: "Op dit apparaat kun je niet delen.",
     },
     /** A share on a project's row and in the palette. */
     need: (share: Pick<ShareProposal, "state" | "title">) => (share.state === "open" ? `Delen met het team · ${share.title}` : `Niet gedeeld · ${share.title}`),

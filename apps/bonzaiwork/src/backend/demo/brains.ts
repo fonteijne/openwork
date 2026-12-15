@@ -576,7 +576,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(150);
       settleShares();
       const found = state.shares.find((share) => share.id === shareId);
-      if (!found) throw new BackendError("proposal_not_found", copy.share.errors.replaced, 404);
+      if (!found) throw new BackendError("proposal_not_found", copy.brain.proposal.gone, 404);
       // Rejecting is allowed while it is open or waiting for a connection; nothing else can still be decided.
       if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw new BackendError("share_decided", copy.share.errors.decided, 409);
       if (found.version !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
