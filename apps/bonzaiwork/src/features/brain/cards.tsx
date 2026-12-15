@@ -17,7 +17,7 @@ import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
 import { attentionKind, brainRecovery } from "./model";
-import { ChatShareCard } from "./share-card";
+import { ShareCard } from "./share-card";
 import { shareForChat } from "./share-model";
 import { useStartChat } from "./start-chat";
 
@@ -314,16 +314,17 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
 }
 
 /**
- * Above the chat composer (brief §7, §8), most urgent first and one at a time: this chat's share
- * proposal (it asks for a click and belongs to this chat only), the brain's own decision, then a
- * preference proposal.
+ * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
+ * decision (a shared layer that stopped would make a share fail without saying why, B11), then this
+ * chat's share proposal (it belongs to this chat only), then a preference proposal.
  */
 export function BrainCards(props: { projectId: string; projectName: string; chatId: string }) {
   const brain = useBrain(props.projectId);
   const shares = useShares();
-  if (shareForChat(shares.data ?? [], props.chatId)) return <ChatShareCard chatId={props.chatId} projectName={props.projectName} />;
   const kind = brain ? attentionKind(brain.status) : null;
   if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
+  const share = shareForChat(shares.data ?? [], props.chatId);
+  if (share) return <ShareCard key={share.id} share={share} projectName={props.projectName} />;
   return (
     <>
       <ProposalCards />

@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check, CircleAlert, CloudOff, LoaderCircle, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { ATTENTION_KEYS, keys, useBrainAuthor, useShares } from "~/backend/queries";
+import { ATTENTION_KEYS, keys, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
 import { type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -16,7 +16,7 @@ import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 
-import { COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForLine, shareNotice, splitLines } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -125,12 +125,10 @@ function AuthorFields(props: { name: string; email: string; onName: (value: stri
   );
 }
 
-/** What the card, the line after the turn and "Voor jou" refresh once a share proposal changed. */
-export function useRefreshShares(projectId: string) {
-  const client = useQueryClient();
-  return async () => {
-    await Promise.all([...ATTENTION_KEYS.map((queryKey) => client.invalidateQueries({ queryKey })), client.invalidateQueries({ queryKey: keys.shares }), client.invalidateQueries({ queryKey: keys.files(projectId) })]);
-  };
+/** What the card, the line after the turn and "Voor jou" refresh once a share proposal changed: the shares are among them. */
+function useRefreshShares(projectId: string) {
+  const refresh = useRefresh();
+  return () => refresh(...ATTENTION_KEYS, keys.files(projectId));
 }
 
 export function ShareCard(props: { share: ShareProposal; projectName: string; className?: string }) {
@@ -231,13 +229,6 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   );
 }
 
-/** The card of this chat's proposal, or nothing: a proposal belongs to one chat and shows nowhere else. */
-export function ChatShareCard(props: { chatId: string; projectName: string; className?: string }) {
-  const shares = useShares();
-  const share = shareForChat(shares.data ?? [], props.chatId);
-  return share ? <ShareCard key={share.id} share={share} projectName={props.projectName} className={props.className} /> : null;
-}
-
 /**
  * One quiet line after the turn about what became of the chat's last share: shared, waiting for a
  * connection (with a way to take it back), or why nothing was shared and where the own version is
@@ -247,11 +238,7 @@ export function ShareTurnLine(props: { chatId: string }) {
   const backend = useBackend();
   const shares = useShares();
   const [busy, setBusy] = useState(false);
-  let last: ShareProposal | null = null;
-  for (const share of shares.data ?? []) {
-    if (share.chatId !== props.chatId || shareNotice(share) === null) continue;
-    if (!last || (share.outcome?.at ?? share.at) > (last.outcome?.at ?? last.at)) last = share;
-  }
+  const last = shareForLine(shares.data ?? [], props.chatId);
   const refresh = useRefreshShares(last?.projectId ?? "");
   const notice = last ? shareNotice(last) : null;
   if (!last || !notice) return null;

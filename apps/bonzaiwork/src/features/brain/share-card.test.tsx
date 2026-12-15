@@ -274,6 +274,17 @@ describe("de kaart staat alleen in de chat van het voorstel", () => {
     expect(document.querySelector('[data-testid="share-card"]')).toBeNull();
   });
 
+  it("verbergt de herstelkaart van het brein niet: die komt eerst, het voorstel daarna (B11)", async () => {
+    const { backend } = stub([share({ chatId: "c1" })]);
+    const brains = await backend.brains.list();
+    const broken = brains.map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "error" as const, error: "Bijwerken is gestopt." } } : brain));
+    expect(broken.some((brain) => brain.projectId === "p-offertes")).toBe(true);
+    const failing: Backend = { ...backend, brains: { ...backend.brains, list: async () => structuredClone(broken) } };
+    await mount(failing, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    expect(document.querySelector('[data-testid="brain-error"]')).not.toBeNull();
+    expect(button(copy.share.share)).toBeNull();
+  });
+
   it("toont tijdens het delen dezelfde kaart zonder knoppen, met 'Bezig met delen'", async () => {
     const { backend } = stub([share({ state: "sharing" })]);
     await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
@@ -319,6 +330,22 @@ describe("de melding na de beurt", () => {
     const { backend } = stub([share({ state: "failed", outcome: null })]);
     await mount(backend, <ShareTurnLine chatId="c1" />);
     expect(text()).toContain(copy.share.problem.unknown);
+  });
+
+  it("laat de regel van een vorige poging weg zodra er een nieuw voorstel open staat (B12)", async () => {
+    const failed = ended({ id: "share_oud", state: "failed", at: NOW - 60_000, outcome: { at: NOW - 30_000, commit: null, problem: "unknown", path: null, line: null, by: null, keptIn: null, later: false } });
+    const fresh = share({ id: "share_nieuw", at: NOW });
+    const { backend } = stub([failed, fresh]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toBe("");
+  });
+
+  it("houdt een wachtend voorstel in de regel, ook naast een nieuw voorstel: het kan nog worden ingetrokken", async () => {
+    const waiting = share({ id: "share_oud", state: "waiting", at: NOW - 60_000 });
+    const fresh = share({ id: "share_nieuw", at: NOW });
+    const { backend } = stub([waiting, fresh]);
+    await mount(backend, <ShareTurnLine chatId="c1" />);
+    expect(text()).toContain(copy.share.waiting);
   });
 
   it("noemt een afgewezen voorstel niet", async () => {

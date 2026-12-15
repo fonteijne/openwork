@@ -132,17 +132,34 @@ export function noteKind(note: ShareNote): NoteKind {
   return note.appends ? "appended" : "changed";
 }
 
-/**
- * The proposal a chat shows as a card: the newest one still waiting for the click or busy being
- * shared. A proposal belongs to exactly one chat (`chatId`); in any other chat there is none.
- */
-export function shareForChat(shares: readonly ShareProposal[], chatId: string): ShareProposal | null {
+/** When a proposal last moved: its outcome, or else the proposal itself. */
+const movedAt = (share: ShareProposal) => share.outcome?.at ?? share.at;
+
+/** The newest proposal of a chat that passes `test`. A proposal belongs to exactly one chat (`chatId`). */
+function newestOfChat(shares: readonly ShareProposal[], chatId: string, test: (share: ShareProposal) => boolean): ShareProposal | null {
   let found: ShareProposal | null = null;
   for (const share of shares) {
-    if (share.chatId !== chatId || (share.state !== "open" && share.state !== "sharing")) continue;
-    if (!found || share.at > found.at) found = share;
+    if (share.chatId !== chatId || !test(share)) continue;
+    if (!found || movedAt(share) > movedAt(found)) found = share;
   }
   return found;
+}
+
+/** The proposal a chat shows as a card: the newest one still waiting for the click or busy being shared. */
+export function shareForChat(shares: readonly ShareProposal[], chatId: string): ShareProposal | null {
+  return newestOfChat(shares, chatId, (share) => share.state === "open" || share.state === "sharing");
+}
+
+/**
+ * The proposal the line after the turn is about: the chat's newest one that ended or waits for a
+ * connection. A newer proposal on the card takes the place of an earlier attempt that ended (B12); a
+ * wait stays, because it can still be taken back.
+ */
+export function shareForLine(shares: readonly ShareProposal[], chatId: string): ShareProposal | null {
+  const last = newestOfChat(shares, chatId, (share) => shareNotice(share) !== null);
+  const card = shareForChat(shares, chatId);
+  if (!last || (card && last.state !== "waiting" && movedAt(card) > movedAt(last))) return null;
+  return last;
 }
 
 export type ShareNotice = {
@@ -156,28 +173,8 @@ export type ShareNotice = {
 
 /** The sentence for a problem; a code this app does not know, or none, reads as "unknown" (never a blank). */
 export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"]): string {
-  const where = { path: outcome?.path ?? null, line: outcome?.line ?? null, by: outcome?.by ?? null };
-  switch (problem) {
-    case "unsafe_path":
-      return copy.share.problem.unsafe_path(where);
-    case "too_large":
-      return copy.share.problem.too_large(where);
-    case "secret":
-      return copy.share.problem.secret(where);
-    case "not_clean":
-      return copy.share.problem.not_clean;
-    case "read_only":
-      return copy.share.problem.read_only;
-    case "no_access":
-      return copy.share.problem.no_access;
-    case "conflict":
-      return copy.share.problem.conflict(where);
-    case "layer_gone":
-      return copy.share.problem.layer_gone;
-    case "unknown":
-    case null:
-      return copy.share.problem.unknown;
-  }
+  const sentence = copy.share.problem[problem ?? "unknown"];
+  return typeof sentence === "string" ? sentence : sentence({ path: outcome?.path ?? null, line: outcome?.line ?? null, by: outcome?.by ?? null });
 }
 
 /**
