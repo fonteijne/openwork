@@ -131,7 +131,9 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   `CONTEXT.md` op welke diepte ook, niets in `HARNESS/`, `_bewaard` of `_gedeeld`, in `_system/` alleen `Index.md`. Een
   nieuwe naam moet zijn zoals `projectFolderName` hem laat (`folderNameProblem` zegt welke regel faalt), geen `git~1`,
   en het pad hoogstens 200 UTF-8-bytes. Een pad dat precies zo bij het team staat, mag bijgewerkt worden ook als zijn
-  naam dat niet is (NFD, een dubbele spatie) of als de naam op een sleutel lijkt: een collega heeft hem al.
+  naam dat niet is (NFD, een dubbele spatie) of als de naam op een sleutel lijkt: een collega heeft hem al. Een notitie
+  van het team die geen geldige UTF-8 is, wordt niet aangevuld of vervangen: als tekst gelezen zou hij andere bytes
+  krijgen.
 - **Code voor Obsidian** (`runsInObsidian`, één lijst): een codeblok `dataviewjs`, `js-engine`, `meta-bind-js-view` of
   `meta-bind-button` (een knop die bij een klik code uit de notitie of een commando draait), wat er ook voor de fence
   staat; inline `$=`; Templater `<% %>`. De grens: plug-ins die alleen een bestand uitvoeren dat er al staat
@@ -146,8 +148,8 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
 - **Nooit iets kwijt, niets van ons in de kloon.** Bij elke uitkomst behalve `shared` staat de kloon weer op de stand
   van het team; wat de gebruiker er intussen via `_gedeeld` wijzigde, gaat eerst naar `<werkmap>/_bewaard/` (een naam
   die een engine als instructie laadt, zoals `AGENTS.md`, daar als `AGENTS (bewaard).md`: beide engines laden hem
-  anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`; is die naam in de kopie al bezet, dan met een
-  nummer, `AGENTS (bewaard 2).md`), en de
+  anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`; is die naam in de kopie al bezet, door een bestand
+  of een map, dan met een nummer, `AGENTS (bewaard 2).md`; een kopie wordt heel geschreven of niet), en de
   eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, vastgelegd in het persoonlijke
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
 - **Wat de gebruiker goedkeurde, gaat nooit zonder kopie.** Een voorstel onthoudt in `shares.json` dat de gebruiker

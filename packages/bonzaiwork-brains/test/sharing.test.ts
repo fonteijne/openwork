@@ -567,3 +567,20 @@ test("A1: het aantal notities is één regel, bij het voorstel en bij het laden"
   await writeFile(setup_.host.file, JSON.stringify(Array.isArray(stored) ? stored.map((share: unknown) => ({ ...Object(share), notes: [] })) : []));
   expect(await (await setup_.restart()).list()).toEqual([]);
 });
+
+test("een notitie van het team die geen geldige UTF-8 is, kan niet aangevuld of vervangen worden: geen kaart, en de zin zegt wat de AI kan doen (ronde 8, V2)", async () => {
+  const setup_ = await setup();
+  await world.seed({ "notities/plan.md": "# Plan\ncafé\n" }, "collega");
+  // A colleague's note in Latin-1: "café" as one byte for the é. Decoded as text it would become U+FFFD.
+  await writeFile(join(world.root, "scratch", "notities/oud.md"), Buffer.from("# Oud\ncaf\xe9\n", "latin1"));
+  await world.raw(["add", "-A"]);
+  await world.raw(["commit", "-q", "-m", "latin-1"]);
+  await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
+  await setup_.layer.sync.prepareTurn();
+  const refused = await setup_.propose("ses_1", [{ pad: "notities/oud.md", inhoud: "# Oud\ncafé\nerbij\n" }]);
+  expect(refused.ok).toBe(false);
+  expect(refused.text).toContain(SHARE_MESSAGES.team.not_text("notities/oud.md"));
+  expect(await setup_.sharing.list()).toEqual([]);
+  // Valid UTF-8 with the same letters stays a note that can be added to.
+  expect((await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\ncafé\nerbij\n" }])).ok).toBe(true);
+});

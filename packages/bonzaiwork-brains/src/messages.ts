@@ -180,6 +180,7 @@ export const SHARE_MESSAGES = {
     in_the_way: (path: string) => `${path}: op die plek staat in het team een map, of een bestand waar jouw map zou komen. Kies een andere plek.`,
     ignored: (path: string) => `${path}: het team deelt dit pad niet. Kies een andere plek.`,
     not_a_note: (path: string) => `${path} is in het team geen gewone notitie (bijvoorbeeld een snelkoppeling); die verandert BonzaiWork niet.`,
+    not_text: (path: string) => `${path} is in het team geen gewone tekst (niet als UTF-8 te lezen); die vult BonzaiWork niet aan en vervangt hij niet. Kies een ander pad.`,
     too_large: (path: string) => `${path} is in het team te groot om te wijzigen.`,
   },
   tooLarge: (path: string, limit: number) => `${path} is te groot om te delen (meer dan ${megabytes(limit)}); splits hem op.`,

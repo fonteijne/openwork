@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewTree } from "./plain-fs.ts";
-import { noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
+import { blobId, noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -145,7 +145,7 @@ export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: stri
 export type TeamNote = Pick<ShareNote, "path" | "content" | "base" | "appends">;
 
 /** Why a note cannot go where it would go in the team's version now (`teamPaths`). */
-export type TeamRefusal = { kind: "near_name"; existing: string } | { kind: "in_the_way" | "ignored" | "not_a_note" | "too_large" };
+export type TeamRefusal = { kind: "near_name"; existing: string } | { kind: "in_the_way" | "ignored" | "not_a_note" | "not_text" | "too_large" };
 
 /** What the team has at a path now: its object (null: nothing), its text, and why a note cannot go there. */
 export type TeamPath = { path: string; base: string | null; previous: string | null; refusal: TeamRefusal | null };
@@ -1340,6 +1340,12 @@ export class BrainSync {
         const size = Number((await this.ok(["cat-file", "-s", entry.object])).trim());
         if (size > SHARE_LIMITS.noteBytes) refusal = { kind: "too_large" };
         else previous = await this.ok(["cat-file", "blob", entry.object]);
+        // Read as text, bytes that are no valid UTF-8 become U+FFFD: what would go would replace the team's bytes, and
+        // the card would compare with another text. Only when the text is exactly the object, it is the team's (ronde 8, V2).
+        if (previous !== null && blobId(previous, entry.object) !== entry.object) {
+          refusal = { kind: "not_text" };
+          previous = null;
+        }
       }
       found.push({ path, base: entry?.object ?? null, previous, refusal });
     }
