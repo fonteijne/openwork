@@ -19,7 +19,7 @@ import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts"
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
-import { BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 
 /**
  * openwork-server hooks for brains (plan §3, §8.1). The types mirror
@@ -134,8 +134,6 @@ export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
 ];
 
 const BODY_LIMIT = 64 * 1024;
-/** `register` only adds the personal brain; a project's shared layer comes through `/shared` (contract B8). */
-const KINDS: readonly BrainKind[] = ["personal"];
 /** A workspace id used as a folder name (`<stateDir>/shared/<id>`, contract B7). */
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 /** How long a finished job can still be asked about. */
@@ -752,8 +750,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function register(request: Request, workspaceId: string): Promise<Response> {
     if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
     const body = await readBody(request);
-    const kind = KINDS.find((candidate) => candidate === body?.kind);
-    if (!body || !kind || "jobId" in body || "mode" in body) return failure(400, "invalid_body", "Send kind personal (and excluded folders).");
+    // Only the personal brain: a project's shared layer comes through `/shared` (contract B8).
+    if (!body || body.kind !== "personal") return failure(400, "invalid_body", "Send kind personal (and excluded folders).");
     const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
     if (!workspace) return failure(404, "workspace_not_found", "Workspace not found.");
     let sync = known(workspaceId);

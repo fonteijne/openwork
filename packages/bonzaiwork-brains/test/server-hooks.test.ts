@@ -207,7 +207,7 @@ test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren 
   host.workspaceList = [{ id: "ws_mijn", path: join(world.root, "Mijn agent") }, { id: "ws_alfa", path: folder }];
   expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "Alfa" } })).body).toMatchObject({ code: "personal_missing" });
   expect((await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } })).body).toMatchObject({ code: "personal_missing" });
-  for (const body of [{ jobId: "job_1" }, { kind: "project" }, { kind: "personal", mode: "auto" }, { kind: "personal", jobId: "job_1" }, {}]) {
+  for (const body of [{ jobId: "job_1" }, { kind: "project" }, {}]) {
     const refused = await call("/bonzaiwork/brains/ws_alfa", { method: "PUT", body });
     expect(refused.status).toBe(400);
     expect(refused.body.code).toBe("invalid_body");

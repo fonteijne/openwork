@@ -153,7 +153,6 @@ test("een chat die start terwijl het brein de engine vraagt of het stil is, wach
     for (const answer of questions.splice(0)) answer();
     await wait(30);
     expect(turns).toEqual([]);
-    expect(activity.writing("mijn")).toBe(true);
     // B's own quiet moment records both, under B: the chat that went quiet last.
     activity.onActivity({ workspaceId: "alfa", sessionId: "ses_b", state: "idle", outcome: "succeeded" });
     await until(() => questions.length > 0);

@@ -230,8 +230,6 @@ export function createBrainActivity(options: BrainActivityOptions) {
     async pruneAll(): Promise<void> {
       await Promise.all([...running.keys()].map((id) => prune(id).catch(() => undefined)));
     },
-    /** A chat runs in the brain's own workspace or in one in its folder. */
-    writing: (scope: string): boolean => !quietIn(scope),
     anyRunning: (): boolean => [...running.values()].some((set) => set.size > 0),
     /** Every chat that runs now, wherever. */
     liveSessions: (): string[] => [...running.values()].flatMap((set) => [...set]),
