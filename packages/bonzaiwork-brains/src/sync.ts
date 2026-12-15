@@ -1385,7 +1385,7 @@ export class BrainSync {
       }
       if (object === current) continue;
       const problem = noteProblem(note.path, content);
-      if (problem) return failed(problem.problem, note.path, problem.problem === "secret" ? problem.line : null);
+      if (problem) return failed(problem.problem === "hidden_characters" ? "unknown" : problem.problem, note.path, problem.problem === "secret" || problem.problem === "hidden_characters" ? problem.line : null);
       plan.push({ path: note.path, content, object });
     }
     return plan;

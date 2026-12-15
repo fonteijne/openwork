@@ -10,7 +10,7 @@ import { findNodeAtLocation, getNodeValue, parseTree, type Node, type ParseError
 import { comparablePath, folderContains } from "./brain-activity.ts";
 import type { Git } from "./git.ts";
 import { plainFolder, plainPart, readPlainFile, removeTree, replaceFile } from "./plain-fs.ts";
-import { frontmatter, headFields, isRecord, othersText } from "./trust.ts";
+import { frontmatter, headFields, HIDDEN_CHARACTER, isRecord, othersText } from "./trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4): a chat in a project's werkmap reads the
@@ -145,7 +145,7 @@ const isText = (content: Buffer): boolean => !content.includes(0);
 
 /** One line of plain text for a head the server writes: no line break or other control or format character, no lone surrogate, at most `max` characters. */
 function plainLine(value: string, max: number): string {
-  const line = value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}￾￿]/gu, " ").replace(/\s+/g, " ").trim();
+  const line = value.replace(new RegExp(HIDDEN_CHARACTER.source, "gu"), " ").replace(/\s+/g, " ").trim();
   return Array.from(line).slice(0, max).join("").trim();
 }
 

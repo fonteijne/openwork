@@ -119,11 +119,15 @@ zin. De server controleert bij het voorstel de padregel (`sharedPathRefusal`: de
 plus geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/`CONTEXT.md` op welke diepte ook, niets in `HARNESS/` of
 `_bewaard`/`_gedeeld`, in `_system/` alleen `Index.md`, elke naam zoals `projectFolderName` hem laat, hoogstens 200
 tekens), de grenzen (`SHARE_LIMITS`: 20 notities, 256 KiB elk, 1 MiB samen, titel 100 tekens; een MCP-verzoek boven
-2 MiB komt niet binnen), geheimen, code voor plug-ins van Obsidian (`dataviewjs`, `$=`, `<% %>`), en tegen de stand
+2 MiB komt niet binnen), geheimen, code voor plug-ins van Obsidian (`dataviewjs`, `$=`, `<% %>`), tekens die niets tonen of
+de leesrichting omdraaien in pad en tekst (`HIDDEN_CHARACTER` in `src/trust.ts`, de klasse die de contextlaag ook
+gebruikt; regeleinde, tab en U+200D mogen), en tegen de stand
 van het team: een naam die alleen in schrijfwijze verschilt van wat er staat, een map in de weg, een pad dat het team
 negeert, een snelkoppeling. Dan bevriest hij het voorstel in het geheugen (`shares.json` is de bewaring, alleen bij
 de start gelezen), met de versie van het team waarop elke notitie voortbouwt en een `version` over alles wat de kaart
-toont. Eén open voorstel per chat; een nieuw vervangt het. Het akkoord (`POST /bonzaiwork/brains/proposals/share_…`,
+toont (`version`; de kaart draagt `cardVersion`, die ook de auteur dekt). De tekst krijgt bij het voorstel zijn vaste
+vorm (`noteText`: regeleinden `\n` en één aan het eind, of overal `\r\n` als de notitie van het team dat had), zodat de
+kaart en de bytes hetzelfde zeggen. Eén open voorstel per chat; een nieuw vervangt het. Het akkoord (`POST /bonzaiwork/brains/proposals/share_…`,
 alleen met het token van de host en de `version` van de kaart, en alleen met een ingestelde naam en e-mail) schrijft
 uit het geheugen: bijwerken (wat buiten BonzaiWork om in de kloon stond, gaat eerst naar `_bewaard/` in de werkmap),
 nagaan dat de kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden

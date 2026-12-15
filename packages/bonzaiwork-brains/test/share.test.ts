@@ -12,7 +12,7 @@ test("de padregel weigert elke plek waar een notitie bij een collega meer dan te
     // De vorm die git vastlegt, en namen die niet op elk systeem kunnen.
     ["", "form"], ["/x.md", "form"], ["a//x.md", "form"], ["./x.md", "form"], ["a/../x.md", "form"], ["x.md/", "form"],
     ["a:b.md", "form"], ["Aux.md", "form"], ["con.md", "form"], ["map/NUL.md", "form"], ["a\\b.md", "form"], ["a*b.md", "form"],
-    ["Notitie.md ", "form"], ["Notitie.md.", "form"], ["map /x.md", "form"], ["x\n.md", "form"], ["a#b.md", "form"], ["[x].md", "form"],
+    ["Notitie.md ", "form"], ["Notitie.md.", "form"], ["map /x.md", "form"], ["x\n.md", "hidden_characters"], ["a#b.md", "form"], ["[x].md", "form"],
     // NFD in plaats van NFC.
     ["Café.md", "form"],
     [`${"a".repeat(60)}/${"b".repeat(60)}/${"c".repeat(60)}/${"d".repeat(30)}.md`, "too_long"],
@@ -97,4 +97,39 @@ test("de regels van de app beloven niet dat BonzaiWork zelf deelt: naar het team
   expect(APP_RULES).toContain("/delen");
   expect(APP_RULES).toContain("brein_delen");
   expect(APP_RULES).toContain("Voer zelf nooit git uit");
+});
+
+// --- wat de kaart toont, is wat er gaat (review van de regie) ------------------------------------
+
+test("tekens die niets tonen of de leesrichting omdraaien: geweigerd in pad en inhoud; regeleinde, tab en U+200D niet", async () => {
+  const { hiddenLine } = await import("../src/share.ts");
+  for (const mark of ["‮", "‪", "⁦", "⁩", "​", "⁠", "﻿", "\u0007", " ", "­", "\r"]) {
+    expect([JSON.stringify(mark), hiddenLine(`# Kop\nveilig ${mark}tekst\n`)]).toEqual([JSON.stringify(mark), 2]);
+    expect([JSON.stringify(mark), sharedPathRefusal(`notities/a${mark}b.md`)]).toEqual([JSON.stringify(mark), "hidden_characters"]);
+    expect(noteProblem("a.md", `x${mark}y`)).toMatchObject({ problem: "hidden_characters", path: "a.md", line: 1 });
+  }
+  expect(hiddenLine("# Kop\n\tingesprongen\r\nmet crlf\n👨‍👩‍👧 gezin\n")).toBeNull();
+  expect(titleProblem("Overleg ‮niets")).toBe("not_one_line");
+});
+
+test("regeleinden: de tekst die gaat heeft LF, eindigt op een regeleinde, en houdt CRLF van een notitie die helemaal CRLF was", async () => {
+  const { noteText } = await import("../src/share.ts");
+  expect(noteText("a\r\nb", null)).toBe("a\nb\n");
+  expect(noteText("a\nb\n", null)).toBe("a\nb\n");
+  expect(noteText("", null)).toBe("");
+  expect(noteText("a\nb", "x\r\ny\r\n")).toBe("a\r\nb\r\n");
+  expect(noteText("a\r\nb\n", "x\r\ny\nz\r\n")).toBe("a\nb\n");
+  // A lone \r stays and is refused.
+  expect(noteText("a\rb", null)).toBe("a\rb\n");
+  expect(noteProblem("a.md", noteText("a\rb", null))).toMatchObject({ problem: "hidden_characters" });
+});
+
+test("de versie op de kaart dekt ook de auteur", async () => {
+  const { cardVersion } = await import("../src/share.ts");
+  const proposal = { version: "abc" };
+  const anna = { name: "Anna Verzonnen", email: "anna@example.invalid" };
+  expect(cardVersion(proposal, anna)).toBe(cardVersion({ version: "abc" }, { ...anna }));
+  expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, { ...anna, email: "anders@example.invalid" }));
+  expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, null));
+  expect(cardVersion(proposal, anna)).not.toBe(cardVersion({ version: "abd" }, anna));
 });

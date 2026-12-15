@@ -296,3 +296,47 @@ test("de AI kan de map van de app niet wijzigen: één regel op de hele staatmap
   // And no rule asks for, or allows, the share tool: there is nothing to answer for the AI (D5).
   expect(hooks.enginePermissions().some((rule) => rule.action.includes("brein_delen"))).toBe(false);
 });
+
+test("onzichtbare tekens en tekens die de leesrichting omdraaien: geen kaart, en de zin zegt wat de AI kan weghalen", async () => {
+  const { host } = await started();
+  const content = await tool(host, { titel: "Iets", notities: [{ pad: "a.md", inhoud: "# Prijs\n\nWe rekenen ‮00,01‬ per stuk.\n" }] }, "ses_alfa");
+  expect(content.text).toContain("In a.md (regel 3) staat een onzichtbaar teken, of een teken dat de leesrichting omdraait");
+  expect(content.text).toContain("Haal dat teken weg");
+  const path = await tool(host, { titel: "Iets", notities: [{ pad: "notities/plan​.md", inhoud: "# Plan\n" }] }, "ses_alfa");
+  expect(path.text).toContain("bevat een onzichtbaar teken");
+  expect(await shares()).toEqual([]);
+});
+
+test("een andere auteur dan de kaart toonde: share_changed, en de kaart van nu draagt een nieuwe versie", async () => {
+  const { host } = await started();
+  await tool(host, OFFER, "ses_alfa");
+  const [shown] = await shares();
+  await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Bob Verzonnen", email: "bob@example.invalid" } });
+  const refused = await call(`/bonzaiwork/brains/proposals/${String(shown.id)}`, { method: "POST", body: { decision: "accept", version: shown.version } });
+  expect([refused.status, refused.body.code]).toEqual([409, "share_changed"]);
+  expect(await teamCount()).toBe(2);
+  const [now] = await shares();
+  expect(now.author).toEqual({ name: "Bob Verzonnen", email: "bob@example.invalid" });
+  expect(now.version).not.toBe(shown.version);
+  expect((await call(`/bonzaiwork/brains/proposals/${String(now.id)}`, { method: "POST", body: { decision: "accept", version: now.version } })).body.share).toMatchObject({ state: "shared" });
+  expect(await world.git.ok(["log", "-1", "--format=%an", "main"], { cwd: world.bare })).toBe("Bob Verzonnen\n");
+  // An id that does not exist, without a version: the missing version is said first.
+  const bare = await call("/bonzaiwork/brains/proposals/share_000000000000", { method: "POST", body: { decision: "accept" } });
+  expect([bare.status, bare.body.code]).toEqual([400, "version_missing"]);
+});
+
+test("regeleinden: wat op de kaart staat, zijn de bytes die gaan; een notitie die helemaal CRLF was, blijft CRLF", async () => {
+  const { host } = await started();
+  await world.seed({ "notities/windows.md": "# Van Windows\r\n\r\nRegel\r\n" }, "collega");
+  await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
+  await tool(host, { titel: "Regeleinden", notities: [{ pad: "notities/windows.md", inhoud: "# Van Windows\n\nRegel\nErbij" }, { pad: "notities/nieuw.md", inhoud: "a\r\nb" }] }, "ses_alfa");
+  const [share] = await shares();
+  expect(share.notes).toMatchObject([
+    { path: "notities/windows.md", previous: "# Van Windows\r\n\r\nRegel\r\n", content: "# Van Windows\r\n\r\nRegel\r\nErbij\r\n" },
+    { path: "notities/nieuw.md", previous: null, content: "a\nb\n" },
+  ]);
+  await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect(await teamFile("notities/windows.md")).toBe("# Van Windows\r\n\r\nRegel\r\nErbij\r\n");
+  expect(await teamFile("notities/nieuw.md")).toBe("a\nb\n");
+  expect((await tool(host, { titel: "Los", notities: [{ pad: "a.md", inhoud: "a\rb" }] }, "ses_alfa")).text).toContain("onzichtbaar teken");
+});

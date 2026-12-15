@@ -5,7 +5,7 @@ import { basename, dirname, join } from "node:path";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
 import {
-  appendsTo, NOT_SHARED_FOLDER, noteProblem, runsInObsidian, SHARE_LIMITS, sharedPath, shareVersion, shareView, titleProblem,
+  appendsTo, cardVersion, NOT_SHARED_FOLDER, noteProblem, noteText, runsInObsidian, SHARE_LIMITS, sharedPath, shareVersion, shareView, titleProblem,
   type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal, type ShareProposalView,
   type ShareRouteError, type ShareState,
 } from "./share.ts";
@@ -84,6 +84,7 @@ function readShare(value: unknown): ShareProposal | null {
 
 /** The sentence for the AI for a problem of a note (D14). */
 function noteSentence(problem: NoteProblem): string {
+  if (problem.problem === "hidden_characters") return SHARE_MESSAGES.hiddenCharacters(problem.path, problem.line);
   if (problem.problem === "unsafe_path") return SHARE_MESSAGES.path[problem.refusal](problem.path);
   if (problem.problem === "too_large") return SHARE_MESSAGES.tooLarge(problem.path, SHARE_LIMITS.noteBytes);
   return SHARE_MESSAGES.secret(problem.path, problem.line, problem.reason);
@@ -107,7 +108,7 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
       if (!problems.includes(SHARE_MESSAGES.shape)) problems.push(SHARE_MESSAGES.shape);
       continue;
     }
-    notes.push({ path: sharedPath(item.pad.trim()), content: item.inhoud });
+    notes.push({ path: sharedPath(item.pad.trim()), content: noteText(item.inhoud, null) });
   }
   problems.push(...offerProblems(notes));
   return { title, notes, problems };
@@ -207,7 +208,7 @@ export function createSharing(host: SharingHost) {
     if (titleProblem(input.title) || !input.notes.length || input.notes.length > SHARE_LIMITS.notes) return { state: "failed", problem: "unknown", path: null, line: null };
     for (const note of input.notes) {
       const problem = noteProblem(note.path, note.content);
-      if (problem) return { state: "failed", problem: problem.problem, path: note.path, line: problem.problem === "secret" ? problem.line : null };
+      if (problem) return { state: "failed", problem: problem.problem === "hidden_characters" ? "unknown" : problem.problem, path: note.path, line: problem.problem === "unsafe_path" || problem.problem === "too_large" ? null : problem.line };
     }
     // Code for Obsidian in our own text (a colleague's in a note we add to, D9, is the team's already), two notes on
     // one path, too much together: the proposal refused these, so only a caller without a proposal meets them.
@@ -261,7 +262,7 @@ export function createSharing(host: SharingHost) {
       if (!team) return refuse(SHARE_MESSAGES.unreadable);
       const refused = team.flatMap((found) => (found.refusal ? [teamSentence(found.path, found.refusal)] : []));
       if (refused.length) return refuse(SHARE_MESSAGES.refused(refused));
-      const notes: ShareNote[] = offer.notes.map((note, at) => ({ ...note, base: team[at].base, previous: team[at].previous, appends: appendsTo(note.path) }));
+      const notes: ShareNote[] = offer.notes.map((note, at) => ({ ...note, content: noteText(note.content, team[at].previous), base: team[at].base, previous: team[at].previous, appends: appendsTo(note.path) }));
       const proposal: ShareProposal = {
         id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes,
         version: shareVersion({ workspaceId, title: offer.title, notes }), at: now(), state: "open", outcome: null,
@@ -290,7 +291,8 @@ export function createSharing(host: SharingHost) {
       if (!version) return { ok: false, status: 400, code: "version_missing" };
       const share = shares.find((candidate) => candidate.id === id);
       if (!share) return { ok: false, status: 404, code: "proposal_not_found" };
-      if (share.version !== version) return { ok: false, status: 409, code: "share_changed" };
+      // The version the card showed covers the notes and the name on it (`cardVersion`).
+      if (cardVersion(share, host.author()) !== version) return { ok: false, status: 409, code: "share_changed" };
       if (decision === "reject") {
         if (share.state !== "open" && share.state !== "waiting") return { ok: false, status: 409, code: "share_decided" };
         shares = shares.filter((candidate) => candidate.id !== id);

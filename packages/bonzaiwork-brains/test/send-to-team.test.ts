@@ -139,6 +139,24 @@ test("een geheim dat pas in het samenvoegsel staat (van de collega): niets verst
   expect(await clean(layer)).toBe(true);
 });
 
+test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles draaien op het samenvoegsel: een onzichtbaar teken van de collega houdt het tegen", async () => {
+  world = await createWorld();
+  await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n" });
+  const layer = await world.layer("alfa");
+  const base = await blob(layer, "taken.md");
+  const team = "# Taken\n\n- [ ] een\n- [ ] collega \u202everborgen\n";
+  await world.seed({ "taken.md": team }, "collega");
+  const before = await onTeam();
+  expect(await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n", base)])).toMatchObject({ state: "failed", problem: "unknown", path: "taken.md", line: 5 });
+  expect(await onTeam()).toBe(before);
+  // Without it: the team's file byte for byte, and only the line the card added.
+  await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n- [ ] collega\n" }, "collega");
+  const sent = await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n", base)]);
+  expect(sent.state).toBe("shared");
+  const diff = (await world.git.ok(["diff", "-U0", "main~1", "main", "--", "taken.md"], { cwd: world.bare })).split("\n").filter((line) => /^[-+][^-+]/.test(line));
+  expect(diff).toEqual(["+- [ ] van mij"]);
+});
+
 test("tegen de stand van het team: een naam die alleen in hoofdletters verschilt, een map in de weg, een snelkoppeling, iets wat het team negeert", async () => {
   world = await createWorld();
   await world.seed({ "Notities/plan.md": "# Plan\n", "map/x.md": "# X\n", ".gitignore": "prive/\n" });

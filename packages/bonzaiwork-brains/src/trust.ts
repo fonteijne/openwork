@@ -134,6 +134,14 @@ export function frontmatter(text: string): Head {
   return { kind: "head", yaml: rest.slice(1, close).replace(/\r$/, ""), body: lineEnd < 0 ? "" : after.slice(lineEnd + 1) };
 }
 
+/**
+ * A character that shows nothing, or shows text otherwise than it is: control characters, format characters
+ * (direction overrides and isolates U+202A–202E and U+2066–2069, zero-width U+200B, U+2060, U+FEFF), lone
+ * surrogates, line and paragraph separators, and the two non-characters. The one class for text of someone
+ * else that the server writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5).
+ */
+export const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFE\uFFFF]/u;
+
 /** A plain object (not null, not an array): what JSON or YAML gives for a mapping. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

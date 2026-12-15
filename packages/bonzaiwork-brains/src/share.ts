@@ -4,7 +4,7 @@ import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 import { scanForSecrets } from "./secrets.ts";
-import { KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath } from "./trust.ts";
+import { HIDDEN_CHARACTER, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
@@ -71,7 +71,7 @@ export type ShareProposal = {
   chatId: string;
   title: string;
   notes: ShareNote[];
-  /** sha256 (hex) over {workspaceId, title, notes[path, content, base]}: wat de kaart toont, in één getal. */
+  /** sha256 (hex) over {workspaceId, title, notes[path, content, base]} (`shareVersion`); de kaart draagt `cardVersion`, die ook de auteur dekt. */
   version: string;
   at: number;
   state: ShareState;
@@ -176,6 +176,7 @@ const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
 
 /** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
 export type SharedPathRefusal =
+  | "hidden_characters" // een teken dat niets toont of de tekst anders toont (`HIDDEN_CHARACTER`)
   | "form" // niet in de ene vorm die git vastlegt, of een naam die niet op elk systeem kan
   | "too_long"
   | "not_note" // geen Markdown
@@ -198,6 +199,7 @@ function plainName(part: string): boolean {
  * Het pad is zonder `_gedeeld/` (`sharedPath`).
  */
 export function sharedPathRefusal(path: string): SharedPathRefusal | null {
+  if (HIDDEN_CHARACTER.test(path)) return "hidden_characters";
   if (!path || !normalPath(path) || unsafePath(path)) return "form";
   if (path.split("/").some((part) => part.startsWith("."))) return "hidden";
   if (!path.split("/").every(plainName)) return "form";
@@ -237,8 +239,37 @@ export function runsInObsidian(content: string): boolean {
   return [content, content.normalize("NFKC")].some((text) => OBSIDIAN_CODE.some((pattern) => pattern.test(text)));
 }
 
+/**
+ * De eerste regel (vanaf 1) met een teken dat de kaart anders toont dan de bytes die gaan (`HIDDEN_CHARACTER`);
+ * null als er geen is. Gewoon zijn: een regeleinde, een tab, `\r` direct voor een regeleinde (de regeleinden van
+ * een bestaande notitie, `noteText`), en U+200D, de lijm in samengestelde emoji en in sommige schriften: die verandert
+ * wat er staat niet.
+ */
+export function hiddenLine(content: string): number | null {
+  for (const found of content.matchAll(new RegExp(HIDDEN_CHARACTER.source, "gu"))) {
+    const at = found.index ?? 0;
+    if (found[0] === "\n" || found[0] === "\t" || found[0] === "\u200d" || (found[0] === "\r" && content[at + 1] === "\n")) continue;
+    return content.slice(0, at).split("\n").length;
+  }
+  return null;
+}
+
+/**
+ * De tekst zoals hij gaat, vastgelegd bij het voorstel (de kaart toont dit, en dit gaat): regeleinden als `\n`, en
+ * één regeleinde aan het eind; was de notitie van het team helemaal `\r\n`, dan houdt hij dat. Een losse `\r` blijft
+ * staan en wordt geweigerd (`hiddenLine`). Zo zegt een vergelijking per regel van `previous` en `content` hetzelfde
+ * als de bytes.
+ */
+export function noteText(content: string, previous: string | null): string {
+  const lines = content.replace(/\r\n/g, "\n");
+  const ended = lines === "" || lines.endsWith("\n") ? lines : `${lines}\n`;
+  const crlf = previous !== null && previous.includes("\r\n") && !/(^|[^\r])\n/.test(previous);
+  return crlf ? ended.replace(/\n/g, "\r\n") : ended;
+}
+
 /** Wat een notitie tegenhoudt, met het pad (en bij een geheim de regel, nooit de tekst). */
 export type NoteProblem =
+  | { problem: "hidden_characters"; path: string; line: number }
   | { problem: "unsafe_path"; path: string; refusal: SharedPathRefusal }
   | { problem: "too_large"; path: string }
   | { problem: "secret"; path: string; line: number | null; reason: string };
@@ -251,6 +282,8 @@ export function noteProblem(path: string, content: string): NoteProblem | null {
   const refusal = sharedPathRefusal(path);
   if (refusal) return { problem: "unsafe_path", path, refusal };
   if (Buffer.byteLength(content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path };
+  const hidden = hiddenLine(content);
+  if (hidden !== null) return { problem: "hidden_characters", path, line: hidden };
   const secret = scanForSecrets([{ path, content }])[0];
   return secret ? { problem: "secret", path, line: secret.line ?? null, reason: secret.reason } : null;
 }
@@ -258,7 +291,7 @@ export function noteProblem(path: string, content: string): NoteProblem | null {
 /** Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, of niet één regel zonder stuurtekens. */
 export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | null {
   if (!title.trim()) return "empty";
-  if (/[\p{Cc}\p{Cf}]/u.test(title)) return "not_one_line";
+  if (HIDDEN_CHARACTER.test(title)) return "not_one_line";
   return Array.from(title.trim()).length > SHARE_LIMITS.titleChars ? "too_long" : null;
 }
 
@@ -271,11 +304,20 @@ export function shareVersion(input: { workspaceId: string; title: string; notes:
   return createHash("sha256").update(value).digest("hex");
 }
 
+/**
+ * De `version` die de kaart draagt en het akkoord terugstuurt: sha256 van `JSON.stringify([proposal.version, author])`
+ * (`null` zonder auteur). Zo dekt hij ook de naam en het e-mailadres op de kaart: wijzigt de auteur na het tonen, dan
+ * geeft het akkoord `409 share_changed` (na `setAuthor` haalt de app het voorstel dus opnieuw op).
+ */
+export function cardVersion(proposal: Pick<ShareProposal, "version">, author: { name: string; email: string } | null): string {
+  return createHash("sha256").update(JSON.stringify([proposal.version, author ? [author.name, author.email] : null])).digest("hex");
+}
+
 /** Wat de app van een voorstel ziet (`ShareProposalView`). */
 export function shareView(proposal: ShareProposal, author: { name: string; email: string } | null): ShareProposalView {
   return {
     id: proposal.id, projectId: proposal.workspaceId, chatId: proposal.chatId, title: proposal.title,
     notes: proposal.notes.map(({ path, content, previous, appends }) => ({ path, content, previous, appends })),
-    version: proposal.version, author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
+    version: cardVersion(proposal, author), author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
   };
 }

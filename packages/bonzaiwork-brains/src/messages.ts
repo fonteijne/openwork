@@ -139,7 +139,9 @@ export const SHARE_MESSAGES = {
   total: (bytes: number) => `De notities zijn samen groter dan ${megabytes(bytes)}; bied minder tegelijk aan.`,
   shape: "Elke notitie heeft een pad en een inhoud, allebei tekst.",
   twice: (path: string) => `${path} staat twee keer in dit voorstel (of twee keer met bijna dezelfde naam).`,
+  hiddenCharacters: (path: string, line: number) => `In ${path} (regel ${line}) staat een onzichtbaar teken, of een teken dat de leesrichting omdraait: op de kaart ziet de tekst er dan anders uit dan wat er naar het team gaat. Haal dat teken weg en bied opnieuw aan.`,
   path: {
+    hidden_characters: (path: string) => `Het pad ${JSON.stringify(path)} bevat een onzichtbaar teken, of een teken dat de leesrichting omdraait. Haal dat teken weg en bied opnieuw aan.`,
     form: (path: string) => `${path} is geen geldig pad: gebruik mappen en een naam zonder \\ : * ? " < > | # ^ [ ], zonder punt of spatie aan het begin of eind, en geen naam die Windows niet toelaat (zoals aux of con).`,
     too_long: (path: string) => `${path} is een te lang pad; kies kortere namen.`,
     not_note: (path: string) => `${path} is geen notitie: alleen een .md-bestand kan gedeeld worden.`,
