@@ -6,7 +6,7 @@ export {
 } from "./ssh.ts";
 export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
-export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
+export { commandRunsShell, isPersonalHarnessPath, PERSONAL_HARNESS_FOLDERS } from "./trust.ts";
 export {
   BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainState,
   type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,

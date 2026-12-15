@@ -401,7 +401,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   function enginePolicies(): EnginePolicy[] {
-    const mcp = [...new Set([...syncs.values()].flatMap((sync) => sync.untrustedMcpServers))].sort();
     // Excluded folders and the preferences file (plan §5.1.1, §7.3). Paths are relative to the
     // project folder and count in every project (fase 0 §6.4); grep and bash still get past.
     const own = personal();
@@ -419,7 +418,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         { action: "tool.use", resource: `read:${escape(folder)}/*`, effect: "deny" },
         { action: "tool.use", resource: `edit:${escape(folder)}/*`, effect: "deny" },
       ]),
-      ...mcp.map((name): EnginePolicy => ({ action: "integration.use", resource: `mcp:${name}`, effect: "deny" })),
     ];
   }
 
@@ -649,7 +647,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return json({ ok: true, proposals });
   }
 
-  /** Writes the engine config again when the policies changed (untrusted MCPs come and go). */
+  /** Writes the engine config again when the policies changed (a brain came or went). */
   async function refreshPolicies(): Promise<void> {
     const signature = JSON.stringify(enginePolicies());
     if (signature === policySignature || !host) return;
@@ -1224,14 +1222,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         if (body?.strategy === "ai") return personalOnly(params.workspaceId, (sync) => sync.startAiMerge());
         if (body?.strategy !== "keep-mine-apart") return failure(400, "unsupported_strategy", "Use keep-mine-apart or ai.");
         return personalOnly(params.workspaceId, (sync) => sync.keepMineApart());
-      },
-    },
-    {
-      method: "POST", path: "/bonzaiwork/brains/:workspaceId/trust", auth: "host-token",
-      handle: async (request, params) => {
-        const body = await readBody(request);
-        const paths = body && Array.isArray(body.paths) ? body.paths.filter((value): value is string => typeof value === "string") : [];
-        return act(params.workspaceId, (sync) => sync.trust(paths));
       },
     },
     {

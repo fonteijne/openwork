@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,7 +12,7 @@ afterEach(async () => { if (root) await rm(root, { recursive: true, force: true 
 
 function record(id: string, kind: BrainRecord["kind"], patch: Partial<BrainRecord> = {}): BrainRecord {
   return {
-    id, kind, path: `/brains/${id}`, gitDir: null, remote: null, branch: "main", trusted: {},
+    id, kind, path: `/brains/${id}`, gitDir: null, remote: null, branch: "main",
     lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [], ...patch,
   };
 }
@@ -30,7 +30,7 @@ test("een mislukte schrijfactie van een brein houdt zijn nieuwe record in het ge
   const { file, registry, written } = await setup();
   const before = record("ws_mijn", "personal");
   await registry.upsert(before);
-  const after = record("ws_mijn", "personal", { remote: "git@example.invalid:mijn/brein.git", trusted: { "AGENTS.md": "abc" }, lastSyncedRemote: "def" });
+  const after = record("ws_mijn", "personal", { remote: "git@example.invalid:mijn/brein.git", lastSyncedRemote: "def" });
   // Writing fails once: a folder stands where the file goes.
   await rm(file);
   await mkdir(file);
@@ -75,4 +75,15 @@ test("een schrijfactie die mislukt terwijl een tweede in de rij staat: na afloop
   renameSync(away, state);
   expect(registry.find("ws_alfa")).toBeUndefined();
   expect(await written()).toEqual({ version: 1, author: null, brains: [own], reads: { ws_beta: ["ws_mijn"] } });
+});
+
+test("een record van vóór fase 4 met het veld trusted laadt gewoon; het veld valt weg en komt niet terug", async () => {
+  const { state, file, registry, written } = await setup();
+  const old = { ...record("ws_laag", "project", { remote: "git@example.invalid:team/brein.git" }), trusted: { "opencode.json": "abc" } };
+  await mkdir(state, { recursive: true });
+  await writeFile(file, JSON.stringify({ version: 1, author: null, brains: [old], reads: {} }));
+  await registry.load();
+  expect(registry.find("ws_laag")).toEqual(record("ws_laag", "project", { remote: "git@example.invalid:team/brein.git" }));
+  await registry.setReads("ws_alfa", ["ws_laag"]);
+  expect(JSON.stringify(await written())).not.toContain("trusted");
 });

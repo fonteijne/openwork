@@ -1,38 +1,14 @@
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 
 /**
- * What a shared brain can bring that runs code on the user's laptop, and how
- * BonzaiWork keeps it out of the folder until that user trusts it (plan §7.1;
- * fase 0 §6.2–§6.3). The engine loads these the moment they are on disk, so
- * they are excluded with sparse-checkout before any checkout or update.
+ * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1). Nothing here decides
+ * what loads in the engine any more: a project's shared layer is checked out whole, and only its
+ * text reaches the werkmap through the context layer (context-layer.ts; delen-op-verzoek fase 4).
  */
-export type TrustKind = "config" | "plugin" | "agent" | "command" | "script" | "link";
-
-export type TrustItem = {
-  path: string;
-  kind: TrustKind;
-  /** Blob id: a trusted item that changes asks again. */
-  blob: string;
-  /** MCP servers an opencode.json declares, for the trust step and the engine policies. */
-  mcpServers?: string[];
-};
-
-const CONFIG_FILES = new Set(["opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc"]);
-
-/** Case does not matter: on macOS and Windows `.OpenCode/Plugins/x.js` is the same file. */
-export function riskKind(path: string): TrustKind | null {
-  const lower = path.toLowerCase();
-  if (CONFIG_FILES.has(lower)) return "config";
-  if (/^\.opencode\/plugins?\//.test(lower)) return "plugin";
-  if (/^\.opencode\/agents?\//.test(lower)) return "agent";
-  if (/^\.opencode\/commands?\/.+\.md$/.test(lower)) return "command";
-  if (/^_tools\//.test(lower)) return "script";
-  return null;
-}
 
 /**
- * A name that sparse-checkout cannot exclude for certain (a newline, or white space at the end of a
- * part, which git trims from patterns): such a brain is not checked out at all.
+ * A name that git's patterns cannot hold for certain (a newline, or white space at the end of a
+ * part, which git trims from patterns): never an excluded folder, never in a template.
  */
 export function unsafePath(path: string): boolean {
   return /[\r\n]/.test(path) || path.split("/").some((part) => /[ \t]$/.test(part));
@@ -41,58 +17,6 @@ export function unsafePath(path: string): boolean {
 /** A command template runs shell without asking when it contains !`…` (fase 0 §6.2). */
 export function commandRunsShell(content: string): boolean {
   return /!`[^`]+`/.test(content);
-}
-
-function stripJsonComments(text: string): string {
-  return text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (match, string: string | undefined) => string ?? "");
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** MCP names in an opencode.json, v1 (`mcp.<name>`) and v2 (`mcp.servers.<name>`) shape. */
-export function mcpServerNames(content: string): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripJsonComments(content).replace(/,(\s*[}\]])/g, "$1"));
-  } catch {
-    return [];
-  }
-  if (!isRecord(parsed) || !isRecord(parsed.mcp)) return [];
-  const servers = isRecord(parsed.mcp.servers) ? parsed.mcp.servers : parsed.mcp;
-  return Object.keys(servers).filter((name) => name !== "timeout" && name !== "servers").sort();
-}
-
-/** `mode` 120000 is a symlink: one could point `.opencode` at a folder of plugins (review #5). */
-export type TreeEntry = { path: string; blob: string; mode?: string };
-
-/** The items in a tree that need the user's decision; commands only when they run shell. */
-export async function findTrustItems(entries: readonly TreeEntry[], read: (blob: string) => Promise<string>): Promise<TrustItem[]> {
-  const items: TrustItem[] = [];
-  for (const entry of entries) {
-    // Every symlink waits for the user, wherever it is: the paths above only see what the link is called.
-    const kind = entry.mode === "120000" ? "link" : riskKind(entry.path);
-    if (!kind) continue;
-    if (kind === "command" && !commandRunsShell(await read(entry.blob))) continue;
-    const mcpServers = kind === "config" ? mcpServerNames(await read(entry.blob)) : undefined;
-    items.push({ path: entry.path, kind, blob: entry.blob, ...(mcpServers?.length ? { mcpServers } : {}) });
-  }
-  return items;
-}
-
-/** Trusted means: the user accepted exactly this content. */
-export function untrusted(items: readonly TrustItem[], trusted: Readonly<Record<string, string>>): TrustItem[] {
-  return items.filter((item) => trusted[item.path] !== item.blob);
-}
-
-function sparseEscape(path: string): string {
-  return path.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`);
-}
-
-/** Non-cone sparse-checkout: everything, minus each untrusted file. */
-export function sparsePatterns(excluded: readonly TrustItem[]): string[] {
-  return ["/*", ...excluded.map((item) => `!/${sparseEscape(item.path)}`)];
 }
 
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";

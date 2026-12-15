@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bundledGit, createGit } from "../src/git.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
-import { commandRunsShell, mcpServerNames, riskKind, sparsePatterns, withLocalExcludes } from "../src/trust.ts";
+import { commandRunsShell, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
 describe("geheimenscan (plan §7.2)", () => {
   test("namen en inhoud", () => {
@@ -34,28 +34,19 @@ describe("geheimenscan (plan §7.2)", () => {
   });
 });
 
-describe("vertrouwen", () => {
-  test("riskante paden", () => {
-    expect(riskKind("opencode.json")).toBe("config");
-    expect(riskKind(".opencode/opencode.jsonc")).toBe("config");
-    expect(riskKind("sub/opencode.json")).toBeNull();
-    expect(riskKind(".opencode/plugin/x.ts")).toBe("plugin");
-    expect(riskKind(".opencode/agents/a.md")).toBe("agent");
-    expect(riskKind(".opencode/commands/x.md")).toBe("command");
-    expect(riskKind("_tools/check.sh")).toBe("script");
-    expect(riskKind(".opencode/skills/x/SKILL.md")).toBeNull();
+describe("commando's, namen en uitsluitingen", () => {
+  test("een commando met shell", () => {
     expect(commandRunsShell("Uit: !`git log`")).toBe(true);
     expect(commandRunsShell("Gebruik `code` en een !")).toBe(false);
   });
 
-  test("MCP-namen uit opencode.json, v1 en v2, met commentaar", () => {
-    expect(mcpServerNames(`{ // c\n "mcp": { "b": {}, "a": {}, }, }`)).toEqual(["a", "b"]);
-    expect(mcpServerNames(`{"mcp":{"servers":{"x":{}},"timeout":{}}}`)).toEqual(["x"]);
-    expect(mcpServerNames("geen json")).toEqual([]);
+  test("een naam die git niet zeker als patroon houdt", () => {
+    expect(unsafePath("knowledge/raar.md ")).toBe(true);
+    expect(unsafePath("a\nb.md")).toBe(true);
+    expect(unsafePath("knowledge/gewoon bestand.md")).toBe(false);
   });
 
-  test("sparse-patronen en lokale uitsluitingen", () => {
-    expect(sparsePatterns([{ path: ".opencode/plugins/[x].js", kind: "plugin", blob: "b" }])).toEqual(["/*", "!/.opencode/plugins/\\[x\\].js"]);
+  test("lokale uitsluitingen", () => {
     const once = withLocalExcludes("# eigen regel\n*.log\n");
     expect(withLocalExcludes(once)).toBe(once);
     expect(once.startsWith("# eigen regel\n*.log\n# >>> BonzaiWork")).toBe(true);

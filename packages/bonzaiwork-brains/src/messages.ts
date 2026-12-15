@@ -69,5 +69,4 @@ export const SYNC_MESSAGES = {
   unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
-  unsafeName: (path: string) => `Dit brein bevat een bestandsnaam die BonzaiWork niet veilig kan verwerken${path ? ` (${JSON.stringify(path)})` : ""}: met een regeleinde of een spatie aan het eind. Vraag de beheerder hem te hernoemen; tot dan wordt niets bijgewerkt.`,
 } as const;

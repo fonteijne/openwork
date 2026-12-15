@@ -20,7 +20,7 @@ import { dirname, join, posix } from "node:path";
 
 import { PERSONAL_BRAIN_TEMPLATE } from "../src/personal-brain-template.ts";
 import { PROJECT_BRAIN_TEMPLATE } from "../src/project-brain-template.ts";
-import { riskKind, unsafePath } from "../src/trust.ts";
+import { unsafePath } from "../src/trust.ts";
 import { writeManifest } from "./template-manifest.ts";
 
 const PACKAGE = join(import.meta.dir, "..");
@@ -28,6 +28,17 @@ const PACKAGE = join(import.meta.dir, "..");
 const FILE_MODES = new Set(["100644", "100755"]);
 /** What a file manager leaves behind: never part of a brain. */
 const LITTER = new Set([".ds_store", "thumbs.db"]);
+
+/** What can run code where the engine loads a brain's folder (a config, plugin, agent, command or script): a warning, not a refusal. */
+function codeKind(path: string): string | null {
+  const lower = path.toLowerCase();
+  if (/^(\.opencode\/)?opencode\.jsonc?$/.test(lower)) return "config";
+  if (/^\.opencode\/plugins?\//.test(lower)) return "plugin";
+  if (/^\.opencode\/agents?\//.test(lower)) return "agent";
+  if (/^\.opencode\/commands?\/.+\.md$/.test(lower)) return "command";
+  if (/^_tools\//.test(lower)) return "script";
+  return null;
+}
 
 const STARTERS = {
   project: {
@@ -88,7 +99,7 @@ try {
     const bytes = await readFile(join(scratch, path));
     if (bytes.includes(0)) throw new Error(`${path}: binair bestand; het sjabloon wordt als tekst meegeleverd`);
     files.set(path, decoder.decode(bytes));
-    const risk = riskKind(path);
+    const risk = codeKind(path);
     if (risk) console.warn(`Let op: ${path} kan code laten draaien (${risk}) en komt in ${starter.warning}`);
   }
 

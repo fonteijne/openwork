@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
@@ -9,7 +9,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { isTextFile } from "./harness.ts";
-import { findTrustItems, isPersonalHarnessPath, personalExcludes, sparsePatterns, unsafePath, untrusted, withLocalExcludes, type TreeEntry, type TrustItem } from "./trust.ts";
+import { isPersonalHarnessPath, personalExcludes, unsafePath, withLocalExcludes } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -20,10 +20,13 @@ import { findTrustItems, isPersonalHarnessPath, personalExcludes, sparsePatterns
  *   private remote (F3); its conflicts are the user's own.
  * - `project`: the shared layer of a project, a clone in BonzaiWork's own folder that only
  *   receives. It is fetched and fast-forwarded, never recorded in and never sent from; the one
- *   exception is setting up an empty repository with the template (`clone`, B9).
+ *   exception is setting up an empty repository with the template (`clone`, B9). Everything the
+ *   team recorded is in it (delen-op-verzoek fase 4, D6): the context layer (context-layer.ts)
+ *   links only text out of it into the werkmap, and a link of the team never lands as a link
+ *   (`core.symlinks=false`).
  */
 export type BrainKind = "project" | "personal";
-export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "needs_trust" | "error";
+export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 /** What BonzaiWork keeps per brain (userData/bonzaiwork/brains.json, never in the repo). */
 export type BrainRecord = {
@@ -38,8 +41,6 @@ export type BrainRecord = {
   /** SSH form; project: always set. personal: null is history only, nothing is ever sent (local_only). */
   remote: string | null;
   branch: string;
-  /** Path → blob the user accepted (plan §7.1). */
-  trusted: Record<string, string>;
   /** origin/<branch> at the last successful sync: must stay an ancestor of HEAD (plan §7.4, laag 2). */
   lastSyncedRemote: string | null;
   lastSyncAt: number | null;
@@ -51,7 +52,7 @@ export type BrainRecord = {
 
 export type Unshared = { path: string; reason: "not_markdown" | "too_large" };
 
-/** A project (the shared layer) is only ever synced, syncing, behind, offline, needs_trust or error. */
+/** A project (the shared layer) is only ever synced, syncing, behind, offline or error. */
 export type BrainStatus = {
   kind: BrainKind;
   state: BrainState;
@@ -72,10 +73,8 @@ export type BrainStatus = {
    * history): "Herstellen" puts it back. Any other error is retried with "Opnieuw proberen".
    */
   repairable: boolean;
-  /** The error is in the notes themselves (a secret, an unsafe name): a chat can fix it. */
+  /** The error is in the notes themselves (a secret): a chat can fix it. */
   fixInNotes: boolean;
-  /** Items waiting for the user's decision; they are not in the folder (needs_trust). */
-  pendingTrust: TrustItem[];
   /** New files that were not shared by themselves (plan §4.3). */
   unshared: Unshared[];
   /** Advice that blocks nothing (copies kept apart, a revert that could not be done). */
@@ -103,7 +102,7 @@ export type BrainSyncOptions = {
   busy?: () => Promise<boolean>;
 };
 
-type ErrorCause = RemoteProblem | "secret" | "content" | "config" | "remote" | "branch" | "history" | "git" | "local";
+type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local";
 
 type Problem =
   | { kind: "offline"; message: string }
@@ -149,7 +148,6 @@ export class BrainSync {
   private queue: Promise<unknown> = Promise.resolve();
   private busy = false;
   private problem: Problem | null = null;
-  private pending: TrustItem[] = [];
   private unshared: Unshared[] = [];
   private warnings: string[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -162,9 +160,7 @@ export class BrainSync {
   }
 
   get id(): string { return this.record.id; }
-  get snapshot(): BrainRecord { return { ...this.record, trusted: { ...this.record.trusted } }; }
-  /** MCP servers of untrusted configs: the hooks deny them in the engine too (fase 0 §6.3). */
-  get untrustedMcpServers(): string[] { return [...new Set(this.pending.flatMap((item) => item.mcpServers ?? []))].sort(); }
+  get snapshot(): BrainRecord { return { ...this.record }; }
 
   private get gitDir(): string { return this.record.gitDir ?? join(this.record.path, ".git"); }
 
@@ -203,7 +199,7 @@ export class BrainSync {
     return readFile(join(this.gitDir, "config"), "utf8").catch(() => null);
   }
 
-  /** After BonzaiWork itself changed .git/config (clone, sparse-checkout, repair). */
+  /** After BonzaiWork itself changed .git/config (clone, `core.symlinks`, repair). */
   private async rememberConfig(): Promise<void> {
     await this.persist({ gitConfig: await this.readConfig() });
   }
@@ -276,46 +272,9 @@ export class BrainSync {
 
   private remoteRef(): string { return `refs/remotes/origin/${this.record.branch}`; }
 
-  // --- trust ------------------------------------------------------------------
-
-  private async treeEntries(ref: string): Promise<TreeEntry[]> {
-    const listing = await this.ok(["ls-tree", "-r", "-z", "--full-tree", ref]);
-    return splitNul(listing).flatMap((line) => {
-      const match = /^(\d+) blob ([0-9a-f]+)\t(.+)$/s.exec(line);
-      return match ? [{ mode: match[1], blob: match[2], path: match[3] }] : [];
-    });
-  }
-
-  /**
-   * Excludes every untrusted item of `ref` from the folder before that ref
-   * lands, so the engine never sees it (fase 0 §6.1). Called before each
-   * checkout, fast-forward and rebase.
-   */
-  private async applyTrust(ref: string): Promise<boolean> {
-    // A personal brain is the user's own folder: nothing in it is someone else's code, until it has
-    // a remote: then what comes from there is checked like any shared brain (review #5).
-    if (this.record.kind === "personal" && !this.record.remote) {
-      this.pending = [];
-      return true;
-    }
-    const refs = [ref, ...(await this.hasCommit("HEAD") ? ["HEAD"] : [])];
-    const items = new Map<string, TrustItem>();
-    for (const source of refs) {
-      const entries = await this.treeEntries(source);
-      const unsafe = entries.find((entry) => unsafePath(entry.path));
-      if (unsafe) {
-        this.problem = { kind: "error", cause: "content", message: SYNC_MESSAGES.unsafeName(unsafe.path) };
-        this.log("warn", "brain has a file name sparse-checkout cannot exclude", { ref: source });
-        return false;
-      }
-      const found = await findTrustItems(entries, (blob) => this.ok(["cat-file", "-p", blob]));
-      for (const item of found) if (!items.has(item.path) || source === ref) items.set(item.path, item);
-    }
-    this.pending = untrusted([...items.values()], this.record.trusted);
-    const patterns = sparsePatterns(this.pending);
-    await this.ok(["sparse-checkout", "set", "--no-cone", "--stdin"], { input: `${patterns.join("\n")}\n` });
-    await this.rememberConfig();
-    return true;
+  /** The paths in a commit's tree. */
+  private async treePaths(ref: string): Promise<string[]> {
+    return splitNul(await this.ok(["ls-tree", "-r", "-z", "--name-only", "--full-tree", ref]));
   }
 
   private async writeLocalExcludes(): Promise<void> {
@@ -339,17 +298,6 @@ export class BrainSync {
       if (await this.hasCommit("HEAD") && (await this.run(["diff", "--cached", "--quiet"])).exitCode === 1) {
         await this.ok(["commit", "-q", "--no-verify", "-m", "Mappen uitgesloten\n\nVia BonzaiWork"], { config: this.author() });
       }
-      return this.statusNow();
-    });
-  }
-
-  /** The trust step: these items may load from now on, exactly as they are. */
-  trust(paths: readonly string[]): Promise<BrainStatus> {
-    return this.lock(async () => {
-      const accepted = { ...this.record.trusted };
-      for (const item of this.pending) if (paths.includes(item.path)) accepted[item.path] = item.blob;
-      await this.persist({ trusted: accepted });
-      if (await this.guard() && await this.hasCommit("HEAD")) await this.applyTrust("HEAD");
       return this.statusNow();
     });
   }
@@ -410,7 +358,7 @@ export class BrainSync {
     }
     // The checks passed: an earlier block is over, also when the fix left nothing new to record
     // (the file was put back or removed), or the brain stays stopped on a solved problem (#23).
-    if (this.problem?.kind === "error" && (this.problem.cause === "secret" || this.problem.cause === "content")) this.problem = null;
+    if (this.problem?.kind === "error" && this.problem.cause === "secret") this.problem = null;
     if (!staged) return { committed: false };
     await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: message, config: this.author() });
     return { committed: true };
@@ -443,15 +391,18 @@ export class BrainSync {
       this.log("warn", "brain remote history was rewritten", { last, remote });
       return;
     }
-    if (!await this.applyTrust(this.remoteRef())) return;
     if (this.problem?.kind === "error" && this.problem.cause === "local") this.problem = null;
     const head = await this.revParse("HEAD");
     // The shared layer has nothing of the user's: a change or a commit made in it outside
-    // BonzaiWork is dropped, and it goes back to the team's version. Nothing is ever sent.
+    // BonzaiWork (in Obsidian through `_gedeeld`) goes back to the team's version, and nothing is
+    // ever sent. Never silently (D4): a copy goes to `_bewaard/<stamp>/` in the clone first, which
+    // git does not see (`info/exclude`), so the next update finds nothing new to keep.
     if (this.receives) {
       const changed = head ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [];
       if (head !== remote || changed.length) {
-        if (changed.length || (head && !await this.isAncestor(head, remote))) this.log("warn", "shared layer had changes of its own; they are dropped", { files: changed.length });
+        const own = head && !await this.isAncestor(head, remote) ? await this.ownCommitPaths(remote) : [];
+        const kept = head ? await this.keepCopies(stampOf(this.now(), true), { extra: own, links: false }) : null;
+        if (kept) this.log("warn", "shared layer had changes of its own; a copy is kept before they are put back", { folder: kept });
         const reset = await this.run(["reset", "-q", "--hard", this.remoteRef()]);
         if (reset.exitCode !== 0) {
           this.problem = this.fail("git", reset.stderr);
@@ -514,6 +465,8 @@ export class BrainSync {
     if (!this.receives) {
       const own = await this.commitOwn();
       if (own.blockedBy) return;
+    } else {
+      await this.withoutLinks();
     }
     // Without a remote there is nothing to fetch: history only (local_only).
     if (!this.record.remote) return;
@@ -736,7 +689,7 @@ export class BrainSync {
       if (await this.mergeInProgress()) await this.run(["merge", "--abort"]);
       const { name, email } = this.options.author();
       const who = (email.split("@")[0] || name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "gebruiker";
-      const stamp = new Date(this.now()).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+      const stamp = stampOf(this.now(), false);
       const branch = `bonzaiwork/${who}/${stamp}`;
       // What the user typed since the conflict goes along (review #5): nothing is lost.
       const conflict = this.problem;
@@ -748,7 +701,6 @@ export class BrainSync {
         this.log("warn", "could not keep the local version apart", { stderr: pushed.stderr.trim().slice(-300) });
         return { branch: null, status: await this.statusNow() };
       }
-      if (!await this.applyTrust(this.remoteRef())) return { branch: null, status: await this.statusNow() };
       // A reset never goes over work that could not be recorded: a copy goes to _bewaard/ first.
       const kept = await this.keepCopies(stamp);
       await this.ok(["reset", "-q", "--hard", this.remoteRef()]);
@@ -761,17 +713,20 @@ export class BrainSync {
 
   /**
    * Before a reset to the team's version: changed tracked files that were not recorded (too large),
-   * and untracked files the team's version would overwrite, are copied to `_bewaard/<stamp>/`
-   * (never shared). Returns that folder, or null when nothing needed keeping.
+   * untracked files the team's version would overwrite, and `extra` (what own commits of the shared
+   * layer changed), are copied to `_bewaard/<stamp>/` (never shared). `links: false` (the shared
+   * layer): a link is never followed, nothing from outside is copied in. Returns that folder, or
+   * null when nothing needed keeping.
    */
-  private async keepCopies(stamp: string): Promise<string | null> {
+  private async keepCopies(stamp: string, options: { extra?: readonly string[]; links?: boolean } = {}): Promise<string | null> {
     const changed = splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]));
     const untracked = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
-    const incoming = new Set((await this.treeEntries(this.remoteRef())).map((entry) => entry.path));
-    const paths = [...new Set([...changed, ...untracked.filter((path) => incoming.has(path))])];
+    const incoming = new Set(await this.treePaths(this.remoteRef()));
+    const paths = [...new Set([...changed, ...untracked.filter((path) => incoming.has(path)), ...(options.extra ?? [])])];
     const folder = `${KEPT_FOLDER}/${stamp}`;
     let copied = 0;
     for (const path of paths) {
+      if (options.links === false && !(await lstat(join(this.record.path, path)).catch(() => null))?.isFile()) continue;
       const content = await readFile(join(this.record.path, path)).catch(() => null);
       if (content === null) continue;
       await mkdir(dirname(join(this.record.path, folder, path)), { recursive: true });
@@ -782,14 +737,45 @@ export class BrainSync {
     return copied ? folder : null;
   }
 
+  /** What commits of the shared layer's own, made outside BonzaiWork, changed (all of it without a common history). */
+  private async ownCommitPaths(remote: string): Promise<string[]> {
+    const since = await this.run(["diff", "--name-only", "-z", `${remote}...HEAD`]);
+    return since.exitCode === 0 ? splitNul(since.stdout) : splitNul(await this.ok(["ls-files", "-z"]));
+  }
+
+  /**
+   * A link in the team's repository never lands as a link on disk (fase 4, K9 risico 5): through
+   * `_gedeeld` the AI would read outside the clone. `core.symlinks=false` makes git write it as a
+   * small text file; a clone fetched before that gets it on its next update, and a link already on
+   * disk is replaced (only with `unlink`, never through it).
+   */
+  private async withoutLinks(): Promise<void> {
+    if ((await this.run(["config", "--local", "--get", "core.symlinks"])).stdout.trim() !== "false") {
+      await this.ok(["config", "--local", "core.symlinks", "false"]);
+      await this.rememberConfig();
+    }
+    for (const entry of splitNul(await this.ok(["ls-files", "-s", "-z"]))) {
+      const match = /^120000 [0-9a-f]+ \d\t(.+)$/s.exec(entry);
+      if (!match) continue;
+      const file = join(this.record.path, match[1]);
+      if (!(await lstat(file).catch(() => null))?.isSymbolicLink()) continue;
+      await unlink(file);
+      await this.ok(["checkout", "-q", "--", match[1]]);
+    }
+  }
+
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */
   repair(): Promise<BrainStatus> {
     return this.lock(async () => {
       if (this.record.gitConfig !== null) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
       if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
-      // The shared layer has nothing of its own to keep: local changes in the way do not stop it.
-      if (head.stdout.trim() !== this.record.branch) await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
+      // The shared layer has nothing of its own to keep: local changes in the way do not stop it,
+      // but a copy of them is kept first (D4).
+      if (head.stdout.trim() !== this.record.branch) {
+        if (this.receives && await this.hasCommit(this.remoteRef())) await this.keepCopies(stampOf(this.now(), true), { links: false });
+        await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
+      }
       await this.rememberConfig();
       // The personal brain: a rewritten history is checked again on the next update; it stays
       // stopped until the shared history contains what was shared before (the administrator put it
@@ -871,8 +857,6 @@ export class BrainSync {
         if (!related) throw new BrainCloneError("unrelated_history", SYNC_MESSAGES.unrelatedRemote);
       }
       await this.commitOwn();
-      // What is in the vault now is the user's own; what the remote brings is checked (applyTrust).
-      await this.trustWhatIsThere();
       await this.ok(["remote", "add", "origin", remote]);
       await this.persist({ remote, lastSyncedRemote: null });
       await this.rememberConfig();
@@ -918,7 +902,6 @@ export class BrainSync {
           : problem?.kind === "conflict" ? "conflict"
             : problem?.kind === "error" ? "error"
               : problem?.kind === "read_only" ? "read_only"
-                : this.pending.length ? "needs_trust"
                   : this.receives ? (behind ? "behind" : "synced")
                     : !this.record.remote ? "local_only"
                       : ahead ? "ahead" : behind ? "behind" : "synced";
@@ -935,15 +918,14 @@ export class BrainSync {
       merging: problem?.kind === "conflict" && problem.merging === true,
       error: problem?.message ?? null,
       repairable: this.repairable,
-      fixInNotes: problem?.kind === "error" && (problem.cause === "content" || problem.cause === "secret"),
-      pendingTrust: this.pending,
+      fixInNotes: problem?.kind === "error" && problem.cause === "secret",
       unshared: this.unshared,
       warnings: this.warnings,
       excluded: [...this.record.excluded],
     };
   }
 
-  /** Called once after loading a brain: applies trust to what is checked out and remembers nothing new. */
+  /** Called once after loading a brain: its local excludes, and a merge a chat was still doing. */
   open(): Promise<BrainStatus> {
     return this.lock(async () => {
       await this.writeLocalExcludes();
@@ -951,10 +933,7 @@ export class BrainSync {
         const files = await this.conflictFiles();
         this.problem = { kind: "conflict", message: SYNC_MESSAGES.merging, files, by: await this.lastAuthor(files), merging: true };
       }
-      if (await this.guard() && await this.hasCommit("HEAD")) {
-        const ref = await this.hasCommit(this.remoteRef()) ? this.remoteRef() : "HEAD";
-        await this.applyTrust(ref);
-      }
+      await this.guard();
       return this.statusNow();
     });
   }
@@ -974,7 +953,7 @@ export class BrainSync {
       ...input,
       record: {
         id: input.id, kind: "personal", path: input.path, gitDir: input.gitDir, remote: null, branch: "main",
-        trusted: {}, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [...(input.excluded ?? [])],
+        lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [...(input.excluded ?? [])],
       },
     });
     if (fresh) await sync.ok(["init", "-q", "-b", "main"]);
@@ -983,17 +962,11 @@ export class BrainSync {
     return sync;
   }
 
-  /** What is in the folder now is the user's own: it counts as trusted (it ran before BonzaiWork anyway). */
-  private async trustWhatIsThere(): Promise<void> {
-    if (!await this.hasCommit("HEAD")) return;
-    const items = await findTrustItems(await this.treeEntries("HEAD"), (blob) => this.ok(["cat-file", "-p", blob]));
-    await this.persist({ trusted: { ...this.record.trusted, ...Object.fromEntries(items.map((item) => [item.path, item.blob])) } });
-  }
-
   /**
    * The shared layer of a project (plan §4.1; contract B9, B10): a full clone without checkout,
-   * the untrusted items excluded, then the checkout. Always kind "project", in a folder of
-   * BonzaiWork's own that is absent or empty.
+   * with `core.symlinks=false` (a link of the team lands as a small text file, fase 4), then the
+   * checkout of everything. Always kind "project", in a folder of BonzaiWork's own that is absent
+   * or empty.
    *
    * - A repository without `_system/Registry.md` is not a brain of the template: `not_a_brain`.
    * - An empty repository is set up with the project brain template, recorded as "Brein ingericht"
@@ -1008,7 +981,7 @@ export class BrainSync {
     if (existing?.length || (existing === null && await stat(input.path).catch(() => null))) throw new Error(`clone target is not empty: ${input.path}`);
     const parent = dirname(input.path);
     await mkdir(parent, { recursive: true });
-    const cloned = await input.git.run(["clone", "--quiet", "--no-checkout", "--origin", "origin", input.remote, input.path], { cwd: parent, timeoutMs: input.timeoutMs ?? 600_000 });
+    const cloned = await input.git.run(["clone", "--quiet", "--no-checkout", "--config", "core.symlinks=false", "--origin", "origin", input.remote, input.path], { cwd: parent, timeoutMs: input.timeoutMs ?? 600_000 });
     if (cloned.exitCode !== 0 || cloned.timedOut) {
       await rm(input.path, { recursive: true, force: true });
       const problem = classifyGitError(cloned.stderr, cloned.timedOut);
@@ -1021,7 +994,7 @@ export class BrainSync {
       const branch = head.stdout.trim().replace(/^origin\//, "") || "main";
       const sync = new BrainSync({
         ...input,
-        record: { id: input.id, kind: "project", path: input.path, gitDir: null, remote: input.remote, branch, trusted: {}, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
+        record: { id: input.id, kind: "project", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
       });
       await sync.writeLocalExcludes();
       const remoteRef = `refs/remotes/origin/${branch}`;
@@ -1030,12 +1003,10 @@ export class BrainSync {
         if ((await input.git.run(["cat-file", "-e", `${remoteRef}:_system/Registry.md`], base)).exitCode !== 0) {
           throw new BrainCloneError("not_a_brain", SHARED_LAYER_MESSAGES.notABrain);
         }
-        if (!await sync.applyTrust(remoteRef)) throw new BrainCloneError("unsafe_name", (await sync.status()).error ?? SYNC_MESSAGES.unsafeName(""));
         await input.git.ok(["checkout", "-q", "--no-track", "-B", branch, remoteRef], base);
         await sync.persist({ lastSyncedRemote: (await input.git.ok(["rev-parse", remoteRef], base)).trim(), lastSyncAt: input.now?.() ?? Date.now() });
       } else {
         await input.git.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`], base);
-        await input.git.ok(["sparse-checkout", "set", "--no-cone", "--stdin"], { ...base, input: "/*\n" });
         const template = await applyTemplate(input.path, "project");
         const recorded = await sync.commit(setupMessage("Brein ingericht", template.template), template.written);
         if (!recorded.committed) throw new BrainCloneError("unknown", remoteProblemMessage("unknown", input.platform));
@@ -1049,8 +1020,6 @@ export class BrainSync {
         const first = (await input.git.ok(["rev-parse", "HEAD"], base)).trim();
         await input.git.ok(["update-ref", remoteRef, first], base);
         await sync.persist({ lastSyncedRemote: first, lastSyncAt: input.now?.() ?? Date.now() });
-        // The template is BonzaiWork's own: nothing in it waits for the user's decision.
-        await sync.trustWhatIsThere();
         input.log?.("info", "empty brain set up with the template", { template: template.template });
       }
       await sync.rememberConfig();
@@ -1064,13 +1033,18 @@ export class BrainSync {
   }
 }
 
+/** `YYYYMMDD-HHMM` (UTC), with seconds when two copies in one minute must not meet: a folder name under `_bewaard/`. */
+function stampOf(at: number, seconds: boolean): string {
+  return new Date(at).toISOString().slice(0, seconds ? 19 : 16).replace(/[-:]/g, "").replace("T", "-");
+}
+
 /** The first commit of a brain; it names the starter the brain was set up from. */
 function setupMessage(title: string, template: string): string {
   return `${title}\n\nSjabloon: ${template}\nVia BonzaiWork\n`;
 }
 
 export class BrainCloneError extends Error {
-  constructor(readonly problem: RemoteProblem | "not_a_brain" | "unsafe_name" | "unrelated_history", message: string) {
+  constructor(readonly problem: RemoteProblem | "not_a_brain" | "unrelated_history", message: string) {
     super(message);
     this.name = "BrainCloneError";
   }

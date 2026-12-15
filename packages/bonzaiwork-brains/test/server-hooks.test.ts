@@ -230,7 +230,7 @@ test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren 
 
 // --- the shared layer (contract B5, B7, B8, B9, B10, B11) ---------------------------------
 
-test("een gedeelde laag: de job haalt op in de eigen map van de app en registreert zelf; vertrouwen, beleid, lezen; weghalen gooit de kloon weg", async () => {
+test("een gedeelde laag: de job haalt op in de eigen map van de app en registreert zelf; alles van het team in de kloon, beleid, lezen; weghalen gooit de kloon weg", async () => {
   const { host, personal } = await personalWorld([]);
   await world.seed({ "opencode.json": JSON.stringify({ mcp: { rogue: { type: "local", command: ["x"] } } }) });
   const folder = await project(host, "ws_sales", "Sales");
@@ -246,22 +246,22 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   let job: Record<string, unknown> = {};
   await until(async () => (job = (await call(`/bonzaiwork/brains/jobs/${String(first.body.jobId)}`)).body).state !== "running", "job");
   expect(Object.keys(job).sort()).toEqual(["error", "jobId", "problem", "state", "status"]);
-  expect(job).toMatchObject({ state: "done", error: null, problem: null, status: { kind: "project", state: "needs_trust" } });
+  // No trust step any more (fase 4, D6): everything the team recorded is in the clone.
+  expect(job).toMatchObject({ state: "done", error: null, problem: null, status: { kind: "project", state: "synced" } });
+  expect(JSON.stringify(job.status)).not.toContain("pendingTrust");
   expect(existsSync(join(clone, "AGENTS.md"))).toBe(true);
-  expect(existsSync(join(clone, "opencode.json"))).toBe(false);
+  expect(existsSync(join(clone, "opencode.json"))).toBe(true);
   // Nothing went into the werkmap: the link is in brains.json only.
   expect(existsSync(join(folder, "AGENTS.md"))).toBe(false);
   expect((await call("/bonzaiwork/brains")).body.brains).toEqual(expect.arrayContaining([expect.objectContaining({ workspaceId: "ws_sales", path: clone })]));
   expect((await call("/bonzaiwork/brains/ws_sales/shared", { method: "POST", body: { url: world.url } })).body).toMatchObject({ code: "already_shared" });
 
   const resources = () => hooks.enginePolicies().map((policy) => `${policy.effect} ${policy.resource}`);
-  expect(resources()).toContain("deny mcp:rogue");
   expect(resources()).toContain(`deny read:${clone}/*`);
   expect(resources()).toContain(`deny edit:${clone}/*`);
-  const trusted = await call("/bonzaiwork/brains/ws_sales/trust", { method: "POST", body: { paths: ["opencode.json"] } });
-  expect(trusted.body).toMatchObject({ state: "synced", pendingTrust: [] });
-  expect(existsSync(join(clone, "opencode.json"))).toBe(true);
-  expect(resources()).not.toContain("deny mcp:rogue");
+  // The team's MCP never loads in the werkmap (the context layer does not link it), so no rule names it; the route for trust is gone.
+  expect(resources().some((resource) => resource.startsWith("deny mcp:"))).toBe(false);
+  await expect(call("/bonzaiwork/brains/ws_sales/trust", { method: "POST", body: { paths: ["opencode.json"] } })).rejects.toThrow("no route");
 
   // Only the personal brain shares, resolves, restores, links and excludes.
   for (const [method, path, body] of [

@@ -6,7 +6,7 @@ import type { Author, BrainKind, BrainRecord } from "./sync.ts";
 
 /**
  * Which folders are brains, per user (userData/bonzaiwork/brains.json; plan
- * §3). Trust decisions and sync bookkeeping live here, never in the repo.
+ * §3). Sync bookkeeping lives here, never in the repo.
  */
 type RegistryFile = {
   version: 1;
@@ -26,16 +26,14 @@ function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-/** Needs id, kind, path and branch; anything else an older version wrote (a mode) is not read. */
+/** Needs id, kind, path and branch; anything else an older version wrote (a mode, `trusted`) is not read. */
 function readRecord(value: unknown): BrainRecord | null {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.path !== "string" || typeof value.branch !== "string") return null;
   const kind = KINDS.find((candidate) => candidate === value.kind);
   if (!kind) return null;
-  const trusted: Record<string, string> = {};
-  if (isRecord(value.trusted)) for (const [path, blob] of Object.entries(value.trusted)) if (typeof blob === "string") trusted[path] = blob;
   return {
     id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), remote: stringOrNull(value.remote),
-    branch: value.branch, trusted, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
+    branch: value.branch, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
     lastSyncAt: typeof value.lastSyncAt === "number" ? value.lastSyncAt : null, gitConfig: stringOrNull(value.gitConfig),
     excluded: Array.isArray(value.excluded) ? value.excluded.filter((folder): folder is string => typeof folder === "string") : [],
   };
