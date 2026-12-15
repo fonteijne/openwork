@@ -402,3 +402,33 @@ test("een sleutel in de titel met iets ertussen wat niets toont, wordt bij het a
   expect(sent).toMatchObject({ state: "failed", problem: "secret" });
   expect(await teamCount()).toBe(1);
 });
+
+test("lukt het bewaren niet als de verzending mislukt, dan staat er toch geen commit van ons meer in de kloon; wat de gebruiker wijzigde blijft in de kloon, en het volgende delen lukt (X1)", async () => {
+  world = await createWorld();
+  await world.seed({ "notities/plan.md": "# Plan\n" });
+  let clone = "";
+  let werkmap: string | null = null;
+  const editing = failing(world.git, (args) => {
+    if (args[0] !== "push" || !clone || werkmap) return null;
+    writeFileSync(join(clone, "notities/plan.md"), "# Plan\n\nMijn werk tijdens het versturen\n");
+    writeFileSync(join(clone, "notities/nieuw.md"), "# Nieuw tijdens het versturen\n");
+    return fail("remote: You are not allowed to push code to protected branches on this project.");
+  });
+  const layer = await world.layer("alfa", { git: editing, keepIn: () => werkmap });
+  clone = layer.path;
+  const before = await onTeam();
+  expect(await send(layer, [note("notities/kaart.md", "# Kaart\n"), note("notities/plan.md", "# Plan, van ons\n", await blob(layer, "notities/plan.md"))])).toMatchObject({ state: "failed" });
+  expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(before);
+  expect((await layer.git(["diff", "--cached", "--name-only"])).stdout).toBe("");
+  // What the user changed stays in the clone, not thrown away; our own note is gone from it.
+  expect(await readFile(join(clone, "notities/plan.md"), "utf8")).toBe("# Plan\n\nMijn werk tijdens het versturen\n");
+  expect(await readFile(join(clone, "notities/nieuw.md"), "utf8")).toBe("# Nieuw tijdens het versturen\n");
+  expect(existsSync(join(clone, "notities/kaart.md"))).toBe(false);
+  // With a werkmap again: kept there, and the next share goes.
+  werkmap = layer.werkmap;
+  expect(await send(layer, [note("notities/kaart.md", "# Kaart\n")])).toMatchObject({ state: "shared" });
+  expect(await teamFile("notities/kaart.md")).toBe("# Kaart\n");
+  const kept = await readdir(join(layer.werkmap, "_bewaard"));
+  expect(await readFile(join(layer.werkmap, "_bewaard", kept[0], "notities/plan.md"), "utf8")).toBe("# Plan\n\nMijn werk tijdens het versturen\n");
+  expect(await clean(layer)).toBe(true);
+});

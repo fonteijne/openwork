@@ -1518,7 +1518,9 @@ export class BrainSync {
    * Nothing of ours stays: the clone back to `before`, and what we wrote that the team does not have gone from it.
    * What the user changed in the clone meanwhile (through `_gedeeld`, while it was sent: up to a minute) is kept
    * first, as every update keeps it (`keepShared`, C3): everything that differs from `before` other than our own
-   * notes as we wrote them. False, and the clone as it is, when that copy could not be made.
+   * notes as we wrote them. Our commit goes whatever happens (X1): when that copy could not be made, HEAD and the
+   * index go back to `before` all the same and only our own notes leave the work tree; what the user changed stays
+   * in the clone, as before the send, for the next update to keep. False then.
    */
   private async backTo(before: string, plan: readonly Planned[]): Promise<boolean> {
     const ours = new Map(plan.map((note) => [note.path, Buffer.from(note.content, "utf8")]));
@@ -1529,12 +1531,15 @@ export class BrainSync {
       if (mine && (await readPlainFile(this.record.path, path.split("/")))?.equals(mine)) continue;
       theirs.push(path);
     }
-    if (theirs.length && !await this.keepShared(theirs)) return false;
-    await this.ok(["reset", "-q", "--hard", before]);
     const team = new Set(await this.treePaths(before));
-    const gone = [...new Set([...ours.keys()].filter((path) => !team.has(path)).concat(untracked))];
+    await this.ok(["reset", "-q", before]);
+    const kept = !theirs.length || await this.keepShared(theirs);
+    const left = kept ? [...ours.keys()] : [...ours.keys()].filter((path) => !theirs.includes(path));
+    if (kept) await this.ok(["reset", "-q", "--hard", before]);
+    else if (left.some((path) => team.has(path))) await this.ok(["--literal-pathspecs", "checkout", "-q", before, "--", ...left.filter((path) => team.has(path))]);
+    const gone = [...new Set(left.filter((path) => !team.has(path)).concat(kept ? untracked : []))];
     if (gone.length) await this.ok(["--literal-pathspecs", "clean", "-f", "-q", "--", ...gone]);
-    return true;
+    return kept;
   }
 
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */
