@@ -1,3 +1,5 @@
+import { TEAM_ACTION_TITLES } from "./messages.ts";
+import { noteOutcome, notesProblems, sharedPathRefusal, type ShareProblem } from "./share.ts";
 import type { Author, BrainSync } from "./sync.ts";
 
 /**
@@ -37,12 +39,89 @@ export type TeamActionsHost = {
   log: Log;
 };
 
+/** How often an action reads the team's text again and applies itself again when the team changed the file (A2). */
+export const TEAM_ACTION_ATTEMPTS = 3;
+
+type Failure = Extract<TeamActionResult, { ok: false }>;
+const failure = (reason: Failure["reason"], problem: TeamActionProblem | null = null, path: string | null = null, line: number | null = null): Failure => ({ ok: false, reason, problem, path, line });
+
+/** A problem of the share rules as the problem of an action: the four the app names, anything else `other`. */
+const problemOf = (problem: ShareProblem): TeamActionProblem =>
+  problem === "secret" || problem === "hidden_characters" || problem === "too_large" || problem === "unsafe_path" ? problem : "other";
+
+/**
+ * `shareToTeam` (uitwerking §1): only the existing building blocks, in this order: read-only, the author (nothing goes
+ * without one), the layer, bring it up to date, then at most three times: what the team has at the path (`teamBase`),
+ * the path rule, `apply` on the team's text, the rules of the notes (`notesProblems`) on what would be written, and
+ * `sendToTeam` with exactly that one note as a plain change (`appends: false`, A2): an action never merges. The team
+ * changed the file meanwhile (`conflict`): read again and apply again. Offline is an answer, never a queue (T7):
+ * nothing goes into the share proposals and nothing into `Niet gedeeld/`; `sendToTeam` leaves the clone as the team's.
+ */
 export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectId: string, action: TeamAction): Promise<TeamActionResult> } {
   return {
-    // Ronde 1: the entry stands, the work not yet; nothing goes to the team.
     async shareToTeam(projectId, action) {
-      host.log("info", "team action not built yet", { project: projectId, kind: action.kind });
-      return { ok: false, reason: "failed", problem: null, path: null, line: null };
+      if (host.readOnly()) return failure("read_only");
+      const author = host.author();
+      if (!author) return failure("author_missing");
+      if (!host.layer(projectId)) return failure("no_layer");
+      await host.refresh(projectId);
+      const message = `${TEAM_ACTION_TITLES[action.kind]}\n\nGedeeld via BonzaiWork\n`;
+      const path = action.path;
+      // The commits sent in this call without an answer (B7): one that did arrive is the outcome, not a conflict.
+      const sent: string[] = [];
+      for (let attempt = 0; attempt < TEAM_ACTION_ATTEMPTS; attempt += 1) {
+        const layer = host.layer(projectId);
+        if (!layer) return failure("no_layer");
+        const [team] = await layer.teamBase([path]) ?? [];
+        if (!team) return failure("failed");
+        if (team.refusal) return failure("refused", team.refusal.kind === "too_large" ? "too_large" : "unsafe_path", path);
+        if (sharedPathRefusal(path, team.base !== null)) return failure("refused", "unsafe_path", path);
+        const content = action.apply(team.previous);
+        if (content === null) return failure("changed");
+        const [problem] = notesProblems([{ path, content, team: team.previous, merged: false }]);
+        if (problem) {
+          const outcome = noteOutcome(problem);
+          host.log("info", "team action refused by the share rules", { project: projectId, kind: action.kind, problem: problem.problem });
+          return failure("refused", problemOf(outcome.problem), outcome.path, outcome.line);
+        }
+        const result = await layer.sendToTeam({
+          notes: [{ path, content, base: team.base, appends: false }], message, author, sent, sending: (commit) => { sent.push(commit); },
+        });
+        if (result.state === "shared") {
+          host.log("info", "team action shared", { project: projectId, kind: action.kind });
+          return { ok: true, commit: result.commit };
+        }
+        if (result.state === "waiting") return failure("offline");
+        if (result.state === "conflict") continue;
+        host.log("warn", "team action not shared", { project: projectId, kind: action.kind, problem: result.problem });
+        if (result.problem === "read_only" || result.problem === "no_access") return failure(result.problem);
+        if (result.problem === "secret" || result.problem === "hidden_characters" || result.problem === "too_large" || result.problem === "unsafe_path") {
+          return failure("refused", result.problem, result.path, result.line);
+        }
+        return failure("failed");
+      }
+      host.log("info", "team action gave up: the team changed the file every time", { project: projectId, kind: action.kind, attempts: TEAM_ACTION_ATTEMPTS });
+      return failure("changed");
     },
   };
+}
+
+/** What an action's result is for a route (uitwerking §2, "Foutcodes van het delen"); `changed` is the route's own code. */
+export function teamActionError(result: Failure, changed: string): { status: number; code: string } {
+  switch (result.reason) {
+    case "changed": return { status: 409, code: changed };
+    case "offline": return { status: 503, code: "offline" };
+    case "author_missing": return { status: 409, code: "author_missing" };
+    case "no_layer": return { status: 409, code: "no_layer" };
+    case "read_only": return { status: 403, code: "read_only" };
+    case "no_access": return { status: 403, code: "no_access" };
+    case "refused": {
+      const code = result.problem === "secret" ? "refused_secret"
+        : result.problem === "hidden_characters" ? "refused_hidden_characters"
+          : result.problem === "too_large" ? "refused_too_large"
+            : result.problem === "unsafe_path" ? "refused_path" : "refused";
+      return { status: 409, code };
+    }
+    case "failed": return { status: 502, code: "share_failed" };
+  }
 }

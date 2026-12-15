@@ -95,6 +95,14 @@ export type HistoryEntry = { commit: string; author: string; at: number; title: 
  */
 export type BrainHistoryEntry = HistoryEntry & { mine: boolean };
 
+/**
+ * A note's version before a commit of the team (`teamVersion`, fase 6 H3): its text, and the team's text now
+ * (`current`; `there`: the path is in the team's version now, also when it cannot be read as a note).
+ */
+export type TeamVersion =
+  | { state: "found"; text: string; current: string | null; there: boolean }
+  | { state: "commit_not_found" | "changed" | "would_remove" | "too_large" | "not_a_note" | "unreadable" };
+
 export type BrainSyncOptions = {
   git: Git;
   record: BrainRecord;
@@ -1721,17 +1729,63 @@ export class BrainSync {
     });
   }
 
-  /** Latest commits for "Geschiedenis": who, what, when, from which chat. */
-  async history(limit = 30): Promise<HistoryEntry[]> {
+  /**
+   * Latest commits for "Geschiedenis": who (with the e-mail, which the route compares and leaves out, fase 6 U1), what,
+   * when, from which chat. `under`: only the commits that changed something in that folder, with only its files (the
+   * own history of a project, H1); a path, never a pattern.
+   */
+  async history(limit = 30, under: string | null = null): Promise<Array<HistoryEntry & { email: string }>> {
     if (!await this.hasCommit("HEAD")) return [];
     // Record separator first: --name-only prints each commit's files after its header.
-    const format = "%x1e%H%x1f%an%x1f%at%x1f%s%x1f%(trailers:key=BonzaiWork-Chat,valueonly,separator=)";
-    const output = await this.ok(["log", `-n${Math.max(1, Math.min(limit, 200))}`, `--format=${format}`, "--name-only", "HEAD"]);
+    const format = "%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%(trailers:key=BonzaiWork-Chat,valueonly,separator=)";
+    const output = await this.ok([
+      "--literal-pathspecs", "log", `-n${Math.max(1, Math.min(limit, 200))}`, `--format=${format}`, "--name-only", "HEAD",
+      ...(under === null ? [] : ["--", under]),
+    ]);
     return output.split("\x1e").map((chunk) => chunk.replace(/^\n+/, "")).filter(Boolean).map((chunk) => {
       const [header, ...rest] = chunk.split("\n");
-      const [commit, author, at, title, chat] = header.split("\x1f");
+      const [commit, author, email, at, title, chat] = header.split("\x1f");
       const files = rest.join("\n").split("\n").filter(Boolean);
-      return { commit, author, at: Number(at) * 1000, title, chatId: chat?.trim() || null, files };
+      return { commit, author, email, at: Number(at) * 1000, title, chatId: chat?.trim() || null, files };
+    });
+  }
+
+  /**
+   * Restoring a note in the shared layer (fase 6, H3, A3): the version of `path` before `commit`, and the team's text
+   * now (`current`, null: not there), read in one go from HEAD of the clone. `commit` must be in the team's history
+   * (`commit_not_found`); `seen`, what the user saw on top of the history, too, and nothing after it may have changed
+   * the note (`changed`). No version before `commit` (`would_remove`): restoring never removes a file. A version that
+   * is no plain note, too large or no valid UTF-8 is not read. Never from disk; only a full commit id.
+   */
+  teamVersion(commit: string, path: string, seen: string): Promise<TeamVersion> {
+    return this.lock(async (): Promise<TeamVersion> => {
+      if (!this.receives || this.disposed || !await this.guard() || !normalPath(path)) return { state: "unreadable" };
+      const full = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+      const head = await this.revParse("HEAD");
+      if (!head || !full.test(commit) || !await this.hasCommit(commit) || !await this.isAncestor(commit, head)) return { state: "commit_not_found" };
+      if (!full.test(seen) || !await this.hasCommit(seen) || !await this.isAncestor(seen, head)) return { state: "changed" };
+      const later = await this.run(["--literal-pathspecs", "log", "--format=%H", `${seen}..${head}`, "--", path]);
+      if (later.exitCode !== 0) return { state: "unreadable" };
+      if (later.stdout.trim()) return { state: "changed" };
+      const entryAt = async (ref: string): Promise<{ mode: string; object: string } | null> => {
+        const listed = await this.run(["--literal-pathspecs", "ls-tree", "-z", ref, "--", path]);
+        const found = splitNul(listed.exitCode === 0 ? listed.stdout : "").map((entry) => /^(\d+) \w+ ([0-9a-f]+)\t(.+)$/s.exec(entry)).find((match) => match?.[3] === path);
+        return found ? { mode: found[1], object: found[2] } : null;
+      };
+      const textOf = async (object: string): Promise<string | null> => {
+        const text = await this.ok(["cat-file", "blob", object]);
+        return blobId(text, object) === object ? text : null;
+      };
+      const before = await this.hasCommit(`${commit}^`) ? await entryAt(`${commit}^`) : null;
+      if (!before) return { state: "would_remove" };
+      if (before.mode !== "100644") return { state: "not_a_note" };
+      if (Number((await this.ok(["cat-file", "-s", before.object])).trim()) > SHARE_LIMITS.noteBytes) return { state: "too_large" };
+      const text = await textOf(before.object);
+      if (text === null) return { state: "not_a_note" };
+      const now = await entryAt(head);
+      // What is there now and cannot be read as a note is refused by `teamBase` later; it is never equal to the old text.
+      const current = now && now.mode === "100644" && Number((await this.ok(["cat-file", "-s", now.object])).trim()) <= SHARE_LIMITS.noteBytes ? await textOf(now.object) : null;
+      return { state: "found", text, current, there: now !== null };
     });
   }
 
