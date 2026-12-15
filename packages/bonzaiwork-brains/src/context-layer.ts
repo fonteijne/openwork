@@ -3,7 +3,8 @@ import { lstat, readdir, readFile, readlink, realpath, rename, rm, symlink, unli
 import { dirname, join, resolve } from "node:path";
 
 import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
-import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
+// The ESM build: bundled with `bun build --target node` (server-hooks.js), the package's UMD main loses `./impl/*`.
+import { applyEdits, modify, parse, type ParseError } from "jsonc-parser/lib/esm/main.js";
 import { parse as parseYaml } from "yaml";
 
 import { comparablePath, folderContains } from "./brain-activity.ts";
