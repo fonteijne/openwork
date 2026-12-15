@@ -123,15 +123,15 @@ export async function callTodayTool(service: TodayService, name: string, args: J
     }
     case "taak_toevoegen": {
       // T8: named, the project; else the project of this chat; else the personal brain. Always the own list.
-      const projects = (await service.scan()).projects;
+      const projects = await service.projects();
       let projectId: string | null = null;
       if (text("project")) {
         const named = service.projectNamed(projects, text("project"));
         if (named === undefined) return refuse("Dat project ken ik niet. Noem het project zoals het in de app heet, of laat project leeg.");
         projectId = named?.id ?? null;
       } else if (context.sessionId) {
-        const ofSession = await service.projectOfSession(context.sessionId);
-        projectId = projects.some((entry) => entry.id === ofSession) ? ofSession : null;
+        // Only a project, from the engine (`TodayBrains.projectOfSession`); null for Mijn agent.
+        projectId = await service.projectOfSession(context.sessionId);
       }
       const todo = await service.add({ text: text("tekst"), projectId, owner: text("eigenaar") || null, due: text("datum") || null, dueKind: yes("wacht_op") ? "waiting" : "deadline" });
       const project = projects.find((entry) => entry.id === todo.projectId);

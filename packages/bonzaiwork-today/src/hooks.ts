@@ -8,7 +8,7 @@ import { ASKING_TOOLS, handleTodayMcp, MCP_SERVER_NAME } from "./mcp.ts";
 import type { BrainFolder } from "./scan.ts";
 import { createTodayService, TodayError, type Author, type TodayService } from "./service.ts";
 import { TodayStore } from "./store.ts";
-import type { AgentRound, BrainKind } from "./types.ts";
+import type { AgentRound, BrainKind, Project } from "./types.ts";
 
 /**
  * openwork-server hooks for Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md). The host type
@@ -43,7 +43,7 @@ export type TeamAction = {
    */
   apply(current: string | null): string | null;
 };
-export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "other";
+export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "content" | "other";
 export type TeamActionResult =
   | { ok: true; commit: string }
   | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
@@ -54,7 +54,7 @@ export type TodayBrains = {
   /** A shared layer keeps `readOnly: true`. */
   brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; kept: readonly string[]; readOnly: boolean }>>;
   /** Every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
-  projects(): Promise<Array<{ id: string; name: string; /** "10 Projects/<map>", relative to the personal brain */ folder: string; shared: boolean }>>;
+  projects(): Promise<Project[]>;
   /** The project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
   projectOfSession(sessionId: string): Promise<string | null>;
   author(): Author | null;
@@ -247,8 +247,18 @@ export function createTodayHooks(options: TodayOptions = {}) {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/done", auth: "host-token",
       handle: async (request, params) => { needsOn(); return json({ todo: await service.setDone(params.todoId ?? "", (await readBody(request)).done !== false) }); },
     },
-    // Fase 6, T5: an own to-do of a project goes to the team's `taken.md`; the answer is the to-do as it stands there.
-    { method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token", handle: async (_request, params) => { needsOn(); return json({ todo: await service.shareTodo(params.todoId ?? "") }); } },
+    // Fase 6, T5, A6: first the whole line as it comes in the team's `taken.md` with its version; the share names
+    // that version and goes only while the line is still so. The answer is the to-do as it stands at the team.
+    { method: "GET", path: "/bonzaiwork/today/todos/:todoId/share", auth: "client", handle: async (_request, params) => { needsOn(); return json(await service.sharePreview(params.todoId ?? "")); } },
+    {
+      method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token",
+      handle: async (request, params) => {
+        needsOn();
+        const version = text(await readBody(request), "version");
+        if (!version) throw new TodayError(400, "invalid_body", "Stuur de versie van de regel mee.");
+        return json({ todo: await service.shareTodo(params.todoId ?? "", version) });
+      },
+    },
     { method: "POST", path: "/bonzaiwork/today/todos/:todoId/skip", auth: "host-token", handle: async (_request, params) => { needsOn(); await service.skip(params.todoId ?? ""); return json({ ok: true }); } },
     { method: "POST", path: "/bonzaiwork/today/park", auth: "host-token", handle: async (request) => { needsOn(); return json({ entry: await service.park(text(await readBody(request), "text") ?? "") }, 201); } },
     {

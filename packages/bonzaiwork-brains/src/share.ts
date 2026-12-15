@@ -349,8 +349,13 @@ export type NoteProblem =
  * Eén notitie zoals hij gaat: `team` de tekst van het team op dit pad (null: het pad staat er niet; anders mag een naam
  * die het team al heeft, B6); `merged` de tekst is samengevoegd met die van het team (D9): code voor Obsidian die
  * daar al stond, is van het team (C7).
+ *
+ * `scope` (fase 6, M3), voor een actie zonder kaart: `changes` toetst alleen de regels die de actie toevoegt of wijzigt
+ * (een regel waarvan alleen het vakje verandert, is een regel van het team); `restore` toetst de hele oude versie, die
+ * nieuw bij het team komt, behalve witruimte aan het eind van een regel: die oude versie is tekst van het team.
+ * Zonder `scope` (een kaart): de hele tekst, zoals hij op de kaart staat.
  */
-export type CheckedNote = { path: string; content: string; team: string | null; merged: boolean };
+export type CheckedNote = { path: string; content: string; team: string | null; merged: boolean; scope?: "changes" | "restore" };
 
 /**
  * Witruimte die op de kaart niet van een gewone spatie of van niets te onderscheiden is (ronde 7, S2): spaties of tabs
@@ -359,16 +364,30 @@ export type CheckedNote = { path: string; content: string; team: string | null; 
  * zien. Voor een titel, en voor een regel van een notitie.
  */
 const UNSEEN_SPACE = /[ \t]$|(?! )\p{Zs}/u;
+/** `UNSEEN_SPACE` zonder het eind van een regel: voor een oude versie van het team die terugkomt (M3). */
+const UNSEEN_INNER_SPACE = /(?! )\p{Zs}/u;
 
 /**
- * De eerste regel (vanaf 1) die het voorstel toevoegt of wijzigt en `UNSEEN_SPACE` heeft; null als er geen is. Een
+ * De eerste regel (vanaf 1) die het voorstel toevoegt of wijzigt en `pattern` heeft; null als er geen is. Een
  * regel die het team precies zo al heeft, gaat niet nieuw mee: die telt niet, anders is een bestaande notitie met een
  * harde spatie niet meer aan te vullen.
  */
-function unseenSpaceLine(content: string, team: string | null): number | null {
+function unseenSpaceLine(content: string, team: string | null, pattern = UNSEEN_SPACE): number | null {
   const had = new Set(team?.split(/\r?\n/) ?? []);
-  const at = content.split(/\r?\n/).findIndex((line) => !had.has(line) && UNSEEN_SPACE.test(line));
+  const at = content.split(/\r?\n/).findIndex((line) => !had.has(line) && pattern.test(line));
   return at < 0 ? null : at + 1;
+}
+
+/** Het vakje van een taakregel leeg: een regel waarvan alleen het vakje verandert, is dezelfde regel (M3). */
+const unboxed = (line: string): string => line.replace(/^(\s*(?:[-*+]|\d+[.)])\s+\[)[ xX](\])/, "$1 $2");
+
+/**
+ * Alleen de regels die `content` toevoegt of wijzigt ten opzichte van `team`; elke andere regel leeg, zodat de nummers
+ * blijven kloppen. Zo toetsen de regels bij een actie zonder kaart wat de actie doet, niet wat het team al had (M3).
+ */
+function changedLines(content: string, team: string | null): string {
+  const had = new Set((team?.split(/\r?\n/) ?? []).map(unboxed));
+  return content.split(/\r?\n/).map((line) => (had.has(unboxed(line)) ? "" : line)).join("\n");
 }
 
 /** De padregel, de grens per notitie, onzichtbare tekens, witruimte en de geheimen van één notitie. */
@@ -376,21 +395,24 @@ function noteProblem(note: CheckedNote): NoteProblem | null {
   const refusal = sharedPathRefusal(note.path, note.team !== null);
   if (refusal) return { problem: "unsafe_path", path: note.path, refusal };
   if (Buffer.byteLength(note.content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path: note.path };
-  const hidden = hiddenLines(note.content);
+  // Een actie zonder kaart: alleen wat ze toevoegt of wijzigt, en dat is dan helemaal van ons (M3).
+  const changes = note.scope === "changes";
+  const content = changes ? changedLines(note.content, note.team) : note.content;
+  const hidden = hiddenLines(content);
   if (hidden.length) {
     // Beide kanten op dezelfde manier in regels: een regel van het team hield anders zijn `\r` (ronde 7, Z8).
-    const lines = note.content.split(/\r?\n/);
-    const team = note.team?.split(/\r?\n/) ?? [];
+    const lines = content.split(/\r?\n/);
+    const team = changes ? [] : note.team?.split(/\r?\n/) ?? [];
     const own = hidden.find((line) => !team.includes(lines[line - 1]));
     return own !== undefined
       ? { problem: "hidden_characters", path: note.path, line: own, team: false }
       : { problem: "hidden_characters", path: note.path, line: team.indexOf(lines[hidden[0] - 1]) + 1, team: true };
   }
-  const spaced = unseenSpaceLine(note.content, note.team);
+  const spaced = changes ? unseenSpaceLine(content, null) : unseenSpaceLine(content, note.team, note.scope === "restore" ? UNSEEN_INNER_SPACE : UNSEEN_SPACE);
   if (spaced !== null) return { problem: "whitespace", path: note.path, line: spaced };
-  const secret = secretIn(note.path, note.content);
+  const secret = secretIn(note.path, content);
   if (secret) return { problem: "secret", path: note.path, line: secret.line ?? null, reason: secret.reason };
-  return runsInObsidian(note.content, note.merged ? note.team : null) ? { problem: "obsidian", path: note.path } : null;
+  return runsInObsidian(content, note.merged ? note.team : null) ? { problem: "obsidian", path: note.path } : null;
 }
 
 /**

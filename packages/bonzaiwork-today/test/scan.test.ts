@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { markdownFiles, removeTodo, scanBrain, todosInText } from "../src/scan.ts";
+import { lineOf, markdownFiles, removeTodo, scanBrain, todosInText, withTodoDone } from "../src/scan.ts";
 
 /**
  * Delen-op-verzoek fase 4 (D8): a werkmap in the personal brain has `_gedeeld`, a link to the
@@ -78,9 +78,33 @@ test("een gedeelde eigen taak gaat uit de eigen lijst: alleen die regel, met de 
   ];
   for (const [text, gone, left] of cases) {
     await writeFile(join(root, "taken.md"), text);
-    const id = todosInText(brain.id, "taken.md", text).find((todo) => todo.text === gone)?.id ?? "";
-    expect(await removeTodo(brain, id, "taken.md")).toBe(true);
+    const found = todosInText(brain.id, "taken.md", text);
+    const todo = found.find((entry) => entry.text === gone);
+    if (!todo) throw new Error(`no to-do ${gone}`);
+    const line = lineOf(found, todo);
+    expect(await removeTodo(brain, "taken.md", line)).toBe(true);
     expect(await readFile(join(root, "taken.md"), "utf8")).toBe(left);
-    expect(await removeTodo(brain, id, "taken.md")).toBe(false);
+    expect(await removeTodo(brain, "taken.md", line)).toBe(false);
   }
+});
+
+test("afvinken vindt de hele regel zoals de lijst hem las, niet een andere met dezelfde tekst (fase 6, M4)", () => {
+  const read = "# Taken\n\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n";
+  const shown = todosInText("ws_alfa", "taken.md", read);
+  const todo = shown[0];
+  if (!todo) throw new Error("no to-do");
+  const line = lineOf(shown, todo);
+  // The team has a line with the same text above it, of a colleague: that one stays open.
+  const team = "# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n";
+  expect(withTodoDone(team, line, true)).toBe("# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [x] Factuur betalen @gebruiker 📅 2026-12-20\n");
+  // Only the same text with another owner, date or box: the to-do changed.
+  expect(withTodoDone("- [ ] Factuur betalen @collega 📅 2026-12-20\n", line, true)).toBeNull();
+  expect(withTodoDone("- [ ] Factuur betalen @gebruiker 📅 2026-12-21\n", line, true)).toBeNull();
+  expect(withTodoDone("- [x] Factuur betalen @gebruiker 📅 2026-12-20\n", line, true)).toBeNull();
+  // Two lines exactly the same: the second one read is the second one there, also with other lines in between.
+  const twice = "- [ ] Bellen\n- [ ] Bellen\n";
+  const both = todosInText("ws_alfa", "taken.md", twice);
+  const second = both[1];
+  if (!second) throw new Error("no second line");
+  expect(withTodoDone("- [ ] Bellen @collega\n- [ ] Bellen\n- [ ] Bellen\n", lineOf(both, second), true)).toBe("- [ ] Bellen @collega\n- [ ] Bellen\n- [x] Bellen\n");
 });

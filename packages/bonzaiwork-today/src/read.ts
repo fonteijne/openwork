@@ -125,13 +125,11 @@ export function readTodo(value: unknown): Todo | null {
   if (!id || !brainId || body === null) return null;
   const due = text(value, "due");
   const kind = brainKind(record(value)?.brainKind);
-  const layer = record(value)?.layer;
   return {
     id, brainId, text: body, brainName: text(value, "brainName") ?? "", brainKind: kind, path: text(value, "path") ?? "", line: number(value, "line") ?? 0,
     done: flag(value, "done", false), owner: text(value, "owner"), due: due && isDate(due) ? due : null,
     dueKind: due ? (text(value, "dueKind") === "waiting" ? "waiting" : "deadline") : null, mine: flag(value, "mine", false),
-    // Without a layer (an older answer) the brain says it: a project's brain is the team's clone.
-    layer: layer === "own" || layer === "shared" ? layer : kind === "project" ? "shared" : "own",
+    layer: readLayer(record(value)?.layer),
     projectId: text(value, "projectId"),
   };
 }

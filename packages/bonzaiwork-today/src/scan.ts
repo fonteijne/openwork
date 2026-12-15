@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { formatTodoLine, isProseTodo, normalizeHandle, parseTeam, parseTodoLine, proseLines, setDone, type TeamMember } from "./notation.ts";
-import type { BrainKind, DueKind, Todo, TodoLayer } from "./types.ts";
+import type { BrainKind, DueKind, Project, Todo, TodoLayer } from "./types.ts";
 
 /**
  * The to-do index (plan §2.2): every checkbox line in every brain folder, read from disk each
@@ -66,8 +66,39 @@ export function isTodoId(value: string): boolean {
 
 type FileTodo = Omit<Todo, "mine" | "brainName" | "brainKind" | "layer" | "projectId">;
 
+/**
+ * A to-do line as the scan read it: its text, owner, date and box, and which of the lines that are exactly so in its
+ * file it is (from 1). An action finds this line again, never another one with only the same text (fase 6, M4).
+ */
+export type TodoLine = Pick<Todo, "text" | "owner" | "due" | "dueKind" | "done"> & { occurrence: number };
+
+const sameLine = (a: Pick<Todo, "text" | "owner" | "due" | "dueKind" | "done">, b: Pick<Todo, "text" | "owner" | "due" | "dueKind" | "done">): boolean =>
+  a.text === b.text && a.owner === b.owner && a.due === b.due && a.dueKind === b.dueKind && a.done === b.done;
+
+/** The line of `todo` among the to-dos of its file as one scan read them (`todos` may hold other files too). */
+export function lineOf(todos: readonly Pick<Todo, "brainId" | "path" | "line" | "text" | "owner" | "due" | "dueKind" | "done">[], todo: Pick<Todo, "brainId" | "path" | "line" | "text" | "owner" | "due" | "dueKind" | "done">): TodoLine {
+  const occurrence = todos.filter((entry) => entry.brainId === todo.brainId && entry.path === todo.path && entry.line <= todo.line && sameLine(entry, todo)).length;
+  return { text: todo.text, owner: todo.owner, due: todo.due, dueKind: todo.dueKind, done: todo.done, occurrence: Math.max(1, occurrence) };
+}
+
+/** The 1-based number of `wanted` in `text`; null when it is not there (any more). */
+function findLine(text: string, wanted: TodoLine): number | null {
+  return todosInText("", "", text).filter((entry) => sameLine(entry, wanted))[wanted.occurrence - 1]?.line ?? null;
+}
+
+/** `text` with line `number` replaced, or taken out with its line ending (null); every other byte stays. */
+function changeLine(text: string, number: number, next: string | null): string {
+  const parts = text.split(/(\r?\n)/);
+  const index = (number - 1) * 2;
+  if (next !== null) parts[index] = next;
+  // The line and the line ending after it; the last line without one takes the ending before it.
+  else if (index + 1 < parts.length) parts.splice(index, 2);
+  else parts.splice(Math.max(0, index - 1), index > 0 ? 2 : 1);
+  return parts.join("");
+}
+
 /** A project as Vandaag needs it to place the to-dos of the personal brain: its id and its werkmap there. */
-export type ProjectFolder = { id: string; /** "10 Projects/<map>", relative to the personal brain. */ folder: string };
+type ProjectFolder = Pick<Project, "id" | "folder">;
 
 /**
  * The layer and the project of a to-do (fase 6, T4). In the team's clone the to-do is shared and belongs to that
@@ -97,18 +128,15 @@ export function todosInText(brainId: string, path: string, text: string): FileTo
 }
 
 /**
- * The same text with the box of to-do `id` ticked or cleared and nothing else changed, line endings included; null
- * when the line is not there (any more) or already stands so (fase 6, T2). Never adds a line.
+ * The same text with the box of the to-do on `line` ticked or cleared and nothing else changed, line endings included;
+ * null when that line is not there (any more) or already stands so (fase 6, T2, M4). Never adds a line.
  */
-export function withTodoDone(brainId: string, path: string, text: string, id: string, done: boolean): string | null {
-  const todo = todosInText(brainId, path, text).find((entry) => entry.id === id);
-  if (!todo || todo.done === done) return null;
-  const parts = text.split(/(\r?\n)/);
-  const index = (todo.line - 1) * 2;
-  const next = setDone(parts[index] ?? "", done);
-  if (next === null) return null;
-  parts[index] = next;
-  return parts.join("");
+export function withTodoDone(text: string, line: TodoLine, done: boolean): string | null {
+  if (line.done === done) return null;
+  const number = findLine(text, line);
+  if (number === null) return null;
+  const next = setDone(text.split(/\r?\n/)[number - 1] ?? "", done);
+  return next === null ? null : changeLine(text, number, next);
 }
 
 /** `text` (or a new list) with `line` after it, as a new to-do is appended to `taken.md`. */
@@ -150,21 +178,16 @@ export async function scanBrain(brain: BrainFolder, handles: readonly string[], 
 
 export type WriteResult = { ok: true; todo: FileTodo } | { ok: false; reason: "not_found" | "read_only" | "changed" };
 
-/** Ticks or clears one to-do. The line is found again by its id, so an edit elsewhere in the file is fine. */
-export async function setTodoDone(brain: BrainFolder, id: string, path: string, done: boolean): Promise<WriteResult> {
+/** Ticks or clears one to-do: reads the file, changes that one box (`withTodoDone`) and writes it. */
+export async function setTodoDone(brain: BrainFolder, path: string, line: TodoLine, done: boolean): Promise<{ ok: true } | { ok: false; reason: "not_found" | "read_only" | "changed" }> {
   if (brain.readOnly) return { ok: false, reason: "read_only" };
   const file = join(brain.root, path);
   const text = await readSmall(file);
   if (text === null) return { ok: false, reason: "not_found" };
-  const todo = todosInText(brain.id, path, text).find((entry) => entry.id === id);
-  if (!todo) return { ok: false, reason: "not_found" };
-  const newline = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.split(/\r?\n/);
-  const next = setDone(lines[todo.line - 1] ?? "", done);
+  const next = withTodoDone(text, line, done);
   if (next === null) return { ok: false, reason: "changed" };
-  lines[todo.line - 1] = next;
-  await writeFile(file, lines.join(newline));
-  return { ok: true, todo: { ...todo, done } };
+  await writeFile(file, next);
+  return { ok: true };
 }
 
 /** Appends a to-do to `file` (`taken.md` unless named; made when it is not there yet) and gives it back as indexed. */
@@ -180,19 +203,14 @@ export async function addTodo(brain: BrainFolder, input: { text: string; owner: 
 }
 
 /** Takes one to-do line out of its file (fase 6, T5: it now stands at the team); false when it is not there (any more). */
-export async function removeTodo(brain: BrainFolder, id: string, path: string): Promise<boolean> {
+export async function removeTodo(brain: BrainFolder, path: string, line: TodoLine): Promise<boolean> {
   if (brain.readOnly) return false;
   const file = join(brain.root, path);
   const text = await readSmall(file);
   if (text === null) return false;
-  const todo = todosInText(brain.id, path, text).find((entry) => entry.id === id);
-  if (!todo) return false;
-  const parts = text.split(/(\r?\n)/);
-  const index = (todo.line - 1) * 2;
-  // The line and the line ending after it; the last line without one takes the ending before it.
-  if (index + 1 < parts.length) parts.splice(index, 2);
-  else parts.splice(Math.max(0, index - 1), index > 0 ? 2 : 1);
-  await writeFile(file, parts.join(""));
+  const number = findLine(text, line);
+  if (number === null) return false;
+  await writeFile(file, changeLine(text, number, null));
   return true;
 }
 

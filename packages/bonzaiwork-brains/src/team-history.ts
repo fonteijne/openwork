@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 
+import { LAYER_ID } from "./context-layer.ts";
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 import type { Author, BrainHistoryEntry, BrainSync, HistoryEntry } from "./sync.ts";
 import { teamActionError, type TeamAction, type TeamActionResult } from "./team-action.ts";
@@ -20,21 +21,13 @@ const error = (status: number, code: string, message: string): RouteAnswer => ({
 export type ProjectEntry = { id: string; name: string; /** "10 Projects/<map>", relative to the personal brain. */ folder: string; shared: boolean };
 
 /**
- * Every project, with the same check as "Gedeelde laag toevoegen" (`addShared`): an id a layer may have, and a folder
- * directly in the personal brain's `10 Projects`. `inProjects` compares a workspace's parent folder with that one.
- * Without a personal brain there are no projects.
+ * Every project, with the same check as "Gedeelde laag toevoegen" (`addShared`): an id a layer may have (`LAYER_ID`),
+ * and a folder directly in the personal brain's `10 Projects` (`inProjects`; without a personal brain, none is).
  */
-export function projectsOf(input: {
-  workspaces: ReadonlyArray<{ id: string; path: string }>;
-  personal: boolean;
-  inProjects(path: string): boolean;
-  validId(id: string): boolean;
-  shared(id: string): boolean;
-}): ProjectEntry[] {
-  if (!input.personal) return [];
-  return input.workspaces.filter((workspace) => input.validId(workspace.id) && input.inProjects(workspace.path)).map((workspace) => {
+export function projectsOf(workspaces: ReadonlyArray<{ id: string; path: string }>, inProjects: (path: string) => boolean, shared: (id: string) => boolean): ProjectEntry[] {
+  return workspaces.filter((workspace) => LAYER_ID.test(workspace.id) && inProjects(workspace.path)).map((workspace) => {
     const name = basename(workspace.path);
-    return { id: workspace.id, name, folder: `${PROJECTS_FOLDER}/${name}`, shared: input.shared(workspace.id) };
+    return { id: workspace.id, name, folder: `${PROJECTS_FOLDER}/${name}`, shared: shared(workspace.id) };
   });
 }
 
@@ -79,11 +72,13 @@ export async function brainHistory(input: {
  * layer back to its version before `commit`, as an action without a card ("Notitie teruggezet"). The old version comes
  * from the team's history (`teamVersion`), never from the request; it goes only when the team's text is still what it
  * was at the check, so a colleague who changed the note after `seen`, or pushes after the check, stops it
- * (`409 note_changed`). Never a whole change, never removing a file. `200 {commit}`, or the error codes of an action.
+ * (`409 note_changed`). `commit` must be a change with one parent that changed this note, else `404 commit_not_found`
+ * (M5); is the note already as it was then, `409 nothing_to_restore`. Never a whole change, never removing a file.
+ * `200 {commit}`, or the error codes of an action. The layer is brought up to date once, by `share` (`shareToTeam`):
+ * what a colleague sent before that is in the text `apply` compares.
  */
 export async function restoreSharedNote(input: {
   layer(): BrainSync | null;
-  refresh(): Promise<void>;
   share(action: TeamAction): Promise<TeamActionResult>;
 }, body: Record<string, unknown> | null): Promise<RouteAnswer> {
   const field = (key: string): string | null => {
@@ -94,12 +89,10 @@ export async function restoreSharedNote(input: {
   const path = typeof body?.path === "string" && body.path ? body.path : null;
   const seen = field("seen");
   if (!commit || !path || !seen) return error(400, "invalid_body", "Give commit, path and seen.");
-  if (!input.layer()) return error(409, "not_shared", "This project has no shared layer.");
-  // A path that is no path in its one form is no note of the team; the rule of sharing says the rest (`shareToTeam`).
-  if (!normalPath(path)) return error(409, "refused_path", "This path cannot be restored in the shared layer.");
-  await input.refresh();
   const layer = input.layer();
   if (!layer) return error(409, "not_shared", "This project has no shared layer.");
+  // A path that is no path in its one form is no note of the team; the rule of sharing says the rest (`shareToTeam`).
+  if (!normalPath(path)) return error(409, "refused_path", "This path cannot be restored in the shared layer.");
   const version = await layer.teamVersion(commit, path, seen);
   switch (version.state) {
     case "commit_not_found": return error(404, "commit_not_found", "This commit is not in the shared layer's history.");
@@ -111,6 +104,7 @@ export async function restoreSharedNote(input: {
     case "found": break;
   }
   const { text, current, there } = version;
+  if (there && current === text) return error(409, "nothing_to_restore", "The note is already as it was before this commit.");
   const result = await input.share({
     kind: "note_restored",
     path,

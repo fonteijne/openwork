@@ -154,8 +154,11 @@ type Problem =
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
 
-/** A note for the team (delen-op-verzoek fase 5): its path in the layer, its whole text, and what it builds on. */
-export type TeamNote = Pick<ShareNote, "path" | "content" | "base" | "appends">;
+/**
+ * A note for the team (delen-op-verzoek fase 5): its path in the layer, its whole text, and what it builds on; for an
+ * action without a card also which lines the rules check (`scope`, fase 6 M3).
+ */
+export type TeamNote = Pick<ShareNote, "path" | "content" | "base" | "appends"> & Pick<CheckedNote, "scope">;
 
 /** Why a note cannot go where it would go in the team's version now (`teamPaths`). */
 export type TeamRefusal = { kind: "near_name"; existing: string } | { kind: "in_the_way" | "ignored" | "not_a_note" | "not_text" | "too_large" };
@@ -1495,7 +1498,7 @@ export class BrainSync {
         merged = true;
       }
       if (object === current) continue;
-      plan.push({ path: note.path, content, object, team: previous, merged });
+      plan.push({ path: note.path, content, object, team: previous, merged, scope: note.scope });
     }
     // The same rules as at the proposal, on what is really written now (A3, D4): also the merge, the total, two spellings.
     // A hidden character is usually the team's own text, in a note both added to (D2): `notesProblems` says where it is.
@@ -1763,6 +1766,10 @@ export class BrainSync {
       const full = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
       const head = await this.revParse("HEAD");
       if (!head || !full.test(commit) || !await this.hasCommit(commit) || !await this.isAncestor(commit, head)) return { state: "commit_not_found" };
+      // Only a change with one parent that changed this very note (M5): anything else would undo something else.
+      const parents = (await this.ok(["rev-list", "--parents", "-n", "1", commit])).trim().split(/\s+/);
+      const touched = parents.length === 2 ? await this.run(["--literal-pathspecs", "diff", "--quiet", "--no-renames", `${commit}^`, commit, "--", path]) : null;
+      if (touched?.exitCode !== 1) return { state: "commit_not_found" };
       if (!full.test(seen) || !await this.hasCommit(seen) || !await this.isAncestor(seen, head)) return { state: "changed" };
       const later = await this.run(["--literal-pathspecs", "log", "--format=%H", `${seen}..${head}`, "--", path]);
       if (later.exitCode !== 0) return { state: "unreadable" };

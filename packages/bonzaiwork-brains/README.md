@@ -190,11 +190,18 @@ de nieuwe tekst maakt uit de tekst van het team; er gaat nooit tekst uit een ver
   de laag, bijwerken; dan `teamBase`, de padregel (`sharedPathRefusal`), `apply`, `notesProblems` op wat geschreven zou
   worden, en `sendToTeam` met precies die ene notitie. Een vakje in een bestand dat de padregel weigert, kan dus niet
   afgevinkt worden.
+- **Alleen wat de actie verandert** (`CheckedNote.scope`). Bij afvinken en delen toetst `notesProblems` alleen de regels
+  die de actie toevoegt of wijzigt; een regel waarvan alleen het vakje verandert, is een regel van het team. Wat het team
+  elders in het bestand heeft (een spatie aan het eind, code voor Obsidian, iets wat op een sleutel lijkt) houdt de
+  actie niet tegen. Een eigen onzichtbaar teken of witruimte die de kaart niet toont, geeft `hidden_characters` met de
+  regel; code voor Obsidian geeft `content` (`refused_content`). Bij terugzetten gelden de regels voor de hele oude
+  versie, behalve witruimte aan het eind van een regel: die tekst had het team zelf zo.
 - **Nooit samenvoegen.** Een actie stuurt het bestand als gewone wijziging (`appends: false`, ook voor `taken.md`).
   Wijzigde het team het bestand intussen, dan leest de server opnieuw en past hij `apply` opnieuw toe, hooguit drie keer
   (`TEAM_ACTION_ATTEMPTS`); daarna is de uitkomst `changed`. Zo komt een regel nooit dubbel in het bestand. Het
   samenvoegen van aanvullingen blijft alleen voor een deelvoorstel met kaart.
-- **De commit** heeft een vaste titel per soort actie (`TEAM_ACTION_TITLES`: "Taak afgevinkt", "Taak weer open", "Taak
+- **De commit** heeft een vaste titel per soort actie (`TEAM_ACTION_TITLES` uit `@bonzaiwork/policy`, ook voor de
+  demo van de app: "Taak afgevinkt", "Taak weer open", "Taak
   gedeeld", "Notitie teruggezet"), nooit de tekst van de taak of de notitie.
 - **Geen wachtrij.** Zonder verbinding is de uitkomst `offline` en staat de kloon weer op de stand van het team; er komt
   niets in de lijst van deelvoorstellen en niets in `Niet gedeeld/`. Is de verzending toch aangekomen, dan ziet de
@@ -206,7 +213,8 @@ de nieuwe tekst maakt uit de tekst van het team; er gaat nooit tekst uit een ver
 - **Terugzetten in de gedeelde laag** (`POST /:workspaceId/shared/restore`, `{commit, path, seen}`): één notitie terug
   naar haar versie van vóór `commit`, uit de geschiedenis van het team (`BrainSync.teamVersion`). Kwam er na `seen` (de
   bovenste regel die de app toonde) iets bij voor die notitie, of pusht een collega na de controle, dan gaat er niets
-  (`note_changed`). Een hele wijziging terugdraaien of een notitie weghalen kan niet. Terugzetten in het persoonlijke
+  (`note_changed`). `commit` moet één ouder hebben en deze notitie veranderd hebben, anders `commit_not_found`; staat
+  de notitie al zo, dan `nothing_to_restore`. Een hele wijziging terugdraaien of een notitie weghalen kan niet. Terugzetten in het persoonlijke
   brein (`POST /:workspaceId/restore`) blijft zoals het was.
 - **Vandaag** krijgt de projecten (`todayAccess.projects`: elke werkmap direct in `10 Projects/` van het persoonlijke
   brein, met of zonder laag), het project van een chat (`projectOfSession`, van de engine) en `share`, dat

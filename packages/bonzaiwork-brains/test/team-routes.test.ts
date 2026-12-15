@@ -239,6 +239,54 @@ test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad 
   expect(await onTeam()).toBe(after);
 });
 
+test("terugzetten: alleen een wijziging met één ouder die deze notitie raakte; staat de notitie al zo, dan nothing_to_restore (M5)", async () => {
+  await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
+  const [planChange] = await sharedHistory();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/ander.md": "# Ander\n" }, "Iets anders");
+  const [other] = await sharedHistory();
+  const restore = (commit: string, seen: string) => call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit, path: "notities/plan.md", seen } });
+  const before = await onTeam();
+  // A change that did not touch this note would put back a version from before a later change of it.
+  expect(await restore(other.commit, other.commit)).toMatchObject({ status: 404, body: { code: "commit_not_found" } });
+  // A merge: which side would go back is not what the user chose.
+  const scratch = join(world.root, "samenvoegen");
+  await rm(scratch, { recursive: true, force: true });
+  await world.git.ok(["clone", "-q", world.url, scratch], { cwd: world.root });
+  const as = { "user.name": "Een collega", "user.email": "collega@example.invalid" };
+  await world.git.ok(["checkout", "-q", "-b", "zij", `${planChange.commit}~1`], { cwd: scratch });
+  await writeFile(join(scratch, "notities/plan.md"), "# Plan\n\nVan de zijtak.\n");
+  await world.git.ok(["commit", "-q", "-am", "Zijtak"], { cwd: scratch, config: as });
+  await world.git.ok(["checkout", "-q", "main"], { cwd: scratch });
+  await world.git.run(["merge", "-q", "--no-edit", "-X", "ours", "zij"], { cwd: scratch, config: as });
+  await world.git.ok(["push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: scratch });
+  const [merge] = await sharedHistory();
+  expect(merge.title).toContain("Merge");
+  expect(await restore(merge.commit, merge.commit)).toMatchObject({ status: 404, body: { code: "commit_not_found" } });
+  expect(await onTeam()).not.toBe(before);
+  const afterMerge = await onTeam();
+  // The note stands as it was before the change already: nothing to restore, and no commit of someone else as answer.
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_ONE }, "Plan terug");
+  const [back] = await sharedHistory();
+  const top = await onTeam();
+  expect(top).not.toBe(afterMerge);
+  expect(await restore(planChange.commit, back.commit)).toMatchObject({ status: 409, body: { code: "nothing_to_restore" } });
+  expect(await onTeam()).toBe(top);
+});
+
+test("terugzetten toetst de hele oude versie, maar witruimte aan het eind van een regel die het team zo had houdt haar niet tegen (M3)", async () => {
+  await started();
+  const fake = `sk-${"NEP".repeat(10)}`;
+  await commitAs("Een collega", "collega@example.invalid", { "notities/adres.md": "# Adres\n\nStraat 1  \nPlaats\n", "notities/oud.md": `# Oud\n\nsleutel ${fake}\n`, "notities/code.md": "# Code\n\n```dataviewjs\ndv.list([1])\n```\n" }, "Eerste versies");
+  await commitAs("Een collega", "collega@example.invalid", { "notities/adres.md": "# Adres\n\nStraat 2\nPlaats\n", "notities/oud.md": "# Oud\n\nschoon\n", "notities/code.md": "# Code\n\nschoon\n" }, "Opgeschoond");
+  const [top] = await sharedHistory();
+  const restore = (path: string) => call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: top.commit, path, seen: top.commit } });
+  expect(await restore("notities/oud.md")).toMatchObject({ status: 409, body: { code: "refused_secret" } });
+  expect(await restore("notities/code.md")).toMatchObject({ status: 409, body: { code: "refused_content" } });
+  expect((await restore("notities/adres.md")).status).toBe(200);
+  expect(await teamFile("notities/adres.md")).toBe("# Adres\n\nStraat 1  \nPlaats\n");
+});
+
 test("terugzetten zonder verbinding: 503 offline, de kloon staat op de stand van het team en de lijst van voorstellen is leeg", async () => {
   const { clone } = await started();
   await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");

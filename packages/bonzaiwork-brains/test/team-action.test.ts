@@ -193,7 +193,7 @@ test("het team is niet bereikbaar: offline, de kloon staat weer op de stand van 
   layer.sync.dispose();
 });
 
-test("een geheim in onze inhoud of in de tekst van een collega: refused/secret met pad en regel, en er gaat niets", async () => {
+test("een geheim in onze inhoud: refused/secret met pad en regel, en er gaat niets; een geheim elders in de tekst van een collega houdt ons vinkje niet tegen (M3)", async () => {
   world = await createWorld();
   await world.seed({ "taken.md": TASKS });
   const layer = await world.layer("alfa");
@@ -204,9 +204,53 @@ test("een geheim in onze inhoud of in de tekst van een collega: refused/secret m
   expect(await onTeam()).toBe(before);
   await world.seed({ "taken.md": `${TASKS}- [ ] sleutel van een collega ${fake}\n` }, "collega");
   const theirs = await actions(layer).shareToTeam("alfa", { kind: "todo_done", path: "taken.md", apply: tick("Alfa voorbereiden") });
-  expect(theirs).toEqual({ ok: false, reason: "refused", problem: "secret", path: "taken.md", line: 5 });
-  expect((await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).trim()).toBe("collega");
+  expect(theirs.ok).toBe(true);
+  expect(await teamFile("taken.md")).toBe(`# Taken\n\n- [x] Alfa voorbereiden\n- [ ] Beta nakijken\n- [ ] sleutel van een collega ${fake}\n`);
   expect(await clean(layer)).toBe(true);
+});
+
+/** Ticks the first open to-do of `content` on the team, as Vandaag does: by the whole line, nothing else changes. */
+async function tickIn(content: string) {
+  world = await createWorld();
+  await world.seed({ "taken.md": content });
+  const layer = await world.layer("alfa");
+  const before = await teamCount();
+  const result = await actions(layer).shareToTeam("alfa", {
+    kind: "todo_done", path: "taken.md",
+    apply: (current) => (current === null ? null : current.replace(/- \[ \]/, "- [x]")),
+  });
+  return { result, after: await teamFile("taken.md"), commits: (await teamCount()) - before };
+}
+
+test("toetst bij afvinken alleen de regel die verandert: een spatie aan het eind, een codeblok voor Obsidian, een sleutel of een onzichtbaar teken elders houdt het niet tegen (M3)", async () => {
+  const fake = `sk-${"NEP".repeat(10)}`;
+  for (const content of [
+    "# Taken\n\n- [ ] Bel de leverancier \n",
+    "# Taken\n\n- [ ] Bel de leverancier\t\n",
+    "# Taken\n\n- [ ] Bel\u00a0de leverancier\n",
+    "# Taken\n\n- [ ] Bel de leverancier\n\n```dataviewjs\ndv.list([1])\n```\n",
+    `# Taken\n\n- [ ] Bel de leverancier\n\nsleutel ${fake}\n`,
+    "# Taken\n\n- [ ] Bel de leverancier\n- [ ] Ander\u200bding\n",
+    "# Taken\r\n\r\n- [ ] Bel de leverancier\r\n- [ ] Twee\r\n",
+  ]) {
+    const { result, after, commits } = await tickIn(content);
+    expect([JSON.stringify(content), result.ok, commits]).toEqual([JSON.stringify(content), true, 1]);
+    expect(after).toBe(content.replace("- [ ]", "- [x]"));
+    await world.dispose();
+  }
+});
+
+test("wat een actie zelf toevoegt wordt wel getoetst: een eigen onzichtbaar teken of witruimte geeft hidden_characters met de regel, code voor Obsidian content (M3)", async () => {
+  world = await createWorld();
+  await world.seed({ "taken.md": TASKS });
+  const layer = await world.layer("alfa");
+  const before = await onTeam();
+  const add = (line: string) => actions(layer).shareToTeam("alfa", { kind: "todo_shared", path: "taken.md", apply: (current) => `${current ?? ""}${line}\n` });
+  expect(await add("- [ ] Onzichtbaar\u200bteken")).toEqual({ ok: false, reason: "refused", problem: "hidden_characters", path: "taken.md", line: 5 });
+  expect(await add("- [ ] Spatie aan het eind ")).toEqual({ ok: false, reason: "refused", problem: "hidden_characters", path: "taken.md", line: 5 });
+  expect(await add("- [ ] Harde\u00a0spatie")).toEqual({ ok: false, reason: "refused", problem: "hidden_characters", path: "taken.md", line: 5 });
+  expect(await add("- [ ] Code `$= dv.el('b', 'x')`")).toEqual({ ok: false, reason: "refused", problem: "content", path: "taken.md", line: null });
+  expect(await onTeam()).toBe(before);
 });
 
 test("een pad dat de padregel weigert (A1): refused/unsafe_path, en apply wordt niet aangeroepen", async () => {
@@ -226,7 +270,6 @@ test("terugzetten: een collega die pusht ná de controle op seen geeft note_chan
   const layer = await world.layer("alfa");
   const commit = await onTeam();
   const push = colleague(world.root, world.url);
-  let calls = 0;
   const team = actions(layer, {
     refresh: async () => {
       // The check of the route is done; the colleague is first before ours goes.
@@ -236,10 +279,10 @@ test("terugzetten: een collega die pusht ná de controle op seen geeft note_chan
   });
   const answer = await restoreSharedNote({
     layer: () => layer.sync,
-    refresh: async () => { calls += 1; await layer.sync.prepareTurn(); },
     share: (action) => team.shareToTeam("alfa", action),
   }, { commit, path: "notities/plan.md", seen: commit });
-  expect(calls).toBe(1);
+  // The layer is brought up to date once, by the action.
+  expect(team.refreshed).toEqual(["alfa"]);
   expect(answer).toEqual({ status: 409, body: { code: "note_changed", message: "Not restored: changed." } });
   expect(await teamFile("notities/plan.md")).toBe("# Plan\n\nDerde versie, van een collega.\n");
   expect((await world.git.ok(["log", "-1", "--format=%an", "main"], { cwd: world.bare })).trim()).toBe("Een collega");

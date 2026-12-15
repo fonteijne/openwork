@@ -23,7 +23,7 @@ import { parseRemote } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { createTeamActions } from "./team-action.ts";
-import { brainHistory, projectsOf, restoreSharedNote, type RouteAnswer } from "./team-history.ts";
+import { brainHistory, projectsOf, restoreSharedNote, type ProjectEntry, type RouteAnswer } from "./team-history.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
 import { BrainCloneError, BrainSync, stampOf, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
@@ -663,10 +663,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /** The projects (fase 6): the same check as `addShared` (team-history.ts). */
   const projects = () => {
     const own = personal();
-    return projectsOf({
-      workspaces: host?.workspaces() ?? [], personal: own !== undefined, validId: (id) => LAYER_ID.test(id), shared: (id) => sharedLayer(id) !== null,
-      inProjects: (path) => own !== undefined && samePath(dirname(path), join(own.snapshot.path, PROJECTS_FOLDER), platform),
-    });
+    return projectsOf(
+      host?.workspaces() ?? [],
+      (path) => own !== undefined && samePath(dirname(path), join(own.snapshot.path, PROJECTS_FOLDER), platform),
+      (id) => sharedLayer(id) !== null,
+    );
   };
   const answer = ({ status, body }: RouteAnswer): Response => json(body, status);
 
@@ -1409,7 +1410,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/shared/restore", auth: "host-token",
       handle: async (request, params) => answer(await restoreSharedNote({
         layer: () => sharedLayer(params.workspaceId),
-        refresh: () => access.refresh(params.workspaceId),
         share: (action) => teamActions.shareToTeam(params.workspaceId, action),
       }, await readBody(request))),
     },
@@ -1444,7 +1444,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "project" }))),
       author,
       /** Fase 6: every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
-      projects: async (): Promise<Array<{ id: string; name: string; folder: string; shared: boolean }>> => projects(),
+      projects: async (): Promise<ProjectEntry[]> => projects(),
       /** Fase 6: the project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
       projectOfSession: async (sessionId: string): Promise<string | null> => {
         const { workspaceId } = await chatOf(sessionId).catch(() => ({ workspaceId: null }));

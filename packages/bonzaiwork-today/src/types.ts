@@ -11,6 +11,12 @@ export type BrainKind = "project" | "personal";
 /** Fase 6 (T4): `own` stands in the personal brain (its root, or a project's werkmap); `shared` in the team's clone. */
 export type TodoLayer = "own" | "shared";
 
+/** A project (fase 6): its werkmap in the personal brain ("10 Projects/<map>") and whether it has a shared layer. */
+export type Project = { id: string; name: string; folder: string; shared: boolean };
+
+/** The line an own to-do becomes in the team's `taken.md`, exactly, and its version (fase 6, A6). */
+export type SharePreview = { line: string; version: string };
+
 /** One checkbox line in a brain (plan §2.1). */
 export type Todo = {
   /** Stable while the text stays the same, also when the line moves. */

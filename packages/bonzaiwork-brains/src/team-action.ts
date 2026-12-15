@@ -1,5 +1,6 @@
-import { TEAM_ACTION_TITLES } from "./messages.ts";
-import { noteOutcome, notesProblems, sharedPathRefusal, type ShareProblem } from "./share.ts";
+import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+
+import { notesProblems, sharedPathRefusal, type NoteProblem, type ShareProblem } from "./share.ts";
 import type { Author, BrainSync } from "./sync.ts";
 
 /**
@@ -20,7 +21,7 @@ export type TeamAction = {
    */
   apply(current: string | null): string | null;
 };
-export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "other";
+export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "content" | "other";
 export type TeamActionResult =
   | { ok: true; commit: string }
   | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
@@ -45,9 +46,27 @@ export const TEAM_ACTION_ATTEMPTS = 3;
 type Failure = Extract<TeamActionResult, { ok: false }>;
 const failure = (reason: Failure["reason"], problem: TeamActionProblem | null = null, path: string | null = null, line: number | null = null): Failure => ({ ok: false, reason, problem, path, line });
 
-/** A problem of the share rules as the problem of an action: the four the app names, anything else `other`. */
+/** A problem of `sendToTeam` as the problem of an action: the four the app names, anything else `other`. */
 const problemOf = (problem: ShareProblem): TeamActionProblem =>
   problem === "secret" || problem === "hidden_characters" || problem === "too_large" || problem === "unsafe_path" ? problem : "other";
+
+/**
+ * What the rules of the notes found in what an action would write, as the app hears it (M3): an invisible sign or
+ * whitespace the user cannot see is `hidden_characters` with its line, code for Obsidian is `content`, a key in a path
+ * is a secret without saying where.
+ */
+function refusalOf(problem: NoteProblem): Failure {
+  switch (problem.problem) {
+    case "hidden_characters":
+    case "whitespace": return failure("refused", "hidden_characters", problem.path, problem.line);
+    case "secret": return failure("refused", "secret", problem.path, problem.line);
+    case "obsidian": return failure("refused", "content", problem.path);
+    case "too_large": return failure("refused", "too_large", problem.path);
+    case "total": return failure("refused", "too_large");
+    case "unsafe_path": return problem.refusal === "secret" ? failure("refused", "secret") : failure("refused", "unsafe_path", problem.path);
+    case "spelling": return failure("refused", "unsafe_path", problem.path);
+  }
+}
 
 /**
  * `shareToTeam` (uitwerking §1): only the existing building blocks, in this order: read-only, the author (nothing goes
@@ -78,14 +97,15 @@ export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectI
         if (sharedPathRefusal(path, team.base !== null)) return failure("refused", "unsafe_path", path);
         const content = action.apply(team.previous);
         if (content === null) return failure("changed");
-        const [problem] = notesProblems([{ path, content, team: team.previous, merged: false }]);
+        // Only what the action adds or changes; restoring brings the whole old version back (M3).
+        const scope = action.kind === "note_restored" ? "restore" : "changes";
+        const [problem] = notesProblems([{ path, content, team: team.previous, merged: false, scope }]);
         if (problem) {
-          const outcome = noteOutcome(problem);
           host.log("info", "team action refused by the share rules", { project: projectId, kind: action.kind, problem: problem.problem });
-          return failure("refused", problemOf(outcome.problem), outcome.path, outcome.line);
+          return refusalOf(problem);
         }
         const result = await layer.sendToTeam({
-          notes: [{ path, content, base: team.base, appends: false }], message, author, sent, sending: (commit) => { sent.push(commit); },
+          notes: [{ path, content, base: team.base, appends: false, scope }], message, author, sent, sending: (commit) => { sent.push(commit); },
         });
         if (result.state === "shared") {
           host.log("info", "team action shared", { project: projectId, kind: action.kind });
@@ -106,7 +126,10 @@ export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectI
   };
 }
 
-/** What an action's result is for a route (uitwerking §2, "Foutcodes van het delen"); `changed` is the route's own code. */
+/**
+ * What an action's result is for a route (uitwerking §2, "Foutcodes van het delen"); `changed` is the route's own code.
+ * The same table stands for Vandaag in packages/bonzaiwork-today/src/service.ts (`shareFailure`); change both together.
+ */
 export function teamActionError(result: Failure, changed: string): { status: number; code: string } {
   switch (result.reason) {
     case "changed": return { status: 409, code: changed };
@@ -119,7 +142,8 @@ export function teamActionError(result: Failure, changed: string): { status: num
       const code = result.problem === "secret" ? "refused_secret"
         : result.problem === "hidden_characters" ? "refused_hidden_characters"
           : result.problem === "too_large" ? "refused_too_large"
-            : result.problem === "unsafe_path" ? "refused_path" : "refused";
+            : result.problem === "unsafe_path" ? "refused_path"
+              : result.problem === "content" ? "refused_content" : "refused";
       return { status: 409, code };
     }
     case "failed": return { status: 502, code: "share_failed" };

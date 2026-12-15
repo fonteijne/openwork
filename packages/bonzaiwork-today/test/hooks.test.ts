@@ -331,7 +331,10 @@ describe("taken over de breinen (plan §2)", () => {
     expect((await view()).focus).toBeNull();
     // An own to-do of a project: its chat is in the project, not in Mijn agent.
     const own = await todoNamed("Offerte voorbereiden");
-    expect(field((await call("POST", "/bonzaiwork/today/focus", { todoId: own.id })).body, "chat")).toMatchObject({ projectId: "ws-alfa" });
+    const ownChat = field((await call("POST", "/bonzaiwork/today/focus", { todoId: own.id })).body, "chat");
+    expect(ownChat).toMatchObject({ projectId: "ws-alfa" });
+    // The chat runs in the werkmap: the path is named from there (K1).
+    expect(String(field(ownChat, "prompt"))).toContain("(uit taken.md in Mijn agent");
   });
 
   test("vandaag afgerond telt wat je afvinkt, met de laag; een vinkje terugzetten haalt het weer weg", async () => {
@@ -452,6 +455,20 @@ describe("een taak van het team afvinken (fase 6, T2, A1, A2)", () => {
     expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
   });
 
+  test("wijkt de stand van het team af van de kloon op schijf, dan landt het vinkje op de regel die de gebruiker zag, of nergens (M4)", async () => {
+    await write("alfa/taken.md", "# Taken\n\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n");
+    const shown = await todoNamed("Factuur betalen");
+    const head = "# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n";
+    const sent: { text: string | null } = { text: null };
+    teamAnswer = (action) => { sent.text = action.apply(head); return sent.text === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" }; };
+    expect((await call("POST", `/bonzaiwork/today/todos/${shown.id}/done`, { done: true })).status).toBe(200);
+    expect(sent.text).toBe("# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [x] Factuur betalen @gebruiker 📅 2026-12-20\n");
+    // The team has only the colleague's line with this text: the to-do changed, nothing is ticked.
+    const other = "# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n";
+    teamAnswer = (action) => (action.apply(other) === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" });
+    expect(field((await call("POST", `/bonzaiwork/today/todos/${shown.id}/done`, { done: true })).body, "code")).toBe("todo_changed");
+  });
+
   test("een vakje in een pad dat de padregel weigert staat in de lijst, maar afvinken geeft 409 refused_path (A1)", async () => {
     const todo = await todoNamed("Regels nalopen");
     expect(todo).toMatchObject({ layer: "shared", path: "_system/regels.md" });
@@ -462,15 +479,29 @@ describe("een taak van het team afvinken (fase 6, T2, A1, A2)", () => {
   });
 });
 
-describe("een eigen taak delen met het team (fase 6, T5)", () => {
+describe("een eigen taak delen met het team (fase 6, T5, A6)", () => {
   beforeEach(async () => { await enable(); });
 
-  test("de regel gaat met de eigen handle naar taken.md van het team, en daarna uit de eigen lijst", async () => {
-    const own = await todoNamed("Offerte voorbereiden");
-    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+  /** The preview of an own to-do, as the app asks it. */
+  const preview = async (id: string) => {
+    const answer = await call("GET", `/bonzaiwork/today/todos/${id}/share`);
+    return { status: answer.status, code: field(answer.body, "code"), line: String(field(answer.body, "line")), version: String(field(answer.body, "version")) };
+  };
+  /** Preview, then share with that version. */
+  const shareNamed = async (text: string) => {
+    const own = await todoNamed(text);
+    const shown = await preview(own.id);
+    return { own, shown, answer: await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version }) };
+  };
+
+  test("de voorvertoning geeft de hele regel zoals hij bij het team komt; delen met die versie zet precies die regel daar en haalt hem uit de eigen lijst", async () => {
+    expect(Object.keys(record((await call("GET", `/bonzaiwork/today/todos/${(await todoNamed("Offerte voorbereiden")).id}/share`)).body)).sort()).toEqual(["line", "version"]);
+    const { own, shown, answer } = await shareNamed("Offerte voorbereiden");
+    expect(shown).toMatchObject({ status: 200, line: "- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16" });
+    expect(shown.version).toMatch(/^[0-9a-f]{64}$/);
     expect(answer.status).toBe(200);
     expect(shares.map((entry) => `${entry.projectId}:${entry.action.kind}:${entry.action.path}`)).toEqual(["ws-alfa:todo_shared:taken.md"]);
-    expect(await read("alfa/taken.md")).toBe(`${TEAM_TODOS}- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n`);
+    expect(await read("alfa/taken.md")).toBe(`${TEAM_TODOS}${shown.line}\n`);
     expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe("# Taken\n\n");
     expect(changed).toEqual(["ws-mijn"]);
     // The answer is the to-do as it stands at the team, with a new id; the next scan finds it there.
@@ -480,63 +511,107 @@ describe("een eigen taak delen met het team (fase 6, T5)", () => {
     expect(shared.id).not.toBe(own.id);
   });
 
-  test("een eigenaar die er al staat blijft, en het verzoek brengt geen tekst mee", async () => {
+  test("zonder versie gaat er niets (400 invalid_body), en het verzoek brengt geen tekst mee", async () => {
     await write("mijn/10 Projects/Alfa/taken.md", "# Taken\n\n- [ ] Contract nalezen @collega\n- [ ] Offerte voorbereiden 📅 2026-11-16\n");
     const own = await todoNamed("Contract nalezen");
-    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { text: "iets anders", path: "_system/regels.md" });
+    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {})).body).toMatchObject({ code: "invalid_body" });
+    expect(shares).toEqual([]);
+    const shown = await preview(own.id);
+    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version, text: "iets anders", line: "- [ ] iets anders", path: "_system/regels.md" });
     expect(shares.map((entry) => entry.action.path)).toEqual(["taken.md"]);
     expect(await read("alfa/taken.md")).toBe(`${TEAM_TODOS}- [ ] Contract nalezen @collega\n`);
     expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
   });
 
-  test("staat dezelfde open taak al bij het team, dan geeft apply de tekst ongewijzigd terug; een nieuwe lijst begint met een kop", async () => {
+  test("verandert de regel na de voorvertoning (eigenaar, datum of vinkje), dan 409 todo_changed en gaat er niets", async () => {
     const own = await todoNamed("Offerte voorbereiden");
+    const shown = await preview(own.id);
+    for (const changedLine of ["- [ ] Offerte voorbereiden @collega 📅 2026-11-16", "- [ ] Offerte voorbereiden 📅 2026-12-01", "- [ ] Offerte voorbereiden ⏳ 2026-11-16"]) {
+      await write("mijn/10 Projects/Alfa/taken.md", `# Taken\n\n${changedLine}\n`);
+      const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version });
+      expect([answer.status, field(answer.body, "code")]).toEqual([409, "todo_changed"]);
+    }
+    await write("mijn/10 Projects/Alfa/taken.md", "# Taken\n\n- [x] Offerte voorbereiden 📅 2026-11-16\n");
+    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version })).body).toMatchObject({ code: "not_open" });
+    expect(shares).toEqual([]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+  });
+
+  test("alleen precies dezelfde regel komt niet opnieuw; dezelfde tekst met een andere eigenaar of stand is een andere regel", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    const shown = await preview(own.id);
     teamAnswer = () => refusedBy("failed");
-    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version });
     const apply = shares[0]?.action.apply;
     if (!apply) throw new Error("share was not called");
-    const there = `${TEAM_TODOS}- [ ] offerte VOORBEREIDEN @collega\n`;
+    const there = `${TEAM_TODOS}${shown.line}\n`;
     expect(apply(there)).toBe(there);
-    expect(apply(null)).toBe("# Taken\n\n- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n");
-    // A ticked one with the same text does not count: the open to-do is added.
-    const ticked = `${TEAM_TODOS}- [x] Offerte voorbereiden\n`;
-    expect(apply(ticked)).toBe(`${ticked}- [ ] Offerte voorbereiden @gebruiker 📅 2026-11-16\n`);
+    for (const other of ["- [ ] Offerte voorbereiden @collega 📅 2026-11-16", "- [x] Offerte voorbereiden @gebruiker 📅 2026-11-16", "- [ ] offerte VOORBEREIDEN @gebruiker 📅 2026-11-16"]) {
+      expect(apply(`${TEAM_TODOS}${other}\n`)).toBe(`${TEAM_TODOS}${other}\n${shown.line}\n`);
+    }
+    expect(apply(null)).toBe(`# Taken\n\n${shown.line}\n`);
+  });
+
+  test("eindigt de lijst van het team in een open codeblok, dan gaat er niets (409 refused_content) en blijft de eigen lijst gelijk", async () => {
+    await write("alfa/taken.md", "# Taken\n\n```\n");
+    const { answer } = await shareNamed("Offerte voorbereiden");
+    expect([answer.status, field(answer.body, "code")]).toEqual([409, "refused_content"]);
+    expect(await read("alfa/taken.md")).toBe("# Taken\n\n```\n");
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
+    expect(changed).toEqual([]);
   });
 
   test("weigert de controle (een geheim), dan blijft de eigen lijst gelijk en is het antwoord 409 refused_secret", async () => {
-    const own = await todoNamed("Offerte voorbereiden");
     teamAnswer = () => refusedBy("refused", "secret");
-    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    const { own, shown, answer } = await shareNamed("Offerte voorbereiden");
     expect([answer.status, field(answer.body, "code")]).toEqual([409, "refused_secret"]);
     expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
     expect(changed).toEqual([]);
+    teamAnswer = () => refusedBy("refused", "content");
+    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version })).body).toMatchObject({ code: "refused_content" });
     teamAnswer = () => refusedBy("offline");
-    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {})).status).toBe(503);
+    expect((await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version })).status).toBe(503);
     expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);
   });
 
   test("is de eigen regel na het delen al veranderd, dan is het antwoord toch 200 en blijft de eigen regel staan", async () => {
-    const own = await todoNamed("Offerte voorbereiden");
     teamAnswer = (action) => {
-      writeFileSync(join(root, "mijn/10 Projects/Alfa/taken.md"), "# Taken\n");
+      writeFileSync(join(root, "mijn/10 Projects/Alfa/taken.md"), "# Taken\n\n- [ ] Offerte voorbereiden @collega 📅 2026-11-16\n");
       return action.apply(TEAM_TODOS) === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" };
     };
-    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, {});
+    const { answer } = await shareNamed("Offerte voorbereiden");
     expect(answer.status).toBe(200);
     expect(field(answer.body, "todo")).toMatchObject({ layer: "shared", projectId: "ws-alfa", text: "Offerte voorbereiden" });
-    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe("# Taken\n");
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe("# Taken\n\n- [ ] Offerte voorbereiden @collega 📅 2026-11-16\n");
     expect(changed).toEqual([]);
   });
 
-  test("alleen een eigen taak van een project met een laag: anders not_own, no_project of no_layer, zonder share", async () => {
+  test("wat zo niet gedeeld wordt: elke weigering met haar code, bij de voorvertoning en bij het delen, zonder share", async () => {
     await write("mijn/10 Projects/Beta/taken.md", "- [ ] Plan schrijven\n");
-    const cases: Array<[string, string]> = [["Offerte sturen", "not_own"], ["Boek uitlezen", "no_project"], ["Plan schrijven", "no_layer"]];
-    for (const [text, code] of cases) {
-      const answer = await call("POST", `/bonzaiwork/today/todos/${(await todoNamed(text)).id}/share`, {});
-      expect([answer.status, field(answer.body, "code")]).toEqual([409, code]);
+    // A to-do the AI wrote in a note of the werkmap, not in its list.
+    await write("mijn/10 Projects/Alfa/notities/overleg.md", "# Overleg\n\n- [ ] Notitie-taak\n");
+    await write("mijn/10 Projects/Alfa/taken.md", `# Taken\n\n- [ ] Afgerond werk\n- [ ] Lang ${"x".repeat(500)}\n- [ ] Plaatje ![](https://voorbeeld.invalid/p.png)\n- [ ] Ingesloten ![[notitie]]\n- [ ] Html <img src=x>\n`);
+    await write("mijn/10 Projects/Alfa/taken.md", (await read("mijn/10 Projects/Alfa/taken.md")).replace("- [ ] Afgerond", "- [x] Afgerond"));
+    const cases: Array<[string, number, string]> = [
+      ["Offerte sturen", 409, "not_own"], ["Boek uitlezen", 409, "no_project"], ["Plan schrijven", 409, "no_layer"], ["Afgerond werk", 409, "not_open"],
+      ["Notitie-taak", 409, "not_in_list"], [`Lang ${"x".repeat(500)}`, 409, "refused_too_long"],
+      ["Plaatje ![](https://voorbeeld.invalid/p.png)", 409, "refused_content"], ["Ingesloten ![[notitie]]", 409, "refused_content"], ["Html <img src=x>", 409, "refused_content"],
+    ];
+    for (const [text, status, code] of cases) {
+      const id = (await todoNamed(text)).id;
+      const shown = await preview(id);
+      expect([text, shown.status, shown.code]).toEqual([text, status, code]);
+      const answer = await call("POST", `/bonzaiwork/today/todos/${id}/share`, { version: "0".repeat(64) });
+      expect([text, answer.status, field(answer.body, "code")]).toEqual([text, status, code]);
     }
-    expect((await call("POST", "/bonzaiwork/today/todos/bestaatniet/share", {})).status).toBe(404);
+    expect((await preview("bestaatniet")).code).toBe("todo_not_found");
+    expect((await call("POST", "/bonzaiwork/today/todos/bestaatniet/share", { version: "x" })).status).toBe(404);
     expect(shares).toEqual([]);
+  });
+
+  test("de eigenaar komt alleen uit de teamlijst van dit project; staat de gebruiker daar niet in, dan geen eigenaar", async () => {
+    await write("alfa/team.md", "- @collega: Een collega <collega@example.invalid>\n");
+    expect((await preview((await todoNamed("Offerte voorbereiden")).id)).line).toBe("- [ ] Offerte voorbereiden 📅 2026-11-16");
   });
 });
 
