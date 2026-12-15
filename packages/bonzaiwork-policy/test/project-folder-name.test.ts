@@ -42,7 +42,26 @@ describe("projectFolderName", () => {
       expect(projectFolderName(name)).toEqual({ ok: false, reason: "invalid" });
     }
     expect(folder("Console")).toBe("Console");
+    expect(folder("Con.txt notes")).toBe(null);
+    expect(folder("Contoso.txt")).toBe("Contoso.txt");
     expect(folder("com10")).toBe("com10");
+  });
+
+  test("a reserved name with spaces before the extension is invalid too", () => {
+    for (const name of ["con .txt", "NUL .log", "com1 .md", "aux . txt"]) {
+      expect(projectFolderName(name)).toEqual({ ok: false, reason: "invalid" });
+    }
+  });
+
+  test("a name of only invisible characters is invalid: a folder needs a letter or a digit", () => {
+    for (const name of ["\u200B", "\u0085", "\u200B\u200C\u200D", "\u2060", "\uFEFF", "-", "- _ -", "—"]) {
+      expect(projectFolderName(name)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(folder("\u200Ba")).toBe("\u200Ba");
+    expect(folder("2026")).toBe("2026");
+    expect(folder("日本")).toBe("日本");
+    // Only emoji: nothing to read as a name either.
+    expect(projectFolderName("😀")).toEqual({ ok: false, reason: "invalid" });
   });
 
   test("80 code points are fine, 81 are too long", () => {
@@ -54,8 +73,8 @@ describe("projectFolderName", () => {
   test("the limit counts code points, not UTF-16 units", () => {
     const emoji = "😀";
     expect(emoji.length).toBe(2);
-    expect(projectFolderName(emoji.repeat(80)).ok).toBe(true);
-    expect(projectFolderName(emoji.repeat(81))).toEqual({ ok: false, reason: "too_long" });
+    expect(projectFolderName(`a${emoji.repeat(79)}`).ok).toBe(true);
+    expect(projectFolderName(`a${emoji.repeat(80)}`)).toEqual({ ok: false, reason: "too_long" });
   });
 
   test("NFC: composed and decomposed é give the same folder", () => {

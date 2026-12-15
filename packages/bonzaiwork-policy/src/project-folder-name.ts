@@ -12,8 +12,12 @@ export type ProjectFolderName = { ok: true; folderName: string } | { ok: false; 
 const UNSAFE_RUN = /[\\/:*?"<>|#^[\]\u0000-\u001F\u007F]+/gu;
 const WHITESPACE_RUN = /\s+/gu;
 const EDGE_DOTS_AND_SPACES = /^[. ]+|[. ]+$/gu;
-// Names Windows reserves, with or without an extension.
-const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/iu;
+// Names Windows reserves, tested on the part before the first dot without the spaces around it:
+// `nul.txt` and `con .txt` are reserved too.
+const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
+// A folder needs something to see: a name of only invisible characters (U+200B, U+0085) or
+// punctuation is no name.
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 /** The folder of a project in `10 Projects/` (delen-op-verzoek fase 3, contract B3). The same on every platform. */
 export function projectFolderName(name: string): ProjectFolderName {
@@ -23,7 +27,7 @@ export function projectFolderName(name: string): ProjectFolderName {
     previous = value;
     value = value.replace(EDGE_DOTS_AND_SPACES, "");
   }
-  if (!value || RESERVED.test(value)) return { ok: false, reason: "invalid" };
+  if (!LETTER_OR_DIGIT.test(value) || RESERVED.test((value.split(".")[0] ?? "").trim())) return { ok: false, reason: "invalid" };
   // Code points, not UTF-16 units. Never shortened: that could silently hit another folder.
   if (Array.from(value).length > PROJECT_FOLDER_NAME_MAX) return { ok: false, reason: "too_long" };
   return { ok: true, folderName: value };
