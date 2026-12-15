@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../../../../../packages/bonzaiwork-brains/README.md
     title: "README van @bonzaiwork/brains"
-generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
 status: draft
 ---
 # Na een herstart staat alles wat onderweg was weer open

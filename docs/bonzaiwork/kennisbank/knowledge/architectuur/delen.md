@@ -26,7 +26,7 @@ sources:
   - id: messages
     resource: ../../../../../packages/bonzaiwork-brains/src/messages.ts
     title: "De zinnen voor de AI"
-generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
 status: draft
 ---
 # Delen met het team

@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-code, at: 2026-12-15T20:19:04.385Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
 status: draft
 ---
 # Wat op de kaart staat, is wat er gaat
