@@ -21,13 +21,12 @@
  *     it cannot be disconnected; a turn in another werkmap is recorded there
  *     under the chat's title, and a turn in a loose project next to it
  *     records nothing there under that chat's title.
- *  5. delen (delen-op-verzoek fase 5, D18): a turn that starts with a
- *     command gets the question card; on the answer the model offers two
- *     notes with `brein_delen`; the card is in that chat and that project, and
- *     only the host's yes sends exactly those notes to the team's branch, in
- *     one commit, as the user set. A path in `.opencode/` is refused, without
- *     a card. Once `/delen` and `/share` are in the harness (5C), the werkmap
- *     lists them.
+ *  5. delen (delen-op-verzoek fase 5, D18): a turn that starts with the
+ *     command `/delen` gets the question card; on the answer the model offers
+ *     two notes with `brein_delen`; the card is in that chat and that project,
+ *     and only the host's yes sends exactly those notes to the team's branch,
+ *     in one commit, as the user set. A path in `.opencode/` is refused,
+ *     without a card. The werkmap lists `/delen` and `/share`.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -308,10 +307,10 @@ async function main() {
     check("the AI's own git is blocked", toolResults.some((result) => result.includes("Blocked by configuration policy")), toolResults.join(" | ").slice(0, 300));
     check("the pull brought the team's note into the shared layer", existsSync(join(clone, "knowledge", "team.md")) && git(clone, "rev-list", "--count", "HEAD").stdout.trim() === "2");
 
-    // 5. Delen (fase 5, D18). The turn starts with a command, as `/delen` does: then the engine offers `question`.
+    // 5. Delen (fase 5, D18). The turn starts with the command `/delen` (D3): then the engine offers `question`.
     const commitsBefore = teamCommits();
     await api(`/bonzaiwork/brains/${workspaceId}/pull`, { method: "POST", headers: host, body: { sessionId } });
-    await fetch(`${engine}/api/session/${sessionId}/command`, { method: "POST", headers: owner, body: JSON.stringify({ name: "onthoud", text: "DELEN-E2E" }) });
+    await fetch(`${engine}/api/session/${sessionId}/command`, { method: "POST", headers: owner, body: JSON.stringify({ name: "delen", text: "DELEN-E2E" }) });
     const form = await waitFor("the question card", async () => {
       const pending = list(record(await (await fetch(`${engine}/api/session/${sessionId}/form`, { headers: owner })).json()).data).map(record);
       return pending[0] ?? null;
@@ -341,13 +340,9 @@ async function main() {
     await turn("DELENFOUT-E2E deel een commando");
     const refusedShare = toolResults.slice(refusedBefore).find((result) => result.includes("Niet aangeboden")) ?? "";
     check("delen: a path in .opencode/ is refused by the tool, and no card comes", refusedShare.includes(".opencode/commands/x.md") && (await sharesNow()).length === 1 && teamCommits() === String(Number(commitsBefore) + 1), refusedShare.slice(0, 200));
-    // Step 5 of D18 needs `/delen` and `/share` in the harness (5C): it runs once they are there.
-    if (existsSync(join(repoRoot, "packages/bonzaiwork-harness/harness/commands/delen.md"))) {
-      const named = await inWerkmap("/api/command");
-      check("delen: the werkmap offers /delen and /share", named.includes("delen") && named.includes("share"), named.join(","));
-    } else {
-      console.log("skip delen: /delen and /share are not in the harness of this tree yet (5C)");
-    }
+    // Step 5 of D18: `/delen` and `/share` are in the harness (5C).
+    const werkmapCommands = await inWerkmap("/api/command");
+    check("delen: the werkmap offers /delen and /share", werkmapCommands.includes("delen") && werkmapCommands.includes("share"), werkmapCommands.join(","));
 
     const noTrust = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
     check("there is no route for trust any more", noTrust.status === 404, String(noTrust.status));
