@@ -420,7 +420,22 @@ test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is
   await rm(join(world.root, "offline"));
   await until(async () => (await shares()).find((share) => share.chatId === "ses_alfa")?.state === "shared", "the waiting share goes");
   expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
-});
+}, 20_000);
+
+test("een klik op Delen terwijl de laag geregistreerd is maar even niet actief: het voorstel wacht en gaat zodra de laag terug is (ronde 8, V13)", async () => {
+  const { host, clone } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
+  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
+  expect((await tool(host, OFFER, "ses_alfa")).text).toContain("De deelkaart staat");
+  const [share] = await shares();
+  const list = host.workspaceList;
+  host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa");
+  await until(async () => !(await listed()).includes(clone), "the layer stops while its werkmap is not listed");
+  const clicked = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect(clicked.body.share).toMatchObject({ state: "waiting" });
+  host.workspaceList = list;
+  await until(async () => (await shares())[0]?.state === "shared", "the waiting share goes once the layer is back");
+  expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
+}, 20_000);
 
 test("reconcile wacht niet op een lopende verzending van een laag die wegging, en start die laag pas opnieuw als de verzending klaar is (X2)", async () => {
   const { host, personal, clone } = await started({ reconcileEveryMs: 50 });

@@ -658,6 +658,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const sync = syncs.get(id);
       return sync?.snapshot.kind === "project" ? sync : null;
     },
+    registered: (id) => registry.find(id)?.kind === "project",
     werkmap: (id) => host?.workspaces().find((workspace) => workspace.id === id)?.path ?? null,
     author: () => registry.author,
     readOnly: () => host?.readOnly ?? true,

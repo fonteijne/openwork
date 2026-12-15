@@ -44,6 +44,8 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
   const host = {
     file,
     layer: (id: string) => (id === "ws_alfa" ? current : null),
+    // Here the layer is gone only when it is taken away: registered as long as it is there.
+    registered: (id: string) => id === "ws_alfa" && current !== null,
     werkmap: (id: string) => (id === "ws_alfa" ? werkmap : null),
     author: () => author,
     readOnly: () => false,

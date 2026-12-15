@@ -25,8 +25,10 @@ import { isRecord, keptPaths } from "./trust.ts";
 export type SharingHost = {
   /** `<stateDir>/shares.json`. */
   file: string;
-  /** The shared layer of a project (kind `project`), or null. */
+  /** The shared layer of a project (kind `project`) while it is active, or null. */
   layer(workspaceId: string): BrainSync | null;
+  /** Whether the project has a shared layer registered, also while it is not active (its werkmap missing for a moment). */
+  registered(workspaceId: string): boolean;
   /** The project's werkmap (its workspace's folder), or null when that workspace is gone. */
   werkmap(workspaceId: string): string | null;
   /** The name and e-mail the user set; never a guess from this computer (R9). */
@@ -300,8 +302,10 @@ export function createSharing(host: SharingHost) {
     let done: TeamSend;
     try {
       const layer = host.layer(share.workspaceId);
-      // Not there now: a click fails, what waited waits on (the layer may be back soon; `layerGone` says when it is not, X2).
-      done = !layer ? (later ? { state: "waiting" } : { state: "failed", problem: "layer_gone", path: null, line: null }) : await layer.sendToTeam({
+      // Not there now but still registered (its werkmap missing for a moment, starting): it waits, as without a
+      // connection, and goes once the layer is back (ronde 8, V13); `layerGone` says when it is gone for good (X2).
+      const absent: TeamSend = later || host.registered(share.workspaceId) ? { state: "waiting" } : { state: "failed", problem: "layer_gone", path: null, line: null };
+      done = !layer ? absent : await layer.sendToTeam({
         notes: share.notes,
         // The title as on the card; no chat id in the team's history (R2, D12).
         message: `${share.title}\n\nGedeeld via BonzaiWork\n`,
