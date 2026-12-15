@@ -40,20 +40,12 @@ let SECOND_QUESTION = "";
 /** Another seeded chat of the project, without a proposal. */
 let OTHER_CHAT = "";
 beforeAll(async () => {
-  const { createDemoBackend } = await import("~/backend/demo");
+  const [{ createDemoBackend }, { chatWithTwoQuestions, seededChats }] = await Promise.all([import("~/backend/demo"), import("~/backend/demo/seeded-chats")]);
   const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
-  const chats = (await backend.chats.list("p-offertes", null)).items;
-  for (const chat of chats) {
-    const questions = (await backend.chats.messages("p-offertes", chat.id)).filter((message) => message.role === "user");
-    const second = questions[1];
-    if (second) {
-      CHAT = chat.id;
-      SECOND_QUESTION = second.id;
-      break;
-    }
-  }
-  if (!CHAT) throw new Error("geen chat met twee vragen in de demo");
-  OTHER_CHAT = chats.find((chat) => chat.id !== CHAT)?.id ?? "";
+  const chat = await chatWithTwoQuestions(backend, "p-offertes");
+  CHAT = chat.id;
+  SECOND_QUESTION = chat.questionIds[1] ?? "";
+  OTHER_CHAT = (await seededChats(backend, "p-offertes")).find((entry) => entry.id !== CHAT)?.id ?? "";
   if (!OTHER_CHAT) throw new Error("geen tweede chat in de demo");
 });
 const LONG: ShareNote = { path: "10 Projects/Alfa/Lang.md", content: Array.from({ length: 30 }, (_, i) => `Regel ${i + 1}`).join("\n"), previous: null, appends: false };

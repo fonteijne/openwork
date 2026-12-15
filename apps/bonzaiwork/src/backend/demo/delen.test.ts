@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, Message, QuestionRequest } from "../types";
 import { createDemoBackend } from "./index";
 import { planReply, type PlanContext, type Step } from "./replies";
+import { chatWithTwoQuestions, seededChats } from "./seeded-chats";
 
 // The demo agent takes seconds per step, like the real one. Time runs on a ticker.
 const realInterval = globalThis.setInterval;
@@ -34,22 +35,6 @@ async function startDelen(backend: Backend, projectId: string, command: string, 
   await backend.chats.send(projectId, chatId, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command, skills: [] });
   const question = await until(async () => (await backend.interactions.questions(projectId, chatId))[0], "de vraag");
   return { chatId, question };
-}
-
-const userTexts = (messages: Message[]) => messages.filter((message) => message.role === "user").map((message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""));
-
-/**
- * The seeded chats of a project, read from the demo itself (no name written out here): each with its
- * title and what the person asked in it. `asked` holds two questions or more for the chat `/delen` is tried in.
- */
-async function seededChats(backend: Backend, projectId: string): Promise<Array<{ id: string; title: string; asked: string[] }>> {
-  const { items } = await backend.chats.list(projectId, null);
-  return Promise.all(items.map(async (chat) => ({ id: chat.id, title: chat.title, asked: userTexts(await backend.chats.messages(projectId, chat.id)) })));
-}
-async function chatWithTwoQuestions(backend: Backend, projectId: string) {
-  const chat = (await seededChats(backend, projectId)).find((entry) => entry.asked.length >= 2);
-  if (!chat) throw new Error("geen chat met twee vragen in de demo");
-  return chat;
 }
 
 const textOf = (messages: Message[]) => messages.filter((message) => message.role === "assistant").flatMap((message) => message.parts).map((part) => (part.type === "text" ? part.text : "")).join("");
