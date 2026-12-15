@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, type ReactNode } from "react";
-import { Check, CircleAlert, CloudOff, LoaderCircle, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, CircleAlert, CloudOff, LoaderCircle, RefreshCw, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { ATTENTION_KEYS, keys, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
@@ -16,7 +16,7 @@ import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 
-import { COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForLine, shareNotice, splitLines } from "./share-model";
+import { CHANGE_WAIT_MS, COLLAPSE_LINES, diffLines, diffRows, noteKind, sameSeen, shareChanged, shareForLine, shareNotice, shareSeen, splitLines } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -142,32 +142,71 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // B3: the card holds on to what it showed. When that changes (a new proposal in its place, other
+  // content, another author) it says so, and a click or ⏎ only counts after a short wait; a card that
+  // just appeared waits too, so nothing that landed under the pointer is decided unseen.
+  const now = useMemo(() => shareSeen(share), [share]);
+  const [seen, setSeen] = useState(now);
+  const [own, setOwn] = useState<HistoryAuthor | null>(null);
+  const [changes, setChanges] = useState(0);
+  const [settling, setSettling] = useState(true);
+  if (!sameSeen(seen, now)) {
+    setSeen(now);
+    if (shareChanged(seen, now, own)) {
+      setChanges(changes + 1);
+      setSettling(true);
+      setProblem(null);
+    }
+  }
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), CHANGE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [settling, changes]);
+  // An answer about what the card showed before a change does not belong on what it shows now.
+  const latestChanges = useRef(changes);
+  useEffect(() => {
+    latestChanges.current = changes;
+  }, [changes]);
+  const deciding = useRef(false);
+
   const needsAuthor = share.author === null;
   const suggested = author.data?.author ?? author.data?.suggested ?? null;
   const shownName = name ?? suggested?.name ?? "";
   const shownEmail = email ?? suggested?.email ?? "";
   const authorOk = !needsAuthor || (shownName.trim().length > 0 && /^\S+@\S+$/.test(shownEmail.trim()));
   const working = busy || share.state === "sharing";
-  const canShare = share.state === "open" && !working && authorOk && share.notes.length > 0;
+  const canDecide = share.state === "open" && !working && !settling;
+  const canShare = canDecide && authorOk && share.notes.length > 0;
 
   const decide = async (decision: "accept" | "reject") => {
-    if (working || share.state !== "open") return;
+    if (deciding.current || !canDecide || (decision === "accept" && !canShare)) return;
+    deciding.current = true;
+    const about = changes;
     setBusy(true);
     setProblem(null);
     try {
+      // The version this card showed, never a newer one: the server refuses a proposal that changed.
+      let version = share.version;
       if (decision === "accept" && needsAuthor) {
         const chosen: HistoryAuthor = { name: shownName.trim(), email: shownEmail.trim() };
+        setOwn(chosen);
         await backend.brains.setAuthor(chosen);
         await client.invalidateQueries({ queryKey: keys.brainAuthor });
+        // The version covers the author: fetch the proposal again and decide with its new version, but
+        // only when nothing else changed than the author just entered. Otherwise the card shows the change.
+        const fresh = (await client.fetchQuery({ queryKey: keys.shares, queryFn: () => backend.brains.shares(), staleTime: 0 })).find((entry) => entry.id === share.id);
+        if (!fresh || fresh.state !== "open" || shareChanged(shareSeen(share), shareSeen(fresh), chosen)) return;
+        version = fresh.version;
       }
-      // The version this card showed, never a newer one: the server refuses a proposal that changed.
-      const result = await backend.brains.decideShare(share.id, decision, share.version);
+      const result = await backend.brains.decideShare(share.id, decision, version);
       if (result.state === "rejected") toast(copy.share.rejected);
     } catch (failure) {
-      setProblem(errorText(failure));
+      if (latestChanges.current === about) setProblem(errorText(failure));
     } finally {
-      setBusy(false);
       await refresh();
+      setBusy(false);
+      deciding.current = false;
     }
   };
 
@@ -206,7 +245,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
               {copy.share.share}
               <Kbd>⏎</Kbd>
             </Button>
-            <Button variant="ghost" disabled={share.state !== "open"} onClick={() => void decide("reject")}>
+            <Button variant="ghost" disabled={!canDecide} onClick={() => void decide("reject")}>
               {copy.share.reject}
               <Kbd>esc</Kbd>
             </Button>
@@ -214,6 +253,12 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
         )
       }
     >
+      {changes > 0 ? (
+        <p role="alert" data-testid="share-changed" className="mb-3 flex items-center gap-1.5 text-sm font-medium text-warning-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+          <RefreshCw aria-hidden="true" />
+          {copy.share.errors.changed}
+        </p>
+      ) : null}
       {problem ? (
         <p role="alert" className="mb-3 text-sm text-destructive-foreground">
           {problem}

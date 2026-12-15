@@ -324,7 +324,8 @@ export function BrainCards(props: { projectId: string; projectName: string; chat
   const kind = brain ? attentionKind(brain.status) : null;
   if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
   const share = shareForChat(shares.data ?? [], props.chatId);
-  if (share) return <ShareCard key={share.id} share={share} projectName={props.projectName} />;
+  // No key: a new proposal in the same place is a change on the same card, which says so (B3).
+  if (share) return <ShareCard share={share} projectName={props.projectName} />;
   return (
     <>
       <ProposalCards />

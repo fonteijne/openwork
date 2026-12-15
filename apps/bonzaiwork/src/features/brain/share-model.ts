@@ -1,4 +1,4 @@
-import type { ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
+import type { HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 
 /**
@@ -122,6 +122,31 @@ export function diffRows(lines: readonly DiffLine[]): DiffRow[] {
   });
   if (skipped) rows.push({ kind: "gap", lines: skipped });
   return rows;
+}
+
+/** After a share card appeared or changed, this long passes before a click or ⏎ decides it (B3). */
+export const CHANGE_WAIT_MS = 1000;
+
+/** What a share card showed: its content (everything on it but the author), the version sent with the decision, and the author. */
+export type ShareSeen = { content: string; version: string; author: HistoryAuthor | null };
+
+export function shareSeen(share: ShareProposal): ShareSeen {
+  return { content: JSON.stringify([share.id, share.projectId, share.title, share.notes]), version: share.version, author: share.author };
+}
+
+const sameAuthor = (a: HistoryAuthor | null, b: HistoryAuthor | null) => a?.name === b?.name && a?.email === b?.email;
+
+export const sameSeen = (a: ShareSeen, b: ShareSeen) => a.content === b.content && a.version === b.version && sameAuthor(a.author, b.author);
+
+/**
+ * Whether a card's proposal changed from what it showed, so the person has to look again (B3). The
+ * server's version covers the author too: a version that changed only because the author the person
+ * entered on this card (`own`) is now set, is no change.
+ */
+export function shareChanged(shown: ShareSeen, now: ShareSeen, own: HistoryAuthor | null): boolean {
+  if (shown.content !== now.content) return true;
+  if (sameAuthor(shown.author, now.author)) return shown.version !== now.version;
+  return !(shown.author === null && own !== null && sameAuthor(now.author, own));
 }
 
 export type NoteKind = "new" | "changed" | "appended";

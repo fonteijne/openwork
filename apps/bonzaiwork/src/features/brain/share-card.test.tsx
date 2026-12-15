@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
+import { keys } from "~/backend/queries";
 import { BackendError, type Backend, type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 import { AttentionCard } from "../home/attention-cards";
 
 import { BrainCards } from "./cards";
 import { ShareCard, ShareTurnLine } from "./share-card";
+import { CHANGE_WAIT_MS } from "./share-model";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -55,8 +57,10 @@ function stub(shares: ShareProposal[], options: { decide?: Backend["brains"]["de
   return { backend, calls };
 }
 
+let client: QueryClient;
+
+/** Renders into the same tree each time: a second call is the same card receiving new data, not a new card. */
 async function mount(backend: Backend, node: React.ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -73,6 +77,8 @@ async function settle(ms = 30) {
   });
 }
 
+/** The short wait after a card appeared or changed, before it can be decided (B3). */
+const ready = () => settle(CHANGE_WAIT_MS + 50);
 const text = () => document.body.textContent ?? "";
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim().startsWith(label)) ?? null;
 const click = async (target: HTMLElement | null) => {
@@ -92,6 +98,7 @@ function type(input: HTMLInputElement, value: string) {
 const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>("input")].find((entry) => entry.labels?.[0]?.textContent?.startsWith(label)) ?? null;
 
 beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   localStorage.clear();
   host = document.createElement("div");
   document.body.append(host);
@@ -171,21 +178,16 @@ describe("het akkoord", () => {
   it("stuurt precies de versie mee die de kaart toonde", async () => {
     const { backend, calls } = stub([share({ version: "versie-A" })]);
     await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await ready();
     await click(button(copy.share.share));
     expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-A"]]);
   });
 
-  it("stuurt na een verandering van het voorstel de nieuwe versie, de versie van wat nu op de kaart staat", async () => {
-    const { backend, calls } = stub([]);
-    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
-    await mount(backend, <ShareCard share={share({ version: "versie-B" })} projectName="Offertes 2026" />);
-    await click(button(copy.share.share));
-    expect(calls.decide.map((call) => call[2])).toEqual(["versie-B"]);
-  });
 
   it("stuurt bij Niet delen de versie ook mee", async () => {
     const { backend, calls } = stub([]);
     await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await ready();
     await click(button(copy.share.reject));
     expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-A"]]);
   });
@@ -202,6 +204,7 @@ describe("het akkoord", () => {
     const live: Backend = { ...backend, brains: { ...backend.brains, shares: async () => structuredClone(list) } };
     await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     expect(text()).toContain("Overleg over Alfa");
+    await ready();
     await click(button(copy.share.share));
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(copy.share.errors.changed);
     await act(async () => {
@@ -214,9 +217,185 @@ describe("het akkoord", () => {
     for (const code of ["proposal_not_found", "share_changed", "share_decided", "author_missing", "read_only"]) {
       const { backend } = stub([], { decide: async () => Promise.reject(new BackendError(code, `De zin van de backend bij ${code}`, 409)) });
       await mount(backend, <ShareCard key={code} share={share()} projectName="Offertes 2026" />);
+      await ready();
       await click(button(copy.share.share));
       expect(document.querySelector('[role="alert"]')?.textContent).toBe(`De zin van de backend bij ${code}`);
     }
+  });
+});
+
+
+/**
+ * B3: the person can never agree to something they did not see. Every way a click or ⏎ could land on
+ * other content than was read, played out: the card holds on to what it showed, says so when that
+ * changes, and only takes a decision after a short wait, with the version of what is on it now.
+ */
+describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
+  const changedNotice = () => document.querySelector('[data-testid="share-changed"]');
+  const card = () => document.querySelector<HTMLElement>('[data-testid="share-card"]');
+  const press = async (key: string) => {
+    const target = card();
+    if (!target) throw new Error("geen kaart");
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    await settle();
+  };
+
+  it("een kaart die net verscheen, op de plek van iets anders, neemt een klik meteen erna niet aan", async () => {
+    const { backend, calls } = stub([share()]);
+    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+    await ready();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-1"]]);
+  });
+
+  it("een nieuw voorstel met een nieuw id op dezelfde plek: zichtbaar veranderd, een klik meteen erna keurt niets goed", async () => {
+    let list = [share({ id: "share_a", version: "versie-A", title: "Eerste voorstel" })];
+    const { backend, calls } = stub([]);
+    const live: Backend = { ...backend, brains: { ...backend.brains, shares: async () => structuredClone(list) } };
+    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await ready();
+    expect(changedNotice()).toBeNull();
+    list = [share({ id: "share_b", version: "versie-B", title: "Tweede voorstel", at: NOW + 1 })];
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: keys.shares });
+    });
+    await settle();
+    expect(text()).toContain("Tweede voorstel");
+    expect(changedNotice()?.textContent).toBe(copy.share.errors.changed);
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+    await ready();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([["share_b", "accept", "versie-B"]]);
+  });
+
+  it("hetzelfde id met een andere versie: zichtbaar veranderd, en daarna de versie van wat er nu staat", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await ready();
+    await mount(backend, <ShareCard share={share({ version: "versie-B", title: "Andere titel" })} projectName="Offertes 2026" />);
+    expect(changedNotice()).not.toBeNull();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+    await ready();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-B"]]);
+  });
+
+  it("hetzelfde id en dezelfde versie met andere inhoud: ook dat is een verandering", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    const other: ShareNote[] = [{ path: "10 Projects/Alfa/Anders.md", content: "Iets anders\n", previous: null, appends: false }];
+    await mount(backend, <ShareCard share={share({ notes: other })} projectName="Offertes 2026" />);
+    expect(changedNotice()).not.toBeNull();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+  });
+
+  it("een andere auteur: zichtbaar veranderd en niet meteen te delen", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    await mount(backend, <ShareCard share={share({ author: { name: "Iemand anders", email: "anders@voorbeeld.nl" } })} projectName="Offertes 2026" />);
+    expect(text()).toContain(copy.share.as("Iemand anders", "anders@voorbeeld.nl"));
+    expect(changedNotice()).not.toBeNull();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+  });
+
+  it("na naam en e-mail op de kaart: haalt het voorstel opnieuw op en deelt met de versie die de auteur dekt", async () => {
+    const author = { name: "De planner", email: "planner@voorbeeld.nl" };
+    let list = [share({ author: null, version: "zonder-auteur" })];
+    const { backend, calls } = stub([], { author: null });
+    const live: Backend = {
+      ...backend,
+      brains: {
+        ...backend.brains,
+        shares: async () => structuredClone(list),
+        setAuthor: async (chosen) => {
+          calls.setAuthor.push(chosen);
+          list = [share({ author: chosen, version: "met-auteur" })];
+        },
+      },
+    };
+    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    type(field(copy.share.authorName) as HTMLInputElement, author.name);
+    type(field(copy.share.authorEmail) as HTMLInputElement, author.email);
+    await ready();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "met-auteur"]]);
+    expect(changedNotice()).toBeNull();
+  });
+
+  it("na naam en e-mail op de kaart: is er meer veranderd dan de auteur, dan deelt hij niet en vraagt hij opnieuw om aandacht", async () => {
+    let list = [share({ author: null, version: "zonder-auteur" })];
+    const { backend, calls } = stub([], { author: null });
+    const live: Backend = {
+      ...backend,
+      brains: {
+        ...backend.brains,
+        shares: async () => structuredClone(list),
+        setAuthor: async (chosen) => {
+          list = [share({ author: chosen, version: "anders", title: "Een andere titel" })];
+        },
+      },
+    };
+    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    type(field(copy.share.authorName) as HTMLInputElement, "De planner");
+    type(field(copy.share.authorEmail) as HTMLInputElement, "planner@voorbeeld.nl");
+    await ready();
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+    expect(text()).toContain("Een andere titel");
+    expect(changedNotice()).not.toBeNull();
+  });
+
+  it("⏎ terwijl de kaart net wisselde, doet niets; daarna deelt ⏎ wat er nu staat", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
+    await ready();
+    await mount(backend, <ShareCard share={share({ version: "versie-B" })} projectName="Offertes 2026" />);
+    await press("Enter");
+    await press("Escape");
+    expect(calls.decide).toEqual([]);
+    await ready();
+    await press("Enter");
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-B"]]);
+  });
+
+  it("een dubbele klik deelt één keer", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    const target = button(copy.share.share);
+    await act(async () => {
+      target?.click();
+      target?.click();
+    });
+    await settle();
+    expect(calls.decide).toHaveLength(1);
+  });
+
+  it("een antwoord over het vorige voorstel dat later binnenkomt, komt niet op de kaart van het nieuwe", async () => {
+    let fail: (reason: unknown) => void = () => undefined;
+    const { backend } = stub([], { decide: () => new Promise((_resolve, reject) => { fail = reject; }) });
+    await mount(backend, <ShareCard share={share({ id: "share_a", version: "versie-A" })} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.share));
+    await mount(backend, <ShareCard share={share({ id: "share_b", version: "versie-B", title: "Tweede voorstel" })} projectName="Offertes 2026" />);
+    await act(async () => {
+      fail(new BackendError("share_decided", copy.share.errors.decided, 409));
+    });
+    await settle();
+    expect(text()).toContain("Tweede voorstel");
+    expect(text()).not.toContain(copy.share.errors.decided);
+    expect(changedNotice()).not.toBeNull();
   });
 });
 
@@ -229,6 +408,7 @@ describe("naam en e-mail (R9)", () => {
     // De suggestie staat erin, maar wordt pas gebruikt na jouw klik.
     expect(field(copy.share.authorName)?.value).toBe("Voorgesteld");
     type(field(copy.share.authorName) as HTMLInputElement, "");
+    await ready();
     expect(button(copy.share.share)?.disabled).toBe(true);
     await click(button(copy.share.share));
     expect(calls.decide).toEqual([]);
@@ -248,6 +428,10 @@ describe("naam en e-mail (R9)", () => {
           order.push("setAuthor");
           calls.setAuthor.push(author);
         },
+        shares: async () => {
+          order.push("shares");
+          return [share({ author: calls.setAuthor.at(-1) ?? null })];
+        },
         decideShare: async (id, decision, version) => {
           order.push("decideShare");
           calls.decide.push([id, decision, version]);
@@ -258,8 +442,9 @@ describe("naam en e-mail (R9)", () => {
     await mount(wrapped, <ShareCard share={share({ author: null })} projectName="Offertes 2026" />);
     type(field(copy.share.authorName) as HTMLInputElement, "De planner");
     type(field(copy.share.authorEmail) as HTMLInputElement, "planner@voorbeeld.nl");
+    await ready();
     await click(button(copy.share.share));
-    expect(order).toEqual(["setAuthor", "decideShare"]);
+    expect(order).toEqual(["setAuthor", "shares", "decideShare"]);
     expect(calls.setAuthor).toEqual([{ name: "De planner", email: "planner@voorbeeld.nl" }]);
   });
 });
