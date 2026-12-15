@@ -1,3 +1,5 @@
+import { PROJECTS_FOLDER } from "./project-folder.ts";
+
 /**
  * What a shared brain can bring that runs code on the user's laptop, and how
  * BonzaiWork keeps it out of the folder until that user trusts it (plan §7.1;
@@ -139,7 +141,12 @@ export function personalExcludes(excluded: readonly string[]): string[] {
   const folders = [...ALWAYS_EXCLUDED_FOLDERS, ...excluded]
     .map((folder) => folder.replace(/^\/+|\/+$/g, ""))
     .filter((folder) => folder && !folder.includes(".."));
-  return ["*", "!*/", "!*.md", ...PERSONAL_HARNESS_FOLDERS.map((folder) => `!/${folder}**`), ...[...new Set(folders)].map((folder) => `/${folder.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`)}/`)];
+  return [
+    "*", "!*/", "!*.md", ...PERSONAL_HARNESS_FOLDERS.map((folder) => `!/${folder}**`), ...[...new Set(folders)].map((folder) => `/${folder.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`)}/`),
+    // The link to a project's shared layer (context-layer.ts, `SHARED_LINK`) directly in a werkmap: no `/` at the
+    // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).
+    `/${PROJECTS_FOLDER}/*/_gedeeld`,
+  ];
 }
 
 export function withLocalExcludes(current: string, extra: readonly string[] = []): string {

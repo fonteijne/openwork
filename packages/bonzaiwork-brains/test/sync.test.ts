@@ -256,6 +256,40 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(turn.status.unshared).toEqual([{ path: "knowledge/groot.md", reason: "too_large" }]);
   });
 
+  // Delen-op-verzoek fase 4 (K6): the link to a project's shared layer never takes the team's notes
+  // into the personal brain's history. On Linux and macOS git sees the link as one item; Git for
+  // Windows may see the junction as a folder, which the real folder here plays.
+  for (const kind of ["een link", "een echte map"] as const) {
+    test(`_gedeeld in een werkmap als ${kind}: niets ervan in de geschiedenis, en niet gemeld; elders telt een map _gedeeld gewoon`, async () => {
+      world = await createWorld();
+      const a = await world.device("Anna");
+      const team = join(world.root, "kloon");
+      await mkdir(join(team, "kennis"), { recursive: true });
+      await writeFile(join(team, "AGENTS.md"), "# Team\n");
+      await writeFile(join(team, "kennis", "notitie.md"), "# Van het team\n");
+      await mkdir(join(a.path, "10 Projects", "Alfa"), { recursive: true });
+      const shared = join(a.path, "10 Projects", "Alfa", "_gedeeld");
+      if (kind === "een link") await symlink(team, shared, "dir");
+      else {
+        await mkdir(join(shared, "kennis"), { recursive: true });
+        await writeFile(join(shared, "AGENTS.md"), "# Team\n");
+        await writeFile(join(shared, "kennis", "notitie.md"), "# Van het team\n");
+      }
+      await a.write("10 Projects/Alfa/notulen.md", "# Notulen\n");
+      await a.write("30 Resources/_gedeeld/eigen.md", "# Van mij\n");
+      const turn = await a.sync.finishTurn({ title: "Werkmap", chatId: "ses_w" });
+      expect(turn.shared).toBe(true);
+      const tracked = (await a.git(["ls-files"])).stdout.trim().split("\n");
+      expect(tracked).toContain("10 Projects/Alfa/notulen.md");
+      expect(tracked).toContain("30 Resources/_gedeeld/eigen.md");
+      expect(tracked.filter((path) => path.includes("Alfa/_gedeeld"))).toEqual([]);
+      expect(turn.status.unshared).toEqual([]);
+      expect((await a.git(["status", "--porcelain", "--ignored=no"])).stdout.trim()).toBe("");
+      // The team's files are still there.
+      expect(await readFile(join(team, "kennis", "notitie.md"), "utf8")).toBe("# Van het team\n");
+    });
+  }
+
   test("een geheim blokkeert de hele commit", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
