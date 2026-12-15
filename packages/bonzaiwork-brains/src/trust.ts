@@ -332,6 +332,44 @@ export function keptName(part: string, number = 1): string {
   return dot > 0 ? `${part.slice(0, dot)}${mark}${part.slice(dot)}` : `${part}${mark}`;
 }
 
+/**
+ * Where each file goes in a copy kept in a werkmap (sync.ts `keepShared`, sharing.ts `keep`), all decided before anything
+ * is written: never a name an engine loads as instructions (`keptName`, S6), and in every folder every name its own,
+ * files and folders together and also as a disk that does not tell case apart reads it (`pathKey`). A name that is taken
+ * gets a number (`AGENTS (bewaard 2).md`), a folder as well as a file (ronde 7 Z4, ronde 8 V1), so that keeping never
+ * fails on a name; files whose names stay as they are go first, so that only a new name gets a number. Folders that
+ * `pathKey` reads as one stay one folder.
+ */
+export function keptPaths<T>(files: ReadonlyArray<readonly [readonly string[], T]>): Array<[string[], T]> {
+  /** Per target folder: the names in it (`pathKey`), and per source folder below it the name it got. */
+  type Folder = { names: Set<string>; folders: Map<string, [string, Folder]> };
+  const top: Folder = { names: new Set(), folders: new Map() };
+  const claim = (folder: Folder, part: string): string => {
+    for (let number = 1; ; number += 1) {
+      const name = keptName(part, number);
+      if (folder.names.has(pathKey(name))) continue;
+      folder.names.add(pathKey(name));
+      return name;
+    }
+  };
+  const unchanged = (parts: readonly string[]) => parts.every((part) => keptName(part) === part);
+  const ordered = [...files.filter(([parts]) => unchanged(parts)), ...files.filter(([parts]) => !unchanged(parts))];
+  return ordered.map(([parts, content]): [string[], T] => {
+    const target: string[] = [];
+    let folder = top;
+    for (const part of parts.slice(0, -1)) {
+      let below = folder.folders.get(pathKey(part));
+      if (!below) {
+        below = [claim(folder, part), { names: new Set(), folders: new Map() }];
+        folder.folders.set(pathKey(part), below);
+      }
+      target.push(below[0]);
+      folder = below[1];
+    }
+    return [[...target, claim(folder, parts[parts.length - 1])], content];
+  });
+}
+
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";
 

@@ -136,6 +136,21 @@ export async function writeNewFileIn(root: string, parts: readonly string[], con
   await writeNewFile(join(at, parts[parts.length - 1]), content);
 }
 
+/**
+ * A new folder `name` in `parent` (`freshFolder`) with these files (`writeNewFileIn`), whole or not at all: when one of
+ * them cannot be written, the folder goes again with what was written in it (ronde 8, V1). Returns its path.
+ */
+export async function writeNewTree(parent: string, name: string, files: ReadonlyArray<readonly [readonly string[], Uint8Array]>): Promise<string> {
+  const folder = await freshFolder(parent, name);
+  try {
+    for (const [parts, content] of files) await writeNewFileIn(folder, parts, content);
+    return folder;
+  } catch (error) {
+    await removeTree(folder).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** What a JSON file the server keeps for itself held at the start (`readKeptJson`). */
 export type KeptJson<T> =
   | { kind: "read"; value: T }

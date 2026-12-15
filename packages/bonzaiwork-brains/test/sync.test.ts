@@ -819,6 +819,35 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
   });
 
+  test("een map die door de nieuwe naam botst met een echt bestand, krijgt een nummer, in beide richtingen (ronde 8, V1)", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await layer.write("map/AGENTS (bewaard).md", "een echt bestand\n");
+    await layer.write("map/AGENTS.md/notitie.md", "in een map die AGENTS.md heet\n");
+    await layer.write("CLAUDE (bewaard).md/echt.md", "in een echte map\n");
+    await layer.write("CLAUDE.md", "mijn claude\n");
+    for (let round = 0; round < 2; round += 1) {
+      expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+      expect(await clean(layer)).toBe("");
+    }
+    expect(await kept(layer)).toHaveLength(1);
+    expect(await keptFile(layer, "map/AGENTS (bewaard).md")).toBe("een echt bestand\n");
+    expect(await keptFile(layer, "map/AGENTS (bewaard 2).md/notitie.md")).toBe("in een map die AGENTS.md heet\n");
+    expect(await keptFile(layer, "CLAUDE (bewaard).md/echt.md")).toBe("in een echte map\n");
+    expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
+  });
+
+  test("een kopie die halverwege niet geschreven kan worden, laat niets half in _bewaard achter (ronde 8, V1)", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    // Two names a disk that does not tell case apart reads as one: the second gets " (bewaard 2)" and is then too long to write.
+    const long = `${"n".repeat(247)}.md`;
+    await layer.write(`a/${long}`, "eerst\n");
+    await layer.write(`a/${long.toUpperCase()}`, "daarna\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "error", error: SYNC_MESSAGES.keepFailed });
+    expect(await readdir(join(layer.werkmap, "_bewaard"))).toEqual([]);
+  });
+
   test("een gewijzigd bestand: eerst een kopie in de werkmap, dan de stand van het team; in de kloon blijft niets achter", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n", ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: x\n---\n\nTeam\n" });

@@ -9,9 +9,9 @@ import { applyTemplate } from "./template.ts";
 import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
+import { plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewTree } from "./plain-fs.ts";
 import { noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
-import { KEPT_FOLDER, keptName, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
+import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -1224,8 +1224,7 @@ export class BrainSync {
         if (!content) throw new Error("a file changed while it was kept");
         contents.push([parts, content]);
       }
-      const folder = await freshFolder(kept, stampOf(this.now(), true));
-      for (const [parts, content] of keptPaths(contents)) await writeNewFileIn(folder, parts, content);
+      const folder = await writeNewTree(kept, stampOf(this.now(), true), keptPaths(contents));
       this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
       return true;
     } catch (error) {
@@ -1884,29 +1883,6 @@ export class BrainSync {
 }
 
 /** `YYYYMMDD-HHMM` (UTC), with seconds when two copies in one minute must not meet: a folder name under `_bewaard/`. */
-/**
- * Where each file goes in a copy kept in a werkmap (`keepShared`), all decided before anything is written: never a
- * name an engine loads as instructions (`keptName`, S6), and every name its own, also as a disk that does not tell
- * case apart reads it (`pathKey`). A name that is taken gets a number (`AGENTS (bewaard 2).md`, ronde 7 Z4, S4), so
- * that keeping never fails on a name; names kept as they are go first, so that only a new name gets a number.
- */
-function keptPaths<T>(files: ReadonlyArray<readonly [readonly string[], T]>): Array<[string[], T]> {
-  const taken = new Set<string>();
-  const unchanged = (parts: readonly string[]) => parts.every((part) => keptName(part) === part);
-  const ordered = [...files.filter(([parts]) => unchanged(parts)), ...files.filter(([parts]) => !unchanged(parts))];
-  return ordered.map(([parts, content]): [string[], T] => {
-    const folders = parts.slice(0, -1).map((part) => keptName(part));
-    for (let at = 1; at <= folders.length; at += 1) taken.add(pathKey(folders.slice(0, at).join("/")));
-    for (let number = 1; ; number += 1) {
-      const target = [...folders, keptName(parts[parts.length - 1], number)];
-      const key = pathKey(target.join("/"));
-      if (taken.has(key)) continue;
-      taken.add(key);
-      return [target, content];
-    }
-  });
-}
-
 export function stampOf(at: number, seconds: boolean): string {
   return new Date(at).toISOString().slice(0, seconds ? 19 : 16).replace(/[-:]/g, "").replace("T", "-");
 }
