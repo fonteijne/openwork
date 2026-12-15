@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { splitPath, foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -244,5 +244,16 @@ describe("foldedNotes (U2)", () => {
   it("noemt alleen wat lang is en nog niet geopend", () => {
     expect(foldedNotes([long, short], new Set(), new Set())).toEqual(["Lang.md"]);
     expect(foldedNotes([long, short], new Set(), new Set(["Lang.md"]))).toEqual([]);
+  });
+});
+
+describe("splitPath (U4)", () => {
+  it("zet map en naam samen weer om tot het hele pad", () => {
+    for (const path of ["a/b/c.md", "c.md", "_system/Index.md"]) {
+      const { folder, name } = splitPath(path);
+      expect(folder + name).toBe(path);
+    }
+    expect(splitPath("a/b/c.md")).toEqual({ folder: "a/b/", name: "c.md" });
+    expect(splitPath("c.md")).toEqual({ folder: "", name: "c.md" });
   });
 });

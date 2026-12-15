@@ -17,7 +17,7 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 
 import { rememberDeclined, useDeclinedShares } from "./share-declined";
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, type ShareLine } from "./share-model";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, splitPath, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -102,18 +102,32 @@ function Diff(props: { note: ShareNote }) {
 function NoteView(props: { note: ShareNote; whole: boolean; open: boolean; onWhole: () => void; onOpen: () => void }) {
   const { note, whole } = props;
   const kind = noteKind(note);
+  const { folder, name } = splitPath(note.path);
   const comparable = note.previous !== null;
   const foldable = useMemo(() => isFoldable(note, whole), [note, whole]);
   return (
     <li className="py-3 first:pt-0 last:pb-0" data-testid="share-note">
+      {/* The folders small above, the note's name large: the whole place stays readable, in one piece (U4). */}
       <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 break-all text-sm font-semibold text-foreground">{note.path}</span>
+        <span className="min-w-0 break-all" data-testid="share-note-path">
+          {folder ? (
+            <span className="block text-xs text-muted-foreground" data-testid="share-note-folder">
+              {folder}
+            </span>
+          ) : null}
+          <span className="block text-base font-semibold leading-snug text-foreground" data-testid="share-note-name">
+            {name}
+          </span>
+        </span>
         <Chip size="sm">{copy.share.noteKind[kind]}</Chip>
         {comparable ? (
           <Button variant="quiet" size="sm" className="ms-auto" onClick={props.onWhole}>
             {whole ? copy.share.showChanges : copy.share.showWhole}
           </Button>
         ) : null}
+        <p className="basis-full text-xs text-muted-foreground" data-testid="share-note-hint">
+          {copy.share.noteKindHint[kind]}
+        </p>
       </div>
       <Folded foldable={foldable} open={props.open} onToggle={props.onOpen}>
         {comparable && !whole ? <Diff note={note} /> : <WholeText content={note.content} />}

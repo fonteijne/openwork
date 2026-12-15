@@ -168,6 +168,12 @@ export function shareChanged(shown: ShareSeen, now: ShareSeen, own: HistoryAutho
   return !(shown.author === null && own !== null && sameAuthor(now.author, own));
 }
 
+/** A note's place split for the card: the folders (with their closing slash, "" at the top) and the name. Together they are the whole path (U4). */
+export function splitPath(path: string): { folder: string; name: string } {
+  const at = path.lastIndexOf("/");
+  return at < 0 ? { folder: "", name: path } : { folder: path.slice(0, at + 1), name: path.slice(at + 1) };
+}
+
 export type NoteKind = "new" | "changed" | "appended";
 
 /** New (the team has nothing there), changed, or an addition to a note the team and the person both extend. */

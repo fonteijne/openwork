@@ -1337,6 +1337,12 @@ export const copy = {
     as: (name: string, email: string) => `Als ${name} (${email})`,
     notes: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
     noteKind: { new: "Nieuw", changed: "Gewijzigd", appended: "Aanvulling" },
+    /** One line under a note's name: what the label means for the team's copy (U4). */
+    noteKindHint: {
+      new: "Nieuw: deze notitie staat nog niet bij het team.",
+      changed: "Gewijzigd: deze notitie staat al bij het team; hieronder zie je wat er verandert.",
+      appended: "Aanvulling: deze regels komen erbij in een bestand van het team.",
+    },
     /** Reads before a changed note's lines: what the colours mean, for assistive tech too. */
     added: "Erbij",
     removed: "Weg",

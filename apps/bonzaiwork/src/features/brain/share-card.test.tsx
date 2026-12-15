@@ -525,6 +525,38 @@ describe("de tekst staat teken voor teken op de kaart (U3)", () => {
   });
 });
 
+/** U4: the labels are explained in a line, and a note is named large with its folders small above. */
+describe("het label en de plek van een notitie (U4)", () => {
+  it("legt bij elke notitie het label uit in één regel onder het pad", async () => {
+    const notes: ShareNote[] = [
+      { path: "Map/Nieuw.md", content: "x\n", previous: null, appends: false },
+      { path: "Map/Gewijzigd.md", content: "b\n", previous: "a\n", appends: false },
+      { path: "_system/Index.md", content: "a\nb\n", previous: "a\n", appends: true },
+    ];
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
+    const hints = [...document.querySelectorAll('[data-testid="share-note-hint"]')].map((hint) => hint.textContent);
+    expect(hints).toEqual([copy.share.noteKindHint.new, copy.share.noteKindHint.changed, copy.share.noteKindHint.appended]);
+    expect(copy.share.noteKindHint.appended).toBe("Aanvulling: deze regels komen erbij in een bestand van het team.");
+  });
+
+  it("toont de naam groot met de map klein erboven, en de hele plek blijft te lezen", async () => {
+    const path = "10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg.md";
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: [{ path, content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-note-name"]')?.textContent).toBe("2026-12-15 Overleg.md");
+    expect(document.querySelector('[data-testid="share-note-folder"]')?.textContent).toBe("10 Projects/Alfa/Resources/Meetings/");
+    expect(document.querySelector('[data-testid="share-note-path"]')?.textContent).toBe(path);
+  });
+
+  it("een notitie op het hoogste niveau heeft geen maplijn", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "Los.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-note-folder"]')).toBeNull();
+    expect(document.querySelector('[data-testid="share-note-name"]')?.textContent).toBe("Los.md");
+  });
+});
+
 describe("naam en e-mail (R9)", () => {
   it("laat zonder ingestelde naam en e-mail niet delen, en vraagt ze op de kaart", async () => {
     const { backend, calls } = stub([], { author: null });
