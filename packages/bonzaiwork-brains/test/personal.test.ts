@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { callBrainTool, contentVersion, handleMcpRequest, type PersonalAccess, type TeamBrain } from "../src/mcp.ts";
-import { brainPath, composeInstructions, isCloudFolder, PERSONAL_INSTRUCTIONS_LIMIT } from "../src/personal.ts";
+import { brainPath, composeInstructions, engineFindsPersonal, INSTRUCTION_FILES, isCloudFolder, PERSONAL_INSTRUCTIONS_LIMIT } from "../src/personal.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
 
@@ -79,6 +79,33 @@ describe("paden en instructies", () => {
     const big = await composeInstructions(root);
     expect(big.truncated).toBe(true);
     expect(big.text).toContain("Ingekort");
+  });
+
+  test("AGENTS.md van het persoonlijke brein één keer: niet in de globale instructies als het brein in de thuismap ligt, wel daarbuiten (K3, D9)", async () => {
+    const home = await mkdtemp(join(tmpdir(), "thuis-"));
+    cleanup.push(home);
+    const inside = join(home, "BonzaiWork", "Persoonlijk");
+    const outside = await vault();
+    for (const root of [inside, outside]) {
+      await mkdir(join(root, "_meta"), { recursive: true });
+      await writeFile(join(root, "AGENTS.md"), "# ROUTER-VAN-MIJ\n");
+      await writeFile(join(root, "_meta/voorkeuren.md"), "Samenvattingen in drie punten.\n");
+      await writeFile(join(root, "SOUL.md"), "Ik ben Bonzai.\n");
+    }
+    const byEngine = await composeInstructions(inside, home);
+    expect(byEngine.text).not.toContain("ROUTER-VAN-MIJ");
+    expect(byEngine.text).toContain("Samenvattingen in drie punten.");
+    expect(byEngine.text).toContain("Ik ben Bonzai.");
+    expect(byEngine.text).toContain("die apart meekomt");
+    const elsewhere = await composeInstructions(outside, home);
+    expect(elsewhere.text).toContain("ROUTER-VAN-MIJ");
+    expect(elsewhere.text).not.toContain("die apart meekomt");
+    // The home folder itself is not "in" it; and the list that keeps these files closed for the tools stays whole.
+    expect((await composeInstructions(home, home)).text).not.toContain("die apart meekomt");
+    expect(engineFindsPersonal(inside, home)).toBe(true);
+    expect(engineFindsPersonal(outside, home)).toBe(false);
+    expect(engineFindsPersonal(home, home)).toBe(false);
+    expect(INSTRUCTION_FILES).toContain("AGENTS.md");
   });
 
   test("de app-regels zeggen waar de gedeelde laag van een project staat: lezen in _gedeeld/, niet schrijven, paden van het team zijn paden daarin", async () => {

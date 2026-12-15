@@ -45,6 +45,9 @@ export const APP_RULES = `# Werken in BonzaiWork
  */
 const PERSONAL_PATHS = "Dit komt uit het persoonlijke brein. Een pad hieronder is een pad in dat brein: buiten het project \"Mijn agent\" lees en schrijf je het met de `persoonlijk_brein_*`-tools, niet in het project van de chat.";
 
+/** The personal `AGENTS.md` that the engine brings itself (`engineFindsPersonal`) names paths in that brain too. */
+const PERSONAL_AGENTS_BY_ENGINE = "Dat geldt ook voor de `AGENTS.md` van het persoonlijke brein, die apart meekomt.";
+
 /** N6: what goes into every chat, at most. */
 export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
 
@@ -60,13 +63,31 @@ export type IdentityFile = (typeof IDENTITY_FILES)[number];
 /** What goes into every chat, in this order; only the user changes these files (plan §7.3). */
 export const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", PREFERENCES_FILE, ...IDENTITY_FILES];
 
+/**
+ * The engine looks for `AGENTS.md` and `.opencode/` from a chat's folder up to the home folder when
+ * the chat is below it, and else no higher than the project (kaart fase 4, punt 1). Every chat runs
+ * in Mijn agent or a werkmap below it (V9): a personal brain in the home folder brings its own
+ * `AGENTS.md`, skills and commands into every chat by itself; one elsewhere (`D:\Brein`) does not
+ * (D9). The home folder itself does not count.
+ */
+export function engineFindsPersonal(personalRoot: string, home: string = homedir()): boolean {
+  const inside = relative(resolve(home), resolve(personalRoot));
+  return inside !== "" && !inside.startsWith("..") && !isAbsolute(inside);
+}
+
 export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean };
 
-/** App rules plus the personal `AGENTS.md`, preferences, `SOUL.md` and `USER.md`, cut at N6 rather than dropped. */
-export async function composeInstructions(personalRoot: string | null): Promise<GlobalInstructions> {
+/**
+ * App rules plus the personal `AGENTS.md`, preferences, `SOUL.md` and `USER.md`, cut at N6 rather
+ * than dropped. `AGENTS.md` only when the engine does not bring it itself (`engineFindsPersonal`):
+ * once in the context (K3, D9).
+ */
+export async function composeInstructions(personalRoot: string | null, home: string = homedir()): Promise<GlobalInstructions> {
   if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false };
   const read = (path: string) => readFile(join(personalRoot, path), "utf8").catch(() => "");
-  const parts = (await Promise.all(INSTRUCTION_FILES.map(read))).map((part) => part.trim()).filter(Boolean);
+  const byEngine = engineFindsPersonal(personalRoot, home);
+  const files = byEngine ? INSTRUCTION_FILES.filter((file) => file !== "AGENTS.md") : INSTRUCTION_FILES;
+  const parts = (await Promise.all(files.map(read))).map((part) => part.trim()).filter(Boolean);
   let personal = parts.join("\n\n");
   const personalBytes = Buffer.byteLength(personal);
   const truncated = personalBytes > PERSONAL_INSTRUCTIONS_LIMIT;
@@ -74,7 +95,8 @@ export async function composeInstructions(personalRoot: string | null): Promise<
     personal = Buffer.from(personal).subarray(0, PERSONAL_INSTRUCTIONS_LIMIT).toString("utf8").replace(/�+$/, "");
     personal += "\n\n[Ingekort: de persoonlijke instructies zijn groter dan 32 KiB. Vraag de gebruiker ze in te korten.]";
   }
-  const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${PERSONAL_PATHS}\n\n${personal}\n` : APP_RULES;
+  const paths = byEngine ? `${PERSONAL_PATHS} ${PERSONAL_AGENTS_BY_ENGINE}` : PERSONAL_PATHS;
+  const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${paths}\n\n${personal}\n` : APP_RULES;
   return { text, personalBytes, truncated };
 }
 

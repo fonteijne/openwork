@@ -11,7 +11,7 @@ import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.t
 import { createGit, type Git } from "./git.ts";
 import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
-import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
+import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, folderContains, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
@@ -125,6 +125,8 @@ export type BrainsHooksOptions = {
   dreamCatchUpAfterMs?: number;
   /** The BonzaiWork-onderdelen (brein-harnas-plan): shipped skills, commands and the agent "Agent" in every project. BONZAIWORK_HARNESS=0 turns it off. */
   harness?: boolean;
+  /** The home folder the engine stops at (`engineFindsPersonal`); the laptop's own by default. */
+  homeDirectory?: string;
 };
 
 /**
@@ -220,6 +222,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   // back to the old setup of skills: the personal brain's own skills folder counts in every
   // project, nothing else.
   const harnessEnabled = options.harness ?? environment.BONZAIWORK_HARNESS?.trim() !== "0";
+  const home = options.homeDirectory ?? homedir();
   const sshOptions: SshOptions = { knownHostsFile: join(stateDirectory, "known_hosts"), platform, environment, ...options.ssh };
   const registry = new BrainRegistry(join(stateDirectory, "brains.json"));
 
@@ -425,24 +428,27 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * Instructions, skills, commands and the agent in every chat (plan §5.1; fase 0 §5; brein-harnas-plan
    * §1.3): app rules plus the personal AGENTS.md, preferences, SOUL.md and USER.md; the shipped
    * BonzaiWork-onderdelen and then the user's own skills and commands from the personal brain (a
-   * later source wins a name). The agent "Agent" speaks with the personal brain's `SOUL.md`.
-   * Returns whether the engine got something new.
+   * later source wins a name). The agent "Agent" speaks with the personal brain's `SOUL.md`. What
+   * the engine finds by itself in a personal brain in the home folder (its `AGENTS.md`, skills and
+   * commands) is not given a second time (delen-op-verzoek fase 4, K3, D9). Returns whether the
+   * engine got something new.
    */
   async function refreshGlobalContext(): Promise<boolean> {
     if (!host) return false;
     const root = personal()?.snapshot.path ?? null;
-    const instructions = await composeInstructions(root);
+    const instructions = await composeInstructions(root, home);
+    const personalByEngine = root !== null && engineFindsPersonal(root, home);
     personalWarning = instructions.truncated ? "Je persoonlijke instructies zijn groter dan 32 KiB en worden ingekort meegestuurd. Maak ze korter." : null;
     let context: EngineGlobalContext;
     if (harnessEnabled) {
       const soul = root ? (await readFile(join(root, "SOUL.md"), "utf8").catch(() => "")).trim() || null : null;
-      const composed = await composeHarness({ stateDirectory, personalRoot: root, soul });
+      const composed = await composeHarness({ stateDirectory, personalRoot: root, soul, personalByEngine });
       harnessItemsView = composed.items;
       context = { instructions: instructions.text, skills: composed.skills, commands: composed.commands, agents: composed.agents };
     } else {
-      // Without the harness: only the user's own skills, as before (plan §5.1).
+      // Without the harness: only the user's own skills, as before (plan §5.1), unless the engine finds them itself.
       const skills: Record<string, string> = {};
-      if (root) for (const item of await personalItems(root)) if (item.kind === "skill") skills[item.name] = item.path;
+      if (root && !personalByEngine) for (const item of await personalItems(root)) if (item.kind === "skill") skills[item.name] = item.path;
       harnessItemsView = [];
       context = { instructions: instructions.text, skills, commands: {}, agents: {} };
     }

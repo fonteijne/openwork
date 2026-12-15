@@ -161,6 +161,45 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${personal}/*`);
   });
 
+  test("eigen skills en commando's die de engine zelf vindt (persoonlijk brein in de thuismap): in de lijst, niet nog eens in de config-map; het meegeleverde item met dezelfde naam wijkt nog steeds", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "home", "BonzaiWork", "Persoonlijk");
+    cleanup.push(state);
+    await mkdir(join(personal, ".opencode/skills/brein-mensen"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/brein-mensen/SKILL.md"), "---\nname: brein-mensen\ndescription: Mijn eigen versie\n---\n# Eigen\n");
+    await mkdir(join(personal, ".opencode/skills/mijn-samenvatting"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "---\nname: mijn-samenvatting\ndescription: Samenvatten\n---\n# S\n");
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/dagstart.md"), "---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    await writeFile(join(personal, ".opencode/commands/capture.md"), "---\ndescription: Eigen capture\n---\nEIGEN\n");
+    const composed = await composeHarness({ stateDirectory: state, personalRoot: personal, personalByEngine: true });
+    expect(composed.skills["brein-mensen"]).toBeUndefined();
+    expect(composed.skills["mijn-samenvatting"]).toBeUndefined();
+    expect(composed.commands.dagstart).toBeUndefined();
+    expect(composed.commands.capture).toBeUndefined();
+    expect(composed.commands.onthoud).toContain("$ARGUMENTS");
+    const views = composed.items.map((item) => `${item.kind}:${item.name}:${item.source}`);
+    expect(views).toEqual(expect.arrayContaining(["skill:brein-mensen:personal", "skill:mijn-samenvatting:personal", "command:dagstart:personal", "command:capture:personal"]));
+    expect(views).not.toContain("skill:brein-mensen:bundled");
+
+    // Through the hooks: with the personal brain in the home folder, nothing of it twice in the engine's config folder.
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, homeDirectory: join(state, "home"), environment: { PATH: process.env.PATH ?? "", HOME: join(state, "home") } });
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    await writeFile(join(personal, "AGENTS.md"), "# EIGEN-ROUTER\n");
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/nieuw", { description: "Nieuw", content: "# Nieuw\n" })).status).toBe(200);
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("mijn-samenvatting");
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("nieuw");
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("brein-mensen");
+    expect(Object.keys(host.context?.commands ?? {})).not.toContain("dagstart");
+    expect(host.context?.instructions).not.toContain("EIGEN-ROUTER");
+    expect(host.context?.instructions).toContain("# SOUL.md");
+    expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "nieuw", source: "personal" }));
+  });
+
   test("BONZAIWORK_HARNESS=0: alleen de eigen skills, geen commando's of agent, de route is er niet", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
     const personal = join(state, "Mijn brein");

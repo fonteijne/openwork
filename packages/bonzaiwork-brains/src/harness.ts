@@ -73,7 +73,11 @@ async function folderItems(base: { skills: string; commands: string }, source: H
   return items;
 }
 
-/** The user's own skills and commands in the personal brain (`.opencode/skills/<name>/SKILL.md`, `.opencode/commands/<name>.md`); never agents (they would need trust). */
+/**
+ * The user's own skills and commands in the personal brain (`.opencode/skills/<name>/SKILL.md`,
+ * `.opencode/commands/<name>.md`); never agents (`LOCAL_EXCLUDES` keeps them out of its history,
+ * and a chat could write one that then runs everywhere).
+ */
 export function personalItems(personalRoot: string): Promise<HarnessView[]> {
   return folderItems({ skills: join(personalRoot, ".opencode", "skills"), commands: join(personalRoot, ".opencode", "commands") }, "personal", null);
 }
@@ -110,8 +114,13 @@ export function withSoul(agent: string, soul: string | null): string {
   return `${match ? match[0].trimEnd() : "---\n---"}\n\n${soul.trim()}\n`;
 }
 
-/** Bundled items, then the user's own: a later source wins a name clash. */
-export async function composeHarness(input: { stateDirectory: string; personalRoot: string | null; soul?: string | null }): Promise<ComposedHarness> {
+/**
+ * Bundled items, then the user's own: a later source wins a name clash. `personalByEngine`: the
+ * engine finds the personal brain's own skills and commands itself, because every chat runs in it
+ * or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): they are listed in `items`, and a
+ * bundled item of the same name still makes way, but they are not linked or copied a second time.
+ */
+export async function composeHarness(input: { stateDirectory: string; personalRoot: string | null; soul?: string | null; personalByEngine?: boolean }): Promise<ComposedHarness> {
   const root = await materializeHarness(input.stateDirectory);
   const items: HarnessView[] = [];
   const skills: Record<string, string> = {};
@@ -130,6 +139,9 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
       const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
       if (index >= 0) items.splice(index, 1);
       items.push(view);
+      if (view.kind === "skill") delete skills[view.name];
+      else if (view.kind === "command") delete commands[view.name];
+      if (input.personalByEngine) continue;
       if (view.kind === "skill") skills[view.name] = view.path;
       else if (view.kind === "command") commands[view.name] = await readFile(view.path, "utf8").catch(() => "");
     }
