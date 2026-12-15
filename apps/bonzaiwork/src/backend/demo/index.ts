@@ -1279,7 +1279,14 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
       async files(projectId) {
         await latency();
-        return clone([...(state.files[projectId] ?? [])].sort((a, b) => a.path.localeCompare(b.path)));
+        // Like the server: the projects are folders in Mijn agent, each with its hub.
+        const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/10 Projects/`;
+        const hubs = state.projects.filter((entry) => entry.path.startsWith(root)).map((entry) => {
+          const folder = entry.path.slice(root.length);
+          return { path: `10 Projects/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt };
+        });
+        const own = state.files[projectId] ?? [];
+        return clone([...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path))].sort((a, b) => a.path.localeCompare(b.path)));
       },
       async readFile(projectId, path) {
         await latency();

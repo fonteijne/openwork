@@ -104,6 +104,14 @@ describe("demo: een project is een werkmap in Mijn agent", () => {
     }
   });
 
+  it("Bestanden van Mijn agent toont de projecten als mappen met hun hub, zoals de server", async () => {
+    const backend = demo(false);
+    const made = await backend.projects.create(project("Nieuwe offerte"));
+    const files = (await backend.config.files("p-mijn-brein")).map((file) => file.path);
+    expect(files).toContain(`10 Projects/${made.name}/${made.name}.md`);
+    expect(files).toContain("10 Projects/Offertes 2026/Offertes 2026.md");
+  });
+
   it("weg a: een nieuw project zonder gedeelde laag krijgt zijn map, hub en instructies, en legt dat vast in Mijn agent", async () => {
     const backend = demo(false);
     const made = await backend.projects.create({ ...project("Nieuwe offerte"), instructions: "Schrijf in de u-vorm." });
