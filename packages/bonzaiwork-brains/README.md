@@ -17,7 +17,11 @@ Twee soorten (`BrainKind`):
   die nooit gedeeld wordt (`.obsidian`, `.trash`, `.logseq`, `.git`, `_bewaard` in de wortel, `_gedeeld` en
   `_bewaard` in een werkmap) en `_tools/` in de wortel. Bij het delen beslist de regel als laatste: wat git klaarzet
   en de regel weigert, gaat er weer uit (de uitsluitingen van git houden de mappen van de engine alleen grof buiten,
-  zodat git ze niet bij elke beurt doorloopt). Een bestand in een map van de engine dat een oudere versie al deelde,
+  zodat git ze niet bij elke beurt doorloopt). Alleen de regels van BonzaiWork tellen: een `.gitignore` op welke
+  diepte ook (van de gebruiker, de AI of de repository) weegt voor git zwaarder dan `.git/info/exclude`, en wordt
+  bij het zoeken naar nieuwe notities niet gelezen (`--exclude-from`), zodat hij geen uitgesloten map kan
+  terughalen en geen notitie kan tegenhouden; het algemene uitsluitbestand van git weegt lichter, en elke naam heeft
+  in `.git/info/exclude` al een regel. Een bestand in een map van de engine dat een oudere versie al deelde,
   gaat vanaf nu uit de geschiedenis en blijft op schijf zoals het is; een gedeelde notitie die hier een link wordt,
   houdt haar gedeelde versie. Komt er iets binnen wat de regel weigert (vóór elke vorm van samenvoegen, ook bij het
   eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar mijn versie apart"), dan wordt er niets

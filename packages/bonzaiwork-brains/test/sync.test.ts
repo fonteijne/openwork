@@ -8,7 +8,7 @@ import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS, type Unshared } from "../src/sync.ts";
-import type { Git } from "../src/git.ts";
+import { createGit, type Git } from "../src/git.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
 /**
@@ -1391,6 +1391,77 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
     expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
     expect(await readFile(join(a.path, "Dagboek/vandaag.md"), "utf8")).toBe("Alleen voor mij\n");
+  });
+});
+
+describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
+  test("een .gitignore van B die een uitgesloten map, de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.sync.setExcluded(["Prive"]);
+    await a.write("Prive/geheim.md", "pincode 1234\n");
+    await a.write(".trash/oud.md", "weggegooid\n");
+    await a.write("_bewaard/20261215-1010/kopie.md", "kopie\n");
+    await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
+    await world.seed({ ".gitignore": "!/Prive/\n!/.trash/\n!/_bewaard/\n", "Prive/.gitignore": "!*\n" }, "ignore");
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toMatch(/\((Prive\/)?\.gitignore\)/);
+    await a.write("knowledge/x.md", "x\n");
+    await a.sync.finishTurn({ title: "t2", chatId: "ses_1" });
+    for (const path of ["Prive/geheim.md", ".trash/oud.md", "_bewaard/20261215-1010/kopie.md"]) expect(await onServer(world, path)).toBe("");
+    expect(existsSync(join(a.path, ".gitignore"))).toBe(false);
+  });
+
+  test("een .gitignore van B die alle notities negeert: niet aangenomen, en delen gaat gewoon door", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await b.write("knowledge/van-b.md", "b\n");
+    await b.sync.finishTurn({ title: "b", chatId: "ses_b" });
+    await world.seed({ ".gitignore": "*.md\n" }, "ignore");
+    expect((await a.sync.prepareTurn()).error).toContain("(.gitignore)");
+    await a.write("knowledge/nieuw.md", "belangrijk\n");
+    const turn = await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
+    expect(turn.committed).toBe(true);
+    expect((await a.git(["show", "HEAD:knowledge/nieuw.md"])).stdout).toBe("belangrijk\n");
+  });
+
+  test("een eigen .gitignore in de map (van de gebruiker of de AI) haalt een uitgesloten map niet terug, en houdt geen notitie tegen", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.sync.setExcluded(["Prive"]);
+    await a.write("Prive/geheim.md", "pincode 1234\n");
+    await a.write("Prive/.gitignore", "!*\n!geheim.md\n");
+    await a.write(".gitignore", "!/Prive/\n!/Prive/**\n!/.trash/\n*.md\n");
+    await a.write("knowledge/.gitignore", "*\n");
+    await a.write(".trash/oud.md", "weggegooid\n");
+    await a.write("knowledge/nieuw.md", "gedeeld\n");
+    await a.write("notulen.md", "ook gedeeld\n");
+    const turn = await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
+    expect(turn).toMatchObject({ committed: true, shared: true });
+    expect(await onServer(world, "knowledge/nieuw.md")).toBe("gedeeld\n");
+    expect(await onServer(world, "notulen.md")).toBe("ook gedeeld\n");
+    for (const path of ["Prive/geheim.md", ".trash/oud.md", ".gitignore", "Prive/.gitignore", "knowledge/.gitignore"]) expect(await onServer(world, path)).toBe("");
+    // And the files stay as they are.
+    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("pincode 1234\n");
+  });
+
+  test("een algemeen uitsluitbestand van git op deze computer houdt geen notitie tegen en haalt niets terug", async () => {
+    world = await createWorld();
+    const config = join(world.root, "xdg");
+    await mkdir(join(config, "git"), { recursive: true });
+    await writeFile(join(config, "git", "ignore"), "*.md\n!/Prive/\n");
+    const git = await createGit({ stateDirectory: join(world.root, "state-xdg"), allowFileProtocol: true, environment: { ...process.env, XDG_CONFIG_HOME: config, HOME: world.root } });
+    await mkdir(join(world.root, ".config", "git"), { recursive: true });
+    await writeFile(join(world.root, ".config", "git", "ignore"), "*.md\n");
+    const a = await world.device("Anna", { git });
+    await a.sync.setExcluded(["Prive"]);
+    await a.write("Prive/geheim.md", "pincode 1234\n");
+    await a.write("knowledge/nieuw.md", "gedeeld\n");
+    expect(await a.sync.finishTurn({ title: "t", chatId: "ses_1" })).toMatchObject({ committed: true, shared: true });
+    expect(await onServer(world, "knowledge/nieuw.md")).toBe("gedeeld\n");
+    expect(await onServer(world, "Prive/geheim.md")).toBe("");
   });
 });
 

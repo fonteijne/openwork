@@ -520,7 +520,8 @@ fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Niet ge
 geen gewoon bestand is (een link), wat geen Markdown is (dus ook `opencode.json(c)`, `.mcp.json`, `.gitattributes`,
 `.gitignore` en scripts), alles in een map `.opencode`, `.claude` of `.agents`, alles in een map die nooit gedeeld
 wordt (`.obsidian`, `.trash`, `.logseq`, `_bewaard`, `_gedeeld` in een werkmap) en `_tools/` in de wortel; op elke
-diepte, zonder op hoofdletters te letten. Eigen skills en commando's blijven dus op het apparaat waar ze gemaakt zijn
+diepte, zonder op hoofdletters te letten. Alleen deze regels en de uitgesloten mappen bepalen wat gedeeld wordt: een
+`.gitignore` in de map telt niet. Eigen skills en commando's blijven dus op het apparaat waar ze gemaakt zijn
 en werken daar gewoon; de app meldt dat niet, het is het ontwerp. Komt er iets van de lijst binnen, dan wordt er niets
 bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt ("Opnieuw proberen"; `repairable: false`).
 Dat geldt ook voor wat maar één commit lang in de privérepo stond: dan moet de privérepo terug naar een stand van

@@ -336,8 +336,20 @@ export class BrainSync {
     return entries;
   }
 
+  private get excludeFile(): string { return join(this.gitDir, "info", "exclude"); }
+
+  /**
+   * Which new files git lists. The personal brain: only BonzaiWork's own rules (`info/exclude`), never a
+   * `.gitignore` at any depth, of the user, the AI or the repository (W2): such a file weighs more for git
+   * than `info/exclude` and could bring an excluded folder back or hold notes back. (The user's global
+   * ignore file weighs less, and every path already has a rule there.) A shared layer: as git sees it.
+   */
+  private untrackedFiles(): Promise<string> {
+    return this.ok(["ls-files", "-z", "--others", ...(this.receives ? ["--exclude-standard"] : [`--exclude-from=${this.excludeFile}`])]);
+  }
+
   private async writeLocalExcludes(): Promise<void> {
-    const file = join(this.gitDir, "info", "exclude");
+    const file = this.excludeFile;
     await mkdir(dirname(file), { recursive: true });
     const extra = this.record.kind === "personal" ? personalExcludes(this.record.excluded) : [];
     await writeFile(file, withLocalExcludes(await readFile(file, "utf8").catch(() => ""), extra));
@@ -355,7 +367,7 @@ export class BrainSync {
   private async localChanges(): Promise<{ changed: string[]; untracked: string[] }> {
     return {
       changed: await this.hasCommit("HEAD") ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [],
-      untracked: splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"])),
+      untracked: splitNul(await this.untrackedFiles()),
     };
   }
 
@@ -420,7 +432,7 @@ export class BrainSync {
   private async stage(include: ReadonlySet<string> = new Set()): Promise<{ staged: boolean; secrets?: SecretHit[] }> {
     const limit = this.options.sizeLimitBytes ?? SIZE_LIMIT;
     const tracked = splitNul(await this.ok(["ls-files", "-z", "--modified", "--deleted"]));
-    const untrackedFiles = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
+    const untrackedFiles = splitNul(await this.untrackedFiles());
     const unshared: Unshared[] = [];
     const add: string[] = [];
     const tooLarge = async (path: string) => {
