@@ -799,6 +799,26 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "notities/diep/context (bewaard).md")).toBe("mijn context\n");
   });
 
+  test("een kopie die door de nieuwe naam botst met een echt bestand, krijgt een nummer; bewaren strandt nooit op de naam en er blijft niets half (ronde 7, Z4, S4)", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await layer.write("map/AGENTS.md", "mijn agents\n");
+    await layer.write("map/AGENTS (bewaard).md", "een echt bestand\n");
+    await layer.write("map/agents (Bewaard 2).md", "nog een echt bestand\n");
+    await layer.write("CLAUDE.md", "mijn claude\n");
+    await layer.write("claude (bewaard).md", "ook echt\n");
+    for (let round = 0; round < 2; round += 1) {
+      expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+      expect(await clean(layer)).toBe("");
+    }
+    expect(await kept(layer)).toHaveLength(1);
+    expect(await keptFile(layer, "map/AGENTS (bewaard).md")).toBe("een echt bestand\n");
+    expect(await keptFile(layer, "map/agents (Bewaard 2).md")).toBe("nog een echt bestand\n");
+    expect(await keptFile(layer, "map/AGENTS (bewaard 3).md")).toBe("mijn agents\n");
+    expect(await keptFile(layer, "claude (bewaard).md")).toBe("ook echt\n");
+    expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
+  });
+
   test("een gewijzigd bestand: eerst een kopie in de werkmap, dan de stand van het team; in de kloon blijft niets achter", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n", ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: x\n---\n\nTeam\n" });

@@ -322,12 +322,14 @@ export const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
  * The name a part of a path gets in a copy kept in a werkmap (sync.ts `keepShared`): as it is, except a name an engine
  * loads as instructions (`INSTRUCTION_NAMES`), which gets " (bewaard)" before its extension. Both engines load an
  * `AGENTS.md` in `_bewaard/<stamp>/` once the AI reads there (ronde 5, S6, `kept-copy-probe.mjs`); skills, commands,
- * agents, plugins and settings there they do not load.
+ * agents, plugins and settings there they do not load. `number` 2 and up: the name when that one is taken in the copy
+ * already (ronde 7, Z4), " (bewaard <number>)" before the extension; never a name an engine loads either.
  */
-export function keptName(part: string): string {
-  if (!INSTRUCTION_NAMES.includes(pathKey(part))) return part;
+export function keptName(part: string, number = 1): string {
+  if (number === 1 && !INSTRUCTION_NAMES.includes(pathKey(part))) return part;
+  const mark = number === 1 ? " (bewaard)" : ` (bewaard ${number})`;
   const dot = part.lastIndexOf(".");
-  return dot > 0 ? `${part.slice(0, dot)} (bewaard)${part.slice(dot)}` : `${part} (bewaard)`;
+  return dot > 0 ? `${part.slice(0, dot)}${mark}${part.slice(dot)}` : `${part}${mark}`;
 }
 
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
