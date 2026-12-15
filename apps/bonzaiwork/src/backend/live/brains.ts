@@ -122,7 +122,7 @@ function readProposals(value: unknown): PreferenceProposal[] {
 }
 
 const SHARE_STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "conflict", "failed", "rejected"];
-const SHARE_PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown"];
+const SHARE_PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "hidden_characters", "unknown"];
 
 function readShareOutcome(value: unknown): ShareOutcome | null {
   if (!rec(value)) return null;

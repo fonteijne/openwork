@@ -1392,6 +1392,8 @@ export const copy = {
       conflict: (outcome: Pick<ShareOutcome, "path" | "by">) =>
         `Niet gedeeld: ${outcome.by ?? "een collega"} wijzigde ${outcome.path ?? "een van deze notities"} net eerder. Vraag de agent beide samen te voegen en deel opnieuw.`,
       layer_gone: "Niet gedeeld: dit project heeft geen gedeelde laag meer.",
+      hidden_characters: (outcome: Pick<ShareOutcome, "path" | "line">) =>
+        `Niet gedeeld: in ${outcome.path ?? "een notitie"}${outcome.line ? ` (regel ${outcome.line})` : ""} staat een teken dat je niet kunt zien en dat BonzaiWork niet doorlaat. Vraag de agent het weg te halen en deel opnieuw.`,
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
     // What the server answers to a click that cannot go ahead: the sentences of SERVER_MESSAGES in live/http.ts, which the demo throws too.

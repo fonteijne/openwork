@@ -164,8 +164,14 @@ describe("shareNotice", () => {
     expect(shareNotice(share({ state: "rejected" }))).toBeNull();
   });
 
+  it("legt een verborgen teken uit met het bestand en de regel (hidden_characters)", () => {
+    const text = shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "10 Projects/Alfa/Overleg.md", line: 4 }) }))?.text ?? "";
+    expect(text).toBe("Niet gedeeld: in 10 Projects/Alfa/Overleg.md (regel 4) staat een teken dat je niet kunt zien en dat BonzaiWork niet doorlaat. Vraag de agent het weg te halen en deel opnieuw.");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toContain("in een notitie staat een teken");
+  });
+
   it("laat het woord uit git nergens zien", () => {
-    const problems = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown"] as const;
+    const problems = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "hidden_characters", "unknown"] as const;
     for (const problem of problems) {
       const text = shareNotice(share({ state: "failed", outcome: outcome({ problem, path: "a.md", by: "De boekhouder", line: 3 }) }))?.text ?? "";
       expect(text).not.toMatch(/\b(git|commit|branch|push|pull|merge|repo|remote|rebase)\b/i);
