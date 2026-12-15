@@ -1,4 +1,5 @@
 import type { ChatErrorKind, QuestionField } from "../types";
+import type { DemoShareOffer } from "./brains";
 import { DEMO_CLIENTS } from "./extras";
 
 /**
@@ -17,6 +18,8 @@ export type Step =
       error?: string;
       ms: number;
       permission?: { action: string; resources: string[] };
+      /** `brein_delen`: the proposal this step puts in the chat as a card. */
+      share?: DemoShareOffer;
     }
   | { kind: "text"; text: string }
   | { kind: "question"; field: QuestionField; follow: (answer: string) => Step[] }
@@ -26,6 +29,10 @@ export type Plan = { title: string; steps: Step[] };
 
 export type PlanContext = {
   hasConnection: (name: string) => boolean;
+  /** The project's name, which is also its folder in the team's layer (`/delen`). */
+  projectName: string;
+  /** Today as `YYYY-MM-DD` (`/delen`). */
+  today: string;
 };
 
 const LEADING = /^(?:kun je|kan je|wil je|zou je|graag|help me( met)?|ik wil( graag)?|maak|schrijf|zoek|geef|zet|reken|werk|bedenk|controleer|stel|vat)\s+/i;
@@ -279,8 +286,67 @@ function otherBrain(prompt: string): Plan {
   };
 }
 
+/**
+ * `/delen` and `/share` (delen op verzoek, fase 5): one question with the topics of an invented meeting, then
+ * the notes the team's way of working asks for, offered with `brein_delen`. The demo agent says only that the
+ * card is ready; nothing is shared until the person clicks.
+ */
+const MEETING_TOPICS: ReadonlyArray<{ value: string; label: string; description: string; section: string }> = [
+  { value: "planning", label: "De planning van de lancering", description: "Begin januari, met twee vaste momenten", section: "## Planning\n\n- De lancering staat gepland voor de tweede week van januari.\n- Er zijn twee vaste momenten: een generale repetitie en de lancering zelf.\n" },
+  { value: "budget", label: "Het budget voor de campagne", description: "€ 4.500, de helft voor advertenties", section: "## Budget\n\n- Het budget voor de campagne is € 4.500.\n- De helft gaat naar advertenties, de rest naar drukwerk en een fotograaf.\n" },
+  { value: "collega", label: "Wat er over een collega is gezegd", description: "Over het werktempo van één persoon; een eigen keuze", section: "## Een collega\n\n- Er is gesproken over het werktempo van de nieuwe collega tijdens de lancering.\n" },
+  { value: "klantmail", label: "Wie de klantmail schrijft", description: "De accountmanager, vóór vrijdag", section: "## Klantmail\n\n- De accountmanager schrijft de mail aan de klanten.\n- Hij is klaar vóór vrijdag; de directeur leest hem mee.\n" },
+];
+
+function share(prompt: string, context: PlanContext): Plan {
+  const meeting = `10 Projects/${context.projectName}/Resources/Meetings/${context.today} Overleg lancering.md`;
+  return {
+    title: "Delen met het team",
+    steps: [
+      { kind: "reasoning", text: "Kijken wat er in dit gesprek is besproken, en wat het team er van moet weten.", ms: 700 },
+      {
+        kind: "question",
+        field: {
+          key: "delen",
+          title: "Naar het team van dit project",
+          description: "Naar het team van dit project",
+          multiple: true,
+          custom: true,
+          options: [
+            { value: "notitie", label: "De notitie van het overleg, helemaal", description: "Alle onderwerpen hieronder, in één notitie" },
+            ...MEETING_TOPICS.map((topic) => ({ value: topic.value, label: topic.label, description: topic.description })),
+          ],
+        },
+        follow: (answer) => {
+          const whole = answer.includes("De notitie van het overleg, helemaal");
+          // Whatever is about one person stays a choice of its own, also inside "helemaal".
+          const chosen = MEETING_TOPICS.filter((topic) => answer.includes(topic.label) || (whole && topic.value !== "collega"));
+          const sections = chosen.length ? chosen.map((topic) => topic.section) : [`## Aantekening\n\n${answer.trim() || prompt.trim()}\n`];
+          const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# Overleg lancering\n\n${sections.join("\n")}`;
+          const index = `| Overleg lancering ${context.today} | ${meeting} |`;
+          const offer: DemoShareOffer = { title: "Overleg over de lancering", notes: [{ path: meeting, content }, { path: "_system/Index.md", append: index }] };
+          return [
+            { kind: "tool", tool: "read", input: { filePath: "_gedeeld/_system/Registry.md" }, output: "# Register", ms: 350 },
+            { kind: "tool", tool: "read", input: { filePath: "_gedeeld/HARNESS/vault/note-create.md" }, output: "# Een notitie maken", ms: 350 },
+            {
+              kind: "tool",
+              tool: "breinen_brein_delen",
+              input: { titel: offer.title, notities: offer.notes.map((note) => ({ pad: note.path, inhoud: "content" in note ? note.content : note.append })) },
+              output: `De deelkaart staat bij de gebruiker (${offer.notes.length} notities voor het team van ${context.projectName}). Stop nu.`,
+              ms: 500,
+              share: offer,
+            },
+            { kind: "text", text: "De kaart staat klaar; daar beslis jij wat er gaat." },
+          ];
+        },
+      },
+    ],
+  };
+}
+
 export function planReply(prompt: string, context: PlanContext): Plan {
   const text = prompt.toLowerCase();
+  if (/^\/(delen|share)\b/.test(text.trim())) return share(prompt, context);
   if (text.includes("budget op") || text.includes("#budget")) return { title: titleFrom(prompt), steps: [{ kind: "error", error: "budget_exceeded" }] };
   if (text.includes("#fout")) return { title: titleFrom(prompt), steps: [{ kind: "error", error: "litellm_unreachable" }] };
   if (text.includes("twee versies samen")) return mergeVersions(prompt);

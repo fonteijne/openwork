@@ -160,7 +160,8 @@ function MultiField(props: { request: QuestionRequest; field: QuestionField; pic
 
 /**
  * A question from the agent: the options as RadioCards, flat inside the card (S1), 1–9 pick,
- * ⏎ answers once every field has an answer, esc skips (the agent then decides itself).
+ * ⏎ answers once every field has an answer, esc stops: the engine ends the turn, the agent is not
+ * asked again and says nothing more ("Stoppen").
  */
 export function QuestionCard(props: QuestionCardProps) {
   const backend = useBackend();

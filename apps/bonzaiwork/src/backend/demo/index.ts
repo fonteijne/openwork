@@ -356,10 +356,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await streamText(chat, message, step.text, signal);
       } else if (step.kind === "question") {
         const answer = await askQuestion(chat, step, signal);
-        if (answer === null) {
-          await streamText(chat, message, "Prima, dan laat ik het hierbij. Laat het weten als je verder wilt.", signal);
-          return null;
-        }
+        // Closing the question stops the turn, like the engine: nothing is chosen and nothing follows.
+        if (answer === null) return null;
         const failure = await runSteps(chat, message, step.follow(answer), signal);
         if (failure) return failure;
       } else {
@@ -392,6 +390,18 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           }
         }
         await wait(step.ms, signal);
+        if (step.share) {
+          // `brein_delen`: the card goes to this chat; a project without a shared layer refuses, and the agent says so.
+          try {
+            brains.offerShare(chat.projectId, chat.id, step.share);
+          } catch (failure) {
+            if (!(failure instanceof BackendError)) throw failure;
+            Object.assign(part, { status: "error", error: failure.message, endedAt: Date.now() });
+            emit(chat.projectId, { type: "part.upserted", chatId: chat.id, messageId: message.id, part: clone(part) });
+            await streamText(chat, message, "Dit project heeft nog geen gedeelde laag, dus er is niets om mee te delen. Je kunt er een toevoegen op het tabblad Brein.", signal);
+            return null;
+          }
+        }
         if (step.error) Object.assign(part, { status: "error", error: step.error, endedAt: Date.now() });
         else Object.assign(part, { status: "completed", output: step.output ?? null, endedAt: Date.now() });
         emit(chat.projectId, { type: "part.upserted", chatId: chat.id, messageId: message.id, part: clone(part) });
@@ -421,6 +431,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       if (!projectHasKey(chat.projectId)) throw Object.assign(new Error("key"), { kind: "key_missing" });
       const plan = planReply(prompt, {
         hasConnection: (name) => (state.connections[chat.projectId] ?? []).some((entry) => entry.name === name && entry.enabled),
+        projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
+        today: new Date().toISOString().slice(0, 10),
       });
       if (chat.untitled) touchChat(chat, { title: plan.title, untitled: false });
       const failure = await runSteps(chat, message, plan.steps, controller.signal);
@@ -1132,8 +1144,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency();
         const commands = [...(state.commands[projectId] ?? []), ...(state.commands.global ?? [])];
         const skills = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])];
+        // The BonzaiWork-onderdelen (`/delen`, `/capture`, …) are in every project, like on the server.
+        const bundled = ((await brains.harness().catch(() => null))?.items ?? []).filter((item) => item.kind === "command" && !commands.some((command) => command.name === item.name));
         return [
           ...commands.map((command) => ({ name: command.name, description: command.description, kind: "command" as const })),
+          ...bundled.map((item) => ({ name: item.name, description: item.description, kind: "command" as const })),
           ...skills.map((skill) => ({ name: skill.skill.name, description: skill.skill.description, kind: "skill" as const })),
         ];
       },

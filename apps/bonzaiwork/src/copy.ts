@@ -665,7 +665,8 @@ export const copy = {
   question: {
     title: "De agent heeft een vraag",
     otherPlaceholder: "Typ je antwoord",
-    skip: "Overslaan",
+    /** Closing a question ends the agent's turn: nothing is chosen and nothing follows (the final wording is for fase 7). */
+    skip: "Stoppen",
   },
 
 

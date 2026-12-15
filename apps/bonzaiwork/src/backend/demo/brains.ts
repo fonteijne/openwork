@@ -12,6 +12,9 @@ import {
   type HistoryAuthor,
   type PreferenceProposal,
   type ProjectFile,
+  type ShareNote,
+  type ShareOutcome,
+  type ShareProposal,
 } from "../types";
 import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
@@ -28,6 +31,11 @@ import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
  * private repository and a conflict (only the personal brain shares). `?brein=voorkeur` adds a
  * preference card, `?brein=dromen` the cards of a night's dream (and dreaming switched on),
  * `?brein=dromen-slot` dreaming turned off for the installation.
+ *
+ * `?delen=<uitkomst>` decides what a click on a share card ends in (delen op verzoek, fase 5): `conflict`
+ * (a colleague changed a note just before), `wacht` (no connection: it waits, and ends in a conflict after
+ * a while), `geweigerd` (no right to send to the team), `geheim` (something that looks like a password), and
+ * `naam` (no name and email set: the card asks for them). Without it the click shares.
  *
  * Links to try in "Gedeelde laag toevoegen": `geen-brein` (not a team brain), `onderbroken` (the
  * first fetch is lost, like a restart of the server), `mislukt` (the first fetch has no
@@ -46,14 +54,24 @@ export const DEMO_BRAINS = { service: "p-service", offertes: "p-offertes", perso
 /** A file in a shared layer: its path in the copy, and what is in it. */
 type LayerFile = { path: string; content: string; updatedAt: number };
 
+/** What the demo agent offers with `brein_delen`: a whole new text, or one line added to what the team has. */
+export type DemoShareOffer = {
+  title: string;
+  notes: Array<{ path: string; content: string } | { path: string; append: string }>;
+};
+
+/** A share proposal as the demo keeps it: the author is read when it is listed; `waitUntil` ends a wait for a connection. */
+type DemoShare = Omit<ShareProposal, "author"> & { waitUntil: number | null };
+
 type DemoBrains = {
-  version: 3;
+  version: 4;
   brains: Record<string, BrainStatus & { path: string }>;
   history: Record<string, BrainHistoryEntry[]>;
   /** What the team's copy holds, per project with a shared layer (the agent reads it as `_gedeeld/<path>`). */
   layerFiles: Record<string, LayerFile[]>;
   author: HistoryAuthor | null;
   proposals: PreferenceProposal[];
+  shares: DemoShare[];
   verified: Record<string, boolean>;
   reads?: Record<string, string[]>;
   /** The nightly dream's switch (off until turned on). */
@@ -62,19 +80,22 @@ type DemoBrains = {
   ownSkills?: Array<{ name: string; description: string; content: string }>;
 };
 
-const DEMO_HARNESS_VERSION = "1.0.0";
+const DEMO_HARNESS_VERSION = "1.1.0";
+const DEMO_HARNESS_FIRST = "1.0.0";
 /** The BonzaiWork-onderdelen as the app ships them (packages/bonzaiwork-harness). */
 const DEMO_HARNESS: HarnessInfo["items"] = [
-  { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iemand opzoeken of bijwerken in 31 People van een brein." },
-  { kind: "command", name: "capture", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iets vastleggen in de inbox van het brein" },
-  { kind: "command", name: "triage", source: "bundled", version: DEMO_HARNESS_VERSION, description: "De inbox van het brein verwerken" },
-  { kind: "command", name: "retrieve", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een vraag beantwoorden uit het brein, met bronnen" },
-  { kind: "command", name: "review", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Het brein nalopen op verouderde en losse notities" },
-  { kind: "command", name: "record-decision", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een besluit vastleggen als ADR" },
-  { kind: "command", name: "express", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Een stuk schrijven uit wat het brein weet" },
-  { kind: "command", name: "session-close", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Dit gesprek afsluiten: journaal, taken, open punten" },
-  { kind: "command", name: "onthoud", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Leg uit dit gesprek vast wat ook buiten dit project telt" },
-  { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
+  { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Iemand opzoeken of bijwerken in 31 People van een brein." },
+  { kind: "command", name: "capture", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Iets vastleggen in de inbox van het brein" },
+  { kind: "command", name: "triage", source: "bundled", version: DEMO_HARNESS_FIRST, description: "De inbox van het brein verwerken" },
+  { kind: "command", name: "retrieve", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een vraag beantwoorden uit het brein, met bronnen" },
+  { kind: "command", name: "review", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Het brein nalopen op verouderde en losse notities" },
+  { kind: "command", name: "record-decision", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een besluit vastleggen als ADR" },
+  { kind: "command", name: "express", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een stuk schrijven uit wat het brein weet" },
+  { kind: "command", name: "session-close", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Dit gesprek afsluiten: journaal, taken, open punten" },
+  { kind: "command", name: "onthoud", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Leg uit dit gesprek vast wat ook buiten dit project telt" },
+  { kind: "command", name: "delen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Deel iets uit dit gesprek met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat" },
+  { kind: "command", name: "share", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Deel iets uit dit gesprek met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat" },
+  { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
 ];
 
 /** What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. */
@@ -92,6 +113,23 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
 
 const HOUR_MS = 60 * MIN;
 const DAY_MS = 24 * HOUR_MS;
+
+/** How long a click on the share card takes, and how long a wait for a connection lasts before it ends. */
+const SHARE_MS = 1000;
+const WAIT_MS = 12_000;
+const NOT_SHARED_FOLDER = "Niet gedeeld";
+
+/** A short fixed-width hash, enough to tell one proposal's text from another's (the real server uses sha256). */
+function versionOf(value: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    a = Math.imul(a ^ code, 0x01000193) >>> 0;
+    b = Math.imul(b + code, 0x85ebca6b) >>> 0;
+  }
+  return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
+}
 
 const AGENTS_TEAM = "# Zo werkt ons team\n\n- Schrijf offertes in de u-vorm en houd ze onder twee pagina's.\n- Kortingen boven 10% gaan eerst langs het team.\n- Noteer wat je afspreekt in de map `knowledge/`.\n";
 const INDEX_TEAM = "# Index\n\n| Onderwerp | Notitie |\n|---|---|\n| Kortingen | knowledge/offertes/kortingsbeleid.md |\n| Pakketten | knowledge/producten/pakketten.md |\n";
@@ -134,11 +172,11 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
  * no brain at all, not even the personal one (it is made by the first start, like on a real server).
  * Every other demo has the personal brain "Mijn agent" from the start; there is no demo without it.
  */
-function seed(now: number, state: string | null, empty: boolean): DemoBrains {
+function seed(now: number, state: string | null, empty: boolean, delen: string | null): DemoBrains {
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
-    version: 3,
+    version: 4,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
@@ -163,7 +201,7 @@ function seed(now: number, state: string | null, empty: boolean): DemoBrains {
         { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "_meta/voorkeuren.md"] },
       ],
     },
-    author: { name: "Jij", email: "jij@voorbeeld.nl" },
+    author: delen === "naam" ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
     proposals: state === "voorkeur"
       ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN, file: null, replaces: null }]
       : state === "dromen"
@@ -172,6 +210,7 @@ function seed(now: number, state: string | null, empty: boolean): DemoBrains {
           { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in Offerte Bakker.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
         ]
         : [],
+    shares: [],
     verified: {},
     dreaming: state === "dromen" ? { enabled: true, coveredUntil: now - 6 * 60 * MIN } : { enabled: false, coveredUntil: null },
     ownSkills: [{ name: "klantmail-schrijven", description: "Een klantmail in mijn toon, kort en zonder jargon", content: "# Klantmail\n\n1. Begin met de kern.\n2. Eén vraag per mail.\n" }],
@@ -195,14 +234,21 @@ export type DemoBrainsApi = Backend["brains"] & {
   sharedContent(projectId: string, path: string): string | null;
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
   recordProject(folderName: string): void;
+  /**
+   * What the agent's `brein_delen` does: a share proposal for this chat, with the team's text now as `previous`.
+   * Refuses (BackendError) when the project has no shared layer. An open proposal of the same chat is replaced.
+   */
+  offerShare(projectId: string, chatId: string, offer: DemoShareOffer): ShareProposal;
 };
 
 export function createDemoBrains(input: { now: number; storageKey: string; search: string; empty: boolean; projectPath: (projectId: string) => string | null }): DemoBrainsApi {
-  const switchState = new URLSearchParams(input.search).get("brein");
-  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}`;
+  const params = new URLSearchParams(input.search);
+  const switchState = params.get("brein");
+  const shareSwitch = params.get("delen");
+  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 3;
-  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty);
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 4;
+  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch);
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
   const jobs = new Map<string, Job>();
@@ -305,6 +351,50 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     const current = brain(projectId);
     const state: BrainState = current.remote ? "synced" : "local_only";
     return { state, ahead: 0, behind: 0, error: null, repairable: false, fixInNotes: false, conflictFiles: [], conflictBy: null, merging: false, lastSyncAt: Date.now() };
+  };
+
+  // -------------------------------------------------------------------------
+  // Share proposals (delen op verzoek, fase 5): what the server does, played with the clock
+  // -------------------------------------------------------------------------
+
+  const layerText = (projectId: string, path: string): string | null => (state.layerFiles[projectId] ?? []).find((file) => file.path === path)?.content ?? null;
+  const stampOf = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+  const problemNote = (share: DemoShare, prefer: (note: ShareNote) => boolean) => share.notes.find(prefer) ?? share.notes[0];
+
+  /** Ends a wait that ran out and drops what is older than a day (a rejection is dropped at once). */
+  const settleShares = () => {
+    const now = Date.now();
+    let changed = false;
+    for (const share of state.shares) {
+      if (share.state !== "waiting" || share.waitUntil === null || share.waitUntil > now) continue;
+      share.state = "conflict";
+      share.waitUntil = null;
+      share.outcome = outcomeOf(share, "conflict", now, true);
+      changed = true;
+    }
+    const kept = state.shares.filter((share) => !(share.outcome && now - share.outcome.at > DAY_MS));
+    if (kept.length !== state.shares.length) {
+      state.shares = kept;
+      changed = true;
+    }
+    if (changed) save();
+  };
+
+  /** The outcome of a share that did not go: where the own versions are, and what it was about. */
+  function outcomeOf(share: DemoShare, problem: "conflict" | "read_only" | "secret", at: number, later: boolean): ShareOutcome {
+    const noted = problemNote(share, (note) => note.previous !== null);
+    return {
+      at, commit: null, problem, later,
+      path: problem === "read_only" ? null : (noted?.path ?? null),
+      line: problem === "secret" ? 3 : null,
+      by: problem === "conflict" ? "De boekhouder" : null,
+      keptIn: `${NOT_SHARED_FOLDER}/${stampOf(at)}`,
+    };
+  }
+
+  const viewShare = (share: DemoShare): ShareProposal => {
+    const { waitUntil: _waitUntil, ...rest } = share;
+    return structuredClone({ ...rest, author: state.author });
   };
 
   return {
@@ -477,11 +567,71 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
       return dreamingView();
     },
-    // Delen op verzoek, fase 5 (contract): no share proposals in the demo yet.
-    shares: async () => [],
-    async decideShare() {
-      await later();
-      throw new BackendError("proposal_not_found", "Dit deelvoorstel bestaat niet meer.", 404);
+    async shares() {
+      await later(120);
+      settleShares();
+      return state.shares.map(viewShare);
+    },
+    async decideShare(shareId, decision, version) {
+      await later(150);
+      settleShares();
+      const found = state.shares.find((share) => share.id === shareId);
+      if (!found) throw new BackendError("proposal_not_found", copy.share.errors.replaced, 404);
+      // Rejecting is allowed while it is open or waiting for a connection; nothing else can still be decided.
+      if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw new BackendError("share_decided", copy.share.errors.decided, 409);
+      if (found.version !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
+      if (decision === "reject") {
+        state.shares = state.shares.filter((share) => share.id !== shareId);
+        save();
+        return { ...viewShare(found), state: "rejected", notes: [], outcome: null };
+      }
+      if (!state.author) throw new BackendError("author_missing", copy.share.errors.authorMissing, 409);
+      found.state = "sharing";
+      save();
+      await later(SHARE_MS);
+      const at = Date.now();
+      if (shareSwitch === "wacht") {
+        Object.assign(found, { state: "waiting", outcome: null, waitUntil: at + WAIT_MS });
+      } else if (shareSwitch === "conflict" || shareSwitch === "geweigerd" || shareSwitch === "geheim") {
+        const problem = shareSwitch === "conflict" ? "conflict" : shareSwitch === "geheim" ? "secret" : "read_only";
+        Object.assign(found, { state: problem === "conflict" ? "conflict" : "failed", outcome: outcomeOf(found, problem, at, false), waitUntil: null });
+      } else {
+        const commit = Math.random().toString(16).slice(2, 9).padEnd(7, "0");
+        const files = [...(state.layerFiles[found.projectId] ?? [])];
+        for (const note of found.notes) {
+          const next = { path: note.path, content: note.content, updatedAt: at };
+          const index = files.findIndex((file) => file.path === note.path);
+          if (index >= 0) files[index] = next;
+          else files.push(next);
+        }
+        state.layerFiles = { ...state.layerFiles, [found.projectId]: files };
+        state.history[found.projectId] = [{ commit, author: state.author.name, at, title: found.title, chatId: null, files: found.notes.map((note) => note.path) }, ...(state.history[found.projectId] ?? [])];
+        Object.assign(found, { state: "shared", outcome: { at, commit, problem: null, path: null, line: null, by: null, keptIn: null, later: false }, waitUntil: null });
+      }
+      save();
+      return viewShare(found);
+    },
+    offerShare(projectId, chatId, offer) {
+      if (state.brains[projectId]?.kind !== "project") throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
+      const notes = offer.notes.map((note): ShareNote => {
+        const previous = layerText(projectId, note.path);
+        if ("append" in note) {
+          const before = previous ?? "";
+          return { path: note.path, content: `${before}${before === "" || before.endsWith("\n") ? "" : "\n"}${note.append}\n`, previous, appends: true };
+        }
+        return { path: note.path, content: note.content, previous, appends: false };
+      });
+      // One open proposal per chat: a new one replaces it.
+      state.shares = state.shares.filter((share) => !(share.chatId === chatId && share.state === "open"));
+      const id = `share_${Math.random().toString(16).slice(2, 14).padEnd(12, "0")}`;
+      const share: DemoShare = {
+        id, projectId, chatId, title: offer.title, notes,
+        version: versionOf(JSON.stringify({ projectId, title: offer.title, notes: notes.map((note) => [note.path, note.content, note.previous]) })),
+        at: Date.now(), state: "open", outcome: null, waitUntil: null,
+      };
+      state.shares.push(share);
+      save();
+      return viewShare(share);
     },
     async decide(proposalId) {
       await later();
