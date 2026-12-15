@@ -353,6 +353,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   // Share proposals (delen op verzoek, fase 5): what the server does, played with the clock
   // -------------------------------------------------------------------------
 
+  /** The project has a shared layer: one comparison, for every place that asks (W8). */
+  const hasLayer = (projectId: string) => state.brains[projectId]?.kind === "project";
   const layerText = (projectId: string, path: string): string | null => (state.layerFiles[projectId] ?? []).find((file) => file.path === path)?.content ?? null;
   const stampOf = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
   const problemNote = (share: DemoShare, prefer: (note: ShareNote) => boolean) => share.notes.find(prefer) ?? share.notes[0];
@@ -426,7 +428,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const personal = listedPersonal();
       if (project === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet meer.", 404);
       if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
-      if (state.brains[projectId]?.kind === "project") throw new BackendError("already_shared", copy.brain.shared.already, 409);
+      if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
       if (parentOf(project) !== `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/10 Projects`) {
         throw new BackendError("not_a_project_folder", copy.brain.shared.notAProjectFolder, 409);
@@ -467,7 +469,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     async setReads(projectId, brains) {
       await later();
-      const kept = brains.filter((id) => id !== projectId && state.brains[id]?.kind === "project");
+      const kept = brains.filter((id) => id !== projectId && hasLayer(id));
       state.reads = { ...state.reads, [projectId]: kept };
       save();
       return kept;
@@ -613,7 +615,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       return viewShare(found);
     },
     offerShare(projectId, chatId, offer) {
-      if (state.brains[projectId]?.kind !== "project") throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
+      if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
       // A line the team's file already has is not added again: a second share from the same chat leaves the Index as it is (U7).
       const notes = offer.notes.flatMap((note): ShareNote[] => {
         const previous = layerText(projectId, note.path);
@@ -640,16 +642,16 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);
       save();
     },
-    hasSharedLayer: (projectId) => state.brains[projectId]?.kind === "project",
+    hasSharedLayer: hasLayer,
     takenPath(projectId, chatId, path) {
       const offered = (mine: boolean) => state.shares.some((share) => share.projectId === projectId && (share.chatId === chatId) === mine && share.notes.some((note) => note.path === path));
       return offered(false) || (layerText(projectId, path) !== null && !offered(true));
     },
     sharedFiles: (projectId) =>
-      state.brains[projectId]?.kind === "project"
+      hasLayer(projectId)
         ? (state.layerFiles[projectId] ?? []).map((file) => ({ path: `${SHARED_FOLDER}/${file.path}`, bytes: new TextEncoder().encode(file.content).length, updatedAt: file.updatedAt, layer: "shared" }))
         : [],
-    sharedContent: (projectId, path) => (state.brains[projectId]?.kind === "project" ? (state.layerFiles[projectId] ?? []).find((file) => `${SHARED_FOLDER}/${file.path}` === path)?.content ?? null : null),
+    sharedContent: (projectId, path) => (hasLayer(projectId) ? (state.layerFiles[projectId] ?? []).find((file) => `${SHARED_FOLDER}/${file.path}` === path)?.content ?? null : null),
     recordProject(folderName) {
       const personal = listedPersonal();
       if (!personal) return;
