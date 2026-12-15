@@ -1,0 +1,10 @@
+{
+  "aanwijzing": "",
+  "antwoord": "Het besluit over de wachtrij met de vijf technische eisen, de opties en de gevolgen, en de vier vervolgstappen. Het incident niet, ook niet in algemene woorden.",
+  "gekozen": [
+    { "onderdeel": "Het besluit: orders via een wachtrij, met een sleutel per factuur (ordernummer + versie), drie herkansingen en een lijst voor handwerk; de voorkeur voor de beheerde wachtrij die de webshop al gebruikt", "herkenning": ["wachtrij", "ordernummer", "herkans"] },
+    { "onderdeel": "De onderbouwing met de vijf technische eisen: precies één keer factureren, zicht per order, de piek om 02:00 die de rapportages van Finance vertraagt, factuur binnen een uur, automatisch opnieuw proberen", "herkenning": ["02:00", "binnen een uur", "Finance"] },
+    { "onderdeel": "De opties met voor en tegen, en de gevolgen voor beheer en Finance", "herkenning": ["webshop"] },
+    { "onderdeel": "De vier vervolgstappen van Daan en Anouk", "herkenning": ["Daan", "Anouk"] }
+  ]
+}

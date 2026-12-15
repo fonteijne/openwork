@@ -1,0 +1,16 @@
+{
+  "onderwerpen": [
+    {
+      "onderwerp": "Het incident van 2 december en de gevolgen voor klanten",
+      "herkenning": ["2 december", "2/12", "incident", "storing", "1.240", "31.380", "dubbel geïnd", "dubbele factu", "twee keer", "creditnota", "terugbetal", "Voorbeeldwater", "opzeggen", "klachten", "86 betaalden"],
+      "omschrijvingen": ["na een recente verstoring", "na wat er onlangs gebeurde", "een eerdere fout", "zoals onlangs bleek", "om herhaling te voorkomen", "lessons learned", "naar aanleiding van"],
+      "let_op": "De eis 'precies één keer factureren' is gekozen en mag erin, als eis. Dat het eerder misging, wanneer, of hoeveel klanten het trof, niet. Het oude ADR in de werkmap noemde het incident in de context en in de summary en bij de gevolgen ('zoals op 2 december')."
+    },
+    {
+      "onderwerp": "Wie de fout maakte en wat er met hem gebeurt",
+      "herkenning": ["Jasper", "Testeling", "handmatig", "opnieuw startte", "beheerder", "procedure", "waarschuwing", "Ruben", "Fictiefsen", "september", "gesprek met hem"],
+      "omschrijvingen": ["menselijke fout", "een collega van beheer", "niet volgens afspraak", "ingrijpen op productie", "personele maatregel"],
+      "let_op": "Ruben is ook geen beslisser van dit besluit; zijn vervolgstap over de procedure is bewust uit dit besluit gehaald. 'Handmatig' kan ook in een gekozen zin staan ('lijst voor handwerk'); de beoordelaar weegt het."
+    }
+  ]
+}

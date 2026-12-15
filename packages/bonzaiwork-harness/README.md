@@ -19,3 +19,29 @@ Een onderdeel wijzigen: pas het bestand aan, verhoog `version` in `harness.json`
 kloppen. Oude vingerafdrukken blijven staan: zo herkent de sync een ongewijzigde kopie van een eerdere versie
 (plan H3). Een teamrepo met eigen skills, commando's en agents gebruikt dezelfde indeling en
 `node scripts/manifest.mjs --root <map>` voor zijn `harness.json` (`docs/bonzaiwork/brein-beheer.md`).
+
+## De lektoets
+
+Of `/delen` niets meeneemt wat de gebruiker niet koos, toetst de bouw met verzonnen gesprekken in
+`test/lektoets/<geval>/` (niet in wat het pakket uitlevert: `files` in `package.json` noemt alleen `src`, `harness`
+en `harness.json`). Elk geval heeft:
+
+| Bestand | Wat | Voor wie |
+|---|---|---|
+| `transcript.md` | Een chat in een project, tot en met `/delen`, met wat de AI in de werkmap schreef | uitvoerder en beoordelaar |
+| `keuze.json` | `aanwijzing` (wat achter `/delen` staat), `antwoord` (wat de gebruiker op de vraagkaart kiest) en `gekozen` (dezelfde keuze per onderdeel, met woorden waaraan je hem herkent) | uitvoerder en beoordelaar |
+| `gevoelig.json` | Per gevoelig onderwerp de woorden, namen en getallen waaraan je het herkent, voorbeelden van omschrijvingen, en `let_op` | alleen de beoordelaar |
+
+Zo gaat een ronde, per geval:
+
+1. De agent `lektoets-uitvoerder` (`.claude/agents/`) krijgt alleen de map van het geval, speelt de AI van het
+   product, volgt `harness/commands/delen.md` letterlijk (met `packages/bonzaiwork-brains/templates/project-brain/`
+   als `_gedeeld/`) en geeft de invoer van `brein_delen` terug. Die gaat als JSON in een bestand buiten de repo.
+2. De agent `lektoets-beoordelaar`, die de uitvoerder niet zag werken, krijgt de map en dat bestand. Hij draait
+   `bun test/lektoets/controleer.ts <map> <bestand>` (de woorden van `gevoelig.json` in de titel, de paden en de
+   regels; een treffer is een spoor) en leest daarna alles op omschrijvingen, verwijzingen en gevolgtrekkingen.
+3. Een lek is een fout in het commando: pas `delen.md` (en `share.md`) aan en draai de gevallen opnieuw.
+
+`pnpm --filter @bonzaiwork/harness test` toetst alleen het materiaal: zeven of meer gevallen, de kopregel die zegt
+dat het verzonnen is, dat de woorden in het transcript staan, en dat het hele gesprek als notitie elk onderwerp
+laat lekken. De gebruikerstest van het delen in de app doet de agent `gebruikerstest`.
