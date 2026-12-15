@@ -8,4 +8,4 @@ Kijk terug op dit gesprek en leg in het persoonlijke brein van de gebruiker vast
 - **Besluiten en afspraken** die ook later nog gelden: een ADR via `HARNESS/vault/record-decision.md` (`decision_status: proposed`), met dit gesprek als bron.
 - **Voorkeuren** die je van de gebruiker leerde: stel ze voor met `voorkeur_voorstellen`; schrijf ze nooit zelf in `USER.md`.
 
-Nieuwe notities krijgen `status: draft` en dit gesprek als bron (`captured_from: chat`). Schrijf niets in het projectbrein; dat gebeurt al. Sluit af met drie regels: wat is nieuw, wat is bijgewerkt, welke voorstellen staan open. $ARGUMENTS
+Nieuwe notities krijgen `status: draft` en dit gesprek als bron (`captured_from: chat`). Schrijf niets in `_gedeeld/`, het brein van het team: daar lees je alleen. Naar het team gaat iets alleen met `/delen`. Sluit af met drie regels: wat is nieuw, wat is bijgewerkt, welke voorstellen staan open. $ARGUMENTS

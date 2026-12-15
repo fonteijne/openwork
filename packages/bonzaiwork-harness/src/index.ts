@@ -100,11 +100,15 @@ export function itemFingerprint(files: ReadonlyMap<string, string>): string {
   return hash.digest("hex");
 }
 
-/** Which shipped version a copy is, byte for byte (stamps aside); null when it was changed or is not ours. */
+/**
+ * Which shipped version a copy is, byte for byte (stamps aside); null when it was changed or is not ours.
+ * An item that did not change between versions has the same fingerprint in each: the newest one counts.
+ */
 export function shippedVersion(kind: HarnessItemKind, name: string, files: ReadonlyMap<string, string>, manifest: HarnessManifest = BUNDLED_MANIFEST): string | null {
   const versions = manifest.items[itemKey(kind, name)]?.versions ?? {};
   const fingerprint = itemFingerprint(files);
-  return Object.entries(versions).find(([, hash]) => hash === fingerprint)?.[0] ?? null;
+  const matches = Object.entries(versions).filter(([, hash]) => hash === fingerprint).map(([version]) => version);
+  return matches.sort(compareVersions).at(-1) ?? null;
 }
 
 /** True when this harness ever shipped an item of this name (a brain's copy can then be ours). */

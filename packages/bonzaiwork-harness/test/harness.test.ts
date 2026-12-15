@@ -46,6 +46,15 @@ describe("het harnas", () => {
     expect(manifest.version).toBe(HARNESS_VERSION);
   });
 
+  test("geen commando zoekt een brein in de projectmap; naar het team gaat alleen /delen", () => {
+    for (const [path, content] of HARNESS_FILES) {
+      if (!path.startsWith("commands/")) continue;
+      expect(content, path).not.toContain("HARNESS/MAP.md");
+      expect(content, path).not.toContain("projectbrein");
+      if (content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
+    }
+  });
+
   test("een kopie met stempel is dezelfde versie; een aangepaste kopie is van niemand", () => {
     const item = harnessItems().find((entry) => entry.kind === "skill" && entry.name === "brein-mensen");
     if (!item) throw new Error("brein-mensen ontbreekt");
@@ -80,6 +89,9 @@ describe("het harnas", () => {
     const files = new Map([["SKILL.md", "---\nname: offerte-check\n---\n"]]);
     const withFingerprint = readManifest({ version: "2.1.0", items: { "skill:offerte-check": { versions: { "2.1.0": itemFingerprint(files) } } } });
     expect(withFingerprint && shippedVersion("skill", "offerte-check", files, withFingerprint)).toBe("2.1.0");
+    // Unchanged between versions: the same fingerprint twice, and the newest version counts, in any order.
+    const unchanged = readManifest({ version: "2.10.0", items: { "skill:offerte-check": { versions: { "2.9.0": itemFingerprint(files), "2.10.0": itemFingerprint(files) } } } });
+    expect(unchanged && shippedVersion("skill", "offerte-check", files, unchanged)).toBe("2.10.0");
     expect(withFingerprint && knownItem("skill", "offerte-check", withFingerprint)).toBe(true);
     expect(knownItem("skill", "offerte-check")).toBe(false);
   });
