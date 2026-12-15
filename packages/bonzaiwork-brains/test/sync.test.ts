@@ -2327,7 +2327,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
     // What was in the way is kept before it goes (D4), in the werkmap (C1); the clone is the team's.
     const [folder] = await readdir(join(layer.werkmap, "_bewaard"));
-    expect(await readFile(join(layer.werkmap, "_bewaard", folder ?? "-", "AGENTS.md"), "utf8")).toBe("# Half\n");
+    expect(await readFile(join(layer.werkmap, "_bewaard", folder ?? "-", "AGENTS (bewaard).md"), "utf8")).toBe("# Half\n");
     expect(existsSync(join(layer.path, "_bewaard"))).toBe(false);
     expect((await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim()).toBe("");
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());

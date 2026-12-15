@@ -333,7 +333,8 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   expect(await readFile(join(clone, "AGENTS.md"), "utf8")).toBe("# Team\n");
   expect(existsSync(join(clone, "los.md"))).toBe(false);
   const [stamp] = await readdir(join(folder, "_bewaard"));
-  expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "AGENTS.md"), "utf8")).toBe("# Mijn versie\n");
+  expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "AGENTS (bewaard).md"), "utf8")).toBe("# Mijn versie\n");
+  expect(existsSync(join(folder, "_bewaard", stamp ?? "-", "AGENTS.md"))).toBe(false);
   expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "los.md"), "utf8")).toBe("los\n");
 
   // After repairing.
