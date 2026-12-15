@@ -3,7 +3,7 @@ import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, FolderOpen, RotateCw, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import type { Project } from "~/backend/types";
+import { SHARED_FOLDER, type Project } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
 import { Button } from "~/components/ui/button";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
@@ -147,7 +147,7 @@ export function DocumentPanel(props: {
           <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={path}>
             {text.source(path)}
           </p>
-          {backend.capabilities.revealPath ? (
+          {backend.capabilities.revealPath && !path.startsWith(`${SHARED_FOLDER}/`) ? (
             <Tooltip label={text.reveal}>
               <Button variant="quiet" size="icon-sm" aria-label={text.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
                 <FolderOpen />

@@ -4,9 +4,9 @@ import { FileText, FolderOpen, Upload } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useProjectFiles, useStatus } from "~/backend/queries";
-import type { Project, ProjectFile } from "~/backend/types";
+import { SHARED_FOLDER, type Project, type ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
-import { EmptyState, Skeleton } from "~/components/ui/misc";
+import { EmptyState, Section, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -36,7 +36,10 @@ export function useFileTitle(projectId: string, path: string): string {
   return documentTitle(path, content.data?.content);
 }
 
-/** One file of Bestanden: its title, folder · type · when · the session that changed it. */
+/**
+ * One file of Bestanden: its title, folder · type · when · the session that changed it. A file of
+ * the team's shared layer is read like any other; it has no "Tonen in map" (the copy is BonzaiWork's).
+ */
 function FileRow(props: { project: Project; file: ProjectFile; chat: string | null; opened: boolean; onOpen: () => void }) {
   const { file } = props;
   const title = useFileTitle(props.project.id, file.path);
@@ -44,10 +47,10 @@ function FileRow(props: { project: Project; file: ProjectFile; chat: string | nu
     <DocumentRow
       name={title}
       title={file.path}
-      meta={[folderOf(file.path) || copy.project.files.folderRoot, documentTypeLabel(file.path), copy.project.changed(relativeTime(file.updatedAt)).toLowerCase(), props.chat ? text.changedIn(props.chat) : null]}
+      meta={[folderOf(file.layer === "shared" ? file.path.slice(SHARED_FOLDER.length + 1) : file.path) || copy.project.files.folderRoot, documentTypeLabel(file.path), copy.project.changed(relativeTime(file.updatedAt)).toLowerCase(), props.chat ? text.changedIn(props.chat) : null]}
       opened={props.opened}
       onOpen={props.onOpen}
-      revealPath={absoluteFilePath(props.project, file.path)}
+      revealPath={file.layer === "shared" ? null : absoluteFilePath(props.project, file.path)}
     />
   );
 }
@@ -89,7 +92,9 @@ export function FilesTab(props: { project: Project }) {
   // Long folders show in pages: each shown Markdown row reads its file for its title.
   const [shown, setShown] = useState(PAGE);
   const readOnly = status.data?.readOnly ?? false;
-  const sorted = useMemo(() => [...(files.data ?? [])].sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
+  const sorted = useMemo(() => [...(files.data ?? [])].filter((file) => file.layer === "own").sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
+  const fromTeam = useMemo(() => [...(files.data ?? [])].filter((file) => file.layer === "shared").sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
+  const [teamShown, setTeamShown] = useState(PAGE);
 
   const upload = async (list: FileList) => {
     const items = Array.from(list);
@@ -142,19 +147,41 @@ export function FilesTab(props: { project: Project }) {
               {text.retry}
             </Button>
           </p>
-        ) : sorted.length ? (
-          <ul className="flex flex-col" data-testid="files-list">
-            {sorted.slice(0, shown).map((file) => (
-              <FileRow key={file.path} project={props.project} file={file} chat={changedIn.get(file.path) ?? null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
-            ))}
-            {sorted.length > shown ? (
-              <li className="pt-3">
-                <Button variant="secondary" size="sm" onClick={() => setShown((count) => count + PAGE)}>
-                  {text.more(sorted.length - shown)}
-                </Button>
-              </li>
+        ) : sorted.length || fromTeam.length ? (
+          <>
+            {sorted.length ? (
+              <ul className="flex flex-col" data-testid="files-list">
+                {sorted.slice(0, shown).map((file) => (
+                  <FileRow key={file.path} project={props.project} file={file} chat={changedIn.get(file.path) ?? null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
+                ))}
+                {sorted.length > shown ? (
+                  <li className="pt-3">
+                    <Button variant="secondary" size="sm" onClick={() => setShown((count) => count + PAGE)}>
+                      {text.more(sorted.length - shown)}
+                    </Button>
+                  </li>
+                ) : null}
+              </ul>
             ) : null}
-          </ul>
+            {fromTeam.length ? (
+              <div data-testid="files-shared-section" className={cn(sorted.length > 0 && "pt-8")}>
+                <Section title={text.fromTeam}>
+                  <ul className="flex flex-col" data-testid="files-shared">
+                    {fromTeam.slice(0, teamShown).map((file) => (
+                      <FileRow key={file.path} project={props.project} file={file} chat={null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
+                    ))}
+                    {fromTeam.length > teamShown ? (
+                      <li className="pt-3">
+                        <Button variant="secondary" size="sm" onClick={() => setTeamShown((count) => count + PAGE)}>
+                          {text.more(fromTeam.length - teamShown)}
+                        </Button>
+                      </li>
+                    ) : null}
+                  </ul>
+                </Section>
+              </div>
+            ) : null}
+          </>
         ) : (
           <EmptyState
             icon={<FileText />}

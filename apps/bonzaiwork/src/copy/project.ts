@@ -68,6 +68,8 @@ export const projectCopy = {
   files: {
     count: (count: number) => (count === 1 ? "1 bestand" : `${count} bestanden`),
     changedIn: (chat: string) => `in ${chat}`,
+    /** The heading of the files that come from the project's shared layer. */
+    fromTeam: "Van je team",
     more: (count: number) => (count === 1 ? "Nog 1 bestand tonen" : `Nog ${count} bestanden tonen`),
     loadFailed: "Bestanden laden lukt nu niet.",
     retry: "Opnieuw",
