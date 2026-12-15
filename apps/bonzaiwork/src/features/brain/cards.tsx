@@ -336,15 +336,16 @@ function useChatShare(projectId: string, chatId: string): ShareProposal | null {
 
 /**
  * One line in the dock where the chat's share card is not in view (Bronnen): a proposal waits, and the
- * button goes to the card (V3). No second card: the decision is only ever made on the card itself.
+ * button goes to the card (V3). No second card: the decision is only ever made on the card itself. Only
+ * while there is something to decide: a proposal being shared has nothing to review (Y11).
  */
 export function SharePendingLine(props: { projectId: string; chatId: string; onShow: () => void }) {
   const share = useChatShare(props.projectId, props.chatId);
-  if (!share) return null;
+  if (share?.state !== "open") return null;
   return (
     <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="share-pending">
       <Users className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-foreground">{share.state === "open" ? copy.share.pending(share.title) : copy.share.sharing}</span>
+      <span className="min-w-0 flex-1 truncate text-foreground">{copy.share.pending(share.title)}</span>
       <Button variant="quiet" size="sm" onClick={props.onShow}>
         {copy.share.review}
       </Button>

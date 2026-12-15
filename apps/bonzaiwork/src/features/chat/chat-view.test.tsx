@@ -215,6 +215,14 @@ describe("een open voorstel onder Bronnen (V3)", { timeout: 30_000 }, () => {
     }
   });
 
+  it("bij een voorstel dat bezig is met delen staat er niets in de dock: er valt niets te beslissen (Y11)", async () => {
+    await render([open({ state: "sharing" })]);
+    await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
+    await press(tab(copy.ui2.session.tabs.sources));
+    expect(waiting()).toBeNull();
+    expect(buttonNamed(copy.share.review)).toBeNull();
+  });
+
   it("zonder voorstel staat er niets in de dock", async () => {
     await render([]);
     await until(() => document.querySelector('[data-role="user"]') !== null);
