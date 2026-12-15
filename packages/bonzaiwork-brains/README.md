@@ -30,13 +30,17 @@ gewone bestanden. In het config-bestand dat upstream voor de werkmap kiest (het 
 `opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json`, anders `opencode.jsonc`) zet de server alleen
 `instructions` (`_gedeeld/AGENTS.md`), `skills` en `commands`, met `jsonc-parser`: commentaar, werkmodus,
 verbindingen en plugins blijven staan, net als eigen regels in `instructions` en `skills`; `commands` is van de
-server. Alleen wat uit tekst bestaat komt erin: een skill met alleen Markdown zonder shell-aanroep (`` !`…` ``), zonder links, binnen
-de grenzen (`CONTEXT_LAYER_LIMITS`), een commando zonder shell, en geen naam van een skill of commando van de app of
-van Mijn agent. Agents, plugins en de config van het team worden nooit gekoppeld. De server trekt de werkmap gelijk
+server. Alleen wat uit tekst bestaat komt erin: een skill met alleen Markdown zonder shell-aanroep, zonder links, binnen
+de grenzen (`CONTEXT_LAYER_LIMITS`) en zonder andere `name:` in de kop dan zijn map; een commando zonder shell-aanroep,
+zonder `@`-verwijzing naar een bestand of agent en zonder `{env:…}` of `{file:…}` (die vult de engine in bij het laden
+van de config); hoogstens 50 skills en 50 commando's; en geen naam van een skill of commando van de app of van Mijn
+agent. Een shell-aanroep telt zoals de engine hem ziet nadat hij `$1..$N` en `$ARGUMENTS` invulde (`commandRunsShell`
+in `src/trust.ts`). Agents, plugins en de config van het team worden nooit gekoppeld. De server trekt de werkmap gelijk
 na het toevoegen van de laag, bij het starten, vóór een beurt, periodiek, vóór `brein_lezen` en na "Herstellen".
 Weghalen gaat eerst: de link met `unlink` (nooit recursief), dan de kloon. Staat er op de plek van `_gedeeld` iets
 van de gebruiker, of is de config geen geldige JSONC, dan raakt de server het niet aan. Schrijven in `_gedeeld` en
-in een `opencode.json*` is voor de AI dicht, net als lezen in de laag van een ander project (`*/_gedeeld/*`);
+in een `opencode.json*` is voor de AI dicht, net als lezen in de laag van een ander project (`*/_gedeeld/*`), de lijst
+van een `_gedeeld` vanuit Mijn agent (`*/_gedeeld`) en zoeken erin vanuit een werkmap ernaast (`external_directory`);
 `_gedeeld` blijft buiten de geschiedenis van het persoonlijke brein. Wat in de kloon code kan draaien (plugins,
 agents, `opencode.json` met MCP-servers, commando's met shell, `_tools/`) laadt dus nergens: de werkmap ziet de kloon
 alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
@@ -48,7 +52,7 @@ alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
 | `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
-| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath` en `commandRunsShell` |
+| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath`, en wat een commando van het team anders dan tekst laat doen (`commandRunsShell`, `commandReferences`, `configVariable`) |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
@@ -56,7 +60,7 @@ alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
 | `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Ligt Mijn agent in de thuismap, dan vindt de engine zijn eigen skills en commando's zelf (elke chat draait erin of eronder): die staan dan alleen in de lijst, niet nog eens in de config-map. `BONZAIWORK_HARNESS=0` zet het uit |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB; `AGENTS.md` niet als Mijn agent in de thuismap ligt, want dan geeft de engine hem zelf mee), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
-| `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`textOnlySkill`, `textOnlyCommand`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
+| `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`textOnlySkill`, `textOnlyCommand`), de koppeling van ons (`linkInto`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
 | `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
