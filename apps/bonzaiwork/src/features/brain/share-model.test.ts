@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { splitPath, foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -136,7 +136,7 @@ describe("shareForChat", () => {
 describe("shareNotice", () => {
   it("zegt hoeveel notities er gedeeld zijn", () => {
     const shared = share({ state: "shared", outcome: outcome({ commit: "abc1234" }) });
-    expect(shareNotice(shared)).toEqual({ tone: "done", text: copy.share.done(1), keptIn: null, canWithdraw: false });
+    expect(shareNotice(shared)).toEqual({ tone: "done", text: copy.share.done(["Overleg"]), keptIn: null, canWithdraw: false });
   });
 
   it("zegt dat het wacht op verbinding en laat intrekken toe", () => {
@@ -255,5 +255,25 @@ describe("splitPath (U4)", () => {
     }
     expect(splitPath("a/b/c.md")).toEqual({ folder: "a/b/", name: "c.md" });
     expect(splitPath("c.md")).toEqual({ folder: "", name: "c.md" });
+  });
+});
+
+describe("de regel na het delen noemt de notities (U5)", () => {
+  const note = (path: string) => ({ path, content: "x\n", previous: null, appends: false });
+  const text = (...paths: string[]) => shareNotice(share({ state: "shared", notes: paths.map(note), outcome: outcome({ commit: "abc1234" }) }))?.text;
+
+  it("noemt één of twee notities bij naam, zonder map en zonder .md", () => {
+    expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Gedeeld met het team: 2026-12-15 Overleg lancering");
+    expect(text("a/Overleg.md", "_system/Index.md")).toBe("Gedeeld met het team: Overleg en Index");
+  });
+
+  it("noemt bij meer dan twee de eerste twee en hoeveel er nog meer zijn", () => {
+    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md")).toBe("Gedeeld met het team: Een, Twee en nog 1 andere");
+    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md", "a/Vier.md", "a/Vijf.md")).toBe("Gedeeld met het team: Een, Twee en nog 3 andere");
+  });
+
+  it("valt terug op de korte zin als er geen notities meer zijn (24 uur na de uitkomst)", () => {
+    expect(text()).toBe("Gedeeld met het team");
+    expect(noteTitle("a/b/Notitie.MD")).toBe("Notitie");
   });
 });

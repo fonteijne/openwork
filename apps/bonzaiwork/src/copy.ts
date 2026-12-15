@@ -1370,7 +1370,14 @@ export const copy = {
     /** Under the card, once a click ended in an outcome that is not "shared". */
     keptIn: (folder: string) => `Je versie staat in ${folder}.`,
     // After the turn, in the chat.
-    done: (count: number) => (count > 0 ? `Gedeeld met het team: ${count === 1 ? "1 notitie" : `${count} notities`}` : "Gedeeld met het team"),
+    /** Names the notes: all of one or two, else the first two and how many more (U5). */
+    done: (names: readonly string[]) => {
+      const [first, second] = names;
+      if (first === undefined) return "Gedeeld met het team";
+      if (second === undefined) return `Gedeeld met het team: ${first}`;
+      if (names.length === 2) return `Gedeeld met het team: ${first} en ${second}`;
+      return `Gedeeld met het team: ${first}, ${second} en nog ${names.length - 2} andere`;
+    },
     /** After "Niet delen": the chat keeps saying that nothing went to the team (U1). */
     declined: (title: string) => `Niet gedeeld: ${title}. Er is niets naar het team gegaan.`,
     waiting: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",

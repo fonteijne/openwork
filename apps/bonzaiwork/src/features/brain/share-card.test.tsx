@@ -666,7 +666,7 @@ describe("de melding na de beurt", () => {
   it("zegt dat het gedeeld is, met het aantal notities", async () => {
     const { backend } = stub([ended({})]);
     await mount(backend, <Lines chatId="c1" />);
-    expect(text()).toContain(copy.share.done(2));
+    expect(text()).toContain(copy.share.done(["Overleg", "Alfa"]));
   });
 
   it("zegt niets in een andere chat", async () => {
@@ -731,7 +731,7 @@ describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
   it("zet de regel onder de beurt waarin het voorstel gedaan is, niet onder de laatste", async () => {
     const { backend } = stub([shared({ at: T0 + 30_000 })]);
     await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000, T0 + 120_000]} />);
-    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(2)), "", ""]);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(["Overleg", "Alfa"])), "", ""]);
   });
 
   it("een tweede poging in een latere beurt laat de regel van de eerste bij de eerste beurt", async () => {
@@ -739,7 +739,7 @@ describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
     const second = shared({ id: "share_twee", at: T0 + 90_000, notes: SHORT_NOTES.slice(0, 1) });
     const { backend } = stub([first, second]);
     await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000]} />);
-    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(2)), expect.stringContaining(copy.share.done(1))]);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.done(["Overleg", "Alfa"])), expect.stringContaining(copy.share.done(["Overleg"]))]);
   });
 
   it("na Niet delen staat er blijvend dat er niets naar het team is gegaan, ook al haalt de server het voorstel weg", async () => {
@@ -765,7 +765,7 @@ describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
     await ready();
     await click(button(copy.share.reject));
     await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000]} />);
-    expect(turnLines()).toEqual([expect.stringContaining(copy.share.declined("Eerste")), expect.stringContaining(copy.share.done(2))]);
+    expect(turnLines()).toEqual([expect.stringContaining(copy.share.declined("Eerste")), expect.stringContaining(copy.share.done(["Overleg", "Alfa"]))]);
   });
 
   it("een andere chat ziet de afwijzing niet", async () => {

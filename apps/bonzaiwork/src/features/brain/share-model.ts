@@ -174,6 +174,9 @@ export function splitPath(path: string): { folder: string; name: string } {
   return at < 0 ? { folder: "", name: path } : { folder: path.slice(0, at + 1), name: path.slice(at + 1) };
 }
 
+/** What a note is called in a sentence: its name without the folders and without ".md" (U5). */
+export const noteTitle = (path: string) => splitPath(path).name.replace(/\.md$/i, "");
+
 export type NoteKind = "new" | "changed" | "appended";
 
 /** New (the team has nothing there), changed, or an addition to a note the team and the person both extend. */
@@ -222,7 +225,7 @@ export function problemText(problem: ShareProblem | null, outcome: ShareProposal
 export function shareNotice(share: ShareProposal): ShareNotice | null {
   switch (share.state) {
     case "shared":
-      return { tone: "done", text: copy.share.done(share.notes.length), keptIn: null, canWithdraw: false };
+      return { tone: "done", text: copy.share.done(share.notes.map((note) => noteTitle(note.path))), keptIn: null, canWithdraw: false };
     case "waiting":
       return { tone: "waiting", text: copy.share.waiting, keptIn: null, canWithdraw: true };
     case "conflict":
