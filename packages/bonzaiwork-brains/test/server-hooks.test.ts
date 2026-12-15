@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { callBrainTool } from "../src/mcp.ts";
@@ -324,6 +324,16 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   expect(await linkIn(folder)).toBe(true);
   expect((await configOf(folder)).skills).toEqual([join(copies, "factuur"), join(copies, "offerte")]);
 
+  // A change in the clone outside BonzaiWork (in Obsidian through `_gedeeld`): kept in the werkmap, the clone goes back (C1, C3).
+  await writeFile(join(clone, "AGENTS.md"), "# Mijn versie\n");
+  await writeFile(join(clone, "los.md"), "los\n");
+  await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: { sessionId: "ses_s" } });
+  expect(await readFile(join(clone, "AGENTS.md"), "utf8")).toBe("# Team\n");
+  expect(existsSync(join(clone, "los.md"))).toBe(false);
+  const [stamp] = await readdir(join(folder, "_bewaard"));
+  expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "AGENTS.md"), "utf8")).toBe("# Mijn versie\n");
+  expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "los.md"), "utf8")).toBe("los\n");
+
   // After repairing.
   await unlink(join(folder, "_gedeeld"));
   expect((await call("/bonzaiwork/brains/ws_sales/repair", { method: "POST" })).status).toBe(200);
@@ -335,7 +345,7 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   host.emit({ workspaceId: "ws_sales", sessionId: "ses_s", state: "idle", outcome: "succeeded" });
   await until(async () => Boolean(holding(await entries("ws_mijn"), "10 Projects/Sales/notulen.md")), "recorded");
   const history = { cwd: personal, gitDir: join(world.root, "state-app", "history", "ws_mijn.git") };
-  expect((await world.git.ok(["ls-files"], history)).split("\n").filter((path) => path.includes("_gedeeld"))).toEqual([]);
+  expect((await world.git.ok(["ls-files"], history)).split("\n").filter((path) => path.includes("_gedeeld") || path.includes("_bewaard"))).toEqual([]);
 
   // The layer goes: first the link (unlink), then the clone. The werkmap and its notes stay.
   expect((await call("/bonzaiwork/brains/ws_sales", { method: "DELETE" })).body).toEqual({ ok: true });

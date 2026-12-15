@@ -22,8 +22,12 @@ Twee soorten (`BrainKind`):
   stap om iets toe te staan); een link uit de repository komt er als klein tekstbestand in (`core.symlinks=false`,
   ook voor een kloon van vóór fase 4 bij het eerstvolgende bijwerken). Een wijziging, een nieuw bestand dat het team
   ook toevoegt of een commit die er buiten BonzaiWork om in kwam, gaat bij het bijwerken terug naar de stand van het
-  team, maar eerst staat er een kopie in `_bewaard/<tijd>/` in de kloon (buiten wat git ziet); "Herstellen" doet
-  hetzelfde en neemt na een herschreven geschiedenis de stand van het team over. De enige uitzondering op "nooit
+  team, maar eerst staat er een kopie in de werkmap van het project, `<werkmap>/_bewaard/<tijd>/<pad>` (een eerdere
+  kopie wordt nooit overschreven: dan `<tijd>-2`); een nieuw bestand dat het team niet heeft, wordt daarna ook uit de
+  kloon gehaald (`git clean`, alleen wat bewaard is), zodat de kloon voor git precies de stand van het team is.
+  Lezen en schrijven volgen geen link. Kan de kopie niet geschreven worden (geen werkmap, of iets anders dat
+  `_bewaard` heet), dan gaat de kloon niet terug en krijgt de laag een fout. `_bewaard` in een werkmap blijft buiten
+  de geschiedenis van het persoonlijke brein. "Herstellen" doet hetzelfde en neemt na een herschreven geschiedenis de stand van het team over. De enige uitzondering op "nooit
   verstuurd" is het inrichten van een lege repository met het sjabloon.
 
 Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/<map>/`, met een hub
@@ -83,7 +87,7 @@ leesbaar zijn.
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
 | `src/plain-fs.ts` | Lezen en schrijven waar iemand anders bepaalt wat er op schijf staat (de kloon, de werkmap): nooit door een link, elk bestand één keer gelezen (`readPlainFile`), weggooien met `unlink` voor een link (`removeTree`) |
-| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
+| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `<werkmap>/_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:
 twee apparaten op één persoonlijk brein, en gedeelde lagen die alleen ontvangen (`test/world.ts`). De SSH-tests

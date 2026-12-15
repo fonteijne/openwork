@@ -83,5 +83,7 @@ export const SYNC_MESSAGES = {
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
   incomingRefused: (path: string, risk: IncomingRisk) => `Bijwerken gestopt: er kwam ${INCOMING_WHAT[risk]} binnen in je agent (${path}). BonzaiWork neemt dat niet over, want het kan iets uitvoeren op deze computer. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
+  /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
+  keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;

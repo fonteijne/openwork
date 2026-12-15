@@ -608,14 +608,15 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
   });
 });
 
-describe("niets raakt stil kwijt in de kloon (fase 4, D4)", () => {
-  const kept = async (layer: Device): Promise<string[]> => readdir(join(layer.path, "_bewaard")).catch(() => []);
-  const keptFile = async (layer: Device, path: string) => {
-    const [folder] = await kept(layer);
-    return readFile(join(layer.path, "_bewaard", folder ?? "-", path), "utf8").catch(() => null);
+describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", () => {
+  const kept = async (layer: Device): Promise<string[]> => (await readdir(join(layer.werkmap, "_bewaard")).catch(() => [])).sort();
+  const keptFile = async (layer: Device, path: string, index = 0) => {
+    const folder = (await kept(layer))[index];
+    return readFile(join(layer.werkmap, "_bewaard", folder ?? "-", path), "utf8").catch(() => null);
   };
+  const clean = async (layer: Device) => (await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim();
 
-  test("een gewijzigd bestand: eerst een kopie in _bewaard/, dan de stand van het team; de kloon blijft schoon en een tweede keer bewaart niets", async () => {
+  test("een gewijzigd bestand: eerst een kopie in de werkmap, dan de stand van het team; in de kloon blijft niets achter", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n", ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: x\n---\n\nTeam\n" });
     const layer = await world.layer("Laag");
@@ -624,29 +625,37 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4)", () => {
     await layer.write(".opencode/skills/offerte/SKILL.md", "---\nname: offerte\ndescription: x\n---\n\nMijn versie\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null, warnings: [] });
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a\n");
+    expect(await kept(layer)).toHaveLength(1);
     expect(await keptFile(layer, "knowledge/a.md")).toBe("mijn aantekening\n");
     expect(await keptFile(layer, "AGENTS.md")).toBe("# Mijn eigen versie\n");
-    expect((await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim()).toBe("!! _bewaard/");
-    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("");
+    expect(await keptFile(layer, ".opencode/skills/offerte/SKILL.md")).toContain("Mijn versie");
+    expect(existsSync(join(layer.path, "_bewaard"))).toBe(false);
+    expect(await clean(layer)).toBe("");
 
     // A second update keeps nothing new.
-    const before = await kept(layer);
-    expect(before).toHaveLength(1);
     await world.seed({ "knowledge/b.md": "b\n" });
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
-    expect(await kept(layer)).toEqual(before);
-
-    // The kept copy is not the team's: never an instruction, skill or command, never in the list of files.
-    const werkmap = join(world.root, "werkmap");
-    await mkdir(werkmap, { recursive: true });
-    const linked = await syncContextLayer({ werkmap, clone: layer.path, sharedRoot: world.root, contextRoot: join(world.root, "context"), layer: "laag", reserved: new Set(), platform: process.platform });
-    expect(linked.skills).toEqual(["offerte"]);
-    expect(await readFile(join(werkmap, "opencode.jsonc"), "utf8")).not.toContain("_bewaard");
-    expect((await sharedLayerFiles(world.git, layer.path)).some((file) => file.path.startsWith("_bewaard"))).toBe(false);
+    expect(await kept(layer)).toHaveLength(1);
   });
 
-  test("een nieuw bestand dat het team ook toevoegt: de eigen versie staat bewaard, die van het team in de map", async () => {
+  test("een nieuw bestand en een nieuwe map met bestanden die het team niet heeft: bewaard, en daarna uit de kloon (C3)", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await layer.write("los.md", "los\n");
+    await layer.write("nieuwe map/een.md", "een\n");
+    await layer.write("nieuwe map/diep/twee.txt", "twee\n");
+    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).not.toBe("");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await keptFile(layer, "los.md")).toBe("los\n");
+    expect(await keptFile(layer, "nieuwe map/een.md")).toBe("een\n");
+    expect(await keptFile(layer, "nieuwe map/diep/twee.txt")).toBe("twee\n");
+    expect(existsSync(join(layer.path, "los.md"))).toBe(false);
+    expect(existsSync(join(layer.path, "nieuwe map/een.md"))).toBe(false);
+    expect(await clean(layer)).toBe("");
+  });
+
+  test("een nieuw bestand op een plek waar het team later zelf een bestand zet: de eigen versie bewaard, die van het team in de kloon", async () => {
     world = await createWorld();
     const layer = await world.layer("Laag");
     await layer.write("knowledge/ook-team.md", "los\n");
@@ -656,6 +665,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4)", () => {
     expect(await keptFile(layer, "knowledge/ook-team.md")).toBe("los\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
+    expect(await clean(layer)).toBe("");
   });
 
   test("een eigen commit buiten BonzaiWork om: wat hij veranderde staat bewaard voordat de kloon teruggaat", async () => {
@@ -673,6 +683,76 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4)", () => {
     expect(await keptFile(layer, "knowledge/a.md")).toBe("a, aangevuld\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
+  });
+
+  test("het team legt zelf iets vast dat _bewaard heet: het bewaren lukt gewoon en de laag blijft niet hangen", async () => {
+    world = await createWorld();
+    await world.seed({ "_bewaard/van-het-team.md": "team\n" });
+    const layer = await world.layer("Laag");
+    await layer.write("knowledge/a.md", "eigen\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await keptFile(layer, "knowledge/a.md")).toBe("eigen\n");
+    expect(await readFile(join(layer.path, "_bewaard/van-het-team.md"), "utf8")).toBe("team\n");
+    expect(await clean(layer)).toBe("");
+  });
+
+  test("twee keer in dezelfde seconde: een tweede map met een volgnummer, een eerdere kopie wordt nooit overschreven", async () => {
+    world = await createWorld();
+    const at = Date.UTC(2026, 11, 15, 10, 0, 0);
+    const layer = await world.layer("Laag");
+    layer.sync.dispose();
+    const sync = new BrainSync({ git: world.git, record: layer.sync.snapshot, author: () => ({ name: "Laag", email: "laag@example.invalid" }), save: async () => {}, now: () => at, keepIn: () => layer.werkmap });
+    await layer.write("een.md", "1\n");
+    expect(await sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    await layer.write("een.md", "2\n");
+    expect(await sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await kept(layer)).toEqual(["20261215-100000", "20261215-100000-2"]);
+    expect(await keptFile(layer, "een.md", 0)).toBe("1\n");
+    expect(await keptFile(layer, "een.md", 1)).toBe("2\n");
+    sync.dispose();
+  });
+
+  for (const [label, prepare] of [
+    ["er is geen werkmap", async (_layer: Device) => null],
+    ["_bewaard in de werkmap is een bestand", async (layer: Device) => { await writeFile(join(layer.werkmap, "_bewaard"), "van mij\n"); return layer.werkmap; }],
+    ["_bewaard in de werkmap is een link", async (layer: Device) => { await mkdir(join(world.root, "elders")); await symlink(join(world.root, "elders"), join(layer.werkmap, "_bewaard")); return layer.werkmap; }],
+  ] as const) {
+    test(`kan de kopie niet geschreven worden (${label}), dan gaat de kloon niet terug en krijgt de laag een fout`, async () => {
+      world = await createWorld();
+      let werkmap: string | null = null;
+      const layer = await world.layer("Laag", { keepIn: () => werkmap });
+      werkmap = await prepare(layer);
+      await layer.write("knowledge/a.md", "eigen\n");
+      await layer.write("los.md", "los\n");
+      await world.seed({ "knowledge/b.md": "b\n" });
+      const status = await layer.sync.prepareTurn();
+      expect(status.state).toBe("error");
+      expect(status.error).toBe(SYNC_MESSAGES.keepFailed);
+      expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("eigen\n");
+      expect(await readFile(join(layer.path, "los.md"), "utf8")).toBe("los\n");
+      expect(existsSync(join(layer.path, "knowledge/b.md"))).toBe(false);
+      if (label.includes("link")) expect(await readdir(join(world.root, "elders"))).toEqual([]);
+      if (label.includes("bestand")) expect(await readFile(join(layer.werkmap, "_bewaard"), "utf8")).toBe("van mij\n");
+    });
+  }
+
+  test("lezen in de kloon en schrijven in de werkmap volgen geen link", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    const secret = join(world.root, "geheim");
+    await mkdir(secret, { recursive: true });
+    await writeFile(join(secret, "sleutel.md"), "GEHEIM\n");
+    await symlink(join(secret, "sleutel.md"), join(layer.path, "link.md"));
+    await symlink(secret, join(layer.path, "map-link"));
+    await layer.write("gewoon.md", "gewoon\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await keptFile(layer, "gewoon.md")).toBe("gewoon\n");
+    expect(await keptFile(layer, "link.md")).toBeNull();
+    // The links went themselves (`git clean`); what they pointed at stays.
+    expect(await lstat(join(layer.path, "link.md")).catch(() => null)).toBeNull();
+    expect(await lstat(join(layer.path, "map-link")).catch(() => null)).toBeNull();
+    expect(await readFile(join(secret, "sleutel.md"), "utf8")).toBe("GEHEIM\n");
+    expect(await clean(layer)).toBe("");
   });
 });
 
@@ -775,8 +855,9 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await head(layer)).toBe(await team());
     expect((await layer.git(["log", "--format=%an"])).stdout.trim().split("\n").every((name) => name === "Teamlid")).toBe(true);
     expect(await onServer(world, "knowledge/lokaal.md")).toBe("");
-    // A loose file the team does not have stays, and blocks nothing; one the team adds gets the team's version.
-    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("?? knowledge/lokaal.md");
+    // A loose file the team does not have is kept in the werkmap and leaves the clone (C3); one the team adds gets the team's version.
+    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("");
+    expect(existsSync(join(layer.path, "knowledge/lokaal.md"))).toBe(false);
     await layer.write("knowledge/ook-team.md", "los\n");
     await world.seed({ "knowledge/ook-team.md": "van het team\n" });
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
@@ -822,9 +903,11 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await layer.sync.repair()).toMatchObject({ state: "synced", error: null });
     expect((await layer.git(["symbolic-ref", "--short", "HEAD"])).stdout.trim()).toBe("main");
     expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
-    // What was in the way is kept before it goes (D4).
-    const [folder] = await readdir(join(layer.path, "_bewaard"));
-    expect(await readFile(join(layer.path, "_bewaard", folder ?? "-", "AGENTS.md"), "utf8")).toBe("# Half\n");
+    // What was in the way is kept before it goes (D4), in the werkmap (C1); the clone is the team's.
+    const [folder] = await readdir(join(layer.werkmap, "_bewaard"));
+    expect(await readFile(join(layer.werkmap, "_bewaard", folder ?? "-", "AGENTS.md"), "utf8")).toBe("# Half\n");
+    expect(existsSync(join(layer.path, "_bewaard"))).toBe(false);
+    expect((await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim()).toBe("");
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
   });
 

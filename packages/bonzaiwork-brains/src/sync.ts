@@ -9,6 +9,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { isTextFile } from "./harness.ts";
+import { plainFolder, readPlainFile, writeNewFile } from "./plain-fs.ts";
 import { incomingContentChecked, incomingContentRisk, incomingRisk, isPersonalHarnessPath, personalExcludes, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
 
 /**
@@ -100,6 +101,12 @@ export type BrainSyncOptions = {
   platform?: NodeJS.Platform;
   /** True while a chat may write in this folder: background work waits (plan §4.2). */
   busy?: () => Promise<boolean>;
+  /**
+   * A project's shared layer: the werkmap of its project, where a copy goes of what was changed in
+   * the clone outside BonzaiWork before the clone goes back to the team's version (ronde 3, C1).
+   * Null: there is none now, and the clone is not put back.
+   */
+  keepIn?: () => string | null;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local" | "incoming";
@@ -393,21 +400,22 @@ export class BrainSync {
     }
     if (this.problem?.kind === "error" && (this.problem.cause === "local" || this.problem.cause === "incoming")) this.problem = null;
     const head = await this.revParse("HEAD");
-    // The shared layer has nothing of the user's: a change or a commit made in it outside
-    // BonzaiWork (in Obsidian through `_gedeeld`) goes back to the team's version, and nothing is
-    // ever sent. Never silently (D4): a copy goes to `_bewaard/<stamp>/` in the clone first, which
-    // git does not see (`info/exclude`), so the next update finds nothing new to keep.
+    // The shared layer has nothing of the user's: a change, a new file or a commit made in it
+    // outside BonzaiWork (in Obsidian through `_gedeeld`) goes back to the team's version, and
+    // nothing is ever sent. Never silently (D4, C1): a copy goes to `<werkmap>/_bewaard/<stamp>/`
+    // first; without it the clone is not put back. Afterwards the clone is exactly the team's (C3).
     if (this.receives) {
       const changed = head ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [];
-      if (head !== remote || changed.length) {
+      const untracked = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
+      if (head !== remote || changed.length || untracked.length) {
         const own = head && !await this.isAncestor(head, remote) ? await this.ownCommitPaths(remote) : [];
-        const kept = head ? await this.keepCopies(stampOf(this.now(), true), { extra: own, links: false }) : null;
-        if (kept) this.log("warn", "shared layer had changes of its own; a copy is kept before they are put back", { folder: kept });
+        if (!await this.keepShared([...changed, ...untracked, ...own])) return;
         const reset = await this.run(["reset", "-q", "--hard", this.remoteRef()]);
         if (reset.exitCode !== 0) {
           this.problem = this.fail("git", reset.stderr);
           return;
         }
+        if (!await this.cleanShared(untracked)) return;
       }
       await this.persist({ lastSyncedRemote: remote });
       return;
@@ -761,21 +769,18 @@ export class BrainSync {
   }
 
   /**
-   * Before a reset to the team's version: changed tracked files that were not recorded (too large),
-   * untracked files the team's version would overwrite, and `extra` (what own commits of the shared
-   * layer changed), are copied to `_bewaard/<stamp>/` (never shared). `links: false` (the shared
-   * layer): a link is never followed, nothing from outside is copied in. Returns that folder, or
-   * null when nothing needed keeping.
+   * The personal brain, before a reset to the shared version: changed tracked files that were not
+   * recorded (too large) and untracked files the shared version would overwrite are copied to
+   * `_bewaard/<stamp>/` (never shared). Returns that folder, or null when nothing needed keeping.
    */
-  private async keepCopies(stamp: string, options: { extra?: readonly string[]; links?: boolean } = {}): Promise<string | null> {
+  private async keepCopies(stamp: string): Promise<string | null> {
     const changed = splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]));
     const untracked = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
     const incoming = new Set(await this.treePaths(this.remoteRef()));
-    const paths = [...new Set([...changed, ...untracked.filter((path) => incoming.has(path)), ...(options.extra ?? [])])];
+    const paths = [...new Set([...changed, ...untracked.filter((path) => incoming.has(path))])];
     const folder = `${KEPT_FOLDER}/${stamp}`;
     let copied = 0;
     for (const path of paths) {
-      if (options.links === false && !(await lstat(join(this.record.path, path)).catch(() => null))?.isFile()) continue;
       const content = await readFile(join(this.record.path, path)).catch(() => null);
       if (content === null) continue;
       await mkdir(dirname(join(this.record.path, folder, path)), { recursive: true });
@@ -784,6 +789,63 @@ export class BrainSync {
     }
     if (copied) this.log("info", "kept copies before a reset", { count: copied });
     return copied ? folder : null;
+  }
+
+  /**
+   * A copy of these paths of the shared layer (what was changed or added in the clone outside
+   * BonzaiWork) in the werkmap of its project, `<werkmap>/_bewaard/<stamp>/<path>` (ronde 3, C1): read
+   * from the clone without following a link (a link is not copied), written in the werkmap only in a
+   * folder of its own that was not there before (`<stamp>-2`, `-3`, … when it was): an earlier copy is
+   * never written over. Nothing of it stays in the clone. False when the copy could not be made (no
+   * werkmap, or something in the way there): the problem says so, and the clone stays as it is.
+   */
+  private async keepShared(paths: readonly string[]): Promise<boolean> {
+    const contents: Array<[string[], Buffer]> = [];
+    for (const path of [...new Set(paths)].sort()) {
+      const parts = path.split("/");
+      const content = await readPlainFile(this.record.path, parts);
+      if (content) contents.push([parts, content]);
+    }
+    if (!contents.length) return true;
+    const werkmap = this.options.keepIn?.() ?? null;
+    try {
+      if (!werkmap || !(await lstat(werkmap).catch(() => null))?.isDirectory()) throw new Error("no werkmap");
+      const kept = join(werkmap, KEPT_FOLDER);
+      if (await plainFolder(kept) !== "ok") throw new Error("_bewaard is in the way");
+      const stamp = stampOf(this.now(), true);
+      let folder = "";
+      for (let number = 1; !folder; number += 1) {
+        const name = number === 1 ? stamp : `${stamp}-${number}`;
+        const made = await mkdir(join(kept, name)).then(() => true, (error: unknown) => {
+          if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+          throw error;
+        });
+        if (made) folder = join(kept, name);
+      }
+      for (const [parts, content] of contents) {
+        let at = folder;
+        for (const part of parts.slice(0, -1)) {
+          at = join(at, part);
+          if (await plainFolder(at) !== "ok") throw new Error("a folder is in the way");
+        }
+        await writeNewFile(join(at, parts[parts.length - 1]), content);
+      }
+      this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
+      return true;
+    } catch (error) {
+      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepFailed };
+      this.log("warn", "shared layer not put back: no copy could be kept", { werkmap, error: String(error) });
+      return false;
+    }
+  }
+
+  /** After the reset: the new files that were kept go from the clone (`git clean`: never through a link, never outside the clone); what git ignores stays. */
+  private async cleanShared(untracked: readonly string[]): Promise<boolean> {
+    if (!untracked.length) return true;
+    const cleaned = await this.run(["--literal-pathspecs", "clean", "-f", "-q", "--", ...untracked]);
+    if (cleaned.exitCode === 0) return true;
+    this.problem = this.fail("git", cleaned.stderr);
+    return false;
   }
 
   /** What commits of the shared layer's own, made outside BonzaiWork, changed (all of it without a common history). */
@@ -820,12 +882,19 @@ export class BrainSync {
       if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
       // The shared layer has nothing of its own to keep: local changes in the way do not stop it,
-      // but a copy of them is kept first (D4).
+      // but a copy of them is kept first in the werkmap (D4, C1); without that copy nothing changes.
+      let kept = true;
       if (head.stdout.trim() !== this.record.branch) {
-        if (this.receives && await this.hasCommit(this.remoteRef())) await this.keepCopies(stampOf(this.now(), true), { links: false });
-        await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
+        if (this.receives) {
+          const changed = splitNul((await this.run(["diff", "--name-only", "-z", "HEAD"])).stdout);
+          const untracked = splitNul((await this.run(["ls-files", "-z", "--others", "--exclude-standard"])).stdout);
+          this.problem = null;
+          kept = await this.keepShared([...changed, ...untracked]);
+        }
+        if (kept) await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
       }
       await this.rememberConfig();
+      if (!kept) return this.statusNow();
       // The personal brain: a rewritten history is checked again on the next update; it stays
       // stopped until the shared history contains what was shared before (the administrator put it
       // back). The shared layer has nothing of its own to protect: it takes the team's version now.

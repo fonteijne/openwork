@@ -535,7 +535,7 @@ describe("iets van de gebruiker op de plek van _gedeeld", () => {
 });
 
 test("de geschiedenis van het persoonlijke brein sluit precies deze link uit, direct in een werkmap (K6)", () => {
-  expect(personalExcludes([]).at(-1)).toBe(`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`);
+  expect(personalExcludes([]).slice(-2)).toEqual([`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`, `/${PROJECTS_FOLDER}/*/_bewaard/`]);
 });
 
 describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1)", () => {

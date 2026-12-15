@@ -194,6 +194,9 @@ export function personalExcludes(excluded: readonly string[]): string[] {
     // The link to a project's shared layer (`SHARED_FOLDER`, context-layer.ts) directly in a werkmap: no `/` at the
     // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).
     `/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`,
+    // Copies of the shared layer that were changed outside BonzaiWork (sync.ts `keepShared`): the team's
+    // text, kept on this laptop only, like `_gedeeld` itself.
+    `/${PROJECTS_FOLDER}/*/_bewaard/`,
   ];
 }
 

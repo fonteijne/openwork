@@ -369,7 +369,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record) });
+    return new BrainSync({
+      git, record, author, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record),
+      // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
+      keepIn: () => (record.kind === "project" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
+    });
   }
 
   /**

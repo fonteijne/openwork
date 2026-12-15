@@ -29,11 +29,11 @@ export type World = {
   /** Raw git in a scratch clone (for force-pushes and other things BonzaiWork never does). */
   raw(args: readonly string[], cwd?: string): Promise<GitResult>;
   device(name: string, options?: BrainOptions): Promise<Device>;
-  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[] }): Promise<Device>;
+  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[]; keepIn?: () => string | null }): Promise<Device>;
   dispose(): Promise<void>;
 };
 
-type BrainOptions = { git?: Git; retryDelaysMs?: number[]; sizeLimitBytes?: number; busy?: () => Promise<boolean> };
+type BrainOptions = { git?: Git; retryDelaysMs?: number[]; sizeLimitBytes?: number; busy?: () => Promise<boolean>; keepIn?: () => string | null };
 
 export type Device = {
   sync: BrainSync;
@@ -42,6 +42,8 @@ export type Device = {
   /** The repository folder: outside the work tree for a device, `<path>/.git` for a layer. */
   gitDir: string;
   saved: BrainRecord[];
+  /** A layer: the werkmap of its project, where it keeps what was changed in it outside BonzaiWork (`<root>/<name>-werkmap`). */
+  werkmap: string;
   write(path: string, content: string): Promise<void>;
   /** Raw git on this brain's own repository. */
   git(args: readonly string[]): Promise<GitResult>;
@@ -101,17 +103,19 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
       const sync = new BrainSync({ ...shared, record: { ...local.snapshot, remote: url, gitConfig: null } });
       await sync.open();
       await sync.prepareTurn();
-      return { sync, path, gitDir, saved, write: writer(path), git: (args) => git.run(args, { ...repository, config: identity }) };
+      return { sync, path, gitDir, saved, werkmap: path, write: writer(path), git: (args) => git.run(args, { ...repository, config: identity }) };
     },
     async layer(name, layerOptions = {}) {
       const path = join(root, name);
       const saved: BrainRecord[] = [];
+      const werkmap = join(root, `${name}-werkmap`);
+      await mkdir(werkmap, { recursive: true });
       const sync = await BrainSync.clone({
         git: layerOptions.git ?? git, id: name, remote: url, path, author: author(name), save: async (record) => { saved.push(record); },
-        retryDelaysMs: layerOptions.retryDelaysMs ?? [60_000],
+        retryDelaysMs: layerOptions.retryDelaysMs ?? [60_000], keepIn: layerOptions.keepIn ?? (() => werkmap),
       });
       await sync.open();
-      return { sync, path, gitDir: join(path, ".git"), saved, write: writer(path), git: (args) => git.run(args, { cwd: path, config: identity }) };
+      return { sync, path, gitDir: join(path, ".git"), saved, werkmap, write: writer(path), git: (args) => git.run(args, { cwd: path, config: identity }) };
     },
     async dispose() { await rm(root, { recursive: true, force: true }); },
   };
