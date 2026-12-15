@@ -130,6 +130,7 @@ describe("identiteit_voorstellen", () => {
   const access = (root: string, proposed: unknown[]): PersonalAccess => ({
     root: () => root, excluded: () => [], wrote: () => {}, teamBrains: async () => [], refresh: async () => {},
     propose: async (proposal, reason, target) => { proposed.push({ proposal, reason, target }); return "p"; },
+    share: async () => ({ ok: false, text: "niet in deze test" }),
   });
 
   test("een wijziging in USER.md of SOUL.md is een kaart, nooit een schrijfactie", async () => {

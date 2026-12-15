@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
+import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
 import {
@@ -40,9 +41,6 @@ export type SharingHost = {
   /** Tests only: how `shares.json` is written (by default atomically, `0o600`). */
   writeFile?(text: string): Promise<void>;
 };
-
-/** The answer to `brein_delen`, for the AI. */
-export type ShareToolAnswer = { ok: boolean; text: string };
 
 /** The answer of the decision route for a share proposal. */
 export type ShareDecision = { ok: true; share: ShareProposalView } | { ok: false; status: 400 | 403 | 404 | 409; code: ShareRouteError };
@@ -296,8 +294,8 @@ export function createSharing(host: SharingHost) {
     },
 
     /** `brein_delen` (D1): the chat and the project come from the engine (`sessionId`), never from the AI's arguments. */
-    async propose(sessionId: string | null, args: Record<string, unknown>): Promise<ShareToolAnswer> {
-      const refuse = (text: string): ShareToolAnswer => ({ ok: false, text });
+    async propose(sessionId: string | null, args: Record<string, unknown>): Promise<ToolAnswer> {
+      const refuse = (text: string): ToolAnswer => ({ ok: false, text });
       if (!sessionId) return refuse(SHARE_MESSAGES.noSession);
       if (host.readOnly()) return refuse(SHARE_MESSAGES.readOnly);
       const { workspaceId, chatId } = await host.chatOf(sessionId);

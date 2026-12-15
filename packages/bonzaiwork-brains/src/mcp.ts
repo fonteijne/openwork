@@ -37,8 +37,11 @@ export type PersonalAccess = {
    * `brein_delen` (delen-op-verzoek fase 5): a share card in the calling chat. `sessionId` is the chat the engine
    * says calls (`_meta`), never an argument of the AI; null when the engine does not say.
    */
-  share?(sessionId: string | null, args: Record<string, unknown>): Promise<{ ok: boolean; text: string }>;
+  share(sessionId: string | null, args: Record<string, unknown>): Promise<ToolAnswer>;
 };
+
+/** What a tool behind a card answers the AI: done, or refused with a sentence. */
+export type ToolAnswer = { ok: boolean; text: string };
 
 type Json = Record<string, unknown>;
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -214,7 +217,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]) : "");
   if (TEAM_TOOLS.has(name)) return teamTool(access, name, text);
   if (name === SHARE_TOOL_NAME) {
-    const answer = access.share ? await access.share(call.sessionId, args) : { ok: false, text: "Delen is er niet op deze laptop." };
+    const answer = await access.share(call.sessionId, args);
     return answer.ok ? ok(answer.text) : refuse(answer.text);
   }
   if (name === DREAM_READ_TOOL) {
