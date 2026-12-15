@@ -193,3 +193,31 @@ test("bij een samenvoegsel telt alleen code voor Obsidian die er nieuw in komt (
   expect(runsInObsidian("# Taken\n\n- [ ] <% tp.file.include('x')\n- [ ] collega %>\n", team)).toBe(true);
   expect(runsInObsidian("# Taken\n\n```dataviewjs\ndv.view()\n- [ ] van mij\n```\n", team)).toBe(true);
 });
+
+test("onzichtbare tekens buiten de oude klasse (S1): ZWJ alleen tussen twee emoji, CGJ, Khmer, Khitan, VS na een cijfer of twee keer: geweigerd in inhoud, titel en pad", () => {
+  const ZWJ = "‍";
+  // Een sleutel met een ZWJ erin ziet er op de kaart heel uit; en met een ZWJ wel of niet na een letter gaat een verborgen tekst mee.
+  const token = ["gh", "p_", "A1b2C3d4E5".repeat(4)].join("");
+  const split = `${token.slice(0, 10)}${ZWJ}${token.slice(10)}`;
+  expect(noteProblem("a.md", `# Kop\nsleutel ${split}\n`)).toMatchObject({ problem: "hidden_characters", line: 2 });
+  const bits = Array.from(new TextEncoder().encode("geheim")).map((byte) => byte.toString(2).padStart(8, "0")).join("");
+  const stego = Array.from("Notulen van het overleg, kort.").map((char, at) => char + (bits[at] === "1" ? ZWJ : "")).join("");
+  expect(hiddenLine(stego)).toBe(1);
+  for (const mark of ["͏", "឴", "឵", "\u{16FE4}", "1️", "❤️️", "\u{1D159}", "a‍b", `❤${ZWJ}`, `${ZWJ}\u{1F525}`, "x‍\u{1F525}"]) {
+    expect([JSON.stringify(mark), hiddenLine(`# Kop\nveilig ${mark}tekst\n`)]).toEqual([JSON.stringify(mark), 2]);
+    expect([JSON.stringify(mark), titleProblem(`Overleg ${mark}`)]).toEqual([JSON.stringify(mark), "not_one_line"]);
+  }
+  for (const path of ["10 Projects/Alfa͏/Overleg.md", "harness͏/skills/x/SKILL.md", "notities/Alfa឴.md", "notities/a\u{16FE4}.md", "notities/1️.md"]) {
+    expect([path, sharedPathRefusal(path)]).toEqual([path, "hidden_characters"]);
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, "hidden_characters"]);
+  }
+  // Emoji blijven gewoon: een ZWJ tussen twee emoji (ook na een huidskleur of VS16), VS16 en VS15 direct na een emoji, een keycap.
+  expect(hiddenLine("# Emoji\n👨‍👩‍👧 👩🏽‍💻 ❤️‍🔥 🏳️‍🌈 ❤️ ☺︎ ©︎ 1️⃣ #️⃣\n")).toBeNull();
+});
+
+test("een combinerend teken zonder zichtbaar effect in een pad (S1): op niets, of twee keer hetzelfde; een gewoon accent blijft", () => {
+  for (const path of ["notities/́a.md", "notities/a ́b.md", "notities/é́.md", "notities/é́́.md"]) {
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, "hidden_characters"]);
+  }
+  for (const path of ["notities/Café.md", "notities/a̶b.md"]) expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
+});

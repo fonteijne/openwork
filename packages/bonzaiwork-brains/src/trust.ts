@@ -135,16 +135,37 @@ export function frontmatter(text: string): Head {
 }
 
 /**
- * A character that shows nothing, or shows text otherwise than it is: control characters, format characters
- * (direction overrides and isolates U+202A–202E and U+2066–2069, zero-width U+200B, U+2060, U+FEFF), lone
- * surrogates, line and paragraph separators, and the two non-characters. Also what shows nothing but is a letter
- * or a mark to Unicode (delen-op-verzoek fase 5, C2): the variation selectors (U+FE00–FE0F, U+E0100–E01EF and the
- * Mongolian ones), in which a text can be hidden that a reader decodes again, except U+FE0E and U+FE0F directly
- * after an emoji (where they choose how it shows), and the fillers that show as blank (Hangul U+115F, U+1160,
- * U+3164, U+FFA0, and the blank braille pattern U+2800). The one class for text of someone else that the server
- * writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5).
+ * What shows nothing at all, whatever it is to Unicode (delen-op-verzoek fase 5, C2, ronde 5 S1): every
+ * `Default_Ignorable_Code_Point` (zero-width characters, the joiner U+200D, the grapheme joiner U+034F, the
+ * variation selectors, Khmer U+17B4/U+17B5, the Hangul fillers, tags, …), and what is not one but shows as blank
+ * all the same: the blank braille pattern U+2800, the Khitan filler U+16FE4 and the null notehead U+1D159.
  */
-export const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFE\uFFFF\uFE00-\uFE0D\u180B-\u180D\u180F\u{E0100}-\u{E01EF}\u115F\u1160\u3164\uFFA0\u2800]|(?<!\p{Emoji})[\uFE0E\uFE0F]/u;
+const SHOWS_NOTHING = "\\p{Default_Ignorable_Code_Point}\\u2800\\u{16FE4}\\u{1D159}";
+
+/** An emoji (`Extended_Pictographic` that is an emoji now, not a code point kept for later): VS15 and VS16 choose how it shows. */
+const EMOJI = "(?=\\p{Extended_Pictographic})\\p{Emoji}";
+
+/**
+ * A character that shows nothing, or shows text otherwise than it is: control characters, format characters
+ * (direction overrides and isolates U+202A–202E and U+2066–2069, zero-width U+200B, U+200D, U+2060, U+FEFF), lone
+ * surrogates, line and paragraph separators, the two non-characters, and everything that shows nothing
+ * (`SHOWS_NOTHING`), in which a text can be hidden that a reader decodes again. Except U+FE0E and U+FE0F directly
+ * after an emoji, and U+FE0F in a keycap (`1️⃣`): there they choose how it shows. The one class for text of someone
+ * else that the server writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5); the
+ * joiner between two emoji is let through only in the text of a note (`hiddenLine` in share.ts).
+ */
+export const HIDDEN_CHARACTER = new RegExp(
+  `(?![\\uFE0E\\uFE0F])[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${EMOJI})(?<![0-9#*](?=\\uFE0F\\u20E3))[\\uFE0E\\uFE0F]`,
+  "u",
+);
+
+/** U+200D between two emoji (a family, a profession, a flag), the first one with its VS16 or skin tone: it makes one picture of them. */
+export const EMOJI_JOINER = new RegExp(`(?<=${EMOJI}(?:\\uFE0F|\\p{Emoji_Modifier})?)\\u200D(?=${EMOJI})`, "uy");
+
+/** The text without what shows nothing (`SHOWS_NOTHING`): what a reader sees, for a check that must see what they see. */
+export function visibleText(text: string): string {
+  return text.replace(new RegExp(`[${SHOWS_NOTHING}]`, "gu"), "");
+}
 
 /** A plain object (not null, not an array): what JSON or YAML gives for a mapping. */
 export function isRecord(value: unknown): value is Record<string, unknown> {

@@ -952,3 +952,10 @@ test("de beschrijving die de server in een kop zet, houdt geen onzichtbare varia
   expect(written).toContain('description: "Vat samen nu klaar ❤️ 1️⃣"');
   for (const mark of ["\u{E0101}", "\uFE00", "\u3164", "\u2800"]) expect(written).not.toContain(mark);
 });
+
+test("de beschrijving in een kop houdt ook wat de oude klasse doorliet niet: CGJ, Khmer, VS16 na een cijfer, een losse ZWJ (ronde 5, S1); alleen strenger", () => {
+  const smuggled = "Vat͏ samen឴ 1️ nu‍klaar ❤️ 👨‍👩‍👧";
+  const written = skillFile("x", smuggled, "Tekst\n");
+  for (const mark of ["͏", "឴", "1️", "u‍k"]) expect(written).not.toContain(mark);
+  expect(written).toContain("❤️");
+});

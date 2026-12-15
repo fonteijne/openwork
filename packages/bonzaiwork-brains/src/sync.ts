@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
-import { hiddenLine, notesProblems, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
+import { hiddenLine, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -1345,7 +1345,7 @@ export class BrainSync {
       if (this.disposed) return failed("layer_gone");
       if (!this.receives || !await this.guard()) return failed("not_clean");
       // The title on the card goes into the team's history too (C5).
-      if (scanForSecrets([{ path: "", content: input.message }]).length) return failed("secret");
+      if (secretIn("", input.message)) return failed("secret");
       // What is in the clone of ours while it is not the team's: put back on any error, also one nobody expected (B8).
       let written: { before: string; plan: Planned[] } | null = null;
       try {

@@ -393,3 +393,12 @@ test("na een mislukte verzending of een mislukt ophalen kan een volgende deling 
   await layer.sync.prepareTurn();
   expect(updated).toBe(2);
 });
+
+test("een sleutel in de titel met iets ertussen wat niets toont, wordt bij het akkoord toch gezien (S1)", async () => {
+  world = await createWorld();
+  const layer = await world.layer("alfa");
+  const token = ["gh", "p_", "C3d4E5f6G7".repeat(4)].join("");
+  const sent = await send(layer, [note("notities/a.md", "# A\n")], `Overleg ${token.slice(0, 9)}‍${token.slice(9)}`);
+  expect(sent).toMatchObject({ state: "failed", problem: "secret" });
+  expect(await teamCount()).toBe(1);
+});

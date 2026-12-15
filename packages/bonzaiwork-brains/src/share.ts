@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { folderNameProblem, SHARED_FOLDER, type FolderNameProblem } from "@bonzaiwork/policy";
 
 import { PROJECTS_FOLDER } from "./project-folder.ts";
-import { scanForSecrets } from "./secrets.ts";
-import { HIDDEN_CHARACTER, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath } from "./trust.ts";
+import { scanForSecrets, type SecretHit } from "./secrets.ts";
+import { EMOJI_JOINER, HIDDEN_CHARACTER, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath, visibleText } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
@@ -184,9 +184,16 @@ export const SHARE_PATH_MAX = 200;
 /** De namen die een engine als instructie laadt, op elke diepte (v1 alle drie, v2 `AGENTS.md`). */
 const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
 
+/**
+ * Een combinerend teken dat in een naam niets zichtbaar toevoegt (ronde 5, S1): op niets (aan het begin van een deel,
+ * na een spatie of een leesteken), of direct na hetzelfde teken (dat valt erover). Zo lijkt `Alfa` + zo'n teken op de
+ * map `Alfa` van het team. Een accent op een letter (ook los, in NFD) blijft gewoon.
+ */
+const INVISIBLE_MARK = /(?<![\p{L}\p{N}\p{M}])\p{M}|(\p{M})\1/u;
+
 /** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
 export type SharedPathRefusal =
-  | "hidden_characters" // een teken dat niets toont of de tekst anders toont (`HIDDEN_CHARACTER`)
+  | "hidden_characters" // een teken dat niets toont of de tekst anders toont (`HIDDEN_CHARACTER`, `INVISIBLE_MARK`)
   | "form" // niet in de ene vorm die git vastlegt: leeg, een leeg deel, `.` of `..`, een deel dat op een spatie eindigt
   | `name_${FolderNameProblem}` // een nieuwe naam die niet op elk systeem kan (`folderNameProblem`), met de regel die faalt
   | "name_git" // `git~1`: git weigert die naam overal (de Windows-kortnaam van `.git`)
@@ -209,7 +216,7 @@ export type SharedPathRefusal =
  * Alles wat een collega als instructie of werkwijze volgt, verborgen namen en onzichtbare tekens blijven geweigerd.
  */
 export function sharedPathRefusal(path: string, existing = false): SharedPathRefusal | null {
-  if (HIDDEN_CHARACTER.test(path)) return "hidden_characters";
+  if (HIDDEN_CHARACTER.test(path) || INVISIBLE_MARK.test(path)) return "hidden_characters";
   if (!path || !normalPath(path) || (!existing && unsafePath(path))) return "form";
   const parts = path.split("/");
   if (parts.some((part) => part.startsWith("."))) return "hidden";
@@ -271,17 +278,20 @@ export function runsInObsidian(content: string, already: string | null = null): 
 /**
  * De eerste regel (vanaf 1) met een teken dat de kaart anders toont dan de bytes die gaan (`HIDDEN_CHARACTER`);
  * null als er geen is. Gewoon zijn: een regeleinde, een tab, `\r` direct voor een regeleinde (de regeleinden van
- * een bestaande notitie, `noteText`), en U+200D, de lijm in samengestelde emoji en in sommige schriften: die verandert
- * wat er staat niet.
+ * een bestaande notitie, `noteText`), en U+200D tussen twee emoji (`EMOJI_JOINER`): elders kan hij een sleutel
+ * voor de controle verbergen of een tekst dragen (ronde 5, S1). Ook in een ander schrift gaat hij dus niet mee.
  */
 export function hiddenLine(content: string): number | null {
   for (const found of content.matchAll(new RegExp(HIDDEN_CHARACTER.source, "gu"))) {
     const at = found.index ?? 0;
-    if (found[0] === "\n" || found[0] === "\t" || found[0] === "\u200d" || (found[0] === "\r" && content[at + 1] === "\n")) continue;
+    if (found[0] === "\n" || found[0] === "\t" || (found[0] === "\r" && content[at + 1] === "\n")) continue;
+    EMOJI_JOINER.lastIndex = at;
+    if (found[0] === "\u200d" && EMOJI_JOINER.test(content)) continue;
     return content.slice(0, at).split("\n").length;
   }
   return null;
 }
+
 
 /**
  * De tekst zoals hij gaat, vastgelegd bij het voorstel (de kaart toont dit, en dit gaat): regeleinden als `\n`, en
@@ -294,6 +304,15 @@ export function noteText(content: string, previous: string | null): string {
   const ended = lines === "" || lines.endsWith("\n") ? lines : `${lines}\n`;
   const crlf = previous !== null && previous.includes("\r\n") && !/(^|[^\r])\n/.test(previous);
   return crlf ? ended.replace(/\n/g, "\r\n") : ended;
+}
+
+/**
+ * Iets wat op een wachtwoord of sleutel lijkt: in de naam `path`, of in `text` zoals hij is en zoals een lezer hem ziet,
+ * zonder wat niets toont (`visibleText`, ronde 5 S1). Met de regel, nooit de gevonden tekst. Voor notities, titels en
+ * het bericht dat naar het team gaat.
+ */
+export function secretIn(path: string, text: string): SecretHit | null {
+  return scanForSecrets([{ path, content: text }, { path, content: visibleText(text) }])[0] ?? null;
 }
 
 /** Wat een notitie of een voorstel tegenhoudt, met het pad (en bij een geheim of een onzichtbaar teken de regel, nooit de tekst). */
@@ -317,7 +336,7 @@ function noteProblem(note: CheckedNote): NoteProblem | null {
   if (Buffer.byteLength(note.content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path: note.path };
   const hidden = hiddenLine(note.content);
   if (hidden !== null) return { problem: "hidden_characters", path: note.path, line: hidden };
-  const secret = scanForSecrets([{ path: note.path, content: note.content }])[0];
+  const secret = secretIn(note.path, note.content);
   if (secret) return { problem: "secret", path: note.path, line: secret.line ?? null, reason: secret.reason };
   return runsInObsidian(note.content, note.already) ? { problem: "obsidian", path: note.path } : null;
 }
@@ -359,7 +378,7 @@ export function titleProblem(title: string): "empty" | "too_long" | "not_one_lin
   if (!title.trim()) return "empty";
   if (HIDDEN_CHARACTER.test(title)) return "not_one_line";
   if (Array.from(title.trim()).length > SHARE_LIMITS.titleChars) return "too_long";
-  return scanForSecrets([{ path: "", content: title }]).length ? "secret" : null;
+  return secretIn("", title) ? "secret" : null;
 }
 
 /**
