@@ -94,3 +94,29 @@ op: als de kaart verschijnt, staat zijn kop in beeld.
 Naar fase 7 (afwijkingen G73): na "Stoppen" bij de vraag zegt niets dat er niets gedeeld is; de zinnen verwijzen naar
 een "tabblad Brein" dat de tester op de projectpagina niet vond; woorden op de kaart als "Aanvulling" en
 `_system/Index.md`; op het tabblad Updates staat een gedeelde notitie als "Bestand bijgewerkt", zonder wie.
+
+## Uit de controle op het geheel
+
+De controleur draaide alle controles op de samengevoegde boom en speelde het delen na tegen de echte server, met een
+kale repository als team. In orde: een gewoon voorstel komt byte voor byte gelijk bij het team aan, met de juiste
+auteur en zonder kenmerk van de chat; een akkoord met het verkeerde token wordt geweigerd; twee akkoorden tegelijk
+geven één commit; een verouderde versie wordt geweigerd; bij een wijziging van een collega is de uitkomst een
+conflict, met een kopie, en bij het team is niets overschreven; een onleesbaar `shares.json` of `proposals.json`
+gaat opzij en de server werkt door. De demo gaf geen fouten in de console.
+
+V13. **Een akkoord terwijl de laag wel geregistreerd is maar nog niet actief, eindigt als mislukt met `layer_gone`.**
+Gezien in een volledige testrun onder last. Naar de serverbouwer: uitzoeken of dit in het product kan, en dan laten
+wachten in plaats van afsluiten.
+
+V14. **De zin bij een sleutel in een pad zegt niet welke notitie het is.** Naar de serverbouwer: de notitie noemen
+zonder het pad te herhalen.
+
+V15. **Een harde stop midden in het versturen laat de commit van het voorstel in de kloon achter.** Bij de eerste
+keer bijwerken na de herstart zet de server de kloon terug en bewaart hij die tekst in `_bewaard/`, alsof iemand
+buiten BonzaiWork om iets wijzigde; het voorstel staat weer open. Er gaat niets verloren. De README zegt het voortaan
+zoals het is; de code blijft (afwijkingen G81).
+
+Vastgelegd, niet in deze ronde (afwijkingen G82 tot en met G84): na een onleesbaar `brains.json` zijn alle breinen
+uit de lijst, ook het persoonlijke, tot ze opnieuw worden toegevoegd; de demo toont een conflict op
+`_system/Index.md` dat de server nooit geeft, en een andere mapnaam voor `Niet gedeeld/` dan de server schrijft; de
+kaart vult naam en e-mail vooraf in uit de instellingen van git op de computer.
