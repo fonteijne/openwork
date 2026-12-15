@@ -330,12 +330,12 @@ export class BrainSync {
     return splitNul(await this.ok(["ls-tree", "-r", "-z", "--name-only", "--full-tree", ref]));
   }
 
-  /** The files in a commit's tree, with their mode. */
-  private async treeEntries(ref: string): Promise<TreeEntry[]> {
-    const entries: TreeEntry[] = [];
+  /** The files in a commit's tree, with their mode and object. */
+  private async treeEntries(ref: string): Promise<RawEntry[]> {
+    const entries: RawEntry[] = [];
     for (const entry of splitNul(await this.ok(["ls-tree", "-r", "-z", "--full-tree", ref]))) {
-      const match = /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry);
-      if (match) entries.push({ path: match[2], mode: match[1] });
+      const match = /^(\d+) \w+ ([0-9a-f]+)\t(.+)$/s.exec(entry);
+      if (match) entries.push({ path: match[3], mode: match[1], object: match[2] });
     }
     return entries;
   }
@@ -643,16 +643,19 @@ export class BrainSync {
   /**
    * Puts back what `keepOutside` kept, exactly, where it differs now: never through a link (a link in the way
    * goes itself, a folder on the way must be a real folder), never over a folder, and never over a file the
-   * history follows now, also in another spelling (`pathKey`): on a disk that does not tell case apart, that
-   * file just came in from the other side (Z2).
+   * history follows now: on a disk that does not tell case apart (git's own `core.ignorecase`) also in another
+   * spelling (`pathKey`), since that file just came in from the other side (Z2); on one that does, only the
+   * same name, since another spelling is another file (R3).
    */
   private async putBackOutside(kept: ReadonlyMap<string, Outside>): Promise<void> {
     if (!kept.size) return;
     // Never a throw here (it runs in a `finally`): without the list, everything is put back as before.
     const listed = await this.run(["ls-files", "-z"]);
-    const tracked = new Set(listed.exitCode === 0 ? splitNul(listed.stdout).map(pathKey) : []);
+    const caseBlind = (await this.run(["config", "--bool", "core.ignorecase"])).stdout.trim() === "true";
+    const key = (path: string) => caseBlind ? pathKey(path) : path;
+    const tracked = new Set(listed.exitCode === 0 ? splitNul(listed.stdout).map(key) : []);
     for (const [path, outside] of kept) {
-      if (tracked.has(pathKey(path))) {
+      if (tracked.has(key(path))) {
         this.log("warn", "a file outside the history was not put back after an update: the history follows it now", { path });
         continue;
       }
@@ -698,11 +701,17 @@ export class BrainSync {
    * Found: nothing is merged, and the brain stops with a sentence that names the path. Nor does anything
    * land on a file of this computer that is not in the history (one in an excluded folder): git would
    * write over it without asking.
+   *
+   * `way` is how the remote's version comes on disk. "merge": merged, fast-forwarded or with the own turns
+   * replayed on it (a fast-forward lands everything that differs, and each of those a commit on the way
+   * changed). "whole": put on disk as a whole ("Bewaar mijn versie apart", R1): everything that differs from
+   * `head` lands, also what no commit on the way touched, and git writes over any file there that is not in
+   * the history, also one it does not ignore.
    */
-  private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
+  private async incomingAllowed(head: string | null, remote: string, way: "merge" | "whole" = "merge"): Promise<boolean> {
     const commits = await this.ok(["rev-list", remote, ...(head ? ["--not", head] : [])]);
     const changes = rawEntries(commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "");
-    const { landing, written } = await this.landing(head, remote, changes);
+    const { landing, written } = await this.landing(head, remote, changes, way);
     const found = await this.refusedIncoming(head, remote, changes, landing);
     if (found) {
       const message = found.refusal === "too_large"
@@ -712,7 +721,7 @@ export class BrainSync {
       this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
       return false;
     }
-    const local = await this.landsOnUnshared(written);
+    const local = await this.landsOnUnshared(written, way);
     if (local) {
       this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingOverLocal(local) };
       this.log("warn", "personal brain did not take in what would land on an unshared file", { path: local });
@@ -726,14 +735,16 @@ export class BrainSync {
    * in and was added or changed by a commit on the way (`changes`). What differs and no commit on the way
    * touched, the own turns changed: the merge keeps the own version. Replaying them writes it for a moment all
    * the same (`written`); a file or link there that is outside the history, `keepOutside` puts back as it was.
+   * Put on disk as a whole (`way` "whole"), everything that differs lands and is written.
    */
-  private async landing(head: string | null, remote: string, changes: readonly RawEntry[]): Promise<{ landing: TreeEntry[]; written: TreeEntry[] }> {
+  private async landing(head: string | null, remote: string, changes: readonly RawEntry[], way: "merge" | "whole"): Promise<{ landing: RawEntry[]; written: RawEntry[] }> {
     if (!head) {
       const tree = await this.treeEntries(remote);
       return { landing: tree, written: tree };
     }
     const changed = new Set(changes.map((entry) => entry.path));
     const differs = rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", head, remote]));
+    if (way === "whole") return { landing: differs, written: differs };
     const landing = differs.filter((entry) => changed.has(entry.path));
     const written = [...landing];
     for (const entry of differs) {
@@ -744,15 +755,20 @@ export class BrainSync {
     return { landing, written };
   }
 
-  private async refusedIncoming(head: string | null, remote: string, changes: readonly RawEntry[], landing: readonly TreeEntry[]): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
+  /**
+   * What lands is checked too (`landing`): put on disk as a whole, that holds what no commit on the way touched.
+   * An excluded folder softens only its own refusal (R2): what does not land there is let through only when the
+   * rule lets it through without the excluded folders; anything else is refused for what it is.
+   */
+  private async refusedIncoming(head: string | null, remote: string, changes: readonly RawEntry[], landing: readonly RawEntry[]): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
     const shared = head !== null && (await this.run(["merge-base", head, remote])).exitCode === 0;
     const lands = new Set(landing.map((entry) => entry.path));
-    for (const entry of [...(shared ? [] : await this.treeEntries(remote)), ...changes]) {
-      const refusal = this.refuses(entry.path, entry.mode);
-      if (refusal === "excluded" && !lands.has(entry.path)) continue;
+    for (const entry of [...(shared ? [] : await this.treeEntries(remote)), ...changes, ...landing]) {
+      let refusal = this.refuses(entry.path, entry.mode);
+      if (refusal === "excluded") refusal = personalRefuses(entry.path, entry.mode, []) ?? (lands.has(entry.path) ? "excluded" : null);
       if (refusal) return { path: entry.path, refusal };
     }
-    const large = await this.tooLargeIncoming(changes);
+    const large = await this.tooLargeIncoming([...changes, ...landing]);
     return large ? { path: large, refusal: "too_large" } : null;
   }
 
@@ -776,9 +792,10 @@ export class BrainSync {
   /**
    * A path of what comes in where this computer has something that is not in the history and that git
    * ignores (a note in an excluded folder; a file where a folder comes): git would write over it or
-   * remove it without asking. What git does not ignore, it refuses to overwrite by itself.
+   * remove it without asking. What git does not ignore, it refuses to overwrite by itself, except when the
+   * remote's version is put on disk as a whole (`way` "whole", R1): then every such path counts.
    */
-  private async landsOnUnshared(entries: readonly TreeEntry[]): Promise<string | null> {
+  private async landsOnUnshared(entries: readonly TreeEntry[], way: "merge" | "whole"): Promise<string | null> {
     const landing = entries.map((entry) => entry.path);
     if (!landing.length) return null;
     const tracked = new Set(splitNul(await this.ok(["ls-files", "-z"])));
@@ -788,6 +805,7 @@ export class BrainSync {
       if (!tracked.has(path) && await lstat(join(this.record.path, path)).then((info) => !info.isDirectory() || lands.has(path), () => false)) present.push(path);
     }
     if (!present.length) return null;
+    if (way === "whole") return present[0];
     const ignored = await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${present.join("\0")}\0` });
     return splitNul(ignored.stdout)[0] ?? null;
   }
@@ -1057,9 +1075,9 @@ export class BrainSync {
       const own = await this.commitOwn();
       if (own.blockedBy) return { branch: null, status: await this.statusNow() };
       this.problem = conflict;
-      // The remote's version comes in by the reset below: checked like every merge (M1), before anything is sent.
+      // The remote's version comes in by the reset below, whole (R1): checked like every merge (M1), before anything is sent.
       const remote = await this.revParse(this.remoteRef());
-      if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote)) return { branch: null, status: await this.statusNow() };
+      if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote, "whole")) return { branch: null, status: await this.statusNow() };
       const pushed = await this.run(["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`], { timeoutMs: 60_000 });
       if (pushed.exitCode !== 0) {
         this.log("warn", "could not keep the local version apart", { stderr: pushed.stderr.trim().slice(-300) });

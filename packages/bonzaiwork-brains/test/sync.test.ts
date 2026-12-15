@@ -1708,6 +1708,8 @@ describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand d
     // As a disk that does not tell case apart shows it: right after the update, k/a.md is the K/A.md that came in.
     const git: Git = {
       run: async (args, options) => {
+        // Git knows such a disk by itself (R3).
+        if (args[0] === "config" && args.includes("core.ignorecase")) return { exitCode: 0, stdout: "true\n", stderr: "", timedOut: false };
         const result = await world.git.run(args, options);
         if (args[0] === "rebase" && args[1] === "-q" && folder && existsSync(join(folder, "K/A.md"))) {
           await writeFile(join(folder, "k/a.md"), await readFile(join(folder, "K/A.md")));
@@ -1733,6 +1735,163 @@ describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand d
     expect(status.error).toBeNull();
     expect((await a.git(["ls-files", "--", "K/A.md"])).stdout.trim()).toBe("K/A.md");
     expect(await readFile(join(a.path, "k/a.md"), "utf8")).toBe("van het andere apparaat, heel anders\n");
+  });
+
+  test("op een schijf die hoofdletters wél onderscheidt: wat veiliggesteld was komt terug, ook naast dezelfde naam in andere hoofdletters (R3)", async () => {
+    world = await createWorld();
+    await world.seed({ "k/a.md": "a\n" });
+    let folder = "";
+    // The update writes over k/a.md while K/A.md comes in: on this disk those are two files.
+    const git: Git = {
+      run: async (args, options) => {
+        const result = await world.git.run(args, options);
+        if (args[0] === "rebase" && args[1] === "-q" && folder) await writeFile(join(folder, "k/a.md"), "overschreven\n");
+        return result;
+      },
+      ok: (args, options) => world.git.ok(args, options),
+    };
+    const a = await world.device("Anna", { git, sizeLimitBytes: 64 });
+    folder = a.path;
+    await rm(join(a.path, "k/a.md"));
+    expect((await a.sync.prepareTurn()).state).toBe("ahead");
+    await a.write("k/a.md", "groot ".repeat(20));
+    await world.raw(["rm", "-q", "--", "k/a.md"]);
+    await mkdir(join(world.root, "scratch", "K"), { recursive: true });
+    await writeFile(join(world.root, "scratch", "K/A.md"), "van het andere apparaat\n");
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "-m", "hoofdletters"]);
+    expect((await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    const status = await a.sync.prepareTurn();
+    expect(status.error).toBeNull();
+    expect((await a.git(["config", "--bool", "core.ignorecase"])).stdout.trim()).not.toBe("true");
+    expect(await readFile(join(a.path, "K/A.md"), "utf8")).toBe("van het andere apparaat\n");
+    expect(await readFile(join(a.path, "k/a.md"), "utf8")).toBe("groot ".repeat(20));
+  });
+});
+
+describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de controle (R1)", () => {
+  const everShared = async (text: string) => (await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text);
+
+  test("een notitie in een uitgesloten map die in de gedeelde stand staat: de eigen versie blijft staan, en er komt niets van de ander", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("Prive/x.md", "van Anna\n");
+    await a.write("knowledge/k.md", "k\n");
+    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
+    expect((await b.sync.prepareTurn()).error).toBeNull();
+    // Recorded here, not shared yet.
+    await b.write("knowledge/k.md", "k van Bram\n");
+    expect((await b.sync.prepareTurn()).state).toBe("ahead");
+    await b.sync.setExcluded(["Prive"]);
+    await b.write("Prive/x.md", "van Bram, alleen hier\n");
+    await a.write("knowledge/k.md", "k van Anna\n");
+    await a.sync.finishTurn({ title: "k", chatId: "ses_a2" });
+    expect((await b.sync.prepareTurn()).state).toBe("conflict");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+
+    const apart = await b.sync.keepMineApart();
+    expect(apart.branch).toBeNull();
+    expect(apart.status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    expect((await b.git(["ls-files", "--", "Prive"])).stdout).toBe("");
+    expect(await everShared("van Bram, alleen hier")).toBe(false);
+
+    // What the sentence says helps: the same folder excluded on the other device, and shared there.
+    await a.sync.setExcluded(["Prive"]);
+    await a.sync.share();
+    expect((await b.sync.prepareTurn()).state).toBe("conflict");
+    const again = await b.sync.keepMineApart();
+    expect(again.branch).not.toBeNull();
+    expect(again.status.error).toBeNull();
+    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k van Anna\n");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    expect(await everShared("van Bram, alleen hier")).toBe(false);
+  });
+
+  test("een skill die een oudere versie deelde en een eigen beurt weer weghaalde: hij blijft zoals hij hier is", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const skill = ".opencode/skills/eigen/SKILL.md";
+    await a.write(skill, "---\nname: eigen\ndescription: Eigen\n---\nOud.\n");
+    await a.git(["add", "-f", "--", skill]);
+    await a.git(["commit", "-q", "-m", "Oud\n\nVia BonzaiWork"]);
+    expect((await a.git(["push", "-q", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    await a.write("knowledge/b.md", "b van hier\n");
+    expect((await a.sync.prepareTurn()).state).toBe("ahead");
+    expect((await a.git(["ls-files", "--", skill])).stdout.trim()).toBe("");
+    await a.write(skill, "---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+    await world.seed({ "knowledge/b.md": "b van het andere apparaat\n" }, "b");
+    expect((await a.sync.prepareTurn()).state).toBe("conflict");
+    expect(await readFile(join(a.path, skill), "utf8")).toContain("Zoals hij nu is.");
+
+    const apart = await a.sync.keepMineApart();
+    expect(apart.branch).toBeNull();
+    expect(apart.status.error).toBe(SYNC_MESSAGES.incomingRefused(skill, "engine"));
+    expect(await readFile(join(a.path, skill), "utf8")).toContain("Zoals hij nu is.");
+    expect((await a.git(["ls-files", "--", skill])).stdout.trim()).toBe("");
+  });
+
+  test("een bestand hier dat niet vast te leggen is (te groot), waar het andere apparaat een notitie heeft: het blijft zoals het is", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/k.md": "k\n" });
+    const a = await world.device("Anna", { sizeLimitBytes: 64 });
+    await a.write("knowledge/k.md", "k van hier\n");
+    expect((await a.sync.prepareTurn()).state).toBe("ahead");
+    await a.write("knowledge/groot.md", "groot ".repeat(20));
+    await world.seed({ "knowledge/k.md": "k van het andere apparaat\n", "knowledge/groot.md": "klein\n" }, "k");
+    expect((await a.sync.prepareTurn()).state).toBe("conflict");
+    const apart = await a.sync.keepMineApart();
+    expect(apart.branch).toBeNull();
+    expect(apart.status.error).toBe(SYNC_MESSAGES.incomingOverLocal("knowledge/groot.md"));
+    expect(await readFile(join(a.path, "knowledge/groot.md"), "utf8")).toBe("groot ".repeat(20));
+  });
+});
+
+describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
+  const scratch = () => join(world.root, "scratch");
+  /** Bram excluded Prive; someone with access to the repository records `path` there and takes it out again in the next commit, with an ordinary change. */
+  const inAndOut = async (path: string, make: (at: string) => Promise<void>, options: { sizeLimitBytes?: number } = {}) => {
+    world = await createWorld();
+    const b = await world.device("Bram", options);
+    await b.write("knowledge/k.md", "k\n");
+    await b.sync.setExcluded(["Prive"]);
+    expect((await b.sync.finishTurn({ title: "k", chatId: "ses_b" })).shared).toBe(true);
+    await world.seed({ "knowledge/l.md": "l\n" }, "basis");
+    await mkdir(dirname(join(scratch(), path)), { recursive: true });
+    await make(join(scratch(), path));
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "-m", "erin"]);
+    await rm(join(scratch(), path));
+    await writeFile(join(scratch(), "knowledge/k.md"), "k gewijzigd\n");
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "-m", "eruit"]);
+    expect((await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    const status = await b.sync.prepareTurn();
+    expect((await b.git(["log", "--format=%s", "HEAD", "--", path])).stdout.trim()).toBe("");
+    expect(existsSync(join(b.path, path))).toBe(false);
+    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k\n");
+    return status;
+  };
+
+  test("iets wat geen notitie is: geweigerd om wat het is", async () => {
+    const status = await inAndOut("Prive/evil.sh", (at) => writeFile(at, "echo weg\n"));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/evil.sh", "not_markdown"));
+  });
+
+  test("een link", async () => {
+    const status = await inAndOut("Prive/link.md", (at) => symlink("/etc/passwd", at));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/link.md", "link"));
+  });
+
+  test("een bestand in een map van de engine onder de uitgesloten map", async () => {
+    const status = await inAndOut("Prive/.opencode/plugins/p.js", (at) => writeFile(at, "export const P = 1\n"));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/.opencode/plugins/p.js", "engine"));
+  });
+
+  test("een te groot bestand", async () => {
+    const status = await inAndOut("Prive/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
+    expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Prive/groot.md", 64));
   });
 });
 
