@@ -185,9 +185,14 @@ export const SHARE_PATH_MAX = 200;
  * Een combinerend teken dat in een naam niets zichtbaar toevoegt (ronde 5, S1): op niets (aan het begin van een deel,
  * na een spatie of een leesteken), of direct na hetzelfde teken (dat valt erover). Zo lijkt `Alfa` + zo'n teken op de
  * map `Alfa` van het team. Een accent op een letter (ook los, in NFD) blijft gewoon. VS15 en VS16 niet: of die iets
- * verbergen, zegt `HIDDEN_CHARACTER` (na een emoji kiezen ze hoe hij toont, ronde 7 Z1).
+ * verbergen, zegt `HIDDEN_CHARACTER` (na een emoji kiezen ze hoe hij toont, ronde 7 Z1). Waar een teken op staat, wordt
+ * gezocht voorbij zo'n variatieteken: na `❤️` staat een accent op de emoji, dus op niets (ronde 8, V4). De keycap van
+ * `1️⃣` blijft gewoon.
  */
-const INVISIBLE_MARK = new RegExp(`(?!${PRESENTATION_SELECTOR})(?:(?<![\\p{L}\\p{N}\\p{M}])\\p{M}|(\\p{M})\\1)`, "u");
+const INVISIBLE_MARK = new RegExp(
+  `(?!${PRESENTATION_SELECTOR})(?:(?<!(?:(?!${PRESENTATION_SELECTOR})[\\p{L}\\p{N}\\p{M}])${PRESENTATION_SELECTOR}?)(?<![0-9#*]\\uFE0F(?=\\u20E3))\\p{M}|(\\p{M})\\1)`,
+  "u",
+);
 
 /** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
 export type SharedPathRefusal =

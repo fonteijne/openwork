@@ -234,6 +234,15 @@ test("een combinerend teken zonder zichtbaar effect in een pad (S1): op niets, o
   for (const path of ["notities/Café.md", "notities/a̶b.md"]) expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
 });
 
+test("een combinerend teken na een emoji met variatieteken staat op niets en wordt geweigerd; een keycap en een emoji blijven gewoon (ronde 8, V4)", () => {
+  for (const path of ["Alfa \u2764\uFE0F\u0301/n.md", "Alfa \u2764\u0301/n.md", "Alfa \u2764\uFE0F\u0301\u0301/n.md", "notities/\u2B50\uFE0E\u0308.md"]) {
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, "hidden_characters"]);
+  }
+  for (const path of ["Alfa \u2764\uFE0F/n.md", "notities/1\uFE0F\u20E3 eerst.md", "notities/#\uFE0F\u20E3 kop.md", "notities/Cafe\u0301.md"]) {
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
+  }
+});
+
 test("een sleutel in een nieuw pad wordt gezien (S2); een pad dat het team al heeft, staat er al (ronde 7, Z7)", () => {
   const token = ["gh", "p_", "B".repeat(36)].join("");
   expect(sharedPathRefusal(`notes/${token}.md`)).toBe("secret");
