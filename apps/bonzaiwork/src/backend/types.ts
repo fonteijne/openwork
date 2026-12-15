@@ -859,9 +859,9 @@ export interface Backend {
     /** Open, busy and waiting share proposals, plus what ended in the last 24 hours; of all chats. */
     shares(): Promise<ShareProposal[]>;
     /**
-     * Accept or reject a share proposal; waits until sharing is done (at most ~2 min) and gives the outcome
+     * Accept or reject a share proposal; waits until sharing is done (at most ~3 min) and gives the outcome
      * (also a conflict, a failure or "waiting": those are outcomes, not errors). Errors: invalid_decision,
-     * version_missing, proposal_not_found (also: replaced), share_changed, share_decided, author_missing, read_only.
+     * version_missing, proposal_not_found (also: replaced), share_changed (also: the author changed; the version covers it), share_decided, author_missing, read_only.
      */
     decideShare(shareId: string, decision: "accept" | "reject", version: string): Promise<ShareProposal>;
     /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */

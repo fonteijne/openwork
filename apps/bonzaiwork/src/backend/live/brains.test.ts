@@ -208,7 +208,7 @@ describe("share proposals", () => {
     const done = await brains.decideShare("share_0123456789ab", "accept", "abc");
     expect(done.state).toBe("shared");
     expect(done.outcome?.commit).toBe("abc1234");
-    expect(calls.at(-1)).toEqual({ path: "/bonzaiwork/brains/proposals/share_0123456789ab", options: { method: "POST", body: { decision: "accept", version: "abc" }, timeoutMs: 120_000, host: true } });
+    expect(calls.at(-1)).toEqual({ path: "/bonzaiwork/brains/proposals/share_0123456789ab", options: { method: "POST", body: { decision: "accept", version: "abc" }, timeoutMs: 240_000, host: true } });
   });
 
   it("an unreadable answer is an error, never a made-up proposal", async () => {

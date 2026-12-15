@@ -270,7 +270,8 @@ export function createBrainsClient(req: Request): Backend["brains"] {
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
     shares: async () => readShares(await req("/bonzaiwork/brains/shares")),
     async decideShare(shareId, decision, version) {
-      const payload = await req(`/bonzaiwork/brains/proposals/${enc(shareId)}`, { method: "POST", body: { decision, version }, timeoutMs: 120_000, ...host });
+      // Sharing can take about three minutes on the server; wait well beyond that.
+      const payload = await req(`/bonzaiwork/brains/proposals/${enc(shareId)}`, { method: "POST", body: { decision, version }, timeoutMs: 240_000, ...host });
       const share = readShare(field(payload, "share"));
       if (!share) throw new BackendError("invalid_response", "De server gaf een onleesbaar deelvoorstel terug.");
       return share;
