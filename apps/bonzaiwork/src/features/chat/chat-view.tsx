@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -37,7 +38,7 @@ import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import { SessionInfo } from "./session-info";
-import { deliveredDocuments, effectiveChoice, firstName, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, type SessionChoice } from "./session-model";
+import { deliveredDocuments, effectiveChoice, firstName, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
 import { SourcesView } from "./sources-view";
 
@@ -259,6 +260,13 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
   const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
   const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
+  // The agent offers a share and says at once that the card is ready: the card comes with the offer, not
+  // seconds later with the next poll, while the person reads that it is there and finds none (U1).
+  const queryClient = useQueryClient();
+  const offered = useMemo(() => sharesOffered(messages), [messages]);
+  useEffect(() => {
+    if (offered > 0) void queryClient.invalidateQueries({ queryKey: keys.shares });
+  }, [queryClient, offered]);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   const awaitingFirstStep = running && lastItem?.kind === "user";

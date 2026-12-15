@@ -152,6 +152,14 @@ function text(input: Record<string, unknown>, ...keys: string[]): string | null 
 
 const BRAIN_READS = new Set(["breinen_brein_lezen", "breinen_persoonlijk_brein_lezen"]);
 
+/** The engine's name for `brein_delen`: a finished call has put a share proposal for this chat on the server. */
+const SHARE_TOOL = "breinen_brein_delen";
+
+/** How many share proposals the agent made in these messages: one per finished `brein_delen` call (U1). */
+export function sharesOffered(messages: readonly Message[]): number {
+  return messages.reduce((count, message) => count + message.parts.filter((part) => part.type === "tool" && part.tool === SHARE_TOOL && part.status === "completed").length, 0);
+}
+
 /** Only a real web address opens in the browser. */
 function webUrl(value: string | null): string | null {
   if (!value) return null;

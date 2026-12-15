@@ -60,10 +60,11 @@ const delay = (ms: number | undefined) => (ms ? new Promise((resolve) => setTime
 
 /**
  * `sharesAfter` / `messagesAfter`: that answer comes only after this many ms, so the other is there first.
- * `shares` is read on every fetch: change it and call `refreshShares` for what the server says next.
- * `show` opens another chat in the same app, as the tabs do (one view per chat).
+ * `shares` is read on every fetch: change it and call `refreshShares` for what the server says next; null:
+ * the demo's own proposals, as its agent makes them. `show` opens another chat in the same app, as the tabs
+ * do (one view per chat); `backend` is the one the view talks to.
  */
-async function render(shares: ShareProposal[], options: { sharesAfter?: number; messagesAfter?: number; revertTo?: string } = {}) {
+async function render(shares: ShareProposal[] | null, options: { sharesAfter?: number; messagesAfter?: number; revertTo?: string } = {}) {
   // A project's runtime is kept per project for the whole app: each test loads the modules afresh, so
   // its messages come from this test's backend (and its timing), not from the test before.
   vi.resetModules();
@@ -87,7 +88,7 @@ async function render(shares: ShareProposal[], options: { sharesAfter?: number; 
       ...base.brains,
       shares: async () => {
         await delay(options.sharesAfter);
-        return structuredClone(shares);
+        return shares ? structuredClone(shares) : base.brains.shares();
       },
     },
   };
@@ -115,7 +116,7 @@ async function render(shares: ShareProposal[], options: { sharesAfter?: number; 
     });
     await settle();
   };
-  return { show, refreshShares };
+  return { show, refreshShares, backend };
 }
 
 beforeEach(() => {
@@ -424,6 +425,33 @@ describe("waar de chat staat (Y3, Y4, Y5)", { timeout: 30_000 }, () => {
       await until(() => tab(copy.ui2.session.tabs.answer)?.getAttribute("aria-selected") === "true");
       await settle(200);
       expect(scroller()?.scrollTop).toBe(END);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
+
+describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_000 }, () => {
+  it("staat er zodra de agent hem aanbiedt, met de kop in beeld; niet pas bij de volgende ronde langs de server", async () => {
+    const rect = scrollingPage();
+    try {
+      const { backend } = await render(null);
+      await answerReady();
+      await settle(200);
+      await act(async () => {
+        await backend.chats.send("p-offertes", CHAT, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+      });
+      await until(() => document.querySelector('[data-testid="composer-dock"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);
+      const [question] = await backend.interactions.questions("p-offertes", CHAT);
+      if (!question) throw new Error("geen vraag");
+      await act(async () => {
+        await backend.interactions.replyQuestion("p-offertes", CHAT, question.id, [[question.fields[0]?.options[0]?.label ?? ""]]);
+      });
+      // De agent zegt dat de kaart klaarstaat: dan staat hij er ook, niet seconden later.
+      await until(() => textOf().includes("De kaart staat klaar"));
+      await until(() => card() !== null, 1000);
+      await settle(100);
+      expect(scroller()?.scrollTop).toBe(AT_CARD);
     } finally {
       rect.mockRestore();
     }
