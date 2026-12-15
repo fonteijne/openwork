@@ -9,10 +9,8 @@ import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Chip } from "~/components/ui/chip";
 import { Field, Input } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { scrollerOf, scrollToTop } from "~/lib/scroller";
@@ -26,6 +24,8 @@ import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind,
  * difference with a button for the whole note, a long note folded but never cut. It cannot be edited
  * (an edit would send something the checks at the proposal never saw). The click sends the `version`
  * this card showed, so a proposal that changed meanwhile is refused and the card shows the new one.
+ * It has no chords of its own and takes no focus itself (V2): a focused card shared notes that were
+ * never on screen. Only the "Delen" button, after every note, agrees; Tab reaches it and brings it in view.
  */
 
 /** Room above a note brought into view, so its folder line is not glued to the edge. */
@@ -174,7 +174,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const hintId = useId();
 
   // B3: the card holds on to what it showed. When that changes (a new proposal in its place, other
-  // content, another author) it says so, and a click or ⏎ only counts after a short wait; a card that
+  // content, another author) it says so, and a click only counts after a short wait; a card that
   // just appeared waits too, so nothing that landed under the pointer is decided unseen.
   const now = useMemo(() => shareSeen(share), [share]);
   const [seen, setSeen] = useState(now);
@@ -220,7 +220,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const authorOk = !needsAuthor || (shownName.trim().length > 0 && /^\S+@\S+$/.test(shownEmail.trim()));
   const working = busy || share.state === "sharing";
   const canDecide = share.state === "open" && !working && !settling;
-  // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut, also for ⏎ (U2).
+  // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut (U2).
   const canShare = canDecide && authorOk && share.notes.length > 0 && folded.length === 0;
   const card = useRef<HTMLDivElement>(null);
   const showFirstFolded = () => {
@@ -277,14 +277,6 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
       testId="share-card"
       label={copy.share.label}
       decision={share.state === "open"}
-      tabIndex={0}
-      onKeyDown={cardKeys({
-        enter: () => {
-          if (canShare) void decide("accept");
-        },
-        escape: () => void decide("reject"),
-      })}
-      keyShortcuts="Enter Escape"
       icon={<Users />}
       title={copy.share.title(props.projectName)}
       state={
@@ -303,11 +295,9 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
           <>
             <Button variant="primary" disabled={!canShare} aria-describedby={folded.length ? hintId : undefined} onClick={() => void decide("accept")}>
               {copy.share.share}
-              <Kbd>⏎</Kbd>
             </Button>
             <Button variant="ghost" disabled={!canDecide} onClick={() => void decide("reject")}>
               {copy.share.reject}
-              <Kbd>esc</Kbd>
             </Button>
             {folded.length ? (
               <Button id={hintId} variant="quiet" size="sm" onClick={showFirstFolded}>

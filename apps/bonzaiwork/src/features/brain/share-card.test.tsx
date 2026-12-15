@@ -359,7 +359,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     expect(changedNotice()).not.toBeNull();
   });
 
-  it("⏎ terwijl de kaart net wisselde, doet niets; daarna deelt ⏎ wat er nu staat", async () => {
+  it("Enter en Esc terwijl de kaart net wisselde, doen niets; daarna deelt alleen de knop, met wat er nu staat (V2)", async () => {
     const { backend, calls } = stub([]);
     await mount(backend, <ShareCard share={share({ version: "versie-A" })} projectName="Offertes 2026" />);
     await ready();
@@ -369,6 +369,9 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     expect(calls.decide).toEqual([]);
     await ready();
     await press("Enter");
+    await press("Escape");
+    expect(calls.decide).toEqual([]);
+    await click(button(copy.share.share));
     expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-B"]]);
   });
 
@@ -402,6 +405,49 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
   });
 });
 
+/**
+ * V2: the share card has no chords of its own. A click on a note's name gave the card focus, and ⏎ then
+ * shared notes that were never on screen; now only the "Delen" button, after every note, agrees.
+ */
+describe("geen sneltoetsen op de deelkaart (V2)", () => {
+  const card = () => document.querySelector<HTMLElement>('[data-testid="share-card"]');
+  const pressOn = async (target: Element | null, key: string) => {
+    if (!target) throw new Error("niets om op te drukken");
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    await settle();
+  };
+
+  it("Enter of Esc op of in de kaart doet niets, ook als alles bekeken is", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(false);
+    for (const target of [card(), document.querySelector('[data-testid="share-note-name"]'), document.querySelector('[data-testid="share-note-body"]')]) {
+      await pressOn(target, "Enter");
+      await pressOn(target, "Escape");
+    }
+    expect(calls.decide).toEqual([]);
+  });
+
+  it("de kaart zelf krijgt geen focus en belooft geen toetsen", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    expect(card()?.hasAttribute("tabindex")).toBe(false);
+    expect(card()?.hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(card()?.querySelectorAll("kbd")).toHaveLength(0);
+  });
+
+  it("met de knop zelf gaat het wel: Delen en Niet delen zijn gewone knoppen", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.reject));
+    expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-1"]]);
+  });
+});
+
 /** U2: nothing goes that was not opened to the end, and nothing scrolls inside the card. */
 describe("lange notities: delen kan pas als alles open is (U2)", () => {
   const long = (path: string) => ({ path, content: Array.from({ length: 30 }, (_, i) => `Regel ${i + 1}`).join("\n"), previous: null, appends: false });
@@ -430,11 +476,13 @@ describe("lange notities: delen kan pas als alles open is (U2)", () => {
     expect(text()).toContain(copy.share.viewFirst(1));
     await press("Enter");
     expect(calls.decide).toEqual([]);
-    // Alles uit: delen kan, de regel is weg.
+    // Alles uit: delen kan met de knop, de regel is weg. Enter op de kaart doet niets (V2).
     await click(showAll()[0] ?? null);
     expect(button(copy.share.share)?.disabled).toBe(false);
     expect(text()).not.toContain("Bekijk eerst");
     await press("Enter");
+    expect(calls.decide).toEqual([]);
+    await click(button(copy.share.share));
     expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-1"]]);
   });
 
@@ -442,7 +490,7 @@ describe("lange notities: delen kan pas als alles open is (U2)", () => {
     const { backend, calls } = stub([]);
     await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
     await ready();
-    await press("Escape");
+    await click(button(copy.share.reject));
     expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-1"]]);
   });
 

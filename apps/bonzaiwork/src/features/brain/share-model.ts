@@ -143,7 +143,7 @@ export function foldedNotes(notes: readonly ShareNote[], wholes: ReadonlySet<str
   return notes.filter((note) => !opened.has(note.path) && isFoldable(note, wholes.has(note.path))).map((note) => note.path);
 }
 
-/** After a share card appeared or changed, this long passes before a click or ⏎ decides it (B3). */
+/** After a share card appeared or changed, this long passes before a click decides it (B3). */
 export const CHANGE_WAIT_MS = 1000;
 
 /** What a share card showed: its content (everything on it but the author), the version sent with the decision, and the author. */
