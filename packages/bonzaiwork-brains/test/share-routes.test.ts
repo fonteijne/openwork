@@ -415,7 +415,10 @@ test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is
   const list = host.workspaceList;
   host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa");
   await until(async () => !(await listed()).includes(clone), "the layer stops while its werkmap is not listed");
-  expect((await shares()).map((share) => [share.chatId, share.state])).toEqual([["ses_alfa", "waiting"], ["ses_alfa2", "open"]]);
+  // A retry that ran when the layer stopped shows "sharing" until it is done; then it waits again.
+  const states = async () => JSON.stringify((await shares()).map((share) => [share.chatId, share.state]));
+  await until(async () => !(await states()).includes("sharing"), "no retry runs");
+  expect(await states()).toBe(JSON.stringify([["ses_alfa", "waiting"], ["ses_alfa2", "open"]]));
   host.workspaceList = list;
   await rm(join(world.root, "offline"));
   await until(async () => (await shares()).find((share) => share.chatId === "ses_alfa")?.state === "shared", "the waiting share goes");
