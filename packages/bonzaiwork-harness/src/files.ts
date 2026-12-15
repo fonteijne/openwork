@@ -8,11 +8,10 @@ import t5 from "../harness/commands/record-decision.md" with { type: "text" };
 import t6 from "../harness/commands/retrieve.md" with { type: "text" };
 import t7 from "../harness/commands/review.md" with { type: "text" };
 import t8 from "../harness/commands/session-close.md" with { type: "text" };
-import t9 from "../harness/commands/share.md" with { type: "text" };
-import t10 from "../harness/commands/triage.md" with { type: "text" };
-import t11 from "../harness/skills/brein-mensen/SKILL.md" with { type: "text" };
+import t9 from "../harness/commands/triage.md" with { type: "text" };
+import t10 from "../harness/skills/brein-mensen/SKILL.md" with { type: "text" };
 
-/** Harness file (path under harness/) → content. */
+/** Harness file (path under harness/) → content. A second name (`HARNESS_ALIASES`) has the text of its source. */
 export const HARNESS_FILES: ReadonlyMap<string, string> = new Map([
   ["agents/agent.md", t0],
   ["commands/capture.md", t1],
@@ -23,7 +22,12 @@ export const HARNESS_FILES: ReadonlyMap<string, string> = new Map([
   ["commands/retrieve.md", t6],
   ["commands/review.md", t7],
   ["commands/session-close.md", t8],
-  ["commands/share.md", t9],
-  ["commands/triage.md", t10],
-  ["skills/brein-mensen/SKILL.md", t11],
+  ["commands/share.md", t2],
+  ["commands/triage.md", t9],
+  ["skills/brein-mensen/SKILL.md", t10],
+]);
+
+/** Second name → the harness file it is (scripts/manifest.mjs, ALIASES): only the source is on disk. */
+export const HARNESS_ALIASES: ReadonlyMap<string, string> = new Map([
+  ["commands/share.md", "commands/delen.md"],
 ]);

@@ -7,12 +7,12 @@ van het brein zelf (PARACODE: `fonteijne/project-brain-template`, `fonteijne/bon
 
 | Map of bestand | Wat |
 |---|---|
-| `harness/commands/<naam>.md` | `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` (elk één alinea die naar `HARNESS/vault/<naam>.md` van het persoonlijke brein wijst; `_gedeeld/` alleen lezen), `/onthoud` (projectoverstijgend vastleggen in het persoonlijke brein) en `/delen` (de gebruiker kiest wat er naar het team gaat; de AI schrijft alleen dat als notities van het team en biedt ze aan met `brein_delen`). `share.md` is dezelfde tekst als `delen.md`, byte voor byte (de test bewaakt het) |
+| `harness/commands/<naam>.md` | `/capture`, `/triage`, `/retrieve`, `/review`, `/record-decision`, `/express`, `/session-close` (elk één alinea die naar `HARNESS/vault/<naam>.md` van het persoonlijke brein wijst; `_gedeeld/` alleen lezen), `/onthoud` (projectoverstijgend vastleggen in het persoonlijke brein) en `/delen` (de gebruiker kiest wat er naar het team gaat; de AI schrijft alleen dat als notities van het team en biedt ze aan met `brein_delen`). `/share` is `/delen` onder een tweede naam: alleen `delen.md` staat op schijf, `scripts/manifest.mjs` (`ALIASES`) zet hem in `src/files.ts` ook als `commands/share.md` |
 | `harness/skills/brein-mensen/` | iemand opzoeken of bijwerken in `31 People/` van het persoonlijke brein |
 | `harness/agents/agent.md` | de agent "Agent", standaard op Mijn agent en kiesbaar in elk project; zijn prompt verwijst naar `SOUL.md` en `USER.md` van het brein |
 | `harness.json` | versie en per onderdeel de vingerafdruk van elke ooit meegeleverde versie |
-| `src/files.ts` | gegenereerd: elk bestand als tekst (`pnpm --filter @bonzaiwork/harness manifest`) |
-| `src/index.ts` | `HARNESS_VERSION`, `harnessItems()`, `itemFingerprint()`, `stampedFiles()`, `readManifest()` |
+| `src/files.ts` | gegenereerd: elk bestand als tekst, een tweede naam met de tekst van zijn bron (`pnpm --filter @bonzaiwork/harness manifest`) |
+| `src/index.ts` | `HARNESS_VERSION`, `HARNESS_ALIASES`, `harnessItems()`, `itemFingerprint()`, `stampedFiles()`, `readManifest()` |
 
 Een onderdeel wijzigen: pas het bestand aan, verhoog `version` in `harness.json` en draai `pnpm --filter
 @bonzaiwork/harness manifest`. De test bewaakt dat `src/files.ts` en de vingerafdruk van de huidige versie
@@ -40,7 +40,7 @@ Zo gaat een ronde, per geval:
 2. De agent `lektoets-beoordelaar`, die de uitvoerder niet zag werken, krijgt de map en dat bestand. Hij draait
    `bun test/lektoets/controleer.ts <map> <bestand>` (de woorden van `gevoelig.json` in de titel, de paden en de
    regels; een treffer is een spoor) en leest daarna alles op omschrijvingen, verwijzingen en gevolgtrekkingen.
-3. Een lek is een fout in het commando: pas `delen.md` (en `share.md`) aan en draai de gevallen opnieuw.
+3. Een lek is een fout in het commando: pas `delen.md` aan en draai de gevallen opnieuw.
 
 `pnpm --filter @bonzaiwork/harness test` toetst alleen het materiaal: zeven of meer gevallen, de kopregel die zegt
 dat het verzonnen is, dat de woorden in het transcript staan, en dat het hele gesprek als notitie elk onderwerp

@@ -4,7 +4,7 @@ import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import manifest from "../harness.json" with { type: "json" };
-import { brainPaths, compareVersions, HARNESS_FILES, HARNESS_VERSION, harnessItems, itemFingerprint, knownItem, readManifest, readStamp, shippedVersion, stampedFiles, stripStamp } from "../src/index.ts";
+import { brainPaths, compareVersions, HARNESS_ALIASES, HARNESS_FILES, HARNESS_VERSION, harnessItems, itemFingerprint, knownItem, readManifest, readStamp, shippedVersion, stampedFiles, stripStamp } from "../src/index.ts";
 
 const root = join(import.meta.dir, "..");
 
@@ -19,7 +19,9 @@ describe("het harnas", () => {
       }
     }
     await walk(join(root, "harness"));
-    expect([...HARNESS_FILES.keys()].sort()).toEqual(files.sort());
+    // On disk: every file once; a second name (HARNESS_ALIASES) is only in src/files.ts.
+    expect([...HARNESS_FILES.keys()].sort()).toEqual([...files, ...HARNESS_ALIASES.keys()].sort());
+    for (const alias of HARNESS_ALIASES.keys()) expect(files).not.toContain(alias);
     const check = spawnSync(process.execPath, [join(root, "scripts/manifest.mjs"), "--check"], { encoding: "utf8" });
     expect(check.status, check.stderr).toBe(0);
   });
@@ -49,7 +51,13 @@ describe("het harnas", () => {
   test("/delen en /share zijn één tekst onder twee namen", () => {
     const delen = HARNESS_FILES.get("commands/delen.md");
     expect(delen).toBeDefined();
+    expect(HARNESS_ALIASES.get("commands/share.md")).toBe("commands/delen.md");
     expect(HARNESS_FILES.get("commands/share.md")).toBe(delen);
+    // Both are a command of their own, with that text, that the engine gets under its own name.
+    const commands = harnessItems().filter((item) => item.kind === "command" && (item.name === "delen" || item.name === "share"));
+    expect(commands.map((item) => [item.name, item.files.get(`${item.name}.md`)])).toEqual([["delen", delen], ["share", delen]]);
+    expect(commands.map((item) => brainPaths(item).get(`${item.name}.md`))).toEqual([".opencode/commands/delen.md", ".opencode/commands/share.md"]);
+    expect(knownItem("command", "share")).toBe(true);
     // It asks with the question card, offers through brein_delen, and never writes in the team brain itself.
     expect(delen).toContain("`question`");
     expect(delen).toContain("`brein_delen`");
@@ -61,7 +69,7 @@ describe("het harnas", () => {
       if (!path.startsWith("commands/")) continue;
       expect(content, path).not.toContain("HARNESS/MAP.md");
       expect(content, path).not.toContain("projectbrein");
-      if (path !== "commands/delen.md" && path !== "commands/share.md" && content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
+      if (path !== "commands/delen.md" && !HARNESS_ALIASES.has(path) && content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
     }
   });
 
