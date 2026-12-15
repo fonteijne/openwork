@@ -78,15 +78,17 @@ test("de titel is één regel van hoogstens 100 tekens", () => {
   expect(titleProblem("é".repeat(101))).toBe("too_long");
 });
 
-test("de versie hangt af van project, titel, en per notitie pad, tekst en basis, in die volgorde", () => {
+test("de versie hangt af van project, titel, per notitie pad, tekst en basis in die volgorde, en de auteur op de kaart (A5)", () => {
   const notes = [{ path: "a.md", content: "A", base: null }, { path: "b.md", content: "B", base: "abc" }];
-  const version = shareVersion({ workspaceId: "ws", title: "T", notes });
+  const anna = { name: "Anna Verzonnen", email: "anna@example.invalid" };
+  const version = shareVersion({ workspaceId: "ws", title: "T", notes }, anna);
   expect(version).toMatch(/^[0-9a-f]{64}$/);
-  expect(shareVersion({ workspaceId: "ws", title: "T", notes: [...notes] })).toBe(version);
-  for (const other of [
-    { workspaceId: "ws2", title: "T", notes }, { workspaceId: "ws", title: "T2", notes }, { workspaceId: "ws", title: "T", notes: [...notes].reverse() },
-    { workspaceId: "ws", title: "T", notes: [notes[0], { ...notes[1], base: null }] }, { workspaceId: "ws", title: "T", notes: [notes[0], { ...notes[1], content: "B2" }] },
-  ]) expect(shareVersion(other)).not.toBe(version);
+  expect(shareVersion({ workspaceId: "ws", title: "T", notes: [...notes] }, { ...anna })).toBe(version);
+  for (const [other, author] of [
+    [{ workspaceId: "ws2", title: "T", notes }, anna], [{ workspaceId: "ws", title: "T2", notes }, anna], [{ workspaceId: "ws", title: "T", notes: [...notes].reverse() }, anna],
+    [{ workspaceId: "ws", title: "T", notes: [notes[0], { ...notes[1], base: null }] }, anna], [{ workspaceId: "ws", title: "T", notes: [notes[0], { ...notes[1], content: "B2" }] }, anna],
+    [{ workspaceId: "ws", title: "T", notes }, { ...anna, email: "anders@example.invalid" }], [{ workspaceId: "ws", title: "T", notes }, null],
+  ] as const) expect(shareVersion(other, author)).not.toBe(version);
 });
 
 // --- de regels van de app (aanvulling van de regie) ---------------------------------------------
@@ -122,16 +124,6 @@ test("regeleinden: de tekst die gaat heeft LF, eindigt op een regeleinde, en hou
   // A lone \r stays and is refused.
   expect(noteText("a\rb", null)).toBe("a\rb\n");
   expect(noteProblem("a.md", noteText("a\rb", null))).toMatchObject({ problem: "hidden_characters" });
-});
-
-test("de versie op de kaart dekt ook de auteur", async () => {
-  const { cardVersion } = await import("../src/share.ts");
-  const proposal = { version: "abc" };
-  const anna = { name: "Anna Verzonnen", email: "anna@example.invalid" };
-  expect(cardVersion(proposal, anna)).toBe(cardVersion({ version: "abc" }, { ...anna }));
-  expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, { ...anna, email: "anders@example.invalid" }));
-  expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, null));
-  expect(cardVersion(proposal, anna)).not.toBe(cardVersion({ version: "abd" }, anna));
 });
 
 test("variatiekiezers en blanco vullers tonen niets, ook niet op de kaart: geweigerd in inhoud, titel en pad (C2); na een emoji mag U+FE0E/U+FE0F", () => {

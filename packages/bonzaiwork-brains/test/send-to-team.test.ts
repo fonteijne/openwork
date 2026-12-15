@@ -17,7 +17,7 @@ let world: World;
 afterEach(async () => { await world?.dispose(); });
 
 const AUTHOR = { name: "Anna Verzonnen", email: "anna@example.invalid" };
-const send = (layer: Device, notes: TeamNote[], title = "Overleg gedeeld") => layer.sync.sendToTeam({ notes, message: `${title}\n\nGedeeld via BonzaiWork\n`, author: AUTHOR });
+const send = (layer: Device, notes: TeamNote[], title = "Overleg gedeeld") => layer.sync.sendToTeam({ notes, message: `${title}\n\nGedeeld via BonzaiWork\n`, author: AUTHOR, sent: [], sending: async () => {} });
 const note = (path: string, content: string, base: string | null = null): TeamNote => ({ path, content, base, appends: appendsTo(path) });
 const onTeam = async (ref = "main") => (await world.git.ok(["rev-parse", ref], { cwd: world.bare })).trim();
 const teamCount = async () => Number((await world.git.ok(["rev-list", "--count", "main"], { cwd: world.bare })).trim());
@@ -230,7 +230,7 @@ test("offline: wachten zonder eigen commit in de kloon; een bijwerken dat lukt m
   const layer = await world.layer("alfa", { git: flaky, updated: () => { updated += 1; } });
   const relayer = layer.sync;
   const before = await onTeam();
-  expect(await relayer.sendToTeam({ notes: [note("notities/mijn.md", "# Mijn\n")], message: "T\n", author: AUTHOR })).toEqual({ state: "waiting" });
+  expect(await relayer.sendToTeam({ notes: [note("notities/mijn.md", "# Mijn\n")], message: "T\n", author: AUTHOR, sent: [], sending: async () => {} })).toEqual({ state: "waiting" });
   expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(before);
   expect(await clean(layer)).toBe(true);
   expect((await relayer.status()).state).toBe("offline");
@@ -239,7 +239,7 @@ test("offline: wachten zonder eigen commit in de kloon; een bijwerken dat lukt m
   await relayer.prepareTurn();
   expect(updated).toBe(1);
   expect(existsSync(join(layer.werkmap, "_bewaard"))).toBe(false);
-  expect((await relayer.sendToTeam({ notes: [note("notities/mijn.md", "# Mijn\n")], message: "T\n", author: AUTHOR })).state).toBe("shared");
+  expect((await relayer.sendToTeam({ notes: [note("notities/mijn.md", "# Mijn\n")], message: "T\n", author: AUTHOR, sent: [], sending: async () => {} })).state).toBe("shared");
   relayer.dispose();
 });
 

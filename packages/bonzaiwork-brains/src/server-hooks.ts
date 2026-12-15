@@ -1382,11 +1382,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     /** Tests: the tools without the engine. */
     personalAccess: access,
-    /**
-     * The one writer to a project's team (delen-op-verzoek fase 5, D15): the share proposals use it, and fase 6 (a
-     * to-do ticked in the shared layer) will. The notes are made by the server from the action, never from a request.
-     */
-    shareToTeam: sharing.shareToTeam,
     /** Tests: the nightly dream without the clock. */
     dreaming,
     async start(next: BrainsHost) {
@@ -1403,8 +1398,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await sharing.load();
         await dreaming.load();
         await reconcile();
-        // What waited for a connection when the app stopped is tried again (D11, step 12).
-        for (const id of sharing.waitingLayers()) void sharing.retry(id).catch((error: unknown) => log("warn", "waiting share not retried", { brain: id, error: String(error) }));
+        // What was on its way when the app stopped is open again for a new click, unless what it sent arrived (C9, B7).
+        void sharing.restore().catch((error: unknown) => log("warn", "share proposals not restored", { error: String(error) }));
         await refreshGlobalContext();
         // The engine reaches the brain tools in every project through this one entry (plan §5.2).
         await next.updateEngineMcp({

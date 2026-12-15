@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { createSharing, SHARE_KEPT_MS, type Sharing } from "../src/sharing.ts";
+import type { Git, GitResult } from "../src/git.ts";
 import type { BrainSync } from "../src/sync.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
@@ -16,41 +17,76 @@ afterEach(async () => { await world?.dispose(); });
 
 const AUTHOR = { name: "Anna Verzonnen", email: "anna@example.invalid" };
 
-async function setup(options: { offline?: () => boolean; werkmap?: boolean } = {}) {
+async function setup(options: { offline?: () => boolean; werkmap?: boolean; push?: (args: readonly string[]) => Promise<GitResult> | null } = {}) {
   world = await createWorld();
   let clock = Date.UTC(2026, 11, 15, 9);
   let sharing: Sharing | null = null;
-  const git = failing(world.git, (args) => (options.offline?.() && args[0] === "push" ? fail("ssh: Could not resolve hostname example.invalid: Name or service not known") : null));
+  const offline = failing(world.git, (args) => (options.offline?.() && args[0] === "push" ? fail("ssh: Could not resolve hostname example.invalid: Name or service not known") : null));
+  const git: Git = { run: (args, runOptions) => options.push?.(args) ?? offline.run(args, runOptions), ok: (args, runOptions) => offline.ok(args, runOptions) };
   const layer: Device = await world.layer("alfa", { git, updated: () => { void sharing?.retry("ws_alfa"); } });
   let current: BrainSync | null = layer.sync;
   const werkmap = join(world.root, "Mijn agent", "10 Projects", "Alfa");
   if (options.werkmap !== false) await mkdir(werkmap, { recursive: true });
   let recorded = 0;
+  let author = AUTHOR;
+  /** How `shares.json` is written; a test can hold a write back or let it fail. */
+  let write: ((text: string, plain: (text: string) => Promise<void>) => Promise<void>) | null = null;
+  const file = join(world.root, "state", "shares.json");
+  const plain = async (text: string) => {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, text);
+  };
   const host = {
-    file: join(world.root, "state", "shares.json"),
+    file,
     layer: (id: string) => (id === "ws_alfa" ? current : null),
     werkmap: (id: string) => (id === "ws_alfa" ? werkmap : null),
-    author: () => AUTHOR,
+    author: () => author,
     readOnly: () => false,
     chatOf: async (session: string) => ({ workspaceId: session.startsWith("ses_") ? "ws_alfa" : null, chatId: session }),
     refresh: async () => {},
     recordPersonal: async () => { recorded += 1; },
     log: () => {},
     now: () => clock,
+    writeFile: (text: string) => (write ? write(text, plain) : plain(text)),
   };
   sharing = createSharing(host);
   await sharing.load();
-  const made = sharing;
+  const made = () => {
+    if (!sharing) throw new Error("no sharing");
+    return sharing;
+  };
   return {
-    sharing: made, layer, werkmap, host, recorded: () => recorded,
+    get sharing() { return made(); }, layer, werkmap, host, recorded: () => recorded,
     tick: (ms: number) => { clock += ms; },
     gone: () => { current = null; },
-    propose: (chat: string, notes: Array<{ pad: string; inhoud: string }>) => made.propose(chat, { titel: "Gedeeld", notities: notes }),
+    setAuthor: (next: typeof AUTHOR) => { author = next; },
+    writes: (next: typeof write) => { write = next; },
+    /** The app stops and starts again: a new store from `shares.json`, and what it checks after the layers are back. */
+    restart: async () => {
+      sharing = createSharing(host);
+      await sharing.load();
+      await sharing.restore();
+      return sharing;
+    },
+    propose: (chat: string, notes: Array<{ pad: string; inhoud: string }>) => made().propose(chat, { titel: "Gedeeld", notities: notes }),
     decide: async (decision: "accept" | "reject", at = 0) => {
-      const share = (await made.list())[at];
-      return made.decide(share.id, decision, share.version);
+      const share = (await made().list())[at];
+      return made().decide(share.id, decision, share.version);
     },
   };
+}
+
+const teamFile = async (path: string) => {
+  const shown = await world.git.run(["show", `main:${path}`], { cwd: world.bare });
+  return shown.exitCode === 0 ? shown.stdout : null;
+};
+
+async function settled(sharing: Sharing, state: string): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    if ((await sharing.list())[0]?.state === state) return;
+    await Bun.sleep(25);
+  }
+  throw new Error(`never ${state}: ${JSON.stringify(await sharing.list())}`);
 }
 
 test("offline na de klik: wachten, en na het eerstvolgende geslaagde bijwerken gaat het alsnog, met later", async () => {
@@ -85,17 +121,106 @@ test("niet meer delen terwijl het wacht: weg, en er gaat later niets", async () 
   expect((await world.git.run(["show", "main:a.md"], { cwd: world.bare })).exitCode).not.toBe(0);
 });
 
-test("wat wacht als de app stopt, wacht na de start nog; wat bezig was ook (en wordt opnieuw geprobeerd)", async () => {
-  const { host, propose, decide } = await setup({ offline: () => true });
+test("na een herstart staat een wachtend voorstel weer open: er gaat niets zonder een klik in deze looptijd, en er gaat niets verloren (C9)", async () => {
+  let offline = true;
+  const setup_ = await setup({ offline: () => offline });
+  const { layer, host, propose, decide } = setup_;
+  await propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
+  expect(await decide("accept")).toMatchObject({ share: { state: "waiting" } });
+  // What was being shared when the app stopped is open again too.
+  const stored = await readFile(host.file, "utf8");
+  for (const state of ["waiting", "sharing"]) {
+    await writeFile(host.file, stored.replace(/"state": "waiting"/, `"state": "${state}"`));
+    setup_.tick(2 * SHARE_KEPT_MS);
+    const again = await setup_.restart();
+    expect((await again.list())[0]).toMatchObject({ state: "open", outcome: null, notes: [{ path: "a.md", content: "# A\n" }] });
+  }
+  // Online again: nothing goes by itself.
+  offline = false;
+  await layer.sync.prepareTurn();
+  await Bun.sleep(200);
+  expect(await teamFile("a.md")).toBeNull();
+  // A new click does.
+  expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
+  expect(await teamFile("a.md")).toBe("# A\n");
+});
+
+test("een verzending die doorkwam maar over tijd ging: bij de volgende poging en na een herstart gedeeld, ook als een collega de notitie intussen wijzigde (B7)", async () => {
+  let timedOut = true;
+  const setup_ = await setup({
+    push: (args) => (args[0] === "push" && timedOut ? world.git.run(args, { cwd: setup_layer() }).then(() => fail("ssh: connect to host example.invalid port 22: Connection timed out")) : null),
+  });
+  let path = "";
+  const setup_layer = () => path;
+  path = setup_.layer.path;
+  const { sharing, layer, propose, decide } = setup_;
+  await propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\n" }]);
+  expect(await decide("accept")).toMatchObject({ share: { state: "waiting" } });
+  expect(await teamFile("notities/plan.md")).toBe("# Plan\n");
+  await world.seed({ "notities/plan.md": "# Plan, door een collega\n" }, "collega");
+  timedOut = false;
+  await layer.sync.prepareTurn();
+  await settled(sharing, "shared");
+  const head = (await world.git.ok(["rev-parse", "main~1"], { cwd: world.bare })).trim();
+  expect((await sharing.list())[0]).toMatchObject({ state: "shared", outcome: { commit: head, later: true, keptIn: null } });
+  expect(await teamFile("notities/plan.md")).toBe("# Plan, door een collega\n");
+  // The same after a restart: what was sent before the app stopped is not offered again.
+  timedOut = true;
+  await propose("ses_2", [{ pad: "notities/b.md", inhoud: "# B\n" }]);
+  const second = (await sharing.list()).find((share) => share.chatId === "ses_2");
+  expect(second ? (await sharing.decide(second.id, "accept", second.version)) : null).toMatchObject({ share: { state: "waiting" } });
+  timedOut = false;
+  const again = await setup_.restart();
+  const restored = (await again.list()).find((share) => share.chatId === "ses_2");
+  expect(restored).toMatchObject({ state: "shared", outcome: { later: true, commit: (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim() } });
+});
+
+test("later versturen gebeurt met de naam en het e-mailadres van de klik, niet met die van dat moment (C8)", async () => {
+  let offline = true;
+  const { sharing, layer, propose, decide, setAuthor } = await setup({ offline: () => offline });
   await propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
   await decide("accept");
+  setAuthor({ name: "Bob Verzonnen", email: "bob@example.invalid" });
+  // The card of what waits shows who it goes as.
+  expect((await sharing.list())[0]).toMatchObject({ state: "waiting", author: AUTHOR });
+  offline = false;
+  await layer.sync.prepareTurn();
+  await settled(sharing, "shared");
+  expect(await world.git.ok(["log", "-1", "--format=%an <%ae>", "main"], { cwd: world.bare })).toBe(`${AUTHOR.name} <${AUTHOR.email}>\n`);
+});
+
+test("shares.json wordt op volgorde geschreven, met de stand van het moment van schrijven (B2)", async () => {
+  const { host, propose, writes } = await setup();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let first = true;
+  writes(async (text, plain) => {
+    if (first) {
+      first = false;
+      await held;
+    }
+    await plain(text);
+  });
+  const one = propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
+  await Bun.sleep(100);
+  const two = propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
+  await Bun.sleep(100);
+  release();
+  await Promise.all([one, two]);
+  await Bun.sleep(100);
   const stored: unknown = JSON.parse(await readFile(host.file, "utf8"));
-  const sharingNow = JSON.stringify(stored).replace('"state": "waiting"', '"state": "sharing"').replace('"state":"waiting"', '"state":"sharing"');
-  await writeFile(host.file, sharingNow);
-  const again = createSharing(host);
-  await again.load();
-  expect((await again.list())[0]).toMatchObject({ state: "waiting" });
-  expect(again.waitingLayers()).toEqual(["ws_alfa"]);
+  expect(Array.isArray(stored) ? stored.map((share) => Reflect.get(share, "chatId")) : null).toEqual(["ses_1", "ses_2"]);
+});
+
+test("een fout bij het bewaren laat een voorstel nooit in sharing staan (B3)", async () => {
+  const { sharing, host, propose, decide, writes } = await setup();
+  await propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
+  writes(async () => { throw new Error("schijf vol"); });
+  expect(await decide("accept")).toMatchObject({ ok: true, share: { state: "shared" } });
+  expect((await sharing.list())[0]).toMatchObject({ state: "shared" });
+  writes(null);
+  await propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
+  expect(await readFile(host.file, "utf8")).toContain('"state": "shared"');
 });
 
 test("de laag gaat weg terwijl het wacht: niet gedeeld, de eigen versie in de werkmap", async () => {

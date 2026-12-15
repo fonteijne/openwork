@@ -71,11 +71,15 @@ export type ShareProposal = {
   chatId: string;
   title: string;
   notes: ShareNote[];
-  /** sha256 (hex) over {workspaceId, title, notes[path, content, base]} (`shareVersion`); de kaart draagt `cardVersion`, die ook de auteur dekt. */
-  version: string;
+  /** Wanneer het voorstel kwam, of na een herstart weer open kwam (C9). */
   at: number;
   state: ShareState;
   outcome: ShareOutcome | null;
+  /**
+   * De commits die al verstuurd werden zonder dat zeker is dat ze aankwamen (over tijd, B7): vóór elke nieuwe poging,
+   * ook na een herstart, kijkt de server eerst of een ervan al bij het team staat. Alleen op de server.
+   */
+  sent: string[];
 };
 
 /** Wat de app van een notitie ziet: de server laat `base` (een git-blob) weg. */
@@ -308,21 +312,14 @@ export function titleProblem(title: string): "empty" | "too_long" | "not_one_lin
 }
 
 /**
- * `ShareProposal.version`: sha256 (hex) van `JSON.stringify([workspaceId, title, [[path, content, base], …]])`, de
- * notities in de volgorde van het voorstel. Wat de kaart toont, in één getal; het akkoord stuurt het mee.
+ * De `version` die de kaart draagt en het akkoord terugstuurt (A5): sha256 (hex) van
+ * `JSON.stringify([workspaceId, title, [[path, content, base], …], [name, email] | null])`, de notities in de volgorde
+ * van het voorstel. Wat de kaart toont in één getal, ook de naam en het e-mailadres erop: wijzigt de auteur na het
+ * tonen, dan geeft het akkoord `409 share_changed` (na `setAuthor` haalt de app het voorstel dus opnieuw op).
  */
-export function shareVersion(input: { workspaceId: string; title: string; notes: ReadonlyArray<Pick<ShareNote, "path" | "content" | "base">> }): string {
-  const value = JSON.stringify([input.workspaceId, input.title, input.notes.map((note) => [note.path, note.content, note.base])]);
+export function shareVersion(proposal: Pick<ShareProposal, "workspaceId" | "title"> & { notes: ReadonlyArray<Pick<ShareNote, "path" | "content" | "base">> }, author: { name: string; email: string } | null): string {
+  const value = JSON.stringify([proposal.workspaceId, proposal.title, proposal.notes.map((note) => [note.path, note.content, note.base]), author ? [author.name, author.email] : null]);
   return createHash("sha256").update(value).digest("hex");
-}
-
-/**
- * De `version` die de kaart draagt en het akkoord terugstuurt: sha256 van `JSON.stringify([proposal.version, author])`
- * (`null` zonder auteur). Zo dekt hij ook de naam en het e-mailadres op de kaart: wijzigt de auteur na het tonen, dan
- * geeft het akkoord `409 share_changed` (na `setAuthor` haalt de app het voorstel dus opnieuw op).
- */
-export function cardVersion(proposal: Pick<ShareProposal, "version">, author: { name: string; email: string } | null): string {
-  return createHash("sha256").update(JSON.stringify([proposal.version, author ? [author.name, author.email] : null])).digest("hex");
 }
 
 /** Wat de app van een voorstel ziet (`ShareProposalView`). */
@@ -330,6 +327,6 @@ export function shareView(proposal: ShareProposal, author: { name: string; email
   return {
     id: proposal.id, projectId: proposal.workspaceId, chatId: proposal.chatId, title: proposal.title,
     notes: proposal.notes.map(({ path, content, previous, appends }) => ({ path, content, previous, appends })),
-    version: cardVersion(proposal, author), author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
+    version: shareVersion(proposal, author), author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
   };
 }

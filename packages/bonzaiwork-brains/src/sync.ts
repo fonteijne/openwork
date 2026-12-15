@@ -150,6 +150,12 @@ export type TeamSend =
   | { state: "conflict"; path: string; by: string | null }
   | { state: "failed"; problem: ShareProblem; path: string | null; line: number | null };
 
+/**
+ * What `sendToTeam` sends: the notes, the commit message (the title on the card), the author of the click, the
+ * commits sent before without an answer (B7), and what keeps a commit before it goes (`sending`).
+ */
+export type TeamSendInput = { notes: readonly TeamNote[]; message: string; author: Author; sent: readonly string[]; sending: (commit: string) => Promise<void> };
+
 /** A note as it will be written: its path, its text, and the object git gives that text. */
 type Planned = { path: string; content: string; object: string };
 
@@ -1328,7 +1334,7 @@ export class BrainSync {
    * through the same checks. Someone was first: updated and tried again, at most three times. Whatever happens,
    * no commit of ours stays in the clone unless it is the team's now: it only receives (P12).
    */
-  sendToTeam(input: { notes: readonly TeamNote[]; message: string; author: Author }): Promise<TeamSend> {
+  sendToTeam(input: TeamSendInput): Promise<TeamSend> {
     return this.lock(async () => {
       if (this.disposed) return failed("layer_gone");
       if (!this.receives || !await this.guard()) return failed("not_clean");
@@ -1343,6 +1349,9 @@ export class BrainSync {
           const before = await this.revParse("HEAD");
           const { untracked } = await this.localChanges();
           if (!before || before !== await this.revParse(this.remoteRef()) || untracked.length || (await this.changedSinceCheckout()).length) return failed("not_clean");
+          // Sent before, and it did arrive (it only took too long to say so, B7): that is the share, not a conflict.
+          const arrived = await this.arrived(input.sent, before);
+          if (arrived) return { state: "shared", commit: arrived };
           const plan = await this.planNotes(input.notes);
           if (!Array.isArray(plan)) return plan;
           if (!plan.length) return { state: "shared", commit: before };
@@ -1352,6 +1361,8 @@ export class BrainSync {
             written = null;
             return commit;
           }
+          // Kept before it goes: if the answer never comes, the next try (or a click after a restart) can tell.
+          await input.sending(commit);
           const sent = await this.pushToTeam(commit);
           if (sent.pushed) {
             written = null;
@@ -1378,6 +1389,27 @@ export class BrainSync {
         if (left) await this.backTo(left.before, left.plan).catch((again: unknown) => this.log("error", "the clone could not be put back after an error", { error: String(again) }));
         return failed("unknown");
       }
+    });
+  }
+
+  /** The first of these commits that is in the team's history (`remote`), if any. */
+  private async arrived(commits: readonly string[], remote: string): Promise<string | null> {
+    for (const commit of commits) {
+      if (/^[0-9a-f]{40,64}$/.test(commit) && await this.hasCommit(commit) && await this.isAncestor(commit, remote)) return commit;
+    }
+    return null;
+  }
+
+  /**
+   * After a restart (C9): which of these commits, sent before the app stopped without an answer, the team has now.
+   * Null when none, or when that cannot be told now (offline, or the layer cannot be read).
+   */
+  landed(commits: readonly string[]): Promise<string | null> {
+    return this.lock(async () => {
+      if (!commits.length || this.disposed || !this.receives || !await this.guard() || !await this.fetch()) return null;
+      if (this.problem?.kind === "offline") this.problem = null;
+      const remote = await this.revParse(this.remoteRef());
+      return remote ? this.arrived(commits, remote) : null;
     });
   }
 
