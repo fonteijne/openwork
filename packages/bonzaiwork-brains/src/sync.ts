@@ -877,7 +877,11 @@ export class BrainSync {
       const parts = path.split("/");
       const found = await this.sharedFile(parts);
       if (found === "nothing") continue;
-      if (found === "unsafe") continue;
+      if (found === "unsafe") {
+        this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepUnsafeName(path.replace(/\p{Cc}/gu, "?")) };
+        this.log("warn", "shared layer not put back: a changed file has a name that cannot be kept", { path });
+        return false;
+      }
       keep.push({ parts, size: found.size });
       bytes += found.size;
     }

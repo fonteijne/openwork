@@ -103,5 +103,7 @@ export const SYNC_MESSAGES = {
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */
   keepTooMuch: (found: Amount, limit: Amount) => `Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (${files(found.files)}, ${megabytes(found.bytes)}; hoogstens ${files(limit.files)} en ${megabytes(limit.bytes)}). Er is niets weggehaald en niets bijgewerkt. Kopieer wat je wilt houden uit _gedeeld naar je eigen map; wil je de wijzigingen niet houden, haal de gedeelde laag dan weg bij het project en voeg hem opnieuw toe.`,
+  /** A file in a project's shared layer that cannot be kept under its name (ronde 4, J2). */
+  keepUnsafeName: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een bestand met een naam die BonzaiWork niet veilig kan bewaren (${path}). Er is niets weggehaald en niets bijgewerkt. Geef het in _gedeeld een naam zonder \\ of onzichtbare tekens, of haal het weg, en probeer het opnieuw.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;

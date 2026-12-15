@@ -31,7 +31,8 @@ Twee soorten (`BrainKind`):
   kloon gehaald (`git clean`, alleen wat bewaard is), zodat de kloon voor git precies de stand van het team is.
   Lezen en schrijven volgen geen link. Kan de kopie niet geschreven worden (geen werkmap, of iets anders dat
   `_bewaard` heet), of is het meer dan `SHARED_KEEP_LIMITS` (100 bestanden, 10 MB in één keer), dan gaat de kloon
-  niet terug, wordt er niets weggehaald en krijgt de laag een fout die het zegt. Een `.gitattributes` van het team
+  niet terug, wordt er niets weggehaald en krijgt de laag een fout die het zegt; net zo voor een bestand met een naam
+  die niet veilig te bewaren is (een `\` of een stuurteken): er wordt alleen weggehaald wat bewaard is. Een `.gitattributes` van het team
   laat een bestand niet blijvend gewijzigd lijken: `.git/info/attributes` zet alle omzettingen uit (`-text -crlf -eol
   -ident -filter -working-tree-encoding`), bij het ophalen geschreven en bewaakt als `.git/config`. Wat direct na het
   terugzetten toch nog gewijzigd heet (twee namen die op macOS of Windows één bestand zijn), wordt niet bij elke beurt

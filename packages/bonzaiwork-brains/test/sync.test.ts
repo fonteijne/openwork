@@ -886,6 +886,31 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect((await lstat(join(layer.path, "groot.md"))).size).toBe(SHARED_KEEP_LIMITS.bytes + 1);
   });
 
+  // J2: a name that cannot be kept safely (a backslash is a separator on Windows; a control character) was not kept,
+  // but `git clean` took it out of the clone all the same.
+  for (const name of ["a\\b.md", "regel\u0001.md", "map\\deel/c.md"]) {
+    test(`een bestand dat niet veilig te bewaren is (${JSON.stringify(name)}): niets weggehaald, niets teruggezet, een fout met de naam (J2)`, async () => {
+      world = await createWorld();
+      await world.seed({ "knowledge/a.md": "a\n" });
+      const layer = await world.layer("Laag");
+      await layer.write("knowledge/a.md", "eigen\n");
+      await layer.write(name, "werk\n");
+      await world.seed({ "knowledge/b.md": "b\n" });
+      const status = await layer.sync.prepareTurn();
+      expect(status).toMatchObject({ state: "error", repairable: false });
+      expect(status.error).toBe(SYNC_MESSAGES.keepUnsafeName(name.replace(/\p{Cc}/gu, "?")));
+      expect(await readFile(join(layer.path, name), "utf8")).toBe("werk\n");
+      expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("eigen\n");
+      expect(existsSync(join(layer.path, "knowledge/b.md"))).toBe(false);
+      expect(await kept(layer)).toEqual([]);
+      // Renamed, and it goes as before.
+      await rm(join(layer.path, name));
+      await layer.write("hernoemd.md", "werk\n");
+      expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+      expect(await keptFile(layer, "hernoemd.md")).toBe("werk\n");
+    });
+  }
+
   test("lezen in de kloon en schrijven in de werkmap volgen geen link", async () => {
     world = await createWorld();
     const layer = await world.layer("Laag");
