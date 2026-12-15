@@ -73,6 +73,13 @@ describe("de werkmap van een project", () => {
     expect(withIndexLine("## Projects\n\n- [[10 Projects/Acme/Notities|Acme]]\n", "Acme", null)).not.toBeNull();
   });
 
+  test("een link met een pad elders telt niet: een map met dezelfde naam buiten 10 Projects is een ander ding", () => {
+    expect(withIndexLine("## Projects\n\n- [[20 Areas/Marketing]]\n", "Marketing", null)).toBe("## Projects\n\n- [[20 Areas/Marketing]]\n- [[Marketing]]\n");
+    expect(withIndexLine("## Projects\n\n- [[20 Areas/Marketing/Marketing|Marketing]]\n", "Marketing", null)).not.toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[Archief/10 Projects/Marketing]]\n", "Marketing", null)).not.toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[10 Projects/Marketing/Marketing]]\n", "Marketing", null)).toBeNull();
+  });
+
   test("twee aanvragen tegelijk voor verschillende namen: beide regels staan in de Index", async () => {
     const personal = await vault();
     const names = ["Alfa", "Beta", "Gamma", "Delta"];

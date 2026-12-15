@@ -63,13 +63,17 @@ export async function hubContent(personalRoot: string, folderName: string, descr
   return summary ? filled.replace(/^summary: ""[ \t]*$/m, () => `summary: ${JSON.stringify(summary)}`) : filled;
 }
 
+/** A link in the Index to this project: `[[Acme]]`, or a path to its folder or hub in 10 Projects (`[[10 Projects/Acme/Acme|Acme]]`). */
+function linksToProject(target: string, folderName: string): boolean {
+  const [first = "", ...rest] = target.split("/").map((part) => part.trim()).filter(Boolean);
+  if (!rest.length) return sameFolderName(first, folderName);
+  // A path elsewhere (`[[20 Areas/Marketing]]`) is another note with the same name.
+  return sameFolderName(first, PROJECTS_FOLDER) && rest.length <= 2 && rest.every((part) => sameFolderName(part, folderName));
+}
+
 /** `- [[<folder>]]` under `## Projects` (added when the heading is missing); nothing when a link to the folder is there. */
 export function withIndexLine(index: string, folderName: string, description: string | null | undefined): string | null {
-  // `[[Acme]]`, and a link with the path to the hub: `[[10 Projects/Acme/Acme|Acme]]`.
-  const linked = [...index.matchAll(/\[\[([^\]|#]+)[\]|#]/g)].some((match) => {
-    const target = (match[1] ?? "").trim();
-    return sameFolderName(target, folderName) || sameFolderName(target.split("/").filter(Boolean).at(-1) ?? "", folderName);
-  });
+  const linked = [...index.matchAll(/\[\[([^\]|#]+)[\]|#]/g)].some((match) => linksToProject(match[1] ?? "", folderName));
   if (linked) return null;
   const summary = firstLine(description);
   const line = `- [[${folderName}]]${summary ? ` — ${summary}` : ""}`;
