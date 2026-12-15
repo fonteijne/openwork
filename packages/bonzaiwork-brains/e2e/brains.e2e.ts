@@ -534,8 +534,9 @@ async function main() {
       return toolResults.find((result) => result.includes("staat in")) ?? null;
     }, 60_000).catch(() => null);
     check("a chat adds a to-do through the agent's tools", added !== null, toolResults.slice(-2).join(" | ").slice(0, 300));
-    const todoFile = await Bun.file(join(personalFolder, "taken.md")).text().catch(() => "");
-    check("the to-do stands in the personal brain, in the notation", todoFile.includes("- [ ] E2E-taak nalopen 📅 2026-12-01"), todoFile.slice(0, 200));
+    // The chat runs in the project's werkmap: the AI's to-do goes into the own list of that project (fase 6, T8).
+    const todoFile = await Bun.file(join(brain, "taken.md")).text().catch(() => "");
+    check("the to-do stands in the own list of the project, in the notation", todoFile.includes("- [ ] E2E-taak nalopen 📅 2026-12-01"), todoFile.slice(0, 200));
     const indexed = await api("/bonzaiwork/today");
     check("Start hier offers it", text(record(record(indexed.body.start).todo).text) === "E2E-taak nalopen", JSON.stringify(indexed.body.start).slice(0, 300));
 
