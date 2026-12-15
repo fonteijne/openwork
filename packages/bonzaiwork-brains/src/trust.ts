@@ -1,3 +1,5 @@
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
+
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 
 /**
@@ -139,9 +141,9 @@ export function personalExcludes(excluded: readonly string[]): string[] {
     .filter((folder) => folder && !folder.includes(".."));
   return [
     "*", "!*/", "!*.md", ...PERSONAL_HARNESS_FOLDERS.map((folder) => `!/${folder}**`), ...[...new Set(folders)].map((folder) => `/${folder.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`)}/`),
-    // The link to a project's shared layer (context-layer.ts, `SHARED_LINK`) directly in a werkmap: no `/` at the
+    // The link to a project's shared layer (`SHARED_FOLDER`, context-layer.ts) directly in a werkmap: no `/` at the
     // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).
-    `/${PROJECTS_FOLDER}/*/_gedeeld`,
+    `/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`,
   ];
 }
 

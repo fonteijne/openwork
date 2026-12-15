@@ -139,5 +139,11 @@ export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: str
   return models[0]?.id ?? null;
 }
 
+/**
+ * The link in a project's werkmap to its shared layer (delen-op-verzoek fase 4): the agent reads the
+ * layer through it, the app lists its files under it. The server makes it; Mijn agent's history leaves it out.
+ */
+export const SHARED_FOLDER = "_gedeeld";
+
 export { PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";

@@ -1,6 +1,7 @@
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
+
 import {
   BackendError,
-  SHARED_FOLDER,
   type Backend,
   type BrainHistoryEntry,
   type BrainKind,

@@ -391,9 +391,6 @@ export type RunModeState = { mode: RunMode | null; supported: boolean; reason: s
 
 export type AuditEntry = { id: string; action: string; summary: string; actor: string; at: number };
 
-/** The link in a project's werkmap through which the agent (and this app) reads its shared layer. */
-export const SHARED_FOLDER = "_gedeeld";
-
 /**
  * A file of the project. `layer` "shared": in the project's shared layer, read through the link
  * `_gedeeld/` in the werkmap (its `path` starts with `_gedeeld/`); the agent reads it, nobody writes

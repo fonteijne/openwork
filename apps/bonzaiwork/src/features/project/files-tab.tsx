@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { FileText, FolderOpen, Upload } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useProjectFiles, useStatus } from "~/backend/queries";
-import { SHARED_FOLDER, type Project, type ProjectFile } from "~/backend/types";
+import type { Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { EmptyState, Section, Skeleton } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";

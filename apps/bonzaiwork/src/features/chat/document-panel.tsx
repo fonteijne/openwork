@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { ArrowUpRight, FolderOpen, RotateCw, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { SHARED_FOLDER, type Project } from "~/backend/types";
+import type { Project } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
 import { Button } from "~/components/ui/button";
 import { MetaLine, Skeleton } from "~/components/ui/misc";

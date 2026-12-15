@@ -1,19 +1,20 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cp, lstat, mkdir, readdir, readFile, readlink, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
-import { SHARED_LINK, sharedLayerFiles, syncContextLayer, type ContextLayerResult } from "./context-layer.ts";
+import { ITEM_NAME, linkInto, sharedLayerFiles, syncContextLayer } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
 import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
-import { comparablePath, createBrainActivity, folderContains, type QuietTurn } from "./brain-activity.ts";
+import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
 import { remoteProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
@@ -143,15 +144,15 @@ export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
   { action: "tool.use", resource: "shell:git *", effect: "deny" },
   { action: "tool.use", resource: "edit:.git/*", effect: "deny" },
   { action: "tool.use", resource: "edit:*/.git/*", effect: "deny" },
-  { action: "tool.use", resource: `edit:${SHARED_LINK}/*`, effect: "deny" },
-  { action: "tool.use", resource: `edit:*/${SHARED_LINK}/*`, effect: "deny" },
+  { action: "tool.use", resource: `edit:${SHARED_FOLDER}/*`, effect: "deny" },
+  { action: "tool.use", resource: `edit:*/${SHARED_FOLDER}/*`, effect: "deny" },
   { action: "tool.use", resource: "edit:opencode.json*", effect: "deny" },
   { action: "tool.use", resource: "edit:*/opencode.json*", effect: "deny" },
-  { action: "tool.use", resource: `read:*/${SHARED_LINK}/*`, effect: "deny" },
+  { action: "tool.use", resource: `read:*/${SHARED_FOLDER}/*`, effect: "deny" },
   // Searching (grep, glob) checks `read` on its pattern, not its path; with a path outside the chat it asks `external_directory`.
-  { action: "tool.use", resource: `external_directory:*/${SHARED_LINK}/*`, effect: "deny" },
+  { action: "tool.use", resource: `external_directory:*/${SHARED_FOLDER}/*`, effect: "deny" },
   // The list of a `_gedeeld` itself, from Mijn agent (`10 Projects/X/_gedeeld`): the path of the folder is not under `*/_gedeeld/*`.
-  { action: "tool.use", resource: `read:*/${SHARED_LINK}`, effect: "deny" },
+  { action: "tool.use", resource: `read:*/${SHARED_FOLDER}`, effect: "deny" },
 ];
 
 const BODY_LIMIT = 64 * 1024;
@@ -482,8 +483,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return newest;
   }
 
-  const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
   /** After the user changed their own skills: recorded in the personal brain's history and live in the engine. */
   async function personalChanged(own: BrainSync): Promise<void> {
     if (!chatsWriteIn(own.snapshot)) await own.share();
@@ -495,7 +494,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function personalSkill(request: Request, workspaceId: string, name: string): Promise<Response> {
     const own = known(workspaceId);
     if (!own || own.snapshot.kind !== "personal") return failure(404, "not_personal_brain", "Only the personal brain holds your own skills.");
-    if (!SKILL_NAME.test(name)) return failure(400, "invalid_name", "A skill name is lowercase letters, digits and hyphens.");
+    if (!ITEM_NAME.test(name)) return failure(400, "invalid_name", "A skill name is lowercase letters, digits and hyphens.");
     const folder = join(own.snapshot.path, ".opencode", "skills", name);
     if (request.method === "DELETE") {
       await rm(folder, { recursive: true, force: true });
@@ -521,7 +520,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const name = text(body, "name") ?? "";
     const fromId = text(body, "fromWorkspaceId") ?? "";
     const from = host?.workspaces().find((workspace) => workspace.id === fromId);
-    if (!from || !SKILL_NAME.test(name)) return failure(400, "invalid_body", "Send fromWorkspaceId and the skill name.");
+    if (!from || !ITEM_NAME.test(name)) return failure(400, "invalid_body", "Send fromWorkspaceId and the skill name.");
     const source = join(from.path, ".opencode", "skills", name);
     if (!await readFile(join(source, "SKILL.md"), "utf8").catch(() => null)) return failure(404, "skill_not_found", "That project has no skill of that name.");
     const target = join(own.snapshot.path, ".opencode", "skills", name);
@@ -703,21 +702,17 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * the three keys of its config. Read at the moment it runs: a layer that is gone by then is not
    * linked again. Never throws; what it did is logged.
    */
-  function relink(id: string): Promise<ContextLayerResult | null> {
+  function relink(id: string): Promise<void> {
     return serial(id, async () => {
       const sync = syncs.get(id);
       const werkmap = host?.workspaces().find((workspace) => workspace.id === id)?.path;
-      if (sync?.snapshot.kind !== "project" || !werkmap || !SAFE_ID.test(id)) return null;
+      if (sync?.snapshot.kind !== "project" || !werkmap || !SAFE_ID.test(id)) return;
       const result = await syncContextLayer({
         werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), reserved: await reservedNames(), platform,
         log: (level, message, fields) => log(level, message, { brain: id, ...fields }),
       });
       if (result.state !== "linked") log("warn", "shared layer not linked into its werkmap", { brain: id, blockedBy: result.blockedBy });
-      return result;
-    }).catch((error: unknown) => {
-      log("warn", "shared layer not linked into its werkmap", { brain: id, error: String(error) });
-      return null;
-    });
+    }).catch((error: unknown) => log("warn", "shared layer not linked into its werkmap", { brain: id, error: String(error) }));
   }
 
   /**
@@ -734,11 +729,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!known && root) {
         const projects = join(root, PROJECTS_FOLDER);
         for (const entry of await readdir(projects, { withFileTypes: true }).catch(() => [])) {
-          if (!entry.isDirectory()) continue;
-          const link = join(projects, entry.name, SHARED_LINK);
-          if (!(await lstat(link).catch(() => null))?.isSymbolicLink()) continue;
-          const target = await readlink(link).catch(() => null);
-          if (target && folderContains(clone, target.replace(/^\\\\\?\\/, ""), platform)) werkmappen.push(join(projects, entry.name));
+          if (entry.isDirectory() && await linkInto(join(projects, entry.name, SHARED_FOLDER), clone, platform)) werkmappen.push(join(projects, entry.name));
         }
       }
       for (const werkmap of werkmappen) {

@@ -1,8 +1,7 @@
-import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { SHARED_FOLDER, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import {
   BackendError,
-  SHARED_FOLDER,
   type Backend,
   type Brain,
   type BrainHistoryEntry,

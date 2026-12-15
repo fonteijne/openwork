@@ -1,6 +1,5 @@
 import {
   BackendError,
-  SHARED_FOLDER,
   PROJECT_COLORS,
   sortAttention,
   type AppStatus,
@@ -40,7 +39,7 @@ import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
-import { projectFolderName } from "@bonzaiwork/policy";
+import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { copy } from "~/copy";
 import { DEFAULT_FOLDER_KEY, readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
 

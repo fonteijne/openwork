@@ -13,10 +13,6 @@ export {
 } from "./sync.ts";
 export { BrainRegistry } from "./registry.ts";
 export {
-  CONTEXT_LAYER_LIMITS, linkType, SHARED_LINK, sharedLayerFiles, syncContextLayer, textOnlyCommand, textOnlySkill,
-  type ConfigCommand, type ContextLayerResult, type SharedLayerFile, type SkippedItem, type SkipReason,
-} from "./context-layer.ts";
-export {
   BASE_ENGINE_POLICIES, createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type BrainsRoute, type BrainsServerHooks,
   ENGINE_PERMISSIONS, type EnginePermission, type EnginePolicy, type SessionActivity,
 } from "./server-hooks.ts";

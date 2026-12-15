@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { lstat, readdir, readFile, readlink, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
 // The ESM build: bundled with `bun build --target node` (server-hooks.js), the package's UMD main loses `./impl/*`.
 import { applyEdits, modify, parse, type ParseError } from "jsonc-parser/lib/esm/main.js";
@@ -19,9 +20,6 @@ import { commandReferences, commandRunsShell, configVariable } from "./trust.ts"
  * team's agents, plugins and config never do. The AI is kept from writing there by engine rules
  * (`BASE_ENGINE_POLICIES`); the server never writes in the clone through the link.
  */
-
-/** The link in a werkmap to its shared layer (a junction on Windows). */
-export const SHARED_LINK = "_gedeeld";
 
 /** The limits of "only what is made of text" (K2, D13), in one place. */
 export const CONTEXT_LAYER_LIMITS = {
@@ -43,8 +41,8 @@ export const CONTEXT_LAYER_LIMITS = {
   listedFiles: 1000,
 } as const;
 
-/** The name rule of a skill or command (as `SKILL_NAME` in server-hooks.ts and the junctions in downstream-hooks.ts). */
-const ITEM_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** The name rule of a skill or command: the team's here, the user's own in server-hooks.ts (as the junctions in downstream-hooks.ts). */
+export const ITEM_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "config_variable" | "too_large" | "too_many" | "no_skill_md";
 export type SkippedItem = { kind: "skill" | "command"; name: string; reason: SkipReason };
@@ -73,19 +71,24 @@ type Wanted = { instructions: string[]; skills: string[]; commands: Record<strin
 const NOTHING: Wanted = { instructions: [], skills: [], commands: {} };
 
 /** An entry of `instructions` or `skills` that is ours: a path through `_gedeeld`. */
-const ours = (entry: unknown): boolean => typeof entry === "string" && /^_gedeeld[\\/]/.test(entry);
+const ours = (entry: unknown): boolean => typeof entry === "string" && (entry.startsWith(`${SHARED_FOLDER}/`) || entry.startsWith(`${SHARED_FOLDER}\\`));
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** A link whose target lies in `<stateDir>/shared` (also one that points nowhere any more): one of ours. */
-async function linkIntoShared(link: string, sharedRoot: string, platform: NodeJS.Platform): Promise<boolean> {
-  const target = await readlink(link).catch(() => null);
+/**
+ * A link of ours: `path` is a link (a junction on Windows) whose target lies in `folder` (also one
+ * that points nowhere any more). `folder` is `<stateDir>/shared` for any of ours, or one clone. The
+ * only place that knows what our link looks like: making, replacing and removing it all ask here.
+ */
+export async function linkInto(path: string, folder: string, platform: NodeJS.Platform): Promise<boolean> {
+  if (!(await lstat(path).catch(() => null))?.isSymbolicLink()) return false;
+  const target = await readlink(path).catch(() => null);
   if (target === null) return false;
   // A junction can read back as `\\?\C:\…`.
-  const absolute = resolve(dirname(link), target.replace(/^\\\\\?\\/, ""));
-  const roots = [sharedRoot, await realpath(sharedRoot).catch(() => sharedRoot)];
+  const absolute = resolve(dirname(path), target.replace(/^\\\\\?\\/, ""));
+  const roots = [folder, await realpath(folder).catch(() => folder)];
   return roots.some((root) => folderContains(root, absolute, platform));
 }
 
@@ -99,7 +102,7 @@ async function ensureLink(link: string, clone: string, realClone: string, shared
   if (info?.isSymbolicLink()) {
     const real = await realpath(link).catch(() => null);
     if (real && comparablePath(real, platform) === comparablePath(realClone, platform)) return "ok";
-    if (!(await linkIntoShared(link, sharedRoot, platform))) return "taken";
+    if (!(await linkInto(link, sharedRoot, platform))) return "taken";
     await unlink(link);
   } else if (info) {
     return "taken";
@@ -110,8 +113,7 @@ async function ensureLink(link: string, clone: string, realClone: string, shared
 
 /** Without a layer: our link goes (with `unlink`); a folder or a link of the user's stays. */
 async function removeLink(link: string, sharedRoot: string, platform: NodeJS.Platform): Promise<void> {
-  const info = await lstat(link).catch(() => null);
-  if (info?.isSymbolicLink() && await linkIntoShared(link, sharedRoot, platform)) await unlink(link);
+  if (await linkInto(link, sharedRoot, platform)) await unlink(link);
 }
 
 /** A regular folder (not a link): the clone's `.opencode/skills` and the like. */
@@ -130,7 +132,7 @@ const isText = (content: Buffer): boolean => !content.includes(0);
  * or the folder's name (V5). One file that fails keeps the whole skill out. The caller checks the
  * folder's name.
  */
-export async function textOnlySkill(folder: string, name: string): Promise<SkipReason | null> {
+async function textOnlySkill(folder: string, name: string): Promise<SkipReason | null> {
   const self = await lstat(folder).catch(() => null);
   if (!self || self.isSymbolicLink()) return "link";
   if (!self.isDirectory()) return "no_skill_md";
@@ -190,7 +192,7 @@ function splitFrontmatter(content: string): { head: Record<string, unknown> | nu
  * it loads the config (`configVariable`), in the file and in its description. What passes is the command for the config: the text after
  * the frontmatter and its description; `agent`, `model` and `subtask` are never taken over.
  */
-export async function textOnlyCommand(file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
+async function textOnlyCommand(file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
   const info = await lstat(file).catch(() => null);
   if (!info || info.isSymbolicLink()) return { ok: false, reason: "link" };
   if (!info.isFile()) return { ok: false, reason: "not_text" };
@@ -232,7 +234,7 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
           : reserved.has(name) || skills.has(name) ? "name_taken"
             : await textOnlySkill(join(base, name), name);
       if (reason) skipped.push({ kind: "skill", name, reason });
-      else skills.set(name, `${SHARED_LINK}/.opencode/${container}/${name}`);
+      else skills.set(name, `${SHARED_FOLDER}/.opencode/${container}/${name}`);
     }
   }
 
@@ -259,7 +261,7 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
   const agentsInfo = await lstat(agents).catch(() => null);
   let instructions: string[] = [];
   if (agentsInfo?.isFile() && agentsInfo.size <= CONTEXT_LAYER_LIMITS.instructionsBytes && isText(await readFile(agents))) {
-    instructions = [`${SHARED_LINK}/AGENTS.md`];
+    instructions = [`${SHARED_FOLDER}/AGENTS.md`];
   } else if (agentsInfo) {
     log("info", "the shared layer's AGENTS.md is not given as instructions", { link: agentsInfo.isSymbolicLink(), bytes: agentsInfo.size });
   }
@@ -352,7 +354,7 @@ export async function syncContextLayer(input: {
 }): Promise<ContextLayerResult> {
   const log: Log = input.log ?? (() => {});
   const { werkmap, platform, sharedRoot } = input;
-  const link = join(werkmap, SHARED_LINK);
+  const link = join(werkmap, SHARED_FOLDER);
   const result = (state: ContextLayerResult["state"], blockedBy: ContextLayerResult["blockedBy"] = null, skipped: SkippedItem[] = []): ContextLayerResult =>
     ({ state, blockedBy, skills: [], commands: [], skipped });
 

@@ -4,9 +4,10 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, stat,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
 
-import { CONTEXT_LAYER_LIMITS, linkType, SHARED_LINK, syncContextLayer, type ContextLayerResult, type SkipReason } from "../src/context-layer.ts";
+import { CONTEXT_LAYER_LIMITS, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { PROJECTS_FOLDER } from "../src/project-folder.ts";
 import { personalExcludes } from "../src/trust.ts";
 
@@ -69,7 +70,7 @@ describe("koppelen", () => {
     });
     const result = await run(at);
     expect(result).toEqual({ state: "linked", blockedBy: null, skills: ["offerte"], commands: ["samenvatten"], skipped: [] });
-    const link = join(at.werkmap, SHARED_LINK);
+    const link = join(at.werkmap, SHARED_FOLDER);
     expect((await lstat(link)).isSymbolicLink()).toBe(true);
     expect(await realpath(link)).toBe(at.clone);
     expect(await readFile(join(link, "AGENTS.md"), "utf8")).toBe("# Team Alfa\n");
@@ -80,17 +81,17 @@ describe("koppelen", () => {
       commands: { samenvatten: { template: "Vat $ARGUMENTS samen in drie punten.\n", description: "Vat samen" } },
     });
     // Nothing else in the werkmap: no copies in .opencode, only the link and the config.
-    expect((await readdir(at.werkmap)).sort()).toEqual([SHARED_LINK, "opencode.jsonc"]);
+    expect((await readdir(at.werkmap)).sort()).toEqual([SHARED_FOLDER, "opencode.jsonc"]);
   });
 
   test("een tweede aanroep schrijft niets: config en link blijven precies dezelfde", async () => {
     const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL });
     await run(at);
     const file = join(at.werkmap, "opencode.jsonc");
-    const before = { config: await stat(file), link: await lstat(join(at.werkmap, SHARED_LINK)), text: await readFile(file, "utf8") };
+    const before = { config: await stat(file), link: await lstat(join(at.werkmap, SHARED_FOLDER)), text: await readFile(file, "utf8") };
     await Bun.sleep(20);
     expect((await run(at)).state).toBe("linked");
-    const after = { config: await stat(file), link: await lstat(join(at.werkmap, SHARED_LINK)) };
+    const after = { config: await stat(file), link: await lstat(join(at.werkmap, SHARED_FOLDER)) };
     expect(after.config.mtimeMs).toBe(before.config.mtimeMs);
     expect(after.config.ino).toBe(before.config.ino);
     expect(after.link.ino).toBe(before.link.ino);
@@ -144,13 +145,13 @@ describe("koppelen", () => {
     const at = await layout();
     const other = join(at.sharedRoot, "ws_oud");
     await mkdir(other, { recursive: true });
-    await symlink(other, join(at.werkmap, SHARED_LINK));
+    await symlink(other, join(at.werkmap, SHARED_FOLDER));
     expect((await run(at)).state).toBe("linked");
-    expect(await realpath(join(at.werkmap, SHARED_LINK))).toBe(at.clone);
-    await rm(join(at.werkmap, SHARED_LINK));
-    await symlink(join(at.sharedRoot, "ws_weg"), join(at.werkmap, SHARED_LINK));
+    expect(await realpath(join(at.werkmap, SHARED_FOLDER))).toBe(at.clone);
+    await rm(join(at.werkmap, SHARED_FOLDER));
+    await symlink(join(at.sharedRoot, "ws_weg"), join(at.werkmap, SHARED_FOLDER));
     expect((await run(at)).state).toBe("linked");
-    expect(await realpath(join(at.werkmap, SHARED_LINK))).toBe(at.clone);
+    expect(await realpath(join(at.werkmap, SHARED_FOLDER))).toBe(at.clone);
     expect(existsSync(other)).toBe(true);
   });
 
@@ -159,11 +160,11 @@ describe("koppelen", () => {
     const elsewhere = join(root, "ergens");
     await mkdir(elsewhere, { recursive: true });
     expect((await run(at, { clone: elsewhere })).state).toBe("unlinked");
-    expect(existsSync(join(at.werkmap, SHARED_LINK))).toBe(false);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
     const nested = join(at.clone, "dieper");
     await mkdir(nested);
     expect((await run(at, { clone: nested })).state).toBe("unlinked");
-    expect(existsSync(join(at.werkmap, SHARED_LINK))).toBe(false);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
   });
 });
 
@@ -303,8 +304,8 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
     expect(result.skills).toEqual(names.slice(0, 50));
     expect(result.commands).toEqual(names.slice(0, 50).map((name) => name.replace("s-", "c-")));
     expect(result.skipped).toEqual([
-      ...names.slice(50).map((name) => ({ kind: "skill", name, reason: "too_many" })),
-      ...names.slice(50).map((name) => ({ kind: "command", name: name.replace("s-", "c-"), reason: "too_many" })),
+      ...names.slice(50).map((name): SkippedItem => ({ kind: "skill", name, reason: "too_many" })),
+      ...names.slice(50).map((name): SkippedItem => ({ kind: "command", name: name.replace("s-", "c-"), reason: "too_many" })),
     ]);
     expect((await config(at)).skills).toEqual(names.slice(0, 50).map((name) => `_gedeeld/.opencode/skills/${name}`));
     expect(await run(at)).toEqual(result);
@@ -469,11 +470,11 @@ describe("de config is ook van upstream en van de gebruiker (D1)", () => {
     await writeFile(join(at.werkmap, "opencode.json"), broken);
     expect(await run(at)).toEqual({ state: "blocked", blockedBy: "config_invalid", skills: [], commands: [], skipped: [] });
     expect(await readFile(join(at.werkmap, "opencode.json"), "utf8")).toBe(broken);
-    expect((await lstat(join(at.werkmap, SHARED_LINK))).isSymbolicLink()).toBe(true);
+    expect((await lstat(join(at.werkmap, SHARED_FOLDER))).isSymbolicLink()).toBe(true);
     expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
     // Also not when the layer goes: the link goes, the file stays as it is.
     expect(await run(at, { clone: null })).toMatchObject({ state: "blocked", blockedBy: "config_invalid" });
-    expect(existsSync(join(at.werkmap, SHARED_LINK))).toBe(false);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
     expect(await readFile(join(at.werkmap, "opencode.json"), "utf8")).toBe(broken);
   });
 
@@ -502,7 +503,7 @@ describe("iets van de gebruiker op de plek van _gedeeld", () => {
     await put(at.werkmap, { "_gedeeld/eigen.md": "# Van mij\n", "opencode.json": JSON.stringify({ instructions: ["_gedeeld/AGENTS.md", "eigen.md"], commands: { x: { template: "y" } } }) });
     expect(await run(at)).toEqual({ state: "blocked", blockedBy: "link_taken", skills: [], commands: [], skipped: [] });
     expect(await readFile(join(at.werkmap, "_gedeeld/eigen.md"), "utf8")).toBe("# Van mij\n");
-    expect((await lstat(join(at.werkmap, SHARED_LINK))).isDirectory()).toBe(true);
+    expect((await lstat(join(at.werkmap, SHARED_FOLDER))).isDirectory()).toBe(true);
     expect(await config(at, "opencode.json")).toEqual({ instructions: ["eigen.md"] });
     // Without a layer the user's folder stays too.
     expect((await run(at, { clone: null })).state).toBe("unlinked");
@@ -513,20 +514,20 @@ describe("iets van de gebruiker op de plek van _gedeeld", () => {
     const at = await layout();
     const own = join(root, "eigen-map");
     await put(own, { "a.md": "a\n" });
-    await symlink(own, join(at.werkmap, SHARED_LINK));
+    await symlink(own, join(at.werkmap, SHARED_FOLDER));
     expect((await run(at)).blockedBy).toBe("link_taken");
-    expect(await readlink(join(at.werkmap, SHARED_LINK))).toBe(own);
+    expect(await readlink(join(at.werkmap, SHARED_FOLDER))).toBe(own);
     expect((await run(at, { clone: null })).state).toBe("unlinked");
-    expect(await readlink(join(at.werkmap, SHARED_LINK))).toBe(own);
-    await rm(join(at.werkmap, SHARED_LINK));
-    await writeFile(join(at.werkmap, SHARED_LINK), "een bestand\n");
+    expect(await readlink(join(at.werkmap, SHARED_FOLDER))).toBe(own);
+    await rm(join(at.werkmap, SHARED_FOLDER));
+    await writeFile(join(at.werkmap, SHARED_FOLDER), "een bestand\n");
     expect((await run(at)).blockedBy).toBe("link_taken");
-    expect(await readFile(join(at.werkmap, SHARED_LINK), "utf8")).toBe("een bestand\n");
+    expect(await readFile(join(at.werkmap, SHARED_FOLDER), "utf8")).toBe("een bestand\n");
   });
 });
 
 test("de geschiedenis van het persoonlijke brein sluit precies deze link uit, direct in een werkmap (K6)", () => {
-  expect(personalExcludes([]).at(-1)).toBe(`/${PROJECTS_FOLDER}/*/${SHARED_LINK}`);
+  expect(personalExcludes([]).at(-1)).toBe(`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`);
 });
 
 describe("ontkoppelen (clone null)", () => {
@@ -535,7 +536,7 @@ describe("ontkoppelen (clone null)", () => {
     await put(at.werkmap, { "Alfa.md": "# Alfa\n", "notulen/kick-off.md": "# Kick-off\n" });
     await run(at);
     expect(await run(at, { clone: null })).toEqual({ state: "unlinked", blockedBy: null, skills: [], commands: [], skipped: [] });
-    expect(existsSync(join(at.werkmap, SHARED_LINK))).toBe(false);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
     expect(await readFile(join(at.clone, "kennis/notitie.md"), "utf8")).toBe("# Van het team\n");
     expect(await readFile(join(at.clone, ".opencode/skills/offerte/SKILL.md"), "utf8")).toBe(SKILL);
     expect(await readFile(join(at.werkmap, "Alfa.md"), "utf8")).toBe("# Alfa\n");
@@ -551,9 +552,9 @@ describe("ontkoppelen (clone null)", () => {
 
   test("een link van ons die nergens meer heen wijst gaat ook; een werkmap die er niet is, is geen fout", async () => {
     const at = await layout();
-    await symlink(join(at.sharedRoot, "ws_weg"), join(at.werkmap, SHARED_LINK));
+    await symlink(join(at.sharedRoot, "ws_weg"), join(at.werkmap, SHARED_FOLDER));
     expect((await run(at, { clone: null })).state).toBe("unlinked");
-    expect(await lstat(join(at.werkmap, SHARED_LINK)).catch(() => null)).toBeNull();
+    expect(await lstat(join(at.werkmap, SHARED_FOLDER)).catch(() => null)).toBeNull();
     expect((await syncContextLayer({ werkmap: join(root, "nergens"), clone: null, sharedRoot: at.sharedRoot, reserved: RESERVED, platform: process.platform })).state).toBe("unlinked");
   });
 });
