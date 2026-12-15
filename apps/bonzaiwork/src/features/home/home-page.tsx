@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectHasKey, useAttention, useBrainAuthor, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
+import { keys, projectHasKey, useAttention, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
 import type { Brain, BrainHistoryEntry, Project } from "~/backend/types";
 import { PAGE_COLUMN, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -75,7 +75,6 @@ export function HomePage() {
   const recent = useRecentChats();
   const routines = useRoutines(null);
   const brains = useBrains();
-  const author = useBrainAuthor();
   const histories = useBrainHistories(brains.data ?? []);
   const [lastSeenAt, setLastSeenAt] = useState(() => readLastSeen());
 
@@ -101,8 +100,8 @@ export function HomePage() {
   const todayFailed = today.isError && !today.data;
   const recentFailed = recent.isError && !recent.data;
   const away = useMemo(
-    () => awayRows({ chats: recent.data ?? [], history: histories, lastSeenAt, ownAuthor: author.data?.author?.name ?? null, limit: MAX_AWAY_ROWS }),
-    [recent.data, histories, lastSeenAt, author.data],
+    () => awayRows({ chats: recent.data ?? [], history: histories, lastSeenAt, limit: MAX_AWAY_ROWS }),
+    [recent.data, histories, lastSeenAt],
   );
 
   const seenAll = useCallback(() => {

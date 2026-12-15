@@ -47,7 +47,7 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
   },
 });
 
-const entry = (commit: string, author: string, at: number): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], mine: false });
+const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], mine });
 
 
 describe("attentionKey", () => {
@@ -68,16 +68,17 @@ describe("awayRows", () => {
       chat("newer", "p", now - 10),
     ];
     const history = [
-      { brain: brain("p"), entries: [entry("mine", "Jij", now - 5), entry("theirs", "Sanne", now - 20), entry("earlier", "Sanne", now - 900)] },
+      { brain: brain("p"), entries: [entry("mine", "Jij", now - 5, true), entry("theirs", "Een collega", now - 20), entry("earlier", "Een collega", now - 900)] },
       { brain: brain("me", "personal"), entries: [entry("personal", "Ahmed", now - 1)] },
     ];
-    const rows = awayRows({ chats, history, lastSeenAt: now - 200, ownAuthor: null });
+    const rows = awayRows({ chats, history, lastSeenAt: now - 200 });
     expect(rows.map((row) => row.key)).toEqual(["chat:newer", "brain:p:theirs", "chat:new"]);
-    expect(awayRows({ chats, history, lastSeenAt: now - 200, ownAuthor: null, limit: 2 })).toHaveLength(2);
+    expect(awayRows({ chats, history, lastSeenAt: now - 200, limit: 2 })).toHaveLength(2);
   });
-  it("skips the person's own history entries by their author name", () => {
-    const history = [{ brain: brain("p"), entries: [entry("c", "Kim", 10)] }];
-    expect(awayRows({ chats: [], history, lastSeenAt: 0, ownAuthor: "Kim" })).toEqual([]);
+  it("skips what the person shared themselves by `mine`, whatever name the entry carries (A6)", () => {
+    // The name changed after the commit, or the entry carries another spelling: `mine` still says it was this person.
+    const history = [{ brain: brain("p"), entries: [entry("own", "Oude naam", 10, true), entry("theirs", "Een collega", 20)] }];
+    expect(awayRows({ chats: [], history, lastSeenAt: 0 }).map((row) => row.key)).toEqual(["brain:p:theirs"]);
   });
 });
 

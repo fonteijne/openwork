@@ -58,9 +58,10 @@ export type AwayRow =
 
 /**
  * What happened since `lastSeenAt`: chats that finished (not the ones still running, waiting or
- * failed: those are in Bezig and Voor jou) and brain changes by colleagues, newest first.
+ * failed: those are in Bezig and Voor jou) and brain changes by colleagues, newest first. What the
+ * person shared themselves (`mine`) is no news to them, whatever name it carries.
  */
-export function awayRows(input: { chats: readonly Chat[]; history: readonly { brain: Brain; entries: readonly BrainHistoryEntry[] }[]; lastSeenAt: number; ownAuthor: string | null; limit?: number }): AwayRow[] {
+export function awayRows(input: { chats: readonly Chat[]; history: readonly { brain: Brain; entries: readonly BrainHistoryEntry[] }[]; lastSeenAt: number; limit?: number }): AwayRow[] {
   const rows: AwayRow[] = [];
   for (const chat of input.chats) {
     if (chat.parentId || chat.archived || chat.status !== "idle" || chat.updatedAt <= input.lastSeenAt) continue;
@@ -70,7 +71,7 @@ export function awayRows(input: { chats: readonly Chat[]; history: readonly { br
     if (brain.status.kind !== "project") continue;
     for (const entry of entries) {
       if (entry.at <= input.lastSeenAt) continue;
-      if (entry.author === "Jij" || (input.ownAuthor !== null && entry.author === input.ownAuthor)) continue;
+      if (entry.mine) continue;
       rows.push({ kind: "brain", key: `brain:${brain.projectId}:${entry.commit}`, projectId: brain.projectId, entry, at: entry.at });
     }
   }
