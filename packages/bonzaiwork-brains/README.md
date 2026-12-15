@@ -181,8 +181,40 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   `reconcile` hem niet opnieuw. De shell
   blijft de grens: een AI met de shell kan het token van de host lezen (een vangrail, geen slot).
 
+**Acties zonder kaart** (delen-op-verzoek fase 6, `src/team-action.ts`, `src/team-history.ts`). Een taak van het team
+afvinken of weer openzetten, een eigen taak delen en een notitie in de gedeelde laag terugzetten gaan zonder kaart naar
+het team, langs één ingang: `shareToTeam`. De aanroeper noemt alleen de soort actie, het pad en `apply`, servercode die
+de nieuwe tekst maakt uit de tekst van het team; er gaat nooit tekst uit een verzoek naar het team.
+
+- **Dezelfde regels, geen tweede set.** Eerst alleen-lezen, de auteur (`registry.author`; zonder auteur gaat er niets),
+  de laag, bijwerken; dan `teamBase`, de padregel (`sharedPathRefusal`), `apply`, `notesProblems` op wat geschreven zou
+  worden, en `sendToTeam` met precies die ene notitie. Een vakje in een bestand dat de padregel weigert, kan dus niet
+  afgevinkt worden.
+- **Nooit samenvoegen.** Een actie stuurt het bestand als gewone wijziging (`appends: false`, ook voor `taken.md`).
+  Wijzigde het team het bestand intussen, dan leest de server opnieuw en past hij `apply` opnieuw toe, hooguit drie keer
+  (`TEAM_ACTION_ATTEMPTS`); daarna is de uitkomst `changed`. Zo komt een regel nooit dubbel in het bestand. Het
+  samenvoegen van aanvullingen blijft alleen voor een deelvoorstel met kaart.
+- **De commit** heeft een vaste titel per soort actie (`TEAM_ACTION_TITLES`: "Taak afgevinkt", "Taak weer open", "Taak
+  gedeeld", "Notitie teruggezet"), nooit de tekst van de taak of de notitie.
+- **Geen wachtrij.** Zonder verbinding is de uitkomst `offline` en staat de kloon weer op de stand van het team; er komt
+  niets in de lijst van deelvoorstellen en niets in `Niet gedeeld/`. Is de verzending toch aangekomen, dan ziet de
+  gebruiker dat na het volgende bijwerken.
+- **Twee geschiedenissen.** `GET /:workspaceId/history?layer=own|shared`: voor een project is `own` de geschiedenis van
+  het persoonlijke brein onder zijn werkmap (`BrainSync.history(limit, under)`), `shared` (de standaard) die van de
+  kloon. Per regel zegt `mine` of de commit van de gebruiker is, vergeleken op e-mailadres zonder hoofdletters; het
+  adres zelf gaat niet naar de app.
+- **Terugzetten in de gedeelde laag** (`POST /:workspaceId/shared/restore`, `{commit, path, seen}`): één notitie terug
+  naar haar versie van vóór `commit`, uit de geschiedenis van het team (`BrainSync.teamVersion`). Kwam er na `seen` (de
+  bovenste regel die de app toonde) iets bij voor die notitie, of pusht een collega na de controle, dan gaat er niets
+  (`note_changed`). Een hele wijziging terugdraaien of een notitie weghalen kan niet. Terugzetten in het persoonlijke
+  brein (`POST /:workspaceId/restore`) blijft zoals het was.
+- **Vandaag** krijgt de projecten (`todayAccess.projects`: elke werkmap direct in `10 Projects/` van het persoonlijke
+  brein, met of zonder laag), het project van een chat (`projectOfSession`, van de engine) en `share`, dat
+  `shareToTeam` is.
+
 | Bestand | Wat |
 |---|---|
+| `src/team-action.ts`, `src/team-history.ts` | Acties zonder kaart: `shareToTeam` (de ene ingang naar het team zonder kaart) en de foutcodes van een actie voor een route (`teamActionError`); de twee geschiedenissen met `mine`, terugzetten in de gedeelde laag en de projecten voor Vandaag |
 | `src/git.ts` | Elke git-aanroep: opgebouwde omgeving, geen config van de gebruiker, `-c`-opties vóór de repo-config (geen hooks, fsmonitor, signing, LFS), alleen SSH (`file://` alleen in tests). Gebruikt de meegeleverde dugite-native-git als `gitDirectory` is gezet, anders git van het `PATH` |
 | `src/remote.ts` | Browserlinks en `git@`/`ssh://` naar de SSH-vorm |
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |

@@ -1,0 +1,285 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
+import { createWorld, type World } from "./world.ts";
+
+/**
+ * Delen op verzoek, fase 6 (uitwerking §3): the two histories of a project, `mine`, restoring a note in the shared
+ * layer and the projects for Vandaag, through the real routes, with a bare repository as the team.
+ */
+let world: World;
+let hooks: BrainsServerHooks;
+afterEach(async () => {
+  hooks?.stop();
+  await world?.dispose();
+});
+
+type FakeHost = BrainsHost & { workspaceList: Array<{ id: string; path: string }>; emit(activity: SessionActivity): void };
+
+function fakeHost(): FakeHost {
+  const listeners = new Set<(activity: SessionActivity) => void>();
+  const running = new Map<string, Set<string>>();
+  const host: FakeHost = {
+    port: 4242, engineConfigDirectory: "/engine/config", readOnly: false, workspaceList: [],
+    updateEngineMcp: async () => true,
+    setEngineGlobalContext: async () => {},
+    workspaces: () => host.workspaceList,
+    reloadEngineProviders: async () => {},
+    onSessionActivity: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    runningSessions: async (workspaceId) => [...running.get(workspaceId) ?? []],
+    followSessions: async () => true,
+    sessionInfo: async (id) => ({ id, title: "Een chat", parentId: null }),
+    log: () => {},
+    emit: (activity) => {
+      const chats = running.get(activity.workspaceId) ?? new Set<string>();
+      if (activity.state === "running") chats.add(activity.sessionId);
+      else chats.delete(activity.sessionId);
+      running.set(activity.workspaceId, chats);
+      for (const listener of listeners) listener(activity);
+    },
+  };
+  return host;
+}
+
+async function call(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const method = init.method ?? "GET";
+  const bare = path.split("?")[0];
+  const route = hooks.routes.find((candidate) => candidate.method === method && new RegExp(`^${candidate.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`).test(bare));
+  if (!route) throw new Error(`no route ${method} ${path}`);
+  const names = [...route.path.matchAll(/:([a-zA-Z]+)/g)].map((match) => match[1]);
+  const values = new RegExp(`^${route.path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`).exec(bare)?.slice(1) ?? [];
+  const params = Object.fromEntries(names.map((name, index) => [name, values[index]]));
+  const response = await route.handle(new Request(`http://local${path}`, { method, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) }), params);
+  return { status: response.status, body: await response.json() };
+}
+
+const until = async (check: () => Promise<boolean> | boolean, label: string) => {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    if (await check()) return;
+    await Bun.sleep(20);
+  }
+  throw new Error(`timed out: ${label}`);
+};
+
+type Entry = { commit: string; author: string; title: string; files: string[]; mine: boolean };
+const entriesOf = (body: Record<string, unknown>): Entry[] => {
+  const listed: unknown = body.entries;
+  if (!Array.isArray(listed)) throw new Error("no entries");
+  return listed.map((entry: unknown): Entry => {
+    const field = (key: string): unknown => (typeof entry === "object" && entry !== null ? Reflect.get(entry, key) : undefined);
+    const files = field("files");
+    return {
+      commit: String(field("commit")), author: String(field("author")), title: String(field("title")),
+      files: Array.isArray(files) ? files.map(String) : [], mine: field("mine") === true,
+    };
+  });
+};
+const teamCount = async () => Number((await world.git.ok(["rev-list", "--count", "main"], { cwd: world.bare })).trim());
+const onTeam = async () => (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim();
+const teamFile = async (path: string) => {
+  const shown = await world.git.run(["show", `main:${path}`], { cwd: world.bare });
+  return shown.exitCode === 0 ? shown.stdout : null;
+};
+
+/** A commit on the team by someone with this name and e-mail, outside BonzaiWork. */
+async function commitAs(name: string, email: string, files: Record<string, string>, message: string): Promise<void> {
+  const scratch = join(world.root, "als");
+  await rm(scratch, { recursive: true, force: true });
+  await world.git.ok(["clone", "-q", world.url, scratch], { cwd: world.root });
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(scratch, path)), { recursive: true });
+    await writeFile(join(scratch, path), content);
+  }
+  await world.git.ok(["add", "-A"], { cwd: scratch });
+  await world.git.ok(["commit", "-q", "-m", message], { cwd: scratch, config: { "user.name": name, "user.email": email } });
+  await world.git.ok(["push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: scratch });
+}
+
+const PLAN_ONE = "# Plan\n\nEerste versie.\n";
+const PLAN_TWO = "# Plan\n\nTweede versie.\n";
+
+/** A personal brain, the projects Alfa (with a shared layer) and Beta (without), and the author set. No chat runs. */
+async function started() {
+  world = await createWorld();
+  await world.seed({ "notities/plan.md": PLAN_ONE, "taken.md": "# Taken\n" });
+  // A git that cannot reach the team to send while `offline` exists, as without a network.
+  const bin = join(world.root, "bin");
+  await mkdir(bin, { recursive: true });
+  const real = Bun.which("git") ?? "git";
+  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: world.root } });
+  const host = fakeHost();
+  await hooks.start(host);
+  expect((await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Gebruiker", email: "gebruiker@example.invalid" } })).status).toBe(200);
+  const personal = join(world.root, "Mijn agent");
+  await mkdir(personal, { recursive: true });
+  host.workspaceList = [{ id: "ws_mijn", path: personal }];
+  expect((await call("/bonzaiwork/brains/ws_mijn", { method: "PUT", body: { kind: "personal" } })).status).toBe(200);
+  for (const [id, name] of [["ws_alfa", "Alfa"], ["ws_beta", "Beta"]]) {
+    const made = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
+    host.workspaceList = [...host.workspaceList, { id, path: String(made.body.folderPath) }];
+  }
+  const job = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
+  await until(async () => (await call(`/bonzaiwork/brains/jobs/${String(job.body.jobId)}`)).body.state === "done", "shared layer");
+  return { host, personal, clone: join(world.root, "state-app", "shared", "ws_alfa") };
+}
+
+const sharedHistory = async () => {
+  await hooks.personalAccess.refresh("ws_alfa");
+  const listed = await call("/bonzaiwork/brains/ws_alfa/history?layer=shared");
+  expect(listed.status).toBe(200);
+  return entriesOf(listed.body);
+};
+
+test("de eigen geschiedenis van een project: alleen commits die zijn map raakten, met alleen de bestanden daaronder", async () => {
+  const { personal } = await started();
+  await writeFile(join(personal, "10 Projects", "Alfa", "Notitie.md"), "# Alfa\n");
+  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  const both = entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0];
+  expect(both.files).toEqual(expect.arrayContaining(["10 Projects/Alfa/Notitie.md", "10 Projects/Beta/Notitie.md"]));
+  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta, gewijzigd\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  const betaOnly = entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0];
+  expect(betaOnly.commit).not.toBe(both.commit);
+  const own = await call("/bonzaiwork/brains/ws_alfa/history?layer=own");
+  expect(own.status).toBe(200);
+  const entries = entriesOf(own.body);
+  expect(entries.map((entry) => entry.commit)).toContain(both.commit);
+  expect(entries.map((entry) => entry.commit)).not.toContain(betaOnly.commit);
+  for (const entry of entries) {
+    expect(entry.files.length).toBeGreaterThan(0);
+    for (const file of entry.files) expect(file.startsWith("10 Projects/Alfa/")).toBe(true);
+    expect(entry.mine).toBe(true);
+  }
+  // The personal brain's own id: its whole history, as before; `layer` does nothing there.
+  expect(entriesOf((await call("/bonzaiwork/brains/ws_mijn/history?layer=own")).body)[0].commit).toBe(betaOnly.commit);
+});
+
+test("een project zonder laag: eigen werkt, gedeeld geeft 409 not_shared; onbekend is 404 en een andere laag 400", async () => {
+  const { personal } = await started();
+  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  const own = await call("/bonzaiwork/brains/ws_beta/history?layer=own");
+  expect(own.status).toBe(200);
+  expect(entriesOf(own.body).length).toBeGreaterThan(0);
+  expect(await call("/bonzaiwork/brains/ws_beta/history?layer=shared")).toMatchObject({ status: 409, body: { code: "not_shared" } });
+  expect(await call("/bonzaiwork/brains/ws_beta/history")).toMatchObject({ status: 409, body: { code: "not_shared" } });
+  expect(await call("/bonzaiwork/brains/ws_gamma/history")).toMatchObject({ status: 404, body: { code: "brain_not_found" } });
+  expect(await call("/bonzaiwork/brains/ws_alfa/history?layer=alles")).toMatchObject({ status: 400, body: { code: "invalid_layer" } });
+});
+
+test("de gedeelde geschiedenis: mine vergelijkt op e-mailadres (ook bij een andere naam), en er staat geen adres in het antwoord", async () => {
+  await started();
+  await commitAs("Een andere naam", "GEBRUIKER@example.invalid", { "notities/van-mij.md": "# Van mij\n" }, "Van mij, elders");
+  await commitAs("Een collega", "collega@example.invalid", { "notities/van-collega.md": "# Collega\n" }, "Van een collega");
+  const entries = await sharedHistory();
+  expect(entries.slice(0, 2).map((entry) => [entry.title, entry.author, entry.mine])).toEqual([
+    ["Van een collega", "Een collega", false],
+    ["Van mij, elders", "Een andere naam", true],
+  ]);
+  const listed = await call("/bonzaiwork/brains/ws_alfa/history");
+  expect(JSON.stringify(listed.body)).not.toContain("@");
+  expect(JSON.stringify(listed.body)).not.toContain("email");
+});
+
+test("terugzetten in de gedeelde laag: de versie van vóór de commit, in één commit met de vaste titel en de ingestelde auteur", async () => {
+  const { clone } = await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
+  const [top] = await sharedHistory();
+  expect(top.title).toBe("Plan bijgewerkt");
+  const before = await teamCount();
+  const restored = await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: top.commit, path: "notities/plan.md", seen: top.commit } });
+  expect(restored).toEqual({ status: 200, body: { commit: await onTeam() } });
+  expect(await teamCount()).toBe(before + 1);
+  expect(await teamFile("notities/plan.md")).toBe(PLAN_ONE);
+  expect((await world.git.ok(["log", "-1", "--format=%an|%ae|%s", "main"], { cwd: world.bare })).trim()).toBe("Gebruiker|gebruiker@example.invalid|Notitie teruggezet");
+  expect((await world.git.ok(["diff-tree", "-r", "--name-only", "--no-commit-id", "main"], { cwd: world.bare })).trim()).toBe("notities/plan.md");
+  expect(await readFile(join(clone, "notities/plan.md"), "utf8")).toBe(PLAN_ONE);
+  const [latest] = await sharedHistory();
+  expect([latest.title, latest.mine]).toEqual(["Notitie teruggezet", true]);
+});
+
+test("terugzetten: een wijziging na seen geeft note_changed, en er gaat niets; een wijziging aan iets anders niet", async () => {
+  await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
+  const [seen] = await sharedHistory();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": "# Plan\n\nDerde versie.\n" }, "Nog eens");
+  await sharedHistory();
+  const before = await onTeam();
+  expect(await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: seen.commit, path: "notities/plan.md", seen: seen.commit } }))
+    .toMatchObject({ status: 409, body: { code: "note_changed" } });
+  expect(await onTeam()).toBe(before);
+  // After what was seen, only another note changed: that is no reason to stop.
+  const [now] = await sharedHistory();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/ander.md": "# Ander\n" }, "Iets anders");
+  await sharedHistory();
+  expect((await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: now.commit, path: "notities/plan.md", seen: now.commit } })).status).toBe(200);
+  expect(await teamFile("notities/plan.md")).toBe(PLAN_TWO);
+});
+
+test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad refused_path, en de verzoeken die niet kloppen", async () => {
+  await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/nieuw.md": "# Nieuw\n" }, "Nieuwe notitie");
+  const [created] = await sharedHistory();
+  const restore = (body: unknown, project = "ws_alfa") => call(`/bonzaiwork/brains/${project}/shared/restore`, { method: "POST", body });
+  const before = await onTeam();
+  expect(await restore({ commit: created.commit, path: "notities/nieuw.md", seen: created.commit })).toMatchObject({ status: 409, body: { code: "would_remove" } });
+  await commitAs("Een collega", "collega@example.invalid", { "AGENTS.md": "# Team, gewijzigd\n" }, "Instructies gewijzigd");
+  const [instructions] = await sharedHistory();
+  expect(await restore({ commit: instructions.commit, path: "AGENTS.md", seen: instructions.commit })).toMatchObject({ status: 409, body: { code: "refused_path" } });
+  const after = await onTeam();
+  expect(after).not.toBe(before);
+  expect(await restore({ commit: "0".repeat(40), path: "notities/plan.md", seen: instructions.commit })).toMatchObject({ status: 404, body: { code: "commit_not_found" } });
+  expect(await restore({ commit: instructions.commit, path: "notities/plan.md" })).toMatchObject({ status: 400, body: { code: "invalid_body" } });
+  expect(await restore({ commit: instructions.commit, path: "../plan.md", seen: instructions.commit })).toMatchObject({ status: 409, body: { code: "refused_path" } });
+  expect(await restore({ commit: instructions.commit, path: "notities/plan.md", seen: instructions.commit }, "ws_beta")).toMatchObject({ status: 409, body: { code: "not_shared" } });
+  expect(await onTeam()).toBe(after);
+});
+
+test("terugzetten zonder verbinding: 503 offline, de kloon staat op de stand van het team en de lijst van voorstellen is leeg", async () => {
+  const { clone } = await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
+  const [top] = await sharedHistory();
+  await writeFile(join(world.root, "offline"), "");
+  const before = await onTeam();
+  expect(await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: top.commit, path: "notities/plan.md", seen: top.commit } }))
+    .toMatchObject({ status: 503, body: { code: "offline" } });
+  expect(await onTeam()).toBe(before);
+  expect((await world.git.ok(["rev-parse", "HEAD"], { cwd: clone })).trim()).toBe(before);
+  expect((await world.git.ok(["status", "--porcelain", "--untracked-files=all"], { cwd: clone }))).toBe("");
+  expect(await readFile(join(clone, "notities/plan.md"), "utf8")).toBe(PLAN_TWO);
+  expect((await call("/bonzaiwork/brains/shares")).body.shares).toEqual([]);
+});
+
+test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async () => {
+  const { personal } = await started();
+  const note = join(personal, "10 Projects", "Alfa", "Notitie.md");
+  await writeFile(note, "# Eerst\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  await writeFile(note, "# Daarna\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  const [latest] = entriesOf((await call("/bonzaiwork/brains/ws_alfa/history?layer=own")).body);
+  expect((await call("/bonzaiwork/brains/ws_mijn/restore", { method: "POST", body: { commit: latest.commit, path: "10 Projects/Alfa/Notitie.md" } })).status).toBe(200);
+  expect(await readFile(note, "utf8")).toBe("# Eerst\n");
+  expect(entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0].title).toBe("Teruggezet: 10 Projects/Alfa/Notitie.md");
+  // The shared layer only receives through its own route.
+  expect(await call("/bonzaiwork/brains/ws_alfa/restore", { method: "POST", body: { commit: latest.commit, path: "notities/plan.md" } })).toMatchObject({ status: 409, body: { code: "receive_only" } });
+});
+
+test("todayAccess: projects geeft projecten met en zonder laag, projectOfSession het project van een chat", async () => {
+  const { host } = await started();
+  expect(await hooks.todayAccess.projects()).toEqual([
+    { id: "ws_alfa", name: "Alfa", folder: "10 Projects/Alfa", shared: true },
+    { id: "ws_beta", name: "Beta", folder: "10 Projects/Beta", shared: false },
+  ]);
+  host.emit({ workspaceId: "ws_beta", sessionId: "ses_beta", state: "running" });
+  host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa", state: "running" });
+  host.emit({ workspaceId: "ws_mijn", sessionId: "ses_mijn", state: "running" });
+  expect(await hooks.todayAccess.projectOfSession("ses_beta")).toBe("ws_beta");
+  expect(await hooks.todayAccess.projectOfSession("ses_alfa")).toBe("ws_alfa");
+  expect(await hooks.todayAccess.projectOfSession("ses_mijn")).toBeNull();
+  expect(await hooks.todayAccess.projectOfSession("ses_onbekend")).toBeNull();
+});

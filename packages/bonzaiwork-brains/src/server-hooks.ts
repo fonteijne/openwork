@@ -23,9 +23,10 @@ import { parseRemote } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { createTeamActions } from "./team-action.ts";
+import { brainHistory, projectsOf, restoreSharedNote, type RouteAnswer } from "./team-history.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
-import { BrainCloneError, BrainSync, stampOf, type Author, type BrainHistoryEntry, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { BrainCloneError, BrainSync, stampOf, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
 /**
@@ -658,6 +659,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return sync?.snapshot.kind === "project" ? sync : null;
   };
   const readOnly = () => host?.readOnly ?? true;
+
+  /** The projects (fase 6): the same check as `addShared` (team-history.ts). */
+  const projects = () => {
+    const own = personal();
+    return projectsOf({
+      workspaces: host?.workspaces() ?? [], personal: own !== undefined, validId: (id) => LAYER_ID.test(id), shared: (id) => sharedLayer(id) !== null,
+      inProjects: (path) => own !== undefined && samePath(dirname(path), join(own.snapshot.path, PROJECTS_FOLDER), platform),
+    });
+  };
+  const answer = ({ status, body }: RouteAnswer): Response => json(body, status);
 
   // Delen op verzoek, fase 5: share proposals and the one way to the team (sharing.ts).
   const sharing = createSharing({
@@ -1325,10 +1336,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/pull", auth: "host-token", handle: (request, params) => pull(request, params.workspaceId) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/sync", auth: "host-token", handle: (_request, params) => personalOnly(params.workspaceId, (sync) => sync.share()) },
-    // Fase 6 (H1, U1): `mine` per entry. Ronde 1: always false, and `?layer=own|shared` is not read yet.
+    // Fase 6 (H1, U1): `?layer=own|shared` for a project, and `mine` per entry without the e-mail (team-history.ts).
     {
       method: "GET", path: "/bonzaiwork/brains/:workspaceId/history", auth: "client",
-      handle: (_request, params) => act(params.workspaceId, async (sync) => ({ entries: (await sync.history()).map((entry): BrainHistoryEntry => ({ ...entry, mine: false })) })),
+      handle: async (request, params) => answer(await brainHistory({
+        workspaceId: params.workspaceId, layer: new URL(request.url).searchParams.get("layer"), personal: personal() ?? null,
+        shared: sharedLayer(params.workspaceId), project: projects().find((project) => project.id === params.workspaceId)?.folder ?? null, author: registry.author,
+      })),
     },
     {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/resolve", auth: "host-token",
@@ -1390,10 +1404,14 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     // POST /bonzaiwork/brains/:workspaceId/shared/restore   {commit, path, seen}   (fase 6, H3)
     //   Puts one note of the shared layer back to its version before `commit`, as an action without a card
-    //   (`shareToTeam`, "Notitie teruggezet"). Ronde 1: the route stands, the work not yet.
+    //   (`shareToTeam`, "Notitie teruggezet"; team-history.ts).
     {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/shared/restore", auth: "host-token",
-      handle: async () => failure(501, "not_built", "Restoring a note in the shared layer is not built yet.", { userMessage: "Een notitie terugzetten in de gedeelde laag kan nog niet." }),
+      handle: async (request, params) => answer(await restoreSharedNote({
+        layer: () => sharedLayer(params.workspaceId),
+        refresh: () => access.refresh(params.workspaceId),
+        share: (action) => teamActions.shareToTeam(params.workspaceId, action),
+      }, await readBody(request))),
     },
     {
       method: "GET", path: "/bonzaiwork/brains/:workspaceId/reads", auth: "client",
@@ -1425,10 +1443,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       // Where BonzaiWork keeps copies (D1): a copy of `taken.md` there is no to-do of its own.
       brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "project" }))),
       author,
-      /** Fase 6. Ronde 1: no projects yet. */
-      projects: async (): Promise<Array<{ id: string; name: string; folder: string; shared: boolean }>> => [],
-      /** Fase 6. Ronde 1: no project known yet. */
-      projectOfSession: async (_sessionId: string): Promise<string | null> => null,
+      /** Fase 6: every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
+      projects: async (): Promise<Array<{ id: string; name: string; folder: string; shared: boolean }>> => projects(),
+      /** Fase 6: the project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
+      projectOfSession: async (sessionId: string): Promise<string | null> => {
+        const { workspaceId } = await chatOf(sessionId).catch(() => ({ workspaceId: null }));
+        return workspaceId && projects().some((project) => project.id === workspaceId) ? workspaceId : null;
+      },
       share: teamActions.shareToTeam,
       /**
        * The user's own change in the personal brain: recorded now when no chat runs, else as the
