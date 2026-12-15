@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Een nieuw projectbrein begint met het PARACODE-sjabloon"
-description: "Een nieuw gedeeld projectbrein krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein heeft sinds S3 een eigen sjabloon."
+description: "Een lege repository die als gedeelde laag wordt gekoppeld krijgt het sjabloon uit fonteijne/project-brain-template, als kopie in de app; het persoonlijke brein heeft sinds S3 een eigen sjabloon."
 tags: [breinen, sjabloon]
 decision_id: readme/S2
 decision_status: genomen
@@ -15,8 +15,11 @@ sources:
   - id: plan
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 ---
 # Een nieuw projectbrein begint met het PARACODE-sjabloon
 
@@ -28,8 +31,10 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
 
 ## Besluit
 
-- Een nieuw gedeeld projectbrein ("Deel als nieuw brein", of "Brein ophalen" bij een lege repository)
-  begint met dat sjabloon, bestand voor bestand. Een andere indeling kent de app niet.[^readme]
+- Een lege repository die als gedeelde laag van een project wordt gekoppeld ("Van je team" of "Gedeelde laag
+  toevoegen") begint met dat sjabloon, bestand voor bestand: één commit "Brein ingericht", die wordt verstuurd.
+  "Deel als nieuw brein" bestaat niet meer. Een repository met inhoud maar zonder `_system/Registry.md` wordt
+  geweigerd; een andere indeling kent de app niet.[^readme][^afwijkingen]
 - De app haalt het sjabloon niet op: een kopie staat in `packages/bonzaiwork-brains/templates/project-brain/`
   en gaat mee in de build. Bijwerken doet een ontwikkelaar met `pnpm --filter @bonzaiwork/brains template:pull`.
   Een brein werkt nooit bij vanuit het sjabloon.[^readme]
@@ -40,6 +45,7 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
 
 ## Gevolgen
 
+- Dat is het enige dat nu naar het team gaat; `/delen` komt in fase 5 ([Het projectmodel](../../architectuur/projectmodel.md)).
 - Het sjabloon staat daarmee in deze openbare repository en in elke build.
 - De eerste commit neemt ook de bestanden mee die geen Markdown zijn (`.gitkeep`, `.gitignore`,
   `.gitlab-ci.yml`, het Python-controlescript); daarna gaat alleen Markdown vanzelf mee.
@@ -58,3 +64,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 [^readme]: README, "Genomen beslissingen" (S2).
 [^breinen]: Breinenplan §6.1.
 [^plan]: Plan delen op verzoek, §9 (V8) en §9a (F, H en J).
+[^afwijkingen]: Afwijkingen, P8 en P9 (fase 3).

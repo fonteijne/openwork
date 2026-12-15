@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Per beurt vastleggen en versturen"
-description: "Na elke beurt (alle chats stil plus 15 s) legt BonzaiWork vast en pusht; alleen Markdown gaat vanzelf mee, AI- en gebruikerswijzigingen in aparte commits."
+description: "Deels vervangen door delen op verzoek: een project legt niet meer per beurt vast en verstuurt niet meer; het persoonlijke brein wel (alle chats stil plus 15 s, alleen Markdown vanzelf mee)."
 tags: [breinen, git]
 decision_id: project-breinen/B3
 decision_status: genomen
@@ -9,10 +9,20 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Per beurt vastleggen en versturen
+
+> **Deels vervangen** door [Delen op verzoek](delen-op-verzoek.md), gebouwd in fase 3. Het geldt nog voor het
+> **persoonlijke brein**: daarin legt BonzaiWork na elke beurt vast en verstuurt het, als het brein een repository
+> op afstand heeft. Het geldt **niet meer voor een project**: de gedeelde laag van een project ontvangt alleen,
+> er wordt nooit in vastgelegd en er gaat niets naartoe. Een beurt in een project komt in de geschiedenis van het
+> persoonlijke brein ([Het projectmodel](../../architectuur/projectmodel.md)). Wat per beurt naar het team gaat,
+> komt op verzoek in fase 5.[^plan]
 
 ## Context
 
@@ -35,10 +45,11 @@ Een gedeeld brein moet voor het hele team actueel blijven, en conflicten moeten 
   voegt ze niet meer per datum samen: een brein heeft ze niet meer als vaste bestanden.
 - Vóór elke commit een geheimenscan; bestanden boven 10 MB gaan niet mee.[^breinen]
 
-Besloten is dat [Delen op verzoek](delen-op-verzoek.md) dit vervangt. Dat is nog niet gebouwd; tot dan geldt wat
-hier staat. Wel veranderd in fase 2: "alle chats stil" geldt per brein en telt elke workspace in de map van het
-brein mee, en een chat in een ander project houdt dit brein niet meer bezig.
+Sinds fase 2 geldt "alle chats stil" per brein en telt elke workspace in de map van het brein mee, en een chat
+in een ander project houdt dit brein niet meer bezig. Omdat elk project in het persoonlijke brein staat, is dat nu
+bijna altijd het persoonlijke brein.
 
-Zie [Modi per brein](modi-per-brein.md) en [Breinen](../../architectuur/breinen.md).
+Zie [Modi per brein](modi-per-brein.md) (vervangen) en [Breinen](../../architectuur/breinen.md).
 
 [^breinen]: Breinenplan §4.3, §4.5 en §7.2.
+[^plan]: Plan delen op verzoek, §3a, §9 (V0) en §9a; afwijkingen, fase 3.

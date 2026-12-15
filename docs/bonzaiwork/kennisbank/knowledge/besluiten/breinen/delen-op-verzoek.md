@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag"
-description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; de serverkant van fase 2 staat er (beurten per workspace, het verplichte persoonlijke brein), de werkmap in het persoonlijke brein en /delen nog niet."
+description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; gebouwd t/m fase 3 (project als werkmap, gedeelde laag die alleen ontvangt), /delen en de contextlaag nog niet."
 tags: [breinen, git, delen, privacy]
 decision_id: delen-op-verzoek/V0
 decision_status: genomen
@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag
@@ -29,10 +29,11 @@ git-werkmap van het brein is.[^plan]
 
 ## Besluit
 
-Het is **deels gebouwd**. De serverkant van fase 2 staat er: het persoonlijke brein is verplicht en een
-workspace in de map van een brein telt als activiteit van dat brein (zie de gevolgen). De werkmap in het
-persoonlijke brein, de gedeelde laag en `/delen` ontbreken nog; tot dan beschrijft
-[Per beurt vastleggen en versturen](per-beurt-vastleggen.md) wat een projectbrein doet.
+Het is **deels gebouwd**, tot en met fase 3. Het persoonlijke brein is verplicht, een project is een werkmap in
+het persoonlijke brein, en het brein van het team is een gedeelde laag die alleen ontvangt; zie
+[Het projectmodel](../../architectuur/projectmodel.md). Nog **niet** gebouwd: de contextlaag in de werkmap (fase 4,
+met de koppeling `_gedeeld`), `/delen` en de deelkaart (fase 5; tot dan kan er niets naar het team behalve het
+inrichten van een lege repository) en taken, geschiedenis en Updates per laag (fase 6).
 
 - **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent": het eerste scherm maakt eerst het persoonlijke
   brein en dan het eerste project, en de poort gaat pas open als beide er zijn. Een bestaande map als persoonlijk
@@ -40,18 +41,21 @@ persoonlijke brein, de gedeelde laag en `/delen` ontbreken nog; tot dan beschrij
   mag een eigen repository op afstand hebben; dat is niet verplicht.[^plan] Dit vervangt de keuze om
   het persoonlijke brein wel of niet te hebben.[^plan] De server weigert het los te koppelen
   (`personal_required`).[^afwijkingen]
-- **De werkmap van elk project staat in het persoonlijke brein**, onder `10 Projects/<Project>/`. Daar
-  draaien de sessies. Een project blijft een workspace, dus een key per project blijft kunnen.[^plan]
-- **Het projectbrein is een gedeelde laag**: een eigen map die via git gesynchroniseerd wordt, naast het
-  persoonlijke brein. De AI leest erin en schrijft er niet in.[^plan]
+- **De werkmap van elk project staat in het persoonlijke brein**, onder `10 Projects/<map>/`, met een hubnotitie,
+  een regel in `_system/Index.md` en een `AGENTS.md`. Daar draaien de sessies. Een project blijft een
+  workspace, dus een key per project blijft kunnen. Gebouwd in fase 3.[^plan][^afwijkingen]
+- **Het projectbrein is een gedeelde laag**: een aparte kloon in de map van de app (`<stateDir>/shared/<id>/`)
+  die alleen ontvangt: bijwerken ja, vastleggen en versturen nooit. Een lege repository krijgt eenmalig het
+  vaste sjabloon. De AI schrijft er niet in. Gebouwd in fase 3.[^plan][^afwijkingen]
 - **Delen gebeurt alleen op verzoek**, met `/delen` of `/share`. De gebruiker kiest wat er gaat; de server
   schrijft het na akkoord als volwaardige notitie in de gedeelde laag, legt vast en verstuurt. De AI doet
   nog steeds geen git ([Synchronisatie is code](sync-is-code.md)).[^plan]
 - **In de eerste versie gaat delen rechtstreeks naar de hoofdbranch**: gebruikers hoeven niets van git te
   weten.[^plan]
-- **De modus via voorstel gaat weg voor projectbreinen**, samen met `auto` en `manual`. De voorstelkaarten
+- **De modi per brein zijn weg**, ook de modus via voorstel en het voorstel op afstand, samen met "Als brein
+  synchroniseren", "Deel als nieuw brein" en een bestaande map als project. Gedaan in fase 3. De voorstelkaarten
   voor voorkeuren en identiteit zijn een ander mechanisme en blijven; de deelkaart bouwt daarop
-  voort.[^plan]
+  voort.[^plan][^afwijkingen]
 - **De synchronisatie van een persoonlijk brein met een eigen repository blijft**, met het bijwerken en het
   samenvoegen van conflicten. De code maakt geen onderscheid tussen een projectbrein en een persoonlijk
   brein, alleen of er een repository op afstand is. Weg gaat wat een projectbrein per beurt vastlegt en
@@ -62,7 +66,9 @@ persoonlijke brein, de gedeelde laag en `/delen` ontbreken nog; tot dan beschrij
   repository inrichten met het sjabloon blijft, en `brein_zoeken` begint bij `_system/Index.md`. De kennisbank
   van deze repo volgt OKF zelf nog; zie [Kennis in OKF, acties in ICM](okf-en-icm.md).[^plan]
 - **Een bestaande map als extra map koppelen komt niet in de MVP.** De functie bestaat niet zoals het plan
-  hem bedoelde, en het scherm "Nieuw project" zegt er niets over.[^plan]
+  hem bedoelde, en het scherm "Nieuw project" kent alleen de bronnen "Leeg project" en "Van je team".
+  Dat een project niet op een bestaande map buiten het persoonlijke brein kan staan, dwingt alleen de app
+  af.[^plan][^afwijkingen]
 
 Wat er per onderdeel gebeurt (taken, geschiedenis, vertrouwen, conflicten, en wat eruit gaat) staat in het
 plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
@@ -73,12 +79,13 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   zoals ze gebouwd zijn.[^plan]
 - Alles wat in een sessie ontstaat is vanzelf privé en heeft geschiedenis in het persoonlijke brein.[^plan]
 - Het kan zonder patch op de engine; de vragen waar het op leunt zijn gemeten.[^metingen]
-- Bij de bouw vervangt dit [Per beurt vastleggen en versturen](per-beurt-vastleggen.md) (B3) en verandert
-  het [Modi per brein](modi-per-brein.md) (B4),
-  [Een project is een workspace](../platform/project-is-workspace.md) en B6 ("een brein is altijd een eigen
-  project").[^plan]
-- Besloten is dat dit [Modi per brein](modi-per-brein.md) voor projectbreinen vervangt. De code van die modi
-  is nog niet weg; dat gebeurt in fase 3 van het bouwplan. Tot dan geldt wat daar staat.[^plan]
+- Dit vervangt [Modi per brein](modi-per-brein.md) (B4) en, voor een project,
+  [Per beurt vastleggen en versturen](per-beurt-vastleggen.md) (B3); dat laatste geldt nog voor het persoonlijke
+  brein. Het verandert [Een project is een workspace](../platform/project-is-workspace.md) en B6 ("een brein is
+  altijd een eigen project").[^plan]
+- De code van die modi, het voorstel op afstand (`proposals.ts`) en het per beurt vastleggen en versturen van
+  een projectbrein is in fase 3 weggehaald. Het persoonlijke brein houdt zijn eigen synchronisatie en
+  conflictafhandeling.[^plan][^afwijkingen]
 - **Een beurt hoort bij één workspace.** De eventstroom van de engine is niet per map. De server geeft elke
   beurt daarom één keer door, aan de workspace van de thuismap van de sessie (een kindsessie telt bij zijn
   ouder); een thuismap zonder workspace geeft niets.[^metingen] De vraag "welke chats lopen er in deze
@@ -92,6 +99,8 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   vastlegging bij die chat en niet bij het project dat het eerst stil wordt. De hulpmiddelen zeggen niet welke
   chat ze aanroept; het zijn de chats die op dat moment liepen. Een wijziging vanuit Vandaag of aan een skill
   komt als "Eigen wijzigingen", zodra alles stil is.[^afwijkingen]
+- Een beurt in een project komt in de geschiedenis van het persoonlijke brein, niet in de gedeelde laag. De
+  activiteit kent alleen het persoonlijke brein, want in een gedeelde laag draait geen chat.[^afwijkingen]
 - Hangt de key aan een project, dan koppelt de eerste start dezelfde key aan het persoonlijke brein en aan het
   eerste project. Een verse server kent geen standaardmap: de app vraagt de thuismap aan de desktop-app
   ([De BonzaiWork-app](../../architectuur/ui-app.md)).
@@ -99,6 +108,9 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   Bouwen als het nodig blijkt.[^afwijkingen]
 - De opruiming is kleiner dan het plan schat, omdat het bijwerken en het samenvoegen van conflicten blijven.
   Twee apparaten op één persoonlijke repository is niet getest; beoordelen vóór de livegang.[^afwijkingen]
+- Wat nog niet kan, tot de latere fasen: een sessie ziet de gedeelde laag niet in haar werkmap en de kaart
+  "Toestaan" en de sparse-checkout bestaan nog (fase 4); `/delen` ontbreekt (fase 5); taken, geschiedenis en
+  Updates per laag volgen (fase 6).[^plan]
 - Tot een bestaande map als extra map gekoppeld kan worden, kan werk in een map buiten het persoonlijke
   brein niet aan een project hangen.[^afwijkingen]
 - Er komt geen overgang voor bestaande breinen en geen schakelaar: zie
@@ -117,5 +129,5 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^plan]: Plan delen op verzoek, §3a, §4, §9 (ook V8), §9a, §9b en §9d (F2, F3 en F4, besloten op 14 december 2026).
-[^afwijkingen]: Afwijkingen, P1, P2 en P3 (fase 0), B14, G11, G12 en G13 (fase 2).
+[^afwijkingen]: Afwijkingen, P1, P2 en P3 (fase 0), B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3).
 [^metingen]: Metingen, samenvatting en §1 tot en met §4, in het bijzonder §2.1 (`m6.active.*`) en §2.3.

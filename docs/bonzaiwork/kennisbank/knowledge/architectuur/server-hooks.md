@@ -23,7 +23,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:49:00.232Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Server-hooks
@@ -52,7 +52,15 @@ De eventstroom van de engine is niet per map. De host geeft daarom elke beurt (`
 door, aan de workspace van de thuismap van de sessie; een kindsessie telt bij zijn ouder, en een thuismap
 zonder workspace geeft niets. Een beurt in een workspace is dus nooit activiteit van een andere, ook niet van
 een workspace in wiens map ze ligt. Dat een brein een workspace in zijn map meetelt, regelt de
-breinenlaag zelf ([Breinen](breinen.md)).[^metingen]
+breinenlaag zelf ([Breinen](breinen.md)): een project telt als activiteit van het persoonlijke brein, en een
+gedeelde laag heeft geen activiteit.[^metingen]
+
+## Routes voor projecten
+
+De breinenhook heeft twee routes voor het projectmodel ([Het projectmodel](projectmodel.md)):
+`POST /bonzaiwork/brains/project-folder` maakt de werkmap van een project in het persoonlijke brein (de
+workspace maakt de app daarna zelf), en `POST /bonzaiwork/brains/:workspaceId/shared` haalt de gedeelde laag op,
+als job. Weghalen van de gedeelde laag gooit de kloon weg. Beide vragen het host-token.
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie

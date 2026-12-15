@@ -15,7 +15,7 @@ sources:
   - id: router
     resource: ../../../../../../apps/bonzaiwork/src/lib/router.ts
     title: router.ts
-generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Eén begrip Agent
@@ -27,7 +27,7 @@ De app had twee namen voor hetzelfde: "Jouw brein" en "Persoonlijke agent".[^rea
 ## Besluit
 
 Eén begrip **Agent**: "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail,
-rondes). "Brein" blijft de naam voor een gedeeld projectbrein. Besloten door de gebruiker.[^readme]
+rondes). "Brein" blijft de naam voor een git-repo met kennis; het brein van het team heet in de UI de "gedeelde laag" van een project. Besloten door de gebruiker.[^readme]
 
 ## Gevolgen
 

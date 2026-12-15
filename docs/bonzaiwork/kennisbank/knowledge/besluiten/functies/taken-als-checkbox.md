@@ -9,7 +9,7 @@ sources:
   - id: agent
     resource: ../../references/persoonlijke-agent-plan.md
     title: "Persoonlijke agent op Vandaag"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Taken als Markdown-checkbox in de breinen
@@ -27,6 +27,10 @@ gedeeld zijn.[^agent]
   ze oppakt (T3).[^agent]
 
 ## Gevolgen
+
+- **Stand na fase 3 van [Delen op verzoek](../breinen/delen-op-verzoek.md):** een project is een werkmap in het
+  persoonlijke brein en het brein van het team een gedeelde laag. Waar taken dan staan (eigen taken in de werkmap,
+  teamtaken in de gedeelde laag) volgt in fase 6; tot dan geldt wat hier staat.
 
 - De server indexeert taken zonder model.[^agent]
 - Privétaken blijven in het persoonlijke brein.[^agent]

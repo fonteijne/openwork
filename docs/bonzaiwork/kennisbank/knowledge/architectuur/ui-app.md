@@ -20,10 +20,13 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
   - id: mobiel
     resource: ../references/mobiele-app-plan.md
     title: "Mobiele app (iPhone): implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-14T18:38:29.677Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:26.170Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -71,6 +74,15 @@ als er een persoonlijk brein is en een project naast Mijn agent.[^delen]
 - "Maak je agent" en "Loskoppelen" van het persoonlijke brein bestaan niet meer, en het persoonlijke project is
   in de app niet weg te halen, te archiveren of met het team te delen. Een bestaande map als
   persoonlijk brein kiezen kan niet; een eigen privérepository koppelen kan nog.
+
+## Nieuw project en gedeelde laag
+
+"Nieuw project" vraagt een naam en kent twee bronnen, "Leeg project" en "Van je team". Er is geen rij meer om een
+map te kiezen: de server maakt de werkmap in Mijn agent, onder `10 Projects` ([Het projectmodel](projectmodel.md)).
+Bij "Van je team" maakt de app eerst het project en haalt dan de gedeelde laag op; mislukt dat, dan staat het project
+er en kan het opnieuw.[^afwijkingen] Op het tabblad Brein van een project staat de sectie "Gedeelde laag", met toevoegen en
+weghalen (het project blijft). "Als brein synchroniseren", "Deel als nieuw brein" en de modi per brein zijn
+weg.[^delen]
 
 ## Project en sessie
 
@@ -126,4 +138,5 @@ besloten.[^mobiel]
 [^routes]: Ontbrekende server-routes, spelregels, overzicht en "Dicteren".
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
 [^mobiel]: Mobiele-appplan, status en §0.
-[^delen]: Plan delen op verzoek, §3a (eerste start) en §9 (V1).
+[^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
+[^afwijkingen]: Afwijkingen, P7 (fase 3).

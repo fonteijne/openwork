@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Modi per brein"
-description: "Per brein kies je automatisch (standaard), handmatig of alleen lezen; via voorstel (branch plus merge request) volgt in fase 3."
+description: "Vervangen door delen op verzoek (fase 3): de modi per brein bestaan niet meer; een persoonlijk brein houdt zijn eigen synchronisatie, een gedeelde laag ontvangt alleen."
 tags: [breinen, git]
 decision_id: project-breinen/B4
 decision_status: genomen
@@ -9,10 +9,22 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-14T15:08:44.071Z}
-status: draft
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
+status: deprecated
 ---
 # Modi per brein
+
+> **Vervangen** door [Delen op verzoek](delen-op-verzoek.md), gebouwd in fase 3. Een brein heeft geen modus
+> meer: niet automatisch, niet handmatig, niet alleen lezen en niet via voorstel. Ook het voorstel op afstand
+> (branch plus merge request) is weg. Het persoonlijke brein houdt zijn eigen synchronisatie en conflictafhandeling.
+> Het brein van het team is een gedeelde laag die alleen ontvangt, en niets gaat naar het team behalve op
+> verzoek ([Het projectmodel](../../architectuur/projectmodel.md)).[^plan]
+>
+> De voorstelkaarten voor voorkeuren en identiteit ([Voorkeuren via een kaart](voorkeuren-via-kaart.md)) zijn een
+> ander mechanisme en blijven.
 
 ## Context
 
@@ -36,11 +48,7 @@ Naar §4.4 van het plan.[^breinen]
   [Synchronisatie is code](sync-is-code.md)).
 - Zonder schrijfrechten wordt de status "Alleen lezen" tot de gebruiker opnieuw probeert.[^breinen]
 
-Besloten is dat [Delen op verzoek](delen-op-verzoek.md) de modi voor projectbreinen vervangt: de modus via
-voorstel gaat weg, samen met automatisch en handmatig. De code is nog niet weg (fase 3 van het bouwplan);
-tot dan geldt wat hier staat. De voorstelkaarten voor voorkeuren en identiteit
-([Voorkeuren via een kaart](voorkeuren-via-kaart.md)) zijn een ander mechanisme en blijven.
-
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^breinen]: Breinenplan §4.3 en §4.4.
+[^plan]: Plan delen op verzoek, §3a en §9a (P).

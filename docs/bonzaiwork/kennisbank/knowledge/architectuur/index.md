@@ -5,10 +5,11 @@
 # System
 
 * [BonzaiWork in één schema](overzicht.md) - Eigen UI en Electron-entry boven een ongewijzigde OpenWork-server, met BonzaiWork-logica in server-hooks en LiteLLM als enige provider.
-* [Breinen](breinen.md) - Git-repo's met de kennis en werkwijzen van een team of persoon, gestart met een sjabloon; BonzaiWork werkt ze bij vóór een beurt en legt ze vast na een beurt, in code.
+* [Breinen](breinen.md) - Git-repo's met de kennis en werkwijzen van een persoon (het persoonlijke brein) of een team (een gedeelde laag die alleen ontvangt), gestart met een sjabloon; BonzaiWork synchroniseert ze in code.
 * [De BonzaiWork-app](ui-app.md) - React-app in apps/bonzaiwork (UI v2): tabbalk met sessies, zijbalk, projecten met tabbladen; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten.
 * [Engine v2](engine-v2.md) - De UI praat alleen met OpenCode v2 via /workspace/:id/opencode2; v1 draait mee maar handhaaft LiteLLM-only niet. v2 krijgt een eigen geschiedenisdatabase.
 * [Feedback](feedback.md) - Feedback sturen verzamelt een screenshot en opgeschoonde logs lokaal en opent een vooraf ingevuld GitHub-issueformulier; geen sleutel of relay.
+* [Het projectmodel](projectmodel.md) - Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Fase 3 is gebouwd; de contextlaag, delen en taken nog niet.
 * [LiteLLM-laag](litellm-laag.md) - LiteLLM is de enige provider: een loopback-proxy injecteert de key per workspace, en de gate en de engine-policies laten geen andere provider toe.
 * [Persoonlijke agent](persoonlijke-agent.md) - Taken, mail, beloftes en afspraken op Voor jou en Taken, elk met de eerste stap al gedaan; de agent leest en stelt voor, de gebruiker verstuurt.
 * [Routines](routines.md) - Een prompt die op een schema in een project draait en een nieuwe sessie oplevert; de planner draait in het serverproces, dus alleen als de app open is.

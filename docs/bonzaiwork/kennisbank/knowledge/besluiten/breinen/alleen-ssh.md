@@ -12,7 +12,7 @@ sources:
   - id: fase0
     resource: ../../references/project-breinen-fase0.md
     title: "Project-breinen: fase 0"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Alleen SSH met de sleutels die er al zijn
@@ -36,7 +36,7 @@ ingesteld.[^breinen]
 - De app beheert, leest, kopieert of bewaart geen SSH-sleutels, tokens of wachtwoorden.[^breinen]
 - Een vergrendelde sleutel geeft dezelfde fout als "geen toegang"; alleen "Verbinding testen" (`ssh -v`)
   laat het verschil zien.[^breinen][^fase0]
-- Wie geen SSH-sleutel heeft, kan geen gedeeld brein toevoegen.
+- Wie geen SSH-sleutel heeft, kan geen gedeelde laag toevoegen.
 
 ## Niet gekozen
 

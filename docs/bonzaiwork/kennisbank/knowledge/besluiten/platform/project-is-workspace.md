@@ -15,7 +15,10 @@ sources:
   - id: plan
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Project is een workspace
@@ -34,18 +37,23 @@ een project; losse chats bestaan niet.[^contract]
 
 ## Gevolgen
 
-- De server maakt de map zelf aan, dus een project kan zonder mapkiezer (standaard
-  `~/BonzaiWork/<projectnaam>`).[^contract] Een server zonder project kent die map nog niet; dan vraagt de app de
-  thuismap aan de desktop-app, en zonder desktop-app zegt het eerste scherm dat er geen map is.
+- De server maakt de map zelf aan, dus een project kan zonder mapkiezer.[^contract] Sinds fase 3 van
+  [Delen op verzoek](../breinen/delen-op-verzoek.md) is dat `<Mijn agent>/10 Projects/<map>/` in het persoonlijke
+  brein, met een hubnotitie en een `AGENTS.md`; de mapnaam volgt uit de projectnaam. Een map kiezen kan niet
+  meer.[^plan][^afwijkingen] Een server zonder project kent de thuismap nog niet; dan vraagt de app hem aan de
+  desktop-app, en zonder desktop-app zegt het eerste scherm dat er geen map is.
 - Zolang `/bonzaiwork/projects` een 404 geeft, bewaart de app metadata per apparaat
   (`capabilities.projectMeta`).[^app]
-- Een brein is ook gewoon een project, met een git-repo als map.
-- Een workspace kan in de map van een brein liggen; zijn chats tellen dan als activiteit van dat brein
-  ([Delen op verzoek](../breinen/delen-op-verzoek.md)). Dat een project zijn werkmap in het persoonlijke brein
-  krijgt komt in een latere fase; tot dan is een project nog de map waar het in staat.[^plan]
+- Een project is zelf geen brein meer: het is een map in het persoonlijke brein, en de workspace van dat
+  persoonlijke brein ("Mijn agent") ligt erboven. Het brein van het team komt als gedeelde laag, in een aparte
+  kloon die nooit een workspace is ([Het projectmodel](../../architectuur/projectmodel.md)).[^plan]
+- De chats van een project tellen als activiteit van het persoonlijke brein ([Delen op verzoek](../breinen/delen-op-verzoek.md)).
+- Een project hernoemen verandert alleen de naam in de app; een ander pad is voor de server een ander project (andere
+  key, chats en routines).[^afwijkingen]
 
 Zie [Project](../../begrippen/project.md).
 
 [^contract]: Frontend-contract §2, "Waarom project = workspace".
 [^app]: App-README, "Wat de live backend doet".
 [^plan]: Plan delen op verzoek, §3a.
+[^afwijkingen]: Afwijkingen, G28 (fase 3).

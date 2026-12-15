@@ -12,10 +12,18 @@ sources:
   - id: fase0
     resource: ../../references/project-breinen-fase0.md
     title: "Project-breinen: fase 0"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Vertrouwen per gebruiker
+
+> **Wordt vervangen in fase 4** van [Delen op verzoek](delen-op-verzoek.md) (§9a N): de kaart "Toestaan" en de
+> sparse-checkout vervallen, en de app koppelt uit de gedeelde laag alleen skills en commando's die uit tekst
+> bestaan. Wat iets kan uitvoeren laadt dan niet. Dat is nog niet gebouwd; tot dan geldt wat hier staat, voor
+> de **gedeelde laag** van een project.[^plan]
 
 ## Context
 
@@ -40,5 +48,6 @@ Een gedeelde repo is invoer van anderen die op ieders laptop draait. Fase 0 mat:
 
 Zie [Breinen](../../architectuur/breinen.md).
 
+[^plan]: Plan delen op verzoek, §9a (N).
 [^breinen]: Breinenplan §7.1.
 [^fase0]: Fase 0 §6.

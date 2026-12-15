@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-15T02:28:21.655Z}
 status: draft
 ---
 # Synchronisatie is code, geen instructie
@@ -26,6 +26,10 @@ openen en periodiek (`SessionStart`), bijwerken vlak vóór elke beurt (`UserPro
 versturen als alle chats stil zijn (`Stop`). Globale engine-policies verbieden de AI zelf git uit te
 voeren of in `.git/**` te schrijven (`PreToolUse`).[^breinen]
 
+Sinds [Delen op verzoek](delen-op-verzoek.md) (fase 3) geldt dat voor het persoonlijke brein en voor het bijwerken
+van een gedeelde laag; in een gedeelde laag wordt niet vastgelegd of verstuurd. De AI doet ook bij delen geen git:
+de server schrijft.
+
 ## Gevolgen
 
 - Een vaste stap gebeurt altijd, is te testen en geeft één duidelijke status.[^breinen]
@@ -37,7 +41,7 @@ voeren of in `.git/**` te schrijven (`PreToolUse`).[^breinen]
 ## Niet gekozen
 
 - **Hooks die een brein zelf meebrengt** (scripts in de repo die bij elke beurt draaien): dat is code uit
-  een gedeelde repo op ieders laptop. Per brein kies je alleen een [modus](modi-per-brein.md).[^breinen]
+  een gedeelde repo op ieders laptop. Per brein een modus kiezen bestond even ([Modi per brein](modi-per-brein.md), vervangen).[^breinen]
 
 Zie [Breinen](../../architectuur/breinen.md).
 
