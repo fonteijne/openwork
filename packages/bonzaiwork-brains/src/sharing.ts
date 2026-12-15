@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
+import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
+
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
@@ -83,7 +85,10 @@ function readShare(value: unknown): ShareProposal | null {
 /** The sentence for the AI for a problem of a note or of the proposal (D14). */
 function noteSentence(problem: NoteProblem): string {
   if (problem.problem === "hidden_characters") return (problem.team ? SHARE_MESSAGES.teamHidden : SHARE_MESSAGES.hiddenCharacters)(problem.path, problem.line);
-  if (problem.problem === "unsafe_path") return SHARE_MESSAGES.path[problem.refusal](problem.path);
+  if (problem.problem === "unsafe_path") {
+    if (problem.refusal === "name_too_long") return SHARE_MESSAGES.path.name_too_long(problem.path, PROJECT_FOLDER_NAME_MAX);
+    return SHARE_MESSAGES.path[problem.refusal](problem.path);
+  }
   if (problem.problem === "too_large") return SHARE_MESSAGES.tooLarge(problem.path, SHARE_LIMITS.noteBytes);
   if (problem.problem === "secret") return SHARE_MESSAGES.secret(problem.path, problem.line, problem.reason);
   if (problem.problem === "obsidian") return SHARE_MESSAGES.obsidian(problem.path);

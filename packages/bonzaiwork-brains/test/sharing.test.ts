@@ -3,6 +3,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
+
+import { SHARE_MESSAGES } from "../src/messages.ts";
 import { writeNewFileIn } from "../src/plain-fs.ts";
 import { createSharing, SHARE_KEPT_MS, type Sharing } from "../src/sharing.ts";
 import type { Git, GitResult } from "../src/git.ts";
@@ -399,4 +402,13 @@ test("de zin over een onzichtbaar teken wijst alleen naar het team als het in ee
   expect(own.text).not.toContain("van het team");
   const theirs = await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\nvan een collega ‮omgedraaid\nerbij\n" }]);
   expect(theirs.text).toContain("In notities/plan.md van het team (regel 2) staat al een onzichtbaar teken");
+});
+
+test("de zin over een te lange naam noemt de grens van de regel zelf (A1)", async () => {
+  const setup_ = await setup();
+  const name = `${"a".repeat(PROJECT_FOLDER_NAME_MAX + 1)}.md`;
+  const refused = await setup_.propose("ses_1", [{ pad: `notities/${name}`, inhoud: "# a\n" }]);
+  expect(refused.text).toContain(`heeft een naam van meer dan ${PROJECT_FOLDER_NAME_MAX} tekens`);
+  // The sentence takes the limit; it does not know it itself.
+  expect(SHARE_MESSAGES.path.name_too_long("x.md", 12)).toContain("meer dan 12 tekens");
 });
