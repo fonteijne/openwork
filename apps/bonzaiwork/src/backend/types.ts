@@ -549,7 +549,7 @@ export type HistoryAuthor = { name: string; email: string };
 
 /** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
 export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
-/** Why nothing was shared. Offline is no problem but the state "waiting". `hidden_characters`: a note holds a sign BonzaiWork does not let through (`path`, `line`). */
+/** Why nothing was shared. Offline is no problem but the state "waiting". `hidden_characters`: the team's note holds a sign BonzaiWork does not let through, invisible or turning the reading direction (`path`, `line`). */
 export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "hidden_characters" | "unknown";
 /** One note as the card shows it: `path` is in the shared layer, without `_gedeeld/`; `previous` is the team's text now (null: a new note). */
 export type ShareNote = { path: string; content: string; previous: string | null; appends: boolean };

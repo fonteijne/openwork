@@ -166,8 +166,16 @@ describe("shareNotice", () => {
 
   it("legt een verborgen teken uit met het bestand en de regel (hidden_characters)", () => {
     const text = shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "10 Projects/Alfa/Overleg.md", line: 4 }) }))?.text ?? "";
-    expect(text).toBe("Niet gedeeld: in 10 Projects/Alfa/Overleg.md (regel 4) staat een teken dat je niet kunt zien en dat BonzaiWork niet doorlaat. Vraag de agent het weg te halen en deel opnieuw.");
-    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toContain("in een notitie staat een teken");
+    // Het teken staat in de notitie van het team: een collega haalt het weg, niet de agent.
+    expect(text).toBe(
+      "Niet gedeeld: in 10 Projects/Alfa/Overleg.md van het team (regel 4) staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag een collega het daar weg te halen.",
+    );
+    expect(text).not.toContain("agent");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toBe(
+      "Niet gedeeld: in een notitie van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag een collega het daar weg te halen.",
+    );
+    // Waar de eigen versie staat, zegt de regel erbij, zoals bij de andere problemen.
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "_system/Index.md", line: 2, keptIn: "Niet gedeeld/x" }) }))?.keptIn).toBe("Niet gedeeld/x");
   });
 
   it("laat het woord uit git nergens zien", () => {
