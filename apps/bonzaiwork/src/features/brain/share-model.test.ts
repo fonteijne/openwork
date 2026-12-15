@@ -28,10 +28,14 @@ function share(patch: Partial<ShareProposal> = {}): ShareProposal {
 const outcome = (patch: Partial<NonNullable<ShareProposal["outcome"]>> = {}) => ({ at: NOW - HOUR, commit: null, problem: null, path: null, line: null, by: null, keptIn: null, later: false, ...patch });
 
 describe("splitLines", () => {
-  it("telt de laatste regel zonder regeleinde niet als lege regel", () => {
-    expect(splitLines("a\nb\n")).toEqual(["a", "b"]);
-    expect(splitLines("a\r\nb")).toEqual(["a", "b"]);
+  it("geeft elke regel met zijn regeleinde, en telt de laatste regel zonder regeleinde niet als lege regel", () => {
+    expect(splitLines("a\nb\n")).toEqual([{ text: "a", end: "lf" }, { text: "b", end: "lf" }]);
+    expect(splitLines("a\r\nb")).toEqual([{ text: "a", end: "crlf" }, { text: "b", end: "none" }]);
     expect(splitLines("")).toEqual([]);
+  });
+
+  it("breekt niet op een losse \\r: die staat in de regel, zoals de hele notitie hem toont (B8)", () => {
+    expect(splitLines("a\rb\n")).toEqual([{ text: "a\rb", end: "lf" }]);
   });
 });
 
@@ -39,12 +43,31 @@ describe("diffLines", () => {
   it("toont wat erbij komt en wat weggaat, en laat de rest staan", () => {
     const rows = diffLines("a\nb\nc\n", "a\nB\nc\nd\n");
     expect(rows).toEqual([
-      { kind: "same", text: "a" },
-      { kind: "removed", text: "b" },
-      { kind: "added", text: "B" },
-      { kind: "same", text: "c" },
-      { kind: "added", text: "d" },
+      { kind: "same", text: "a", end: "lf" },
+      { kind: "removed", text: "b", end: "lf" },
+      { kind: "added", text: "B", end: "lf" },
+      { kind: "same", text: "c", end: "lf" },
+      { kind: "added", text: "d", end: "lf" },
     ]);
+  });
+
+  it("is eerlijk over de bytes: alleen een regeleinde erbij aan het eind is een wijziging (B8)", () => {
+    expect(diffLines("a\nb", "a\nb\n")).toEqual([
+      { kind: "same", text: "a", end: "lf" },
+      { kind: "removed", text: "b", end: "none" },
+      { kind: "added", text: "b", end: "lf" },
+    ]);
+  });
+
+  it("is eerlijk over de bytes: een ander soort regeleinde is een wijziging (B8)", () => {
+    const rows = diffLines("a\r\nb\r\n", "a\nb\n");
+    expect(rows.filter((row) => row.kind === "removed")).toEqual([{ kind: "removed", text: "a", end: "crlf" }, { kind: "removed", text: "b", end: "crlf" }]);
+    expect(rows.filter((row) => row.kind === "added")).toEqual([{ kind: "added", text: "a", end: "lf" }, { kind: "added", text: "b", end: "lf" }]);
+  });
+
+  it("toont twee teksten die in bytes verschillen nooit als alleen ongewijzigd (B8)", () => {
+    const pairs: Array<[string, string]> = [["a", "a\n"], ["a\n", "a"], ["a\r\n", "a\n"], ["a\rb", "a\nb"], ["a\n\n", "a\n"]];
+    for (const [before, after] of pairs) expect(diffLines(before, after).some((row) => row.kind !== "same")).toBe(true);
   });
 
   it("geeft elke regel van beide teksten terug, ook als de tekst te groot is om te vergelijken", () => {

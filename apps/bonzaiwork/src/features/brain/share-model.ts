@@ -15,70 +15,88 @@ const MAX_DIFF_CELLS = 4_000_000;
 /** Unchanged lines kept around a change in the compact view. */
 const CONTEXT_LINES = 2;
 
-/** The lines of a text without the line ending of its last line; an empty text has none. */
-export function splitLines(text: string): string[] {
-  if (!text) return [];
-  const lines = text.split(/\r\n|\r|\n/);
-  if (lines.at(-1) === "") lines.pop();
+/** How a line ends: `\n`, `\r\n`, or not at all (only the last line of a text). */
+export type LineEnd = "lf" | "crlf" | "none";
+export type Line = { text: string; end: LineEnd };
+
+/**
+ * The lines of a text, each with its line ending, so a comparison is honest about the bytes (B8). A
+ * line ends at `\n` only: a lone `\r` stays in the line, as the whole note shows it. An empty text has none.
+ */
+export function splitLines(text: string): Line[] {
+  const lines: Line[] = [];
+  let start = 0;
+  while (start < text.length) {
+    const at = text.indexOf("\n", start);
+    if (at < 0) {
+      lines.push({ text: text.slice(start), end: "none" });
+      break;
+    }
+    const crlf = at > start && text[at - 1] === "\r";
+    lines.push({ text: text.slice(start, crlf ? at - 1 : at), end: crlf ? "crlf" : "lf" });
+    start = at + 1;
+  }
   return lines;
 }
 
-export type DiffLine = { kind: "same" | "added" | "removed"; text: string };
+const sameLine = (a: Line | undefined, b: Line | undefined) => a !== undefined && b !== undefined && a.text === b.text && a.end === b.end;
+
+export type DiffLine = Line & { kind: "same" | "added" | "removed" };
 
 /**
- * Every line of both texts, in order, each marked as unchanged, removed or added. Equal beginning and
- * end are matched first; the part between them is compared line by line. A text too large for that
+ * Every line of both texts, in order, each marked as unchanged, removed or added; a line counts as
+ * unchanged only with the same line ending. Equal beginning and end are matched first; the part between them is compared line by line. A text too large for that
  * comparison shows all its old lines as removed and all its new ones as added: nothing is left out.
  */
 export function diffLines(previous: string, next: string): DiffLine[] {
   const a = splitLines(previous);
   const b = splitLines(next);
   let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  while (start < a.length && start < b.length && sameLine(a[start], b[start])) start += 1;
   let endA = a.length;
   let endB = b.length;
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+  while (endA > start && endB > start && sameLine(a[endA - 1], b[endB - 1])) {
     endA -= 1;
     endB -= 1;
   }
-  const head = a.slice(0, start).map((text): DiffLine => ({ kind: "same", text }));
-  const tail = a.slice(endA).map((text): DiffLine => ({ kind: "same", text }));
+  const head = a.slice(0, start).map((line): DiffLine => ({ kind: "same", ...line }));
+  const tail = a.slice(endA).map((line): DiffLine => ({ kind: "same", ...line }));
   const midA = a.slice(start, endA);
   const midB = b.slice(start, endB);
   return [...head, ...diffMiddle(midA, midB), ...tail];
 }
 
-function diffMiddle(a: string[], b: string[]): DiffLine[] {
-  const removedAll = () => [...a.map((text): DiffLine => ({ kind: "removed", text })), ...b.map((text): DiffLine => ({ kind: "added", text }))];
+function diffMiddle(a: Line[], b: Line[]): DiffLine[] {
+  const removedAll = () => [...a.map((line): DiffLine => ({ kind: "removed", ...line })), ...b.map((line): DiffLine => ({ kind: "added", ...line }))];
   if (!a.length || !b.length || (a.length + 1) * (b.length + 1) > MAX_DIFF_CELLS) return removedAll();
   // Longest common subsequence of lines, filled from the end so it reads forward.
   const width = b.length + 1;
   const table = new Uint32Array((a.length + 1) * width);
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
-      table[i * width + j] = a[i] === b[j] ? (table[(i + 1) * width + j + 1] ?? 0) + 1 : Math.max(table[(i + 1) * width + j] ?? 0, table[i * width + j + 1] ?? 0);
+      table[i * width + j] = sameLine(a[i], b[j]) ? (table[(i + 1) * width + j + 1] ?? 0) + 1 : Math.max(table[(i + 1) * width + j] ?? 0, table[i * width + j + 1] ?? 0);
     }
   }
   const out: DiffLine[] = [];
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
-    const lineA = a[i] ?? "";
-    const lineB = b[j] ?? "";
-    if (lineA === lineB) {
-      out.push({ kind: "same", text: lineA });
+    const lineA = a[i];
+    const lineB = b[j];
+    if (lineA && sameLine(lineA, lineB)) {
+      out.push({ kind: "same", ...lineA });
       i += 1;
       j += 1;
-    } else if ((table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
-      out.push({ kind: "removed", text: lineA });
+    } else if (lineA && (table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
+      out.push({ kind: "removed", ...lineA });
       i += 1;
     } else {
-      out.push({ kind: "added", text: lineB });
+      if (lineB) out.push({ kind: "added", ...lineB });
       j += 1;
     }
   }
-  for (; i < a.length; i += 1) out.push({ kind: "removed", text: a[i] ?? "" });
-  for (; j < b.length; j += 1) out.push({ kind: "added", text: b[j] ?? "" });
+  for (const line of a.slice(i)) out.push({ kind: "removed", ...line });
+  for (const line of b.slice(j)) out.push({ kind: "added", ...line });
   return out;
 }
 

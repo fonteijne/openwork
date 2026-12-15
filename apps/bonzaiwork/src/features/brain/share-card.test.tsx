@@ -137,6 +137,20 @@ describe("de deelkaart: wat erop staat is wat er gaat", () => {
     expect(button(copy.share.showChanges)).not.toBeNull();
   });
 
+  it("laat een wijziging van alleen het regeleinde zien, met wat er anders is (B8)", async () => {
+    const notes: ShareNote[] = [
+      { path: "Eind.md", content: "# Eind\nlaatste regel\n", previous: "# Eind\nlaatste regel", appends: false },
+      { path: "Windows.md", content: "# Windows\n", previous: "# Windows\r\n", appends: false },
+    ];
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
+    const diffs = [...document.querySelectorAll('[data-testid="share-diff"]')];
+    expect(diffs).toHaveLength(2);
+    expect(diffs[0]?.textContent).not.toContain(copy.share.unchangedLines(2));
+    expect(diffs[0]?.textContent).toContain(copy.share.lineEnd.none);
+    expect(diffs[1]?.textContent).toContain(copy.share.lineEnd.crlf);
+  });
+
   it("heeft geen veld om de tekst te bewerken", async () => {
     const { backend } = stub([share()]);
     await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);

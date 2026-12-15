@@ -1340,6 +1340,8 @@ export const copy = {
     /** Reads before a changed note's lines: what the colours mean, for assistive tech too. */
     added: "Erbij",
     removed: "Weg",
+    /** After a changed line that does not end the usual way, so a change of only the line ending shows (B8). */
+    lineEnd: { crlf: "regeleinde van Windows", none: "geen regeleinde" },
     unchangedLines: (count: number) => (count === 1 ? "1 regel ongewijzigd" : `${count} regels ongewijzigd`),
     empty: "Deze notitie is leeg.",
     showWhole: "Hele notitie tonen",

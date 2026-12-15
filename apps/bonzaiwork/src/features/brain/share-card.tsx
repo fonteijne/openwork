@@ -73,7 +73,11 @@ function Diff(props: { note: ShareNote }) {
               {marker}
             </span>
             {row.kind === "same" ? null : <span className="sr-only">{row.kind === "added" ? copy.share.added : copy.share.removed}: </span>}
-            <span className="min-w-0 whitespace-pre-wrap break-words text-foreground">{row.text || " "}</span>
+            <span className="min-w-0 whitespace-pre-wrap break-words text-foreground">
+              {row.text || " "}
+              {/* A changed line says how it ends when that is not the usual way: a change of only the ending shows (B8). */}
+              {row.kind !== "same" && row.end !== "lf" ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.lineEnd[row.end]}</span> : null}
+            </span>
           </div>
         );
       })}
