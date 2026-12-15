@@ -32,7 +32,7 @@ import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 import { createDemoToday } from "./today";
 import { createDemoBrains } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
-import { headingFromFileName, planReply, quoteDocument, titleFrom, type Step } from "./replies";
+import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, titleFrom, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
@@ -398,7 +398,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
             if (!(failure instanceof BackendError)) throw failure;
             Object.assign(part, { status: "error", error: failure.message, endedAt: Date.now() });
             emit(chat.projectId, { type: "part.upserted", chatId: chat.id, messageId: message.id, part: clone(part) });
-            await streamText(chat, message, "Dit project heeft nog geen gedeelde laag, dus er is niets om mee te delen. Je kunt er een toevoegen op het tabblad Brein.", signal);
+            await streamText(chat, message, NO_SHARED_LAYER_TEXT, signal);
             return null;
           }
         }
@@ -433,6 +433,9 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         hasConnection: (name) => (state.connections[chat.projectId] ?? []).some((entry) => entry.name === name && entry.enabled),
         projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
         today: new Date().toISOString().slice(0, 10),
+        sharedLayer: brains.hasSharedLayer(chat.projectId),
+        chatTitle: chat.untitled ? null : chat.title,
+        earlier: messagesOf(chat.id).flatMap((entry) => (entry.role === "user" ? [entry.parts.map((part) => (part.type === "text" ? part.text : "")).join("")] : [])),
       });
       if (chat.untitled) touchChat(chat, { title: plan.title, untitled: false });
       const failure = await runSteps(chat, message, plan.steps, controller.signal);

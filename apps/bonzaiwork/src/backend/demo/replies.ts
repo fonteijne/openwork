@@ -33,6 +33,12 @@ export type PlanContext = {
   projectName: string;
   /** Today as `YYYY-MM-DD` (`/delen`). */
   today: string;
+  /** The project has a shared layer to share into (`/delen` stops without one). */
+  sharedLayer: boolean;
+  /** The chat's title, null while it is still untitled (`/delen` names the notes after it). */
+  chatTitle: string | null;
+  /** What the person asked earlier in this chat, oldest first (`/delen` offers its subjects). */
+  earlier: string[];
 };
 
 const LEADING = /^(?:kun je|kan je|wil je|zou je|graag|help me( met)?|ik wil( graag)?|maak|schrijf|zoek|geef|zet|reken|werk|bedenk|controleer|stel|vat)\s+/i;
@@ -286,20 +292,46 @@ function otherBrain(prompt: string): Plan {
   };
 }
 
-/**
- * `/delen` and `/share` (delen op verzoek, fase 5): one question with the topics of an invented meeting, then
- * the notes the team's way of working asks for, offered with `brein_delen`. The demo agent says only that the
- * card is ready; nothing is shared until the person clicks.
- */
-const MEETING_TOPICS: ReadonlyArray<{ value: string; label: string; description: string; section: string }> = [
-  { value: "planning", label: "De planning van de lancering", description: "Begin januari, met twee vaste momenten", section: "## Planning\n\n- De lancering staat gepland voor de tweede week van januari.\n- Er zijn twee vaste momenten: een generale repetitie en de lancering zelf.\n" },
-  { value: "budget", label: "Het budget voor de campagne", description: "€ 4.500, de helft voor advertenties", section: "## Budget\n\n- Het budget voor de campagne is € 4.500.\n- De helft gaat naar advertenties, de rest naar drukwerk en een fotograaf.\n" },
-  { value: "collega", label: "Wat er over een collega is gezegd", description: "Over het werktempo van één persoon; een eigen keuze", section: "## Een collega\n\n- Er is gesproken over het werktempo van de nieuwe collega tijdens de lancering.\n" },
-  { value: "klantmail", label: "Wie de klantmail schrijft", description: "De accountmanager, vóór vrijdag", section: "## Klantmail\n\n- De accountmanager schrijft de mail aan de klanten.\n- Hij is klaar vóór vrijdag; de directeur leest hem mee.\n" },
-];
+/** What the demo agent says when the project has no shared layer: the real command stops here, before any question. */
+export const NO_SHARED_LAYER_TEXT = "Dit project heeft nog geen gedeelde laag, dus er is niets om mee te delen. Je kunt er een toevoegen op het tabblad Brein.";
 
+/** A subject of the chat from one of the person's earlier messages: its first sentence, without a "Ja," or a command verb in front. */
+function subjectOf(message: string): string {
+  const sentence = message.replace(/\s+/g, " ").trim().replace(/^(ja|nee|ok|oké|prima|top)[,!.]?\s+/i, "").split(/[.:?!]/)[0] ?? message;
+  return titleFrom(sentence);
+}
+
+/** At most two different subjects, from what the person asked earlier in this chat (commands are not subjects). */
+function chatSubjects(earlier: readonly string[]): Array<{ label: string; asked: string }> {
+  const out: Array<{ label: string; asked: string }> = [];
+  for (const message of earlier) {
+    const asked = message.replace(/\s+/g, " ").trim();
+    if (!asked || asked.startsWith("/")) continue;
+    const label = subjectOf(asked);
+    if (out.some((entry) => entry.label === label)) continue;
+    out.push({ label, asked });
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
+const fileSafe = (name: string) => name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/**
+ * `/delen` and `/share` (delen op verzoek, fase 5): like the real command it stops before any question when
+ * the project has no shared layer. Otherwise one question whose options are the subjects of this chat, none
+ * of them containing another, then the notes the team's way of working asks for, offered with `brein_delen`.
+ * The demo agent says only that the card is ready; nothing is shared until the person clicks.
+ */
 function share(prompt: string, context: PlanContext): Plan {
-  const meeting = `10 Projects/${context.projectName}/Resources/Meetings/${context.today} Overleg lancering.md`;
+  if (!context.sharedLayer) return { title: "Delen met het team", steps: [{ kind: "text", text: NO_SHARED_LAYER_TEXT }] };
+  const name = fileSafe(context.chatTitle ?? "") || "Gesprek";
+  const meeting = `10 Projects/${context.projectName}/Resources/Meetings/${context.today} ${name}.md`;
+  const subjects = chatSubjects(context.earlier);
+  const options = subjects.length
+    ? subjects.map((subject) => ({ value: subject.label, label: subject.label, description: `Uit je vraag: ${clip(subject.asked, 80)}` }))
+    : [{ value: "gesprek", label: context.chatTitle ?? "Wat er in dit gesprek besproken is", description: "Wat er in dit gesprek is besproken" }];
   return {
     title: "Delen met het team",
     steps: [
@@ -312,19 +344,16 @@ function share(prompt: string, context: PlanContext): Plan {
           description: "Wat gaat er naar het team van dit project?",
           multiple: true,
           custom: true,
-          options: [
-            { value: "notitie", label: "De notitie van het overleg, helemaal", description: "Alle onderwerpen hieronder, in één notitie" },
-            ...MEETING_TOPICS.map((topic) => ({ value: topic.value, label: topic.label, description: topic.description })),
-          ],
+          options,
         },
         follow: (answer) => {
-          const whole = answer.includes("De notitie van het overleg, helemaal");
-          // Whatever is about one person stays a choice of its own, also inside "helemaal".
-          const chosen = MEETING_TOPICS.filter((topic) => answer.includes(topic.label) || (whole && topic.value !== "collega"));
-          const sections = chosen.length ? chosen.map((topic) => topic.section) : [`## Aantekening\n\n${answer.trim() || prompt.trim()}\n`];
-          const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# Overleg lancering\n\n${sections.join("\n")}`;
-          const index = `| Overleg lancering ${context.today} | ${meeting} |`;
-          const offer: DemoShareOffer = { title: "Overleg over de lancering", notes: [{ path: meeting, content }, { path: "_system/Index.md", append: index }] };
+          const chosen = subjects.filter((subject) => answer.includes(subject.label));
+          const sections = chosen.length
+            ? chosen.map((subject) => `## ${subject.label}\n\n- Uit het gesprek: ${clip(subject.asked, 160)}\n`)
+            : [`## Aantekening\n\n${answer.trim() || prompt.trim()}\n`];
+          const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# ${name}\n\n${sections.join("\n")}`;
+          const index = `| ${name} ${context.today} | ${meeting} |`;
+          const offer: DemoShareOffer = { title: name, notes: [{ path: meeting, content }, { path: "_system/Index.md", append: index }] };
           return [
             { kind: "tool", tool: "read", input: { filePath: "_gedeeld/_system/Registry.md" }, output: "# Register", ms: 350 },
             { kind: "tool", tool: "read", input: { filePath: "_gedeeld/HARNESS/vault/note-create.md" }, output: "# Een notitie maken", ms: 350 },

@@ -219,6 +219,8 @@ type Job = { projectId: string; url: string; state: "running" | "done" | "failed
 export type DemoBrainsApi = Backend["brains"] & {
   /** The files of the project's shared layer as the agent reads them (`_gedeeld/…`); none while it has no layer. */
   sharedFiles(projectId: string): ProjectFile[];
+  /** The project has a shared layer (a fetched team repository) that a share can go into. */
+  hasSharedLayer(projectId: string): boolean;
   /** The text of one of them (`_gedeeld/…`), or null. */
   sharedContent(projectId: string, path: string): string | null;
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
@@ -607,13 +609,15 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     offerShare(projectId, chatId, offer) {
       if (state.brains[projectId]?.kind !== "project") throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
-      const notes = offer.notes.map((note): ShareNote => {
+      // A line the team's file already has is not added again: a second share from the same chat leaves the Index as it is (U7).
+      const notes = offer.notes.flatMap((note): ShareNote[] => {
         const previous = layerText(projectId, note.path);
         if ("append" in note) {
           const before = previous ?? "";
-          return { path: note.path, content: `${before}${before === "" || before.endsWith("\n") ? "" : "\n"}${note.append}\n`, previous, appends: true };
+          if (before.split("\n").some((line) => line.trim() === note.append.trim())) return [];
+          return [{ path: note.path, content: `${before}${before === "" || before.endsWith("\n") ? "" : "\n"}${note.append}\n`, previous, appends: true }];
         }
-        return { path: note.path, content: note.content, previous, appends: false };
+        return [{ path: note.path, content: note.content, previous, appends: false }];
       });
       // One open proposal per chat: a new one replaces it.
       state.shares = state.shares.filter((share) => !(share.chatId === chatId && share.state === "open"));
@@ -631,6 +635,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);
       save();
     },
+    hasSharedLayer: (projectId) => state.brains[projectId]?.kind === "project",
     sharedFiles: (projectId) =>
       state.brains[projectId]?.kind === "project"
         ? (state.layerFiles[projectId] ?? []).map((file) => ({ path: `${SHARED_FOLDER}/${file.path}`, bytes: new TextEncoder().encode(file.content).length, updatedAt: file.updatedAt, layer: "shared" }))
