@@ -1402,6 +1402,16 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(modes).not.toContain("120000");
   });
 
+  test("ook als de naam voor git iets anders betekent (:!, ronde 5 S3): een genegeerd bestand hier wordt niet overschreven", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write(":!bijlagen", "Alleen voor mij\n");
+    await world.seed({ ":!bijlagen/a.md": "Van B\n" });
+    const status = await a.sync.prepareTurn();
+    expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal(":!bijlagen"));
+    expect(await readFile(join(a.path, ":!bijlagen"), "utf8")).toBe("Alleen voor mij\n");
+  });
+
   test("een notitie van B op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een bestand waar een map komt): niets overschreven", async () => {
     world = await createWorld();
     const a = await world.device("Anna");

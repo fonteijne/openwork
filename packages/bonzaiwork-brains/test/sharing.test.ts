@@ -360,3 +360,22 @@ test("een shares.json die niet te lezen of af te kappen is, wordt niet overschre
     for (const name of aside) await rm(join(folder, name));
   }
 });
+
+test("een pad dat git als pathspec leest, zet de controle op genegeerde paden niet uit voor de rest van het voorstel (S3)", async () => {
+  const setup_ = await setup();
+  await world.seed({ ":!x.md": "# Magie\n", ".gitignore": "geheim/\n" }, "team");
+  await setup_.layer.sync.prepareTurn();
+  const refused = await setup_.propose("ses_1", [{ pad: ":!x.md", inhoud: "# Magie bijgewerkt\n" }, { pad: "geheim/b.md", inhoud: "# B\n" }]);
+  expect(refused).toMatchObject({ ok: false });
+  expect(refused.text).toContain("geheim/b.md: het team deelt dit pad niet");
+  // On its own, the path git reads otherwise is just a path the team has.
+  expect(await setup_.propose("ses_1", [{ pad: ":!x.md", inhoud: "# Magie bijgewerkt\n" }])).toMatchObject({ ok: true });
+  expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
+  expect(await teamFile(":!x.md")).toBe("# Magie bijgewerkt\n");
+});
+
+test("kan git niet zeggen wat het team negeert, dan geen kaart (S3)", async () => {
+  const setup_ = await setup({ push: (args) => (args[0] === "check-ignore" ? Promise.resolve({ exitCode: 128, stdout: "", stderr: "fatal: kapot", timedOut: false }) : null) });
+  expect((await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }])).text).toBe("De gedeelde laag van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij op het tabblad Brein kijkt.");
+  expect(await setup_.sharing.list()).toEqual([]);
+});

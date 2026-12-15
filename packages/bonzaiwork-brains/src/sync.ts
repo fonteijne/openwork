@@ -845,8 +845,21 @@ export class BrainSync {
     }
     if (!present.length) return null;
     if (way === "whole") return present[0];
-    const ignored = await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${present.join("\0")}\0` });
-    return splitNul(ignored.stdout)[0] ?? null;
+    // Unknown whether git ignores them: then every such path counts, as when it does (ronde 5, S3).
+    const ignored = await this.ignoredPaths(present);
+    return ignored ? present.find((path) => ignored.has(path)) ?? null : present[0];
+  }
+
+  /**
+   * Which of these paths the ignore rules keep out, each read as a path, never as a pattern (`./` first: `:!x.md` and
+   * `:(glob)…` are names here, ronde 5 S3). Null when git could not say (any exit other than 0 or 1): then nothing is
+   * known about any of them.
+   */
+  private async ignoredPaths(paths: readonly string[]): Promise<Set<string> | null> {
+    if (!paths.length) return new Set();
+    const checked = await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${paths.map((path) => `./${path}`).join("\0")}\0` });
+    if (checked.exitCode !== 0 && checked.exitCode !== 1) return null;
+    return new Set(splitNul(checked.stdout).map((path) => path.replace(/^\.\//, "")));
   }
 
   /**
@@ -1287,7 +1300,7 @@ export class BrainSync {
    * no plain note (a link lands as text here: writing it would change where it points), or a note too large to
    * change. Never read from disk.
    */
-  private async teamPaths(paths: readonly string[]): Promise<TeamPath[]> {
+  private async teamPaths(paths: readonly string[]): Promise<TeamPath[] | null> {
     const tree = await this.hasCommit("HEAD") ? await this.treeEntries("HEAD") : [];
     const files = new Map(tree.map((entry) => [entry.path, entry]));
     const folders = new Set(tree.flatMap((entry) => entry.path.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"))));
@@ -1296,7 +1309,8 @@ export class BrainSync {
       const key = pathKey(name);
       spellings.set(key, (spellings.get(key) ?? new Set()).add(name));
     }
-    const ignored = new Set(paths.length ? splitNul((await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${paths.join("\0")}\0` })).stdout) : []);
+    const ignored = await this.ignoredPaths(paths);
+    if (!ignored) return null;
     const found: TeamPath[] = [];
     for (const path of paths) {
       const parts = path.split("/");
@@ -1324,7 +1338,7 @@ export class BrainSync {
 
   /**
    * A proposal: what the team has at these paths now (`teamPaths`). Null when the layer cannot be read now (what
-   * BonzaiWork guards changed, or it was taken away).
+   * BonzaiWork guards changed, it was taken away, or git could not say what its ignore rules keep out).
    */
   teamBase(paths: readonly string[]): Promise<TeamPath[] | null> {
     return this.lock(async () => (this.receives && !this.disposed && await this.guard() ? this.teamPaths(paths) : null));
@@ -1423,6 +1437,7 @@ export class BrainSync {
    */
   private async planNotes(notes: readonly TeamNote[]): Promise<Planned[] | TeamSend> {
     const team = await this.teamPaths(notes.map((note) => note.path));
+    if (!team) return failed("unknown");
     const plan: Array<Planned & CheckedNote & { team: string | null }> = [];
     for (const [at, note] of notes.entries()) {
       const { refusal, base: current, previous } = team[at];
