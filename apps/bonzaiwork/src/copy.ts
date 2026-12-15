@@ -1363,6 +1363,8 @@ export const copy = {
     withdraw: "Niet meer delen",
     withdrawn: "Niet meer gedeeld",
     review: "Bekijken en beslissen",
+    /** In the dock under Bronnen, where the card itself is not (V3); the button is `review`. */
+    pending: (title: string) => `Een voorstel om te delen met het team wacht op jou: ${title}`,
     /** Name and email show in what the team sees: asked on the card when they are not set (R9). */
     authorHint: "Je team ziet dit bij wat je deelt.",
     authorName: "Naam",

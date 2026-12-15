@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, UserRoundPen } from "lucide-react";
+import { CircleAlert, GitMerge, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
-import type { IdentityFile, PreferenceProposal } from "~/backend/types";
+import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Textarea } from "~/components/ui/field";
@@ -326,6 +326,32 @@ export function BrainCards(props: { projectId: string }) {
   return <ProposalCards />;
 }
 
+/** The share proposal this chat shows as its card: none while the brain's own decision comes first (B11). */
+function useChatShare(projectId: string, chatId: string): ShareProposal | null {
+  const brain = useBrain(projectId);
+  const shares = useShares();
+  const kind = brain ? attentionKind(brain.status) : null;
+  return kind === null ? shareForChat(shares.data ?? [], chatId) : null;
+}
+
+/**
+ * One line in the dock where the chat's share card is not in view (Bronnen): a proposal waits, and the
+ * button goes to the card (V3). No second card: the decision is only ever made on the card itself.
+ */
+export function SharePendingLine(props: { projectId: string; chatId: string; onShow: () => void }) {
+  const share = useChatShare(props.projectId, props.chatId);
+  if (!share) return null;
+  return (
+    <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="share-pending">
+      <Users className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-foreground">{share.state === "open" ? copy.share.pending(share.title) : copy.share.sharing}</span>
+      <Button variant="quiet" size="sm" onClick={props.onShow}>
+        {copy.share.review}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
  * the brain's own decision comes first (B11). `onShown` is told when a proposal appears, in the same
@@ -333,10 +359,7 @@ export function BrainCards(props: { projectId: string }) {
  * loaded first (V4).
  */
 export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onShown?: (card: HTMLElement) => void }) {
-  const brain = useBrain(props.projectId);
-  const shares = useShares();
-  const kind = brain ? attentionKind(brain.status) : null;
-  const share = kind === null ? shareForChat(shares.data ?? [], props.chatId) : null;
+  const share = useChatShare(props.projectId, props.chatId);
   const holder = useRef<HTMLDivElement>(null);
   const id = share?.id ?? null;
   const onShown = useRef(props.onShown);

@@ -22,7 +22,7 @@ import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
-import { BrainCards, ChatShareCard } from "~/features/brain/cards";
+import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/cards";
 import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
 import { BrainTurnLine } from "~/features/brain/turn-line";
 import { useProjectState, useRuntime } from "../project/runtime";
@@ -179,6 +179,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const placed = useRef(false);
   /** A share card that just appeared: the next placement of a loaded answer shows its top, whatever loaded first (V4). */
   const revealCard = useRef<HTMLElement | null>(null);
+  /** The chat's share card, while it has one: the line under Bronnen brings it back in view (V3). */
+  const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 1100);
@@ -361,6 +363,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
     }
     setShowJump(false);
     setView(next);
+  };
+  /** From Bronnen to the share card: Antwoord, at the card's top (V3). */
+  const showShareCard = () => {
+    revealCard.current = shareCard.current;
+    changeView("answer");
   };
 
   const send = useCallback(
@@ -794,6 +801,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   projectName={project.name}
                   chatId={props.chatId}
                   onShown={(card) => {
+                    shareCard.current = card;
                     revealCard.current = card;
                     place.current();
                   }}
@@ -879,6 +887,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
               ) : (
                 <BrainCards projectId={project.id} />
               )}
+              {view === "answer" ? null : <SharePendingLine projectId={project.id} chatId={props.chatId} onShow={showShareCard} />}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
                   <Clock className="size-3.5 shrink-0" />
