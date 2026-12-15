@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 15 december 2026.
-Fase 0 tot en met 5 zijn gebouwd en gepusht. Fase 5 staat bij het stoppunt en wacht op de vrijgave van de gebruiker; de bevindingen van de reviews staan in `delen-op-verzoek-fase5/`. Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 loopt. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
@@ -101,6 +101,12 @@ Alleen hier wacht je op de gebruiker. Stel de vraag kort, met je advies erbij.
 bouwt op dit model verder. De vier keuzes waar het plan niets over zegt blijven zoals gebouwd (P9, P11, P12
 en P13 in de afwijkingen). Twee punten in de schermen gaan naar fase 7: "Van je team" zichtbaar maken in
 "Nieuw project" (G31) en de instelling "Map voor je agent" weghalen (G32).
+
+**Beslist op 15 december 2026, einde fase 5:** de gebruiker heeft de uitkomsten van de lektoets en van de
+security-reviews gezien, met de keuzes die het plan niet noemt (P28, P30, P33 tot en met P36) en de bekende
+grenzen, en heeft fase 5 vrijgegeven; fase 6 bouwt erop verder. De keuzes blijven zoals gebouwd. Twee punten
+moeten vóór de livegang opgelost zijn (G59, G82); de wijziging aan de controle vóór de push (G46) wacht nog op
+zijn akkoord.
 
 ## 3. Drukke bestanden
 
