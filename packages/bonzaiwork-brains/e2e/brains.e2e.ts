@@ -21,6 +21,13 @@
  *     it cannot be disconnected; a turn in another werkmap is recorded there
  *     under the chat's title, and a turn in a loose project next to it
  *     records nothing there under that chat's title.
+ *  5. delen (delen-op-verzoek fase 5, D18): a turn that starts with a
+ *     command gets the question card; on the answer the model offers two
+ *     notes with `brein_delen`; the card is in that chat and that project, and
+ *     only the host's yes sends exactly those notes to the team's branch, in
+ *     one commit, as the user set. A path in `.opencode/` is refused, without
+ *     a card. Once `/delen` and `/share` are in the harness (5C), the werkmap
+ *     lists them.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -29,6 +36,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+
+/** What the stand-in offers to share (D18): a new note and a line in the team's index. */
+const SHARED_NOTES = [
+  { pad: "10 Projects/Sales/Resources/2026-12-15 Overleg.md", inhoud: "---\ntype: Meeting\n---\n# Overleg 15 december\n\nWe kiezen voor plan B.\n" },
+  { pad: "_gedeeld/_system/Index.md", inhoud: "# Index\n\n- [[2026-12-15 Overleg]]\n" },
+];
+const SHARE_TITLE = "Overleg 15 december";
 
 import { SERVER_ENVIRONMENT_DEFAULTS } from "@bonzaiwork/policy";
 
@@ -82,7 +96,13 @@ async function startLiteLLM(): Promise<{ server: Server; url: string }> {
     const mailTool = tools.find((name) => /(^|_)mail_ongelezen$/.test(name));
     // The nightly dream (dream.ts): its round, or an ordinary chat that tries the same tool.
     const dreamTool = tools.find((name) => /(^|_)dromen_chats_lezen$/.test(name));
-    if ((userText.includes("droomronde") || userText.includes("DROOMLEES")) && dreamTool) call(dreamTool, {});
+    // Delen (fase 5): the question first, then on the answer the share tool; a path in `.opencode/` is refused.
+    const shareTool = tools.find((name) => name.endsWith("brein_delen"));
+    const answered = last.role === "tool" && JSON.stringify(last.content).includes("KEUZE-E2E");
+    if (userText.includes("DELEN-E2E") && tools.includes("question")) call("question", { questions: [{ question: "Wat gaat er naar het team?", header: "Naar het team van dit project", options: [{ label: "Het besluit", description: "Plan B" }, { label: "Niets", description: "Niets delen" }] }] });
+    else if (answered && shareTool) call(shareTool, { titel: SHARE_TITLE, notities: SHARED_NOTES });
+    else if (userText.includes("DELENFOUT-E2E") && shareTool) call(shareTool, { titel: "Commando", notities: [{ pad: ".opencode/commands/x.md", inhoud: "# X\n" }] });
+    else if ((userText.includes("droomronde") || userText.includes("DROOMLEES")) && dreamTool) call(dreamTool, {});
     else if (userText.includes("VANDAAGTAAK") && todoTool) call(todoTool, { tekst: "E2E-taak nalopen", datum: "2026-12-01" });
     else if ((userText.includes("VANDAAGMAIL") || userText.includes("tussenronde")) && mailTool) call(mailTool, {});
     else if (readPath && tools.includes("read")) call("read", { path: readPath });
@@ -287,6 +307,47 @@ async function main() {
     await turn("GIT laat de log zien");
     check("the AI's own git is blocked", toolResults.some((result) => result.includes("Blocked by configuration policy")), toolResults.join(" | ").slice(0, 300));
     check("the pull brought the team's note into the shared layer", existsSync(join(clone, "knowledge", "team.md")) && git(clone, "rev-list", "--count", "HEAD").stdout.trim() === "2");
+
+    // 5. Delen (fase 5, D18). The turn starts with a command, as `/delen` does: then the engine offers `question`.
+    const commitsBefore = teamCommits();
+    await api(`/bonzaiwork/brains/${workspaceId}/pull`, { method: "POST", headers: host, body: { sessionId } });
+    await fetch(`${engine}/api/session/${sessionId}/command`, { method: "POST", headers: owner, body: JSON.stringify({ name: "onthoud", text: "DELEN-E2E" }) });
+    const form = await waitFor("the question card", async () => {
+      const pending = list(record(await (await fetch(`${engine}/api/session/${sessionId}/form`, { headers: owner })).json()).data).map(record);
+      return pending[0] ?? null;
+    }, 30_000).catch(() => null);
+    check("delen: the turn asks what goes, with a question card", form !== null, JSON.stringify(form).slice(0, 200));
+    if (form) {
+      const field = record(list(form.fields)[0]);
+      await fetch(`${engine}/api/session/${sessionId}/form/${text(form.id)}/reply`, { method: "POST", headers: owner, body: JSON.stringify({ answer: { [text(field.key)]: "KEUZE-E2E: alleen het besluit" } }) });
+    }
+    const offered = await waitFor("the share card", async () => toolResults.find((result) => result.includes("De deelkaart staat bij de gebruiker")) ?? null, 30_000).catch(() => null);
+    check("delen: on the answer the model offers the notes, and the tool puts the card at the user", offered !== null, toolResults.slice(-2).join(" | ").slice(0, 300));
+    const sharesNow = async () => list((await api("/bonzaiwork/brains/shares")).body.shares).map(record);
+    const card = (await sharesNow())[0] ?? {};
+    check("delen: one card, in this chat and this project; nothing went to the team yet", (await sharesNow()).length === 1 && text(card.chatId) === sessionId && text(card.projectId) === workspaceId && text(card.state) === "open" && teamCommits() === commitsBefore, JSON.stringify(card).slice(0, 300));
+    const byClient = await api(`/bonzaiwork/brains/proposals/${text(card.id)}`, { method: "POST", headers: owner, body: { decision: "accept", version: card.version } });
+    check("delen: a client token cannot say yes", (byClient.status === 401 || byClient.status === 403) && teamCommits() === commitsBefore, String(byClient.status));
+    const yes = await api(`/bonzaiwork/brains/proposals/${text(card.id)}`, { method: "POST", headers: host, body: { decision: "accept", version: card.version } });
+    check("delen: the host's yes shares it", yes.status === 200 && text(record(yes.body.share).state) === "shared", JSON.stringify(yes.body).slice(0, 300));
+    const paths = git(bare, "diff-tree", "-r", "--name-only", "--no-commit-id", "main").stdout.trim().split("\n").sort();
+    const bytes = SHARED_NOTES.every((note) => git(bare, "show", `main:${note.pad.replace(/^_gedeeld\//, "")}`).stdout === note.inhoud);
+    check("delen: exactly one commit with exactly those two paths and bytes", Number(teamCommits()) === Number(commitsBefore) + 1 && JSON.stringify(paths) === JSON.stringify(["10 Projects/Sales/Resources/2026-12-15 Overleg.md", "_system/Index.md"]) && bytes, `${teamCommits()} ${paths.join(",")}`);
+    const header = git(bare, "log", "-1", "--format=%an <%ae>|%s|%b", "main").stdout.trim();
+    check("delen: as the user set, under the title on the card, without a chat id", header === `Anna <anna@example.invalid>|${SHARE_TITLE}|Gedeeld via BonzaiWork` && !header.includes(sessionId), header);
+    check("delen: the clone is the team's and clean, and the werkmap reads it through _gedeeld", git(clone, "status", "--porcelain").stdout.trim() === "" && git(clone, "rev-parse", "HEAD").stdout.trim() === git(bare, "rev-parse", "main").stdout.trim()
+      && (await readFile(join(brain, "_gedeeld", "_system", "Index.md"), "utf8").catch(() => "")) === SHARED_NOTES[1].inhoud);
+    const refusedBefore = toolResults.length;
+    await turn("DELENFOUT-E2E deel een commando");
+    const refusedShare = toolResults.slice(refusedBefore).find((result) => result.includes("Niet aangeboden")) ?? "";
+    check("delen: a path in .opencode/ is refused by the tool, and no card comes", refusedShare.includes(".opencode/commands/x.md") && (await sharesNow()).length === 1 && teamCommits() === String(Number(commitsBefore) + 1), refusedShare.slice(0, 200));
+    // Step 5 of D18 needs `/delen` and `/share` in the harness (5C): it runs once they are there.
+    if (existsSync(join(repoRoot, "packages/bonzaiwork-harness/harness/commands/delen.md"))) {
+      const named = await inWerkmap("/api/command");
+      check("delen: the werkmap offers /delen and /share", named.includes("delen") && named.includes("share"), named.join(","));
+    } else {
+      console.log("skip delen: /delen and /share are not in the harness of this tree yet (5C)");
+    }
 
     const noTrust = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
     check("there is no route for trust any more", noTrust.status === 404, String(noTrust.status));
