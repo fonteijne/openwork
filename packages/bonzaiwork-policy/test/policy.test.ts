@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { isAllowedProvider, liteLLMProviderEntry, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, SERVER_ENVIRONMENT_DEFAULTS, trimTrailingSlashes } from "../src/index.ts";
+import { isAllowedProvider, liteLLMProviderEntry, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, SERVER_ENVIRONMENT_DEFAULTS, TEAM_ACTION_TITLES, trimTrailingSlashes } from "../src/index.ts";
 
 describe("provider policy", () => {
   test("only litellm is allowed", () => {
@@ -64,4 +64,8 @@ describe("provider policy", () => {
     expect(readPreferredModels(" b , a,,b ")).toEqual(["b", "a"]);
     expect(readPreferredModels("")).toEqual([]);
   });
+});
+
+test("de vaste titels van een actie zonder kaart staan op één plek, voor de server en de demo (fase 6, T6)", () => {
+  expect(TEAM_ACTION_TITLES).toEqual({ todo_done: "Taak afgevinkt", todo_open: "Taak weer open", todo_shared: "Taak gedeeld", note_restored: "Notitie teruggezet" });
 });

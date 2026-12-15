@@ -147,3 +147,4 @@ export const SHARED_FOLDER = "_gedeeld";
 
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
+export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";
