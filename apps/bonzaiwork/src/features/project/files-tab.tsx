@@ -56,6 +56,27 @@ function FileRow(props: { project: Project; file: ProjectFile; chat: string | nu
   );
 }
 
+/** One list of Bestanden, newest first, in pages: each shown Markdown row reads its file for its title. */
+function FileList(props: { project: Project; files: ProjectFile[]; changedIn: Map<string, string> | null; testId: string }) {
+  const openFile = useOpenProjectFile(props.project, null);
+  const opened = useOpenedFile(props.project.id);
+  const [shown, setShown] = useState(PAGE);
+  return (
+    <ul className="flex flex-col" data-testid={props.testId}>
+      {props.files.slice(0, shown).map((file) => (
+        <FileRow key={file.path} project={props.project} file={file} chat={props.changedIn?.get(file.path) ?? null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
+      ))}
+      {props.files.length > shown ? (
+        <li className="pt-3">
+          <Button variant="secondary" size="sm" onClick={() => setShown((count) => count + PAGE)}>
+            {text.more(props.files.length - shown)}
+          </Button>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 /** The session that changed each file, as far as the loaded messages say. */
 export function useChangedIn(projectPath: string): Map<string, string> {
   const messages = useProjectState((state) => state.messages);
@@ -85,17 +106,12 @@ export function FilesTab(props: { project: Project }) {
   const client = useQueryClient();
   const status = useStatus();
   const files = useProjectFiles(props.project.id);
-  const openFile = useOpenProjectFile(props.project, null);
-  const opened = useOpenedFile(props.project.id);
   const changedIn = useChangedIn(props.project.path);
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  // Long folders show in pages: each shown Markdown row reads its file for its title.
-  const [shown, setShown] = useState(PAGE);
   const readOnly = status.data?.readOnly ?? false;
   const sorted = useMemo(() => [...(files.data ?? [])].filter((file) => file.layer === "own").sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
   const fromTeam = useMemo(() => [...(files.data ?? [])].filter((file) => file.layer === "shared").sort((a, b) => b.updatedAt - a.updatedAt), [files.data]);
-  const [teamShown, setTeamShown] = useState(PAGE);
 
   const upload = async (list: FileList) => {
     const items = Array.from(list);
@@ -150,35 +166,11 @@ export function FilesTab(props: { project: Project }) {
           </p>
         ) : sorted.length || fromTeam.length ? (
           <>
-            {sorted.length ? (
-              <ul className="flex flex-col" data-testid="files-list">
-                {sorted.slice(0, shown).map((file) => (
-                  <FileRow key={file.path} project={props.project} file={file} chat={changedIn.get(file.path) ?? null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
-                ))}
-                {sorted.length > shown ? (
-                  <li className="pt-3">
-                    <Button variant="secondary" size="sm" onClick={() => setShown((count) => count + PAGE)}>
-                      {text.more(sorted.length - shown)}
-                    </Button>
-                  </li>
-                ) : null}
-              </ul>
-            ) : null}
+            {sorted.length ? <FileList project={props.project} files={sorted} changedIn={changedIn} testId="files-list" /> : null}
             {fromTeam.length ? (
               <div data-testid="files-shared-section" className={cn(sorted.length > 0 && "pt-8")}>
                 <Section title={text.fromTeam}>
-                  <ul className="flex flex-col" data-testid="files-shared">
-                    {fromTeam.slice(0, teamShown).map((file) => (
-                      <FileRow key={file.path} project={props.project} file={file} chat={null} opened={opened === file.path} onOpen={() => openFile(file.path)} />
-                    ))}
-                    {fromTeam.length > teamShown ? (
-                      <li className="pt-3">
-                        <Button variant="secondary" size="sm" onClick={() => setTeamShown((count) => count + PAGE)}>
-                          {text.more(fromTeam.length - teamShown)}
-                        </Button>
-                      </li>
-                    ) : null}
-                  </ul>
+                  <FileList project={props.project} files={fromTeam} changedIn={null} testId="files-shared" />
                 </Section>
               </div>
             ) : null}
