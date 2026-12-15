@@ -63,12 +63,12 @@
     },
     "command:delen": {
       "versions": {
-        "1.1.0": "748bde9b4d204f2c6c2f8f02040294ab8c9ff2711c03394ba59f12758540856e"
+        "1.1.0": "9e0e9170ce1a731a59dd4337b154dd8ebff8e262a3bdbe31dd3c40478a4d21ef"
       }
     },
     "command:share": {
       "versions": {
-        "1.1.0": "ee7ecaf879b7b4761f9f1cbfcc5fea9298c436590fe835cd5619dd5b952c631f"
+        "1.1.0": "ab35e51fa164ac5faaa5cff787f74c590aa549e73af6e71bcea383f0d1712de7"
       }
     }
   }
