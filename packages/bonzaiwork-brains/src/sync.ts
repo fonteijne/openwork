@@ -788,7 +788,8 @@ export class BrainSync {
       if (this.record.gitConfig !== null) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
       if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
-      if (head.stdout.trim() !== this.record.branch) await this.run(["checkout", "-q", this.record.branch]);
+      // The shared layer has nothing of its own to keep: local changes in the way do not stop it.
+      if (head.stdout.trim() !== this.record.branch) await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
       await this.rememberConfig();
       // The personal brain: a rewritten history is checked again on the next update; it stays
       // stopped until the shared history contains what was shared before (the administrator put it

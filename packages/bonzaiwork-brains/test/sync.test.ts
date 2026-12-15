@@ -515,6 +515,21 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
   });
 
+  test("een andere branch met lokale wijzigingen die botsen: Herstellen zet de kloon toch terug op de stand van het team", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await layer.git(["checkout", "-q", "-b", "ander"]);
+    await layer.write("AGENTS.md", "# Ander\n");
+    await layer.git(["commit", "-q", "-am", "buiten BonzaiWork"]);
+    // Not committed, and in the way of going back to the team's branch.
+    await layer.write("AGENTS.md", "# Half\n");
+    expect((await layer.sync.prepareTurn()).error).toContain("andere versie");
+    expect(await layer.sync.repair()).toMatchObject({ state: "synced", error: null });
+    expect((await layer.git(["symbolic-ref", "--short", "HEAD"])).stdout.trim()).toBe("main");
+    expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
+    expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
+  });
+
   test("een herschreven geschiedenis bij het team: de kloon stopt, en Herstellen neemt de stand van het team over", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n" }, "tweede");
