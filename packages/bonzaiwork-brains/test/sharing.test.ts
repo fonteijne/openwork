@@ -326,7 +326,7 @@ test("shares.json wordt bij het laden opnieuw gecontroleerd zoals bij het voorst
     const count = await teamCount();
     const again = await setup_.restart();
     expect(await again.list()).toEqual([]);
-    expect(logged).toContain("a share proposal in shares.json does not pass the checks; it is left out");
+    expect(logged).toContain("a share proposal in shares.json does not pass the checks; it leaves the list (with a copy when it was approved)");
     expect(await teamCount()).toBe(count);
   }
   expect(existsSync(join(setup_.werkmap, "..", ".opencode"))).toBe(false);

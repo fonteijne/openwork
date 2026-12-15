@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewTree } from "./plain-fs.ts";
-import { blobId, noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
+import { blobId, noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareFailure, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -155,7 +155,7 @@ export type TeamSend =
   | { state: "shared"; commit: string }
   | { state: "waiting" }
   | { state: "conflict"; path: string; by: string | null }
-  | { state: "failed"; problem: ShareProblem; path: string | null; line: number | null };
+  | ({ state: "failed" } & ShareFailure);
 
 /**
  * What `sendToTeam` sends: the notes, the commit message (the title on the card), the author of the click, the

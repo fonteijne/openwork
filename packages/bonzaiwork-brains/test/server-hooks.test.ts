@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { callBrainTool } from "../src/mcp.ts";
@@ -828,4 +829,34 @@ test("een eigen wijziging (Vandaag of een nieuw project) terwijl elders een chat
   await until(async () => Boolean(holding(await entries("ws_mijn"), "taken.md")), "recorded once quiet");
   expect(holding(await entries("ws_mijn"), "taken.md")?.title).toBe("Eigen wijzigingen");
   expect(holding(await entries("ws_mijn"), "10 Projects/Gamma/Gamma.md")?.title).toBe("Eigen wijzigingen");
+});
+
+test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het starten opzij gezet en niet overschreven", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bonzaiwork-r1-"));
+  const state = join(root, "state");
+  await mkdir(state, { recursive: true });
+  const brains = '{"version":1,"author":{"name":"Anna Verzonnen","email":"anna@example.invalid"},"brains":[{"id":"ws_mijn"';
+  const proposals = '[{"id":"pref_1","preference":"Samenvattingen in drie pun';
+  await writeFile(join(state, "brains.json"), brains);
+  await writeFile(join(state, "proposals.json"), proposals);
+  const logged: string[] = [];
+  const own = createBrainsServerHooks({ stateDirectory: state, environment: { PATH: process.env.PATH ?? "", HOME: root } });
+  try {
+    await own.start({
+      port: 4242, readOnly: false, workspaces: () => [], reloadEngineProviders: async () => {}, onSessionActivity: () => () => {},
+      runningSessions: async () => [], sessionInfo: async () => null, updateEngineMcp: async () => true, setEngineGlobalContext: async () => {},
+      log: (_level, message) => { logged.push(message); },
+    });
+    const names = await readdir(state);
+    const aside = async (name: string) => {
+      const found = names.find((candidate) => candidate.startsWith(`${name}.onleesbaar-`));
+      return found ? readFile(join(state, found), "utf8") : null;
+    };
+    expect(await aside("brains.json")).toBe(brains);
+    expect(await aside("proposals.json")).toBe(proposals);
+    expect(logged).toEqual(expect.arrayContaining(["brains.json could not be read; it is kept aside", "proposals.json could not be read; it is kept aside"]));
+  } finally {
+    own.stop();
+    await rm(root, { recursive: true, force: true });
+  }
 });

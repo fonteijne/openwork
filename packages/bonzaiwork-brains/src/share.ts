@@ -47,6 +47,9 @@ export type ShareProblem =
   /** In wat het team al had staat een teken dat BonzaiWork niet doorlaat (D2): `path` en `line` zeggen waar. */
   | "hidden_characters";
 
+/** Why a share did not go, as an outcome says it: the problem, and where (the path, and for a secret the line). */
+export type ShareFailure = { problem: ShareProblem; path: string | null; line: number | null };
+
 export type ShareOutcome = {
   at: number;
   /** De commit in de hoofdbranch van het team (state "shared"). */
@@ -455,7 +458,7 @@ export function countProblem(count: number): "none" | "too_many" | null {
  * (sharing.ts, ronde 7 S1). Een sleutel in een pad wordt niet herhaald (S2); een onzichtbaar teken heet alleen
  * `hidden_characters` als het in een regel van het team staat (D2).
  */
-export function noteOutcome(problem: NoteProblem): { problem: ShareProblem; path: string | null; line: number | null } {
+export function noteOutcome(problem: NoteProblem): ShareFailure {
   if (problem.problem === "total") return { problem: "too_large", path: null, line: null };
   if (problem.problem === "too_large") return { problem: "too_large", path: problem.path, line: null };
   if (problem.problem === "secret") return { problem: "secret", path: problem.path, line: problem.line };

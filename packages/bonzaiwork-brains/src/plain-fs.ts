@@ -151,6 +151,15 @@ export async function writeNewTree(parent: string, name: string, files: Readonly
   }
 }
 
+/** A kept JSON file that holds a list (`shares.json`, `proposals.json`). */
+export const isList = (value: unknown): value is unknown[] => Array.isArray(value);
+
+/** A kept file of the server that could not be read (`readKeptJson`): in the log, as one sentence wherever it is read. */
+export function logKeptProblem(name: string, kept: KeptJson<unknown>, log: (level: "warn" | "error", message: string, fields: Record<string, unknown>) => void): void {
+  if (kept.kind === "aside") log("warn", `${name} could not be read; it is kept aside`, { file: kept.aside });
+  if (kept.kind === "stuck") log("error", `${name} could not be read, or not be put aside; it is not written in this run`, { error: kept.error });
+}
+
 /** What a JSON file the server keeps for itself held at the start (`readKeptJson`). */
 export type KeptJson<T> =
   | { kind: "read"; value: T }

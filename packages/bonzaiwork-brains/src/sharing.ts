@@ -6,10 +6,10 @@ import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
-import { plainFolder, putAside, readKeptJson, writeNewTree } from "./plain-fs.ts";
+import { isList, logKeptProblem, plainFolder, putAside, readKeptJson, writeNewTree } from "./plain-fs.ts";
 import {
   appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
-  shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal,
+  shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareFailure, type ShareOutcome, type ShareProblem, type ShareProposal,
   type ShareProposalView, type ShareRouteError, type ShareState,
 } from "./share.ts";
 import { stampOf, type Author, type BrainSync, type TeamRefusal, type TeamSend } from "./sync.ts";
@@ -54,7 +54,6 @@ const STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "
 const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown", "hidden_characters"];
 
 const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
-const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 function readNote(value: unknown): ShareNote | null {
@@ -127,10 +126,8 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
 /** The notes as they go, for the rules (`notesProblems`): an existing path is one the team had at the proposal (B6). */
 const asChecked = (notes: readonly ShareNote[]): CheckedNote[] => notes.map((note) => ({ path: note.path, content: note.content, team: note.previous, merged: false }));
 
-/** Why a proposal leaves the list, as the outcome the user sees when they had approved it (`retire`). */
-type Why = { problem: ShareProblem; path: string | null; line: number | null };
-
-const UNKNOWN: Why = { problem: "unknown", path: null, line: null };
+/** Why a proposal leaves the list when nothing more is known, as the outcome the user sees when they had approved it (`retire`). */
+const UNKNOWN: ShareFailure = { problem: "unknown", path: null, line: null };
 
 /**
  * Why a proposal that can still go does not pass the rules of a proposal (S4), or null: the title, the number of notes,
@@ -138,7 +135,7 @@ const UNKNOWN: Why = { problem: "unknown", path: null, line: null };
  * `base`, so that the card compares with what the team has (ronde 7, S3). At the start, on what `shares.json` holds,
  * which this run did not check itself.
  */
-function failsChecks(share: ShareProposal): Why | null {
+function failsChecks(share: ShareProposal): ShareFailure | null {
   if (titleProblem(share.title) !== null || countProblem(share.notes.length) !== null) return UNKNOWN;
   const unbound = share.notes.find((note) => (note.base === null || note.previous === null ? note.base !== note.previous : blobId(note.previous, note.base) !== note.base));
   if (unbound) return { problem: "unknown", path: unbound.path, line: null };
@@ -244,6 +241,16 @@ export function createSharing(host: SharingHost) {
   const outcomeOf = (later: boolean): ShareOutcome => ({ at: now(), commit: null, problem: null, path: null, line: null, by: null, keptIn: null, later });
 
   /**
+   * A proposal that ended without going (`retire`, `settle`; its outcome is in the list already): the user's version
+   * goes to the werkmap with `keep()`, and its outcome says where.
+   */
+  async function keepVersion(share: ShareProposal): Promise<ShareProposal | null> {
+    const keptIn = await keep(share);
+    const current = find(share.id);
+    return current?.outcome ? put({ ...current, outcome: { ...current.outcome, keptIn } }) : current ?? null;
+  }
+
+  /**
    * The one place where a proposal leaves the list other than by the user's own "no" (ronde 7, S1, Z2): it lapsed, a
    * new proposal of its chat replaced it, its layer went, or it no longer passes the rules at the start. One that can
    * still go and that the user approved (`approved`, kept in `shares.json`, also from an earlier run) never goes without
@@ -252,7 +259,7 @@ export function createSharing(host: SharingHost) {
    * approved (the card could not show it either), or an outcome that ran its time.
    * Every proposal is taken off the list before anything is awaited, so that it can leave only once.
    */
-  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, Why]>): Promise<void> {
+  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, ShareFailure]>): Promise<void> {
     const kept: ShareProposal[] = [];
     for (const [share, why] of leaving) {
       approvals.delete(share.id);
@@ -264,9 +271,7 @@ export function createSharing(host: SharingHost) {
       }
     }
     for (const share of kept) {
-      const keptIn = await keep(share);
-      const current = find(share.id);
-      if (current?.outcome) put({ ...current, outcome: { ...current.outcome, keptIn } });
+      const keptIn = (await keepVersion(share))?.outcome?.keptIn ?? null;
       host.log("warn", "an approved share proposal could not go; the user's version is kept", { share: share.id, problem: share.outcome?.problem ?? null, keptIn });
     }
   }
@@ -280,9 +285,8 @@ export function createSharing(host: SharingHost) {
     sent.delete(id);
     const outcome = outcomeOf(later);
     if (done.state === "shared") return put({ ...share, state: "shared", outcome: { ...outcome, commit: done.commit } });
-    const keptIn = await keep(share);
-    if (done.state === "conflict") return put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: done.path, by: done.by, keptIn } });
-    return put({ ...share, state: "failed", outcome: { ...outcome, problem: done.problem, path: done.path, line: done.line, keptIn } });
+    if (done.state === "conflict") return keepVersion(put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: done.path, by: done.by } }));
+    return keepVersion(put({ ...share, state: "failed", outcome: { ...outcome, problem: done.problem, path: done.path, line: done.line } }));
   }
 
   /**
@@ -327,11 +331,8 @@ export function createSharing(host: SharingHost) {
       // Unreadable or cut off (X3): never written over. It goes aside, with what may be the only copy of a version.
       const kept = await readKeptJson(host.file, stampOf(now(), true), isList);
       shares = [];
-      if (kept.kind === "aside") host.log("warn", "shares.json could not be read; it is kept aside", { file: kept.aside });
-      if (kept.kind === "stuck") {
-        writable = false;
-        host.log("error", "shares.json could not be read nor put aside; it is not written in this run", { error: kept.error });
-      }
+      logKeptProblem("shares.json", kept, host.log);
+      if (kept.kind === "stuck") writable = false;
       if (kept.kind !== "read") return;
       const read = kept.value.map(readShare).filter((share): share is ShareProposal => share !== null);
       // What this version cannot read is left out of the list; the file as it was goes aside first, never written over (ronde 8, V8).
@@ -346,12 +347,12 @@ export function createSharing(host: SharingHost) {
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
       shares = read.map(reopened);
       // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.
-      const failing: Array<[ShareProposal, Why]> = [];
+      const failing: Array<[ShareProposal, ShareFailure]> = [];
       for (const share of shares) {
         const why = share.state === "open" ? failsChecks(share) : null;
         if (why) failing.push([share, why]);
       }
-      for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it is left out", { share: share.id });
+      for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it leaves the list (with a copy when it was approved)", { share: share.id });
       await retire(failing);
       await prune();
       await save();

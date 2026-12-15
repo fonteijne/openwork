@@ -93,8 +93,10 @@ test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met ee
   await mkdir(state, { recursive: true });
   const broken = '{"version":1,"author":null,"brains":[{"id":"ws_mijn","kind":"personal","path":"/brains/ws_mijn","bra';
   await writeFile(file, broken);
-  expect(await registry.load(Date.UTC(2026, 11, 15, 9))).toEqual({ kind: "aside", aside: `${file}.onleesbaar-20261215-090000` });
-  expect(await readFile(`${file}.onleesbaar-20261215-090000`, "utf8")).toBe(broken);
+  const loaded = await registry.load();
+  expect(loaded).toMatchObject({ kind: "aside" });
+  expect(loaded.kind === "aside" ? await readFile(loaded.aside, "utf8") : null).toBe(broken);
+  expect(loaded.kind === "aside" ? loaded.aside : "").toMatch(/\.onleesbaar-\d{8}-\d{6}$/);
   await registry.upsert(record("ws_alfa", "project"));
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_alfa" }] });
   // Not there: nothing put aside.

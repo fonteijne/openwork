@@ -3,13 +3,11 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readKeptJson } from "../src/plain-fs.ts";
+import { isList, readKeptJson } from "../src/plain-fs.ts";
 
 /** Reading the JSON files the server keeps for itself (`readKeptJson`). */
 let root = "";
 afterEach(async () => { if (root) await rm(root, { recursive: true, force: true }); });
-
-const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 
 test("een bestand met kapotte inhoud gaat opzij; een bestand dat er niet is, is een lege start", async () => {
   root = await mkdtemp(join(tmpdir(), "bonzaiwork-kept-"));

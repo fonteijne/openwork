@@ -23,7 +23,7 @@ import { parseRemote } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
-import { readKeptJson, type KeptJson } from "./plain-fs.ts";
+import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
 import { BrainCloneError, BrainSync, stampOf, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
@@ -562,16 +562,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     await rename(temporary, proposalsFile);
   }
 
-  /** A kept file of the server that could not be read (`readKeptJson`): in the log, never written over. */
-  function keptProblem(name: string, kept: KeptJson<unknown>): void {
-    if (kept.kind === "aside") log("warn", `${name} could not be read; it is kept aside`, { file: kept.aside });
-    if (kept.kind === "stuck") log("error", `${name} could not be read nor put aside; it is not written in this run`, { error: kept.error });
-  }
-
   /** `proposals.json` as it was kept; one that cannot be read is put aside, never written over with an empty list (R1). */
   async function loadProposals(): Promise<void> {
-    const kept = await readKeptJson(proposalsFile, stampOf(Date.now(), true), (value: unknown): value is unknown[] => Array.isArray(value));
-    keptProblem("proposals.json", kept);
+    const kept = await readKeptJson(proposalsFile, stampOf(Date.now(), true), isList);
+    logKeptProblem("proposals.json", kept, log);
     if (kept.kind === "stuck") proposalsWritable = false;
     proposals = kept.kind === "read" ? kept.value.flatMap((item: unknown): PreferenceProposal[] => {
       if (typeof item !== "object" || item === null) return [];
@@ -1432,7 +1426,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           sshCommand: sshCommand(sshOptions), allowFileProtocol,
         });
         await ensureKnownHosts(sshOptions.knownHostsFile);
-        keptProblem("brains.json", await registry.load());
+        logKeptProblem("brains.json", await registry.load(), log);
         await loadProposals();
         await sharing.load();
         await dreaming.load();

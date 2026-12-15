@@ -65,8 +65,8 @@ export class BrainRegistry {
    * `brains.json` as it was kept; one that is there but cannot be read is put aside, never written over with an empty
    * list (`readKeptJson`, as `shares.json`, X3). Says what it found, for the log.
    */
-  async load(now = Date.now()): Promise<KeptJson<Record<string, unknown>>> {
-    const kept = await readKeptJson(this.file, stampOf(now, true), isRecord);
+  async load(): Promise<KeptJson<Record<string, unknown>>> {
+    const kept = await readKeptJson(this.file, stampOf(Date.now(), true), isRecord);
     if (kept.kind === "stuck") this.writable = false;
     if (kept.kind !== "read") return kept;
     const parsed = kept.value;
