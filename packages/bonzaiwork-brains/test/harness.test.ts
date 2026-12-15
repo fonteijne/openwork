@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { HARNESS_VERSION } from "@bonzaiwork/harness";
 
+import { skillFile } from "../src/context-layer.ts";
 import { composeHarness, personalItems, withSoul } from "../src/harness.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
@@ -50,6 +51,20 @@ function caller(current: BrainsServerHooks) {
     return { status: response.status, body: await response.json() };
   };
 }
+
+describe("de beschrijving van een eigen skill (ronde 5, U4)", () => {
+  test("aanhalingstekens, een backslash en een dubbele punt overleven schrijven, lezen en opnieuw schrijven", async () => {
+    const personal = await mkdtemp(join(tmpdir(), "eigen-"));
+    cleanup.push(personal);
+    const description = 'Zeg "hallo" met een \\ en: een dubbele punt';
+    const file = skillFile("groet", description, "\nGroet.\n");
+    await mkdir(join(personal, ".opencode/skills/groet"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/groet/SKILL.md"), file);
+    const read = (await personalItems(personal)).find((item) => item.name === "groet")?.description;
+    expect(read).toBe(description);
+    expect(skillFile("groet", read ?? "", "\nGroet.\n")).toBe(file);
+  });
+});
 
 describe("de BonzaiWork-onderdelen in de config-map", () => {
   test("meegeleverd plus eigen skills, eigen wint bij dezelfde naam; commando's en agent als tekst", async () => {

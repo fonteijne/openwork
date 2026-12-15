@@ -722,14 +722,16 @@ describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1
       ".opencode/commands/goed.md": "---\ndescription: Goed\n---\nTekst\n",
       ".opencode/commands/js.md": "---js\n({ description: \"x\" })\n---\nTekst\n",
       ".opencode/commands/bom.md": "﻿Tekst\n",
+      ".opencode/commands/taal.md": "--- js\ndescription: x\n---\nTekst\n",
+      // Spaces after `---` are no language: the engine reads an ordinary head (ronde 5, U3).
       ".opencode/commands/streep.md": "--- \ndescription: x\n---\nTekst\n",
     });
     const result = await run(at);
-    expect(result.commands).toEqual(["goed"]);
+    expect(result.commands).toEqual(["goed", "streep"]);
     expect(result.skipped).toEqual([
       { kind: "command", name: "bom", reason: "head" },
       { kind: "command", name: "js", reason: "head" },
-      { kind: "command", name: "streep", reason: "head" },
+      { kind: "command", name: "taal", reason: "head" },
     ]);
   });
 

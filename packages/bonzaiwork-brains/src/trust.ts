@@ -105,15 +105,15 @@ export type Head = { kind: "none"; body: string } | { kind: "head"; yaml: string
  * of the head (`---js` is run with `eval`, `---json` is parsed as JSON; `----` is no head), and ends
  * the head at the first line that starts with `---`, whatever follows it there, also directly after
  * the first line (an empty head). So "bad": a byte order mark, a first line that starts with `---`
- * but is not exactly `---` or `----…`, a head without an end, or one that ends in a line that is not
- * exactly `---`. A file whose first line does not start with `---` has no head for gray-matter either.
+ * but is not `---` (spaces or tabs after it are no language, ronde 5 U3) or `----…`, a head without
+ * an end, or one that ends in a line that is not exactly `---`. A file whose first line does not start with `---` has no head for gray-matter either.
  */
 export function frontmatter(text: string): Head {
   if (text.startsWith("﻿")) return { kind: "bad" };
   const firstEnd = text.indexOf("\n");
   const first = (firstEnd < 0 ? text : text.slice(0, firstEnd)).replace(/\r$/, "");
   if (!first.startsWith("---") || first.charAt(3) === "-") return { kind: "none", body: text };
-  if (first !== "---" || firstEnd < 0) return { kind: "bad" };
+  if (!/^---[ \t]*$/.test(first) || firstEnd < 0) return { kind: "bad" };
   // From the newline that ends the first line: gray-matter looks for "\n---" there, that newline included.
   const rest = text.slice(firstEnd);
   const close = rest.indexOf("\n---");
@@ -174,7 +174,7 @@ export function othersText(text: string): TextRisk | null {
 }
 
 /** What a personal brain does not take in from its own repository (`incomingRisk`, `othersText`). */
-export type IncomingRisk = "link" | "name" | "config" | "mcp" | "attributes" | "tools" | "plugin" | "agent" | "engine_file" | TextRisk;
+export type IncomingRisk = "link" | "nested" | "config" | "mcp" | "attributes" | "tools" | "plugin" | "agent" | "engine_file" | TextRisk;
 
 /** The folders the engine reads skills, commands, agents, plugins and settings from, in any case. */
 const ENGINE_FOLDERS = new Set([".opencode", ".claude", ".agents"]);
@@ -188,15 +188,37 @@ function nameKey(part: string): string {
   return part.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[. ]+$/, "").toLowerCase();
 }
 
-/** A Windows short name (`OPENCO~1`): on a disk that makes them, it can be another name of `.opencode`. */
-const SHORT_NAME = /^[^. ]{1,6}~\d{1,6}(?:\.[^.]{0,3})?$/;
+/** Names the rule below looks for; on a disk that makes Windows short names, each can also be read by one. */
+const ENGINE_NAMES = [...ENGINE_FOLDERS, "opencode.json", "opencode.jsonc", ".mcp.json", ".gitattributes"];
+
+/** A Windows short name: up to six characters of the name (or two and four hex digits), `~` and a number, up to three of the extension. */
+const SHORT_NAME = /^([^. ]{1,6})~\d{1,6}(?:\.([^.]{1,3}))?$/;
+
+/**
+ * The name of the engine a part of a path can be a Windows short name of (`OPENCO~1` for `.opencode`,
+ * `MCP~1.JSO` for `.mcp.json`), so that it is treated as that name (ronde 5, U1). An ordinary name with
+ * a tilde (`todo~1.md`, `Q1~2`) is no short name of any of them, and stays what it is.
+ */
+function engineNameOf(key: string): string | null {
+  const short = SHORT_NAME.exec(key);
+  if (!short) return null;
+  const [, start, extension = ""] = short;
+  const hashed = start.length === 6 && /^[0-9a-f]{4}$/.test(start.slice(2));
+  return ENGINE_NAMES.find((name) => {
+    const long = name.replace(/^\.+/, "");
+    const dot = long.lastIndexOf(".");
+    const base = dot > 0 ? long.slice(0, dot) : long;
+    const ext = dot > 0 ? long.slice(dot + 1) : "";
+    return (base.startsWith(start) || hashed && base.startsWith(start.slice(0, 2))) && ext.slice(0, 3) === extension;
+  }) ?? null;
+}
 
 /**
  * What the personal brain takes in from its own repository, by path and kind (delen-op-verzoek fase
  * 4, ronde 4, S1): a list of what may come, so that something new an engine loads is not a new way in.
  * Refused, at any depth and in any case:
  * 1. anything that is not a regular file (a link, mode 120000, or a reference to another repository);
- *    and a part that Windows could read as another name (a short name like `OPENCO~1`);
+ *    a part that Windows could read as one of the names below (a short name like `OPENCO~1`) counts as that name;
  * 2. `opencode.json`, `opencode.jsonc` and `.mcp.json`, in any folder; and `.gitattributes`, which could
  *    make what lands on disk differ from what was checked (ronde 5, T1);
  * 3. anything under a folder `.opencode`, except Markdown under `skill/` or `skills/` and Markdown
@@ -206,9 +228,9 @@ const SHORT_NAME = /^[^. ]{1,6}~\d{1,6}(?:\.[^.]{0,3})?$/;
  * and of the Markdown that 3 and 4 let through, what `othersText` refuses (`incomingTextChecked`).
  */
 export function incomingRisk(path: string, mode: string): IncomingRisk | null {
+  if (mode === "160000") return "nested";
   if (mode !== "100644" && mode !== "100755") return "link";
-  const keys = path.split("/").map(nameKey);
-  if (keys.some((key) => SHORT_NAME.test(key))) return "name";
+  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
   const name = keys[keys.length - 1];
   if (name === "opencode.json" || name === "opencode.jsonc") return "config";
   if (name === ".mcp.json") return "mcp";
@@ -234,7 +256,7 @@ export function incomingRisk(path: string, mode: string): IncomingRisk | null {
 
 /** A file that `incomingRisk` lets through and whose text `othersText` checks: Markdown under `.opencode`, `.claude` or `.agents`. */
 function incomingTextChecked(path: string): boolean {
-  const keys = path.split("/").map(nameKey);
+  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
   return keys[keys.length - 1].endsWith(".md") && keys.slice(0, -1).some((key) => ENGINE_FOLDERS.has(key));
 }
 
@@ -247,6 +269,32 @@ function incomingTextChecked(path: string): boolean {
 export async function personalRefuses(path: string, mode: string, text: () => Promise<string>): Promise<IncomingRisk | null> {
   return incomingRisk(path, mode) ?? (incomingTextChecked(path) ? othersText(await text()) : null);
 }
+
+/** Where the excludes of the personal brain can hide a file of a folder of the engine, in any case (`ls-files` pathspecs). */
+export const ENGINE_FOLDER_PATHSPECS = [...ENGINE_FOLDERS].map((folder) => `:(glob,icase)**/${folder}/**`);
+
+/**
+ * A file the excludes of the personal brain keep out of its history that is reported as staying on
+ * this computer (ronde 5, U2): one in a folder of the engine (a script in an own skill, an agent, a
+ * command in a subfolder). Not what is never the user's work to share: chat attachments, what the
+ * engine installs (`node_modules`), the folders that are never part of it or that the user excluded,
+ * and a project's shared layer and the copies kept of it.
+ */
+export function reportedAsKeptHere(path: string, excluded: readonly string[]): boolean {
+  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
+  const engine = keys.findIndex((key) => ENGINE_FOLDERS.has(key));
+  if (engine < 0 || engine === keys.length - 1) return false;
+  if (keys.includes("node_modules")) return false;
+  if (keys[engine] === ".opencode" && keys[engine + 1] === "openwork") return false;
+  if (keys[0] === KEPT_FOLDER || keys[0] === PROJECTS_FOLDER.toLowerCase() && (keys[2] === KEPT_FOLDER || keys[2] === SHARED_FOLDER.toLowerCase())) return false;
+  return ![...ALWAYS_EXCLUDED_FOLDERS, ...excluded].some((folder) => {
+    const inside = folder.replace(/^\/+|\/+$/g, "");
+    return inside !== "" && (path === inside || path.startsWith(`${inside}/`));
+  });
+}
+
+/** Local copies of work a reset would otherwise overwrite (sync.ts `keepMineApart`, `keepShared`); excluded from sharing. */
+export const KEPT_FOLDER = "_bewaard";
 
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";

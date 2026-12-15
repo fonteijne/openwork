@@ -92,6 +92,7 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   nietgedeeld: {
     on: "personal",
     patch: {
+      state: "synced",
       remote: "git@gitlab.com:bonzai-demo/mijn-agent.git",
       unshared: [
         { path: ".opencode/skills/weekoverzicht/SKILL.md", reason: "runs_or_reads" },

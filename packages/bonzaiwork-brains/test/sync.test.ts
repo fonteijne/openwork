@@ -7,7 +7,7 @@ import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
-import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS } from "../src/sync.ts";
+import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS, type Unshared } from "../src/sync.ts";
 import { othersText } from "../src/trust.ts";
 import type { Git } from "../src/git.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
@@ -261,8 +261,13 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(turn.shared).toBe(true);
     const files = (await world.git.ok(["show", "--name-only", "--format=", "main"], { cwd: world.bare })).trim().split("\n").sort();
     expect(files).toEqual([".opencode/commands/kort.md", ".opencode/skills/pptx/SKILL.md", "10 Projects/Alfa/notulen.md", "knowledge/ok.md"]);
-    // What is not Markdown is never part of a personal brain's history, not even reported (N5).
-    expect(turn.status.unshared).toEqual([{ path: "knowledge/groot.md", reason: "too_large" }]);
+    // What is not Markdown is never part of a personal brain's history, not even reported (N5); in a folder of the engine
+    // it is reported, as everything there another device would not take in (ronde 5, U2). Chat attachments never.
+    expect(turn.status.unshared).toEqual([
+      { path: "knowledge/groot.md", reason: "too_large" },
+      ...[".opencode/commands/sub/dieper.md", ".opencode/notities.md", ".opencode/skills/pptx/maak.py", "10 Projects/Alfa/.opencode/agents/helper.md", "10 Projects/Alfa/.opencode/modes/m.md", "10 Projects/Alfa/.opencode/plugins/p.md"]
+        .map((path): Unshared => ({ path, reason: "runs_or_reads" })),
+    ]);
   });
 
   // Delen-op-verzoek fase 4 (K6): the link to a project's shared layer never takes the team's notes
@@ -364,6 +369,11 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(await onServer(world, "knowledge/x.md")).toBe("x\n");
     expect(await onServer(world, ".opencode/agents/nieuw.md")).toBe("");
     expect(await onServer(world, ".opencode/plugins/nieuw.js")).toBe("");
+    // Reported: it stays on this computer (ronde 5, U2).
+    expect(turn.status.unshared).toEqual([
+      { path: ".opencode/agents/nieuw.md", reason: "runs_or_reads" },
+      { path: ".opencode/plugins/nieuw.js", reason: "runs_or_reads" },
+    ]);
   });
 });
 
@@ -451,6 +461,38 @@ describe("het persoonlijke brein deelt precies wat het zelf zou aannemen (fase 4
     await a.write(path, before.replace("Vat samen.", "Vat kort samen."));
     expect((await a.sync.finishTurn({ title: "Weer gewoon", chatId: "ses_e" })).status).toMatchObject({ state: "synced", unshared: [] });
     expect(await onServer(world, path)).toContain("Vat kort samen.");
+  });
+
+  test("een agent in een map van de engine in een andere schrijfwijze gaat ook niet mee, en staat gemeld (U2)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    const paths = [".OpenCode/agents/x.md", ".opencode /agents/y.md", ".CLAUDE/settings.json", "OPENCO~1/plugin/p.md"];
+    for (const path of paths) await a.write(path, "---\ndescription: x\n---\nTekst\n");
+    await a.write("knowledge/gewoon.md", "gewoon\n");
+    const turn = await a.sync.finishTurn({ title: "Varianten", chatId: "ses_v" });
+    expect(turn.status).toMatchObject({ state: "synced", error: null });
+    expect(turn.status.unshared.map((item) => item.path).sort()).toEqual([...paths].sort());
+    for (const item of turn.status.unshared) expect(item.reason).toBe("runs_or_reads");
+    for (const path of paths) expect(await onServer(world, path)).toBe("");
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await readFile(join(b.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
+  });
+
+  test("een gewone naam met een tilde gaat mee en komt binnen; een korte naam van .opencode niet (U1)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    const ordinary = ["todo~1.md", "v~2.md", "Q1~2/a.md", "NOTITI~1/a.md"];
+    for (const path of ordinary) await a.write(path, "notitie\n");
+    const turn = await a.sync.finishTurn({ title: "Tildes", chatId: "ses_t" });
+    expect(turn.status).toMatchObject({ state: "synced", unshared: [] });
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    for (const path of ordinary) expect(await readFile(join(b.path, path), "utf8")).toBe("notitie\n");
+    await world.seed({ "OPENCO~1/plugin/x.js": "export default {}\n" });
+    const refused = await b.sync.prepareTurn();
+    expect(refused.state).toBe("error");
+    expect(refused.error).toContain("(OPENCO~1/plugin/x.js)");
   });
 
   test("een link naar een notitie gaat niet mee: hij blijft hier en het andere apparaat werkt gewoon bij", async () => {
@@ -592,6 +634,21 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     });
   }
 
+  test("een map die van een andere plek komt (een verwijzing naar een andere repository) heeft een eigen zin (U6)", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await world.seed({ "knowledge/gewoon.md": "gewoon\n" });
+    const commit = (await world.raw(["rev-parse", "HEAD"])).stdout.trim();
+    await world.raw(["update-index", "--add", "--cacheinfo", `160000,${commit},extern`]);
+    await world.raw(["commit", "-q", "-m", "extern"]);
+    await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("extern", "nested"));
+    expect(status.error).toContain("een map die zijn inhoud van een andere plek haalt");
+    expect(status.error).not.toMatch(/\b(git|submodule|repository)\b/i);
+  });
+
   test("een link, waar ook, wordt niet samengevoegd", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
@@ -619,6 +676,9 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
       "10 Projects/Beta/_tools/uitleg.md": "# Uitleg\n",
       // An empty head is a head (J1); `----` is none.
       ".opencode/commands/leeg.md": "---\n---\nVat samen.\n",
+      // Spaces or a tab after the first `---` are no language: the engine reads an ordinary head (ronde 5, U3).
+      ".opencode/commands/spatie.md": "--- \ndescription: Spatie\n---\nVat samen.\n",
+      ".opencode/skills/tab/SKILL.md": "---\t\r\nname: tab\r\ndescription: Tab\r\n---\r\nTekst\r\n",
       ".opencode/skills/streep/SKILL.md": "----\nTekst\n",
       ".claude/agents/helper.md": "---\ndescription: Helpt\n---\nHelp met notities.\n",
       ".agents/skills/plan/SKILL.md": "---\nname: plan\ndescription: Plannen\n---\nMaak een plan.\n",
@@ -1010,6 +1070,28 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       expect(await keptFile(layer, "hernoemd.md")).toBe("werk\n");
     });
   }
+
+  test("een map op de plek van een bestand van het team: een eigen zin, niets weggehaald (U6)", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/a.md": "a\n" });
+    const layer = await world.layer("Laag");
+    await rm(join(layer.path, "knowledge/a.md"));
+    await layer.write("knowledge/a.md/eigen.md", "werk\n");
+    await world.seed({ "knowledge/b.md": "b\n" });
+    const status = await layer.sync.prepareTurn();
+    expect(status).toMatchObject({ state: "error", repairable: false, error: SYNC_MESSAGES.keepFolderInPlace("knowledge/a.md") });
+    expect(status.error).not.toContain("onzichtbare tekens");
+    expect(await readFile(join(layer.path, "knowledge/a.md/eigen.md"), "utf8")).toBe("werk\n");
+    expect(await kept(layer)).toEqual([]);
+  });
+
+  test("de zin bij te veel om te bewaren zegt wat echt helpt, en noemt nooit 0,0 MB (U6)", () => {
+    const small = SYNC_MESSAGES.keepTooMuch({ files: 201, bytes: 402 }, SHARED_KEEP_LIMITS);
+    expect(small).not.toContain("0,0 MB");
+    expect(small).toContain("1 kB");
+    expect(small).toContain("Kopieer eerst wat je wilt houden uit _gedeeld naar je eigen map. Haal daarna de gedeelde laag weg bij het project en voeg hem opnieuw toe");
+    expect(SYNC_MESSAGES.keepTooMuch({ files: 2, bytes: 3 * 1024 * 1024 }, SHARED_KEEP_LIMITS)).toContain("3,0 MB");
+  });
 
   test("lezen in de kloon en schrijven in de werkmap volgen geen link", async () => {
     world = await createWorld();

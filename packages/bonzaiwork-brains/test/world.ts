@@ -110,10 +110,16 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
       const saved: BrainRecord[] = [];
       const werkmap = join(root, `${name}-werkmap`);
       await mkdir(werkmap, { recursive: true });
-      const sync = await BrainSync.clone({
-        git: layerOptions.git ?? git, id: name, remote: url, path, author: author(name), save: async (record) => { saved.push(record); },
+      const options = {
+        git: layerOptions.git ?? git, author: author(name), save: async (record: BrainRecord) => { saved.push(record); },
         retryDelaysMs: layerOptions.retryDelaysMs ?? [60_000], keepIn: layerOptions.keepIn ?? (() => werkmap),
-      });
+      };
+      // As the app does (server-hooks.ts): the clone's BrainSync is put away, the registry starts one from its record (U5).
+      const cloned = await BrainSync.clone({ ...options, id: name, remote: url, path });
+      const record = cloned.snapshot;
+      const checkedOut = cloned.checkout;
+      cloned.dispose();
+      const sync = new BrainSync({ ...options, record, checkedOut });
       await sync.open();
       return { sync, path, gitDir: join(path, ".git"), saved, werkmap, write: writer(path), git: (args) => git.run(args, { cwd: path, config: identity }) };
     },

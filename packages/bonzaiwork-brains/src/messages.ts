@@ -8,7 +8,7 @@ const RUNS = "want het kan iets uitvoeren op deze computer";
 const READS = "want het kan bestanden of gegevens van deze computer aan de AI geven";
 const INCOMING: Record<IncomingRisk, { what: string; why: string }> = {
   link: { what: "een snelkoppeling naar een andere plek", why: READS },
-  name: { what: "een map of bestand met een naam die Windows als een andere naam kan lezen", why: RUNS },
+  nested: { what: "een map die zijn inhoud van een andere plek haalt", why: RUNS },
   config: { what: "een instellingenbestand voor de AI", why: RUNS },
   mcp: { what: "een verbinding met een ander programma (MCP)", why: RUNS },
   attributes: { what: "een bestand dat bepaalt hoe andere bestanden op deze computer worden neergezet", why: RUNS },
@@ -23,8 +23,9 @@ const INCOMING: Record<IncomingRisk, { what: string; why: string }> = {
   config_variable: { what: "een skill of commando dat een bestand of instelling invult (met {file:} of {env:})", why: READS },
 };
 
-/** Bytes as the user reads them: "0,4 MB", "12 MB". */
+/** Bytes as the user reads them: "6 kB", "0,4 MB", "12 MB"; never "0,0 MB" (U6). */
 function megabytes(bytes: number): string {
+  if (bytes < 100 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`;
   const value = bytes / (1024 * 1024);
   return `${value < 10 ? value.toFixed(1).replace(".", ",") : Math.round(value)} MB`;
 }
@@ -103,8 +104,10 @@ export const SYNC_MESSAGES = {
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */
-  keepTooMuch: (found: Amount, limit: Amount) => `Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (${files(found.files)}, ${megabytes(found.bytes)}; hoogstens ${files(limit.files)} en ${megabytes(limit.bytes)}). Er is niets weggehaald en niets bijgewerkt. Kopieer wat je wilt houden uit _gedeeld naar je eigen map; wil je de wijzigingen niet houden, haal de gedeelde laag dan weg bij het project en voeg hem opnieuw toe.`,
+  keepTooMuch: (found: Amount, limit: Amount) => `Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (${files(found.files)}, ${megabytes(found.bytes)}; hoogstens ${files(limit.files)} en ${megabytes(limit.bytes)}). Er is niets weggehaald en niets bijgewerkt. Kopieer eerst wat je wilt houden uit _gedeeld naar je eigen map. Haal daarna de gedeelde laag weg bij het project en voeg hem opnieuw toe: dan staat er weer precies wat het team deelt.`,
   /** A file in a project's shared layer that cannot be kept under its name (ronde 4, J2). */
   keepUnsafeName: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een bestand met een naam die BonzaiWork niet veilig kan bewaren (${path}). Er is niets weggehaald en niets bijgewerkt. Geef het in _gedeeld een naam zonder \\ of onzichtbare tekens, of haal het weg, en probeer het opnieuw.`,
+  /** A folder in a project's shared layer where the team has a file (ronde 5, U6). */
+  keepFolderInPlace: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (${path}). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;

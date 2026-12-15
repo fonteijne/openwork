@@ -483,7 +483,7 @@ type BrainStatus = {
   conflictBy: string | null;      // naam van wie de andere wijziging deed
   merging: boolean;               // beide versies staan in de notities; een chat voegt samen
   error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log
-  unshared: { path: string; reason: "not_markdown" | "too_large" | "runs_or_reads" }[];  // runs_or_reads: persoonlijk brein; wat een ander apparaat niet aanneemt (een link, of tekst die een opdracht kan uitvoeren of een bestand kan aanhalen) blijft hier
+  unshared: { path: string; reason: "not_markdown" | "too_large" | "runs_or_reads" }[];  // runs_or_reads: persoonlijk brein; wat een ander apparaat niet aanneemt (een link, een script of agent in een map van de engine, of tekst die een opdracht kan uitvoeren of een bestand kan aanhalen) blijft hier
   warnings: string[];             // advies dat niets blokkeert (Nederlands)
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
 };

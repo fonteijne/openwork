@@ -1148,8 +1148,8 @@ export const copy = {
     unsharedReason: {
       not_markdown: "geen Markdown",
       too_large: "groter dan 10 MB",
-      // Mijn agent: what another device of the user's would not take in (a link, a shell call, an @-reference) stays here.
-      runs_or_reads: "blijft op deze computer: er staat iets in dat een opdracht kan uitvoeren of een bestand kan aanhalen, en dat stuurt BonzaiWork niet naar een ander apparaat",
+      // Mijn agent: what another device of the user's would not take in (a script, an agent, a shell call, an @-reference) stays here.
+      runs_or_reads: "blijft op deze computer: het kan een opdracht uitvoeren of een bestand aanhalen, en zoiets stuurt BonzaiWork niet naar een ander apparaat",
     },
     // Under a finished turn.
     turnShared: "Gedeeld met het brein",

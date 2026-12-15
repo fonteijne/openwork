@@ -367,10 +367,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   const author = (): Author => registry.author ?? suggestedAuthor(environment) ?? { name: "BonzaiWork", email: "bonzaiwork@localhost" };
 
-  function syncFor(record: BrainRecord): BrainSync {
+  function syncFor(record: BrainRecord, checkedOut?: ReadonlyMap<string, string>): BrainSync {
     if (!git) throw new Error("brains not started");
     return new BrainSync({
-      git, record, author, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record),
+      git, record, author, checkedOut, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record),
       // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
       keepIn: () => (record.kind === "project" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
     });
@@ -679,8 +679,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /** Starts a brain from its record; the record's path is never changed (contract B5). A shared layer is linked into its werkmap. */
-  async function activate(record: BrainRecord): Promise<BrainSync> {
-    const sync = syncFor(record);
+  async function activate(record: BrainRecord, checkedOut?: ReadonlyMap<string, string>): Promise<BrainSync> {
+    const sync = syncFor(record, checkedOut);
     syncs.set(record.id, sync);
     activity.refresh();
     await sync.open().catch((error: unknown) => log("warn", "Brain could not be opened", { brain: record.id, error: String(error) }));
@@ -943,6 +943,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await rm(path, { recursive: true, force: true });
         const cloned = await BrainSync.clone({ git: current, id: workspaceId, remote, path, author, save: async () => {}, log, platform });
         const record = cloned.snapshot;
+        // What git calls changed right after the checkout goes along to the layer the registry starts (U5).
+        const checkedOut = cloned.checkout;
         cloned.dispose();
         // Only for a project that is still there and still wants it: never a layer for a later
         // project on the same folder (the same workspace id).
@@ -960,7 +962,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
             throw error;
           }
           // Registered: the layer is there, whatever comes next.
-          await activate(record).catch((error: unknown) => log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) }));
+          await activate(record, checkedOut).catch((error: unknown) => log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) }));
         })();
         await job.registering;
         if (!job.cancelled) {

@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 
 import { brainPaths, HARNESS_VERSION, harnessItems, type HarnessItemKind } from "@bonzaiwork/harness";
 
+import { frontmatter, headFields } from "./trust.ts";
+
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md §1.3, fase 4 PR A): the
  * shipped skills, commands and agent, plus the user's own skills and commands
@@ -33,10 +35,10 @@ export type ComposedHarness = {
   agents: Record<string, string>;
 };
 
+/** The description in a head, read the way it is written (`skillFile`) and the way the engine reads it: as YAML (ronde 5, U4). */
 function frontmatterDescription(content: string): string {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
-  const line = match?.[1].split(/\r?\n/).find((entry) => entry.startsWith("description:"));
-  return line ? line.slice("description:".length).trim().replace(/^["']|["']$/g, "") : "";
+  const description = headFields(frontmatter(content))?.description;
+  return typeof description === "string" ? description : "";
 }
 
 const TEXT_PROBE = 8 * 1024;

@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
-import { personalExcludes, personalRefuses, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
+import { ENGINE_FOLDER_PATHSPECS, KEPT_FOLDER, personalExcludes, personalRefuses, reportedAsKeptHere, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -54,7 +54,8 @@ export type BrainRecord = {
 /**
  * Why a file of the personal brain stays on this computer: not Markdown, over the size limit, or
  * something the personal brain would refuse to take in from its own repository (`personalRefuses`:
- * a link, or text that can run something or quote a file), so it never stops another device.
+ * a link, a file of the engine that is no skill or command such as a script or an agent, or text that
+ * can run something or quote a file), so it never stops another device.
  */
 export type Unshared = { path: string; reason: "not_markdown" | "too_large" | "runs_or_reads" };
 
@@ -112,6 +113,11 @@ export type BrainSyncOptions = {
    * Null: there is none now, and the clone is not put back.
    */
   keepIn?: () => string | null;
+  /**
+   * A shared layer: what was still called changed right after its clone was made (`checkedOut` of the
+   * BrainSync that `clone` returned), when the app starts the layer anew from its record (ronde 5, U5).
+   */
+  checkedOut?: ReadonlyMap<string, string>;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local" | "incoming";
@@ -127,8 +133,7 @@ const GUARDED: readonly ErrorCause[] = ["config", "remote", "branch", "history"]
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
 
-/** Local copies of work a reset would otherwise overwrite (keepMineApart); excluded from sharing. */
-export const KEPT_FOLDER = "_bewaard";
+export { KEPT_FOLDER };
 
 /**
  * What a shared layer keeps at most in one go of what was changed in it outside BonzaiWork (ronde 4,
@@ -200,6 +205,7 @@ export class BrainSync {
 
   constructor(private readonly options: BrainSyncOptions) {
     this.record = { ...options.record };
+    this.checkedOut = new Map(options.checkedOut ?? []);
     this.git = options.git;
   }
 
@@ -355,7 +361,10 @@ export class BrainSync {
    * hold as recorded (two names the disk sees as one, on macOS or Windows): it is not kept again on
    * every update, as long as it stays as it was. In memory only; after a restart one copy can be kept.
    */
-  private checkedOut = new Map<string, string>();
+  private checkedOut: Map<string, string>;
+
+  /** What `checkedOut` holds now, to start the same shared layer anew without losing it (`BrainSyncOptions.checkedOut`). */
+  get checkout(): ReadonlyMap<string, string> { return new Map(this.checkedOut); }
 
   private async fingerprint(path: string): Promise<string> {
     const content = await readPlainFile(this.record.path, path.split("/"));
@@ -419,8 +428,6 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      // Markdown only, also in the personal brain's own skills and commands: a script there stays on this
-      // computer (reported), because another device of the user's takes nothing else in (ronde 4, S1).
       if (!/\.md$/i.test(path) && !include.has(path)) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
@@ -428,14 +435,7 @@ export class BrainSync {
     if (add.length) {
       await this.ok(["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${add.join("\0")}\0` });
     }
-    // What another device of the user's would refuse to take in is not shared either (ronde 5): one rule,
-    // on exactly what would be recorded. It stays on disk as it is; a version shared before stays shared.
-    const refused = await this.refused(rawEntries(await this.ok(["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev"])));
-    if (refused.length) {
-      await this.ok(["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${refused.map((found) => found.path).join("\0")}\0` });
-      for (const found of refused) unshared.push({ path: found.path, reason: "runs_or_reads" });
-      this.log("info", "personal brain keeps files another device would refuse", { files: refused.map((found) => `${found.path} (${found.risk})`) });
-    }
+    if (!this.receives) await this.keepWhatIsRefused(unshared);
     this.unshared = unshared;
     const staged = splitNul(await this.ok(["diff", "--cached", "--name-only", "-z", "--diff-filter=AM"]));
     const files = await Promise.all(staged.map(async (path) => {
@@ -449,6 +449,25 @@ export class BrainSync {
       return { staged: false, secrets };
     }
     return { staged: (await this.run(["diff", "--cached", "--quiet"])).exitCode === 1 };
+  }
+
+  /**
+   * The personal brain shares exactly what it would take in (ronde 5): one rule (`personalRefuses`),
+   * on exactly what would be recorded. What it refuses is taken out of what is staged and reported;
+   * it stays on disk as it is, and a version shared before stays shared. What the excludes keep out
+   * of the history in a folder of the engine (a script in an own skill, an agent, a command in a
+   * subfolder) is reported the same way (U2), so the devices never differ without the user seeing it.
+   */
+  private async keepWhatIsRefused(unshared: Unshared[]): Promise<void> {
+    const hidden = splitNul(await this.ok(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ...ENGINE_FOLDER_PATHSPECS]));
+    for (const path of hidden) {
+      if (reportedAsKeptHere(path, this.record.excluded)) unshared.push({ path, reason: "runs_or_reads" });
+    }
+    const refused = await this.refused(rawEntries(await this.ok(["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev"])));
+    if (!refused.length) return;
+    await this.ok(["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${refused.map((found) => found.path).join("\0")}\0` });
+    for (const found of refused) unshared.push({ path: found.path, reason: "runs_or_reads" });
+    this.log("info", "personal brain keeps files another device would refuse", { files: refused.map((found) => `${found.path} (${found.risk})`) });
   }
 
   private async commit(message: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
@@ -905,9 +924,10 @@ export class BrainSync {
       const parts = path.split("/");
       const found = await this.sharedFile(parts);
       if (found === "nothing") continue;
-      if (found === "unsafe") {
-        this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepUnsafeName(path.replace(/\p{Cc}/gu, "?")) };
-        this.log("warn", "shared layer not put back: a changed file has a name that cannot be kept", { path });
+      if (found === "unsafe" || found === "folder") {
+        const shown = path.replace(/\p{Cc}/gu, "?");
+        this.problem = { kind: "error", cause: "local", message: found === "folder" ? SYNC_MESSAGES.keepFolderInPlace(shown) : SYNC_MESSAGES.keepUnsafeName(shown) };
+        this.log("warn", "shared layer not put back: a changed path cannot be kept", { path, found });
         return false;
       }
       keep.push({ parts, size: found.size });
@@ -961,9 +981,10 @@ export class BrainSync {
   /**
    * What a path in the clone holds to keep: its size for a regular file under real folders; "nothing"
    * when it is gone or it or a folder on its way is a link; "unsafe" for a name that cannot be kept
-   * as it is (`plainPart`: a backslash, a control character) or for something that is no file.
+   * as it is (`plainPart`: a backslash, a control character) or for something that is no file or folder;
+   * "folder" for a folder where the team has a file (U6).
    */
-  private async sharedFile(parts: readonly string[]): Promise<{ size: number } | "nothing" | "unsafe"> {
+  private async sharedFile(parts: readonly string[]): Promise<{ size: number } | "nothing" | "unsafe" | "folder"> {
     let at = this.record.path;
     for (const [index, part] of parts.entries()) {
       if (!plainPart(part)) return "unsafe";
@@ -973,7 +994,7 @@ export class BrainSync {
       if (index < parts.length - 1) {
         if (!info.isDirectory()) return "nothing";
       } else {
-        return info.isFile() ? { size: info.size } : "unsafe";
+        return info.isFile() ? { size: info.size } : info.isDirectory() ? "folder" : "unsafe";
       }
     }
     return "nothing";
