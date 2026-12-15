@@ -38,13 +38,15 @@ describe("projectFolderName", () => {
   });
 
   test("reserved Windows names are invalid, similar names are not", () => {
-    for (const name of ["CON", "con", "nul.txt", "com¹", "LPT1", "aux", "PRN", "COM9.log"]) {
+    for (const name of ["CON", "con", "nul.txt", "com¹", "LPT1", "aux", "PRN", "COM9.log", "CONIN$", "conout$.md", "CONIN$ .txt"]) {
       expect(projectFolderName(name)).toEqual({ ok: false, reason: "invalid" });
     }
     expect(folder("Console")).toBe("Console");
     expect(folder("Con.txt notes")).toBe(null);
     expect(folder("Contoso.txt")).toBe("Contoso.txt");
     expect(folder("com10")).toBe("com10");
+    expect(folder("CONIN")).toBe("CONIN");
+    expect(folder("conout$x")).toBe("conout$x");
   });
 
   test("a reserved name with spaces before the extension is invalid too", () => {

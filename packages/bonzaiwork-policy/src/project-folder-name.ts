@@ -14,7 +14,7 @@ const WHITESPACE_RUN = /\s+/gu;
 const EDGE_DOTS_AND_SPACES = /^[. ]+|[. ]+$/gu;
 // Names Windows reserves, tested on the part before the first dot without the spaces around it:
 // `nul.txt` and `con .txt` are reserved too.
-const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
+const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/iu;
 // A folder needs something to see: a name of only invisible characters (U+200B, U+0085) or
 // punctuation is no name.
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
