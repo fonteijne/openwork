@@ -177,6 +177,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const anchor = useRef(true);
   /** Placed at the last question and not scrolled by the person since: no "Naar nieuwste bericht" yet. */
   const placed = useRef(false);
+  /** A share card that just appeared: the next placement of a loaded answer shows its top, whatever loaded first (V4). */
+  const revealCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 1100);
@@ -208,6 +210,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     stick.current = true;
     anchor.current = true;
     placed.current = false;
+    revealCard.current = null;
     searchedPages.current = 0;
     setSearchFailed(false);
     setShowJump(false);
@@ -283,6 +286,18 @@ export function SessionView(props: { project: Project; chatId: string }) {
     const element = scroller.current;
     if (!element || view !== "answer") return;
     const atBottom = () => element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+    const card = revealCard.current;
+    if (card && loaded) {
+      // The top of a new proposal is what the person reads first: it wins over the opening place and
+      // the end-follow. Only the chat's own scroll moves, never the app around it (V1).
+      revealCard.current = null;
+      anchor.current = false;
+      placed.current = false;
+      stick.current = false;
+      if (card.isConnected) scrollToTop(element, card, QUESTION_OFFSET_PX);
+      setShowJump(false);
+      return;
+    }
     if (anchor.current) {
       if (!loaded) return;
       anchor.current = false;
@@ -728,75 +743,72 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   {messagesLoading ? <SourcesSkeleton /> : messagesFailed ? loadError : <SourcesView projectId={project.id} chatId={props.chatId} sources={sources} onOpenFile={openFile} />}
                 </div>
               </div>
-            ) : (
-              <div ref={content} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-                <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
-                  {messagesLoading ? (
-                    <div className="flex flex-col gap-4" aria-busy="true">
-                      <Skeleton className="h-4 w-24" />
-                      <Skeleton className="h-9 w-3/4" />
-                      <Skeleton className="mt-6 h-4 w-24" />
-                      <Skeleton className="h-4 w-11/12" />
-                      <Skeleton className="h-4 w-10/12" />
-                      <Skeleton className="h-4 w-7/12" />
-                    </div>
-                  ) : messagesFailed ? (
-                    loadError
-                  ) : (
-                    items.map((item) =>
-                      item.kind === "user" ? (
-                        <UserMessage
-                          key={item.message.id}
-                          message={item.message}
-                          author={authorName}
-                          pending={item.message.id.startsWith("local-")}
-                          optimistic={isOptimistic(item.message)}
-                          onFork={() => void fork(item.message)}
-                          onRevert={running ? undefined : () => void revert(item.message)}
-                          onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
+            ) : null}
+            {/* The answer stays mounted under Bronnen: a share card keeps what was opened, typed and waited for (V4). */}
+            <div ref={content} hidden={view !== "answer"} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
+              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
+                {messagesLoading ? (
+                  <div className="flex flex-col gap-4" aria-busy="true">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-9 w-3/4" />
+                    <Skeleton className="mt-6 h-4 w-24" />
+                    <Skeleton className="h-4 w-11/12" />
+                    <Skeleton className="h-4 w-10/12" />
+                    <Skeleton className="h-4 w-7/12" />
+                  </div>
+                ) : messagesFailed ? (
+                  loadError
+                ) : (
+                  items.map((item) =>
+                    item.kind === "user" ? (
+                      <UserMessage
+                        key={item.message.id}
+                        message={item.message}
+                        author={authorName}
+                        pending={item.message.id.startsWith("local-")}
+                        optimistic={isOptimistic(item.message)}
+                        onFork={() => void fork(item.message)}
+                        onRevert={running ? undefined : () => void revert(item.message)}
+                        onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
+                      />
+                    ) : (
+                      <div key={item.key} className="flex flex-col gap-3">
+                        <AssistantTurn
+                          messages={item.messages}
+                          live={item.key === liveTurn}
+                          stopped={stoppedTurns.includes(item.key)}
+                          projectId={project.id}
+                          actions={turnActions}
+                          openedFile={opened}
                         />
-                      ) : (
-                        <div key={item.key} className="flex flex-col gap-3">
-                          <AssistantTurn
-                            messages={item.messages}
-                            live={item.key === liveTurn}
-                            stopped={stoppedTurns.includes(item.key)}
-                            projectId={project.id}
-                            actions={turnActions}
-                            openedFile={opened}
-                          />
-                          {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
-                        </div>
-                      ),
-                    )
-                  )}
-                  {awaitingFirstStep ? <ThinkingLine /> : null}
-                  {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
-                  {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                  <ChatShareCard
-                    projectId={project.id}
-                    projectName={project.name}
-                    chatId={props.chatId}
-                    onShown={(card) => {
-                      // The top of a new proposal is what the person reads first; the end-follow must not carry the page past it.
-                      stick.current = false;
-                      placed.current = false;
-                      // Only the chat's own scroll moves: scrollIntoView would push the breadcrumb and the tabs out of a low window (V1).
-                      if (scroller.current) scrollToTop(scroller.current, card, QUESTION_OFFSET_PX);
-                    }}
-                  />
-                  {revertAt >= 0 ? (
-                    <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
-                      <RotateCcw className="size-4 shrink-0" />
-                      <span className="min-w-0 flex-1">{copy.chat.revertedBanner}</span>
-                      <Button variant="secondary" size="sm" onClick={() => void unrevert()}>
-                        {copy.chat.restore}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
+                        {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                      </div>
+                    ),
+                  )
+                )}
+                {awaitingFirstStep ? <ThinkingLine /> : null}
+                {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
+                {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
+                <ChatShareCard
+                  projectId={project.id}
+                  projectName={project.name}
+                  chatId={props.chatId}
+                  onShown={(card) => {
+                    revealCard.current = card;
+                    place.current();
+                  }}
+                />
+                {revertAt >= 0 ? (
+                  <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
+                    <RotateCcw className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1">{copy.chat.revertedBanner}</span>
+                    <Button variant="secondary" size="sm" onClick={() => void unrevert()}>
+                      {copy.chat.restore}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            )}
+            </div>
           </div>
 
           {/*

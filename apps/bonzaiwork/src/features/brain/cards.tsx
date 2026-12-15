@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CircleAlert, GitMerge, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -328,8 +328,9 @@ export function BrainCards(props: { projectId: string }) {
 
 /**
  * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
- * the brain's own decision comes first (B11). `onShown` is told when a proposal appears, so the chat
- * can bring its top into view.
+ * the brain's own decision comes first (B11). `onShown` is told when a proposal appears, in the same
+ * layout pass as the chat places its answer, so the chat can bring the card's top into view whatever
+ * loaded first (V4).
  */
 export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onShown?: (card: HTMLElement) => void }) {
   const brain = useBrain(props.projectId);
@@ -340,7 +341,7 @@ export function ChatShareCard(props: { projectId: string; projectName: string; c
   const id = share?.id ?? null;
   const onShown = useRef(props.onShown);
   onShown.current = props.onShown;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (id !== null && holder.current) onShown.current?.(holder.current);
   }, [id]);
   if (!share) return null;
