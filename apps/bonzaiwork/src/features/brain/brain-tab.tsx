@@ -1,10 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, ExternalLink } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrainAuthor, useBrainHistory, useBrains, useStatus } from "~/backend/queries";
-import type { Brain, BrainMode, Project, RemoteCheck } from "~/backend/types";
+import { useBrainAuthor, useBrainHistory, useBrains, useStatus } from "~/backend/queries";
+import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { TopBar } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -12,21 +11,16 @@ import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
-import { Select } from "~/components/ui/select";
-import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { errorText } from "~/lib/errors";
 import { formatDateTime } from "~/lib/format";
 import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
-import { JoinBrainForm } from "./join-brain";
 import { BrainLinkField } from "./link-field";
 import { brainChip, recallTrust, teamOf, useTrustDismissed } from "./model";
-
-const MODES: BrainMode[] = ["auto", "proposal", "manual", "read_only"];
+import { useAddShared } from "./use-add-shared";
 
 /** The group's body: it sits in the settings column of the project, which scrolls and sets the width. */
 function Shell(props: { children: React.ReactNode }) {
@@ -38,87 +32,43 @@ function Shell(props: { children: React.ReactNode }) {
 }
 
 // ---------------------------------------------------------------------------
-// Not a brain yet (brief §6): two rows, each with the one way to become one
+// No shared layer yet (delen-op-verzoek fase 3, weg c): the link, and one button
 // ---------------------------------------------------------------------------
 
-function Publish(props: { project: Project; readOnly: boolean; onDone: () => void }) {
-  const { busy, run, brains } = useBrainAction(props.project.id);
+function AddShared(props: { project: Project; readOnly: boolean }) {
   const [check, setCheck] = useState<RemoteCheck | null>(null);
-  const notEmpty = check?.ok === true && !check.empty;
+  const added = useAddShared(props.project.id);
+  const ok = check?.ok ? check : null;
   return (
-    <div className="rounded-2xl bg-muted/70 p-4" data-testid="brain-publish">
-      <BrainLinkField label={copy.brain.notBrain.publishStep} check={check} onCheck={setCheck} disabled={props.readOnly || busy !== null} autoFocus />
-      {notEmpty ? (
-        <p className="mt-2 text-sm text-destructive-foreground" role="alert">
-          {copy.brain.publishNotEmpty}
-        </p>
-      ) : null}
-      <div className="mt-3 flex items-center gap-2">
-        <Button
-          variant="primary"
-          disabled={props.readOnly || busy !== null || !check?.ok || notEmpty}
-          onClick={() => {
-            if (check?.ok) void run("publish", () => brains.publish(props.project.id, check.sshUrl), copy.brain.published).then(props.onDone);
+    <Section title={copy.brain.shared.title}>
+      <form
+        className="flex flex-col gap-4 py-3"
+        data-testid="brain-add-shared"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ok && !props.readOnly) void added.add(ok.sshUrl);
+        }}
+      >
+        <BrainLinkField
+          check={check}
+          onCheck={(next) => {
+            setCheck(next);
+            added.clearError();
           }}
-        >
-          {copy.brain.notBrain.publish}
-        </Button>
-        <Button variant="quiet" disabled={busy !== null} onClick={props.onDone}>
-          {copy.common.cancel}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function NotABrain(props: { project: Project; readOnly: boolean }) {
-  const backend = useBackend();
-  const candidate = useQuery({ queryKey: keys.brainCandidate(props.project.id), queryFn: () => backend.brains.candidate(props.project.id) });
-  const { busy, run, brains } = useBrainAction(props.project.id);
-  const [open, setOpen] = useState<"publish" | "join" | null>(null);
-  const repository = candidate.data?.repository ?? null;
-  return (
-    <Section title={copy.brain.sectionTitle}>
-      <Row
-        label={copy.brain.notBrain.share}
-        hint={repository?.remote ?? undefined}
-        value={repository && !repository.ssh ? <Locked>{copy.brain.adoptNotSsh}</Locked> : undefined}
-        action={
-          candidate.isLoading ? (
-            <Skeleton className="h-7 w-20" />
-          ) : repository ? (
-            repository.ssh ? (
-              <Button variant="secondary" size="sm" disabled={props.readOnly || busy !== null} onClick={() => void run("adopt", () => brains.adopt(props.project.id), copy.brain.adopted)}>
-                {copy.brain.notBrain.adopt}
-              </Button>
-            ) : undefined
-          ) : (
-            <Button variant="secondary" size="sm" disabled={props.readOnly} aria-expanded={open === "publish"} onClick={() => setOpen(open === "publish" ? null : "publish")}>
-              {copy.brain.notBrain.shareAction}
-            </Button>
-          )
-        }
-      />
-      {open === "publish" ? (
-        <div className="border-b border-border py-3">
-          <Publish project={props.project} readOnly={props.readOnly} onDone={() => setOpen(null)} />
-        </div>
-      ) : null}
-      <Row
-        label={copy.brain.notBrain.join}
-        action={
-          <Button variant="secondary" size="sm" disabled={props.readOnly} aria-expanded={open === "join"} onClick={() => setOpen(open === "join" ? null : "join")}>
-            {copy.brain.notBrain.joinAction}
+          disabled={props.readOnly || added.busy}
+          emptyText={copy.newProject.team.empty}
+        />
+        {added.error ? (
+          <p className="text-sm text-destructive-foreground" role="alert" data-testid="brain-add-shared-error">
+            {added.error}
+          </p>
+        ) : null}
+        <div>
+          <Button type="submit" variant="primary" disabled={props.readOnly || added.busy || !ok} data-testid="brain-add-shared-submit">
+            {added.busy ? copy.brain.fetching : copy.brain.shared.add}
           </Button>
-        }
-      />
-      {open === "join" ? (
-        <div className="py-3">
-          <div className="rounded-2xl bg-muted/70 p-4">
-            <JoinBrainForm onDone={() => setOpen(null)} />
-          </div>
         </div>
-      ) : null}
+      </form>
     </Section>
   );
 }
@@ -135,7 +85,11 @@ function StateLine(props: { brain: Brain }) {
   const team = useMemo(() => teamOf(history.data ?? [], me), [history.data, me]);
   const chip = brainChip(props.brain.status);
   const { status } = props.brain;
-  const sharing = status.remote === null ? copy.brain.tab.localOnly : team.length ? copy.brain.tab.sharedWith(team) : copy.brain.tab.sharedAlone;
+  // A shared layer comes from the team; Mijn agent is shared with whoever its private repository has.
+  const sharing =
+    status.kind === "project"
+      ? team.length ? copy.brain.shared.from(team) : copy.brain.shared.fromTeam
+      : status.remote === null ? copy.brain.tab.localOnly : team.length ? copy.brain.tab.sharedWith(team) : copy.brain.tab.sharedAlone;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="brain-state" data-state={status.state}>
       <BookOpen className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
@@ -170,54 +124,12 @@ function TrustLaterRow(props: { brain: Brain; readOnly: boolean }) {
   );
 }
 
-/** Rows the state carries beyond its word: a proposal to open, files that do not share, warnings. */
+/** Rows the state carries beyond its word: a trust question put aside, files that do not share, warnings. */
 function StateRows(props: { brain: Brain; readOnly: boolean }) {
-  const backend = useBackend();
   const { status } = props.brain;
-  const { busy, run, brains } = useBrainAction(props.brain.projectId);
   const dismissed = useTrustDismissed(props.brain.projectId, status);
   const rows: React.ReactNode[] = [];
   if (dismissed) rows.push(<TrustLaterRow key="trust" brain={props.brain} readOnly={props.readOnly} />);
-  if (status.proposal) {
-    const url = status.proposal.url;
-    rows.push(
-      <Row
-        key="proposal"
-        label={status.proposal.manual ? copy.brain.proposalMake : copy.brain.proposalOpen}
-        action={
-          url ? (
-            <Button variant="secondary" size="sm" onClick={() => backend.desktop.openUrl(url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }))}>
-              <ExternalLink />
-              {status.proposal.manual ? copy.brain.proposalCreate : copy.brain.proposalView}
-            </Button>
-          ) : undefined
-        }
-      />,
-    );
-  }
-  if (status.state === "read_only" && status.mode !== "read_only" && status.remote) {
-    rows.push(
-      <Row
-        key="read-only"
-        label={status.error ?? copy.brain.states.read_only}
-        action={
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={props.readOnly || busy !== null}
-            onClick={() =>
-              void run("proposal", async () => {
-                await brains.setMode(props.brain.projectId, "proposal");
-                return brains.share(props.brain.projectId);
-              }, copy.brain.proposalShared)
-            }
-          >
-            {copy.brain.proposalShare}
-          </Button>
-        }
-      />,
-    );
-  }
   if (status.unshared.length) {
     rows.push(
       <Row
@@ -232,55 +144,43 @@ function StateRows(props: { brain: Brain; readOnly: boolean }) {
   return <div className="border-t border-border">{rows}</div>;
 }
 
-/** Git facts and rare decisions behind one labelled row (P3, C3): link, branch, folder, sharing mode, stop. */
+/**
+ * Facts and the rare decision behind one labelled row (P3, C3): the link, the branch, for Mijn agent
+ * its folder, and for a shared layer the way to remove it. A shared layer's own folder is BonzaiWork's
+ * and is never shown or opened.
+ */
 function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
   const { status } = props.brain;
   const { busy, run, brains } = useBrainAction(props.brain.projectId);
-  const [stopping, setStopping] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const shared = status.kind === "project";
   return (
     <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
       <div className="border-t border-border">
         {status.remote ? <Row label={copy.brain.technical.link} value={<code className="font-mono text-xs">{status.remote}</code>} /> : null}
         {status.remote ? <Row label={copy.brain.technical.branch} value={<code className="font-mono text-xs">{status.branch}</code>} /> : null}
-        <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{props.brain.path}</code>} action={<OpenFolderButton path={props.brain.path} />} />
-        <Row label={copy.brain.technical.lastSync} value={status.lastSyncAt ? formatDateTime(status.lastSyncAt) : copy.brain.never} />
-        {status.remote ? (
+        {shared ? null : <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{props.brain.path}</code>} action={<OpenFolderButton path={props.brain.path} />} />}
+        <Row label={shared ? copy.brain.technical.lastUpdate : copy.brain.technical.lastSync} value={status.lastSyncAt ? formatDateTime(status.lastSyncAt) : copy.brain.never} />
+        {/* The personal brain is not optional: the way to remove it is not offered. */}
+        {shared ? (
           <Row
-            label={copy.brain.technical.mode}
+            label={copy.brain.shared.remove}
             action={
-              <Select
-                label={copy.brain.technical.mode}
-                value={status.mode}
-                disabled={props.readOnly || busy !== null}
-                onValueChange={(value) => {
-                  const mode = MODES.find((entry) => entry === value);
-                  if (mode) void run("mode", () => brains.setMode(props.brain.projectId, mode), copy.settings.saved);
-                }}
-                items={MODES.map((mode) => ({ value: mode, label: copy.brain.modes[mode] }))}
-              />
-            }
-          />
-        ) : null}
-        {/* The personal brain is not optional: the way to stop it is not offered here either. */}
-        {status.kind === "personal" ? null : (
-          <Row
-            label={copy.brain.stopSync}
-            action={
-              <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setStopping(true)}>
-                {copy.brain.stopSync}
+              <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setRemoving(true)}>
+                {copy.brain.shared.remove}
               </Button>
             }
           />
-        )}
+        ) : null}
       </div>
       <ConfirmDialog
-        open={stopping}
-        onOpenChange={setStopping}
-        title={copy.brain.stopSync}
-        body={copy.brain.stopSyncBody}
-        confirmLabel={copy.brain.stopSync}
+        open={removing}
+        onOpenChange={setRemoving}
+        title={copy.brain.shared.remove}
+        body={copy.brain.shared.removeBody}
+        confirmLabel={copy.brain.shared.remove}
         busy={busy !== null}
-        onConfirm={() => void run("stop", () => brains.unregister(props.brain.projectId), copy.brain.stopped).then(() => setStopping(false))}
+        onConfirm={() => void run("remove", () => brains.unregister(props.brain.projectId), copy.brain.shared.removed).then(() => setRemoving(false))}
       />
     </Disclosure>
   );
@@ -290,7 +190,9 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   const { brain, project } = props;
   const { status } = brain;
   const { busy, run, brains } = useBrainAction(project.id);
-  const canShare = status.mode !== "read_only" && status.remote !== null && status.state !== "conflict" && status.state !== "error";
+  // A shared layer only receives: "Nu bijwerken" is all it has. Mijn agent with a private repository shares too.
+  const shared = status.kind === "project";
+  const canShare = !shared && status.remote !== null && status.state !== "conflict" && status.state !== "error";
   const pendingShare = status.ahead > 0 || status.state === "offline";
   return (
     <>
@@ -303,7 +205,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
                 {copy.brain.tab.updateNow}
               </Button>
               {canShare && pendingShare ? (
-                <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.shared)}>
+                <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.sharedDone)}>
                   <ArrowUpFromLine />
                   {status.state === "offline" || status.state === "read_only" ? copy.brain.retry : copy.brain.tab.shareNow}
                 </Button>
@@ -317,17 +219,18 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         <BrainAttentionCard projectId={project.id} link={false} />
         <StateRows brain={brain} readOnly={props.readOnly} />
       </div>
-      <HistorySection projectId={project.id} readOnly={props.readOnly} />
+      <HistorySection projectId={project.id} readOnly={props.readOnly} restorable={!shared} />
       <TechnicalDetails brain={brain} readOnly={props.readOnly} />
     </>
   );
 }
 
 /**
- * Project · Brein (brief §6, §8): the state line with the team, the one "Actie nodig" object on
- * top when the user has to act, the history, and the git facts behind "Technische details" (P3). A project that is not a brain gets two rows: share
- * this project as a brain, or fetch the team's brain, in one step. With brains off, both rows
- * stay visible with a lock and the reason (P4, C5).
+ * Project · Brein (brief §6, §8): a project without a shared layer gets the link and one button,
+ * "Gedeelde laag toevoegen". With one: the state line with the team, the one "Actie nodig" object
+ * on top when the user has to act, the team's history, and the facts and the way to remove it
+ * behind "Technische details" (P3). Mijn agent keeps its own overview. With brains off the section
+ * stays visible with a lock and the reason (P4, C5).
  */
 export function BrainTab(props: { project: Project }) {
   const backend = useBackend();
@@ -339,9 +242,8 @@ export function BrainTab(props: { project: Project }) {
   if (!backend.capabilities.brains) {
     return (
       <Shell>
-        <Section title={copy.brain.sectionTitle}>
-          <Row label={copy.brain.notBrain.share} value={<Locked>{copy.brain.locked}</Locked>} />
-          <Row label={copy.brain.notBrain.join} value={<Locked>{copy.brain.locked}</Locked>} />
+        <Section title={copy.brain.shared.title}>
+          <Row label={copy.brain.shared.add} value={<Locked>{copy.brain.locked}</Locked>} />
         </Section>
       </Shell>
     );
@@ -357,5 +259,5 @@ export function BrainTab(props: { project: Project }) {
       </Shell>
     );
   }
-  return <Shell>{brain ? <BrainOverview project={props.project} brain={brain} readOnly={readOnly} /> : <NotABrain project={props.project} readOnly={readOnly} />}</Shell>;
+  return <Shell>{brain ? <BrainOverview project={props.project} brain={brain} readOnly={readOnly} /> : <AddShared project={props.project} readOnly={readOnly} />}</Shell>;
 }

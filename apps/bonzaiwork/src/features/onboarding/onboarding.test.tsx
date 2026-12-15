@@ -214,15 +214,30 @@ describe("De eerste start", () => {
     expect(attempts).toBe(2);
   });
 
-  it("gaat na een naam die al bestaat verder met het persoonlijke brein dat er al is", async () => {
+  it("zet het eerste project als werkmap in Mijn agent, in 10 Projects", async () => {
     const backend = empty();
     await render(backend);
-    // Het eerste project mag niet dezelfde naam krijgen als je agent.
-    type(field("project-name"), copy.brain.personalName);
+    type(field("project-name"), "Offertes");
     type(field("litellm-key-input"), GOOD_KEY);
     await begin();
-    await until(() => alertText().length > 0 || document.body.textContent?.includes(copy.brain.personalName) === true);
+    await until(async () => window.location.hash.startsWith("#/p/"));
+    const { projects, personal } = await snapshot(backend);
+    const agent = projects.find((project) => project.id === personal[0]?.projectId);
+    expect(agent?.path).toBe("/Users/demo/BonzaiWork/Mijn agent");
+    expect(projects.find((project) => project.name === "Offertes")?.path).toBe(`${agent?.path}/10 Projects/Offertes`);
+    // Het eerste project kiest geen eigen map: er is niets om te kiezen.
+    expect(document.body.textContent).not.toContain("Pad naar een bestaande map");
+  });
+
+  it("gaat na een naam waar geen map van te maken is verder met het persoonlijke brein dat er al is", async () => {
+    const backend = empty();
+    await render(backend);
+    // Alleen tekens die wegvallen: geen geldige mapnaam.
+    type(field("project-name"), "...");
+    type(field("litellm-key-input"), GOOD_KEY);
+    await begin();
     await until(async () => (await snapshot(backend)).personal.length === 1 && document.querySelector('[data-testid="project-name"]')?.getAttribute("aria-invalid") === "true");
+    expect(document.body.textContent).toContain(copy.newProject.nameInvalid);
     expect(window.location.hash).toBe("#/welkom");
     expect((await snapshot(backend)).projects).toHaveLength(1);
 
@@ -272,28 +287,31 @@ describe("De eerste start", () => {
     expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
   });
 
-  it("maakt op een server zonder breinen alleen het project, zoals eerst", async () => {
+  it("zegt op een server zonder breinen dat een project maken nog niet kan, en raakt geen brein aan", async () => {
     const backend = empty();
     let touched = false;
     const watch = <T extends unknown[], R>(call: (...args: T) => R) => (...args: T): R => { touched = true; return call(...args); };
+    // Een project is een werkmap in Mijn agent: zonder breinen op de server is er niets om het in te zetten.
+    const unsupported = new BackendError("unsupported", "Een project maken is in deze versie van de app nog niet beschikbaar.", 501);
     await render({
       ...backend,
       capabilities: { ...backend.capabilities, brains: false },
+      projects: { ...backend.projects, create: async () => { throw unsupported; } },
       brains: { ...backend.brains, list: watch(backend.brains.list), register: watch(backend.brains.register) },
     });
     type(field("project-name"), "Offertes");
     type(field("litellm-key-input"), GOOD_KEY);
     await begin();
-    await until(async () => window.location.hash.startsWith("#/p/"));
+    await until(() => alertText().includes("nog niet beschikbaar"));
     expect(touched).toBe(false);
-    expect((await backend.projects.list()).map((project) => project.name)).toEqual(["Offertes"]);
+    expect(await backend.projects.list()).toEqual([]);
   });
 
   it("zegt in gewone woorden dat er geen map is, zonder naar instellingen te verwijzen die hier nog niet bereikbaar zijn", async () => {
     const backend = empty();
     await render({
       ...backend,
-      projects: { ...backend.projects, create: async () => { throw new BackendError("folder_required", "Kies een map voor dit project of stel een standaardmap in bij Instellingen.", 400); } },
+      projects: { ...backend.projects, createPersonal: async () => { throw new BackendError("folder_required", "Kies een map voor je agent of stel een standaardmap in bij Instellingen.", 400); } },
     });
     type(field("project-name"), "Offertes");
     type(field("litellm-key-input"), GOOD_KEY);

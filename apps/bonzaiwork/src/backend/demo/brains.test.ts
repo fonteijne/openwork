@@ -1,11 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendError } from "../types";
 import { createDemoBackend } from "./index";
 
+// The demo waits like the real app does (a fetch takes seconds). Time runs on a ticker, so the file takes
+// a fraction of that: the timers the demo sets fire as soon as their virtual moment is there.
+const realInterval = globalThis.setInterval;
+const realClear = globalThis.clearInterval;
+let ticker: ReturnType<typeof setInterval> | undefined;
+beforeEach(() => {
+  vi.useFakeTimers();
+  ticker = realInterval(() => vi.advanceTimersByTime(100), 1);
+});
+afterEach(() => {
+  if (ticker) realClear(ticker);
+  vi.useRealTimers();
+});
+
 // The full demo runs without a browser, and so without storage: every backend starts from its seed.
 const demo = (empty: boolean) => createDemoBackend({ empty, keyMode: "workspace", engineV2: false, noPreferred: false });
-const project = (name: string) => ({ name, description: null, color: "jade" as const, icon: "folder" as const, folderPath: null, instructions: null, defaultModel: null, allowedModels: null });
+const project = (name: string) => ({ name, description: null, color: "jade" as const, icon: "folder" as const, instructions: null, defaultModel: null, allowedModels: null });
+const personalInput = (name: string) => ({ name, color: "jade" as const, icon: "folder" as const, allowedModels: null });
 
 describe("demo: het persoonlijke brein", () => {
   it("is er altijd in de gewone demo", async () => {
@@ -52,7 +67,7 @@ describe("demo: het persoonlijke brein", () => {
 
   it("ontstaat in de lege demo door een project te registreren, en dan telt hij", async () => {
     const backend = demo(true);
-    const made = await backend.projects.create(project("Mijn agent"));
+    const made = await backend.projects.createPersonal(personalInput("Mijn agent"));
     await backend.brains.register(made.id, { kind: "personal" });
     expect((await backend.brains.list()).map((brain) => [brain.projectId, brain.status.kind])).toEqual([[made.id, "personal"]]);
     expect((await backend.brains.harness()).personalId).toBe(made.id);
@@ -60,12 +75,203 @@ describe("demo: het persoonlijke brein", () => {
 
   it("weigert een tweede, laat het eerste ongemoeid bij nogmaals registreren, en kent geen project dat niet bestaat", async () => {
     const backend = demo(true);
-    const first = await backend.projects.create(project("Mijn agent"));
+    const first = await backend.projects.createPersonal(personalInput("Mijn agent"));
     await backend.brains.register(first.id, { kind: "personal" });
     await backend.brains.register(first.id, { kind: "personal" });
-    const other = await backend.projects.create(project("Ander"));
+    const other = await backend.projects.createPersonal(personalInput("Ander"));
     expect(await backend.brains.register(other.id, { kind: "personal" }).catch((error: unknown) => error)).toMatchObject({ code: "personal_exists" });
     expect((await backend.brains.list()).filter((brain) => brain.status.kind === "personal")).toHaveLength(1);
     expect(await demo(true).brains.register("p-bestaat-niet", { kind: "personal" }).catch((error: unknown) => error)).toMatchObject({ code: "workspace_not_found" });
   });
+});
+
+const SSH = (name: string) => `git@gitlab.com:bonzai-demo/${name}.git`;
+const KNOWN_PERSONAL = "/Users/demo/BonzaiWork/Mijn agent";
+
+/** Waits for a fetch to end, the way the app does. */
+const fetched = async (backend: ReturnType<typeof demo>, projectId: string, url: string) => {
+  const { jobId } = await backend.brains.addShared(projectId, url);
+  return { jobId, job: await backend.brains.job(jobId) };
+};
+
+describe("demo: een project is een werkmap in Mijn agent", () => {
+  it("zet elk project in 10 Projects, ook de gezaaide, en Mijn agent zelf erbuiten", async () => {
+    const backend = demo(false);
+    const projects = await backend.projects.list();
+    expect(projects.find((entry) => entry.id === "p-mijn-brein")?.path).toBe(KNOWN_PERSONAL);
+    for (const entry of projects.filter((candidate) => candidate.id !== "p-mijn-brein")) {
+      expect(entry.path).toBe(`${KNOWN_PERSONAL}/10 Projects/${entry.name}`);
+    }
+  });
+
+  it("weg a: een nieuw project zonder gedeelde laag krijgt zijn map, hub en instructies, en legt dat vast in Mijn agent", async () => {
+    const backend = demo(false);
+    const made = await backend.projects.create({ ...project("Nieuwe offerte"), instructions: "Schrijf in de u-vorm." });
+    expect(made.path).toBe(`${KNOWN_PERSONAL}/10 Projects/Nieuwe offerte`);
+    expect((await backend.config.files(made.id)).map((file) => file.path).sort()).toEqual(["AGENTS.md", "Nieuwe offerte.md"]);
+    // Geen gedeelde laag: het project is geen brein, en hangt niet aan het team.
+    expect((await backend.brains.list()).some((brain) => brain.projectId === made.id)).toBe(false);
+    // De server legt de hub en de regel in de Index vast als "Eigen wijzigingen" van Mijn agent.
+    const history = await backend.brains.history("p-mijn-brein");
+    expect(history[0]).toMatchObject({ title: "Eigen wijzigingen", files: ["10 Projects/Nieuwe offerte/Nieuwe offerte.md", "_system/Index.md"] });
+  });
+
+  it("de naam is geen geldige mapnaam, te lang, of bestaat al (ook bij de gearchiveerde, en als 'A/B' en 'A-B')", async () => {
+    const backend = demo(false);
+    const refused = async (name: string) => backend.projects.create(project(name)).then(() => null, (error: unknown) => error);
+    expect(await refused("...")).toMatchObject({ code: "invalid_name", status: 400 });
+    expect(await refused("CON")).toMatchObject({ code: "invalid_name" });
+    expect(await refused("A".repeat(81))).toMatchObject({ code: "name_too_long", status: 400 });
+    expect(await backend.projects.create(project("A".repeat(80)))).toMatchObject({ name: "A".repeat(80) });
+    expect(await refused("offertes 2026")).toMatchObject({ code: "project_exists", status: 409 });
+    // Verwijderd: de map is vrij; gearchiveerd: de map is bezet.
+    expect(await refused("Verhuizing kantoor")).toMatchObject({ code: "project_exists" });
+    await backend.projects.create(project("Klant A/B"));
+    expect(await refused("Klant A-B")).toMatchObject({ code: "project_exists" });
+    // Niets is dubbel gemaakt.
+    expect((await backend.projects.list()).filter((entry) => /^Klant A/.test(entry.name))).toHaveLength(1);
+  });
+
+  it("zonder Mijn agent (de lege demo) maakt een project niets: personal_missing", async () => {
+    const backend = demo(true);
+    expect(await backend.projects.create(project("Offertes")).catch((error: unknown) => error)).toMatchObject({ code: "personal_missing", status: 409 });
+    expect(await backend.projects.list()).toEqual([]);
+  });
+
+  it("de eerste start: Mijn agent in de standaardmap, daarna het eerste project in 10 Projects", async () => {
+    const backend = demo(true);
+    const agent = await backend.projects.createPersonal(personalInput("Mijn agent"));
+    expect(agent.path).toBe(KNOWN_PERSONAL);
+    await backend.brains.register(agent.id, { kind: "personal" });
+    const first = await backend.projects.create(project("Offertes"));
+    expect(first.path).toBe(`${KNOWN_PERSONAL}/10 Projects/Offertes`);
+  });
+
+  it("een project verwijderen haalt eerst de gedeelde laag weg; de werkmap blijft, en de naam is weer vrij", async () => {
+    const backend = demo(false);
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-offertes")).toBe(true);
+    await backend.projects.remove("p-offertes");
+    expect((await backend.projects.list()).some((entry) => entry.id === "p-offertes")).toBe(false);
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-offertes")).toBe(false);
+    expect(await backend.projects.create(project("Offertes 2026"))).toMatchObject({ path: `${KNOWN_PERSONAL}/10 Projects/Offertes 2026` });
+  });
+});
+
+describe("demo: de gedeelde laag", () => {
+  it("is een kloon in BonzaiWorks eigen map die alleen ontvangt; de gezaaide staan buiten Mijn agent", async () => {
+    const backend = demo(false);
+    const layers = (await backend.brains.list()).filter((brain) => brain.status.kind === "project");
+    expect(layers.map((brain) => [brain.projectId, brain.path])).toEqual([
+      ["p-service", "/Users/demo/.bonzaiwork/shared/p-service"],
+      ["p-offertes", "/Users/demo/.bonzaiwork/shared/p-offertes"],
+    ]);
+    // Wat de kloon heeft is het werk van het team, nooit een beurt van de gebruiker zelf.
+    for (const brain of layers) {
+      const history = await backend.brains.history(brain.projectId);
+      expect(history.length).toBeGreaterThan(0);
+      expect(history.every((entry) => entry.chatId === null && entry.author !== "Jij")).toBe(true);
+    }
+  });
+
+  it("weg c: een gedeelde laag toevoegen haalt hem op en koppelt hem aan het project", async () => {
+    const backend = demo(false);
+    const { job } = await fetched(backend, "p-website", SSH("website"));
+    expect(job).toMatchObject({ state: "done", error: null, status: { kind: "project", remote: SSH("website") } });
+    const layer = (await backend.brains.list()).find((brain) => brain.projectId === "p-website");
+    expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "project", state: "needs_trust" } });
+    expect((await backend.brains.history("p-website")).map((entry) => entry.author)).toContain("Sanne de Vries");
+  }, 15_000);
+
+  it("een tweede vraag tijdens het ophalen geeft hetzelfde jobId; daarna is er al een laag", async () => {
+    const backend = demo(false);
+    const first = await backend.brains.addShared("p-website", SSH("website"));
+    const second = await backend.brains.addShared("p-website", SSH("website"));
+    expect(second.jobId).toBe(first.jobId);
+    await backend.brains.job(first.jobId);
+    expect(await backend.brains.addShared("p-website", SSH("website")).catch((error: unknown) => error)).toMatchObject({ code: "already_shared", status: 409 });
+    expect(await backend.brains.addShared("p-offertes", SSH("offertes")).catch((error: unknown) => error)).toMatchObject({ code: "already_shared" });
+  }, 15_000);
+
+  it("een lege plek wordt ingericht: de geschiedenis begint met 'Brein ingericht', zonder iets te vertrouwen", async () => {
+    const backend = demo(false);
+    const { job } = await fetched(backend, "p-website", SSH("leeg"));
+    expect(job.status).toMatchObject({ kind: "project", state: "synced", pendingTrust: [] });
+    expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Brein ingericht"]);
+  }, 15_000);
+
+  it("een plek die geen teambrein is: het ophalen mislukt met de zin van de server, en er blijft niets achter", async () => {
+    const backend = demo(false);
+    const { job } = await fetched(backend, "p-website", SSH("geen-brein"));
+    expect(job).toMatchObject({ state: "failed", error: "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.", status: null });
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    // Een andere link werkt daarna, op hetzelfde project.
+    expect((await fetched(backend, "p-website", SSH("website"))).job.state).toBe("done");
+  }, 15_000);
+
+  it("zonder verbinding mislukt het ophalen; de tweede poging haalt opnieuw op en slaagt, zonder iets dubbel te maken", async () => {
+    const backend = demo(false);
+    const first = await fetched(backend, "p-website", SSH("mislukt"));
+    expect(first.job).toMatchObject({ state: "failed", error: "Geen verbinding met de server van dit brein." });
+    const second = await fetched(backend, "p-website", SSH("mislukt"));
+    expect(second.jobId).not.toBe(first.jobId);
+    expect(second.job.state).toBe("done");
+    expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);
+  }, 15_000);
+
+  it("een onderbroken ophalen (de server herstartte) is weg: 404 job_not_found, en opnieuw proberen gaat verder", async () => {
+    const backend = demo(false);
+    const { jobId } = await backend.brains.addShared("p-website", SSH("onderbroken"));
+    expect(await backend.brains.job(jobId).catch((error: unknown) => error)).toMatchObject({ code: "job_not_found", status: 404 });
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    expect((await fetched(backend, "p-website", SSH("onderbroken"))).job.state).toBe("done");
+  }, 15_000);
+
+  it("stopt het wachten zonder het ophalen te stoppen: de laag wordt zelf gekoppeld", async () => {
+    const backend = demo(false);
+    const { jobId } = await backend.brains.addShared("p-website", SSH("website"));
+    const controller = new AbortController();
+    const waiting = backend.brains.job(jobId, controller.signal).catch((error: unknown) => error);
+    controller.abort();
+    expect(await waiting).toBeInstanceOf(DOMException);
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 2_300));
+    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")).toMatchObject({ status: { kind: "project" } });
+  }, 15_000);
+
+  it("kent de vangrails van de server: onbekend project, Mijn agent zelf, een project buiten Mijn agent, en Mijn agent ontbreekt", async () => {
+    const backend = demo(false);
+    expect(await backend.brains.addShared("p-bestaat-niet", SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "workspace_not_found", status: 404 });
+    expect(await backend.brains.addShared("p-mijn-brein", SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "not_a_project_folder", status: 409 });
+    const empty = demo(true);
+    const stray = await empty.projects.createPersonal(personalInput("Los"));
+    expect(await empty.brains.addShared(stray.id, SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "personal_missing", status: 409 });
+    const agent = await empty.projects.createPersonal(personalInput("Mijn agent"));
+    await empty.brains.register(agent.id, { kind: "personal" });
+    expect(await empty.brains.addShared(stray.id, SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "not_a_project_folder" });
+  });
+
+  it("alleen ontvangen: delen, oplossen, terugzetten, uitsluiten en koppelen geven 409 receive_only; bijwerken en herstellen kunnen", async () => {
+    const backend = demo(false);
+    const refused = (attempt: () => Promise<unknown>) => attempt().then(() => null, (error: unknown) => error);
+    for (const attempt of [
+      () => backend.brains.share("p-service"),
+      () => backend.brains.restore("p-service", "d4e5f6a", null),
+      () => backend.brains.mergeWithAi("p-service"),
+      () => backend.brains.keepMineApart("p-service"),
+      () => backend.brains.setExcluded("p-service", ["Klanten"]),
+      () => backend.brains.attachRemote("p-service", SSH("x")),
+    ]) {
+      expect(await refused(attempt)).toMatchObject({ code: "receive_only", status: 409 });
+    }
+    expect(await backend.brains.prepare("p-service", "")).toMatchObject({ waited: "updated", status: { kind: "project", state: "synced" } });
+    expect(await backend.brains.repair("p-service")).toMatchObject({ kind: "project" });
+  });
+
+  it("'Gedeelde laag weghalen' haalt de laag weg en laat het project staan; opnieuw toevoegen kan", async () => {
+    const backend = demo(false);
+    await backend.brains.unregister("p-offertes");
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-offertes")).toBe(false);
+    expect((await backend.projects.list()).some((entry) => entry.id === "p-offertes")).toBe(true);
+    expect((await fetched(backend, "p-offertes", SSH("offertes"))).job.state).toBe("done");
+  }, 15_000);
 });

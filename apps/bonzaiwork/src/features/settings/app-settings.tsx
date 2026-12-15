@@ -24,7 +24,6 @@ import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 import { DreamingSection } from "../brain/dreaming-settings";
 import { BrainsAppSection } from "../brain/brains-section";
 import { AgentAppSection } from "../today/agent-settings";
-import { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER } from "../projects/new-project-dialog";
 import { attempt, InlineTextRow, KeyForm } from "./shared";
 import { MethodsSection } from "./werkwijzen";
 
@@ -126,8 +125,12 @@ function AccessGroup() {
 }
 
 // ---------------------------------------------------------------------------
-// Weergave: theme, language (locked), the default folder for new projects
+// Weergave: theme, language (locked), the folder of Mijn agent
 // ---------------------------------------------------------------------------
+
+/** Where Mijn agent is made on the first start; the projects are folders in it, not in the default folder. */
+const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
+const FALLBACK_FOLDER = "~/BonzaiWork";
 
 function AppearanceGroup() {
   const theme = useTheme();

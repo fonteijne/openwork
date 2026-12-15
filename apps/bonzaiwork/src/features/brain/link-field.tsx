@@ -10,13 +10,21 @@ import { errorText } from "~/lib/errors";
 
 
 /**
- * The link to a shared brain (brains plan §4.1). Joining is one step (brief §8): the check runs by
+ * The link to a team's brain (brains plan §4.1). Adding it is one step (brief §8): the check runs by
  * itself when the link is pasted or the field loses focus, so access problems show here in the
- * user's words before anything is cloned (DESIGN.md C6) and nobody presses a test button first.
+ * user's words before anything is fetched (DESIGN.md C6) and nobody presses a test button first.
  * An unknown server shows its fingerprint once; the user confirms it before the app connects
  * (plan §3.3). The same field serves the personal brain's private repository (assessment I-8).
  */
-export function BrainLinkField(props: { check: RemoteCheck | null; onCheck: (check: RemoteCheck | null) => void; disabled?: boolean; label?: string; autoFocus?: boolean }) {
+export function BrainLinkField(props: {
+  check: RemoteCheck | null;
+  onCheck: (check: RemoteCheck | null) => void;
+  disabled?: boolean;
+  label?: string;
+  autoFocus?: boolean;
+  /** What to say about an empty place; where BonzaiWork sets it up it says so. */
+  emptyText?: string;
+}) {
   const backend = useBackend();
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,7 +121,7 @@ export function BrainLinkField(props: { check: RemoteCheck | null; onCheck: (che
               </span>
             ) : message ? (
               <Button variant="quiet" size="sm" disabled={props.disabled || !url.trim()} onClick={() => { tested.current = null; void test(url); }}>
-                {copy.brain.join.retest}
+                {copy.brain.retest}
               </Button>
             ) : null}
           </div>
@@ -122,7 +130,7 @@ export function BrainLinkField(props: { check: RemoteCheck | null; onCheck: (che
       {check?.ok ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-4" role="status" data-testid="brain-link-ok">
           <Check className="text-jade-11" />
-          {check.empty ? copy.brain.connectionEmpty : copy.brain.connectionOk}
+          {check.empty ? (props.emptyText ?? copy.brain.connectionEmpty) : copy.brain.connectionOk}
         </p>
       ) : null}
       {host ? (

@@ -15,12 +15,12 @@ import { fileName } from "~/lib/tools";
 /** The status in the pill's words (brains plan §8.2); the Details column and the tab share it. */
 export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
   const states = copy.brain.states;
-  if (status.proposal && status.state === "ahead") return status.proposal.manual ? copy.brain.proposalMake : copy.brain.proposalOpen;
   switch (status.state) {
     case "synced":
       return states.synced(status.lastSyncAt ? relativeTime(status.lastSyncAt, now) : null);
     case "syncing":
-      return states.syncing;
+      // A shared layer only receives: it is brought up to date, never shared.
+      return status.kind === "project" ? states.syncingShared : states.syncing;
     case "behind":
       return states.behind(status.behind);
     case "ahead":
@@ -43,11 +43,10 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
 /**
  * How a stopped brain starts again (issue 23): "Herstellen" puts back what BonzaiWork guards
  * (.git/config, remote, branch, history); every other stop is "Opnieuw proberen", which checks
- * the notes again and shares. Null when nothing is stopped.
+ * the notes again and shares (a shared layer: updates). Null when nothing is stopped.
  */
 export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   if (status.state === "error" && status.repairable) return "repair";
-  if (status.mode === "read_only") return null;
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 
@@ -55,7 +54,8 @@ export type BrainAttentionKind = "conflict" | "needs_trust" | "error";
 
 /** The one reason the user has to act, or null (brief §8: conflict, trust, error). */
 export function attentionKind(status: BrainStatus): BrainAttentionKind | null {
-  if (status.state === "conflict") return "conflict";
+  // Only Mijn agent has own work to clash with; a shared layer never makes commits of its own.
+  if (status.state === "conflict" && status.kind === "personal") return "conflict";
   if (status.state === "needs_trust" && status.pendingTrust.length) return "needs_trust";
   if (status.state === "error") return "error";
   return null;
@@ -69,7 +69,7 @@ export function brainChip(status: BrainStatus, now = Date.now()): { status: Chip
   const label = brainStateLabel(status, now);
   if (status.state === "syncing") return { status: "running", label };
   if (status.state === "error") return { status: "failed", label };
-  if (attentionKind(status) || status.proposal?.manual) return { status: "waiting", label };
+  if (attentionKind(status)) return { status: "waiting", label };
   if (status.state === "read_only") return { status: "locked", label };
   return { status: "idle", label };
 }

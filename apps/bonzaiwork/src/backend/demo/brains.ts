@@ -14,20 +14,38 @@ import {
 import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
+import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
+
 /**
- * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat").
- * `?brein=<staat>` puts "Offertes 2026" in that state for design review:
- * conflict, offline, vertrouwen, alleen-lezen, fout, instellingen, achter, niet-gedeeld, bezig.
- * `?brein=voorkeur` adds a preference card, `?brein=dromen` the cards of a night's dream (and
- * dreaming switched on), `?brein=dromen-slot` dreaming turned off for the installation.
+ * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat"). The demo plays what
+ * the server does (delen-op-verzoek fase 3): a project is a werkmap in Mijn agent, and its shared
+ * layer is a clone in BonzaiWork's own folder that only receives.
+ *
+ * `?brein=<staat>` puts "Offertes 2026" (its shared layer) in that state for design review:
+ * offline, vertrouwen, fout, instellingen, achter, bezig. `?brein=conflict` gives Mijn agent a
+ * private repository and a conflict (only the personal brain shares). `?brein=voorkeur` adds a
+ * preference card, `?brein=dromen` the cards of a night's dream (and dreaming switched on),
+ * `?brein=dromen-slot` dreaming turned off for the installation.
+ *
+ * Links to try in "Gedeelde laag toevoegen": `geen-brein` (not a team brain), `onderbroken` (the
+ * first fetch is lost, like a restart of the server), `mislukt` (the first fetch has no
+ * connection), `leeg` or `nieuw` (an empty place, set up by BonzaiWork).
  */
 
 const MIN = 60_000;
+const DEMO_PROJECTS_RELATIVE = "10 Projects";
+
+/** The sentences the server gives for what the demo can play (packages/bonzaiwork-brains, `messages.ts`). */
+const OFFLINE_SHARED = "Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent.";
+const NOT_A_BRAIN = "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.";
+const FETCH_OFFLINE = "Geen verbinding met de server van dit brein.";
+/** How long the demo's fetch takes; the job goes on when the window that started it is closed. */
+const FETCH_MS = 1800;
 
 export const DEMO_BRAINS = { service: "p-service", offertes: "p-offertes", personal: "p-mijn-brein" } as const;
 
 type DemoBrains = {
-  version: 1;
+  version: 2;
   brains: Record<string, BrainStatus & { path: string }>;
   history: Record<string, BrainHistoryEntry[]>;
   author: HistoryAuthor | null;
@@ -55,30 +73,33 @@ const DEMO_HARNESS: HarnessInfo["items"] = [
   { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd." },
 ];
 
-const SWITCHES: Record<string, Partial<BrainStatus>> = {
-  voorstel: { state: "ahead", ahead: 2, mode: "proposal", proposal: { branch: "bonzaiwork/jij/20261030-1412", url: "https://github.com/bonzai-demo/offertes/pull/12", manual: false } },
-  "zonder-gh": { state: "ahead", ahead: 1, mode: "proposal", proposal: { branch: "bonzaiwork/jij/20261030-1412", url: "https://github.com/bonzai-demo/offertes/compare/main...bonzaiwork%2Fjij%2F20261030-1412?expand=1", manual: true } },
-  conflict: { state: "conflict", ahead: 1, behind: 1, conflictFiles: ["knowledge/offertes/kortingsbeleid.md"], conflictBy: "Sanne de Vries", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
-  offline: { state: "offline", ahead: 3, error: "Geen verbinding. Je wijzigingen worden gedeeld zodra je weer online bent." },
-  vertrouwen: {
-    state: "needs_trust",
-    pendingTrust: [
-      { path: "opencode.json", kind: "config", mcpServers: ["prijzen-api"] },
-      { path: ".opencode/plugins/offerte-nummer.js", kind: "plugin", mcpServers: [] },
-    ],
+/** What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. */
+const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus> }> = {
+  conflict: {
+    on: "personal",
+    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["knowledge/schrijven/klantmails.md"], conflictBy: "Sanne de Vries", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
   },
-  "alleen-lezen": { state: "read_only", ahead: 1, error: "Je kunt dit brein lezen maar niet wijzigen. Je wijzigingen blijven op deze laptop; vraag de beheerder om schrijfrechten." },
-  fout: { state: "error", error: "De server van dit brein meldt zich anders dan eerst. Synchroniseren is gestopt; vraag je beheerder of dit klopt." },
-  instellingen: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Synchroniseren is gestopt; kies Herstellen." },
-  achter: { state: "behind", behind: 2 },
-  "niet-gedeeld": { state: "synced", unshared: [{ path: "offerte-van-dijk.pptx", reason: "not_markdown" }, { path: "scan-contract.md", reason: "too_large" }] },
-  bezig: { state: "syncing" },
+  offline: { on: "shared", patch: { state: "offline", error: OFFLINE_SHARED } },
+  vertrouwen: {
+    on: "shared",
+    patch: {
+      state: "needs_trust",
+      pendingTrust: [
+        { path: "opencode.json", kind: "config", mcpServers: ["prijzen-api"] },
+        { path: ".opencode/plugins/offerte-nummer.js", kind: "plugin", mcpServers: [] },
+      ],
+    },
+  },
+  fout: { on: "shared", patch: { state: "error", error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." } },
+  instellingen: { on: "shared", patch: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
+  achter: { on: "shared", patch: { state: "behind", behind: 2 } },
+  bezig: { on: "shared", patch: { state: "syncing" } },
 };
 
 function base(now: number, path: string, kind: BrainStatus["kind"], remote: string | null): BrainStatus & { path: string } {
   return {
-    path, kind, state: remote ? "synced" : "local_only", mode: "auto", remote, branch: "main", ahead: 0, behind: 0,
-    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null,
+    path, kind, state: remote ? "synced" : "local_only", remote, branch: "main", ahead: 0, behind: 0,
+    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [],
   };
 }
 
@@ -87,20 +108,22 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
  * no brain at all, not even the personal one (it is made by the first start, like on a real server).
  * Every other demo has the personal brain "Mijn agent" from the start; there is no demo without it.
  */
-function seed(now: number, home: string, state: string | null, empty: boolean): DemoBrains {
-  const offertes = { ...base(now, `${home}/Offertes 2026`, "project", "git@gitlab.com:bonzai-demo/offertes.git"), ...(state ? SWITCHES[state] : {}) };
+function seed(now: number, state: string | null, empty: boolean): DemoBrains {
+  const change = state ? SWITCHES[state] : undefined;
+  const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
-    version: 1,
+    version: 2,
     brains: empty ? {} : {
-      [DEMO_BRAINS.service]: base(now, `${home}/Klantenservice`, "project", "git@gitlab.com:bonzai-demo/klantenservice.git"),
-      [DEMO_BRAINS.offertes]: offertes,
-      [DEMO_BRAINS.personal]: { ...base(now, `${home}/Mijn agent`, "personal", null), lastSyncAt: null, excluded: ["Dagboek"] },
+      [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
+      [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
+      [DEMO_BRAINS.personal]: { ...base(now, DEMO_PERSONAL_PATH, "personal", null), lastSyncAt: null, excluded: ["Dagboek"], ...(change?.on === "personal" ? change.patch : {}) },
     },
     history: empty ? {} : {
+      // A shared layer only receives: its history is the team's, never a turn of the user's own.
       [DEMO_BRAINS.offertes]: [
-        { commit: "a1b2c3d", author: "Jij", at: now - 2 * MIN, title: "Offerte Van Dijk", chatId: "c-vandijk", files: ["knowledge/offertes/van-dijk.md", "knowledge/log.md"] },
+        { commit: "a1b2c3d", author: "Ahmed Yilmaz", at: now - 2 * 60 * MIN, title: "Offerte Van Dijk", chatId: null, files: ["knowledge/offertes/van-dijk.md", "knowledge/log.md"] },
         { commit: "b2c3d4e", author: "Sanne de Vries", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["knowledge/offertes/kortingsbeleid.md"] },
-        { commit: "c3d4e5f", author: "Jij", at: now - 26 * 60 * MIN, title: "Eigen wijzigingen", chatId: null, files: ["knowledge/producten/pakketten.md"] },
+        { commit: "c3d4e5f", author: "Sanne de Vries", at: now - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["knowledge/producten/pakketten.md"] },
       ],
       [DEMO_BRAINS.service]: [
         { commit: "d4e5f6a", author: "Ahmed Yilmaz", at: now - 40 * MIN, title: "Retourbeleid vastgelegd", chatId: null, files: ["knowledge/beleid/retouren.md"] },
@@ -125,16 +148,33 @@ function seed(now: number, home: string, state: string | null, empty: boolean): 
   };
 }
 
+const parentOf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).slice(0, -1).join("/");
+
 const later = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createDemoBrains(input: { now: number; home: string; storageKey: string; search: string; empty: boolean; projectPath: (projectId: string) => string | null }): Backend["brains"] {
+/** Where the clone of a project's shared layer lives: BonzaiWork's own folder, never a workspace. */
+const sharedPath = (projectId: string) => `${DEMO_STATE_DIR}/shared/${projectId}`;
+
+/** A fetch of a shared layer: it runs by itself and links the layer when it is done, like the server's job. */
+type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
+
+export type DemoBrainsApi = Backend["brains"] & {
+  /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
+  recordProject(folderName: string): void;
+};
+
+export function createDemoBrains(input: { now: number; storageKey: string; search: string; empty: boolean; projectPath: (projectId: string) => string | null }): DemoBrainsApi {
   const switchState = new URLSearchParams(input.search).get("brein");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 1;
-  const state: DemoBrains = valid(stored) ? stored : seed(input.now, input.home, switchState, input.empty);
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 2;
+  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty);
   const save = () => writeLocalJson(key, state);
-  const jobs = new Map<string, { url: string; path: string }>();
+  // In memory, like the server's: a reload loses a running fetch ("job_not_found").
+  const jobs = new Map<string, Job>();
+  const running = new Map<string, string>();
+  // Links that fail once and then work, so a second attempt can be shown.
+  const failedOnce = new Set<string>();
 
   /** Like the server: the routine "Agent: dromen" exists while dreaming is on, next at 03:00. */
   const dreamingView = (): DreamingSettings => {
@@ -162,6 +202,59 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
   /** The personal brain whose project exists (a brain without its project is not listed). */
   const listedPersonal = (): string | null =>
     Object.entries(state.brains).find(([projectId, entry]) => entry.kind === "personal" && input.projectPath(projectId) !== null)?.[0] ?? null;
+  /** Sharing, resolving, restoring and linking are for the personal brain; a shared layer only receives (409, like the server). */
+  const personalOnly = (projectId: string) => {
+    const found = brain(projectId);
+    if (found.kind === "project") throw new BackendError("receive_only", "Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.", 409);
+    return found;
+  };
+  const sshUrl = (url: string) => url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git");
+  /** The end of a fetch: what the server's job does when `git clone` is done. */
+  const finishJob = (jobId: string) => {
+    const job = jobs.get(jobId);
+    if (!job || job.state !== "running") return;
+    const { projectId, url } = job;
+    running.delete(projectId);
+    const fail = (error: string) => {
+      job.state = "failed";
+      job.error = error;
+    };
+    if (input.projectPath(projectId) === null) {
+      jobs.delete(jobId);
+      return;
+    }
+    if (/onderbroken/i.test(url) && !failedOnce.has(url)) {
+      // The server restarted: the job is gone, nothing was linked.
+      failedOnce.add(url);
+      jobs.delete(jobId);
+      return;
+    }
+    if (/mislukt/i.test(url) && !failedOnce.has(url)) {
+      failedOnce.add(url);
+      fail(FETCH_OFFLINE);
+      return;
+    }
+    if (/geen-brein/i.test(url)) {
+      fail(NOT_A_BRAIN);
+      return;
+    }
+    const empty = /leeg|nieuw/i.test(url);
+    const at = Date.now();
+    state.brains[projectId] = {
+      ...base(at, sharedPath(projectId), "project", sshUrl(url)),
+      // A brain with something in it still waits for the user's yes on what can run code (until fase 4).
+      ...(empty ? {} : { state: "needs_trust" as const, pendingTrust: [{ path: "opencode.json", kind: "config" as const, mcpServers: ["crm"] }] }),
+    };
+    state.history[projectId] = empty
+      ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Brein ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"] }]
+      : [
+        { commit: "2b3c4d5", author: "Sanne de Vries", at: at - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["knowledge/offertes/kortingsbeleid.md"] },
+        { commit: "3c4d5e6", author: "Ahmed Yilmaz", at: at - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["knowledge/producten/pakketten.md"] },
+      ];
+    save();
+    job.state = "done";
+    job.status = view(projectId);
+  };
   const set = (projectId: string, patch: Partial<BrainStatus>) => {
     Object.assign(brain(projectId), patch);
     save();
@@ -195,48 +288,44 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       state.verified[`host:${url.split("/")[2] ?? url}`] = true;
       save();
     },
-    async clone(url, target) {
+    async addShared(projectId, url) {
       await later();
-      const jobId = `job-${Date.now().toString(36)}`;
-      const folderPath = target.folderPath?.trim() || `${input.home}/${target.name.trim() || "Brein"}`;
-      jobs.set(jobId, { url, path: folderPath });
-      return { jobId, folderPath };
+      const project = input.projectPath(projectId);
+      const personal = listedPersonal();
+      if (project === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet meer.", 404);
+      if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+      if (state.brains[projectId]?.kind === "project") throw new BackendError("already_shared", "Dit project heeft al een gedeelde laag.", 409);
+      // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
+      if (parentOf(project) !== `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/10 Projects`) {
+        throw new BackendError("not_a_project_folder", "Alleen een project in Mijn agent kan een gedeelde laag krijgen.", 409);
+      }
+      // One fetch at a time per project: asking again joins the one that runs.
+      const going = running.get(projectId);
+      if (going && jobs.get(going)?.state === "running") return { jobId: going };
+      const jobId = `job-${Math.random().toString(36).slice(2, 10)}`;
+      jobs.set(jobId, { projectId, url, state: "running", error: null, status: null });
+      running.set(projectId, jobId);
+      setTimeout(() => finishJob(jobId), FETCH_MS);
+      return { jobId };
     },
-    async addShared() {
-      await later();
-      // Fase 3 (contract §7, 3B): the demo plays the job later.
-      throw new BackendError("not_implemented", "Fase 3: nog niet gebouwd.", 501);
-    },
-    async job(jobId) {
-      await later(1600);
-      const job = jobs.get(jobId);
-      if (!job) return { state: "failed", error: "Ophalen lukte niet. Probeer het opnieuw.", status: null };
-      return {
-        state: "done", error: null,
-        status: { ...base(Date.now(), job.path, "project", job.url), state: "needs_trust", pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: ["crm"] }] },
-      };
+    async job(jobId, signal) {
+      for (;;) {
+        signal?.throwIfAborted();
+        const job = jobs.get(jobId);
+        if (!job) throw new BackendError("job_not_found", "Dit ophalen bestaat niet meer. Probeer het opnieuw.", 404);
+        if (job.state !== "running") return { state: job.state, error: job.error, status: job.status ? structuredClone(job.status) : null };
+        await later(200);
+      }
     },
     async register(projectId, registration) {
       await later();
-      if (registration.kind === "personal") {
-        // Like the server: one personal brain, and registering the one that is already it changes nothing.
-        if (listedPersonal() === projectId) return view(projectId);
-        if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
-        if (input.projectPath(projectId) === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
-      }
-      const path = input.projectPath(projectId) ?? `${input.home}/${projectId}`;
-      const job = registration.jobId ? jobs.get(registration.jobId) : undefined;
-      const remote = registration.kind === "personal" ? null : (job?.url ?? "git@gitlab.com:bonzai-demo/nieuw.git");
-      const pendingTrust: TrustItem[] = job && !registration.trusted?.includes("opencode.json") ? [{ path: "opencode.json", kind: "config", mcpServers: ["crm"] }] : [];
-      const fresh = base(Date.now(), path, registration.kind, remote);
-      state.brains[projectId] = {
-        ...fresh,
-        state: pendingTrust.length ? "needs_trust" : fresh.state,
-        mode: registration.mode ?? "auto",
-        excluded: registration.excluded ?? [],
-        pendingTrust,
-      };
-      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: registration.kind === "personal" ? "Begin geschiedenis" : "Opgehaald", chatId: null, files: [] }];
+      // Like the server: one personal brain, and registering the one that is already it changes nothing.
+      if (listedPersonal() === projectId) return view(projectId);
+      if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
+      const path = input.projectPath(projectId);
+      if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
+      state.brains[projectId] = { ...base(Date.now(), path, "personal", null), excluded: registration.excluded ?? [] };
+      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [] }];
       save();
       return view(projectId);
     },
@@ -251,57 +340,36 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       save();
       return kept;
     },
-    async candidate(projectId) {
-      await later(150);
-      // The demo's "Website-teksten" is a clone of a team repository; the others are plain folders.
-      return { repository: projectId === "p-website" ? { remote: "git@github.com:bonzai-demo/website.git", branch: "main", ssh: true } : null };
-    },
-    async adopt(projectId) {
-      await later(700);
-      const path = input.projectPath(projectId) ?? `${input.home}/${projectId}`;
-      state.brains[projectId] = base(Date.now(), path, "project", "git@github.com:bonzai-demo/website.git");
-      state.history[projectId] = [];
-      save();
-      return view(projectId);
-    },
-    async publish(projectId, url) {
-      await later(900);
-      const path = input.projectPath(projectId) ?? `${input.home}/${projectId}`;
-      state.brains[projectId] = base(Date.now(), path, "project", url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git"));
-      state.history[projectId] = [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at: Date.now(), title: "Brein gedeeld", chatId: null, files: [] }];
-      save();
-      return view(projectId);
-    },
-    async setUp(projectId) {
-      await later();
-      return view(projectId);
-    },
     async unregister(projectId) {
       await later();
       // The personal brain is not optional: nothing in the app takes it away, and the server refuses it too.
       // A project that is no brain: like the server, nothing happens.
       if (state.brains[projectId]?.kind === "personal") throw new BackendError("personal_required", copy.brain.personal.requiredBrain, 409);
+      // The shared layer goes and its clone with it; the project and its werkmap stay.
       delete state.brains[projectId];
+      delete state.history[projectId];
+      running.delete(projectId);
       save();
     },
     async prepare(projectId) {
       await later(150);
       const current = state.brains[projectId];
-      if (current?.state === "behind") set(projectId, settled(projectId));
+      // A shared layer only receives: whatever stopped it (no connection, an error to try again) is tried again here.
+      const again = current?.kind === "project" ? ["behind", "offline"].includes(current.state) || (current.state === "error" && !current.repairable) : current?.state === "behind";
+      if (again) set(projectId, settled(projectId));
       return { waited: "updated", status: current ? view(projectId) : null };
     },
     async share(projectId) {
       await later(900);
-      const current = brain(projectId);
+      const current = personalOnly(projectId);
       // "Opnieuw proberen" checks again; a guarded error only lifts with "Herstellen".
       if (current.state === "conflict" || current.repairable) return view(projectId);
       return set(projectId, settled(projectId));
     },
-    setMode: async (projectId, mode) => { await later(); return set(projectId, { mode, state: mode === "read_only" ? "read_only" : brain(projectId).remote ? "synced" : "local_only" }); },
     history: async (projectId) => { await later(150); return structuredClone(state.history[projectId] ?? []); },
     async mergeWithAi(projectId) {
       await later(600);
-      const current = brain(projectId);
+      const current = personalOnly(projectId);
       const files = current.conflictFiles;
       const by = current.conflictBy ?? "een collega";
       // The demo has no engine to merge with: the chat runs, and the brain counts as merged.
@@ -313,6 +381,7 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     },
     async keepMineApart(projectId) {
       await later(900);
+      personalOnly(projectId);
       return set(projectId, settled(projectId));
     },
     trust: async (projectId, paths) => {
@@ -321,10 +390,11 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       return set(projectId, { pendingTrust, ...(pendingTrust.length ? {} : settled(projectId)) });
     },
     repair: async (projectId) => { await later(); return set(projectId, settled(projectId)); },
-    setExcluded: async (projectId, folders) => { await later(); return set(projectId, { excluded: folders }); },
-    attachRemote: async (projectId, url) => { await later(1200); return set(projectId, { remote: url, ...settled(projectId), state: "synced" }); },
+    setExcluded: async (projectId, folders) => { await later(); personalOnly(projectId); return set(projectId, { excluded: folders }); },
+    attachRemote: async (projectId, url) => { await later(1200); personalOnly(projectId); return set(projectId, { remote: url, ...settled(projectId), state: "synced" }); },
     async restore(projectId, commit, path) {
       await later();
+      personalOnly(projectId);
       const entry = (state.history[projectId] ?? []).find((item) => item.commit === commit);
       state.history[projectId] = [
         { commit: Math.random().toString(16).slice(2, 9), author: state.author?.name ?? "Jij", at: Date.now(), title: path ? `Teruggezet: ${path}` : `Teruggedraaid: ${entry?.title ?? commit}`, chatId: null, files: path ? [path] : entry?.files ?? [] },
@@ -370,6 +440,20 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
     async decide(proposalId) {
       await later();
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);
+      save();
+    },
+    recordProject(folderName) {
+      const personal = listedPersonal();
+      if (!personal) return;
+      const entry: BrainHistoryEntry = {
+        commit: Math.random().toString(16).slice(2, 9),
+        author: state.author?.name ?? "Jij",
+        at: Date.now(),
+        title: "Eigen wijzigingen",
+        chatId: null,
+        files: [`${DEMO_PROJECTS_RELATIVE}/${folderName}/${folderName}.md`, "_system/Index.md"],
+      };
+      state.history[personal] = [entry, ...(state.history[personal] ?? [])];
       save();
     },
   };

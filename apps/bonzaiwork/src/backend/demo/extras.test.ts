@@ -149,7 +149,7 @@ describe("demo backend with extras", () => {
     expect(projects.find((entry) => entry.id === "p-offertes")).toMatchObject({ client: null, visibility: "team" });
     expect(await backend.projects.update("p-service", { client: "Drukkerij Peters", visibility: "team" })).toMatchObject({ client: "Drukkerij Peters", visibility: "team", name: "Klantenservice" });
     const created = await backend.projects.create({
-      name: "Nieuwe huisstijl", description: null, color: "jade", icon: "folder", folderPath: null, instructions: null, defaultModel: null, allowedModels: null, client: "Atelier Zuid",
+      name: "Nieuwe huisstijl", description: null, color: "jade", icon: "folder", instructions: null, defaultModel: null, allowedModels: null, client: "Atelier Zuid",
     });
     expect(created).toMatchObject({ client: "Atelier Zuid", visibility: "private" });
     expect(await backend.clients.list()).toContain("Atelier Zuid");

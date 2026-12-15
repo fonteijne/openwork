@@ -10,7 +10,7 @@ const project = (id: string): Project => ({
 });
 const brain = (projectId: string, kind: "project" | "personal"): Brain => ({
   projectId, path: `/map/${projectId}`,
-  status: { kind, state: "local_only", mode: "auto", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: null, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null },
+  status: { kind, state: "local_only", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: null, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [] },
 });
 
 describe("de poort van de eerste start", () => {

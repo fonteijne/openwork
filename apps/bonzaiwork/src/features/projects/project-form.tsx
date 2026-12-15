@@ -1,17 +1,12 @@
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
-import { FolderOpen } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import { keys, newProjectModels, startModel, useStatus } from "~/backend/queries";
 import { BackendError, type Project, type ProjectVisibility } from "~/backend/types";
-import { Button } from "~/components/ui/button";
 import { Field, Input, SecretInput, type SecretInputHandle } from "~/components/ui/field";
-import { Row } from "~/components/ui/misc";
 import { copy } from "~/copy";
-import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
-import { readLocal } from "~/lib/storage";
 import { FOCUS_COMPOSER_EVENT } from "~/lib/shortcuts";
 
 import { suggestLook, type Look } from "./look";
@@ -19,20 +14,17 @@ import { LookTile } from "./look-picker";
 import { StarterChips } from "./starter-chips";
 import { starterById, type StarterId } from "./starters";
 
-export const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
-export const FALLBACK_FOLDER = "~/BonzaiWork";
-
-export function defaultFolder(): string {
-  return readLocal(DEFAULT_FOLDER_KEY) || FALLBACK_FOLDER;
-}
-
 export type FormField = "name" | "key" | "form";
 export type FormError = { field: FormField; message: string };
 
 /** Which field a backend failure belongs to, so the message lands under it (assessment P-11, C6). */
 export function errorFor(failure: unknown): FormError {
   if (failure instanceof BackendError) {
-    if (failure.code === "conflict" || failure.code === "invalid_name") return { field: "name", message: failure.message };
+    // A project is a folder in Mijn agent: what the server refuses about the name lands under the name (fase 3, B12).
+    if (failure.code === "invalid_name") return { field: "name", message: copy.newProject.nameInvalid };
+    if (failure.code === "name_too_long") return { field: "name", message: copy.newProject.nameTooLong };
+    if (failure.code === "project_exists" || failure.code === "conflict") return { field: "name", message: copy.newProject.nameTaken };
+    if (failure.code === "personal_missing") return { field: "form", message: copy.brain.personalMissing };
     if (failure.code === "key_rejected") return { field: "key", message: copy.newProject.keyRejected };
     if (failure.code === "invalid_key") return { field: "key", message: copy.newProject.keyRequired };
     if (failure.code === "litellm_unreachable") return { field: "key", message: copy.newProject.keyUnreachable };
@@ -71,8 +63,6 @@ export type ProjectDraft = {
   setInstructions: (text: string) => void;
   model: string | null;
   setModel: (model: string | null) => void;
-  folder: string | null;
-  setFolder: (folder: string | null) => void;
   /** The client ("Klant"), free text; empty means none. */
   client: string;
   setClient: (client: string) => void;
@@ -100,7 +90,7 @@ export type ProjectDraft = {
    * workspace mode. It must be safe to run again, because a failed attempt runs it again. The key
    * stays typed in its field until the moment it is sent, so a failure before that never asks for it twice.
    */
-  create: (input: { folderPath: string | null; requireKey: boolean; before?: () => Promise<readonly string[]> }) => Promise<Project | null>;
+  create: (input: { requireKey: boolean; before?: () => Promise<readonly string[]> }) => Promise<Project | null>;
 };
 
 export function useProjectDraft(): ProjectDraft {
@@ -115,7 +105,6 @@ export function useProjectDraft(): ProjectDraft {
   const [instructions, setInstructionsState] = useState("");
   const [instructionsTouched, setInstructionsTouched] = useState(false);
   const [model, setModel] = useState<string | null>(null);
-  const [folder, setFolder] = useState<string | null>(null);
   const [clientName, setClient] = useState("");
   const [visibility, setVisibility] = useState<ProjectVisibility>("private");
   const [error, setError] = useState<FormError | null>(null);
@@ -164,7 +153,6 @@ export function useProjectDraft(): ProjectDraft {
     setInstructionsState("");
     setInstructionsTouched(false);
     setModel(null);
-    setFolder(null);
     setClient("");
     setVisibility("private");
     setError(null);
@@ -174,7 +162,7 @@ export function useProjectDraft(): ProjectDraft {
   }, []);
 
   const create = useCallback(
-    async (input: { folderPath: string | null; requireKey: boolean; before?: () => Promise<readonly string[]> }): Promise<Project | null> => {
+    async (input: { requireKey: boolean; before?: () => Promise<readonly string[]> }): Promise<Project | null> => {
       const trimmed = name.trim();
       if (!trimmed) {
         setError({ field: "name", message: copy.newProject.nameRequired });
@@ -211,7 +199,6 @@ export function useProjectDraft(): ProjectDraft {
             description: null,
             color: look.color,
             icon: look.icon,
-            folderPath: input.folderPath,
             instructions: instructions.trim() || null,
             defaultModel: model ?? startModel(status.data, { allowedModels: newProjectModels(status.data), defaultModel: null }),
             allowedModels: newProjectModels(status.data),
@@ -258,8 +245,6 @@ export function useProjectDraft(): ProjectDraft {
     setInstructions,
     model,
     setModel,
-    folder,
-    setFolder,
     client: clientName,
     setClient,
     visibility,
@@ -347,71 +332,5 @@ export function KeyField(props: { draft: ProjectDraft; required: boolean; hint?:
         />
       )}
     </Field>
-  );
-}
-
-/** "Map · Nieuwe map in ~/BonzaiWork · Kiezen": the folder as a row value (S2), the picker on the right. */
-export function FolderRow(props: { draft: ProjectDraft }) {
-  const backend = useBackend();
-  const { draft } = props;
-  const [typing, setTyping] = useState(false);
-
-  const pick = async () => {
-    if (!backend.capabilities.folderPicker) {
-      setTyping(true);
-      return;
-    }
-    const picked = await backend.desktop.pickFolder();
-    if (picked) {
-      draft.setFolder(picked);
-      if (!draft.name.trim()) draft.setName(picked.split(/[\\/]/).filter(Boolean).at(-1) ?? "");
-    }
-  };
-
-  if (typing) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-foreground">{copy.newProject.folder}</span>
-        <div className="flex gap-2">
-          <Input
-            aria-label={copy.newProject.folderPathLabel}
-            placeholder={copy.newProject.folderPathPlaceholder}
-            value={draft.folder ?? ""}
-            onChange={(event) => draft.setFolder(event.target.value)}
-            autoFocus
-            className="font-mono"
-            disabled={draft.busy}
-          />
-          <Button
-            variant="quiet"
-            disabled={draft.busy}
-            onClick={() => {
-              setTyping(false);
-              draft.setFolder(null);
-            }}
-          >
-            {copy.newProject.folderUseDefault}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <Row
-      className="min-h-10 py-1.5"
-      label={copy.newProject.folder}
-      value={
-        <span className="flex min-w-0 items-center gap-1.5">
-          <FolderOpen aria-hidden="true" className="size-4 shrink-0" />
-          <span className={cn("truncate", draft.folder && "font-mono text-xs")}>{draft.folder ?? copy.newProject.folderDefault(defaultFolder())}</span>
-        </span>
-      }
-      action={
-        <Button variant="ghost" size="sm" disabled={draft.busy} onClick={() => void pick()}>
-          {draft.folder ? copy.newProject.folderChange : copy.newProject.folderChoose}
-        </Button>
-      }
-    />
   );
 }

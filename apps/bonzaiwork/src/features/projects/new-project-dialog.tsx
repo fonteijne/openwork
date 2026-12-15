@@ -3,8 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
 import { keys, newProjectModels, useStatus } from "~/backend/queries";
-import type { ProjectVisibility, RemoteCheck } from "~/backend/types";
+import type { Project, ProjectVisibility, RemoteCheck } from "~/backend/types";
 import { BrainLinkField } from "~/features/brain/link-field";
+import { useAddShared } from "~/features/brain/use-add-shared";
 import { Button } from "~/components/ui/button";
 import { ChoicePills } from "~/components/ui/choice-pills";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -21,11 +22,9 @@ import { navigate } from "~/lib/router";
 
 import { useUi } from "../shell/ui-store";
 import { ClientField } from "./client-field";
-import { FolderRow, KeyField, NameField, StarterField, focusComposerWhenReady, useProjectDraft } from "./project-form";
+import { KeyField, NameField, StarterField, focusComposerWhenReady, useProjectDraft } from "./project-form";
 
-export { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER, defaultFolder } from "./project-form";
-
-type Source = "new" | "brain";
+type Source = "new" | "team";
 
 const t = copy.ui2.global.newProject;
 
@@ -44,11 +43,13 @@ function VisibilityNote(props: { visibility: ProjectVisibility }) {
  * Nieuw project (sketch 05; spec §10.4): a hero dialog with the name, the client (suggested from
  * other projects, free text allowed), who sees it (Alleen jij / Delen met team; "team" locked with
  * the reason where the server cannot share, P4) and what that means. The rest is rare (P3) and sits
- * under "Meer opties": where it starts from (a new folder or a shared brain), a starter, the folder,
- * the default model and the fixed instructions. The key is not rare: where a project needs its own
- * key (workspace mode) or no key is linked yet, its field stays in view. The look (colour, icon) is
- * picked from the name and changes later in Instellingen. Lands on the project with the composer
- * focused, or, for a fetched brain, on its Brein group.
+ * under "Meer opties": where it starts from (empty, or from a team's brain), a starter, the default
+ * model and the fixed instructions. A project is a werkmap in Mijn agent, so there is no folder to
+ * choose. The key is not rare: where a project needs its own key (workspace mode) or no key is linked
+ * yet, its field stays in view. The look (colour, icon) is picked from the name and changes later in
+ * Instellingen. Lands on the project with the composer focused, or, from a team's brain, on its Brein
+ * group. From a team's brain the project is made first and the shared layer fetched after: when the
+ * fetch fails the project stands and the next try fetches only (delen-op-verzoek fase 3, weg b).
  */
 export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const backend = useBackend();
@@ -58,14 +59,16 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const draft = useProjectDraft();
   const [source, setSource] = useState<Source>("new");
   const [check, setCheck] = useState<RemoteCheck | null>(null);
-  const [cloning, setCloning] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // Closing the dialog stops a running clone wait from registering or opening a project afterwards.
-  const pending = useRef<AbortController | null>(null);
-  // A clone that finished while the key was refused: the next attempt reuses it.
-  const cloned = useRef<{ jobId: string; folderPath: string } | null>(null);
+  const [fetching, setFetching] = useState(false);
+  // The project made by this attempt. `draft.create` forgets it once it has succeeded, and a failed
+  // fetch must not make a second project: the next try only fetches.
+  const made = useRef<Project | null>(null);
+  const running = useRef(false);
+  const shared = useAddShared(null, { projectIsNew: true });
   const { reset, abandon } = draft;
+  const { stopWaiting } = shared;
   const { open, onOpenChange } = props;
 
   // A route change (browser Back, a link, a shortcut) leaves the page the dialog was opened over: close it.
@@ -78,78 +81,65 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
 
   useEffect(() => {
     if (!props.open) {
-      pending.current?.abort();
-      pending.current = null;
+      // Closing stops the wait, not the fetch: the server links the layer by itself when it is done.
+      stopWaiting();
+      if (made.current) void client.invalidateQueries({ queryKey: keys.projects });
+      made.current = null;
       abandon();
       return;
     }
     reset();
     setSource("new");
     setCheck(null);
-    setCloning(false);
     setFormError(null);
     setMoreOpen(false);
-    cloned.current = null;
-  }, [props.open, reset, abandon]);
+    setFetching(false);
+    made.current = null;
+    shared.clearError();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.open, reset, abandon, stopWaiting, client]);
 
   const submit = async () => {
     // Enter in the key field submits the form while the button is disabled: one run at a time.
-    if (pending.current) return;
-    const fromBrain = source === "brain";
-    if (fromBrain && !check?.ok) {
+    if (running.current) return;
+    const fromTeam = source === "team";
+    if (fromTeam && !check?.ok) {
       setFormError(copy.brain.testFirst);
       setMoreOpen(true);
       return;
     }
     setFormError(null);
-    const controller = new AbortController();
-    pending.current = controller;
+    shared.clearError();
+    running.current = true;
+    setFetching(true);
     try {
-      let folderPath = draft.folder?.trim() || null;
-      let jobId: string | null = null;
-      if (fromBrain && check?.ok) {
-        // The brain is cloned first; the project opens on the cloned folder (plan §4.1).
-        if (!cloned.current) {
-          setCloning(true);
-          const started = await backend.brains.clone(check.sshUrl, { folderPath, name: draft.name.trim() || check.name });
-          const job = await backend.brains.job(started.jobId, controller.signal);
-          setCloning(false);
-          if (controller.signal.aborted) return;
-          if (job.state !== "done") {
-            setFormError(job.error ?? copy.errors.generic);
-            return;
-          }
-          cloned.current = { jobId: started.jobId, folderPath: started.folderPath };
-        }
-        folderPath = cloned.current.folderPath;
-        jobId = cloned.current.jobId;
+      let project = made.current;
+      if (!project) {
+        project = await draft.create({ requireKey: false });
+        if (!project) return;
+        made.current = project;
       }
-      const project = await draft.create({ folderPath, requireKey: false });
-      if (!project || controller.signal.aborted) return;
-      if (jobId) {
-        await backend.brains.register(project.id, { jobId, kind: "project" });
-        // An empty repository becomes a brain with the template; the first user sets it up (plan §6.1).
-        if (check?.ok && check.empty) await backend.brains.setUp(project.id);
-        await client.invalidateQueries({ queryKey: keys.brains });
+      if (fromTeam && check?.ok) {
+        // The project stands; its shared layer is fetched next, by the same action as "Gedeelde laag toevoegen".
+        const outcome = await shared.add(check.sshUrl, project.id);
+        // Failed: the window stays open with the sentence, and the next try fetches only. Closed: it was dismissed.
+        if (outcome !== "done") return;
       }
-      if (controller.signal.aborted) return;
-      // The client list feeds the next dialog's suggestions.
       void client.invalidateQueries({ queryKey: keys.clients });
       rememberProject(project.id);
+      made.current = null;
       props.onOpenChange(false);
-      toast(jobId ? copy.brain.fetched : t.created);
-      if (jobId) {
-        // A fetched brain opens on its Brein group, where the trust card waits (brief §8).
+      if (!fromTeam) toast(t.created);
+      if (fromTeam) {
+        // A team's brain opens on its Brein group, where the trust card waits (brief §8).
         navigate({ name: "project-brain", projectId: project.id });
         return;
       }
       navigate({ name: "project", projectId: project.id, chatId: null });
       focusComposerWhenReady();
-    } catch (failure) {
-      if (!controller.signal.aborted) setFormError(errorText(failure));
     } finally {
-      setCloning(false);
-      if (pending.current === controller) pending.current = null;
+      running.current = false;
+      setFetching(false);
     }
   };
 
@@ -157,13 +147,13 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const startsWith = newProjectModels(status.data);
   const models = (status.data?.models ?? []).filter((entry) => !startsWith || startsWith.includes(entry.id));
   const readOnly = status.data?.readOnly ?? false;
-  const busy = draft.busy || cloning;
-  const message = draft.error?.field === "form" ? draft.error.message : formError;
+  const busy = draft.busy || fetching || shared.busy;
+  const message = draft.error?.field === "form" ? draft.error.message : (formError ?? shared.error);
   const sharing = backend.capabilities.sharing;
   const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
-  const fromBrain = source === "brain";
+  const fromTeam = source === "team";
   // The button and Enter in a field (which sends the form past a disabled button) ask the same.
-  const canCreate = !busy && !readOnly && Boolean(draft.name.trim()) && !(fromBrain && !check?.ok);
+  const canCreate = !busy && !readOnly && Boolean(draft.name.trim()) && !(fromTeam && !check?.ok);
 
   return (
     <Dialog
@@ -187,7 +177,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             disabled={!canCreate}
             data-testid="project-create"
           >
-            {fromBrain ? (busy ? copy.brain.fetching : copy.brain.fetch) : busy ? t.creating : t.create}
+            {/* One busy label (P11): the steps behind it are not states of their own. */}
+            {fromTeam ? (busy ? copy.brain.fetching : copy.newProject.team.create) : busy ? t.creating : t.create}
           </Button>
         </>
       }
@@ -233,10 +224,11 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                 onValueChange={(value) => {
                   setSource(value);
                   setFormError(null);
+                  shared.clearError();
                 }}
                 items={[
-                  { value: "new", label: copy.brain.sourceNew },
-                  { value: "brain", label: copy.brain.sourceBrain },
+                  { value: "new", label: copy.newProject.sourceNew },
+                  { value: "team", label: copy.newProject.sourceTeam },
                 ]}
                 label={t.source}
                 size="lg"
@@ -244,20 +236,20 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                 disabled={busy}
               />
             ) : null}
-            {fromBrain ? (
+            {fromTeam ? (
               <BrainLinkField
                 check={check}
                 disabled={busy}
+                emptyText={copy.newProject.team.empty}
                 onCheck={(next) => {
                   setCheck(next);
-                  cloned.current = null;
+                  shared.clearError();
                   if (next?.ok && !draft.name.trim()) draft.setName(next.name);
                 }}
               />
             ) : (
               <StarterField draft={draft} />
             )}
-            <FolderRow draft={draft} />
             {models.length ? (
               <Field label={copy.newProject.model} size="lg">
                 {(id) => (

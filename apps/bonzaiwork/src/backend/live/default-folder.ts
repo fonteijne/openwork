@@ -4,7 +4,7 @@ import { BackendError } from "../types";
 const HOME_RE = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/;
 
 /**
- * Where a new project's folder goes: the person's own preference, else the BonzaiWork folder their
+ * Where Mijn agent's folder goes (the first start; every project is a folder inside it): the person's own preference, else the BonzaiWork folder their
  * projects already live in, else the BonzaiWork folder in their home folder. The server does not
  * expand `~`, so the result is always absolute.
  *
@@ -26,5 +26,5 @@ export async function resolveDefaultFolder(input: {
   if (shared && !stored) return shared;
   const home = input.known.map((path) => HOME_RE.exec(path)?.[1]).find(Boolean) ?? (await input.desktopHome());
   if (home) return `${home}${home.includes("\\") ? "\\" : "/"}${stored ? stored.replace(/^~[\\/]?/, "") : "BonzaiWork"}`;
-  throw new BackendError("folder_required", "Kies een map voor dit project of stel een standaardmap in bij Instellingen.", 400);
+  throw new BackendError("folder_required", "Kies een map voor je agent of stel een standaardmap in bij Instellingen.", 400);
 }

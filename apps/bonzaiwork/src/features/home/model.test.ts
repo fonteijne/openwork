@@ -30,7 +30,6 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
   status: {
     kind,
     state: "synced",
-    mode: "auto",
     remote: null,
     branch: "main",
     ahead: 0,
@@ -46,7 +45,6 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
     unshared: [],
     warnings: [],
     excluded: [],
-    proposal: null,
   },
 });
 

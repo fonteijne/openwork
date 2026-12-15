@@ -38,6 +38,8 @@ import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
+import { projectFolderName } from "@bonzaiwork/policy";
+import { copy } from "~/copy";
 import { readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -109,10 +111,6 @@ function colorFor(id: string) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PROJECT_COLORS[hash % PROJECT_COLORS.length] ?? "jade";
-}
-
-function safeFolderName(name: string): string {
-  return name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Project";
 }
 
 function readSchedule(value: unknown): RoutineSchedule | null {
@@ -274,12 +272,12 @@ export async function createLiveBackend(): Promise<Backend> {
   async function personalAgentId(what: string): Promise<string> {
     if (!capabilities.harness) throw unsupported(what);
     const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
-    if (!personal) throw new BackendError("personal_missing", "Je agent is niet gevonden. Ververs de pagina en probeer het opnieuw.", 404);
+    if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 404);
     return personal.projectId;
   }
   /** Without brains on the server there is no personal brain to keep. */
   const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, () => brains.list()) : Promise.resolve());
-  const brains = createBrainsClient(req, async (target) => target.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(target.name)}`);
+  const brains = createBrainsClient(req);
 
   // -------------------------------------------------------------------------
   // Engine readiness
@@ -608,7 +606,7 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
   async function createWorkspaceAt(
     folderPath: string,
-    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel" | "instructions"> & { client?: string | null },
+    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel"> & { client?: string | null },
   ): Promise<Project> {
     const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
     const listed = await listWorkspaces();
@@ -616,7 +614,6 @@ export async function createLiveBackend(): Promise<Backend> {
     if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
     await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
     if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
-    if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
     return projectById(id);
   }
 
@@ -687,10 +684,21 @@ export async function createLiveBackend(): Promise<Backend> {
         return entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
       },
       async create(input) {
-        return createWorkspaceAt(input.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(input.name)}`, input);
+        // The server makes the werkmap in Mijn agent (with its hub and AGENTS.md); only then does the workspace exist.
+        if (!capabilities.brains) throw unsupported("Een project maken");
+        const payload = await req("/bonzaiwork/brains/project-folder", {
+          method: "POST",
+          body: { name: input.name.trim(), description: input.description, instructions: input.instructions },
+          ...host,
+        });
+        const folderPath = str(payload, "folderPath");
+        if (!folderPath) throw new BackendError("invalid_response", "De server maakte de projectmap niet.");
+        return createWorkspaceAt(folderPath, input);
       },
       async createPersonal(input) {
-        return createWorkspaceAt(`${await defaultFolder()}/${safeFolderName(input.name)}`, { ...input, description: null, defaultModel: null, instructions: null });
+        const folder = projectFolderName(input.name);
+        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null, defaultModel: null });
       },
       async update(projectId, patch) {
         if (patch.archived) await keepPersonal(projectId);
@@ -710,6 +718,10 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       async remove(projectId) {
         await keepPersonal(projectId);
+        // The shared layer goes first (its clone is deleted); the werkmap stays on disk.
+        if (capabilities.brains && (await brains.list()).some((brain) => brain.projectId === projectId && brain.status.kind === "project")) {
+          await brains.unregister(projectId);
+        }
         await req(`/workspaces/${enc(projectId)}`, { method: "DELETE", ...host });
         await meta.remove(projectId);
         workspaces.delete(projectId);

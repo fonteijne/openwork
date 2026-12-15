@@ -5,8 +5,8 @@ import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import { attentionKind, brainChip, brainRecovery, entryNotes, noteTitle, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
-  kind: "project", state: "synced", mode: "auto", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
-  conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [], proposal: null,
+  kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
+  conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [],
   ...patch,
 });
 
@@ -17,14 +17,17 @@ describe("how a stopped brain starts again (issue 23)", () => {
     expect(brainRecovery(status({ state: "error", repairable: true }))).toBe("repair");
     expect(brainRecovery(status({ state: "error" }))).toBe("retry");
     expect(brainRecovery(status({ state: "offline" }))).toBe("retry");
-    expect(brainRecovery(status({ state: "error", mode: "read_only" }))).toBeNull();
+    // Mijn agent whose private repository refuses what it sends: tried again too.
+    expect(brainRecovery(status({ kind: "personal", state: "read_only" }))).toBe("retry");
     expect(brainRecovery(status({ state: "synced" }))).toBeNull();
   });
 });
 
 describe("the one reason to act", () => {
   it("is a conflict, parts that can run code, or an error; nothing otherwise", () => {
-    expect(attentionKind(status({ state: "conflict" }))).toBe("conflict");
+    expect(attentionKind(status({ kind: "personal", state: "conflict" }))).toBe("conflict");
+    // A shared layer makes no commits of its own, so it has nothing to clash with.
+    expect(attentionKind(status({ state: "conflict" }))).toBeNull();
     expect(attentionKind(status({ state: "needs_trust", pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: [] }] }))).toBe("needs_trust");
     expect(attentionKind(status({ state: "needs_trust" }))).toBeNull();
     expect(attentionKind(status({ state: "error" }))).toBe("error");
@@ -32,11 +35,17 @@ describe("the one reason to act", () => {
   });
 
   it("shows as icon + word: amber for a decision, red for a failure, a lock for read-only", () => {
-    expect(brainChip(status({ state: "conflict" })).status).toBe("waiting");
+    expect(brainChip(status({ kind: "personal", state: "conflict" })).status).toBe("waiting");
     expect(brainChip(status({ state: "error" })).status).toBe("failed");
     expect(brainChip(status({ state: "read_only" })).status).toBe("locked");
     expect(brainChip(status({ state: "syncing" })).status).toBe("running");
     expect(brainChip(status(), 1_000)).toEqual({ status: "idle", label: "Bijgewerkt zojuist" });
+  });
+
+  it("says a shared layer is brought up to date, never shared", () => {
+    expect(brainChip(status({ state: "syncing" })).label).toBe("Bezig met bijwerken");
+    expect(brainChip(status({ kind: "personal", state: "syncing" })).label).toBe("Bezig met delen");
+    expect(brainChip(status({ state: "offline" })).label).toBe("Geen verbinding");
   });
 });
 

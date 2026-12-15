@@ -58,11 +58,11 @@ function isStatus(value: unknown): value is BrainStatus {
 function statusProblem(value: unknown): string | null {
   const status = isStatus(value) ? value : typeof value === "object" && value !== null && "status" in value && isStatus(value.status) ? value.status : null;
   if (!status) return null;
-  const failing = status.state === "error" || status.state === "offline" || status.state === "conflict" || (status.state === "read_only" && status.mode !== "read_only");
+  const failing = status.state === "error" || status.state === "offline" || status.state === "conflict" || status.state === "read_only";
   return failing ? status.error ?? copy.errors.generic : null;
 }
 
 /** The status in the pill's words (brains plan §8.2). */
 export function attention(status: BrainStatus): boolean {
-  return status.state === "conflict" || status.state === "error" || status.state === "needs_trust" || status.proposal?.manual === true;
+  return status.state === "conflict" || status.state === "error" || status.state === "needs_trust";
 }

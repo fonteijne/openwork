@@ -50,12 +50,18 @@ describe("reading another brain", () => {
 describe("which brain the AI meant", () => {
   it("matches the project name or folder, like the brains MCP", async () => {
     const { brainIdByName } = await import("./brain-picker");
-    const brain = (projectId: string, path: string): { projectId: string; path: string; status: { kind: "project" } } => ({ projectId, path, status: { kind: "project" } });
-    const brains = [brain("p-sales", "/x/Sales"), brain("p-service", "/x/klantenservice-brein")];
-    const projects = [{ id: "p-sales", name: "Offertes 2026" }];
+    // The clone of a shared layer sits in BonzaiWork's own folder: only the project's name and werkmap count.
+    const brain = (projectId: string): { projectId: string; status: { kind: "project" } } => ({ projectId, status: { kind: "project" } });
+    const brains = [brain("p-sales"), brain("p-service")];
+    const projects = [
+      { id: "p-sales", name: "Offertes 2026", path: "/x/Mijn agent/10 Projects/Sales" },
+      { id: "p-service", name: "Service", path: "/x/Mijn agent/10 Projects/klantenservice-brein" },
+    ];
     expect(brainIdByName("offertes 2026", brains, projects)).toBe("p-sales");
     expect(brainIdByName("Sales-brein", brains, projects)).toBe("p-sales");
     expect(brainIdByName("klantenservice", brains, projects)).toBe("p-service");
     expect(brainIdByName("marketing", brains, projects)).toBeNull();
+    // The folder of the clone says nothing: it is named after the project's id.
+    expect(brainIdByName("p-sales", brains, projects)).toBeNull();
   });
 });

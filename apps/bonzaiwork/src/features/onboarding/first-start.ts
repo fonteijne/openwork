@@ -28,14 +28,10 @@ export async function ensurePersonalBrain(backend: Backend, allowedModels: strin
   try {
     const project =
       leftover ??
-      (await backend.projects.create({
+      (await backend.projects.createPersonal({
         name: copy.brain.personalName,
-        description: null,
         color: "violet",
         icon: "lightbulb",
-        folderPath: null,
-        instructions: null,
-        defaultModel: null,
         // Like every new project: the preferred models only.
         allowedModels,
       }));
@@ -78,8 +74,8 @@ export function useFirstStart() {
 
   const run = async (): Promise<Project | null> => {
     const withAgent = backend.capabilities.brains;
+    // The first project is a werkmap in Mijn agent, so the personal brain comes first.
     const project = await draft.create({
-      folderPath: null,
       requireKey: true,
       before: withAgent
         ? async () => [await ensurePersonalBrain(backend, newProjectModels(status.data))]

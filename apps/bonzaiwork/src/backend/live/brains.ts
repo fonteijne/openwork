@@ -1,10 +1,8 @@
 import {
   BackendError,
   type Backend,
-  type BrainCandidate,
   type BrainHistoryEntry,
   type BrainKind,
-  type BrainMode,
   type BrainState,
   type BrainStatus,
   type DreamingSettings,
@@ -28,7 +26,6 @@ import { bool, field, list, num, rec, str, strings } from "./read";
 type Request = (path: string, options?: RequestOptions) => Promise<unknown>;
 
 const STATES: readonly BrainState[] = ["synced", "syncing", "behind", "ahead", "offline", "conflict", "read_only", "local_only", "needs_trust", "error"];
-const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
 const TRUST_KINDS: readonly TrustItem["kind"][] = ["config", "plugin", "agent", "command", "script", "link"];
 const PROBLEMS: readonly RemoteProblem[] = ["host_unknown", "host_changed", "no_access", "key_locked", "not_found", "read_only", "rejected", "unreachable", "offline", "ssh_missing", "unknown"];
 
@@ -39,7 +36,6 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
   return {
     kind,
     state,
-    mode: MODES.find((entry) => entry === str(value, "mode")) ?? "auto",
     remote: str(value, "remote") ?? null,
     branch: str(value, "branch") ?? "main",
     ahead: num(value, "ahead") ?? 0,
@@ -63,11 +59,6 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     }),
     warnings: strings(field(value, "warnings")),
     excluded: strings(field(value, "excluded")),
-    proposal: (() => {
-      const proposal = field(value, "proposal");
-      const branch = str(proposal, "branch");
-      return branch ? { branch, url: str(proposal, "url") ?? null, manual: field(proposal, "manual") === true } : null;
-    })(),
   };
 }
 
@@ -134,7 +125,7 @@ export function readDreaming(value: unknown): DreamingSettings {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function createBrainsClient(req: Request, folderFor: (target: { folderPath: string | null; name: string }) => Promise<string>): Backend["brains"] {
+export function createBrainsClient(req: Request): Backend["brains"] {
   const host = { host: true };
   const brain = (projectId: string) => `/bonzaiwork/brains/${enc(projectId)}`;
   return {
@@ -168,13 +159,6 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
       }
     },
     trustHost: async (url, fingerprints) => void (await req("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints }, ...host })),
-    async clone(url, target) {
-      const folderPath = await folderFor(target);
-      const payload = await req("/bonzaiwork/brains/clone", { method: "POST", body: { url, folderPath }, ...host });
-      const jobId = str(payload, "jobId");
-      if (!jobId) throw new BackendError("invalid_response", "De server startte het ophalen niet.");
-      return { jobId, folderPath };
-    },
     async addShared(projectId, url) {
       const payload = await req(`${brain(projectId)}/shared`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 });
       const jobId = str(payload, "jobId");
@@ -197,20 +181,12 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
     unregister: async (projectId) => void (await req(brain(projectId), { method: "DELETE", ...host })),
     reads: async (projectId) => strings(field(await req(`${brain(projectId)}/reads`), "brains")),
     setReads: async (projectId, brains) => strings(field(await req(`${brain(projectId)}/reads`, { method: "PUT", body: { brains }, ...host }), "brains")),
-    async candidate(projectId): Promise<BrainCandidate> {
-      const repository = field(await req(`${brain(projectId)}/candidate`, host), "repository");
-      return { repository: rec(repository) ? { remote: str(repository, "remote") ?? null, branch: str(repository, "branch") ?? null, ssh: field(repository, "ssh") === true } : null };
-    },
-    adopt: async (projectId) => requireStatus(await req(`${brain(projectId)}/adopt`, { method: "POST", body: {}, ...host, timeoutMs: 120_000 })),
-    publish: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/publish`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),
-    setUp: async (projectId) => requireStatus(await req(`${brain(projectId)}/setup`, { method: "POST", body: {}, ...host, timeoutMs: 120_000 })),
     async prepare(projectId, chatId) {
       const payload = await req(`${brain(projectId)}/pull`, { method: "POST", body: { sessionId: chatId }, timeoutMs: 15_000, ...host });
       const waited = str(payload, "waited");
       return { waited: waited === "fetched" || waited === "timeout" ? waited : "updated", status: readBrainStatus(field(payload, "status")) };
     },
     share: async (projectId) => requireStatus(await req(`${brain(projectId)}/sync`, { method: "POST", timeoutMs: 120_000, ...host })),
-    setMode: async (projectId, mode) => requireStatus(await req(brain(projectId), { method: "PUT", body: { mode }, ...host })),
     history: async (projectId) => readHistory(await req(`${brain(projectId)}/history`)),
     async mergeWithAi(projectId) {
       const payload = await req(`${brain(projectId)}/resolve`, { method: "POST", body: { strategy: "ai" }, timeoutMs: 120_000, ...host });

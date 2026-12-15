@@ -119,7 +119,7 @@ function PrivateRepoRow(props: { brain: Brain; readOnly: boolean }) {
                 variant="primary"
                 disabled={props.readOnly || busy !== null || !check?.ok}
                 onClick={() => {
-                  if (check?.ok) void run("remote", () => brains.attachRemote(props.brain.projectId, check.sshUrl), copy.brain.shared).then(() => setOpen(false));
+                  if (check?.ok) void run("remote", () => brains.attachRemote(props.brain.projectId, check.sshUrl), copy.brain.sharedDone).then(() => setOpen(false));
                 }}
               >
                 {copy.brain.personal.privateRepoLink}
@@ -214,7 +214,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
         />
       </BrainSection>
       {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
-      <HistorySection projectId={brain.projectId} readOnly={props.readOnly} />
+      <HistorySection projectId={brain.projectId} readOnly={props.readOnly} restorable />
       <BrainSection title={copy.brain.personal.privacy}>
         <ExcludedRow key={brain.status.excluded.join(",")} brain={brain} readOnly={props.readOnly} />
         <PrivateRepoRow brain={brain} readOnly={props.readOnly} />

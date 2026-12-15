@@ -6,18 +6,15 @@ import type { RequestOptions } from "./http";
 
 type Call = { path: string; options: RequestOptions | undefined };
 
-function client(replies: Record<string, unknown>, folder = "/Users/jij/BonzaiWork") {
+function client(replies: Record<string, unknown>) {
   const calls: Call[] = [];
-  const brains = createBrainsClient(
-    async (path, options) => {
-      calls.push({ path, options });
-      const key = Object.keys(replies).find((prefix) => path.startsWith(prefix));
-      const reply = key === undefined ? undefined : replies[key];
-      if (reply instanceof Error) throw reply;
-      return reply;
-    },
-    async (target) => target.folderPath ?? `${folder}/${target.name}`,
-  );
+  const brains = createBrainsClient(async (path, options) => {
+    calls.push({ path, options });
+    const key = Object.keys(replies).find((prefix) => path.startsWith(prefix));
+    const reply = key === undefined ? undefined : replies[key];
+    if (reply instanceof Error) throw reply;
+    return reply;
+  });
   return { brains, calls };
 }
 
@@ -26,7 +23,6 @@ describe("brain status", () => {
     expect(readBrainStatus({ state: "behind", kind: "project", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"], pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: ["crm"] }, { path: "x", kind: "weird" }] })).toEqual({
       kind: "project",
       state: "behind",
-      mode: "auto",
       remote: "git@gitlab.com:team/brein.git",
       branch: "main",
       ahead: 0,
@@ -42,7 +38,6 @@ describe("brain status", () => {
       unshared: [],
       warnings: [],
       excluded: ["Dagboek"],
-      proposal: null,
     });
   });
 
@@ -68,16 +63,43 @@ describe("brains client", () => {
     expect(await bad.brains.checkRemote("hallo")).toMatchObject({ ok: false, problem: "link" });
   });
 
-  it("clones into the default folder when none was chosen", async () => {
-    const { brains, calls } = client({ "/bonzaiwork/brains/clone": { jobId: "job_1" } });
-    expect(await brains.clone("git@gitlab.com:team/brein.git", { folderPath: null, name: "Sales" })).toEqual({ jobId: "job_1", folderPath: "/Users/jij/BonzaiWork/Sales" });
-    expect(calls[0]?.options?.body).toEqual({ url: "git@gitlab.com:team/brein.git", folderPath: "/Users/jij/BonzaiWork/Sales" });
-    expect(calls[0]?.options?.host).toBe(true);
+  it("asks the server to fetch a shared layer for this project, with the host token", async () => {
+    const { brains, calls } = client({ "/bonzaiwork/brains/w1/shared": { jobId: "job_1" } });
+    expect(await brains.addShared("w1", "git@gitlab.com:team/brein.git")).toEqual({ jobId: "job_1" });
+    expect(calls[0]).toMatchObject({ path: "/bonzaiwork/brains/w1/shared", options: { method: "POST", body: { url: "git@gitlab.com:team/brein.git" }, host: true } });
   });
 
-  it("waits for a clone job to finish", async () => {
+  it("does not take an answer without a job for a started fetch", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/w1/shared": {} });
+    expect(await brains.addShared("w1", "git@gitlab.com:team/brein.git").catch((error: unknown) => error)).toMatchObject({ code: "invalid_response" });
+  });
+
+  it("passes on what the server refuses about a shared layer", async () => {
+    const taken = client({ "/bonzaiwork/brains/w1/shared": new BackendError("already_shared", "Dit project heeft al een gedeelde laag.", 409) });
+    expect(await taken.brains.addShared("w1", "git@gitlab.com:team/brein.git").catch((error: unknown) => error)).toMatchObject({ code: "already_shared", status: 409 });
+  });
+
+  it("says a fetch is gone when the server restarted (404 job_not_found)", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/jobs/": new BackendError("job_not_found", "Dit ophalen bestaat niet meer.", 404) });
+    expect(await brains.job("job_1").catch((error: unknown) => error)).toMatchObject({ code: "job_not_found" });
+  });
+
+  it("removes a shared layer with the host token, and reads no mode or proposal of it", async () => {
+    const { brains, calls } = client({ "/bonzaiwork/brains/w1": {} });
+    await brains.unregister("w1");
+    expect(calls[0]).toMatchObject({ path: "/bonzaiwork/brains/w1", options: { method: "DELETE", host: true } });
+    expect(readBrainStatus({ state: "synced", kind: "project", mode: "proposal", proposal: { branch: "x" } })).not.toHaveProperty("mode");
+    expect(readBrainStatus({ state: "synced", kind: "project", proposal: { branch: "x" } })).not.toHaveProperty("proposal");
+  });
+
+  it("waits for a fetch to finish", async () => {
     const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "failed", error: "Geen toegang" } });
     expect(await brains.job("job_1")).toEqual({ state: "failed", error: "Geen toegang", status: null });
+  });
+
+  it("reads the status of a finished fetch: the shared layer, linked", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "done", error: null, problem: null, status: { state: "synced", kind: "project", remote: "git@gitlab.com:team/brein.git" } } });
+    expect(await brains.job("job_1")).toMatchObject({ state: "done", error: null, status: { kind: "project", state: "synced" } });
   });
 
   it("keeps the status of a pull, so a failed update is not called updated", async () => {

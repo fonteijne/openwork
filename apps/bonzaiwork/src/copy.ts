@@ -444,10 +444,20 @@ export const copy = {
   },
 
   newProject: {
-    folderDefault: (path: string) => `Nieuwe map in ${path}`,
     name: "Naam",
     namePlaceholder: "Bijv. Offertes 2026",
     nameRequired: "Geef het project een naam.",
+    // A project is a folder in Mijn agent (delen-op-verzoek fase 3): these three answer what the server refuses.
+    nameInvalid: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
+    nameTooLong: "Deze naam is te lang. Houd hem korter dan 80 tekens.",
+    nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
+    // Where a new project starts from (Meer opties).
+    sourceNew: "Leeg project",
+    sourceTeam: "Van je team",
+    team: {
+      empty: "Deze plek is nog leeg. BonzaiWork zet er de basis van een teambrein in.",
+      create: "Project maken en brein ophalen",
+    },
     /** Opens the look popover; the tile next to the name is the trigger. */
     look: "Kleur en icoon",
     lookFor: (name: string) => `Kleur en icoon van ${name || "het project"}`,
@@ -463,12 +473,6 @@ export const copy = {
     keyNotPersistent: "Keys blijven alleen in het geheugen tot de app stopt.",
     /** The data-testid'd server row on the first run: the URL stays, the vendor name goes (C3). */
     server: "Server",
-    folder: "Map",
-    folderChoose: "Kiezen",
-    folderChange: "Wijzigen",
-    folderPathLabel: "Pad naar een bestaande map",
-    folderPathPlaceholder: "/Users/jij/Documenten/Offertes",
-    folderUseDefault: "Standaardmap gebruiken",
     model: "Standaardmodel",
     instructions: "Vaste instructies",
     instructionsPlaceholder: "Bijv. Schrijf in de u-vorm. Gebruik onze huisstijl.",
@@ -902,7 +906,7 @@ export const copy = {
       appearance: "Weergave",
       theme: "Thema",
       language: "Taal",
-      defaultFolder: "Standaardmap voor nieuwe projecten",
+      defaultFolder: "Map voor je agent",
       defaultFolderSaved: "Standaardmap gewijzigd",
       server: "Server",
       env: "Persoonlijke variabelen",
@@ -1118,6 +1122,8 @@ export const copy = {
     states: {
       synced: (when: string | null) => (when ? `Bijgewerkt ${when}` : "Bijgewerkt"),
       syncing: "Bezig met delen",
+      /** A shared layer only receives. */
+      syncingShared: "Bezig met bijwerken",
       behind: (count: number) => `${count} ${count === 1 ? "nieuwe wijziging" : "nieuwe wijzigingen"} van het team`,
       ahead: (count: number) => `${count} ${count === 1 ? "wijziging" : "wijzigingen"} nog niet gedeeld`,
       offline: (count: number) => (count ? `${count} ${count === 1 ? "wijziging" : "wijzigingen"} nog niet gedeeld` : "Geen verbinding"),
@@ -1131,7 +1137,7 @@ export const copy = {
     updated: "Bijgewerkt",
     updateSlow: "Bijwerken duurt even; het gaat op de achtergrond door.",
     updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als de andere sessie klaar is.",
-    shared: "Gedeeld",
+    sharedDone: "Gedeeld",
     historyEmpty: "Nog niets vastgelegd.",
     unsharedReason: { not_markdown: "geen Markdown", too_large: "groter dan 10 MB" },
     // Under a finished turn.
@@ -1160,35 +1166,39 @@ export const copy = {
     proposalEdit: "Aanpassen",
     proposalReject: "Weigeren",
     proposalAdded: "Toegevoegd aan je voorkeuren",
-    // New project from a shared brain (§4.1).
-    sourceNew: "Nieuwe map",
-    sourceBrain: "Uit een gedeeld brein",
+    // The link to a team's brain (new project from a team, "Gedeelde laag toevoegen").
     link: "Link naar het brein",
     linkPlaceholder: "https://gitlab.com/team/brein",
     linkInvalid: "Plak de link van de repo uit je browser, of een git@-adres.",
     testing: "Testen",
     connectionOk: "Verbinding werkt",
-    connectionEmpty: "Verbinding werkt. Dit brein is nog leeg; BonzaiWork richt het in.",
+    connectionEmpty: "Verbinding werkt. Dit brein is nog leeg.",
     hostTitle: (host: string) => `Eerste keer bij ${host}`,
     hostBody: "Vraag je beheerder of deze vingerafdruk klopt.",
     hostConfirm: "Vingerafdruk klopt",
-    fetch: "Brein ophalen",
     fetching: "Ophalen",
-    fetched: "Brein opgehaald",
     testFirst: "Test eerst de verbinding met het brein.",
     // Settings (§8.2).
     sectionTitle: "Brein",
-    modes: { auto: "Na elke beurt", manual: "Met de knop", read_only: "Nooit (alleen lezen)", proposal: "Als voorstel, na goedkeuring" },
-    proposalOpen: "Voorstel wacht op goedkeuring",
-    proposalMake: "Voorstel nog indienen",
-    proposalView: "Voorstel bekijken",
-    proposalCreate: "Voorstel maken",
-    proposalShare: "Als voorstel delen",
-    proposalShared: "Gedeeld als voorstel",
     never: "Nog niet",
-    stopSync: "Synchronisatie uitzetten",
-    stopSyncBody: "De map blijft staan met alles erin; BonzaiWork haalt niets meer op en deelt niets meer.",
-    stopped: "Synchronisatie uitgezet",
+    // The shared layer of a project: the team's brain a project receives and never sends to (fase 3).
+    shared: {
+      title: "Gedeelde laag",
+      add: "Gedeelde laag toevoegen",
+      added: "Gedeelde laag toegevoegd",
+      /** In the new-project window: the project exists, the layer did not come. `reason` is a sentence. */
+      failed: (reason: string) => `Het project staat klaar, maar de gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw, of voeg hem later toe bij het project.`,
+      /** In the project's Brein tab: the project was there already. */
+      failedHere: (reason: string) => `De gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw.`,
+      interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
+      remove: "Gedeelde laag weghalen",
+      removeBody: "Je project en alles wat je erin maakte blijven staan. BonzaiWork haalt niets meer van je team op.",
+      removed: "Gedeelde laag weggehaald",
+      /** The state line: who the layer comes from. */
+      from: (names: string[]) => `van ${listNames(names)}`,
+      fromTeam: "van je team",
+    },
+    personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
     excluded: "Uitgesloten mappen",
     excludedPlaceholder: "Dagboek, Gezondheid",
     privateRepo: "Privérepo",
@@ -1198,10 +1208,6 @@ export const copy = {
     openChat: "Open de sessie",
     revertTurn: "Draai deze beurt terug",
     restored: "Teruggezet",
-    adopted: "Dit project is nu een gedeeld brein",
-    adoptNotSsh: "Alleen een repository met een SSH-link kan een brein worden",
-    publishNotEmpty: "Deze repository is niet leeg. Kies een lege repository.",
-    published: "Gedeeld als nieuw brein",
     // Author (app settings).
     authorTitle: "Naam in de geschiedenis",
     authorName: "Naam",
@@ -1272,29 +1278,11 @@ export const copy = {
       link: "Link",
       branch: "Branch",
       folder: "Map",
-      mode: "Delen",
       lastSync: "Laatst gedeeld",
+      /** The shared layer receives only: its last moment is an update, not a share. */
+      lastUpdate: "Laatst bijgewerkt",
     },
-    notBrain: {
-      share: "Dit project delen als brein",
-      shareAction: "Delen",
-      adopt: "Als brein synchroniseren",
-      join: "Brein van je team ophalen",
-      joinAction: "Ophalen",
-      /** The publish step as a label, not a paragraph (P1). */
-      publishStep: "Plak de link van een lege, private repository",
-      publish: "Delen als brein",
-    },
-    join: {
-      name: "Naam",
-      folder: "Map",
-      folderDefault: (name: string) => `Standaardmap: BonzaiWork/${name || "…"}`,
-      pickFolder: "Kies map",
-      fetch: "Brein ophalen",
-      fetching: "Ophalen",
-      fetched: "Brein opgehaald",
-      retest: "Opnieuw testen",
-    },
+    retest: "Opnieuw testen",
     // The BonzaiWork-onderdelen (brein-harnas-plan): what counts in every project. No "harnas" in view (C3).
     harness: {
       title: "Werkwijzen en skills",

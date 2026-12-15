@@ -28,7 +28,7 @@ export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { create
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 6;
+  version: 7;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -62,6 +62,11 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 export const DEMO_HOME = "/Users/demo/BonzaiWork";
+/** The folder of Mijn agent, the personal brain; every project is a werkmap in its `10 Projects/` (fase 3). */
+export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/Mijn agent`;
+export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/10 Projects`;
+/** BonzaiWork's own folder: the clones of the shared layers live in `shared/<project id>`. */
+export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
 
 export const DEMO_MODELS: Model[] = [
   { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
@@ -171,7 +176,7 @@ function project(
   return {
     id,
     name,
-    path: `${DEMO_HOME}/${name}`,
+    path: id === "p-mijn-brein" ? DEMO_PERSONAL_PATH : `${DEMO_PROJECTS_PATH}/${name}`,
     description: null,
     color: "jade",
     icon: "folder",
@@ -339,7 +344,7 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 6,
+    version: 7,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,

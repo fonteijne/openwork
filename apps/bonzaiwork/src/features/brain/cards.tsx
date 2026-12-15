@@ -153,13 +153,16 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   }
 
   // Issue 23: only a guarded git error takes "Herstellen"; a content error takes "Opnieuw proberen",
-  // which checks the notes again and shares once they pass.
+  // which checks the notes again and shares once they pass (a shared layer: updates).
   const recovery = brainRecovery(status);
   const recover =
     recovery === "repair"
       ? () => void run("repair", () => brains.repair(props.projectId), copy.brain.attention.repairing)
       : recovery === "retry"
-        ? () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.shared : undefined)
+        ? // A shared layer only receives: trying again updates it; Mijn agent checks the notes again and shares.
+          status.kind === "project"
+          ? () => void run("update", () => brains.prepare(props.projectId, ""), copy.brain.updated)
+          : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.sharedDone : undefined)
         : null;
   // A problem in the notes (a secret or an unsafe name) goes straight into a chat with the
   // message as its instruction; that turn's end checks the notes again and shares.

@@ -14,6 +14,13 @@ describe("resolveDefaultFolder", () => {
     expect(await resolveDefaultFolder({ stored: undefined, known: ["/home/jij/BonzaiWork/Offertes"], desktopHome: noDesktop })).toBe("/home/jij/BonzaiWork");
   });
 
+  it("never takes a project's werkmap in Mijn agent for the BonzaiWork folder", async () => {
+    const known = ["/home/jij/BonzaiWork/Mijn agent/10 Projects/Offertes", "/home/jij/BonzaiWork/Mijn agent/10 Projects/Klantenservice"];
+    expect(await resolveDefaultFolder({ stored: undefined, known, desktopHome: noDesktop })).toBe("/home/jij/BonzaiWork");
+    // The home folder is found all the same: the agent goes beside it, never inside `10 Projects`.
+    expect(await resolveDefaultFolder({ stored: undefined, known: [known[0] ?? ""], desktopHome: noDesktop })).not.toContain("10 Projects");
+  });
+
   it("puts a folder that starts with ~ in the home folder of an existing project", async () => {
     expect(await resolveDefaultFolder({ stored: "~/Projecten", known: ["C:\\Users\\jij\\Documenten\\Los"], desktopHome: noDesktop })).toBe("C:\\Users\\jij\\Projecten");
   });

@@ -1,4 +1,4 @@
-import { PREFERRED_MODEL_IDS } from "@bonzaiwork/policy";
+import { PREFERRED_MODEL_IDS, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
 import {
   BackendError,
@@ -11,10 +11,12 @@ import {
   type ChatErrorKind,
   type ChatSearchHit,
   type Message,
+  type NewProjectInput,
   type MessagePart,
   type PermissionReply,
   type Project,
   type ProjectEvent,
+  type ProjectFile,
   type ProjectSummary,
   type Routine,
   type RoutineRun,
@@ -23,6 +25,7 @@ import {
 } from "../types";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
 import { keepPersonalProject } from "../personal";
+import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
@@ -142,10 +145,10 @@ export function readDemoOptions(search: string): DemoOptions {
 }
 
 export function createDemoBackend(options: DemoOptions): Backend & { reset(): void } {
-  const storageKey = `bonzaiwork.demo.v6.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
+  const storageKey = `bonzaiwork.demo.v7.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 6 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 7 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -204,6 +207,30 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const found = state.projects.find((entry) => entry.id === projectId);
     if (!found) throw new BackendError("not_found", "Dit project bestaat niet meer.", 404);
     return found;
+  };
+  /** A project at `path`, with nothing in it yet; the caller puts the files in. */
+  const addProject = (input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel" | "allowedModels" | "client" | "visibility">, path: string) => {
+    const id = newId("p");
+    const entry = {
+      id,
+      name: input.name.trim(),
+      path,
+      description: input.description,
+      color: input.color,
+      icon: input.icon,
+      pinned: false,
+      archivedAt: null,
+      key: { hasKey: false, keyHint: null },
+      defaultModel: input.defaultModel,
+      allowedModels: input.allowedModels,
+      createdAt: Date.now(),
+      keyValue: null,
+    };
+    state.projects.push(entry);
+    extras.setProjectFields(id, { client: input.client ?? null, visibility: input.visibility ?? "private" });
+    state.groups[id] = { groups: [], assignments: {} };
+    state.files[id] = [];
+    return entry;
   };
   const toProject = (entry: DemoState["projects"][number]): Project => {
     const { keyValue: _key, createdAt: _created, ...project } = entry;
@@ -568,7 +595,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
   const brains = createDemoBrains({
     now: Date.now(),
-    home: state.defaultFolder,
     storageKey,
     search: typeof window === "undefined" ? "" : window.location.search,
     empty: options.empty,
@@ -690,45 +716,42 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async create(input) {
         await latency("write");
         const name = input.name.trim();
-        if (!name) throw new BackendError("invalid_name", "Geef het project een naam.", 400);
-        if (state.projects.some((entry) => entry.name.toLowerCase() === name.toLowerCase() && !entry.archivedAt)) {
-          throw new BackendError("conflict", `Er is al een project met de naam ${name}.`, 409);
+        if (!name) throw new BackendError("invalid_name", copy.newProject.nameRequired, 400);
+        // Like the server: a werkmap in `10 Projects/` of the personal brain, its hub and (with instructions) AGENTS.md.
+        const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        const folder = projectFolderName(name);
+        if (!folder.ok) {
+          throw folder.reason === "too_long"
+            ? new BackendError("name_too_long", copy.newProject.nameTooLong, 400)
+            : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
         }
-        const id = newId("p");
-        const entry = {
-          id,
-          name,
-          path: input.folderPath ?? `${state.defaultFolder}/${name}`,
-          description: input.description,
-          color: input.color,
-          icon: input.icon,
-          pinned: false,
-          archivedAt: null,
-          key: { hasKey: false, keyHint: null },
-          defaultModel: input.defaultModel,
-          allowedModels: input.allowedModels,
-          createdAt: Date.now(),
-          keyValue: null,
-        };
-        state.projects.push(entry);
-        extras.setProjectFields(id, { client: input.client ?? null, visibility: input.visibility ?? "private" });
-        state.groups[id] = { groups: [], assignments: {} };
-        state.files[id] = [];
+        const projectsPath = `${personal.path}/10 Projects`;
+        // "A/B" and "A-B" are one folder; so is a project that was archived.
+        if (state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
+          throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
+        }
+        brains.recordProject(folder.folderName);
+        const entry = addProject(input, `${projectsPath}/${folder.folderName}`);
+        const files: ProjectFile[] = [{ path: `${folder.folderName}.md`, bytes: 320, updatedAt: Date.now() }];
         if (input.instructions?.trim()) {
-          state.instructions[id] = input.instructions.trim();
-          state.files[id] = [{ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now() }];
+          state.instructions[entry.id] = input.instructions.trim();
+          files.unshift({ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now() });
         }
-        audit(id, "workspace.create", "Project gemaakt");
+        state.files[entry.id] = files;
+        audit(entry.id, "workspace.create", "Project gemaakt");
         save();
         return toProject(entry);
       },
-      createPersonal: (input) => backend.projects.create({
-        ...input,
-        description: null,
-        defaultModel: null,
-        instructions: null,
-        folderPath: `${state.defaultFolder}/${input.name.trim()}`,
-      }),
+      async createPersonal(input) {
+        await latency("write");
+        const folder = projectFolderName(input.name);
+        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        const entry = addProject({ ...input, description: null, defaultModel: null }, `${state.defaultFolder}/${folder.folderName}`);
+        audit(entry.id, "workspace.create", "Project gemaakt");
+        save();
+        return toProject(entry);
+      },
       async update(projectId, patch) {
         await latency("write");
         const entry = projectEntry(projectId);
@@ -754,6 +777,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         projectEntry(projectId);
         await keepPersonal(projectId);
+        // The shared layer goes first; the werkmap stays on disk.
+        if ((await brains.list()).some((brain) => brain.projectId === projectId && brain.status.kind === "project")) await brains.unregister(projectId);
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);

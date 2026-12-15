@@ -142,8 +142,6 @@ export type NewProjectInput = {
   description: string | null;
   color: ProjectColor;
   icon: ProjectIcon;
-  /** null = the default folder (~/BonzaiWork/<name>). */
-  folderPath: string | null;
   instructions: string | null;
   defaultModel: string | null;
   allowedModels: string[] | null;
@@ -448,9 +446,6 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // ---------------------------------------------------------------------------
 
 export type BrainKind = "project" | "personal";
-export type BrainMode = "auto" | "manual" | "read_only" | "proposal";
-/** "Via voorstel": the open merge or pull request; `manual` when the user still has to open it from `url`. */
-export type BrainProposal = { branch: string; url: string | null; manual: boolean };
 export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "needs_trust" | "error";
 
 /** Something a shared brain brings that can run code; it stays out of the folder until trusted (§7.1). */
@@ -459,7 +454,6 @@ export type TrustItem = { path: string; kind: "config" | "plugin" | "agent" | "c
 export type BrainStatus = {
   kind: BrainKind;
   state: BrainState;
-  mode: BrainMode;
   /** SSH form; null for a personal brain with history only. */
   remote: string | null;
   branch: string;
@@ -480,7 +474,6 @@ export type BrainStatus = {
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
   warnings: string[];
   excluded: string[];
-  proposal: BrainProposal | null;
 };
 
 export type HarnessItemKind = "skill" | "command" | "agent";
@@ -510,8 +503,6 @@ export type RemoteProblem =
 export type RemoteCheck =
   | { ok: true; sshUrl: string; name: string; empty: boolean }
   | { ok: false; sshUrl: string | null; name: string | null; problem: RemoteProblem | "link"; message: string; host: { name: string; fingerprints: string[] } | null };
-
-export type BrainCandidate = { repository: { remote: string | null; branch: string | null; ssh: boolean } | null };
 
 /** The job of `brains.addShared`; `error` is the sentence to show, `status` the shared layer once it is linked. */
 export type CloneJob = { state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
@@ -755,8 +746,6 @@ export interface Backend {
     checkRemote(url: string): Promise<RemoteCheck>;
     /** Stores an unknown host after the user compared its fingerprint. */
     trustHost(url: string, fingerprints: string[]): Promise<void>;
-    /** Clones into `folderPath`, or into a new folder named after the project in the default folder. */
-    clone(url: string, target: { folderPath: string | null; name: string }): Promise<{ jobId: string; folderPath: string }>;
     /**
      * "Gedeelde laag toevoegen": the server fetches the team's brain into its own folder and links it
      * to this project when done. Same jobId while one runs for this project.
@@ -768,21 +757,13 @@ export interface Backend {
      * 404 job_not_found: interrupted (the server restarted).
      */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
-    /** Makes a project a brain: after a clone (`jobId`), or as the personal brain in its folder. */
-    register(projectId: string, input: { jobId?: string; kind: BrainKind; mode?: BrainMode; trusted?: string[]; excluded?: string[] }): Promise<BrainStatus>;
+    /** Makes Mijn agent the personal brain, in its folder. A project gets a shared layer through `addShared`. */
+    register(projectId: string, input: { kind: "personal"; excluded?: string[] }): Promise<BrainStatus>;
     /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */
     reads(projectId: string): Promise<string[]>;
     setReads(projectId: string, brains: string[]): Promise<string[]>;
-    /** What a project that is not a brain yet can become: its git repository, if it is one. */
-    candidate(projectId: string): Promise<BrainCandidate>;
-    /** "Als brein synchroniseren": a repository with an SSH link becomes a brain as it is. */
-    adopt(projectId: string): Promise<BrainStatus>;
-    /** "Deel als nieuw brein": the folder goes into an empty repository. */
-    publish(projectId: string, url: string): Promise<BrainStatus>;
-    /** Puts the brain template in an empty shared brain and shares it (plan §6.1). */
-    setUp(projectId: string): Promise<BrainStatus>;
     /**
      * Before a turn: updates (at most ~5 s). `waited`: "updated", or "fetched" (another chat runs:
      * only looked), or "timeout" (it goes on in the background). `status` says whether it worked
@@ -791,7 +772,6 @@ export interface Backend {
      */
     prepare(projectId: string, chatId: string): Promise<{ waited: "updated" | "fetched" | "timeout"; status: BrainStatus | null }>;
     share(projectId: string): Promise<BrainStatus>;
-    setMode(projectId: string, mode: BrainMode): Promise<BrainStatus>;
     history(projectId: string): Promise<BrainHistoryEntry[]>;
     keepMineApart(projectId: string): Promise<BrainStatus>;
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
