@@ -10,7 +10,7 @@ const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   ...patch,
 });
 
-const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files });
+const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files, mine: false });
 
 describe("how a stopped brain starts again (issue 23)", () => {
   it("repairs only a guarded git error; any other stop is retried", () => {
@@ -62,7 +62,7 @@ describe("note titles", () => {
   });
 
   it("lists the Markdown notes a history entry touched, by title", () => {
-    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Anna", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"] };
+    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], mine: false };
     expect(entryNotes(entry)).toEqual(["Kortingsbeleid", "Pakketten 2026"]);
   });
 });

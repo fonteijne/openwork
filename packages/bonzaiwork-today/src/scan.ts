@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { formatTodoLine, isProseTodo, normalizeHandle, parseTeam, parseTodoLine, proseLines, setDone, type TeamMember } from "./notation.ts";
-import type { BrainKind, DueKind, Todo } from "./types.ts";
+import type { BrainKind, DueKind, Todo, TodoLayer } from "./types.ts";
 
 /**
  * The to-do index (plan §2.2): every checkbox line in every brain folder, read from disk each
@@ -64,7 +64,15 @@ export function isTodoId(value: string): boolean {
   return /^[0-9a-f]{12}(-\d+)?$/.test(value);
 }
 
-type FileTodo = Omit<Todo, "mine" | "brainName" | "brainKind">;
+type FileTodo = Omit<Todo, "mine" | "brainName" | "brainKind" | "layer" | "projectId">;
+
+/**
+ * The layer and the project of a brain's to-dos (fase 6, T4). For now by the kind of brain: a project's brain is
+ * the team's clone, so its to-dos are shared and belong to that project; the personal brain's are own, of Mijn agent.
+ */
+export function layerOf(brain: Pick<BrainFolder, "id" | "kind">): { layer: TodoLayer; projectId: string | null } {
+  return brain.kind === "project" ? { layer: "shared", projectId: brain.id } : { layer: "own", projectId: null };
+}
 
 function todosInText(brainId: string, path: string, text: string): FileTodo[] {
   const seen = new Map<string, number>();
@@ -96,6 +104,7 @@ export type BrainScan = { todos: Todo[]; proseLines: number };
  */
 export async function scanBrain(brain: BrainFolder, handles: readonly string[]): Promise<BrainScan> {
   const own = new Set(handles.map(normalizeHandle));
+  const where = layerOf(brain);
   const todos: Todo[] = [];
   let prose = 0;
   for (const path of await markdownFiles(brain.root, brain.excluded, brain.kept)) {
@@ -103,7 +112,7 @@ export async function scanBrain(brain: BrainFolder, handles: readonly string[]):
     if (text === null) continue;
     for (const todo of todosInText(brain.id, path, text)) {
       const mine = todo.owner ? own.has(todo.owner) : brain.kind === "personal";
-      todos.push({ ...todo, brainName: brain.name, brainKind: brain.kind, mine });
+      todos.push({ ...todo, brainName: brain.name, brainKind: brain.kind, mine, ...where });
     }
     if (path !== INBOX_FILE) for (const { line } of proseLines(text)) if (isProseTodo(line)) prose += 1;
   }

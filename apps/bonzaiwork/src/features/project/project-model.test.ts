@@ -94,7 +94,7 @@ describe("buildUpdates", () => {
         { path: "offerte.md", bytes: 1, updatedAt: NOW - 2 * HOUR, layer: "own" },
       ],
       changedIn: new Map([["offerte.md", "Offerte"]]),
-      brainHistory: [{ commit: "abc", author: "Sanne de Vries", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [] }],
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [], mine: false }],
       audit: [{ id: "x", action: "config.update", summary: "Model gewijzigd", actor: "Jij", at: NOW - 4 * HOUR }],
     });
     expect(events.map((event) => event.id)).toEqual(["brain:abc", "file:offerte.md", "session-start:a", "audit:x"]);
@@ -119,8 +119,8 @@ describe("buildUpdates", () => {
     const events = buildUpdates({
       ...empty,
       brainHistory: [
-        { commit: "mine", author: "Jij", at: NOW - HOUR, title: "Eigen wijziging", chatId: null, files: [] },
-        { commit: "theirs", author: "Sanne de Vries", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [] },
+        { commit: "mine", author: "Jij", at: NOW - HOUR, title: "Eigen wijziging", chatId: null, files: [], mine: false },
+        { commit: "theirs", author: "Een collega", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [], mine: false },
       ],
       you: "jij",
     });

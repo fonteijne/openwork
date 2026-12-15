@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tans
 import { useCallback } from "react";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Backend, Brain, Chat, Page, Project } from "./types";
+import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, Chat, Page, Project } from "./types";
 
 export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 
@@ -27,7 +27,8 @@ export const keys = {
   agents: (projectId: string) => ["composer", projectId, "agents"] as const,
   entries: (projectId: string) => ["composer", projectId, "entries"] as const,
   brains: ["brains"] as const,
-  brainHistory: (projectId: string) => ["brains", projectId, "history"] as const,
+  /** Without a layer: the key of every history of the project (to invalidate both at once). */
+  brainHistory: (projectId: string, layer?: BrainHistoryLayer) => (layer ? (["brains", projectId, "history", layer] as const) : (["brains", projectId, "history"] as const)),
   proposals: ["brain-proposals"] as const,
   shares: ["brain-shares"] as const,
   dreaming: ["brain-dreaming"] as const,

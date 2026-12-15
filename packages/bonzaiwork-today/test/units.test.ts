@@ -10,6 +10,7 @@ import { parseState, readSettings } from "../src/store.ts";
 import { DEFAULT_SETTINGS, type Meeting, type Todo } from "../src/types.ts";
 
 const todo = (id: string, patch: Partial<Todo> = {}): Todo => ({
+  layer: "shared", projectId: "b",
   id, brainId: "b", brainName: "Sales", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "sam", due: null, dueKind: null, mine: true, ...patch,
 });
 

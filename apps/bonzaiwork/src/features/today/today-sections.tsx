@@ -148,7 +148,7 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
     setBusy(true);
     setFailure(null);
     try {
-      await backend.today.addTodo({ text: text.trim(), brainId: brainId === PERSONAL ? null : brainId, due: due || null });
+      await backend.today.addTodo({ text: text.trim(), projectId: brainId === PERSONAL ? null : brainId, due: due || null });
       toast(copy.today.added);
       setText("");
       setDue("");

@@ -110,6 +110,9 @@ beforeEach(async () => {
       ],
       author: () => ({ name: "Sam Jansen", email: "sam@example.invalid" }),
       changed: async (id) => { changed.push(id); },
+      projects: async () => [],
+      projectOfSession: async () => null,
+      share: async () => ({ ok: false, reason: "failed", problem: null, path: null, line: null }),
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
   });
@@ -214,12 +217,12 @@ describe("taken over de breinen (plan §2)", () => {
   });
 
   test("een nieuwe taak in een gedeeld brein is van mij, tenzij ze iemand noemt; een teamgenoot ziet haar als de zijne", async () => {
-    const mine = await call("POST", "/bonzaiwork/today/todos", { text: "Prijslijst  bijwerken", brainId: "ws-sales", due: "2026-11-18" });
+    const mine = await call("POST", "/bonzaiwork/today/todos", { text: "Prijslijst  bijwerken", projectId: "ws-sales", due: "2026-11-18" });
     expect(mine.status).toBe(201);
     expect(field(mine.body, "todo")).toMatchObject({ owner: "sam", mine: true, due: "2026-11-18", path: "taken.md" });
-    const theirs = await call("POST", "/bonzaiwork/today/todos", { text: "Contract nalezen", brainId: "ws-sales", owner: "@Robin" });
-    expect(field(theirs.body, "todo")).toMatchObject({ owner: "robin", mine: false });
-    expect(await read("sales/taken.md")).toContain("- [ ] Prijslijst bijwerken @sam 📅 2026-11-18\n- [ ] Contract nalezen @robin\n");
+    const theirs = await call("POST", "/bonzaiwork/today/todos", { text: "Contract nalezen", projectId: "ws-sales", owner: "@Collega" });
+    expect(field(theirs.body, "todo")).toMatchObject({ owner: "collega", mine: false });
+    expect(await read("sales/taken.md")).toMatch(/ 📅 2026-11-18\n- \[ \] Contract nalezen @collega\n$/);
     const own = await call("POST", "/bonzaiwork/today/todos", { text: "Tandarts bellen" });
     expect(field(own.body, "todo")).toMatchObject({ brainId: "ws-mijn", owner: null, mine: true });
     expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", due: "morgen" })).status).toBe(400);

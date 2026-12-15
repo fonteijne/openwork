@@ -8,6 +8,9 @@ export type DueKind = "deadline" | "waiting";
 
 export type BrainKind = "project" | "personal";
 
+/** Fase 6 (T4): `own` stands in the personal brain (its root, or a project's werkmap); `shared` in the team's clone. */
+export type TodoLayer = "own" | "shared";
+
 /** One checkbox line in a brain (plan §2.1). */
 export type Todo = {
   /** Stable while the text stays the same, also when the line moves. */
@@ -30,6 +33,9 @@ export type Todo = {
   dueKind: DueKind | null;
   /** The owner is the person at this laptop (or the line has no owner in the personal brain). */
   mine: boolean;
+  layer: TodoLayer;
+  /** The project the to-do belongs to; null: Mijn agent itself. */
+  projectId: string | null;
 };
 
 /** `chosen`: the person picked it themselves when closing the day before. */
@@ -112,7 +118,7 @@ export type DayPlan = { date: string; top: string[]; blocks: PlanBlock[]; approv
 export type Focus = { todoId: string | null; title: string; brainId: string | null; chatId: string | null; startedAt: number };
 
 /** A to-do ticked on Vandaag (or by the agent), for "vandaag afgerond". Boxes ticked in another editor are not seen. */
-export type DoneEntry = { todoId: string; text: string; brainName: string; at: number };
+export type DoneEntry = { todoId: string; text: string; brainName: string; at: number; /** Reading an older store: "own". */ layer: TodoLayer };
 
 /** A reply the server sent after the person's click: what left the laptop, to whom, when. */
 export type SentEntry = { key: string; via: MessageSource; title: string; to: string; at: number };

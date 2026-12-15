@@ -89,6 +89,11 @@ export type BrainStatus = {
 export type Author = { name: string; email: string };
 
 export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
+/**
+ * An entry as the history route gives it (fase 6, H1, U1): `mine` when the commit's e-mail is the set author's, without
+ * case; the address itself never goes to the app.
+ */
+export type BrainHistoryEntry = HistoryEntry & { mine: boolean };
 
 export type BrainSyncOptions = {
   git: Git;

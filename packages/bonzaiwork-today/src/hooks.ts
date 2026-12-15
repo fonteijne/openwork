@@ -27,11 +27,40 @@ export type TodayHost = {
 export type TodayRoute = { method: string; path: string; auth: "none" | "client" | "host-token"; handle: (request: Request, params: Record<string, string>) => Promise<Response> };
 export type TodayPermission = { action: string; resource: string; effect: "allow" | "deny" | "ask" };
 
+/**
+ * An action on a project's shared layer without a card (fase 6): a to-do ticked or opened again, an own to-do shared,
+ * a note restored. Structurally the same as `TeamAction` in packages/bonzaiwork-brains/src/team-action.ts: the
+ * packages do not import each other, and the typecheck of packages/bonzaiwork-server-hooks holds them together.
+ */
+export type TeamActionKind = "todo_done" | "todo_open" | "todo_shared" | "note_restored";
+export type TeamAction = {
+  kind: TeamActionKind;
+  /** Path in the shared layer, with "/". */
+  path: string;
+  /**
+   * Makes the new text from the team's text now (null: the file is not there). Server code, pure and synchronous.
+   * Called again on every re-read. null back: nothing to do (the line is gone, it is already so) → "changed".
+   */
+  apply(current: string | null): string | null;
+};
+export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "other";
+export type TeamActionResult =
+  | { ok: true; commit: string }
+  | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
+      problem: TeamActionProblem | null; path: string | null; line: number | null };
+
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
+  /** A shared layer keeps `readOnly: true`. */
   brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; kept: readonly string[]; readOnly: boolean }>>;
+  /** Every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
+  projects(): Promise<Array<{ id: string; name: string; /** "10 Projects/<map>", relative to the personal brain */ folder: string; shared: boolean }>>;
+  /** The project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
+  projectOfSession(sessionId: string): Promise<string | null>;
   author(): Author | null;
   changed(brainId: string): Promise<void>;
+  /** The one way to a project's shared layer without a card (brains `shareToTeam`). */
+  share(projectId: string, action: TeamAction): Promise<TeamActionResult>;
 };
 
 type RoutineView = { system: string | null; name: string; state: AgentRound["state"]; nextRunAt: number | null; model: string | null; lastRun: { status: string; finishedAt: number | null; startedAt: number | null } | null };
@@ -208,13 +237,15 @@ export function createTodayHooks(options: TodayOptions = {}) {
       handle: async (request) => {
         needsOn();
         const body = await readBody(request);
-        return json({ todo: await service.add({ text: text(body, "text") ?? "", brain: text(body, "brainId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
+        return json({ todo: await service.add({ text: text(body, "text") ?? "", brain: text(body, "projectId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
       },
     },
     {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/done", auth: "host-token",
       handle: async (request, params) => { needsOn(); return json({ todo: await service.setDone(params.todoId ?? "", (await readBody(request)).done !== false) }); },
     },
+    // Fase 6, T5: an own to-do of a project goes to the team's `taken.md`. Ronde 1: the route stands, the work not yet.
+    { method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token", handle: async () => failure(501, "not_built", "Een taak delen met het team kan nog niet.") },
     { method: "POST", path: "/bonzaiwork/today/todos/:todoId/skip", auth: "host-token", handle: async (_request, params) => { needsOn(); await service.skip(params.todoId ?? ""); return json({ ok: true }); } },
     { method: "POST", path: "/bonzaiwork/today/park", auth: "host-token", handle: async (request) => { needsOn(); return json({ entry: await service.park(text(await readBody(request), "text") ?? "") }, 201); } },
     {

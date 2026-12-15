@@ -32,6 +32,9 @@ type DemoToday = {
 
 type DemoProject = { id: string; name: string };
 
+/** As the server reads it for now (fase 6, ronde 1): a project's to-dos are the team's, the rest are own, of Mijn agent. */
+const layerOf = (brain: DemoProject | null): Pick<Todo, "layer" | "projectId"> => (brain ? { layer: "shared", projectId: brain.id } : { layer: "own", projectId: null });
+
 const HOUR = 60 * 60_000;
 
 function seed(now: number, projects: readonly DemoProject[], mode: string | null): DemoToday {
@@ -44,7 +47,7 @@ function seed(now: number, projects: readonly DemoProject[], mode: string | null
     if (!parsed) return null;
     return {
       ...parsed, id, brainId: brain?.id ?? personal, brainName: brain?.name ?? "Mijn agent", brainKind: brain ? "project" : "personal", path: "taken.md", line: 1,
-      mine: parsed.owner ? parsed.owner === "ik" : !brain,
+      mine: parsed.owner ? parsed.owner === "ik" : !brain, ...layerOf(brain),
     };
   };
   const todos = mode === "leeg" ? [] : [
@@ -83,7 +86,7 @@ function seed(now: number, projects: readonly DemoProject[], mode: string | null
       blocks: [{ start: "10:30", end: "11:15", label: "Offerte gemeente", todoId: "t-offerte" }, { start: "13:00", end: "14:00", label: "Prijslijst 2027", todoId: "t-prijslijst" }, { start: "15:30", end: "16:00", label: "Demo klantdag", todoId: "t-demo" }],
     },
     focus: null, inbox: [], closed: "", pinned: null,
-    done: mode === "leeg" ? [] : [{ todoId: "t-klaar-1", text: "Planning rondgestuurd", brainName: first.name, at: now - 3 * HOUR }, { todoId: "t-klaar-2", text: "Notulen gedeeld", brainName: second.name, at: now - 2 * HOUR }],
+    done: mode === "leeg" ? [] : [{ todoId: "t-klaar-1", text: "Planning rondgestuurd", brainName: first.name, at: now - 3 * HOUR, layer: "shared" }, { todoId: "t-klaar-2", text: "Notulen gedeeld", brainName: second.name, at: now - 2 * HOUR, layer: "shared" }],
     sent: mode === "leeg" ? [] : [{ key: "mail:demo-0", via: "mail", title: "Vraag over de factuur", to: "Sam Jansen", at: now - 4 * HOUR }],
   };
 }
@@ -159,7 +162,7 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     const brain = input.projects().find((project) => project.id === brainId) ?? null;
     const parsed = parseTodoLine(formatTodoLine({ text, owner: brain ? "ik" : null, due, dueKind: waiting ? "waiting" : "deadline" }));
     if (!parsed) throw new BackendError("invalid_todo", "Een taak heeft tekst nodig.", 400);
-    const todo: Todo = { ...parsed, id: `t-${Date.now().toString(36)}`, brainId: brain?.id ?? "demo-persoonlijk", brainName: brain?.name ?? "Mijn agent", brainKind: brain ? "project" : "personal", path: "taken.md", line: 1, mine: true };
+    const todo: Todo = { ...parsed, id: `t-${Date.now().toString(36)}`, brainId: brain?.id ?? "demo-persoonlijk", brainName: brain?.name ?? "Mijn agent", brainKind: brain ? "project" : "personal", path: "taken.md", line: 1, mine: true, ...layerOf(brain) };
     state.todos = [...state.todos, todo];
     save();
     return todo;
@@ -178,15 +181,16 @@ export function createDemoToday(input: { storageKey: string; search: string; now
       const ok = (on: boolean, detail: string) => (on ? { state: "ok" as const, detail, checkedAt: at } : { state: "off" as const, detail: null, checkedAt: null });
       return { calendar: ok(state.settings.calendar, "1 afspraak in de komende 24 uur"), mail: ok(state.settings.mail, "2 ongelezen (van de nieuwste 5)") };
     },
-    addTodo: async ({ text, brainId, due }) => add(text, brainId, due, false),
+    addTodo: async ({ text, projectId, due }) => add(text, projectId, due, false),
     setDone: async (todoId, done) => {
       const todo = todoOf(todoId);
       todo.done = done;
       if (done && state.focus?.todoId === todoId) state.focus = null;
       state.done = state.done.filter((entry) => entry.todoId !== todoId);
-      if (done) state.done.push({ todoId, text: todo.text, brainName: todo.brainName, at: now() });
+      if (done) state.done.push({ todoId, text: todo.text, brainName: todo.brainName, at: now(), layer: todo.layer });
       save();
     },
+    shareTodo: async () => { throw new BackendError("not_built", "Een taak delen met het team kan nog niet.", 501); },
     skip: async (todoId) => {
       const today = localDate(now());
       const ids = state.skips.date === today ? state.skips.ids : [];

@@ -42,7 +42,9 @@ export function createTodayClient(req: Request, options: { available: boolean })
     // The first call may start the MS365 server: give it time.
     checkConnectors: () => guard(async () => readConnectors(field(await post("/connectors/check", {}, 90_000), "connectors"))),
     addTodo: (input) => guard(async () => todo(await post("/todos", input))),
-    setDone: (todoId, done) => guard(async () => void (await post(`/todos/${enc(todoId)}/done`, { done }))),
+    // A to-do of the team goes to the team (fase 6): like accepting a share proposal, that can take about three minutes.
+    setDone: (todoId, done) => guard(async () => void (await post(`/todos/${enc(todoId)}/done`, { done }, 240_000))),
+    shareTodo: (todoId) => guard(async () => todo(await post(`/todos/${enc(todoId)}/share`, {}, 240_000))),
     skip: (todoId) => guard(async () => void (await post(`/todos/${enc(todoId)}/skip`))),
     park: (text) => guard(async () => void (await post("/park", { text }))),
     focus: (todoId, chatId) =>

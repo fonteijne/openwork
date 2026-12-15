@@ -91,6 +91,8 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
       title: str(entry, "title") ?? "",
       chatId: str(entry, "chatId") ?? null,
       files: strings(field(entry, "files")),
+      // A server from before fase 6 does not say it: not the user's own.
+      mine: bool(entry, "mine") ?? false,
     }] : [];
   });
 }
@@ -246,7 +248,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       return { waited: waited === "fetched" || waited === "timeout" ? waited : "updated", status: readBrainStatus(field(payload, "status")) };
     },
     share: async (projectId) => requireStatus(await req(`${brain(projectId)}/sync`, { method: "POST", timeoutMs: 120_000, ...host })),
-    history: async (projectId) => readHistory(await req(`${brain(projectId)}/history`)),
+    history: async (projectId, layer) => readHistory(await req(`${brain(projectId)}/history${layer ? `?layer=${layer}` : ""}`)),
     async mergeWithAi(projectId) {
       const payload = await req(`${brain(projectId)}/resolve`, { method: "POST", body: { strategy: "ai" }, timeoutMs: 120_000, ...host });
       return { prompt: str(payload, "prompt") ?? null, status: requireStatus(payload) };
@@ -256,6 +258,13 @@ export function createBrainsClient(req: Request): Backend["brains"] {
     setExcluded: async (projectId, folders) => requireStatus(await req(`${brain(projectId)}/excluded`, { method: "PUT", body: { folders }, ...host })),
     attachRemote: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/remote`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),
     restore: async (projectId, commit, path) => requireStatus(await req(`${brain(projectId)}/restore`, { method: "POST", body: path ? { commit, path } : { commit }, ...host })),
+    async restoreShared(projectId, input) {
+      // Like accepting a share proposal: sharing can take about three minutes on the server.
+      const payload = await req(`${brain(projectId)}/shared/restore`, { method: "POST", body: input, timeoutMs: 240_000, ...host });
+      const commit = str(payload, "commit");
+      if (!commit) throw new BackendError("invalid_response", "De server gaf een onverwacht antwoord. Probeer het opnieuw.");
+      return { commit };
+    },
     async author() {
       const payload = await req("/bonzaiwork/brains/settings");
       const read = (key: string) => {

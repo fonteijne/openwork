@@ -1,6 +1,7 @@
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import type { RemoteProblem } from "./ssh.ts";
+import type { TeamActionKind } from "./team-action.ts";
 import type { Refusal } from "./trust.ts";
 
 /** What came in, in words, and why it is not taken (SYNC_MESSAGES.incomingRefused). */
@@ -196,3 +197,14 @@ export const SHARE_MESSAGES = {
   secret: (path: string, line: number | null, reason: string) => `In ${path}${line ? ` (regel ${line})` : ""} staat iets wat op een ${reason} lijkt; haal het weg.`,
   obsidian: (path: string) => `${path} bevat code die Obsidian bij een collega uitvoert (een codeblok dataviewjs, js-engine, meta-bind-js-view of meta-bind-button, inline $= of <% %> van Templater); haal die weg.`,
 } as const;
+
+/**
+ * The fixed title of the commit of an action without a card (fase 6, T6): never the text of the to-do or the note.
+ * The message is `${title}\n\nGedeeld via BonzaiWork\n`, as for a share proposal.
+ */
+export const TEAM_ACTION_TITLES: Record<TeamActionKind, string> = {
+  todo_done: "Taak afgevinkt",
+  todo_open: "Taak weer open",
+  todo_shared: "Taak gedeeld",
+  note_restored: "Notitie teruggezet",
+};

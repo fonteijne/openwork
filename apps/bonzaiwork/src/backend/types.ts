@@ -518,7 +518,11 @@ export type HarnessInfo = {
  */
 export type Brain = { projectId: string; path: string; status: BrainStatus };
 
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
+/** `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to the app). */
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean };
+
+/** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
+export type BrainHistoryLayer = "own" | "shared";
 
 export type RemoteProblem =
   | "host_unknown" | "host_changed" | "no_access" | "key_locked" | "not_found" | "read_only"
@@ -844,7 +848,8 @@ export interface Backend {
      */
     prepare(projectId: string, chatId: string): Promise<{ waited: "updated" | "fetched" | "timeout"; status: BrainStatus | null }>;
     share(projectId: string): Promise<BrainStatus>;
-    history(projectId: string): Promise<BrainHistoryEntry[]>;
+    /** For a project: `own` or `shared` (the default); for the personal brain `layer` does nothing. */
+    history(projectId: string, layer?: BrainHistoryLayer): Promise<BrainHistoryEntry[]>;
     keepMineApart(projectId: string): Promise<BrainStatus>;
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
     mergeWithAi(projectId: string): Promise<{ prompt: string | null; status: BrainStatus }>;
@@ -853,6 +858,12 @@ export interface Backend {
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;
     /** With a path: "Zet deze notitie terug"; without: "Draai deze beurt terug". */
     restore(projectId: string, commit: string, path: string | null): Promise<BrainStatus>;
+    /**
+     * Fase 6 (H3): one note of the shared layer back to its version before `commit`; the team gets it. `seen`: the top
+     * entry of the shared history the app showed. Errors: note_changed, would_remove, commit_not_found, not_shared and
+     * those of sharing a to-do (offline, author_missing, refused_*, share_failed, …).
+     */
+    restoreShared(projectId: string, input: { commit: string; path: string; seen: string }): Promise<{ commit: string }>;
     author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
@@ -936,7 +947,7 @@ export interface Backend {
 // ---------------------------------------------------------------------------
 
 export type {
-  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodayView, UpcomingBucket, UpcomingRow,
+  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodoLayer, TodayView, UpcomingBucket, UpcomingRow,
 } from "@bonzaiwork/today/model";
 /** The local day, and the server's own link check for cards stored before it made it: only a web address opens. */
 export { localDate, openableLink } from "@bonzaiwork/today/model";
@@ -950,9 +961,11 @@ export type TodayBackend = {
   setSettings(patch: Partial<TodaySettings>): Promise<TodaySettingsView>;
   /** Tries the calendar and mail connections now. */
   checkConnectors(): Promise<TodayView["connectors"]>;
-  /** A new to-do in a brain's `taken.md`; without a brain, the personal one. */
-  addTodo(input: { text: string; brainId: string | null; due: string | null }): Promise<Todo>;
+  /** A new to-do in the own list: a project's (`projectId`) or, with null, Mijn agent's. Never in the team's list. */
+  addTodo(input: { text: string; projectId: string | null; due: string | null }): Promise<Todo>;
   setDone(todoId: string, done: boolean): Promise<void>;
+  /** "Delen met het team" (fase 6, T5): an own to-do of a project goes to the team; the answer is the team's to-do, with a new id. */
+  shareTodo(todoId: string): Promise<Todo>;
   /** "Niet nu": the next to-do in "Start hier". */
   skip(todoId: string): Promise<void>;
   /** "Parkeren": the thought goes to the inbox of the personal brain. */

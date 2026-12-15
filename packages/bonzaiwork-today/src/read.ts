@@ -1,7 +1,7 @@
 import { isDate } from "./notation.ts";
 import {
   DEFAULT_SETTINGS, type AgentRound, type BrainKind, type ChatStart, type CleanupCandidate, type ConnectorState, type ConnectorStatus, type DayItem, type DayPlan, type DoneEntry, type Focus, type SentEntry, type Meeting,
-  type PlanBlock, type ReplyTarget, type StartHere, type StartReason, type TodaySettings, type Todo, type TodayView, type UpcomingBucket, type UpcomingRow,
+  type PlanBlock, type ReplyTarget, type StartHere, type StartReason, type TodaySettings, type Todo, type TodayView, type TodoLayer, type UpcomingBucket, type UpcomingRow,
 } from "./types.ts";
 
 /**
@@ -109,6 +109,14 @@ export function readFocus(value: unknown): Focus | null {
 }
 
 const brainKind = (value: unknown): BrainKind => (value === "personal" ? "personal" : "project");
+/** The layer of a to-do or a ticked entry; anything else (an older store) is the own one. */
+export const readLayer = (value: unknown): TodoLayer => (value === "shared" ? "shared" : "own");
+
+/** One entry of "vandaag afgerond". */
+export function readDoneEntry(value: unknown): DoneEntry | null {
+  const todoId = text(value, "todoId");
+  return todoId ? { todoId, text: text(value, "text") ?? "", brainName: text(value, "brainName") ?? "", at: number(value, "at") ?? 0, layer: readLayer(record(value)?.layer) } : null;
+}
 
 export function readTodo(value: unknown): Todo | null {
   const id = text(value, "id");
@@ -116,10 +124,15 @@ export function readTodo(value: unknown): Todo | null {
   const body = text(value, "text");
   if (!id || !brainId || body === null) return null;
   const due = text(value, "due");
+  const kind = brainKind(record(value)?.brainKind);
+  const layer = record(value)?.layer;
   return {
-    id, brainId, text: body, brainName: text(value, "brainName") ?? "", brainKind: brainKind(record(value)?.brainKind), path: text(value, "path") ?? "", line: number(value, "line") ?? 0,
+    id, brainId, text: body, brainName: text(value, "brainName") ?? "", brainKind: kind, path: text(value, "path") ?? "", line: number(value, "line") ?? 0,
     done: flag(value, "done", false), owner: text(value, "owner"), due: due && isDate(due) ? due : null,
     dueKind: due ? (text(value, "dueKind") === "waiting" ? "waiting" : "deadline") : null, mine: flag(value, "mine", false),
+    // Without a layer (an older answer) the brain says it: a project's brain is the team's clone.
+    layer: layer === "own" || layer === "shared" ? layer : kind === "project" ? "shared" : "own",
+    projectId: text(value, "projectId"),
   };
 }
 
@@ -184,10 +197,7 @@ export function readView(value: unknown): TodayView {
     plan: readPlan(record(value)?.plan), focus: readFocus(record(value)?.focus),
     cleanup: each(list(value, "cleanup"), readCleanup),
     counts: { mine: number(counts, "mine") ?? 0, backlog: number(counts, "backlog") ?? 0, inbox: number(counts, "inbox") ?? 0 },
-    done: list(value, "done").flatMap((entry): DoneEntry[] => {
-      const todoId = text(entry, "todoId");
-      return todoId ? [{ todoId, text: text(entry, "text") ?? "", brainName: text(entry, "brainName") ?? "", at: number(entry, "at") ?? 0 }] : [];
-    }),
+    done: each(list(value, "done"), readDoneEntry),
     sent: list(value, "sent").flatMap((entry): SentEntry[] => {
       const key = text(entry, "key");
       const via = text(entry, "via");

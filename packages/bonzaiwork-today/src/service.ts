@@ -3,7 +3,7 @@ import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
 import { isDate, ownHandles, type TeamMember } from "./notation.ts";
 import { localDate, meetingIsNear, pickStart, rankTodos, upcomingRows, visibleItems } from "./rank.ts";
-import { addTodo, parkThought, readInbox, readTeam, removeInboxEntry, scanBrain, setTodoDone, type BrainFolder, type InboxEntry } from "./scan.ts";
+import { addTodo, layerOf, parkThought, readInbox, readTeam, removeInboxEntry, scanBrain, setTodoDone, type BrainFolder, type InboxEntry } from "./scan.ts";
 import { readSettings, type TodayStore } from "./store.ts";
 import {
   MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DueKind, type Focus, type Meeting, type PlanBlock, type StartReason,
@@ -186,7 +186,7 @@ export function createTodayService(deps: TodayDeps) {
     if (!written.ok) throw new TodayError(409, written.reason, written.reason === "read_only" ? "Dit brein is alleen-lezen." : "De taak kon niet worden opgeslagen.");
     await deps.changed(brain.id);
     const own = new Set(found.handles);
-    return { ...written.todo, brainName: brain.name, brainKind: brain.kind, mine: written.todo.owner ? own.has(written.todo.owner) : brain.kind === "personal" };
+    return { ...written.todo, brainName: brain.name, brainKind: brain.kind, mine: written.todo.owner ? own.has(written.todo.owner) : brain.kind === "personal", ...layerOf(brain) };
   }
 
   async function setDone(id: string, done: boolean): Promise<Todo> {
@@ -196,7 +196,7 @@ export function createTodayService(deps: TodayDeps) {
     if (done && store.state.focus?.todoId === id) store.state.focus = null;
     if (done && store.state.pinned?.todoId === id) store.state.pinned = null;
     store.state.done = store.state.done.filter((entry) => entry.todoId !== id);
-    if (done) store.state.done.push({ todoId: id, text: todo.text, brainName: todo.brainName, at: deps.now() });
+    if (done) store.state.done.push({ todoId: id, text: todo.text, brainName: todo.brainName, at: deps.now(), layer: todo.layer });
     delete store.state.steps[id];
     await store.save();
     await deps.changed(brain.id);

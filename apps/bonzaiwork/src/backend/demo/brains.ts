@@ -64,10 +64,13 @@ export type DemoShareOffer = {
 /** A share proposal as the demo keeps it: the author and the version are worked out when it is listed; `waitUntil` ends a wait for a connection. */
 type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number | null };
 
+/** A history entry as the demo keeps it; `mine` is worked out when it is read (ronde 1: never the user's own). */
+type DemoHistoryEntry = Omit<BrainHistoryEntry, "mine">;
+
 type DemoBrains = {
   version: 4;
   brains: Record<string, BrainStatus & { path: string }>;
-  history: Record<string, BrainHistoryEntry[]>;
+  history: Record<string, DemoHistoryEntry[]>;
   /** What the team's copy holds, per project with a shared layer (the agent reads it as `_gedeeld/<path>`). */
   layerFiles: Record<string, LayerFile[]>;
   author: HistoryAuthor | null;
@@ -504,7 +507,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (current.state === "conflict" || current.repairable) return view(projectId);
       return set(projectId, settled(projectId));
     },
-    history: async (projectId) => { await later(150); return structuredClone(state.history[projectId] ?? []); },
+    history: async (projectId) => { await later(150); return structuredClone(state.history[projectId] ?? []).map((entry): BrainHistoryEntry => ({ ...entry, mine: false })); },
     async mergeWithAi(projectId) {
       await later(600);
       const current = personalOnly(projectId);
@@ -536,6 +539,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
       return view(projectId);
     },
+    restoreShared: async () => { throw new BackendError("not_built", "Een notitie terugzetten in de gedeelde laag kan nog niet.", 501); },
     author: async () => ({ author: state.author, suggested: state.author ? null : { name: "Jij", email: "jij@voorbeeld.nl" } }),
     setAuthor: async (author) => { await later(); state.author = author; save(); },
     proposals: async () => structuredClone(state.proposals),
@@ -655,7 +659,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     recordProject(folderName) {
       const personal = listedPersonal();
       if (!personal) return;
-      const entry: BrainHistoryEntry = {
+      const entry: DemoHistoryEntry = {
         commit: Math.random().toString(16).slice(2, 9),
         author: state.author?.name ?? "Jij",
         at: Date.now(),
