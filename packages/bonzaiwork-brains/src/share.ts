@@ -231,12 +231,24 @@ export function appendsTo(path: string): boolean {
 }
 
 /**
- * Code die een plug-in van Obsidian bij een collega uitvoert (R6): een codeblok `dataviewjs`, inline `` `$= `` van
- * Dataview, en `<% … %>` van Templater. Ook in de vorm die een normaliseerder ervan maakt.
+ * Code die een plug-in van Obsidian bij een collega uitvoert (R6, C1), op één plek: een codeblok `dataviewjs`
+ * (Dataview), `js-engine` (JS Engine) of `meta-bind-js-view` (Meta Bind), wat er ook voor de fence staat (een
+ * lijstteken, een citaat, tekst); inline `` `$= `` van Dataview; en `<% … %>` van Templater. Ook in de vorm die een
+ * normaliseerder ervan maakt. De grens: andere plug-ins die code uitvoeren (een knop die een script start, CustomJS)
+ * draaien alleen een bestand dat er al staat, en delen kan alleen Markdown zetten.
+ * Elk stuk wordt herkend met wat erbij hoort (het blok tot de volgende fence, de inline code, de tag), zodat
+ * `runsInObsidian` kan zeggen wat er nieuw is ten opzichte van een tekst die het team al had.
  */
-const OBSIDIAN_CODE = [/^[ \t>]*(?:`{3,}|~{3,})[ \t]*dataviewjs\b/im, /`[ \t]*\$=/, /<%[\s\S]*?%>/];
-export function runsInObsidian(content: string): boolean {
-  return [content, content.normalize("NFKC")].some((text) => OBSIDIAN_CODE.some((pattern) => pattern.test(text)));
+const OBSIDIAN_CODE = [/(?:`{3,}|~{3,})[ \t]*(?:dataviewjs|js-engine|meta-bind-js-view)[\s\S]*?(?:`{3,}|~{3,}|$)/gi, /`[ \t]*\$=[^`]*`?/g, /<%[\s\S]*?%>/g];
+
+function obsidianPieces(text: string): Set<string> {
+  return new Set([text, text.normalize("NFKC")].flatMap((form) => OBSIDIAN_CODE.flatMap((pattern) => [...form.matchAll(pattern)].map((found) => found[0]))));
+}
+
+/** Of `content` code voor Obsidian bevat; met `already` alleen code die daar niet precies zo al stond (een samenvoegsel, C7). */
+export function runsInObsidian(content: string, already: string | null = null): boolean {
+  const had = already === null ? new Set<string>() : obsidianPieces(already);
+  return [...obsidianPieces(content)].some((piece) => !had.has(piece));
 }
 
 /**

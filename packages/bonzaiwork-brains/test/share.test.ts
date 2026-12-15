@@ -148,3 +148,11 @@ test("variatiekiezers en blanco vullers tonen niets, ook niet op de kaart: gewei
   expect(hiddenLine("# Emoji\n❤️ ☺︎ 1️⃣ #️⃣ 👍🏽 👨‍👩‍👧\n")).toBeNull();
   expect(titleProblem("Overleg ❤️")).toBeNull();
 });
+
+test("code voor Obsidian in een lijstpunt of citaat, en de andere plug-ins die code uitvoeren: herkend, wat er ook voor de fence staat (C1)", () => {
+  for (const code of [
+    "- ```dataviewjs\ndv.view()\n```", "1. ~~~dataviewjs\nx\n~~~", "> - ```dataviewjs\nx\n```", "* ```DataviewJS\nx\n```", "tekst ```dataviewjs",
+    "```js-engine\nreturn 1\n```", "- ~~~meta-bind-js-view\n{x} as x\n---\nreturn x\n~~~", "```dataviewjs2\nx\n```",
+  ]) expect([code, runsInObsidian(code)]).toEqual([code, true]);
+  for (const text of ["- ```dataview\nLIST\n```", "```js\nconsole.log(1)\n```", "```meta-bind\nINPUT[toggle:x]\n```"]) expect([text, runsInObsidian(text)]).toEqual([text, false]);
+});
