@@ -149,9 +149,10 @@ export function useHarness() {
   return useQuery({ queryKey: keys.harness, queryFn: () => backend.brains.harness(), enabled: backend.capabilities.harness, staleTime: 10_000 });
 }
 
-export function useBrainHistory(projectId: string, enabled = true) {
+/** A brain's history; for a project `layer` picks the own or the shared one (H1), without it the server's default. */
+export function useBrainHistory(projectId: string, enabled = true, layer?: BrainHistoryLayer) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brainHistory(projectId), queryFn: () => backend.brains.history(projectId), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
+  return useQuery({ queryKey: keys.brainHistory(projectId, layer), queryFn: () => backend.brains.history(projectId, layer), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
 }
 
 /** Preferences the AI proposed; the card asks the user (brains plan §7.3). */

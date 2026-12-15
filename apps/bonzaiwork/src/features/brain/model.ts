@@ -72,12 +72,12 @@ export function brainChip(status: BrainStatus, now = Date.now()): { status: Chip
 // Team and history
 // ---------------------------------------------------------------------------
 
-/** Colleagues in the history, most recent first, without the user ("Jij" or the configured name). */
-export function teamOf(history: readonly BrainHistoryEntry[], me: string | null): string[] {
+/** Colleagues in the history, most recent first, without the user (the server marks the user's own: `mine`). */
+export function teamOf(history: readonly BrainHistoryEntry[]): string[] {
   const names: string[] = [];
   for (const entry of [...history].sort((a, b) => b.at - a.at)) {
     const author = entry.author.trim();
-    if (!author || author === me || author.toLowerCase() === "jij" || names.includes(author)) continue;
+    if (!author || entry.mine || names.includes(author)) continue;
     names.push(author);
   }
   return names;

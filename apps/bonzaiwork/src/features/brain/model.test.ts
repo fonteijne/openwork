@@ -48,10 +48,12 @@ describe("the one reason to act", () => {
 });
 
 describe("the team in the state line", () => {
-  it("lists colleagues from the history, newest first, never the user", () => {
-    const history = [entry("Jij", 30), entry("Sanne de Vries", 20), entry("Ahmed Yilmaz", 25), entry("Sanne de Vries", 10)];
-    expect(teamOf(history, "Jij")).toEqual(["Ahmed Yilmaz", "Sanne de Vries"]);
-    expect(teamOf([entry("Lotte", 1), entry("Lotte", 2)], "Lotte")).toEqual([]);
+  it("lists colleagues from the history, newest first, never the user (by `mine`, not by name)", () => {
+    const own = (author: string, at: number): BrainHistoryEntry => ({ ...entry(author, at), mine: true });
+    const history = [own("Jij", 30), entry("De boekhouder", 20), entry("Een collega", 25), entry("De boekhouder", 10)];
+    expect(teamOf(history)).toEqual(["Een collega", "De boekhouder"]);
+    // The user under another name is still the user; a colleague called "Jij" is still a colleague.
+    expect(teamOf([own("Een andere naam", 1), entry("Jij", 2)])).toEqual(["Jij"]);
   });
 });
 

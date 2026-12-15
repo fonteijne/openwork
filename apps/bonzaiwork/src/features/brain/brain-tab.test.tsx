@@ -177,12 +177,12 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
 });
 
 describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
-  it("ontvangt alleen: de toestand, Nu bijwerken, de geschiedenis van het team zonder terugzetten, geen map en geen delen", async () => {
+  it("ontvangt alleen: de toestand, Nu bijwerken, de geschiedenis van het team, geen map en geen delen", async () => {
     await render(demo(), "p-offertes");
-    await until(() => document.querySelector('[data-testid="brain-state"]')?.textContent?.includes(copy.brain.shared.from(["Ahmed Yilmaz", "Sanne de Vries"])) === true);
+    await until(() => document.querySelector('[data-testid="brain-state"]')?.textContent?.includes(copy.brain.shared.from(["Een collega", "De boekhouder"])) === true);
     expect(button(copy.brain.tab.updateNow)).not.toBeNull();
-    expect(textOf()).toContain("Kortingsbeleid bijgewerkt");
-    expect(textOf()).not.toMatch(/Wijzigingen delen|Terugzetten|Zet deze notitie terug|Draai deze beurt terug|zelf aangepast/);
+    await until(() => textOf().includes("Kortingsbeleid bijgewerkt"));
+    expect(textOf()).not.toMatch(/Wijzigingen delen|Draai deze beurt terug|zelf aangepast/);
     // Het technische blok is dicht; daarin: de link en het weghalen, nooit de map van de kloon.
     act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
     await settle(300);
@@ -256,5 +256,78 @@ describe("Project · Brein van Mijn agent", { timeout: 30_000 }, () => {
     await until(() => document.querySelector('[data-testid="brain-conflict"]') !== null);
     expect(textOf()).toContain(copy.brain.mergeWithAi);
     expect(textOf()).toContain(copy.brain.keepMineApart);
+  });
+});
+
+/** Opens the actions of the first row of a history and returns its menu items. */
+async function openFirstRow(section: string): Promise<HTMLElement[]> {
+  const trigger = document.querySelector<HTMLElement>(`[data-testid="${section}"] [aria-label="${copy.brain.history.actions}"]`);
+  if (!trigger) throw new Error(`no actions in ${section}`);
+  act(() => trigger.click());
+  await until(() => document.querySelectorAll('[role="menuitem"]').length > 0);
+  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+}
+
+describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000 }, () => {
+  it("toont met een gedeelde laag de eigen en de gedeelde geschiedenis", async () => {
+    await render(demo(), "p-service");
+    await until(() => document.querySelector('[data-testid="brain-history-own"]') !== null && document.querySelector('[data-testid="brain-history-shared"]') !== null);
+    expect(document.querySelector('[data-testid="brain-history-own"]')?.textContent).toContain(copy.team.history.own);
+    expect(document.querySelector('[data-testid="brain-history-shared"]')?.textContent).toContain(copy.team.history.shared);
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid vastgelegd") === true);
+    // "Jij" comes from `mine`: the user's own share in the team's history.
+    expect(document.querySelector('[data-testid="brain-history-shared"]')?.textContent).toContain(`${copy.team.history.you} · `);
+  });
+
+  it("toont zonder gedeelde laag alleen de eigen geschiedenis, naast de knop om er een toe te voegen", async () => {
+    await render(demo(), "p-website");
+    expect(document.querySelector('[data-testid="brain-add-shared"]')).not.toBeNull();
+    await until(() => document.querySelector('[data-testid="brain-history-own"]') !== null);
+    expect(document.querySelector('[data-testid="brain-history-shared"]')).toBeNull();
+  });
+
+  it("zet in de eigen geschiedenis alleen een notitie terug, op het persoonlijke brein (A4)", async () => {
+    const backend = demo();
+    const restore = vi.spyOn(backend.brains, "restore");
+    await render(backend, "p-service");
+    await until(() => document.querySelector(`[data-testid="brain-history-own"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-own");
+    expect(items.some((item) => item.textContent?.includes(copy.brain.revertTurn))).toBe(false);
+    const note = items.find((item) => item.textContent?.startsWith(copy.brain.restoreNote));
+    act(() => note?.click());
+    await until(() => restore.mock.calls.length > 0);
+    expect(restore.mock.calls[0]?.[0]).toBe("p-mijn-brein");
+    expect(restore.mock.calls[0]?.[2]).toMatch(/^10 Projects\/Klantenservice\//);
+  });
+
+  it("vraagt in de gedeelde geschiedenis eerst een bevestiging die zegt dat het team het krijgt, en stuurt dan wat je zag", async () => {
+    const backend = demo();
+    const restoreShared = vi.spyOn(backend.brains, "restoreShared");
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const history = await backend.brains.history("p-offertes", "shared");
+    const items = await openFirstRow("brain-history-shared");
+    expect(items.some((item) => item.textContent?.includes(copy.brain.revertTurn))).toBe(false);
+    const note = items.find((item) => item.textContent?.includes("Offertesjabloon"));
+    act(() => note?.click());
+    await until(() => textOf().includes(copy.team.restore.body));
+    expect(restoreShared).not.toHaveBeenCalled();
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === copy.team.restore.confirm);
+    act(() => confirm?.click());
+    await until(() => restoreShared.mock.calls.length > 0);
+    expect(restoreShared).toHaveBeenCalledWith("p-offertes", { commit: history[0]?.commit, path: "30 Resources/Offertesjabloon.md", seen: history[0]?.commit });
+  });
+
+  it("stuurt niets als je de bevestiging annuleert", async () => {
+    const backend = demo();
+    const restoreShared = vi.spyOn(backend.brains, "restoreShared");
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
+    await until(() => textOf().includes(copy.team.restore.body));
+    act(() => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === copy.common.cancel)?.click());
+    await settle(300);
+    expect(restoreShared).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, BookOpen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { useBrainAuthor, useBrainHistory, useBrains, useStatus } from "~/backend/queries";
+import { useBrainHistory, useBrains, useStatus } from "~/backend/queries";
 import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { TopBar } from "~/components/top-bar";
@@ -20,6 +20,7 @@ import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
 import { brainChip, teamOf } from "./model";
+import { ProjectHistories } from "./project-history";
 import { useAddShared } from "./use-add-shared";
 
 /** The group's body: it sits in the settings column of the project, which scrolls and sets the width. */
@@ -80,9 +81,7 @@ function AddShared(props: { project: Project; readOnly: boolean }) {
 /** One line: the state as icon + word, then who shares it (names from the history; P1). */
 function StateLine(props: { brain: Brain }) {
   const history = useBrainHistory(props.brain.projectId);
-  const author = useBrainAuthor();
-  const me = author.data?.author?.name ?? author.data?.suggested?.name ?? null;
-  const team = useMemo(() => teamOf(history.data ?? [], me), [history.data, me]);
+  const team = useMemo(() => teamOf(history.data ?? []), [history.data]);
   const chip = brainChip(props.brain.status);
   const { status } = props.brain;
   // A shared layer comes from the team; Mijn agent is shared with whoever its private repository has.
@@ -194,7 +193,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         <BrainAttentionCard projectId={project.id} link={false} />
         <StateRows brain={brain} readOnly={props.readOnly} />
       </div>
-      <HistorySection projectId={project.id} readOnly={props.readOnly} restorable={!shared} />
+      {shared ? <ProjectHistories projectId={project.id} readOnly={props.readOnly} shared /> : <HistorySection projectId={project.id} readOnly={props.readOnly} restorable />}
       <TechnicalDetails brain={brain} readOnly={props.readOnly} />
     </>
   );
@@ -234,5 +233,16 @@ export function BrainTab(props: { project: Project }) {
       </Shell>
     );
   }
-  return <Shell>{brain ? <BrainOverview project={props.project} brain={brain} readOnly={readOnly} /> : <AddShared project={props.project} readOnly={readOnly} />}</Shell>;
+  return (
+    <Shell>
+      {brain ? (
+        <BrainOverview project={props.project} brain={brain} readOnly={readOnly} />
+      ) : (
+        <>
+          <AddShared project={props.project} readOnly={readOnly} />
+          <ProjectHistories projectId={props.project.id} readOnly={readOnly} shared={false} />
+        </>
+      )}
+    </Shell>
+  );
 }

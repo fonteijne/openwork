@@ -1,7 +1,7 @@
 import { Ellipsis, MessageSquare, RotateCcw } from "lucide-react";
 
-import { useBrainAuthor, useBrainHistory } from "~/backend/queries";
-import type { BrainHistoryEntry } from "~/backend/types";
+import { useBrainHistory } from "~/backend/queries";
+import type { BrainHistoryEntry, BrainHistoryLayer } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem } from "~/components/ui/menu";
@@ -16,25 +16,51 @@ import { BrainSection } from "./section";
 
 const RECENT = 6;
 
-function HistoryRow(props: { projectId: string; entry: BrainHistoryEntry; me: string | null; readOnly: boolean; restorable: boolean }) {
+/**
+ * Putting a note back some other way than on this brain itself: on the personal brain from a project's
+ * own history (A4), or for the team after a confirmation (H3). `seen` is the top entry the list shows.
+ */
+export type RestoreNote = (entry: BrainHistoryEntry, path: string, seen: string) => void;
+
+type RowProps = {
+  projectId: string;
+  entry: BrainHistoryEntry;
+  seen: string;
+  readOnly: boolean;
+  restorable: boolean;
+  /** Only "Zet deze notitie terug", never a whole turn (A4, H3). */
+  notesOnly: boolean;
+  /** The team's history: a change without a chat is someone's share, not a hand edit. */
+  team: boolean;
+  onRestoreNote: RestoreNote | null;
+};
+
+function HistoryRow(props: RowProps) {
   const { entry } = props;
   const { busy, run, brains } = useBrainAction(props.projectId);
   const notes = entryNotes(entry);
-  const mine = entry.author === props.me || entry.author.toLowerCase() === "jij";
   const restorable = entry.files.filter((file) => file.endsWith(".md")).slice(0, 6);
   // A chat exists only on the laptop of whoever had it; a hand-made commit has no turn to revert.
-  const canOpenChat = entry.chatId !== null && mine;
-  const canRevert = entry.chatId !== null;
+  const canOpenChat = entry.chatId !== null && entry.mine;
+  const canRevert = entry.chatId !== null && !props.notesOnly;
   // The team's history of a shared layer has nothing to put back: it only receives.
   const canRestore = !props.readOnly && props.restorable;
   const hasMenu = canOpenChat || (canRestore && (restorable.length > 0 || canRevert));
+  const restore = (file: string) =>
+    props.onRestoreNote ? props.onRestoreNote(entry, file, props.seen) : void run("restore", () => brains.restore(props.projectId, entry.commit, file), copy.brain.restored);
   return (
     <Row
       className="flex-nowrap min-h-11 py-2"
       label={<span className="block truncate">{entry.title}</span>}
       hint={
         <span className="block truncate">
-          {[`${entry.author} · ${relativeTime(entry.at)}`, entry.chatId === null && props.restorable ? copy.brain.history.byHand : null, notes.length ? listNames(notes.slice(0, 3)) : null].filter((part) => part !== null).join(" · ")}
+          {[
+            `${entry.mine ? copy.team.history.you : entry.author} · ${relativeTime(entry.at)}`,
+            entry.chatId === null && entry.mine && props.restorable && !props.team ? copy.brain.history.byHand : null,
+            notes.length ? listNames(notes.slice(0, 3)) : null,
+          ]
+            .filter((part) => part !== null)
+            .join(" · ")}
         </span>
       }
       action={
@@ -55,7 +81,7 @@ function HistoryRow(props: { projectId: string; entry: BrainHistoryEntry; me: st
             {!canRestore
               ? null
               : restorable.map((file) => (
-                  <MenuItem key={file} icon={<RotateCcw />} onClick={() => void run("restore", () => brains.restore(props.projectId, entry.commit, file), copy.brain.restored)}>
+                  <MenuItem key={file} icon={<RotateCcw />} onClick={() => restore(file)}>
                     {copy.brain.restoreNote}: {noteTitle(file)}
                   </MenuItem>
                 ))}
@@ -74,39 +100,61 @@ function HistoryRow(props: { projectId: string; entry: BrainHistoryEntry; me: st
 /**
  * What changed in the brain and by whom (brief §6, assessment I-10): rows named by the change,
  * notes by title, the generated files hidden, the newest six open and the rest behind a disclosure
- * (P3). "Zet deze notitie terug" per note, "Draai deze beurt terug" only for a turn, both only for
- * Mijn agent: the history of a shared layer is the team's.
+ * (P3). "Jij" is the user's own change (`mine`). Without other options: "Zet deze notitie terug" per
+ * note and "Draai deze beurt terug" for a turn, on this brain itself (Mijn agent). A project shows
+ * two of these (H1): its own history and the shared one, each with its own way back.
  */
-export function HistorySection(props: { projectId: string; readOnly: boolean; /** A shared layer has no "Terugzetten": it only receives. */ restorable: boolean }) {
-  const history = useBrainHistory(props.projectId);
-  const author = useBrainAuthor();
-  const me = author.data?.author?.name ?? author.data?.suggested?.name ?? null;
+export function HistorySection(props: {
+  projectId: string;
+  readOnly: boolean;
+  /** Whether anything in this history can be put back. */
+  restorable: boolean;
+  /** For a project: its own history or the shared one; without it the brain's only history. */
+  layer?: BrainHistoryLayer;
+  title?: string;
+  notesOnly?: boolean;
+  onRestoreNote?: RestoreNote;
+  testId?: string;
+}) {
+  const history = useBrainHistory(props.projectId, true, props.layer);
   const entries = history.data ?? [];
   const recent = entries.slice(0, RECENT);
   const older = entries.slice(RECENT);
+  const seen = entries[0]?.commit ?? "";
+  const row = (entry: BrainHistoryEntry) => (
+    <HistoryRow
+      key={entry.commit}
+      projectId={props.projectId}
+      entry={entry}
+      seen={seen}
+      readOnly={props.readOnly}
+      restorable={props.restorable}
+      notesOnly={props.notesOnly ?? false}
+      team={props.layer === "shared"}
+      onRestoreNote={props.onRestoreNote ?? null}
+    />
+  );
   return (
-    <BrainSection title={copy.brain.history.title}>
-      {history.isLoading ? (
-        <div className="flex flex-col gap-2 py-3" aria-hidden="true">
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-3/4" />
-        </div>
-      ) : !entries.length ? (
-        <Row label={<span className="font-normal text-muted-foreground">{copy.brain.historyEmpty}</span>} />
-      ) : (
-        <>
-          {recent.map((entry) => (
-            <HistoryRow key={entry.commit} projectId={props.projectId} entry={entry} me={me} readOnly={props.readOnly} restorable={props.restorable} />
-          ))}
-          {older.length ? (
-            <Disclosure label={copy.brain.history.older(older.length)} className="mt-1" panelClassName="ps-0">
-              {older.map((entry) => (
-                <HistoryRow key={entry.commit} projectId={props.projectId} entry={entry} me={me} readOnly={props.readOnly} restorable={props.restorable} />
-              ))}
-            </Disclosure>
-          ) : null}
-        </>
-      )}
-    </BrainSection>
+    <div data-testid={props.testId}>
+      <BrainSection title={props.title ?? copy.brain.history.title}>
+        {history.isLoading ? (
+          <div className="flex flex-col gap-2 py-3" aria-hidden="true">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-3/4" />
+          </div>
+        ) : !entries.length ? (
+          <Row label={<span className="font-normal text-muted-foreground">{copy.brain.historyEmpty}</span>} />
+        ) : (
+          <>
+            {recent.map(row)}
+            {older.length ? (
+              <Disclosure label={copy.brain.history.older(older.length)} className="mt-1" panelClassName="ps-0">
+                {older.map(row)}
+              </Disclosure>
+            ) : null}
+          </>
+        )}
+      </BrainSection>
+    </div>
   );
 }
