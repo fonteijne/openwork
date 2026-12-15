@@ -4,6 +4,11 @@ Geschreven op 15 december 2026, midden in fase 5, voor wie de bouw in een nieuwe
 daarna `delen-op-verzoek-bouwplan.md` (hoe de bouw loopt en wat de regie-agent doet) en
 `delen-op-verzoek-afwijkingen.md` (elke afwijking, met wat er later nog moet).
 
+**Bijgewerkt later op dezelfde dag:** de bouw is in dezelfde sessie voortgezet. De lijsten met open punten
+hieronder zijn daardoor deels achterhaald: de oplosrondes van de app en twee van de server zijn gedaan en gepusht.
+Wat nu open staat, staat in `delen-op-verzoek-fase5/bevindingen-ronde7-server.md` en in de afwijkingen (B30, G73
+tot en met G77). De rest van dit document klopt nog als oriëntatie.
+
 ## Waar het staat
 
 - Werkbranch `claude/laughing-thompson-1ta5vn`, concept-PR fonteijne/openwork#68 naar `nightly`.

@@ -1,4 +1,4 @@
-# Fase 5: bevindingen van de reviews op de vierde ronde van de app (`650b151c0..859912d15`)
+# Fase 5: bevindingen van de reviews op de vierde ronde van de app (`650b151c0..9c364eb4c`)
 
 De principes-review had geen punten die moeten. De review op juistheid vond geen weg waarlangs de gebruiker akkoord
 geeft op iets wat hij niet zag: delen met een ingeklapte notitie kan niet, de knop onder een verborgen antwoord is
