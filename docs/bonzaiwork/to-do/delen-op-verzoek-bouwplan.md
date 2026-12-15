@@ -1,8 +1,8 @@
 # Delen op verzoek: bouwplan in fasen
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
-[`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 14 december 2026.
-Fase 0 loopt; aan het product is nog niets veranderd. Wat anders liep dan dit bestand of het plan zegt,
+[`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 15 december 2026.
+Fase 0 tot en met 3 zijn gebouwd; na fase 3 beslist de gebruiker of de rest erop verder bouwt. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
