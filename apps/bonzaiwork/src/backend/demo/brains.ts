@@ -60,8 +60,8 @@ export type DemoShareOffer = {
   notes: Array<{ path: string; content: string } | { path: string; append: string }>;
 };
 
-/** A share proposal as the demo keeps it: the author is read when it is listed; `waitUntil` ends a wait for a connection. */
-type DemoShare = Omit<ShareProposal, "author"> & { waitUntil: number | null };
+/** A share proposal as the demo keeps it: the author and the version are worked out when it is listed; `waitUntil` ends a wait for a connection. */
+type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number | null };
 
 type DemoBrains = {
   version: 4;
@@ -118,18 +118,6 @@ const DAY_MS = 24 * HOUR_MS;
 const SHARE_MS = 1000;
 const WAIT_MS = 12_000;
 const NOT_SHARED_FOLDER = "Niet gedeeld";
-
-/** A short fixed-width hash, enough to tell one proposal's text from another's (the real server uses sha256). */
-function versionOf(value: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    a = Math.imul(a ^ code, 0x01000193) >>> 0;
-    b = Math.imul(b + code, 0x85ebca6b) >>> 0;
-  }
-  return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
-}
 
 const AGENTS_TEAM = "# Zo werkt ons team\n\n- Schrijf offertes in de u-vorm en houd ze onder twee pagina's.\n- Kortingen boven 10% gaan eerst langs het team.\n- Noteer wat je afspreekt in de map `knowledge/`.\n";
 const INDEX_TEAM = "# Index\n\n| Onderwerp | Notitie |\n|---|---|\n| Kortingen | knowledge/offertes/kortingsbeleid.md |\n| Pakketten | knowledge/producten/pakketten.md |\n";
@@ -392,9 +380,14 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     };
   }
 
+  /**
+   * A proposal's text never changes under its id (a new offer gets a new id), so the id stands for the
+   * text; like on the server the version also covers the author, so setting a name changes it.
+   */
+  const versionOf = (share: DemoShare) => JSON.stringify([share.id, state.author?.name ?? null, state.author?.email ?? null]);
   const viewShare = (share: DemoShare): ShareProposal => {
     const { waitUntil: _waitUntil, ...rest } = share;
-    return structuredClone({ ...rest, author: state.author });
+    return structuredClone({ ...rest, version: versionOf(share), author: state.author });
   };
 
   return {
@@ -579,7 +572,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (!found) throw new BackendError("proposal_not_found", copy.brain.proposal.gone, 404);
       // Rejecting is allowed while it is open or waiting for a connection; nothing else can still be decided.
       if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw new BackendError("share_decided", copy.share.errors.decided, 409);
-      if (found.version !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
+      if (versionOf(found) !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
       if (decision === "reject") {
         state.shares = state.shares.filter((share) => share.id !== shareId);
         save();
@@ -626,7 +619,6 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const id = `share_${Math.random().toString(16).slice(2, 14).padEnd(12, "0")}`;
       const share: DemoShare = {
         id, projectId, chatId, title: offer.title, notes,
-        version: versionOf(JSON.stringify({ projectId, title: offer.title, notes: notes.map((note) => [note.path, note.content, note.previous]) })),
         at: Date.now(), state: "open", outcome: null, waitUntil: null,
       };
       state.shares.push(share);

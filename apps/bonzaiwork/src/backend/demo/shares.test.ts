@@ -44,7 +44,7 @@ describe("demo: een deelvoorstel", () => {
     expect(index?.previous).toContain("Kortingen");
     expect(index?.content.startsWith(index.previous ?? "x")).toBe(true);
     expect(index?.content).toContain("Overleg lancering");
-    expect(share?.version).toMatch(/^[0-9a-f]+$/);
+    expect(share?.version).toBeTruthy();
   });
 
   it("vervangt een open voorstel van dezelfde chat en laat dat van een andere chat staan", async () => {
@@ -92,13 +92,16 @@ describe("demo: een deelvoorstel", () => {
     expect(await demo.decideShare(second.id, "accept", second.version).then(() => null, (error: unknown) => error)).toMatchObject({ code: "share_decided", status: 409 });
   });
 
-  it("vraagt om naam en e-mail als die niet zijn ingesteld", async () => {
+  it("vraagt om naam en e-mail als die niet zijn ingesteld, en de versie dekt daarna de auteur, zoals op de server", async () => {
     const demo = brains("?delen=naam");
     const offered = demo.offerShare(DEMO_BRAINS.offertes, "c1", OFFER);
     expect((await demo.shares())[0]?.author).toBeNull();
     expect(await demo.decideShare(offered.id, "accept", offered.version).then(() => null, (error: unknown) => error)).toMatchObject({ code: "author_missing", status: 409 });
     await demo.setAuthor({ name: "De planner", email: "planner@voorbeeld.nl" });
-    const decided = demo.decideShare(offered.id, "accept", offered.version);
+    expect(await demo.decideShare(offered.id, "accept", offered.version).then(() => null, (error: unknown) => error)).toMatchObject({ code: "share_changed", status: 409 });
+    const [fresh] = await demo.shares();
+    expect(fresh?.version).not.toBe(offered.version);
+    const decided = demo.decideShare(offered.id, "accept", fresh?.version ?? "");
     await settle(2_000);
     expect((await decided).state).toBe("shared");
   });
@@ -139,10 +142,11 @@ describe("demo en server zeggen bij een weigering dezelfde zin (A2)", () => {
     await demo.decideShare(offered.id, "reject", offered.version);
     const again = demo.offerShare(DEMO_BRAINS.offertes, "c1", OFFER);
     await demo.setAuthor({ name: "De planner", email: "planner@voorbeeld.nl" });
-    const decided = demo.decideShare(again.id, "accept", again.version);
+    const version = (await demo.shares())[0]?.version ?? "";
+    const decided = demo.decideShare(again.id, "accept", version);
     await settle(2_000);
     await decided;
-    refusals.push(await demoSays(demo.decideShare(again.id, "accept", again.version)));
+    refusals.push(await demoSays(demo.decideShare(again.id, "accept", version)));
     expect(refusals.map((refusal) => refusal.code)).toEqual(["proposal_not_found", "share_changed", "author_missing", "share_decided"]);
     for (const refusal of refusals) expect(refusal.message).toBe(await serverSays(refusal.code));
   });
