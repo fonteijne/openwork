@@ -42,9 +42,10 @@ staat. Hangt er al een project aan die map, dan wordt de naam geweigerd.[^afwijk
 De mapnaam volgt uit de projectnaam met één regel, voor elk platform gelijk (`projectFolderName` in
 `packages/bonzaiwork-policy/src/project-folder-name.ts`): tekens die een pad of Windows breken, of een
 koppeling in Obsidian, worden een koppelteken; spaties worden één spatie; punten en spaties aan de randen
-vallen weg. Een naam die dan leeg is of een gereserveerde Windows-naam, is ongeldig; een naam van meer dan 80
-tekens wordt geweigerd en nooit ingekort. `sameFolderName` ziet twee namen als één map bij gelijke
-Unicode-vorm en hoofdletters.[^plan]
+vallen weg. Een naam die dan leeg is, geen enkele letter of cijfer bevat of een gereserveerde Windows-naam is
+(ook met een extensie erachter), is ongeldig; een naam van meer dan 80 tekens wordt geweigerd en nooit
+ingekort. `sameFolderName` ziet twee namen als één map bij gelijke Unicode-vorm en hoofdletters.[^plan] De
+naam van het persoonlijke brein zelf is bezet: een project kan niet "Mijn agent" heten.[^afwijkingen]
 
 Een project hernoemen verandert alleen de naam die de app toont. De map en de hub houden de oude naam.[^afwijkingen]
 
@@ -54,14 +55,16 @@ De gedeelde laag is een aparte kloon in de map van de app, `<stateDir>/shared/<w
 een sessie in.[^plan]
 
 - Hij **ontvangt alleen**: hij wordt bijgewerkt, er wordt nooit in vastgelegd en er gaat niets naartoe
-  (`sync.ts`, soort `project`). Zo is hij altijd schoon.
+  (`sync.ts`, soort `project`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
+  BonzaiWork om, dan vervalt dat bij het bijwerken: de kloon gaat terug naar de stand van het team.[^afwijkingen]
 - Eén uitzondering: een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
   ingericht", en wordt verstuurd. Dat is het enige dat nu naar het team gaat.[^afwijkingen]
 - Een repository zonder `_system/Registry.md` wordt **geweigerd**: delen schrijft later notities volgens de
   indeling van het brein zelf.[^afwijkingen]
 - Toevoegen is een job (`POST /bonzaiwork/brains/:workspaceId/shared`, in `server-hooks.ts`). Alleen een project
   direct in `10 Projects` kan een gedeelde laag krijgen.
-- **Weghalen** gooit de kloon weg. Het project en zijn werkmap blijven.
+- **Weghalen** gooit de kloon weg. Het project en zijn werkmap blijven. Loopt het ophalen nog, dan wordt het
+  afgezegd en blijft er niets achter. Een project verwijderen haalt eerst de gedeelde laag weg.
 
 Wat een gedeelde laag kan uitvoeren laadt nog pas na akkoord van de gebruiker
 ([Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)).
