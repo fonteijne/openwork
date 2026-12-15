@@ -9,7 +9,7 @@ import { parse as parseYaml } from "yaml";
 
 import { comparablePath, folderContains } from "./brain-activity.ts";
 import type { Git } from "./git.ts";
-import { commandRunsShell } from "./trust.ts";
+import { commandReferences, commandRunsShell } from "./trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4): a chat in a project's werkmap reads the
@@ -42,7 +42,7 @@ export const CONTEXT_LAYER_LIMITS = {
 /** The name rule of a skill or command (as `SKILL_NAME` in server-hooks.ts and the junctions in downstream-hooks.ts). */
 const ITEM_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "too_large" | "no_skill_md";
+export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "too_large" | "no_skill_md";
 export type SkippedItem = { kind: "skill" | "command"; name: string; reason: SkipReason };
 
 export type ContextLayerResult = {
@@ -175,7 +175,8 @@ function splitFrontmatter(content: string): { description: string | null; body: 
 
 /**
  * K2 for one command file `<clone>/.opencode/commands/<name>.md`: a regular file (no link), text,
- * within the limit, without `!\`…\``. What passes is the command for the config: the text after
+ * within the limit, without a shell call (`commandRunsShell`) and without a reference to a file or
+ * an agent (`commandReferences`), in the file and in its description. What passes is the command for the config: the text after
  * the frontmatter and its description; `agent`, `model` and `subtask` are never taken over.
  */
 export async function textOnlyCommand(file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
@@ -188,6 +189,9 @@ export async function textOnlyCommand(file: string): Promise<{ ok: true; command
   const text = content.toString("utf8");
   if (commandRunsShell(text)) return { ok: false, reason: "runs_shell" };
   const { description, body } = splitFrontmatter(text);
+  // The description as YAML reads it too: an escape there (`\x40`) is not in the file as it is.
+  if (description !== null && commandRunsShell(description)) return { ok: false, reason: "runs_shell" };
+  if (commandReferences(text) || (description !== null && commandReferences(description))) return { ok: false, reason: "reference" };
   return { ok: true, command: { template: body.replace(/^(?:\r?\n)+/, ""), ...(description ? { description } : {}) } };
 }
 

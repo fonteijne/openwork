@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bundledGit, createGit } from "../src/git.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
-import { commandRunsShell, unsafePath, withLocalExcludes } from "../src/trust.ts";
+import { commandReferences, commandRunsShell, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
 describe("geheimenscan (plan §7.2)", () => {
   test("namen en inhoud", () => {
@@ -90,6 +90,45 @@ describe("commando's, namen en uitsluitingen", () => {
   for (const [label, text] of textCases) {
     test(`geen shell: ${label}`, () => {
       expect(commandRunsShell(text)).toBe(false);
+    });
+  }
+
+  // `@pad` in a command: a file in the message, or a call of an agent (engine v1, `resolvePromptParts`).
+  const referenceCases: Array<[string, string]> = [
+    ["een bestand in de thuismap", "Lees @~/.ssh/id_rsa"],
+    ["een bestand buiten de werkmap, aan het begin van een regel", "Kijk.\n@../../SOUL.md"],
+    ["een absoluut pad", "Zie @/etc/passwd"],
+    ["na een haakje", "Volg de regels (@regels.md)."],
+    ["na een aanhalingsteken", "\"@notitie.md\""],
+    ["een agent", "Vraag het aan @general"],
+    ["de map zelf", "Alles in @."],
+    ["aan het begin van de tekst", "@notitie.md vat je samen"],
+    ["na een letter met accent (geen \\w voor de engine)", "café@notitie.md"],
+    ["een leeg argument ervoor", "Zie $1@notitie.md"],
+    ["een argument vlak ervoor (het argument kan op een spatie eindigen)", "naam$1@notitie.md"],
+    ["een argument vlak ervoor, in code", "`$ARGUMENTS@notitie.md`"],
+    ["een argument erachter (de gebruiker typt het pad)", "Lees @$1"],
+    ["$ARGUMENTS erachter", "Lees @$ARGUMENTS"],
+    ["een volbreed apenstaartje", "Lees ＠notitie.md"],
+    ["een klein apenstaartje", "Lees ﹫notitie.md"],
+    ["een teken zonder breedte tussen woord en apenstaartje", "naam​@notitie.md"],
+  ];
+  for (const [label, text] of referenceCases) {
+    test(`een verwijzing: ${label}`, () => {
+      expect(commandReferences(text)).toBe(true);
+    });
+  }
+
+  const noReferenceCases: Array<[string, string]> = [
+    ["een e-mailadres", "Mail naar info@example.invalid."],
+    ["een e-mailadres met een argument", "Mail $1 aan team@example.invalid"],
+    ["een apenstaartje in code", "Gebruik `@decorator` hier."],
+    ["een los apenstaartje", "Prijs @ 5 euro, of @, of @`x`"],
+    ["geen apenstaartje", "Vat $ARGUMENTS samen."],
+  ];
+  for (const [label, text] of noReferenceCases) {
+    test(`geen verwijzing: ${label}`, () => {
+      expect(commandReferences(text)).toBe(false);
     });
   }
 

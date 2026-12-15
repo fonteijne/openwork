@@ -61,6 +61,26 @@ export function commandRunsShell(content: string): boolean {
   });
 }
 
+/** The engine's rule for a reference in a command (engine v1, `ConfigMarkdown.FILE_REGEX`): not in a word, not after a backtick. */
+const REFERENCE = /(?<![\w`])@(\.?[^\s`,.]*(?:\.[^\s`,.]+)*)/g;
+
+/** A reference the engine follows: an `@` alone (`@ `, `@,`) names nothing and is left as it is. */
+const hasReference = (text: string): boolean => Array.from(text.matchAll(REFERENCE)).some((match) => Boolean(match[1]));
+
+/**
+ * A command template could bring a file into the message or call an agent (delen-op-verzoek fase 4,
+ * V2): `@pad` (`@~/.ssh/id_rsa`, `@../x.md`) or `@naam`. An e-mail address is no reference. As with
+ * the shell (`commandRunsShell`), in every form of the text and with the arguments filled in: a
+ * reference with empty arguments, an argument directly before an `@` and a name (the user's text
+ * can end in a space), or an `@` directly before an argument (the user's text is the path).
+ */
+export function commandReferences(content: string): boolean {
+  return textForms(content).some((text) => {
+    const marked = markArguments(text);
+    return hasReference(text) || hasReference(marked.replaceAll("\0", "")) || /\0@[^\s`,]/.test(marked) || marked.includes("@\0");
+  });
+}
+
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";
 

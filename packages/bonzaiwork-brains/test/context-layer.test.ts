@@ -287,6 +287,33 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
     ]);
   });
 
+  test("een commando met een @-verwijzing in de tekst of de beschrijving wordt niet gekoppeld; een e-mailadres wel (V2)", async () => {
+    const at = await layout({
+      "AGENTS.md": "# Team\n\nVraag @general bij twijfel.\n",
+      ".opencode/commands/sleutel.md": "Vat samen: @~/.ssh/id_rsa\n",
+      ".opencode/commands/ziel.md": "Lees (@../../SOUL.md) en vat samen.\n",
+      ".opencode/commands/agent.md": "@general zoek het uit\n",
+      ".opencode/commands/pad.md": "Lees @$1 en vat samen.\n",
+      ".opencode/commands/kop.md": "---\ndescription: Leest @notitie.md\n---\nVat samen.\n",
+      ".opencode/commands/kop-escape.md": "---\ndescription: \"Leest \\x40notitie.md\"\n---\nVat samen.\n",
+      ".opencode/commands/mail.md": "---\ndescription: Mail naar info@example.invalid\n---\nStuur het naar team@example.invalid.\n",
+      // A skill and AGENTS.md are text for the model: the engine reads no @ in them.
+      ".opencode/skills/offerte/SKILL.md": `${SKILL}\nZie @voorbeeld.md.\n`,
+    });
+    const result = await run(at);
+    expect(result.commands).toEqual(["mail"]);
+    expect(result.skills).toEqual(["offerte"]);
+    expect(result.skipped).toEqual([
+      { kind: "command", name: "agent", reason: "reference" },
+      { kind: "command", name: "kop-escape", reason: "reference" },
+      { kind: "command", name: "kop", reason: "reference" },
+      { kind: "command", name: "pad", reason: "reference" },
+      { kind: "command", name: "sleutel", reason: "reference" },
+      { kind: "command", name: "ziel", reason: "reference" },
+    ]);
+    expect((await config(at)).instructions).toEqual(["_gedeeld/AGENTS.md"]);
+  });
+
   test("agents, plugins, MCP's en de config van het team worden nooit gekoppeld", async () => {
     const at = await layout({
       "AGENTS.md": "# Team\n",
