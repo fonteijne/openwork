@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
@@ -94,6 +94,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
 describe("De eerste start", () => {
@@ -150,6 +151,18 @@ describe("De eerste start", () => {
     expect((await backend.status()).user.hasKey).toBe(false);
     expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
     expect(alertText()).toBe("");
+  });
+
+  it("zonder breinen kan de peiling opnieuw: de knop laadt BonzaiWork opnieuw, en daarmee de peiling bij het starten", async () => {
+    const backend = empty("user");
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    await render({ ...backend, capabilities: { ...backend.capabilities, brains: false } });
+    const again = [...document.querySelectorAll("button")].find((entry) => entry.textContent === copy.boot.retry);
+    expect(again).toBeDefined();
+    act(() => again?.click());
+    expect(reload).toHaveBeenCalledTimes(1);
+    // The form did not start anything.
+    expect(await snapshot(backend)).toMatchObject({ projects: [], personal: [] });
   });
 
   it("blijft zolang het duurt bij één knop die bezig is, en doet niets twee keer bij nog een klik", async () => {

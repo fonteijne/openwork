@@ -86,7 +86,16 @@ export function Onboarding() {
           </p>
         ) : null}
         {readOnly ? <Locked>{copy.settings.readOnly}</Locked> : null}
-        {brainsOn ? null : <Locked>{copy.onboarding.noBrains}</Locked>}
+        {brainsOn ? null : (
+          // The server is asked once, at the start: a slow answer reads as "no brains". Loading
+          // BonzaiWork again asks again, and opens this screen when they are there.
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Locked>{copy.onboarding.noBrains}</Locked>
+            <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+              {copy.boot.retry}
+            </Button>
+          </div>
+        )}
 
         <Button type="submit" variant="primary" size="lg" className="mt-2 h-12 rounded-full text-base" disabled={!canBegin} data-testid="litellm-key-submit">
           {draft.busy ? copy.onboarding.beginning : copy.onboarding.begin}
