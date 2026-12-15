@@ -10,16 +10,13 @@
  *
  *   bun scripts/bonzaiwork/spikes/brains/mcp-session-probe.mjs
  */
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-import { check, createProbe, file, report, sleep } from "./probe-harness.mjs";
-
-const repoRoot = resolve(import.meta.dirname, "../../../..");
+import { check, createProbe, createV1Probe, file, report, sleep, v1Bin } from "./probe-harness.mjs";
 
 /** A remote MCP server with one tool, `brein_delen`, that records every `tools/call`. */
 async function startMcp() {
@@ -71,79 +68,33 @@ const sessionHeader = (call) => Object.keys(call?.headers ?? {}).some((name) => 
 }
 
 // --- engine v1 ---------------------------------------------------------------------------------
-const v1 = process.env.OPENCODE_V1_BIN || join(repoRoot, "apps/desktop/resources/sidecars/opencode");
-if (!existsSync(v1)) {
-  console.log(`v1: niet gemeten, geen binary op ${v1} (zet OPENCODE_V1_BIN)`);
+if (!existsSync(v1Bin)) {
+  console.log(`v1: niet gemeten, geen binary op ${v1Bin} (zet OPENCODE_V1_BIN)`);
 } else {
   const root = await mkdtemp(join(tmpdir(), "mcp-session-v1-"));
-  const home = join(root, "home");
   const work = join(root, "werkmap");
   await file(join(work, "notitie.md"), "x\n");
   const mcp = await startMcp();
   // The stand-in model: "DO_DELEN" in the last user message makes it call the tool.
-  let count = 0;
-  const model = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const parsed = JSON.parse(body || "{}");
-    const last = (parsed.messages ?? []).at(-1);
-    const text = last?.role === "user" ? JSON.stringify(last.content) : "";
-    const tool = (parsed.tools ?? []).map((entry) => entry.function?.name ?? "").find((name) => name.endsWith("brein_delen"));
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-    if (text.includes("DO_DELEN") && tool) {
-      chunk({ tool_calls: [{ index: 0, id: `call_${++count}`, type: "function", function: { name: tool, arguments: JSON.stringify({ titel: "x" }) } }] });
-      chunk({}, "tool_calls");
-    } else {
-      chunk({ content: "Klaar." });
-      chunk({}, "stop");
-    }
-    response.end("data: [DONE]\n\n");
-  });
-  await new Promise((done) => model.listen(0, "127.0.0.1", done));
-  const config = {
-    $schema: "https://opencode.ai/config.json",
-    provider: { standin: { npm: "@ai-sdk/openai-compatible", name: "Standin", options: { baseURL: `http://127.0.0.1:${model.address().port}/v1`, apiKey: "probe" }, models: { m: { name: "M", tool_call: true } } } },
-    mcp: { breinen: { type: "remote", url: mcp.url, headers: { authorization: "Bearer t" }, enabled: true } },
-  };
-  await file(join(work, "opencode.json"), JSON.stringify(config, null, 2));
-  const password = "probe";
-  const child = spawn(v1, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
-    cwd: work,
-    env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_DATA_HOME: join(home, ".local/share"), XDG_CACHE_HOME: join(home, ".cache"), XDG_STATE_HOME: join(home, ".local/state"), OPENCODE_SERVER_PASSWORD: password, OPENCODE_DISABLE_MODELS_FETCH: "1" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk; });
-  child.stderr.on("data", (chunk) => { output += chunk; });
-  let url = "";
-  for (let attempt = 0; attempt < 240 && !url; attempt += 1) {
-    url = /listening on (http:\/\/\S+)/.exec(output)?.[1] ?? "";
-    if (!url) await sleep(250);
-  }
-  if (!url) throw new Error(`Engine v1 did not start:\n${output.slice(-2000)}`);
-  const headers = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`, "content-type": "application/json" };
-  const api = async (path, method = "GET", body) => {
-    const response = await fetch(`${url}${path}${path.includes("?") ? "&" : "?"}directory=${encodeURIComponent(work)}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    const text = await response.text();
-    try { return JSON.parse(text); } catch { return text; }
-  };
+  const probe = await createV1Probe({ home: join(root, "home"), cwd: work, scripted: {
+    DELEN: (tools) => [tools.find((name) => name.endsWith("brein_delen")), { titel: "x" }],
+  } });
+  await file(join(work, "opencode.json"), probe.engineConfig({ mcp: { breinen: { type: "remote", url: mcp.url, headers: { authorization: "Bearer t" }, enabled: true } } }));
+  const engine = await probe.start();
   let connected = false;
   for (let attempt = 0; attempt < 80 && !connected; attempt += 1) {
-    const status = await api("/mcp");
+    const status = await engine.api("/mcp");
     connected = JSON.stringify(status?.breinen ?? null).includes("connected");
     if (!connected) await sleep(250);
   }
-  const session = await api("/session", "POST", {});
-  const message = await api(`/session/${session.id}/message`, "POST", { model: { providerID: "standin", modelID: "m" }, parts: [{ type: "text", text: "DO_DELEN" }] });
+  const session = await engine.api("/session", "POST", {});
+  const message = await engine.say(session.id, "DO_DELEN");
   await sleep(500);
   const call = mcp.calls.at(-1);
-  const version = (await api("/global/health"))?.version ?? "1.x";
-  console.log(`v1 ${version}: verbonden ${connected}; ${mcp.calls.length} aanroep(en); params = ${JSON.stringify(call?.params ?? null)}; chat = ${session.id}; antwoord = ${JSON.stringify(message).slice(0, 160)}`);
+  console.log(`v1 ${await engine.version()}: verbonden ${connected}; ${mcp.calls.length} aanroep(en); params = ${JSON.stringify(call?.params ?? null)}; chat = ${session.id}; antwoord = ${JSON.stringify(message).slice(0, 160)}`);
   check("v1.called", "v1: de AI roept het hulpmiddel van de HTTP-MCP aan", mcp.calls.length >= 1);
   check("v1.session-meta", "v1: `tools/call` draagt de id van de chat (in `_meta` of een header)", sessionOf(call) === session.id || sessionHeader(call), false);
-  child.kill();
-  model.close();
+  engine.stop();
   mcp.close();
   await rm(root, { recursive: true, force: true });
 }

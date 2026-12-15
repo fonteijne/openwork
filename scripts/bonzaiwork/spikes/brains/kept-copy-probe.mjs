@@ -16,17 +16,14 @@
  *
  *   bun scripts/bonzaiwork/spikes/brains/kept-copy-probe.mjs
  */
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { createServer } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-import { check, createProbe, file, mcpStub as mcp, report, skill, sleep } from "./probe-harness.mjs";
+import { check, createProbe, createV1Probe, file, mcpStub as mcp, report, skill, sleep, v1Bin } from "./probe-harness.mjs";
 import { keptName } from "../../../../packages/bonzaiwork-brains/src/trust.ts";
 
-const repoRoot = resolve(import.meta.dirname, "../../../..");
 const STAMP = "20261215-090000";
 
 /** Een persoonlijk brein met een werkmap, en in die werkmap een kopie in `_bewaard/` met alles wat een engine kan laden. */
@@ -92,90 +89,39 @@ const loaded = (text) => ["BEWAARD-AGENTS", "BEWAARD-CLAUDE", "BEWAARD-CONTEXT",
 }
 
 // --- engine v1 ---------------------------------------------------------------------------------
-const v1 = process.env.OPENCODE_V1_BIN || join(repoRoot, "apps/desktop/resources/sidecars/opencode");
-if (!existsSync(v1)) {
-  console.log(`v1: niet gemeten, geen binary op ${v1} (zet OPENCODE_V1_BIN)`);
+if (!existsSync(v1Bin)) {
+  console.log(`v1: niet gemeten, geen binary op ${v1Bin} (zet OPENCODE_V1_BIN)`);
 } else {
   const root = await mkdtemp(join(tmpdir(), "bewaard-v1-"));
-  const home = join(root, "home");
   const { werkmap, marker } = await layout(root);
-  const requests = [];
-  let count = 0;
   // The stand-in model: "DO_READ" / "DO_GLOB" / "DO_SKILL" in the last user message makes it call that tool.
-  const model = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const parsed = JSON.parse(body || "{}");
-    requests.push(parsed);
-    const last = (parsed.messages ?? []).at(-1);
-    const text = last?.role === "user" ? JSON.stringify(last.content) : "";
-    const tools = (parsed.tools ?? []).map((entry) => entry.function?.name ?? "");
-    const step = text.includes("DO_READ") ? ["read", { filePath: join(werkmap, "_bewaard", STAMP, "notities/plan.md") }]
-      : text.includes("DO_GLOB") ? ["glob", { pattern: "**/*.md", path: join(werkmap, "_bewaard") }]
-        : text.includes("DO_SKILL") ? ["skill", { name: "bewaard-skill" }] : null;
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-    if (step && tools.includes(step[0])) {
-      chunk({ tool_calls: [{ index: 0, id: `call_${++count}`, type: "function", function: { name: step[0], arguments: JSON.stringify(step[1]) } }] });
-      chunk({}, "tool_calls");
-    } else {
-      chunk({ content: "Klaar." });
-      chunk({}, "stop");
-    }
-    response.end("data: [DONE]\n\n");
-  });
-  await new Promise((done) => model.listen(0, "127.0.0.1", done));
-  const config = {
-    $schema: "https://opencode.ai/config.json",
-    provider: { standin: { npm: "@ai-sdk/openai-compatible", name: "Standin", options: { baseURL: `http://127.0.0.1:${model.address().port}/v1`, apiKey: "probe" }, models: { m: { name: "M", tool_call: true } } } },
-    model: "standin/m",
-    permission: { external_directory: "allow" },
-  };
-  await file(join(werkmap, "opencode.json"), JSON.stringify(config, null, 2));
-  const password = "probe";
-  const child = spawn(v1, ["serve", "--hostname", "127.0.0.1", "--port", "0"], {
-    cwd: werkmap,
-    env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_DATA_HOME: join(home, ".local/share"), XDG_CACHE_HOME: join(home, ".cache"), XDG_STATE_HOME: join(home, ".local/state"), OPENCODE_SERVER_PASSWORD: password, OPENCODE_DISABLE_MODELS_FETCH: "1" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk; });
-  child.stderr.on("data", (chunk) => { output += chunk; });
-  let url = "";
-  for (let attempt = 0; attempt < 240 && !url; attempt += 1) {
-    url = /listening on (http:\/\/\S+)/.exec(output)?.[1] ?? "";
-    if (!url) await sleep(250);
-  }
-  if (!url) throw new Error(`Engine v1 did not start:\n${output.slice(-2000)}`);
-  const headers = { authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`, "content-type": "application/json" };
-  const api = async (path, method = "GET", body) => {
-    const response = await fetch(`${url}${path}${path.includes("?") ? "&" : "?"}directory=${encodeURIComponent(werkmap)}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    const text = await response.text();
-    try { return JSON.parse(text); } catch { return text; }
-  };
-  const say = (session, text) => api(`/session/${session}/message`, "POST", { model: { providerID: "standin", modelID: "m" }, parts: [{ type: "text", text }] });
-  const session = await api("/session", "POST", {});
-  await say(session.id, "hallo");
-  const readAnswer = await say(session.id, "DO_READ");
-  await say(session.id, "DO_GLOB");
-  await say(session.id, "nog eens");
-  const skillSession = await api("/session", "POST", {});
-  const skillAnswer = await say(skillSession.id, "DO_SKILL");
+  const probe = await createV1Probe({ home: join(root, "home"), cwd: werkmap, scripted: {
+    READ: () => ["read", { filePath: join(werkmap, "_bewaard", STAMP, "notities/plan.md") }],
+    GLOB: () => ["glob", { pattern: "**/*.md", path: join(werkmap, "_bewaard") }],
+    SKILL: () => ["skill", { name: "bewaard-skill" }],
+  } });
+  await file(join(werkmap, "opencode.json"), probe.engineConfig({ model: "standin/m", permission: { external_directory: "allow" } }));
+  const engine = await probe.start();
+  const session = await engine.api("/session", "POST", {});
+  await engine.say(session.id, "hallo");
+  const readAnswer = await engine.say(session.id, "DO_READ");
+  await engine.say(session.id, "DO_GLOB");
+  await engine.say(session.id, "nog eens");
+  const skillSession = await engine.api("/session", "POST", {});
+  const skillAnswer = await engine.say(skillSession.id, "DO_SKILL");
   await sleep(500);
-  const all = JSON.stringify(requests);
+  const all = JSON.stringify(probe.requests);
   const seen = loaded(all);
-  const version = (await api("/global/health"))?.version ?? "1.x";
-  console.log(`v1 ${version}: ${requests.length} verzoeken aan het model; gelezen ${all.includes("PLAN-BEWAARD")}; instructies uit _bewaard: ${JSON.stringify(seen)}; lees-antwoord ${JSON.stringify(readAnswer).slice(0, 120)}`);
+  console.log(`v1 ${await engine.version()}: ${probe.requests.length} verzoeken aan het model; gelezen ${all.includes("PLAN-BEWAARD")}; instructies uit _bewaard: ${JSON.stringify(seen)}; lees-antwoord ${JSON.stringify(readAnswer).slice(0, 120)}`);
   check("v1.read", "v1: de AI leest een notitie in `_bewaard/<stempel>/` (de meting gaat dus over lezen daar)", all.includes("PLAN-BEWAARD"));
   check("v1.instructions", "v1: een `AGENTS.md` in de kopie (ook een diepere) komt in de context zodra de AI daar leest: daarom de andere naam", seen.includes("BEWAARD-AGENTS") && seen.includes("BEWAARD-DIEP"));
   check("v1.renamed", "v1: een naam zoals `keptName` hem geeft (`AGENTS (bewaard).md`) komt niet in de context", seen.includes("BEWAARD-HERNOEMD"), false);
   check("v1.skill", "v1: een skill in `_bewaard/<stempel>/.opencode/skills/` (of `.claude/skills/`) wordt het model aangeboden", all.includes("bewaard-skill") && !all.includes("Skill \\\"bewaard-skill\\\" not found") && JSON.stringify(skillAnswer).includes("BEWAARD-SKILL"), false);
-  check("v1.command", "v1: een commando daar staat in de werkmap", JSON.stringify(await api("/command")).includes("BEWAARD-COMMANDO"), false);
-  check("v1.agent", "v1: een agent daar staat in de werkmap", JSON.stringify(await api("/agent")).includes("bewaard-agent"), false);
-  check("v1.mcp", "v1: de MCP uit `_bewaard/<stempel>/opencode.json` laadt in de werkmap", JSON.stringify(await api("/mcp")).includes("bewaard-mcp"), false);
+  check("v1.command", "v1: een commando daar staat in de werkmap", JSON.stringify(await engine.api("/command")).includes("BEWAARD-COMMANDO"), false);
+  check("v1.agent", "v1: een agent daar staat in de werkmap", JSON.stringify(await engine.api("/agent")).includes("bewaard-agent"), false);
+  check("v1.mcp", "v1: de MCP uit `_bewaard/<stempel>/opencode.json` laadt in de werkmap", JSON.stringify(await engine.api("/mcp")).includes("bewaard-mcp"), false);
   check("v1.plugin", "v1: de plugin daar draait niet", existsSync(marker), false);
-  child.kill();
-  model.close();
+  engine.stop();
   await rm(root, { recursive: true, force: true });
 }
 
