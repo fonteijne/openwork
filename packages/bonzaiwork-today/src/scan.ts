@@ -28,6 +28,8 @@ const SKIPPED_FOLDERS = new Set(["node_modules", "_templates"]);
 
 export async function markdownFiles(root: string, excluded: readonly string[], kept: readonly string[]): Promise<string[]> {
   const skip = new Set(excluded.map((folder) => folder.replace(/^\/+|\/+$/g, "").toLowerCase()));
+  // Compared as `skip` is, without case: on a disk that does not tell case apart `_Bewaard` is `_bewaard` (X8).
+  const keptNames = new Set(kept.map((name) => name.toLowerCase()));
   const files: string[] = [];
   async function walk(relative: string): Promise<void> {
     if (files.length >= MAX_FILES) return;
@@ -35,7 +37,7 @@ export async function markdownFiles(root: string, excluded: readonly string[], k
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const path = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (entry.name.startsWith(".") || SKIPPED_FOLDERS.has(entry.name) || kept.includes(entry.name) || skip.has(path.toLowerCase())) continue;
+        if (entry.name.startsWith(".") || SKIPPED_FOLDERS.has(entry.name) || keptNames.has(entry.name.toLowerCase()) || skip.has(path.toLowerCase())) continue;
         await walk(path);
       } else if (entry.isFile() && /\.md$/i.test(entry.name) && files.length < MAX_FILES) {
         files.push(path);

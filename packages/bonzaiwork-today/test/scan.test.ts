@@ -54,3 +54,16 @@ test("kopieën die BonzaiWork bewaarde (een niet gedeeld voorstel, een kopie voo
   const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/taken.md", "taken.md"]);
 });
+
+test("de bewaarde mappen worden ook overgeslagen in een andere schrijfwijze, zoals een schijf die hoofdletters niet onderscheidt ze leest (X8)", async () => {
+  root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
+  const personal = join(root, "Mijn agent");
+  await put(personal, {
+    "taken.md": "- [ ] boodschappen\n",
+    "10 Projects/Alfa/niet gedeeld/20261215-090000/taken.md": "- [ ] offerte versturen\n",
+    "10 Projects/Alfa/_Bewaard/20261215-0900/taken.md": "- [ ] offerte versturen\n",
+    "NIET GEDEELD/taken.md": "- [ ] boodschappen\n",
+  });
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
+  expect(own.todos.map((todo) => todo.path).sort()).toEqual(["taken.md"]);
+});
