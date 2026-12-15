@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { SHARE_OUTCOME_VISIBLE_MS, type ShareProposal } from "~/backend/types";
-import { DECLINED_SHARES_PREFIX, parseLocalJson, readLocal, writeLocal } from "~/lib/storage";
+import { DECLINED_SHARES_PREFIX, parseLocalJson, readLocal, subscribeLocal, writeLocal } from "~/lib/storage";
 
 /**
  * What the person declined to share, kept on this device (delen op verzoek, fase 5, U1). The server
@@ -24,29 +24,38 @@ const isDeclined = (value: unknown): value is DeclinedShare =>
 
 const fresh = (entry: DeclinedShare, now: number) => now - entry.decidedAt < SHARE_OUTCOME_VISIBLE_MS;
 
-const listeners = new Set<() => void>();
+/** Every well-formed entry in the stored text, expired or not. */
+function parseDeclined(raw: string | null): DeclinedShare[] {
+  const parsed = parseLocalJson(raw);
+  return Array.isArray(parsed) ? parsed.filter(isDeclined) : [];
+}
+
 const snapshots = new Map<string, { raw: string | null; list: readonly DeclinedShare[] }>();
 
 /**
- * The declined proposals of a chat that are still to be shown. The same array while the stored text is
- * the same and nothing in it expired, so a subscribed component does not render in a loop; an expired
- * entry is removed from the storage here.
+ * What a chat shows: the stored entries still within their time. It only reads (React may call it
+ * while rendering, Y10), and gives the same array while the stored text is the same and nothing in it
+ * expired, so a subscribed component does not render in a loop.
  */
-export function readDeclined(projectId: string, chatId: string): readonly DeclinedShare[] {
+function shownDeclined(projectId: string, chatId: string): readonly DeclinedShare[] {
   const storageKey = key(projectId, chatId);
   const now = Date.now();
   const raw = readLocal(storageKey);
   const cached = snapshots.get(storageKey);
   if (cached && cached.raw === raw && cached.list.every((entry) => fresh(entry, now))) return cached.list;
-  const parsed = parseLocalJson(raw);
-  const valid = Array.isArray(parsed) ? parsed.filter(isDeclined) : [];
+  const list = parseDeclined(raw).filter((entry) => fresh(entry, now));
+  snapshots.set(storageKey, { raw, list });
+  return list;
+}
+
+/** The declined proposals of a chat that are still to be shown; an expired entry is removed from the storage here. */
+export function readDeclined(projectId: string, chatId: string): readonly DeclinedShare[] {
+  const storageKey = key(projectId, chatId);
+  const raw = readLocal(storageKey);
+  const valid = parseDeclined(raw);
+  const now = Date.now();
   const list = valid.filter((entry) => fresh(entry, now));
-  let kept = raw;
-  if (list.length !== valid.length) {
-    kept = list.length ? JSON.stringify(list) : null;
-    writeLocal(storageKey, kept);
-  }
-  snapshots.set(storageKey, { raw: kept, list });
+  if (list.length !== valid.length) writeLocal(storageKey, list.length ? JSON.stringify(list) : null);
   return list;
 }
 
@@ -55,14 +64,23 @@ export function rememberDeclined(share: Pick<ShareProposal, "id" | "chatId" | "p
   const next: DeclinedShare = { id: share.id, title: share.title, at: share.at, decidedAt: Date.now() };
   const list = [...readDeclined(share.projectId, share.chatId).filter((entry) => entry.id !== share.id), next];
   writeLocal(key(share.projectId, share.chatId), JSON.stringify(list));
-  for (const listener of listeners) listener();
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
+const subscribe = (listener: () => void) => subscribeLocal(DECLINED_SHARES_PREFIX, listener);
 
+/**
+ * The declined proposals of a chat, following the storage: a "no" here or in another window, the
+ * demo's reset, and the end of a line's time, which clears it from the storage too (Y10).
+ */
 export function useDeclinedShares(projectId: string, chatId: string): readonly DeclinedShare[] {
-  return useSyncExternalStore(subscribe, () => readDeclined(projectId, chatId));
+  const list = useSyncExternalStore(subscribe, () => shownDeclined(projectId, chatId));
+  useEffect(() => {
+    // Clears what expired before this chat was open; the write tells the subscribers.
+    readDeclined(projectId, chatId);
+    const first = Math.min(...list.map((entry) => entry.decidedAt));
+    if (!Number.isFinite(first)) return;
+    const timer = setTimeout(() => readDeclined(projectId, chatId), Math.max(0, first + SHARE_OUTCOME_VISIBLE_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [projectId, chatId, list]);
+  return list;
 }

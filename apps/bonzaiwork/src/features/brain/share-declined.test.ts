@@ -1,11 +1,31 @@
 // @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDemoBackend } from "~/backend/demo";
 import { SHARE_OUTCOME_VISIBLE_MS, type ShareProposal } from "~/backend/types";
 import { DECLINED_SHARES_PREFIX } from "~/lib/storage";
 
-import { readDeclined, rememberDeclined } from "./share-declined";
+import { readDeclined, rememberDeclined, useDeclinedShares } from "./share-declined";
+
+Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+/** Whether a test component is rendering right now, and the storage writes made meanwhile (Y10). */
+const during = vi.hoisted(() => {
+  const writes: string[] = [];
+  return { rendering: false, writes };
+});
+vi.mock("~/lib/storage", async (importOriginal) => {
+  const original = await importOriginal<typeof import("~/lib/storage")>();
+  return {
+    ...original,
+    writeLocal: (key: string, value: string | null) => {
+      if (during.rendering) during.writes.push(key);
+      original.writeLocal(key, value);
+    },
+  };
+});
 
 const NOW = 1_800_000_000_000;
 
@@ -87,5 +107,68 @@ describe("afgewezen voorstellen op dit apparaat (V6)", () => {
     expect((await demo.chats.list("p-offertes", null)).items.map((chat) => chat.id)).toContain(chatId);
     expect(readDeclined("p-offertes", chatId)).toEqual([]);
     expect(stored()).toEqual({});
+  });
+});
+
+/** Y10: what a chat shows follows the storage without writing while it renders. */
+describe("de regels in de chat volgen de opslag (Y10)", () => {
+  function Titles(props: { projectId: string; chatId: string }) {
+    during.rendering = true;
+    const list = useDeclinedShares(props.projectId, props.chatId);
+    during.rendering = false;
+    return createElement("p", { "data-testid": "titles" }, list.map((entry) => entry.title).join(","));
+  }
+  const shown = () => document.querySelector('[data-testid="titles"]')?.textContent ?? null;
+
+  let unmount: (() => void) | null = null;
+  afterEach(() => {
+    unmount?.();
+    unmount = null;
+  });
+  async function show(projectId: string, chatId: string) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(createElement(Titles, { projectId, chatId }));
+    });
+    unmount = () => {
+      act(() => root.unmount());
+      host.remove();
+    };
+  }
+
+  it("schrijft niet tijdens het renderen, ook niet als er een verlopen regel ligt", async () => {
+    rememberDeclined(proposal({ id: "share_oud", title: "Oud", chatId: "c-render" }));
+    vi.setSystemTime(NOW + SHARE_OUTCOME_VISIBLE_MS + 1);
+    during.writes = [];
+    await show("p1", "c-render");
+    expect(shown()).toBe("");
+    expect(during.writes).toEqual([]);
+  });
+
+  it("een regel verdwijnt als zijn termijn om is, ook zonder dat er iets anders rendert", async () => {
+    rememberDeclined(proposal({ chatId: "c-expire" }));
+    await show("p1", "c-expire");
+    expect(shown()).toBe("Overleg over Alfa");
+    await act(async () => {
+      vi.advanceTimersByTime(SHARE_OUTCOME_VISIBLE_MS + 1);
+    });
+    expect(shown()).toBe("");
+    // En de opslag is opgeruimd.
+    expect(stored()).toEqual({});
+  });
+
+  it("de reset van de demo laat een open chat de regel meteen vergeten", async () => {
+    vi.useRealTimers();
+    const demo = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+    const chatId = (await demo.chats.list("p-offertes", null)).items[0]?.id ?? "";
+    rememberDeclined(proposal({ projectId: "p-offertes", chatId }));
+    await show("p-offertes", chatId);
+    expect(shown()).toBe("Overleg over Alfa");
+    await act(async () => {
+      demo.reset();
+    });
+    expect(shown()).toBe("");
   });
 });
