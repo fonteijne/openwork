@@ -146,8 +146,10 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
 - **Later versturen.** Zonder verbinding wacht een voorstel en gaat het na het eerstvolgende geslaagde bijwerken van
   de laag, met de naam en het e-mailadres van de klik. Na een herstart verstuurt de server niets zonder een nieuwe klik:
-  wat wachtte of bezig was, staat weer open. Elke commit wordt vóór het versturen bij het voorstel bewaard; staat hij
-  bij een nieuwe poging (of na een herstart) al bij het team, dan is het gedeeld.
+  wat wachtte of bezig was, staat weer open, zonder controle bij de start. Elke commit wordt vóór het versturen in het
+  geheugen bij het voorstel onthouden (niet in `shares.json`); staat hij bij een nieuwe poging in dezelfde looptijd al
+  bij het team, dan is het gedeeld. Na een herstart klikt de gebruiker opnieuw; staat de inhoud dan al bij het team,
+  dan valt er niets te schrijven en is het gedeeld.
 - Weghalen van de laag, ook als de werkmap buiten de route om verdwijnt, wacht op wat er in zijn rij loopt. De shell
   blijft de grens: een AI met de shell kan het token van de host lezen (een vangrail, geen slot).
 

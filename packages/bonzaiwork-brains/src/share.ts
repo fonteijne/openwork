@@ -73,15 +73,10 @@ export type ShareProposal = {
   chatId: string;
   title: string;
   notes: ShareNote[];
-  /** Wanneer het voorstel kwam, of na een herstart weer open kwam (C9). */
+  /** Wanneer het voorstel kwam, of na een herstart weer open kwam (C9, X4). */
   at: number;
   state: ShareState;
   outcome: ShareOutcome | null;
-  /**
-   * De commits die al verstuurd werden zonder dat zeker is dat ze aankwamen (over tijd, B7): vóór elke nieuwe poging,
-   * ook na een herstart, kijkt de server eerst of een ervan al bij het team staat. Alleen op de server.
-   */
-  sent: string[];
 };
 
 /** Wat de app van een notitie ziet: de server laat `base` (een git-blob) weg. */

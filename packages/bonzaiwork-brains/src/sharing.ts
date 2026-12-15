@@ -67,11 +67,7 @@ function readOutcome(value: unknown): ShareOutcome | null {
   };
 }
 
-/**
- * One proposal as `shares.json` keeps it; anything this version does not know is dropped. One that waited for a
- * connection or was being shared when the server stopped is not sent without a click of this run (C9): it is open
- * again, unless what was sent before already arrived (`restore`, B7).
- */
+/** One proposal as `shares.json` keeps it; anything this version does not know is dropped. */
 function readShare(value: unknown): ShareProposal | null {
   if (!isRecord(value) || !Array.isArray(value.notes)) return null;
   const state = STATES.find((known) => known === value.state);
@@ -80,8 +76,7 @@ function readShare(value: unknown): ShareProposal | null {
     || typeof value.title !== "string" || typeof value.at !== "number" || !state || state === "rejected") return null;
   const kept = notes.filter((note): note is ShareNote => note !== null);
   if (kept.length !== notes.length) return null;
-  const sent = Array.isArray(value.sent) ? value.sent.filter((commit): commit is string => typeof commit === "string") : [];
-  return { id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome), sent };
+  return { id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome) };
 }
 
 /** The sentence for the AI for a problem of a note or of the proposal (D14); `previous` the team's text at a path, if any. */
@@ -127,6 +122,12 @@ export function createSharing(host: SharingHost) {
   let shares: ShareProposal[] = [];
   /** Who the user was at the click, per proposal, in this run only: what waits goes as them (C8), and only what was clicked in this run goes (C9). */
   const approvals = new Map<string, Author>();
+  /**
+   * The commits sent per proposal without an answer (over time, B7), in this run only, never in `shares.json` (X4): a
+   * new try first looks whether one of them is the team's already. After a restart the user clicks again; what is at the
+   * team by then leaves nothing to write, and is shared.
+   */
+  const sent = new Map<string, string[]>();
 
   async function writeAtomically(text: string): Promise<void> {
     await mkdir(dirname(host.file), { recursive: true });
@@ -206,16 +207,17 @@ export function createSharing(host: SharingHost) {
   const outcomeOf = (later: boolean): ShareOutcome => ({ at: now(), commit: null, problem: null, path: null, line: null, by: null, keptIn: null, later });
 
   /** What `sendToTeam` did, as the outcome of the proposal (and its own version kept where it did not go). */
-  async function settle(id: string, sent: TeamSend, later: boolean): Promise<ShareProposal | null> {
+  async function settle(id: string, done: TeamSend, later: boolean): Promise<ShareProposal | null> {
     const share = find(id);
     if (!share) return null;
-    if (sent.state === "waiting") return put({ ...share, state: "waiting" });
+    if (done.state === "waiting") return put({ ...share, state: "waiting" });
     approvals.delete(id);
+    sent.delete(id);
     const outcome = outcomeOf(later);
-    if (sent.state === "shared") return put({ ...share, state: "shared", outcome: { ...outcome, commit: sent.commit }, sent: [] });
+    if (done.state === "shared") return put({ ...share, state: "shared", outcome: { ...outcome, commit: done.commit } });
     const keptIn = await keep(share);
-    if (sent.state === "conflict") return put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: sent.path, by: sent.by, keptIn } });
-    return put({ ...share, state: "failed", outcome: { ...outcome, problem: sent.problem, path: sent.path, line: sent.line, keptIn } });
+    if (done.state === "conflict") return put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: done.path, by: done.by, keptIn } });
+    return put({ ...share, state: "failed", outcome: { ...outcome, problem: done.problem, path: done.path, line: done.line, keptIn } });
   }
 
   /**
@@ -226,35 +228,33 @@ export function createSharing(host: SharingHost) {
     const share = find(id);
     const author = approvals.get(id);
     if (!share || !author) return share ?? null;
-    let sent: TeamSend;
+    let done: TeamSend;
     try {
       const layer = host.layer(share.workspaceId);
-      sent = !layer ? { state: "failed", problem: "layer_gone", path: null, line: null } : await layer.sendToTeam({
+      done = !layer ? { state: "failed", problem: "layer_gone", path: null, line: null } : await layer.sendToTeam({
         notes: share.notes,
         // The title as on the card; no chat id in the team's history (R2, D12).
         message: `${share.title}\n\nGedeeld via BonzaiWork\n`,
         author,
-        sent: share.sent,
-        sending: async (commit) => {
-          const current = find(id);
-          if (current) put({ ...current, sent: [...current.sent, commit] });
-          await save();
-        },
+        sent: sent.get(id) ?? [],
+        sending: (commit) => { sent.set(id, [...sent.get(id) ?? [], commit]); },
       });
     } catch (error) {
       host.log("error", "sharing failed", { share: id, error: String(error) });
-      sent = { state: "failed", problem: "unknown", path: null, line: null };
+      done = { state: "failed", problem: "unknown", path: null, line: null };
     }
-    const settled = await settle(id, sent, later);
+    const settled = await settle(id, done, later);
     await save();
     host.log("info", "share proposal settled", { share: id, state: settled?.state ?? null, problem: settled?.outcome?.problem ?? null });
     return settled;
   }
 
-  /** The proposals that were on their way when the server stopped, with what they sent: `restore` looks before they open again. */
-  let unsure: string[] = [];
-
   return {
+    /**
+     * At the start: `shares.json` as it was kept. What was on its way when the server stopped (sharing, waiting) is
+     * open again, from now, so that it does not lapse at once (C9, X4): nothing goes without a click of this run, and
+     * there is no check at the start.
+     */
     async load(): Promise<void> {
       const raw = await readFile(host.file, "utf8").catch(() => "[]");
       let read: ShareProposal[] = [];
@@ -264,32 +264,10 @@ export function createSharing(host: SharingHost) {
       } catch {
         read = [];
       }
-      // On its way when the server stopped: open again (C9), from now, so that it does not lapse at once. What sent
-      // something first stays "sharing" until `restore` knows whether that arrived (B7).
-      const pending = (share: ShareProposal) => share.state === "sharing" || share.state === "waiting";
-      unsure = read.filter((share) => pending(share) && share.sent.length).map((share) => share.id);
-      shares = read.map((share) => (!pending(share) ? share : unsure.includes(share.id) ? { ...share, state: "sharing" } : { ...share, state: "open", at: now() }));
+      shares = read.map((share) => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share));
       approvals.clear();
+      sent.clear();
       await prune();
-      await save();
-    },
-
-    /**
-     * After the layers are back (start): what was sent before the server stopped and arrived is shared (`later`);
-     * everything else that was on its way is open again, for a new click.
-     */
-    async restore(): Promise<void> {
-      const checking = unsure;
-      unsure = [];
-      for (const id of checking) {
-        const share = find(id);
-        if (!share || share.state !== "sharing") continue;
-        const layer = host.layer(share.workspaceId);
-        const commit = layer ? await layer.landed(share.sent).catch(() => null) : null;
-        const current = find(id);
-        if (!current || current.state !== "sharing") continue;
-        put(commit ? { ...current, state: "shared", outcome: { ...outcomeOf(true), commit }, sent: [] } : { ...current, state: "open", at: now() });
-      }
       await save();
     },
 
@@ -318,7 +296,7 @@ export function createSharing(host: SharingHost) {
       // Again on the text as it goes (its line ends can be the team's, B5), with the names the team has (B6).
       const late = notesProblems(notes.map((note) => ({ path: note.path, content: note.content, existing: note.base !== null, already: null })));
       if (late.length) return refuse(SHARE_MESSAGES.refused(late.map((problem) => noteSentence(problem, (path) => notes.find((note) => note.path === path)?.previous ?? null))));
-      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, sent: [] };
+      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null };
       // The chat may have shared meanwhile; else a new proposal replaces the open one of this chat (D2): the old id is gone.
       if (busy()) return refuse(SHARE_MESSAGES.busy);
       shares = [...shares.filter((share) => !(share.chatId === chatId && share.state === "open")), proposal];
@@ -350,6 +328,7 @@ export function createSharing(host: SharingHost) {
         const shown = view({ ...share, notes: [], state: "rejected" });
         shares = shares.filter((candidate) => candidate.id !== id);
         approvals.delete(id);
+        sent.delete(id);
         await save();
         return { ok: true, share: shown };
       }

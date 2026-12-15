@@ -61,11 +61,10 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
     gone: () => { current = null; },
     setAuthor: (next: typeof AUTHOR) => { author = next; },
     writes: (next: typeof write) => { write = next; },
-    /** The app stops and starts again: a new store from `shares.json`, and what it checks after the layers are back. */
+    /** The app stops and starts again: a new store from `shares.json`. */
     restart: async () => {
       sharing = createSharing(host);
       await sharing.load();
-      await sharing.restore();
       return sharing;
     },
     propose: (chat: string, notes: Array<{ pad: string; inhoud: string }>) => made().propose(chat, { titel: "Gedeeld", notities: notes }),
@@ -76,6 +75,7 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
   };
 }
 
+const teamCount = async () => Number((await world.git.ok(["rev-list", "--count", "main"], { cwd: world.bare })).trim());
 const teamFile = async (path: string) => {
   const shown = await world.git.run(["show", `main:${path}`], { cwd: world.bare });
   return shown.exitCode === 0 ? shown.stdout : null;
@@ -164,7 +164,7 @@ test("een verzending die doorkwam maar over tijd ging: bij de volgende poging en
   const head = (await world.git.ok(["rev-parse", "main~1"], { cwd: world.bare })).trim();
   expect((await sharing.list())[0]).toMatchObject({ state: "shared", outcome: { commit: head, later: true, keptIn: null } });
   expect(await teamFile("notities/plan.md")).toBe("# Plan, door een collega\n");
-  // The same after a restart: what was sent before the app stopped is not offered again.
+  // After a restart it is open again, without a check at the start (X4); a new click finds it there already: shared, nothing written twice.
   timedOut = true;
   await propose("ses_2", [{ pad: "notities/b.md", inhoud: "# B\n" }]);
   const second = (await sharing.list()).find((share) => share.chatId === "ses_2");
@@ -172,7 +172,11 @@ test("een verzending die doorkwam maar over tijd ging: bij de volgende poging en
   timedOut = false;
   const again = await setup_.restart();
   const restored = (await again.list()).find((share) => share.chatId === "ses_2");
-  expect(restored).toMatchObject({ state: "shared", outcome: { later: true, commit: (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim() } });
+  expect(restored).toMatchObject({ state: "open", outcome: null });
+  const count = await teamCount();
+  expect(restored ? await again.decide(restored.id, "accept", restored.version) : null).toMatchObject({ share: { state: "shared", outcome: { later: false } } });
+  expect(await teamCount()).toBe(count);
+  expect(await teamFile("notities/b.md")).toBe("# B\n");
 });
 
 test("later versturen gebeurt met de naam en het e-mailadres van de klik, niet met die van dat moment (C8)", async () => {
@@ -256,4 +260,45 @@ test("bewaren (R14): een open voorstel en een uitkomst 24 uur; zonder kopie in d
   const left = await sharing.list();
   expect(left.map((share) => [share.state, share.notes[0]?.content])).toEqual([["conflict", "# B van mij\n"]]);
   expect(existsSync(join(world.root, "Mijn agent"))).toBe(false);
+});
+
+test("shares.json met state sharing en als verstuurd een commit die het team al had: na een herstart open, niet gedeeld, en er gaat niets zonder klik (S4a, X4)", async () => {
+  const setup_ = await setup();
+  await setup_.propose("ses_1", [{ pad: "notities/a.md", inhoud: "# Nooit verstuurd\n" }]);
+  const stored: unknown = JSON.parse(await readFile(setup_.host.file, "utf8"));
+  const team = (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim();
+  const changed = Array.isArray(stored) ? stored.map((share: unknown) => ({ ...Object(share), state: "sharing", sent: [team] })) : [];
+  await writeFile(setup_.host.file, JSON.stringify(changed));
+  const count = await teamCount();
+  const again = await setup_.restart();
+  expect((await again.list())[0]).toMatchObject({ state: "open", outcome: null });
+  expect(await teamCount()).toBe(count);
+  expect(await teamFile("notities/a.md")).toBeNull();
+  // What was sent stays in memory only: it is not written in shares.json.
+  await setup_.propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
+  expect(await readFile(setup_.host.file, "utf8")).not.toContain('"sent"');
+});
+
+test("een aanvulling die al bij het team aankwam voor de herstart: na een nieuwe klik staat de regel er één keer, alleen en met een regel van een collega erna (X4)", async () => {
+  for (const colleague of [false, true]) {
+    let timedOut = true;
+    let path = "";
+    const setup_ = await setup({
+      push: (args) => (args[0] === "push" && timedOut ? world.git.run(args, { cwd: path }).then(() => fail("ssh: connect to host example.invalid port 22: Connection timed out")) : null),
+    });
+    path = setup_.layer.path;
+    await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n" }, "team");
+    await setup_.layer.sync.prepareTurn();
+    await setup_.propose("ses_1", [{ pad: "taken.md", inhoud: "# Taken\n\n- [ ] een\n- [ ] van mij\n" }]);
+    expect(await setup_.decide("accept")).toMatchObject({ share: { state: "waiting" } });
+    expect(await teamFile("taken.md")).toBe("# Taken\n\n- [ ] een\n- [ ] van mij\n");
+    if (colleague) await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n- [ ] van mij\n- [ ] van een collega\n" }, "collega");
+    timedOut = false;
+    const again = await setup_.restart();
+    const [open] = await again.list();
+    expect(open).toMatchObject({ state: "open" });
+    expect(await again.decide(open.id, "accept", open.version)).toMatchObject({ share: { state: "shared" } });
+    expect(await teamFile("taken.md")).toBe(`# Taken\n\n- [ ] een\n- [ ] van mij\n${colleague ? "- [ ] van een collega\n" : ""}`);
+    await world.dispose();
+  }
 });

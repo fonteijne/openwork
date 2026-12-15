@@ -1405,8 +1405,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         await sharing.load();
         await dreaming.load();
         await reconcile();
-        // What was on its way when the app stopped is open again for a new click, unless what it sent arrived (C9, B7).
-        void sharing.restore().catch((error: unknown) => log("warn", "share proposals not restored", { error: String(error) }));
         await refreshGlobalContext();
         // The engine reaches the brain tools in every project through this one entry (plan §5.2).
         await next.updateEngineMcp({

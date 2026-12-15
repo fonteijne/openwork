@@ -155,9 +155,9 @@ export type TeamSend =
 
 /**
  * What `sendToTeam` sends: the notes, the commit message (the title on the card), the author of the click, the
- * commits sent before without an answer (B7), and what keeps a commit before it goes (`sending`).
+ * commits sent before in this run without an answer (B7), and what is told a commit before it goes (`sending`).
  */
-export type TeamSendInput = { notes: readonly TeamNote[]; message: string; author: Author; sent: readonly string[]; sending: (commit: string) => Promise<void> };
+export type TeamSendInput = { notes: readonly TeamNote[]; message: string; author: Author; sent: readonly string[]; sending: (commit: string) => void };
 
 /** A note as it will be written: its path, its text, and the object git gives that text. */
 type Planned = { path: string; content: string; object: string };
@@ -1369,8 +1369,8 @@ export class BrainSync {
             written = null;
             return commit;
           }
-          // Kept before it goes: if the answer never comes, the next try (or a click after a restart) can tell.
-          await input.sending(commit);
+          // Known before it goes: if the answer never comes, the next try in this run can tell (B7).
+          input.sending(commit);
           const sent = await this.pushToTeam(commit);
           if (sent.pushed) {
             written = null;
@@ -1409,19 +1409,6 @@ export class BrainSync {
       if (/^[0-9a-f]{40,64}$/.test(commit) && await this.hasCommit(commit) && await this.isAncestor(commit, remote)) return commit;
     }
     return null;
-  }
-
-  /**
-   * After a restart (C9): which of these commits, sent before the app stopped without an answer, the team has now.
-   * Null when none, or when that cannot be told now (offline, or the layer cannot be read).
-   */
-  landed(commits: readonly string[]): Promise<string | null> {
-    return this.lock(async () => {
-      if (!commits.length || this.disposed || !this.receives || !await this.guard() || !await this.fetch()) return null;
-      if (this.problem?.kind === "offline") this.problem = null;
-      const remote = await this.revParse(this.remoteRef());
-      return remote ? this.arrived(commits, remote) : null;
-    });
   }
 
   /** The code of the problem a fetch or push left: only these reach the user as themselves. */
