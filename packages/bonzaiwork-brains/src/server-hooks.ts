@@ -793,20 +793,29 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     }).catch((error: unknown) => log("warn", "shared layer not unlinked from its werkmap", { brain: id, error: String(error) }));
   }
 
-  /** Brains follow their workspace: one that is gone stops, one that (re)appears starts. */
+  /** Brains of a workspace that went, until what ran in their queue is done (a share can take a minute): not started again before that. */
+  const closing = new Map<string, Promise<void>>();
+
+  /**
+   * Brains follow their workspace: one that is gone stops, one that (re)appears starts. A brain that stops finishes
+   * what runs in its queue first (R15), without holding up the others (X2); only when its record is gone too is the
+   * layer gone for its proposals (B4), as when it is taken away by the route: a workspace missing from the list once
+   * takes nothing away.
+   */
   async function reconcile(): Promise<void> {
     if (!host) return;
     const workspaces = new Set(host.workspaces().map((workspace) => workspace.id));
     for (const [id, sync] of [...syncs]) {
       if (workspaces.has(id)) continue;
-      // As when the layer is taken away (R15, B4): what runs in its queue finishes first, and what waits to be
-      // shared with it does not wait for ever; the user's version is kept (in the werkmap, or else in shares.json).
       syncs.delete(id);
-      await sync.close();
-      await sharing.layerGone(id);
+      const closed = sync.close()
+        .then(async () => { if (!registry.find(id)) await sharing.layerGone(id); })
+        .catch((error: unknown) => log("warn", "brain not stopped cleanly", { brain: id, error: String(error) }))
+        .finally(() => closing.delete(id));
+      closing.set(id, closed);
     }
     for (const record of registry.brains) {
-      if (workspaces.has(record.id) && !syncs.has(record.id)) await activate(record);
+      if (workspaces.has(record.id) && !syncs.has(record.id) && !closing.has(record.id)) await activate(record);
     }
     activity.refresh();
     await activity.pruneAll();

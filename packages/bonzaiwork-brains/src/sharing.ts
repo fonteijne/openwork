@@ -244,7 +244,8 @@ export function createSharing(host: SharingHost) {
     let done: TeamSend;
     try {
       const layer = host.layer(share.workspaceId);
-      done = !layer ? { state: "failed", problem: "layer_gone", path: null, line: null } : await layer.sendToTeam({
+      // Not there now: a click fails, what waited waits on (the layer may be back soon; `layerGone` says when it is not, X2).
+      done = !layer ? (later ? { state: "waiting" } : { state: "failed", problem: "layer_gone", path: null, line: null }) : await layer.sendToTeam({
         notes: share.notes,
         // The title as on the card; no chat id in the team's history (R2, D12).
         message: `${share.title}\n\nGedeeld via BonzaiWork\n`,

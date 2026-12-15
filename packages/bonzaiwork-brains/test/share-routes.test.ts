@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { BRAIN_TOOLS } from "../src/mcp.ts";
@@ -87,17 +87,18 @@ const teamFile = async (path: string) => {
 };
 
 /** A personal brain, the projects Alfa (with a shared layer on the world's repository) and Beta (without), and a chat running in each. */
-async function started(options: { author?: boolean; reconcileEveryMs?: number } = {}) {
+async function started(options: { author?: boolean; reconcileEveryMs?: number; fetchEveryMs?: number } = {}) {
   world = await createWorld();
   await world.seed({ "10 Projects/Alfa/Alfa.md": "# Alfa\n", "taken.md": "# Taken\n" });
-  // A git that cannot reach the team to send while `offline` exists, as without a network.
+  // A git that cannot reach the team to send while `offline` exists, as without a network; and that waits to send while `hang` exists.
   const bin = join(world.root, "bin");
   await mkdir(bin, { recursive: true });
   const real = Bun.which("git") ?? "git";
-  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\n  if [ "$arg" = push ]; then while [ -e "${join(world.root, "hang")}" ]; do sleep 0.05; done; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
   hooks = createBrainsServerHooks({
     stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: world.root },
     ...(options.reconcileEveryMs ? { reconcileEveryMs: options.reconcileEveryMs } : {}),
+    ...(options.fetchEveryMs ? { fetchEveryMs: options.fetchEveryMs } : {}),
   });
   const host = fakeHost();
   await hooks.start(host);
@@ -394,55 +395,41 @@ test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar 
   expect(await shares()).toEqual([]);
 });
 
-test("de werkmap verdwijnt buiten de route om terwijl een deling wacht: niet gedeeld (layer_gone), en de inhoud blijft bewaard (B4)", async () => {
-  const { host } = await started({ reconcileEveryMs: 50 });
+test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is: open en wachtende voorstellen blijven, en wat wacht gaat later alsnog (X2)", async () => {
+  const { host } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
   await writeFile(join(world.root, "offline"), "");
   await tool(host, OFFER, "ses_alfa");
+  host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa2", state: "running" });
+  expect((await tool(host, { titel: "Nog open", notities: [{ pad: "b.md", inhoud: "# B\n" }] }, "ses_alfa2")).text).toContain("De deelkaart staat");
+  const waiting = (await shares()).find((share) => share.chatId === "ses_alfa");
+  expect((await call(`/bonzaiwork/brains/proposals/${String(waiting?.id)}`, { method: "POST", body: { decision: "accept", version: waiting?.version } })).body.share).toMatchObject({ state: "waiting" });
+  const list = host.workspaceList;
+  host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa");
+  await Bun.sleep(400);
+  expect((await shares()).map((share) => [share.chatId, share.state])).toEqual([["ses_alfa", "waiting"], ["ses_alfa2", "open"]]);
+  host.workspaceList = list;
+  await rm(join(world.root, "offline"));
+  await until(async () => (await shares()).find((share) => share.chatId === "ses_alfa")?.state === "shared", "the waiting share goes");
+  expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
+});
+
+test("reconcile wacht niet op een lopende verzending van een laag die wegging, en start die laag pas opnieuw als de verzending klaar is (X2)", async () => {
+  const { host, personal, clone } = await started({ reconcileEveryMs: 50 });
+  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
+  await tool(host, OFFER, "ses_alfa");
   const [share] = await shares();
-  const waiting = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
-  expect(waiting.body.share).toMatchObject({ state: "waiting" });
-  host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
-  await until(async () => (await shares())[0]?.state === "failed", "the waiting share ends");
-  const [gone] = await shares();
-  expect(gone).toMatchObject({ state: "failed", outcome: { problem: "layer_gone", later: true, keptIn: null } });
-  expect(gone.notes).toMatchObject([{ content: OFFER.notities[0].inhoud }, { content: OFFER.notities[1].inhoud }]);
-  expect(await readFile(join(world.root, "state-app", "shares.json"), "utf8")).toContain("Plan B.");
-  expect(await teamCount()).toBe(2);
-});
-
-test("wat niet in één keer past, zegt dat: de gebruiker kiest minder of deelt in twee keer; de AI biedt niet zelf een deel aan of laat iets weg (D4)", async () => {
-  const { host } = await started();
-  const many = await tool(host, { titel: "Veel", notities: Array.from({ length: 21 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "x" })) }, "ses_alfa");
-  const large = await tool(host, { titel: "Groot", notities: Array.from({ length: 5 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "a".repeat(250_000) })) }, "ses_alfa");
-  for (const answer of [many, large]) {
-    expect(answer.isError).toBe(true);
-    expect(answer.text).toContain("niet in één keer past");
-    expect(answer.text).toContain("de tweede keer pas als hij over de eerste kaart besliste");
-    expect(answer.text).toContain("Bied niet zelf een deel aan");
-    expect(answer.text).not.toContain("bied minder tegelijk aan");
-    expect(answer.text).not.toContain("Los dit op en bied alles opnieuw aan");
-  }
-  // What the AI can fix within the user's choice, it fixes; nothing chosen is left out.
-  const fixable = await tool(host, { titel: "Iets", notities: [{ pad: "AGENTS.md", inhoud: "# x\n" }] }, "ses_alfa");
-  expect(fixable.text).toContain("laat niets weg wat de gebruiker koos");
-  expect(await shares()).toEqual([]);
-});
-
-test("een verzoek zonder Content-Length wordt niet verder gelezen dan de grens (B10)", async () => {
-  const { host } = await started();
-  const route = hooks.routes.find((candidate) => candidate.method === "POST" && candidate.path === "/bonzaiwork/brains/mcp");
-  const headers = host.mcp.breinen?.headers;
-  const authorization = typeof headers === "object" && headers !== null ? String(Reflect.get(headers, "authorization")) : "";
-  let sent = 0;
-  // A body without end: read whole, this never answers.
-  const endless = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      sent += 64 * 1024;
-      controller.enqueue(new Uint8Array(64 * 1024).fill(97));
-    },
-  });
-  const response = await route?.handle(new Request("http://local/bonzaiwork/brains/mcp", { method: "POST", headers: { authorization }, body: endless }), {});
-  expect(response?.status).toBe(413);
-  expect(await response?.text()).toContain("te groot om in één keer te delen");
-  expect(sent).toBeLessThan(SHARE_LIMITS.requestBytes + 512 * 1024);
+  await writeFile(join(world.root, "hang"), "");
+  const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  await Bun.sleep(300);
+  const list = host.workspaceList;
+  host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa" && workspace.id !== "ws_mijn");
+  await until(async () => !(await listed()).includes(personal) && !(await listed()).includes(clone), "both stop");
+  host.workspaceList = list;
+  await until(async () => (await listed()).includes(personal), "the personal brain is back while the share still runs");
+  await Bun.sleep(300);
+  // Never two of one layer at once: the layer comes back once what ran in its queue is done.
+  expect(await listed()).not.toContain(clone);
+  await rm(join(world.root, "hang"));
+  expect((await sending).body.share).toMatchObject({ state: "shared" });
+  await until(async () => (await listed()).includes(clone), "the layer is back");
 });

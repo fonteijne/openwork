@@ -151,7 +151,9 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   geheugen bij het voorstel onthouden (niet in `shares.json`); staat hij bij een nieuwe poging in dezelfde looptijd al
   bij het team, dan is het gedeeld. Na een herstart klikt de gebruiker opnieuw; staat de inhoud dan al bij het team,
   dan valt er niets te schrijven en is het gedeeld.
-- Weghalen van de laag, ook als de werkmap buiten de route om verdwijnt, wacht op wat er in zijn rij loopt. De shell
+- Weghalen van de laag wacht op wat er in zijn rij loopt. Verdwijnt de werkmap buiten de route om, dan stopt de laag
+  ook pas na zijn rij (zonder de andere breinen op te houden, en hij start niet opnieuw voor die klaar is), maar zolang
+  de laag geregistreerd is, blijven open en wachtende voorstellen staan. De shell
   blijft de grens: een AI met de shell kan het token van de host lezen (een vangrail, geen slot).
 
 | Bestand | Wat |
