@@ -96,19 +96,10 @@ export class BrainRegistry {
     return this.flush();
   }
 
-  /** A record that cannot be written is not kept in memory either: the one before it comes back. */
-  async upsert(record: BrainRecord): Promise<void> {
-    const previous = this.find(record.id);
+  /** Memory first, then the file: when writing fails, memory keeps the record and the next write puts it down. */
+  upsert(record: BrainRecord): Promise<void> {
     this.data = { ...this.data, brains: [...this.data.brains.filter((brain) => brain.id !== record.id), record] };
-    try {
-      await this.flush();
-    } catch (error) {
-      // Unless a later upsert replaced it meanwhile.
-      if (this.data.brains.includes(record)) {
-        this.data = { ...this.data, brains: [...this.data.brains.filter((brain) => brain !== record), ...(previous ? [previous] : [])] };
-      }
-      throw error;
-    }
+    return this.flush();
   }
 
   remove(id: string): Promise<void> {
@@ -116,11 +107,15 @@ export class BrainRegistry {
     return this.flush();
   }
 
-  /** Serialized, atomic writes: a crash never leaves half a file. */
+  /**
+   * Serialized, atomic writes: a crash never leaves half a file. Each write puts down what is in
+   * memory when its turn comes, not when it was asked for: after the last write the file is what
+   * memory holds, also when a write before it failed and what it held was taken out again.
+   */
   private flush(): Promise<void> {
-    const snapshot = JSON.stringify(this.data, null, 2);
     const run = this.writing.then(async () => {
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
+      const snapshot = JSON.stringify(this.data, null, 2);
       const temporary = `${this.file}.tmp-${randomBytes(6).toString("hex")}`;
       await writeFile(temporary, `${snapshot}\n`, { mode: 0o600 });
       await rename(temporary, this.file);

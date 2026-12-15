@@ -185,12 +185,13 @@ function suggestedAuthor(environment: NodeJS.ProcessEnv): Author | null {
  * Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done
  * (contract B8). `cancelled`: the shared layer was taken away while it ran (`unregister`); it then
  * registers nothing, or what it registered is taken away, and it ends as cancelled. `registering`:
- * set once it registers, so `unregister` waits for that and then takes it away; it says whether the
- * layer was written to brains.json. `over`: the job has ended and its folder is clean.
+ * set once it registers, so `unregister` waits for that and then takes it away; it fails when the
+ * layer could not be written to brains.json (its record is then out of memory again). `over`: the
+ * job has ended and its folder is clean.
  */
 type Job = {
   state: "running" | "done" | "failed"; workspaceId: string; error: string | null; problem: string | null; status: BrainStatus | null;
-  cancelled: boolean; registering: Promise<boolean> | null; over: Promise<void>;
+  cancelled: boolean; registering: Promise<void> | null; over: Promise<void>;
 };
 
 export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
@@ -854,19 +855,19 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           job.cancelled = true;
           throw new Error("cancelled");
         }
-        let notWritten: unknown = null;
         job.registering = (async () => {
           try {
             await registry.upsert(record);
           } catch (error) {
-            notWritten = error;
-            return false;
+            // Not in brains.json: its record goes from memory too (even if that cannot be written),
+            // so no record is left without its clone.
+            if (registry.find(workspaceId) === record) await registry.remove(workspaceId).catch(() => undefined);
+            throw error;
           }
           // Registered: the layer is there, whatever comes next.
           await activate(record).catch((error: unknown) => log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) }));
-          return true;
         })();
-        if (!await job.registering) throw notWritten;
+        await job.registering;
         if (!job.cancelled) {
           await refreshPolicies().catch((error: unknown) => log("warn", "policies not refreshed after a shared layer", { error: String(error) }));
           job.status = await known(workspaceId)?.status().catch(() => null) ?? null;
@@ -945,7 +946,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
     for (const job of fetching) job.cancelled = true;
     // A job that did not register (or could not) clears its own folder.
-    const clearing = (await Promise.all(fetching.map((job) => job.registering ?? false))).includes(false);
+    const clearing = (await Promise.all(fetching.map((job) => job.registering?.then(() => true, () => false) ?? false))).includes(false);
     const found = known(workspaceId);
     found?.dispose();
     syncs.delete(workspaceId);
