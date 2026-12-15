@@ -8,9 +8,8 @@ import { applyTemplate } from "./template.ts";
 import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { isTextFile } from "./harness.ts";
 import { plainFolder, readPlainFile, writeNewFile } from "./plain-fs.ts";
-import { incomingContentChecked, incomingContentRisk, incomingRisk, isPersonalHarnessPath, personalExcludes, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
+import { incomingRisk, incomingTextChecked, othersText, personalExcludes, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -332,9 +331,9 @@ export class BrainSync {
       else add.push(path);
     }
     for (const path of untrackedFiles) {
-      // A personal brain's own skills and commands travel with their text files (brein-harnas-plan §1.4).
-      const ownSkillFile = this.record.kind === "personal" && isPersonalHarnessPath(path) && await isTextFile(join(this.record.path, path));
-      if (!/\.md$/i.test(path) && !include.has(path) && !ownSkillFile) unshared.push({ path, reason: "not_markdown" });
+      // Markdown only, also in the personal brain's own skills and commands: a script there stays on this
+      // computer (reported), because another device of the user's takes nothing else in (ronde 4, S1).
+      if (!/\.md$/i.test(path) && !include.has(path)) unshared.push({ path, reason: "not_markdown" });
       else if (await tooLarge(path)) unshared.push({ path, reason: "too_large" });
       else add.push(path);
     }
@@ -458,8 +457,10 @@ export class BrainSync {
 
   /**
    * The personal brain takes in nothing from its own repository that can make the engine or the
-   * server run something (ronde 3, M1): what the remote side changed since the common history (all
-   * of it without one) is checked before any merge (`incomingRisk`, `incomingContentRisk`). Found:
+   * server run something, or put a file of this computer in a chat (ronde 3, M1; ronde 4, S1 and S2):
+   * what the remote side changed since the common history (all of it without one) is checked before
+   * any merge, against a list of what may come (`incomingRisk`) and, for Markdown in a folder of the
+   * engine, its text (`othersText`, the check of the team's commands and skills). Found:
    * nothing is merged, and the brain stops with a sentence that names the path, until it is gone
    * there. What was the user's already (the same path and content as in the common history) is not
    * looked at again.
@@ -492,8 +493,8 @@ export class BrainSync {
       if (risk) return { path: entry.path, risk };
     }
     for (const entry of entries) {
-      if (!incomingContentChecked(entry.path) || entry.mode === "160000") continue;
-      const risk = incomingContentRisk(entry.path, (await this.ok(["cat-file", "blob", entry.blob])));
+      if (!incomingTextChecked(entry.path)) continue;
+      const risk = othersText(await this.ok(["cat-file", "blob", entry.blob]));
       if (risk) return { path: entry.path, risk };
     }
     return null;

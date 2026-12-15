@@ -95,7 +95,7 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(existsSync(join(state, "harness", "0.0.1"))).toBe(false);
   });
 
-  test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en staat in de geschiedenis", async () => {
+  test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en staat in de geschiedenis (het script blijft op deze computer)", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
     const personal = join(state, "Mijn brein");
     const project = join(state, "Offertes");
@@ -138,7 +138,8 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "offerte-check", source: "personal", version: null }));
     const git = await createGit({ stateDirectory: join(state, "check") });
     const history = () => git.ok(["log", "--format=%s", "--name-only"], { cwd: personal, gitDir: join(state, "history", "ws_mijn.git"), workTree: personal });
-    expect(await history()).toContain(".opencode/skills/offerte-check/check.py");
+    // Only the Markdown is shared: another device of the user's takes nothing else in under .opencode (ronde 4, S1).
+    expect(await history()).not.toContain(".opencode/skills/offerte-check/check.py");
     expect(await history()).toContain(".opencode/skills/offerte-check/SKILL.md");
     expect((await call("POST", "/bonzaiwork/brains/ws_mijn/skills/adopt", { fromWorkspaceId: "ws_offertes", name: "bestaat-niet" })).status).toBe(404);
     expect((await call("POST", "/bonzaiwork/brains/ws_offertes/skills/adopt", { fromWorkspaceId: "ws_mijn", name: "offerte-check" })).status).toBe(404);
@@ -146,7 +147,7 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     // A new skill from the Agent page, then removed.
     const saved = await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/mijn-samenvatting", { description: "Samenvatten zoals ik het wil", content: "# Samenvatting\n\n1. Drie punten.\n" });
     expect(saved.status).toBe(200);
-    expect(await readFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "utf8")).toBe("---\nname: mijn-samenvatting\ndescription: Samenvatten zoals ik het wil\n---\n\n# Samenvatting\n\n1. Drie punten.\n");
+    expect(await readFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "utf8")).toBe('---\nname: "mijn-samenvatting"\ndescription: "Samenvatten zoals ik het wil"\n---\n\n# Samenvatting\n\n1. Drie punten.\n');
     expect(Object.keys(host.context?.skills ?? {})).toContain("mijn-samenvatting");
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/Fout Naam", { content: "x" })).status).toBe(400);
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/leeg", {})).status).toBe(400);

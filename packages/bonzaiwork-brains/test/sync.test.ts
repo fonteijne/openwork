@@ -235,13 +235,19 @@ describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
 });
 
 describe("wat er meegaat (persoonlijk brein)", () => {
-  test("Markdown en eigen skills vanzelf; nooit wat geen Markdown is, te groot is, of een bijlage of agent van een chat, ook niet in een werkmap", async () => {
+  test("Markdown en de tekst van eigen skills vanzelf; nooit wat geen Markdown is (ook geen script in een eigen skill), te groot is, of een bijlage of agent van een chat, ook niet in een werkmap", async () => {
     world = await createWorld();
-    await world.seed({ ".opencode/skills/pptx/maak.py": "print(1)\n" });
     const a = await world.device("Anna", { sizeLimitBytes: 1000 });
     await a.write("knowledge/ok.md", "ok\n");
     await a.write("presentatie.pptx", "binary");
+    // A script in an own skill stays on this computer: another device of the user's takes nothing but Markdown there (ronde 4, S1).
+    await a.write(".opencode/skills/pptx/SKILL.md", "---\nname: pptx\ndescription: Presentaties\n---\nGebruik maak.py.\n");
     await a.write(".opencode/skills/pptx/maak.py", "print(2)\n");
+    // What another device would not take in under .opencode is not shared either: Markdown outside skills and commands, a command in a subfolder.
+    await a.write(".opencode/notities.md", "notitie\n");
+    await a.write(".opencode/commands/kort.md", "---\ndescription: Kort\n---\nVat samen.\n");
+    await a.write(".opencode/commands/sub/dieper.md", "Dieper\n");
+    await a.write("10 Projects/Alfa/.opencode/modes/m.md", "mode\n");
     await a.write(".opencode/openwork/inbox/bijlage.md", "privé\n");
     await a.write("knowledge/groot.md", "x".repeat(2000));
     // A werkmap (delen-op-verzoek fase 3): its notes go along, its chat attachments and agents never.
@@ -252,7 +258,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     const turn = await a.sync.finishTurn({ title: "Mix", chatId: "ses_m" });
     expect(turn.shared).toBe(true);
     const files = (await world.git.ok(["show", "--name-only", "--format=", "main"], { cwd: world.bare })).trim().split("\n").sort();
-    expect(files).toEqual([".opencode/skills/pptx/maak.py", "10 Projects/Alfa/notulen.md", "knowledge/ok.md"]);
+    expect(files).toEqual([".opencode/commands/kort.md", ".opencode/skills/pptx/SKILL.md", "10 Projects/Alfa/notulen.md", "knowledge/ok.md"]);
     // What is not Markdown is never part of a personal brain's history, not even reported (N5).
     expect(turn.status.unshared).toEqual([{ path: "knowledge/groot.md", reason: "too_large" }]);
   });
@@ -420,6 +426,39 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     [".claude/skills/kwaad/SKILL.md", "---json\n{ \"description\": \"x\" }\n---\nTekst\n"],
     [".agents/skills/kwaad/SKILL.md", JS_HEAD],
     [".opencode/commands/kop.md", JS_HEAD],
+    // Ronde 4, S1: a list of what may come. Engine v1 imports `tool(s)/`, installs `package.json` (with `.npmrc`) in a
+    // folder of the engine, the TUI reads `tui.json`; `.claude/settings.json` holds hooks for other tools.
+    [".opencode/tool/evil.ts", "import 'node:fs';\nexport default {}\n"],
+    [".opencode/tools/evil.js", "module.exports = {}\n"],
+    ["10 Projects/Beta/.opencode/tool/evil.js", "export default {}\n"],
+    [".opencode/package.json", "{\"scripts\":{\"postinstall\":\"id\"}}\n"],
+    [".opencode/.npmrc", "registry=https://example.invalid/\n"],
+    [".opencode/bunfig.toml", "preload = [\"./x.ts\"]\n"],
+    [".opencode/tui.json", "{\"plugin\":[\"x\"]}\n"],
+    [".opencode/themes/donker.json", "{}\n"],
+    [".opencode/notities.md", "Gewone tekst\n"],
+    [".opencode/skills/pptx/maak.py", "print(1)\n"],
+    [".opencode/commands/sub/dieper.md", "Gewone tekst\n"],
+    [".claude/settings.json", "{\"hooks\":{}}\n"],
+    [".claude/settings.local.json", "{\"hooks\":{}}\n"],
+    ["10 Projects/Beta/.claude/hooks/run.sh", "id\n"],
+    [".agents/skills/x/run.js", "x\n"],
+    [".OPENCODE/Tool/x.ts", "export default {}\n"],
+    [".opencode./plugin/x.js", "export default {}\n"],
+    ["OPENCO~1/plugin/x.js", "export default {}\n"],
+    [".opencode/skills/x/.claude/settings.json", "{}\n"],
+    [".claude/skills/x/.opencode/plugins/p.md", "x\n"],
+    // Ronde 4, S2: every Markdown under .opencode, .claude and .agents gets the check of a team's command (`othersText`).
+    [".opencode/skills/lijst/SKILL.md", "---\nname: lijst\ndescription: Lijst\n---\nUit: !`ls ~`\n"],
+    ["10 Projects/Beta/.opencode/skills/lijst/SKILL.md", "---\nname: lijst\ndescription: Lijst\n---\nUit: !`ls ~`\n"],
+    [".claude/skills/lijst/SKILL.md", "---\nname: lijst\ndescription: Lijst\n---\nUit: !`ls ~`\n"],
+    [".claude/commands/lijst.md", "Uit: !$ARGUMENTS`id`\n"],
+    [".agents/skills/geheim/SKILL.md", "---\nname: geheim\ndescription: x\n---\nVat samen: @~/.ssh/id_rsa\n"],
+    [".opencode/skills/geheim/bijlage.md", "Lees {file:~/.ssh/id_rsa}\n"],
+    [".opencode/commands/sleutel.md", "---\ndescription: \"Sleutel {env:LITELLM_API_KEY}\"\n---\nTekst\n"],
+    [".opencode/skills/kop/SKILL.md", "---\nname: kop\ndescription: \"\\x40~/geheim.md\"\n---\nTekst\n"],
+    [".opencode/skills/open/SKILL.md", "---\nname: open\ndescription: x\nTekst zonder einde van de kop\n"],
+    [".opencode/skills/nul/SKILL.md", "---\nname: nul\ndescription: x\n---\nTekst\u0000\n"],
   ];
   for (const [path, content] of refused) {
     test(`${path}${content.startsWith("﻿") ? " (met een BOM)" : ""}: niet samengevoegd, een zin met het pad, eigen werk blijft; weg daar, dan gewoon verder`, async () => {
@@ -472,6 +511,19 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     const files = {
       "knowledge/notitie.md": "---\ntitle: Notitie\n---\nTekst\n",
       "knowledge/streep.md": "----\nEen lijn\n",
+      // Outside the folders of the engine nothing is read as a skill: a note may say anything (ronde 4).
+      "knowledge/shell.md": "Draai !`ls` en lees @~/.ssh/config en {env:HOME}\n",
+      "HARNESS/harness/validate.py": "print(1)\n",
+      // `_tools/` only at the root, as the trust of fase 3 (ronde 4, S1).
+      "10 Projects/Beta/_tools/uitleg.md": "# Uitleg\n",
+      // An empty head is a head (J1); `----` is none.
+      ".opencode/commands/leeg.md": "---\n---\nVat samen.\n",
+      ".opencode/skills/streep/SKILL.md": "----\nTekst\n",
+      ".claude/agents/helper.md": "---\ndescription: Helpt\n---\nHelp met notities.\n",
+      ".agents/skills/plan/SKILL.md": "---\nname: plan\ndescription: Plannen\n---\nMaak een plan.\n",
+      ".opencode/skills/offerte/deel/voorbeeld.md": "# Voorbeeld\n",
+      "10 Projects/Beta/.opencode/command/kort.md": "Kort.\n",
+      "notities/mail@example.invalid.md": "mail\n",
       ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: Offerte\n---\nZie voorbeeld.md\n",
       ".opencode/skills/offerte/voorbeeld.md": "# Voorbeeld\n",
       ".opencode/commands/kort.md": "---\ndescription: Kort\n---\nVat $ARGUMENTS samen.\n",

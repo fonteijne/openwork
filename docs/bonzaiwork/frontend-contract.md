@@ -515,10 +515,15 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
 
-Het persoonlijke brein met een eigen repository neemt niets aan wat iets kan laten uitvoeren (een plugin, agent,
-`opencode.json`, `.mcp.json`, `_tools/`, een link, een commando met een shell-aanroep, een kop als `---js`): dan
-wordt er niets bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt, tot het daar weg is
-("Opnieuw proberen"; `repairable: false`). Er is geen kaart om het toe te staan.
+Het persoonlijke brein met een eigen repository neemt alleen aan wat op een lijst staat (delen-op-verzoek fase 4,
+ronde 4): gewone bestanden (geen link), nergens `opencode.json(c)` of `.mcp.json`, geen `_tools/` in de wortel, onder
+een map `.opencode` alleen Markdown in `skill(s)/` of direct in `command(s)/`, onder `.claude` en `.agents` alleen
+Markdown, en van die Markdown alleen tekst die door dezelfde controle komt als een commando van het team (geen
+shell-aanroep, geen `@`-verwijzing, geen `{env:…}`/`{file:…}`, een kop die de engine niet anders kan lezen). Komt er
+iets anders binnen, dan wordt er niets bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt,
+tot het daar weg is ("Opnieuw proberen"; `repairable: false`). Er is geen kaart om het toe te staan. Wat het
+persoonlijke brein zelf deelt, volgt dezelfde lijst voor paden: een script in een eigen skill blijft op deze
+computer.
 
 Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
 vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`): een commando van
@@ -554,12 +559,13 @@ type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | n
 | Route | Auth | Doel |
 |---|---|---|
 | `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd en eigen) en welke workspace Mijn agent is |
-| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project) |
+| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; alleen de Markdown wordt gedeeld; `move` haalt hem uit het project) |
 | `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
 
 De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
-Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als tekstbestanden mee
-in zijn geschiedenis, ook zonder `.md`-extensie. Ligt Mijn agent in de thuismap, dan vindt de engine ze zelf in elke chat in Mijn agent of
+Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als Markdown mee in zijn
+geschiedenis; een script in een eigen skill blijft op deze computer, want een ander apparaat neemt onder `.opencode`
+niets anders aan (ronde 4). Ligt Mijn agent in de thuismap, dan vindt de engine ze zelf in elke chat in Mijn agent of
 een werkmap eronder; de server zet ze dan niet nog eens in de config-map (delen-op-verzoek fase 4). `HarnessInfo`
 noemt ze in beide gevallen.
 

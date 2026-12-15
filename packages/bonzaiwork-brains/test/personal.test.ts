@@ -10,6 +10,10 @@ import { callBrainTool, contentVersion, handleMcpRequest, type PersonalAccess, t
 import { brainPath, composeInstructions, engineFindsPersonal, INSTRUCTION_FILES, isCloudFolder, PERSONAL_INSTRUCTIONS_LIMIT } from "../src/personal.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
+import { BrainSync } from "../src/sync.ts";
+// The OpenWork server's own editor for skills and commands, as the app uses it in Mijn agent.
+import { upsertCommand } from "../../../apps/server/src/commands.ts";
+import { upsertSkill } from "../../../apps/server/src/skills.ts";
 
 /** A home folder no vault of these tests is in: the engine does not find the personal brain itself. */
 const NO_HOME = join(tmpdir(), "bonzaiwork-geen-thuis");
@@ -346,6 +350,59 @@ describe("het persoonlijke brein in de server", () => {
     const fileGit = await createGit({ stateDirectory: join(state, "check2"), allowFileProtocol: true });
     expect(await fileGit.ok(["log", "-1", "--format=%s", "main"], { cwd: bare })).toBe("Teruggedraaid: Klantmail schrijven\n");
   });
+  test("een tweede apparaat haalt een persoonlijk brein van het echte sjabloon op, met een eigen skill en commando die via de app zijn gemaakt (ronde 4, S1)", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vault-"));
+    const state = await mkdtemp(join(tmpdir(), "state-"));
+    cleanup.push(root, state);
+    const host: BrainsHost = {
+      port: 4242, readOnly: false,
+      workspaces: () => [{ id: "ws_mijn", path: root }],
+      reloadEngineProviders: async () => {},
+      onSessionActivity: () => () => {},
+      runningSessions: async () => [],
+      sessionInfo: async (id) => ({ id, title: "Chat", parentId: null }),
+      updateEngineMcp: async () => true,
+      setEngineGlobalContext: async () => {},
+      log: () => {},
+    };
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: state } });
+    await hooks.start(host);
+    const call = async (method: string, path: string, params: Record<string, string>, body?: unknown) => {
+      const handler = hooks?.routes.find((candidate) => candidate.method === method && candidate.path === path);
+      if (!handler) throw new Error(`${method} ${path}`);
+      const response = await handler.handle(new Request("http://x", { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), params);
+      return { status: response.status, body: await response.json() };
+    };
+    await call("PUT", "/bonzaiwork/brains/settings", {}, { name: "Anna", email: "anna@example.invalid" });
+    expect((await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_mijn" }, { kind: "personal" })).status).toBe(200);
+    expect(existsSync(join(root, "SOUL.md"))).toBe(true);
+    const git = await createGit({ stateDirectory: join(state, "git"), allowFileProtocol: true });
+    const bare = join(state, "prive.git");
+    await git.ok(["init", "-q", "--bare", "-b", "main", bare], { cwd: state });
+    expect((await call("POST", "/bonzaiwork/brains/:workspaceId/remote", { workspaceId: "ws_mijn" }, { url: `file://${bare}` })).body).toMatchObject({ state: "synced" });
+
+    // In Mijn agent through the editor of the app (the OpenWork server), and on the Agent page (with a colon in the description).
+    await upsertSkill(root, { name: "notulen", description: "Notulen maken", content: "Maak notulen van het gesprek.\n" });
+    await upsertCommand(root, { name: "kort", description: "Kort samenvatten", template: "Vat $ARGUMENTS samen in drie punten." });
+    const saved = await call("PUT", "/bonzaiwork/brains/:workspaceId/skills/:name", { workspaceId: "ws_mijn", name: "offerte" }, { description: "Offertes: opzet en toon", content: "Schrijf een offerte voor $ARGUMENTS.\n\nGebruik de toon uit USER.md." });
+    expect(saved.body.status).toMatchObject({ state: "synced", error: null });
+    const sent = (await git.ok(["ls-tree", "-r", "--name-only", "main"], { cwd: bare })).split("\n");
+    for (const path of [".opencode/skills/notulen/SKILL.md", ".opencode/commands/kort.md", ".opencode/skills/offerte/SKILL.md", "SOUL.md", "AGENTS.md", "CLAUDE.md"]) expect(sent).toContain(path);
+
+    // The second device: an empty history that takes the repository in on its first update, every file checked.
+    const second = join(state, "tweede");
+    const gitDir = join(state, "history-tweede.git");
+    const local = await BrainSync.initLocal({ git, id: "tweede", path: second, gitDir, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {} });
+    local.dispose();
+    await git.ok(["remote", "add", "origin", `file://${bare}`], { cwd: second, gitDir, workTree: second });
+    const device = new BrainSync({ git, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {}, record: { ...local.snapshot, remote: `file://${bare}`, gitConfig: null } });
+    await device.open();
+    expect(await device.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    for (const path of sent.filter(Boolean)) expect(await readFile(join(second, path), "utf8")).toBe(await readFile(join(root, path), "utf8"));
+    expect(await readFile(join(second, ".opencode/skills/offerte/SKILL.md"), "utf8")).toContain("Schrijf een offerte");
+    device.dispose();
+  });
+
   test("verplicht: loskoppelen wordt geweigerd, en na een herstart is het er nog", async () => {
     const root = await vault();
     const state = await mkdtemp(join(tmpdir(), "state-"));
