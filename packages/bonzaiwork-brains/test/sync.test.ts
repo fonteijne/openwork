@@ -776,6 +776,29 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
   };
   const clean = async (layer: Device) => (await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim();
 
+  test("een kopie in _bewaard heeft geen naam die een engine als instructie leest, op welke diepte en in welke schrijfwijze ook (S6)", async () => {
+    world = await createWorld();
+    await world.seed({ "notities/Claude.md": "team\n" });
+    const layer = await world.layer("Laag");
+    await layer.write("AGENTS.md", "# Mijn eigen versie\n");
+    await layer.write("notities/Claude.md", "mijn claude\n");
+    await layer.write("notities/diep/context.md", "mijn context\n");
+    await layer.write("notities/diep/agents.md.", "mijn agents\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    const [folder] = await kept(layer);
+    const names: string[] = [];
+    const walk = async (at: string): Promise<void> => {
+      for (const entry of await readdir(at, { withFileTypes: true })) {
+        if (entry.isDirectory()) await walk(join(at, entry.name));
+        else names.push(entry.name);
+      }
+    };
+    await walk(join(layer.werkmap, "_bewaard", folder));
+    expect(names.filter((name) => /^(agents|claude|context)\.md[. ]*$/i.test(name))).toEqual([]);
+    expect(await keptFile(layer, "notities/Claude (bewaard).md")).toBe("mijn claude\n");
+    expect(await keptFile(layer, "notities/diep/context (bewaard).md")).toBe("mijn context\n");
+  });
+
   test("een gewijzigd bestand: eerst een kopie in de werkmap, dan de stand van het team; in de kloon blijft niets achter", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n", ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: x\n---\n\nTeam\n" });
@@ -787,7 +810,9 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a\n");
     expect(await kept(layer)).toHaveLength(1);
     expect(await keptFile(layer, "knowledge/a.md")).toBe("mijn aantekening\n");
-    expect(await keptFile(layer, "AGENTS.md")).toBe("# Mijn eigen versie\n");
+    // Under a name no engine reads as instructions (S6): both engines load an AGENTS.md there once the AI reads there.
+    expect(await keptFile(layer, "AGENTS (bewaard).md")).toBe("# Mijn eigen versie\n");
+    expect(await keptFile(layer, "AGENTS.md")).toBeNull();
     expect(await keptFile(layer, ".opencode/skills/offerte/SKILL.md")).toContain("Mijn versie");
     expect(existsSync(join(layer.path, "_bewaard"))).toBe(false);
     expect(await clean(layer)).toBe("");

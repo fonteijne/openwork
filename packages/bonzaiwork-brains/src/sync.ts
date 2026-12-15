@@ -11,7 +11,7 @@ import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
 import { notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
-import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
+import { KEPT_FOLDER, keptName, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -1218,7 +1218,8 @@ export class BrainSync {
         contents.push([parts, content]);
       }
       const folder = await freshFolder(kept, stampOf(this.now(), true));
-      for (const [parts, content] of contents) await writeNewFileIn(folder, parts, content);
+      // Never a name an engine loads as instructions in the werkmap (S6).
+      for (const [parts, content] of contents) await writeNewFileIn(folder, parts.map(keptName), content);
       this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
       return true;
     } catch (error) {

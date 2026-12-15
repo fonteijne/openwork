@@ -142,7 +142,9 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   nooit met force. Wijzigde een collega een notitie intussen, dan gaat niets (alles of niets), behalve bij `taken.md`,
   een hub en `_system/Index.md`: daar blijven beide toevoegingen (`git merge-file --union` op objecten).
 - **Nooit iets kwijt, niets van ons in de kloon.** Bij elke uitkomst behalve `shared` staat de kloon weer op de stand
-  van het team; wat de gebruiker er intussen via `_gedeeld` wijzigde, gaat eerst naar `<werkmap>/_bewaard/`, en de
+  van het team; wat de gebruiker er intussen via `_gedeeld` wijzigde, gaat eerst naar `<werkmap>/_bewaard/` (een naam
+  die een engine als instructie laadt, zoals `AGENTS.md`, daar als `AGENTS (bewaard).md`: beide engines laden hem
+  anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`), en de
   eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, vastgelegd in het persoonlijke
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
 - **Later versturen.** Zonder verbinding wacht een voorstel en gaat het na het eerstvolgende geslaagde bijwerken van

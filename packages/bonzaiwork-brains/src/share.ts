@@ -4,7 +4,7 @@ import { folderNameProblem, SHARED_FOLDER, type FolderNameProblem } from "@bonza
 
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
-import { EMOJI_JOINER, HIDDEN_CHARACTER, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath, visibleText } from "./trust.ts";
+import { EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath, visibleText } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
@@ -175,9 +175,6 @@ export const SHARE_TOOL = {
  * de app.
  */
 export const SHARE_PATH_MAX = 200;
-
-/** De namen die een engine als instructie laadt, op elke diepte (v1 alle drie, v2 `AGENTS.md`). */
-const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
 
 /**
  * Een combinerend teken dat in een naam niets zichtbaar toevoegt (ronde 5, S1): op niets (aan het begin van een deel,

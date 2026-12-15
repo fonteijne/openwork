@@ -309,6 +309,21 @@ export function refusedForKind(refusal: Refusal): boolean {
 /** Local copies of work a reset would otherwise overwrite (sync.ts `keepMineApart`, `keepShared`); excluded from sharing. */
 export const KEPT_FOLDER = "_bewaard";
 
+/** The names an engine loads as instructions, at any depth (v1 all three, v2 `AGENTS.md`), as `pathKey` reads a part. */
+export const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
+
+/**
+ * The name a part of a path gets in a copy kept in a werkmap (sync.ts `keepShared`): as it is, except a name an engine
+ * loads as instructions (`INSTRUCTION_NAMES`), which gets " (bewaard)" before its extension. Both engines load an
+ * `AGENTS.md` in `_bewaard/<stamp>/` once the AI reads there (ronde 5, S6, `kept-copy-probe.mjs`); skills, commands,
+ * agents, plugins and settings there they do not load.
+ */
+export function keptName(part: string): string {
+  if (!INSTRUCTION_NAMES.includes(pathKey(part))) return part;
+  const dot = part.lastIndexOf(".");
+  return dot > 0 ? `${part.slice(0, dot)} (bewaard)${part.slice(dot)}` : `${part} (bewaard)`;
+}
+
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";
 
