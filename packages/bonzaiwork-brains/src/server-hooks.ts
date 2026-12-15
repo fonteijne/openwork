@@ -20,6 +20,7 @@ import { remoteProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
+import type { ShareProposalView } from "./share.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 import { isRecord } from "./trust.ts";
@@ -1156,12 +1157,22 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       },
     },
     { method: "GET", path: "/bonzaiwork/brains/proposals", auth: "client", handle: async () => json({ proposals }) },
+    // Delen op verzoek, fase 5 (contract): the list of share proposals. Empty until the share flow is built.
+    {
+      method: "GET", path: "/bonzaiwork/brains/shares", auth: "client",
+      handle: async () => {
+        const shares: ShareProposalView[] = [];
+        return json({ shares });
+      },
+    },
     {
       method: "POST", path: "/bonzaiwork/brains/proposals/:proposalId", auth: "host-token",
       handle: async (request, params) => {
         const body = (await readBody(request)) ?? {};
         const decision = body.decision === "accept" ? "accept" : body.decision === "reject" ? "reject" : null;
         if (!decision) return failure(400, "invalid_decision", "Send accept or reject.");
+        // A share proposal (`share_…`) is decided on the same route; none exists yet.
+        if (params.proposalId.startsWith("share_")) return failure(404, "proposal_not_found", "Proposal not found.");
         return decide(params.proposalId, decision, text(body, "text") || null);
       },
     },
