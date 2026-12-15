@@ -51,7 +51,7 @@ function waitedOf(value: unknown): string | null {
 }
 
 function isStatus(value: unknown): value is BrainStatus {
-  return typeof value === "object" && value !== null && "state" in value && "error" in value && "pendingTrust" in value;
+  return typeof value === "object" && value !== null && "state" in value && "error" in value && "unshared" in value;
 }
 
 /** The status's own sentence when it reports a problem; also inside `{ status }`. */
@@ -64,5 +64,5 @@ function statusProblem(value: unknown): string | null {
 
 /** The status in the pill's words (brains plan §8.2). */
 export function attention(status: BrainStatus): boolean {
-  return status.state === "conflict" || status.state === "error" || status.state === "needs_trust";
+  return status.state === "conflict" || status.state === "error";
 }

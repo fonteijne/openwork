@@ -9,7 +9,14 @@ type Call = { method: string; path: string; body: unknown; host: boolean };
 const AGENT = "/Users/jij/BonzaiWork/Mijn agent";
 
 /** A server that has brains and one workspace; every request is written down. */
-function server(options: { refuse?: { status: number; code: string; message: string }; brains?: boolean } = {}) {
+function server(
+  options: {
+    refuse?: { status: number; code: string; message: string };
+    brains?: boolean;
+    /** What the werkmap's catalogue holds, and what the shared-layer route answers (a status refuses it). */
+    files?: { own: { path: string; size: number; mtimeMs: number }[]; shared: { path: string; bytes: number; updatedAt: number }[] | number };
+  } = {},
+) {
   const calls: Call[] = [];
   const workspaces: { id: string; displayName: string; path: string; workspaceType: string }[] = [];
   let layers: string[] = [];
@@ -40,6 +47,13 @@ function server(options: { refuse?: { status: number; code: string; message: str
     if (method === "DELETE" && path.startsWith("/bonzaiwork/brains/")) {
       layers = layers.filter((id) => `/bonzaiwork/brains/${id}` !== path);
       return json({ ok: true });
+    }
+    if (path.endsWith("/files/sessions") && method === "POST") return json({ session: { id: "s1" } });
+    if (path === "/files/sessions/s1/catalog/snapshot") return json({ items: options.files?.own ?? [] });
+    if (path === "/files/sessions/s1" && method === "DELETE") return json({ ok: true });
+    if (/^\/bonzaiwork\/brains\/[^/]+\/files$/.test(path) && method === "GET") {
+      const shared = options.files?.shared ?? [];
+      return typeof shared === "number" ? json({ code: "not_found", message: "Onbekend" }, shared) : json({ files: shared });
     }
     if (path === "/bonzaiwork/status") return json({ keyMode: "workspace", workspaceKeys: {}, user: { hasKey: false } });
     // Everything else (the other probes, the status, the model of a workspace): nothing there.
@@ -123,5 +137,42 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     // A layer that is still being fetched is not in the list: the server cancels that job.
     await backend.projects.remove(other.id);
     expect(fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/bonzaiwork/brains/${other.id}`, `/workspaces/${other.id}`]);
+  });
+});
+
+describe("live: de bestanden van een project", () => {
+  const own = [
+    { path: "Notitie.md", size: 10, mtimeMs: 5 },
+    { path: ".opencode/skills/x.md", size: 1, mtimeMs: 1 },
+    { path: "_gedeeld/Verdwaald.md", size: 3, mtimeMs: 2 },
+  ];
+  const shared = [{ path: "_system/Index.md", bytes: 42, updatedAt: 9 }];
+
+  it("zet de bestanden van de gedeelde laag erbij als _gedeeld/…, en laat een pad uit de werkmap met _gedeeld/ weg", async () => {
+    const fake = server({ files: { own, shared } });
+    const backend = await createLiveBackend();
+    const made = await backend.projects.create(input("Offertes"));
+    fake.setLayers([made.id]);
+    expect(await backend.config.files(made.id)).toEqual([
+      { path: "Notitie.md", bytes: 10, updatedAt: 5, layer: "own" },
+      { path: "_gedeeld/_system/Index.md", bytes: 42, updatedAt: 9, layer: "shared" },
+    ]);
+    expect(fake.calls.some((call) => call.path === `/bonzaiwork/brains/${made.id}/files`)).toBe(true);
+  });
+
+  it("vraagt de gedeelde laag niet als het project er geen heeft", async () => {
+    const fake = server({ files: { own, shared } });
+    const backend = await createLiveBackend();
+    const made = await backend.projects.create(input("Offertes"));
+    expect(await backend.config.files(made.id)).toEqual([{ path: "Notitie.md", bytes: 10, updatedAt: 5, layer: "own" }]);
+    expect(fake.calls.some((call) => call.path.endsWith("/files") && call.path.startsWith("/bonzaiwork/brains/"))).toBe(false);
+  });
+
+  it("toont de eigen bestanden als de route een fout geeft (een server die hem nog niet heeft)", async () => {
+    const fake = server({ files: { own, shared: 404 } });
+    const backend = await createLiveBackend();
+    const made = await backend.projects.create(input("Offertes"));
+    fake.setLayers([made.id]);
+    expect(await backend.config.files(made.id)).toEqual([{ path: "Notitie.md", bytes: 10, updatedAt: 5, layer: "own" }]);
   });
 });

@@ -18,7 +18,6 @@ import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
-import { trustDismissed } from "../brain/model";
 import { AttentionCard } from "../home/attention-cards";
 import { attentionKey } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
@@ -58,12 +57,10 @@ function ProjectAttention(props: { project: Project }) {
   const brain = useMemo(() => (brains.data ?? []).find((entry) => entry.projectId === props.project.id) ?? null, [brains.data, props.project.id]);
   const items = useMemo(
     () =>
-      (attention.data ?? []).filter((item) => {
-        if (item.kind === "proposal" || item.kind === "world" || item.projectId !== props.project.id || hidden.has(attentionKey(item))) return false;
-        // A remembered "Nu niet" keeps the trust card away.
-        return !(item.kind === "brain" && item.state === "needs_trust" && brain && trustDismissed(props.project.id, brain.status));
-      }),
-    [attention.data, props.project.id, hidden, brain],
+      (attention.data ?? []).filter(
+        (item) => item.kind !== "proposal" && item.kind !== "world" && item.projectId === props.project.id && !hidden.has(attentionKey(item)),
+      ),
+    [attention.data, props.project.id, hidden],
   );
   const routineMap = useMemo(() => new Map((routines.data ?? []).map((routine) => [routine.id, routine])), [routines.data]);
 

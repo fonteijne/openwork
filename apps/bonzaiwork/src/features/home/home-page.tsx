@@ -91,7 +91,7 @@ export function HomePage() {
   const everyProject = useMemo(() => new Map<string, Project>((allProjects.data ?? []).map((project) => [project.id, project])), [allProjects.data]);
   const items = useMemo(() => (attention.data ? withWorld(attention.data, agent?.items ?? []) : undefined), [attention.data, agent]);
   // The title's count and the section's count read the same list (no hidden projects, no answered cards).
-  const { visible, hide } = useVisibleAttention(items, projectMap, brainMap);
+  const { visible, hide } = useVisibleAttention(items, projectMap);
   // What stops an agent goes first, in place and by weight (P7). Otherwise closing the day, then the
   // to-do to start with, then the first card: exactly one filled primary on the page.
   const decisionWaits = (visible ?? []).some((item) => item.kind === "permission" || item.kind === "question");

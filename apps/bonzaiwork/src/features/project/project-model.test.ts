@@ -53,11 +53,11 @@ function routine(overrides: Partial<Routine>): Routine {
 describe("recentDocuments", () => {
   it("keeps the newest files and leaves the instructions file out", () => {
     const files: ProjectFile[] = [
-      { path: "AGENTS.md", bytes: 1, updatedAt: NOW },
-      { path: "a.md", bytes: 1, updatedAt: NOW - 3 },
-      { path: "map/b.md", bytes: 1, updatedAt: NOW - 1 },
-      { path: "c.md", bytes: 1, updatedAt: NOW - 2 },
-      { path: "d.md", bytes: 1, updatedAt: NOW - 9 },
+      { path: "AGENTS.md", bytes: 1, updatedAt: NOW, layer: "own" },
+      { path: "a.md", bytes: 1, updatedAt: NOW - 3, layer: "own" },
+      { path: "map/b.md", bytes: 1, updatedAt: NOW - 1, layer: "own" },
+      { path: "c.md", bytes: 1, updatedAt: NOW - 2, layer: "own" },
+      { path: "d.md", bytes: 1, updatedAt: NOW - 9, layer: "own" },
     ];
     expect(recentDocuments(files, 3).map((file) => file.path)).toEqual(["map/b.md", "c.md", "a.md"]);
   });
@@ -90,8 +90,8 @@ describe("buildUpdates", () => {
       ...empty,
       chats: [chat({ id: "a", createdAt: NOW - 3 * HOUR, updatedAt: NOW - 3 * HOUR }), chat({ id: "sub", parentId: "a", createdAt: NOW - HOUR })],
       files: [
-        { path: "AGENTS.md", bytes: 1, updatedAt: NOW },
-        { path: "offerte.md", bytes: 1, updatedAt: NOW - 2 * HOUR },
+        { path: "AGENTS.md", bytes: 1, updatedAt: NOW, layer: "own" },
+        { path: "offerte.md", bytes: 1, updatedAt: NOW - 2 * HOUR, layer: "own" },
       ],
       changedIn: new Map([["offerte.md", "Offerte"]]),
       brainHistory: [{ commit: "abc", author: "Sanne de Vries", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [] }],

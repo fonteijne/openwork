@@ -190,8 +190,44 @@ describe("demo: de gedeelde laag", () => {
     const { job } = await fetched(backend, "p-website", SSH("website"));
     expect(job).toMatchObject({ state: "done", error: null, status: { kind: "project", remote: SSH("website") } });
     const layer = (await backend.brains.list()).find((brain) => brain.projectId === "p-website");
-    expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "project", state: "needs_trust" } });
+    expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "project", state: "synced" } });
     expect((await backend.brains.history("p-website")).map((entry) => entry.author)).toContain("Sanne de Vries");
+  }, 15_000);
+
+  it("de bestanden van de gedeelde laag staan bij de bestanden van het project, als _gedeeld/…, en zijn te lezen", async () => {
+    const backend = demo(false);
+    const files = await backend.config.files("p-offertes");
+    const shared = files.filter((file) => file.layer === "shared");
+    expect(shared.map((file) => file.path)).toEqual(expect.arrayContaining(["_gedeeld/AGENTS.md", "_gedeeld/_system/Index.md"]));
+    expect(shared.length).toBeGreaterThanOrEqual(3);
+    expect(shared.every((file) => file.path.startsWith("_gedeeld/"))).toBe(true);
+    // Alles wat niet van de laag is, is eigen.
+    expect(files.filter((file) => file.layer === "own").every((file) => !file.path.startsWith("_gedeeld/"))).toBe(true);
+    expect(files.some((file) => file.layer === "own")).toBe(true);
+    const opened = await backend.config.readFile("p-offertes", "_gedeeld/AGENTS.md", null);
+    expect(opened.content).toMatch(/\S/);
+    expect(opened.bytes).toBe(shared.find((file) => file.path === "_gedeeld/AGENTS.md")?.bytes);
+    // Een project zonder laag heeft geen gedeelde bestanden.
+    expect((await backend.config.files("p-marketing")).some((file) => file.layer === "shared")).toBe(false);
+  });
+
+  it("een laag toevoegen voegt de bestanden toe, weghalen haalt ze weg; de eigen bestanden blijven", async () => {
+    const backend = demo(false);
+    const before = await backend.config.files("p-website");
+    expect(before.some((file) => file.layer === "shared")).toBe(false);
+    await fetched(backend, "p-website", SSH("website"));
+    const during = await backend.config.files("p-website");
+    expect(during.filter((file) => file.layer === "shared").map((file) => file.path)).toContain("_gedeeld/AGENTS.md");
+    expect(during.filter((file) => file.layer === "own")).toEqual(before);
+    await backend.brains.unregister("p-website");
+    expect(await backend.config.files("p-website")).toEqual(before);
+  }, 15_000);
+
+  it("een lege plek heeft alleen de twee bestanden die BonzaiWork inrichtte", async () => {
+    const backend = demo(false);
+    await fetched(backend, "p-website", SSH("leeg"));
+    const shared = (await backend.config.files("p-website")).filter((file) => file.layer === "shared").map((file) => file.path);
+    expect(shared.sort()).toEqual(["_gedeeld/AGENTS.md", "_gedeeld/_system/Registry.md"]);
   }, 15_000);
 
   it("een tweede vraag tijdens het ophalen geeft hetzelfde jobId; daarna is er al een laag", async () => {
@@ -204,10 +240,11 @@ describe("demo: de gedeelde laag", () => {
     expect(await backend.brains.addShared("p-offertes", SSH("offertes")).catch((error: unknown) => error)).toMatchObject({ code: "already_shared" });
   }, 15_000);
 
-  it("een lege plek wordt ingericht: de geschiedenis begint met 'Brein ingericht', zonder iets te vertrouwen", async () => {
+  it("een lege plek wordt ingericht: de geschiedenis begint met 'Brein ingericht', ", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("leeg"));
-    expect(job.status).toMatchObject({ kind: "project", state: "synced", pendingTrust: [] });
+    expect(job.status).toMatchObject({ kind: "project", state: "synced" });
+    expect(job.status).not.toHaveProperty("pendingTrust");
     expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Brein ingericht"]);
   }, 15_000);
 

@@ -297,7 +297,7 @@ export type AttentionItem =
       model: string | null;
       at: number;
     }
-  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error"; at: number }
+  | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
   /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
@@ -308,7 +308,7 @@ const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>
 
 /**
  * Sorts items as the brief lists them: permissions and questions, failed chats, routines that
- * need attention, failed runs, missed runs, brain conflict/trust/error, proposals; newest first
+ * need attention, failed runs, missed runs, brain conflict/error, proposals; newest first
  * within a group. Both backends sort with this so screens never re-sort.
  */
 export function sortAttention(items: AttentionItem[]): AttentionItem[] {
@@ -391,7 +391,15 @@ export type RunModeState = { mode: RunMode | null; supported: boolean; reason: s
 
 export type AuditEntry = { id: string; action: string; summary: string; actor: string; at: number };
 
-export type ProjectFile = { path: string; bytes: number; updatedAt: number };
+/** The link in a project's werkmap through which the agent (and this app) reads its shared layer. */
+export const SHARED_FOLDER = "_gedeeld";
+
+/**
+ * A file of the project. `layer` "shared": in the project's shared layer, read through the link
+ * `_gedeeld/` in the werkmap (its `path` starts with `_gedeeld/`); the agent reads it, nobody writes
+ * it here. "own": in the werkmap.
+ */
+export type ProjectFile = { path: string; bytes: number; updatedAt: number; layer: "own" | "shared" };
 export type FileContent = { path: string; content: string | null; bytes: number; updatedAt: number | null };
 
 // ---------------------------------------------------------------------------
@@ -446,10 +454,7 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // ---------------------------------------------------------------------------
 
 export type BrainKind = "project" | "personal";
-export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "needs_trust" | "error";
-
-/** Something a shared brain brings that can run code; it stays out of the folder until trusted (§7.1). */
-export type TrustItem = { path: string; kind: "config" | "plugin" | "agent" | "command" | "script" | "link"; mcpServers: string[] };
+export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 export type BrainStatus = {
   kind: BrainKind;
@@ -470,7 +475,6 @@ export type BrainStatus = {
   repairable: boolean;
   /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
   fixInNotes: boolean;
-  pendingTrust: TrustItem[];
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
   warnings: string[];
   excluded: string[];
@@ -781,7 +785,6 @@ export interface Backend {
     keepMineApart(projectId: string): Promise<BrainStatus>;
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
     mergeWithAi(projectId: string): Promise<{ prompt: string | null; status: BrainStatus }>;
-    trust(projectId: string, paths: string[]): Promise<BrainStatus>;
     repair(projectId: string): Promise<BrainStatus>;
     setExcluded(projectId: string, folders: string[]): Promise<BrainStatus>;
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;

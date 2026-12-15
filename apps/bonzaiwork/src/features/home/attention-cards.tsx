@@ -504,15 +504,9 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
   const { item, project } = props;
   const status = props.brain?.status ?? null;
   const target = href({ name: "project-brain", projectId: project.id });
-  const title =
-    item.state === "conflict" ? copy.attention.brain.conflict(status?.conflictBy ?? null) : item.state === "needs_trust" ? copy.attention.brain.needsTrust : copy.attention.brain.error;
-  const sentence =
-    item.state === "conflict"
-      ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0)
-      : item.state === "needs_trust"
-        ? copy.home.trustCount(status?.pendingTrust.length ?? 0)
-        : (status?.error ?? copy.brain.states.error);
-  const icon = item.state === "conflict" ? <GitMerge /> : item.state === "needs_trust" ? <ShieldQuestion /> : <CircleAlert />;
+  const title = item.state === "conflict" ? copy.attention.brain.conflict(status?.conflictBy ?? null) : copy.attention.brain.error;
+  const sentence = item.state === "conflict" ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0) : (status?.error ?? copy.brain.states.error);
+  const icon = item.state === "conflict" ? <GitMerge /> : <CircleAlert />;
   return (
     <Callout
       ref={props.cardRef}

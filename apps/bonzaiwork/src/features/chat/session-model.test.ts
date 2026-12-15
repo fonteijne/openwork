@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Message, ToolPart } from "~/backend/types";
+import type { Message, ProjectFile, ToolPart } from "~/backend/types";
 
 import {
   deliveredDocuments,
@@ -105,10 +105,10 @@ describe("the @ mention", () => {
   });
 
   it("ranks files by how the name matches, newest first without a query", () => {
-    const files = [
-      { path: "notities/kickoff.md", bytes: 1, updatedAt: 1 },
-      { path: "onderzoek/interviews.md", bytes: 1, updatedAt: 3 },
-      { path: "kick/overzicht.md", bytes: 1, updatedAt: 2 },
+    const files: ProjectFile[] = [
+      { path: "notities/kickoff.md", bytes: 1, updatedAt: 1, layer: "own" },
+      { path: "onderzoek/interviews.md", bytes: 1, updatedAt: 3, layer: "own" },
+      { path: "kick/overzicht.md", bytes: 1, updatedAt: 2, layer: "own" },
     ];
     expect(mentionFiles(files, "").map((file) => file.path)).toEqual(["onderzoek/interviews.md", "kick/overzicht.md", "notities/kickoff.md"]);
     expect(mentionFiles(files, "kick").map((file) => file.path)).toEqual(["notities/kickoff.md", "kick/overzicht.md"]);

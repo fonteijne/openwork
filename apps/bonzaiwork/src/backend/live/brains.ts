@@ -1,5 +1,6 @@
 import {
   BackendError,
+  SHARED_FOLDER,
   type Backend,
   type BrainHistoryEntry,
   type BrainKind,
@@ -10,9 +11,9 @@ import {
   type HarnessItem,
   type HarnessItemKind,
   type PreferenceProposal,
+  type ProjectFile,
   type RemoteCheck,
   type RemoteProblem,
-  type TrustItem,
 } from "../types";
 
 import { enc, type RequestOptions } from "./http";
@@ -25,8 +26,7 @@ import { bool, field, list, num, rec, str, strings } from "./read";
  */
 type Request = (path: string, options?: RequestOptions) => Promise<unknown>;
 
-const STATES: readonly BrainState[] = ["synced", "syncing", "behind", "ahead", "offline", "conflict", "read_only", "local_only", "needs_trust", "error"];
-const TRUST_KINDS: readonly TrustItem["kind"][] = ["config", "plugin", "agent", "command", "script", "link"];
+const STATES: readonly BrainState[] = ["synced", "syncing", "behind", "ahead", "offline", "conflict", "read_only", "local_only", "error"];
 const PROBLEMS: readonly RemoteProblem[] = ["host_unknown", "host_changed", "no_access", "key_locked", "not_found", "read_only", "rejected", "unreachable", "offline", "ssh_missing", "unknown"];
 
 export function readBrainStatus(value: unknown): BrainStatus | null {
@@ -47,11 +47,6 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     error: str(value, "error") ?? null,
     repairable: field(value, "repairable") === true,
     fixInNotes: field(value, "fixInNotes") === true,
-    pendingTrust: list(value, "pendingTrust").flatMap((item): TrustItem[] => {
-      const path = str(item, "path");
-      const itemKind = TRUST_KINDS.find((entry) => entry === str(item, "kind"));
-      return path && itemKind ? [{ path, kind: itemKind, mcpServers: strings(field(item, "mcpServers")) }] : [];
-    }),
     unshared: list(value, "unshared").flatMap((item) => {
       const path = str(item, "path");
       const reason: BrainStatus["unshared"][number]["reason"] = str(item, "reason") === "too_large" ? "too_large" : "not_markdown";
@@ -60,6 +55,15 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     warnings: strings(field(value, "warnings")),
     excluded: strings(field(value, "excluded")),
   };
+}
+
+/** The files of a project's shared layer, as the server lists them: `_gedeeld/` + the path in the copy. */
+export function readSharedFiles(value: unknown): ProjectFile[] {
+  return list(value, "files").flatMap((entry): ProjectFile[] => {
+    const path = str(entry, "path");
+    if (!path || path.split("/").some((segment) => segment.startsWith("."))) return [];
+    return [{ path: `${SHARED_FOLDER}/${path}`, bytes: num(entry, "bytes") ?? 0, updatedAt: num(entry, "updatedAt") ?? 0, layer: "shared" }];
+  });
 }
 
 function requireStatus(value: unknown): BrainStatus {
@@ -193,7 +197,6 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       return { prompt: str(payload, "prompt") ?? null, status: requireStatus(payload) };
     },
     keepMineApart: async (projectId) => requireStatus(await req(`${brain(projectId)}/resolve`, { method: "POST", body: { strategy: "keep-mine-apart" }, timeoutMs: 120_000, ...host })),
-    trust: async (projectId, paths) => requireStatus(await req(`${brain(projectId)}/trust`, { method: "POST", body: { paths }, ...host })),
     repair: async (projectId) => requireStatus(await req(`${brain(projectId)}/repair`, { method: "POST", ...host })),
     setExcluded: async (projectId, folders) => requireStatus(await req(`${brain(projectId)}/excluded`, { method: "PUT", body: { folders }, ...host })),
     attachRemote: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/remote`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),

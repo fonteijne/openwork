@@ -201,7 +201,7 @@ function lastOccurrence(schedule: { daysOfWeek: number[]; hour: number; minute: 
 }
 
 function file(path: string, bytes: number, updatedAt: number): ProjectFile {
-  return { path, bytes, updatedAt };
+  return { path, bytes, updatedAt, layer: "own" };
 }
 
 // ---------------------------------------------------------------------------

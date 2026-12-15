@@ -1,5 +1,6 @@
 import {
   BackendError,
+  SHARED_FOLDER,
   PROJECT_COLORS,
   sortAttention,
   type AppStatus,
@@ -16,6 +17,7 @@ import {
   type PermissionRequest,
   type Project,
   type ProjectEvent,
+  type ProjectFile,
   type ProjectSummary,
   type QuestionRequest,
   type Routine,
@@ -27,7 +29,7 @@ import {
 } from "../types";
 
 import { createTodayClient } from "./today";
-import { createBrainsClient } from "./brains";
+import { createBrainsClient, readSharedFiles } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
 import { keepPersonalProject } from "../personal";
@@ -278,6 +280,16 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Without brains on the server there is no personal brain to keep. */
   const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, () => brains.list()) : Promise.resolve());
   const brains = createBrainsClient(req);
+  /** The shared layer's files, when the project has one; a server that cannot list them leaves them out. */
+  async function sharedFilesOf(projectId: string): Promise<ProjectFile[]> {
+    if (!capabilities.brains) return [];
+    try {
+      const layer = (await brains.list()).find((entry) => entry.projectId === projectId && entry.status.kind === "project");
+      return layer ? readSharedFiles(await req(`/bonzaiwork/brains/${enc(projectId)}/files`)) : [];
+    } catch {
+      return [];
+    }
+  }
 
   // -------------------------------------------------------------------------
   // Engine readiness
@@ -596,7 +608,7 @@ export async function createLiveBackend(): Promise<Backend> {
     }
     for (const brain of brainList) {
       const state = brain.status.state;
-      if (!live.has(brain.projectId) || (state !== "conflict" && state !== "needs_trust" && state !== "error")) continue;
+      if (!live.has(brain.projectId) || (state !== "conflict" && state !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
@@ -1119,11 +1131,13 @@ export async function createLiveBackend(): Promise<Backend> {
         if (!sessionId) return [];
         try {
           const snapshot = await req(`/files/sessions/${enc(sessionId)}/catalog/snapshot?includeDirs=false&excludeHeavyDirectories=true&limit=1000`);
-          return items(snapshot).flatMap((entry) => {
+          // A platform that follows the link would list the shared layer here too; it is added below, once.
+          const own = items(snapshot).flatMap((entry): ProjectFile[] => {
             const path = str(entry, "path");
-            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith("."))) return [];
-            return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0 }];
+            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith(`${SHARED_FOLDER}/`)) return [];
+            return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0, layer: "own" }];
           });
+          return [...own, ...(await sharedFilesOf(projectId))];
         } finally {
           void req(`/files/sessions/${enc(sessionId)}`, { method: "DELETE" }).catch(() => null);
         }

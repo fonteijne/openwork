@@ -62,7 +62,6 @@ export const copy = {
     retried: "Opnieuw gestart",
     /** Toast after "Nu uitvoeren" on a routine (C2). */
     routineStarted: "Gestart",
-    trustCount: (count: number) => (count === 1 ? "1 onderdeel wacht op jouw akkoord" : `${count} onderdelen wachten op jouw akkoord`),
     conflictFiles: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
     /** Spoken once when a chat leaves Bezig (a hidden live region). */
     busyEnded: (title: string, status: "idle" | "waiting" | "failed") => (status === "waiting" ? `${title} wacht op jou` : status === "failed" ? `${title} is mislukt` : `${title} is klaar`),
@@ -364,14 +363,11 @@ export const copy = {
     },
     brain: {
       conflict: (who: string | null) => (who ? `Jij en ${who} wijzigden hetzelfde` : "Jij en een ander wijzigden hetzelfde"),
-      needsTrust: "Dit brein brengt onderdelen mee die iets kunnen uitvoeren",
       error: "Bijwerken is gestopt",
-      allow: "Toestaan",
       repair: "Herstellen",
       askAgent: "Vraag de agent",
       askAgentTitle: "Brein herstellen",
       askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
-      later: "Nu niet",
     },
     proposal: {
       title: "Toevoegen aan je voorkeuren",
@@ -1141,7 +1137,6 @@ export const copy = {
       conflict: "Actie nodig",
       read_only: "Alleen lezen",
       local_only: "Alleen op deze laptop",
-      needs_trust: "Wacht op jouw akkoord",
       error: "Actie nodig",
     },
     retry: "Opnieuw proberen",
@@ -1161,16 +1156,6 @@ export const copy = {
     mergeChatTitle: "Versies samenvoegen",
     mergingTitle: "Beide versies staan in de notities",
     keptApart: "Je versie staat apart; de map volgt weer het team",
-    // Trust card (§7.1).
-    trustKinds: {
-      config: (servers: string[]) => (servers.length ? `Verbindingen: ${servers.join(", ")}` : "Instellingen voor de AI"),
-      plugin: () => "Uitbreiding met eigen code",
-      agent: () => "Agent met eigen rechten",
-      command: () => "Commando dat opdrachten uitvoert",
-      script: () => "Script",
-      link: () => "Snelkoppeling naar een andere plek",
-    },
-    trusted: "Toegestaan",
     // Preference card (§7.3).
     proposalTitle: "Toevoegen aan je voorkeuren",
     proposalAdd: "Toevoegen",
@@ -1251,9 +1236,6 @@ export const copy = {
       localOnly: "alleen op deze laptop",
       updateNow: "Nu bijwerken",
       shareNow: "Wijzigingen delen",
-      /** The remembered "Nu niet" on the trust card (brief §8): a row with the one way back. */
-      trustLater: "Nog niet toegestaan",
-      trustLaterRemembered: "Onthouden · je vindt dit terug op het Brein-tab",
       unsharedRow: (count: number) => (count === 1 ? "1 bestand deelt niet mee" : `${count} bestanden delen niet mee`),
     },
     attention: {
@@ -1262,7 +1244,6 @@ export const copy = {
       openBrain: "Brein openen",
       conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`} · er is niets verloren · sessies werken gewoon door`,
       mergingState: "Beide versies staan in de notities · nog samen te voegen",
-      trustState: "Laadt pas als jij het toestaat · kennis en sessies werken al",
       errorState: "Bijwerken en delen staan stil · je werk blijft op deze laptop",
       merging: "Samenvoegen gestart",
       repairing: "Hersteld",

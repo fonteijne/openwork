@@ -134,7 +134,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       props.onOpenChange(false);
       if (!fromTeam) toast(t.created);
       if (fromTeam) {
-        // A team's brain opens on its Brein group, where the trust card waits (brief §8).
+        // A team's brain opens on its Brein group, where its state shows (brief §8).
         navigate({ name: "project-brain", projectId: project.id });
         return;
       }

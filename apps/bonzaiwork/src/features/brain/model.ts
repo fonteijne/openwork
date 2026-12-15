@@ -1,10 +1,7 @@
-import { useSyncExternalStore } from "react";
-
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
 import { relativeTime } from "~/lib/format";
-import { readLocalJson, writeLocalJson } from "~/lib/storage";
 import { fileName } from "~/lib/tools";
 
 
@@ -33,8 +30,6 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
       return states.read_only;
     case "local_only":
       return states.local_only;
-    case "needs_trust":
-      return states.needs_trust;
     case "error":
       return states.error;
   }
@@ -50,13 +45,12 @@ export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 
-export type BrainAttentionKind = "conflict" | "needs_trust" | "error";
+export type BrainAttentionKind = "conflict" | "error";
 
-/** The one reason the user has to act, or null (brief §8: conflict, trust, error). */
+/** The one reason the user has to act, or null (brief §8: conflict, error). */
 export function attentionKind(status: BrainStatus): BrainAttentionKind | null {
   // Only Mijn agent has own work to clash with; a shared layer never makes commits of its own.
   if (status.state === "conflict" && status.kind === "personal") return "conflict";
-  if (status.state === "needs_trust" && status.pendingTrust.length) return "needs_trust";
   if (status.state === "error") return "error";
   return null;
 }
@@ -72,64 +66,6 @@ export function brainChip(status: BrainStatus, now = Date.now()): { status: Chip
   if (attentionKind(status)) return { status: "waiting", label };
   if (status.state === "read_only") return { status: "locked", label };
   return { status: "idle", label };
-}
-
-// ---------------------------------------------------------------------------
-// "Nu niet" on the trust card is remembered per device (brief §8, assessment P-7)
-// ---------------------------------------------------------------------------
-
-const TRUST_LATER_KEY = "bonzaiwork.brainTrustLater";
-
-/** What the card asked about; a new or changed item asks again (brein-beheer §6). */
-export function trustSignature(status: BrainStatus): string {
-  return status.pendingTrust.map((item) => item.path).sort().join("|");
-}
-
-function trustLaterAll(): Record<string, string> {
-  const stored = readLocalJson(TRUST_LATER_KEY);
-  const all: Record<string, string> = {};
-  if (stored && typeof stored === "object") {
-    for (const [projectId, value] of Object.entries(stored)) {
-      if (typeof value === "string") all[projectId] = value;
-    }
-  }
-  return all;
-}
-
-export function trustDismissed(projectId: string, status: BrainStatus): boolean {
-  return status.pendingTrust.length > 0 && trustLaterAll()[projectId] === trustSignature(status);
-}
-
-/** The card, the row and the chat dock all read this; a change in one re-renders the others. */
-const trustListeners = new Set<() => void>();
-let trustVersion = 0;
-function notifyTrust() {
-  trustVersion += 1;
-  for (const listener of trustListeners) listener();
-}
-function subscribeTrust(listener: () => void) {
-  trustListeners.add(listener);
-  return () => {
-    trustListeners.delete(listener);
-  };
-}
-
-export function dismissTrust(projectId: string, status: BrainStatus): void {
-  writeLocalJson(TRUST_LATER_KEY, { ...trustLaterAll(), [projectId]: trustSignature(status) });
-  notifyTrust();
-}
-
-export function recallTrust(projectId: string): void {
-  const all = trustLaterAll();
-  delete all[projectId];
-  writeLocalJson(TRUST_LATER_KEY, all);
-  notifyTrust();
-}
-
-/** Whether the user put this brain's trust question aside; live across every component that asks. */
-export function useTrustDismissed(projectId: string, status: BrainStatus | null): boolean {
-  useSyncExternalStore(subscribeTrust, () => trustVersion, () => 0);
-  return status !== null && trustDismissed(projectId, status);
 }
 
 // ---------------------------------------------------------------------------

@@ -398,7 +398,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           const path = typeof step.input.filePath === "string" ? step.input.filePath : null;
           if (path) {
             const files = state.files[chat.projectId] ?? [];
-            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: new TextEncoder().encode(demoFileContent(path)).length, updatedAt: Date.now() }];
+            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: new TextEncoder().encode(demoFileContent(path)).length, updatedAt: Date.now(), layer: "own" }];
           }
         }
       }
@@ -642,7 +642,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const [brainList, proposals] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => [])]);
     for (const brain of brainList) {
       const brainState = brain.status.state;
-      if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "needs_trust" && brainState !== "error")) continue;
+      if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
     }
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
@@ -733,10 +733,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         }
         brains.recordProject(folder.folderName);
         const entry = addProject(input, `${projectsPath}/${folder.folderName}`);
-        const files: ProjectFile[] = [{ path: `${folder.folderName}.md`, bytes: 320, updatedAt: Date.now() }];
+        const files: ProjectFile[] = [{ path: `${folder.folderName}.md`, bytes: 320, updatedAt: Date.now(), layer: "own" }];
         if (input.instructions?.trim()) {
           state.instructions[entry.id] = input.instructions.trim();
-          files.unshift({ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now() });
+          files.unshift({ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now(), layer: "own" });
         }
         state.files[entry.id] = files;
         audit(entry.id, "workspace.create", "Project gemaakt");
@@ -886,7 +886,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         for (const attachment of input.attachments) {
           parts.push({ type: "file", id: newId("part"), filename: attachment.name, mime: attachment.mime, url: null });
           const files = state.files[projectId] ?? [];
-          state.files[projectId] = [...files, { path: `inbox/${attachment.name}`, bytes: attachment.size, updatedAt: Date.now() }];
+          state.files[projectId] = [...files, { path: `inbox/${attachment.name}`, bytes: attachment.size, updatedAt: Date.now(), layer: "own" }];
         }
         const message: Message = { id: newId("msg"), chatId, role: "user", createdAt: Date.now(), completedAt: Date.now(), parts, model: null, tokens: null, error: null };
         messagesOf(chatId).push(message);
@@ -1150,7 +1150,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         state.instructions[projectId] = content;
         const files = (state.files[projectId] ?? []).filter((entry) => entry.path !== "AGENTS.md");
-        state.files[projectId] = [{ path: "AGENTS.md", bytes: content.length, updatedAt: Date.now() }, ...files];
+        state.files[projectId] = [{ path: "AGENTS.md", bytes: content.length, updatedAt: Date.now(), layer: "own" }, ...files];
         audit(projectId, "instructions.update", "Instructies bijgewerkt");
         save();
       },
@@ -1283,13 +1283,16 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/10 Projects/`;
         const hubs = state.projects.filter((entry) => entry.path.startsWith(root)).map((entry) => {
           const folder = entry.path.slice(root.length);
-          return { path: `10 Projects/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt };
+          return { path: `10 Projects/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };
         });
         const own = state.files[projectId] ?? [];
-        return clone([...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path))].sort((a, b) => a.path.localeCompare(b.path)));
+        const shared = brains.sharedFiles(projectId);
+        return clone([...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path)), ...shared].sort((a, b) => a.path.localeCompare(b.path)));
       },
       async readFile(projectId, path) {
         await latency();
+        const sharedText = brains.sharedContent(projectId, path);
+        if (sharedText !== null) return { path, content: sharedText, bytes: new TextEncoder().encode(sharedText).length, updatedAt: brains.sharedFiles(projectId).find((entry) => entry.path === path)?.updatedAt ?? null };
         const file = (state.files[projectId] ?? []).find((entry) => entry.path === path);
         const name = path.split("/").at(-1) ?? path;
         const binary = /\.(pdf|xlsx|png|jpe?g|zip)$/i.test(name);

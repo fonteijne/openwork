@@ -218,11 +218,24 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect((await backend.brains.list()).find((brain) => brain.projectId === "p-offertes")?.status.state).toBe("synced");
   });
 
-  it("toont de kaart voor vertrouwen zoals nu (tot fase 4)", async () => {
-    window.history.replaceState({}, "", "/?brein=vertrouwen");
+  it("vraagt om niets te vertrouwen: de laag van het team staat er gewoon, zonder kaart Toestaan", async () => {
     await render(demo(), "p-offertes");
-    await until(() => document.querySelector('[data-testid="brain-trust"]') !== null);
-    expect(textOf()).toContain(copy.attention.brain.allow);
+    await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+    expect(document.querySelector('[data-testid="brain-trust"]')).toBeNull();
+    expect(document.querySelector('[data-testid="brain-state"]')?.getAttribute("data-state")).toBe("synced");
+    expect(textOf()).not.toContain("Toestaan");
+    expect(textOf()).not.toContain("Nu niet");
+  });
+
+  it("een zojuist toegevoegde laag begint bijgewerkt, ook met inhoud, en vraagt niets", async () => {
+    const backend = demo();
+    const { jobId } = await backend.brains.addShared("p-website", SSH("website"));
+    await backend.brains.job(jobId);
+    await render(backend, "p-website");
+    await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+    expect(document.querySelector('[data-testid="brain-state"]')?.getAttribute("data-state")).toBe("synced");
+    expect(document.querySelector('[data-testid="brain-trust"]')).toBeNull();
+    expect(textOf()).not.toContain("Toestaan");
   });
 });
 

@@ -2,6 +2,7 @@ import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import {
   BackendError,
+  SHARED_FOLDER,
   type Backend,
   type Brain,
   type BrainHistoryEntry,
@@ -11,7 +12,7 @@ import {
   type HarnessInfo,
   type HistoryAuthor,
   type PreferenceProposal,
-  type TrustItem,
+  type ProjectFile,
 } from "../types";
 import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
@@ -24,7 +25,7 @@ import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
  * layer is a clone in BonzaiWork's own folder that only receives.
  *
  * `?brein=<staat>` puts "Offertes 2026" (its shared layer) in that state for design review:
- * offline, vertrouwen, fout, instellingen, achter, bezig. `?brein=conflict` gives Mijn agent a
+ * offline, fout, instellingen, achter, bezig. `?brein=conflict` gives Mijn agent a
  * private repository and a conflict (only the personal brain shares). `?brein=voorkeur` adds a
  * preference card, `?brein=dromen` the cards of a night's dream (and dreaming switched on),
  * `?brein=dromen-slot` dreaming turned off for the installation.
@@ -43,10 +44,15 @@ const FETCH_MS = 1800;
 
 export const DEMO_BRAINS = { service: "p-service", offertes: "p-offertes", personal: "p-mijn-brein" } as const;
 
+/** A file in a shared layer: its path in the copy, and what is in it. */
+type LayerFile = { path: string; content: string; updatedAt: number };
+
 type DemoBrains = {
-  version: 2;
+  version: 3;
   brains: Record<string, BrainStatus & { path: string }>;
   history: Record<string, BrainHistoryEntry[]>;
+  /** What the team's copy holds, per project with a shared layer (the agent reads it as `_gedeeld/<path>`). */
+  layerFiles: Record<string, LayerFile[]>;
   author: HistoryAuthor | null;
   proposals: PreferenceProposal[];
   verified: Record<string, boolean>;
@@ -79,26 +85,48 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
     patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["knowledge/schrijven/klantmails.md"], conflictBy: "Sanne de Vries", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
   },
   offline: { on: "shared", patch: { state: "offline", error: SHARED_LAYER_MESSAGES.offline } },
-  vertrouwen: {
-    on: "shared",
-    patch: {
-      state: "needs_trust",
-      pendingTrust: [
-        { path: "opencode.json", kind: "config", mcpServers: ["prijzen-api"] },
-        { path: ".opencode/plugins/offerte-nummer.js", kind: "plugin", mcpServers: [] },
-      ],
-    },
-  },
   fout: { on: "shared", patch: { state: "error", error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." } },
   instellingen: { on: "shared", patch: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
 };
 
+const HOUR_MS = 60 * MIN;
+const DAY_MS = 24 * HOUR_MS;
+
+const AGENTS_TEAM = "# Zo werkt ons team\n\n- Schrijf offertes in de u-vorm en houd ze onder twee pagina's.\n- Kortingen boven 10% gaan eerst langs het team.\n- Noteer wat je afspreekt in de map `knowledge/`.\n";
+const INDEX_TEAM = "# Index\n\n| Onderwerp | Notitie |\n|---|---|\n| Kortingen | knowledge/offertes/kortingsbeleid.md |\n| Pakketten | knowledge/producten/pakketten.md |\n";
+
+/** What a team's copy holds when it has something in it. Invented text, like everything in the demo. */
+function teamLayerFiles(now: number): LayerFile[] {
+  return [
+    { path: "AGENTS.md", content: AGENTS_TEAM, updatedAt: now - 30 * DAY_MS },
+    { path: "_system/Index.md", content: INDEX_TEAM, updatedAt: now - 3 * HOUR_MS },
+    { path: "knowledge/offertes/kortingsbeleid.md", content: "# Kortingsbeleid\n\nTot 10% beslis je zelf. Daarboven overleg je eerst met het team; leg de reden vast in de offerte.\n", updatedAt: now - 3 * HOUR_MS },
+    { path: "knowledge/producten/pakketten.md", content: "# Pakketten\n\n| Pakket | Prijs per maand |\n|---|---|\n| Basis | € 19,00 |\n| Plus | € 39,00 |\n", updatedAt: now - 26 * HOUR_MS },
+  ];
+}
+
+function serviceLayerFiles(now: number): LayerFile[] {
+  return [
+    { path: "AGENTS.md", content: "# Klantenservice\n\n- Antwoord binnen een werkdag, vriendelijk en kort.\n- Bij twijfel over een retour: vraag het team.\n", updatedAt: now - 40 * DAY_MS },
+    { path: "_system/Index.md", content: "# Index\n\n| Onderwerp | Notitie |\n|---|---|\n| Retouren | knowledge/beleid/retouren.md |\n", updatedAt: now - 40 * MIN },
+    { path: "knowledge/beleid/retouren.md", content: "# Retourbeleid\n\nKlanten mogen binnen 30 dagen retourneren. Het retourlabel is gratis.\n", updatedAt: now - 40 * MIN },
+  ];
+}
+
+/** A place BonzaiWork just set up: the two files it makes. */
+function emptyLayerFiles(now: number): LayerFile[] {
+  return [
+    { path: "AGENTS.md", content: "# Dit brein\n\nHier komen de afspraken van het team te staan.\n", updatedAt: now },
+    { path: "_system/Registry.md", content: "# Register\n\nNog niets vastgelegd.\n", updatedAt: now },
+  ];
+}
+
 function base(now: number, path: string, kind: BrainStatus["kind"], remote: string | null): BrainStatus & { path: string } {
   return {
     path, kind, state: remote ? "synced" : "local_only", remote, branch: "main", ahead: 0, behind: 0,
-    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [],
+    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [],
   };
 }
 
@@ -111,11 +139,15 @@ function seed(now: number, state: string | null, empty: boolean): DemoBrains {
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
-    version: 2,
+    version: 3,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
       [DEMO_BRAINS.personal]: { ...base(now, DEMO_PERSONAL_PATH, "personal", null), lastSyncAt: null, excluded: ["Dagboek"], ...(change?.on === "personal" ? change.patch : {}) },
+    },
+    layerFiles: empty ? {} : {
+      [DEMO_BRAINS.offertes]: teamLayerFiles(now),
+      [DEMO_BRAINS.service]: serviceLayerFiles(now),
     },
     history: empty ? {} : {
       // A shared layer only receives: its history is the team's, never a turn of the user's own.
@@ -158,6 +190,10 @@ const sharedPath = (projectId: string) => `${DEMO_STATE_DIR}/shared/${projectId}
 type Job = { projectId: string; url: string; state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
 export type DemoBrainsApi = Backend["brains"] & {
+  /** The files of the project's shared layer as the agent reads them (`_gedeeld/…`); none while it has no layer. */
+  sharedFiles(projectId: string): ProjectFile[];
+  /** The text of one of them (`_gedeeld/…`), or null. */
+  sharedContent(projectId: string, path: string): string | null;
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
   recordProject(folderName: string): void;
 };
@@ -166,7 +202,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const switchState = new URLSearchParams(input.search).get("brein");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 2;
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 3;
   const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty);
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
@@ -249,9 +285,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     const at = Date.now();
     state.brains[projectId] = {
       ...base(at, sharedPath(projectId), "project", sshUrl(url)),
-      // A brain with something in it still waits for the user's yes on what can run code (until fase 4).
-      ...(empty ? {} : { state: "needs_trust" as const, pendingTrust: [{ path: "opencode.json", kind: "config" as const, mcpServers: ["crm"] }] }),
     };
+    state.layerFiles = { ...state.layerFiles, [projectId]: empty ? emptyLayerFiles(at) : teamLayerFiles(at) };
     state.history[projectId] = empty
       ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Brein ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"] }]
       : [
@@ -355,6 +390,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       // The shared layer goes and its clone with it; the project and its werkmap stay.
       delete state.brains[projectId];
       delete state.history[projectId];
+      delete state.layerFiles?.[projectId];
       // A fetch that runs for it links nothing any more (the server's job is cancelled).
       const going = jobs.get(running.get(projectId) ?? "");
       if (going?.state === "running") Object.assign(going, { state: "failed", problem: "cancelled", error: null });
@@ -393,11 +429,6 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(900);
       personalOnly(projectId);
       return set(projectId, settled(projectId));
-    },
-    trust: async (projectId, paths) => {
-      await later();
-      const pendingTrust = brain(projectId).pendingTrust.filter((item) => !paths.includes(item.path));
-      return set(projectId, { pendingTrust, ...(pendingTrust.length ? {} : settled(projectId)) });
     },
     repair: async (projectId) => { await later(); return set(projectId, settled(projectId)); },
     setExcluded: async (projectId, folders) => { await later(); personalOnly(projectId); return set(projectId, { excluded: folders }); },
@@ -452,6 +483,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);
       save();
     },
+    sharedFiles: (projectId) =>
+      state.brains[projectId]?.kind === "project"
+        ? (state.layerFiles[projectId] ?? []).map((file) => ({ path: `${SHARED_FOLDER}/${file.path}`, bytes: new TextEncoder().encode(file.content).length, updatedAt: file.updatedAt, layer: "shared" }))
+        : [],
+    sharedContent: (projectId, path) => (state.brains[projectId]?.kind === "project" ? (state.layerFiles[projectId] ?? []).find((file) => `${SHARED_FOLDER}/${file.path}` === path)?.content ?? null : null),
     recordProject(folderName) {
       const personal = listedPersonal();
       if (!personal) return;

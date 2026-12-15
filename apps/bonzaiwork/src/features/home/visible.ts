@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 
-import { useAttention, useBrains, useToday } from "~/backend/queries";
-import type { AttentionItem, Brain, Project } from "~/backend/types";
+import { useAttention, useToday } from "~/backend/queries";
+import type { AttentionItem, Project } from "~/backend/types";
 
-import { trustDismissed } from "../brain/model";
 import { useSidebarProjects } from "../projects/use-listed-projects";
 import { withWorld } from "../today/model";
 import { attentionKey, attentionProjectId } from "./model";
@@ -22,11 +21,10 @@ const useHidden = create<{ hidden: ReadonlyMap<string, number>; set(next: Readon
 }));
 
 /**
- * Which decision cards show: not those of projects outside the sidebar, not a trust card the person
- * put off ("Nu niet"), not one just answered (until the poll agrees, or for 20s). The page title's
+ * Which decision cards show: not those of projects outside the sidebar, not one just answered (until the poll agrees, or for 20s). The page title's
  * count, the section's count and the sidebar badge all read this list, so they always agree.
  */
-export function useVisibleAttention(items: readonly AttentionItem[] | undefined, projects: ReadonlyMap<string, Project>, brains: ReadonlyMap<string, Brain>) {
+export function useVisibleAttention(items: readonly AttentionItem[] | undefined, projects: ReadonlyMap<string, Project>) {
   const hidden = useHidden((state) => state.hidden);
   const setHidden = useHidden((state) => state.set);
 
@@ -36,15 +34,10 @@ export function useVisibleAttention(items: readonly AttentionItem[] | undefined,
     return items.filter((item) => {
       const projectId = attentionProjectId(item);
       if (projectId && !projects.has(projectId)) return false;
-      // "Nu niet" on the trust card is remembered per device (brief §8); the poll still carries the item.
-      if (item.kind === "brain" && item.state === "needs_trust") {
-        const brain = brains.get(item.projectId);
-        if (brain && trustDismissed(item.projectId, brain.status)) return false;
-      }
       const until = hidden.get(attentionKey(item));
       return until === undefined || until < now;
     });
-  }, [items, projects, brains, hidden]);
+  }, [items, projects, hidden]);
 
   // A hidden key the poll no longer carries can be forgotten.
   useEffect(() => {
@@ -59,20 +52,18 @@ export function useVisibleAttention(items: readonly AttentionItem[] | undefined,
 }
 
 /** Everything Voor jou shows as waiting: the backend's decisions plus the personal agent's cards, when it is on. */
-export function useForYouItems(): { items: AttentionItem[] | undefined; projects: ReadonlyMap<string, Project>; brains: ReadonlyMap<string, Brain> } {
+export function useForYouItems(): { items: AttentionItem[] | undefined; projects: ReadonlyMap<string, Project> } {
   const attention = useAttention();
   const today = useToday();
-  const brainList = useBrains();
   const { projects: listed } = useSidebarProjects();
   const agentItems = today.data?.enabled ? today.data.items : null;
   const items = useMemo(() => (attention.data ? withWorld(attention.data, agentItems ?? []) : undefined), [attention.data, agentItems]);
   const projects = useMemo(() => new Map<string, Project>(listed.map((project) => [project.id, project])), [listed]);
-  const brains = useMemo(() => new Map<string, Brain>((brainList.data ?? []).map((brain) => [brain.projectId, brain])), [brainList.data]);
-  return { items, projects, brains };
+  return { items, projects };
 }
 
 /** The sidebar badge of Voor jou: the same count as the page title. */
 export function useForYouCount(): number {
-  const { items, projects, brains } = useForYouItems();
-  return useVisibleAttention(items, projects, brains).visible?.length ?? 0;
+  const { items, projects } = useForYouItems();
+  return useVisibleAttention(items, projects).visible?.length ?? 0;
 }

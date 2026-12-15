@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BackendError } from "../types";
-import { createBrainsClient, readBrainStatus } from "./brains";
+import { createBrainsClient, readBrainStatus, readSharedFiles } from "./brains";
 import type { RequestOptions } from "./http";
 
 type Call = { path: string; options: RequestOptions | undefined };
@@ -20,7 +20,7 @@ function client(replies: Record<string, unknown>) {
 
 describe("brain status", () => {
   it("reads every field and fills the gaps", () => {
-    expect(readBrainStatus({ state: "behind", kind: "project", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"], pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: ["crm"] }, { path: "x", kind: "weird" }] })).toEqual({
+    expect(readBrainStatus({ state: "behind", kind: "project", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"] })).toEqual({
       kind: "project",
       state: "behind",
       remote: "git@gitlab.com:team/brein.git",
@@ -34,7 +34,6 @@ describe("brain status", () => {
       error: null,
       repairable: false,
       fixInNotes: false,
-      pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: ["crm"] }],
       unshared: [],
       warnings: [],
       excluded: ["Dagboek"],
@@ -43,7 +42,19 @@ describe("brain status", () => {
 
   it("refuses an unknown state", () => {
     expect(readBrainStatus({ state: "exploded" })).toBeNull();
+    // A server that still asks for trust (before its own cleanup) must not break a screen: the state is simply unknown.
+    expect(readBrainStatus({ state: "needs_trust", kind: "project" })).toBeNull();
     expect(readBrainStatus(null)).toBeNull();
+  });
+});
+
+describe("files of a shared layer", () => {
+  it("puts _gedeeld/ before each path, marks them shared and leaves out hidden paths", () => {
+    expect(readSharedFiles({ files: [{ path: "AGENTS.md", bytes: 4, updatedAt: 7 }, { path: ".git/config", bytes: 1, updatedAt: 1 }, { path: "_system/Index.md" }, { bytes: 3 }] })).toEqual([
+      { path: "_gedeeld/AGENTS.md", bytes: 4, updatedAt: 7, layer: "shared" },
+      { path: "_gedeeld/_system/Index.md", bytes: 0, updatedAt: 0, layer: "shared" },
+    ]);
+    expect(readSharedFiles(null)).toEqual([]);
   });
 });
 

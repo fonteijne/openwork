@@ -6,7 +6,7 @@ import { attentionKind, brainChip, brainRecovery, entryNotes, noteTitle, teamOf 
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
-  conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, pendingTrust: [], unshared: [], warnings: [], excluded: [],
+  conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [],
   ...patch,
 });
 
@@ -24,12 +24,10 @@ describe("how a stopped brain starts again (issue 23)", () => {
 });
 
 describe("the one reason to act", () => {
-  it("is a conflict, parts that can run code, or an error; nothing otherwise", () => {
+  it("is a conflict or an error; nothing otherwise", () => {
     expect(attentionKind(status({ kind: "personal", state: "conflict" }))).toBe("conflict");
     // A shared layer makes no commits of its own, so it has nothing to clash with.
     expect(attentionKind(status({ state: "conflict" }))).toBeNull();
-    expect(attentionKind(status({ state: "needs_trust", pendingTrust: [{ path: "opencode.json", kind: "config", mcpServers: [] }] }))).toBe("needs_trust");
-    expect(attentionKind(status({ state: "needs_trust" }))).toBeNull();
     expect(attentionKind(status({ state: "error" }))).toBe("error");
     expect(attentionKind(status({ state: "behind", behind: 2 }))).toBeNull();
   });

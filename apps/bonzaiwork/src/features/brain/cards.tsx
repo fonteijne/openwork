@@ -1,13 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, ShieldQuestion, UserRoundPen } from "lucide-react";
+import { CircleAlert, GitMerge, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention } from "~/backend/queries";
-import type { IdentityFile, PreferenceProposal, TrustItem } from "~/backend/types";
+import type { IdentityFile, PreferenceProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Chip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
 import { Kbd } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
@@ -17,7 +16,7 @@ import { href } from "~/lib/router";
 import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
-import { attentionKind, brainRecovery, dismissTrust, useTrustDismissed } from "./model";
+import { attentionKind, brainRecovery } from "./model";
 import { useStartChat } from "./start-chat";
 
 /**
@@ -50,15 +49,10 @@ function useMergeWithAi(projectId: string) {
   };
 }
 
-function trustLabel(item: TrustItem): string {
-  return copy.brain.trustKinds[item.kind](item.mcpServers);
-}
-
 /**
  * The one "Actie nodig" object (brief §8): the same Callout on Vandaag, on the Brein tab and above
- * the chat composer, with its own words for a conflict ("Jij en Sanne wijzigden hetzelfde"), for
- * parts that can run code, and for an error ("Bijwerken is gestopt"). Nothing while the brain is
- * fine; nothing for a trust question the user put aside ("Nu niet" is remembered, assessment P-7).
+ * the chat composer, with its own words for a conflict ("Jij en Sanne wijzigden hetzelfde") and for
+ * an error ("Bijwerken is gestopt"). Nothing while the brain is fine.
  * The card is the focal element while the decision is open (T4) and names action · data · risk (P9).
  */
 export function BrainAttentionCard(props: { projectId: string; /** Off on the Brein tab itself. */ link?: boolean; className?: string }) {
@@ -66,12 +60,10 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   const { busy, run, brains } = useBrainAction(props.projectId);
   const merge = useMergeWithAi(props.projectId);
   const startChat = useStartChat(props.projectId);
-  const dismissed = useTrustDismissed(props.projectId, brain?.status ?? null);
   if (!brain) return null;
   const { status } = brain;
   const kind = attentionKind(status);
   if (!kind) return null;
-  if (kind === "needs_trust" && dismissed) return null;
   const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{copy.brain.attention.openBrain}</a>;
   const disabled = busy !== null;
 
@@ -103,52 +95,6 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
         }
         link={link}
       />
-    );
-  }
-
-  if (kind === "needs_trust") {
-    const items = status.pendingTrust;
-    const allow = () => void run("trust", () => brains.trust(props.projectId, items.map((item) => item.path)), copy.brain.trusted);
-    const later = () => {
-      dismissTrust(props.projectId, status);
-      toast(copy.brain.tab.trustLaterRemembered);
-    };
-    return (
-      <Callout
-        className={props.className}
-        testId="brain-trust"
-        label={copy.brain.attention.label}
-        decision
-        tabIndex={0}
-        onKeyDown={cardKeys({ enter: allow, escape: later })}
-        icon={<ShieldQuestion />}
-        title={copy.attention.brain.needsTrust}
-        state={copy.brain.attention.trustState}
-        actions={
-          <>
-            <Button variant="primary" disabled={disabled} onClick={allow}>
-              {copy.attention.brain.allow}
-              <Kbd>⏎</Kbd>
-            </Button>
-            <Button variant="quiet" disabled={disabled} onClick={later}>
-              {copy.attention.brain.later}
-              <Kbd>esc</Kbd>
-            </Button>
-          </>
-        }
-        link={link}
-      >
-        <ul className="flex flex-col gap-1">
-          {items.map((item) => (
-            <li key={item.path} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-foreground">
-              <span>{trustLabel(item)}</span>
-              <Chip mono size="sm">
-                {fileName(item.path)}
-              </Chip>
-            </li>
-          ))}
-        </ul>
-      </Callout>
     );
   }
 
@@ -371,9 +317,8 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
  */
 export function BrainCards(props: { projectId: string }) {
   const brain = useBrain(props.projectId);
-  const dismissed = useTrustDismissed(props.projectId, brain?.status ?? null);
   const kind = brain ? attentionKind(brain.status) : null;
-  if (kind !== null && !(kind === "needs_trust" && dismissed)) return <BrainAttentionCard projectId={props.projectId} />;
+  if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
   return (
     <>
       <ProposalCards />

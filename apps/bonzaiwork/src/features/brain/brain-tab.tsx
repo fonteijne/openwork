@@ -19,7 +19,7 @@ import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
-import { brainChip, recallTrust, teamOf, useTrustDismissed } from "./model";
+import { brainChip, teamOf } from "./model";
 import { useAddShared } from "./use-add-shared";
 
 /** The group's body: it sits in the settings column of the project, which scrolls and sets the width. */
@@ -101,35 +101,10 @@ function StateLine(props: { brain: Brain }) {
   );
 }
 
-function TrustLaterRow(props: { brain: Brain; readOnly: boolean }) {
-  const { busy, run, brains } = useBrainAction(props.brain.projectId);
-  const items = props.brain.status.pendingTrust;
-  return (
-    <Row
-      label={copy.brain.tab.trustLater}
-      hint={items.map((item) => copy.brain.trustKinds[item.kind](item.mcpServers)).join(", ")}
-      action={
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={props.readOnly || busy !== null}
-          onClick={() =>
-            void run("trust", () => brains.trust(props.brain.projectId, items.map((item) => item.path)), copy.brain.trusted).then(() => recallTrust(props.brain.projectId))
-          }
-        >
-          {copy.attention.brain.allow}
-        </Button>
-      }
-    />
-  );
-}
-
-/** Rows the state carries beyond its word: a trust question put aside, files that do not share, warnings. */
+/** Rows the state carries beyond its word: files that do not share, warnings. */
 function StateRows(props: { brain: Brain; readOnly: boolean }) {
   const { status } = props.brain;
-  const dismissed = useTrustDismissed(props.brain.projectId, status);
   const rows: React.ReactNode[] = [];
-  if (dismissed) rows.push(<TrustLaterRow key="trust" brain={props.brain} readOnly={props.readOnly} />);
   if (status.unshared.length) {
     rows.push(
       <Row
