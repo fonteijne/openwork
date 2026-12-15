@@ -19,6 +19,8 @@ export function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} en ${names.at(-1) ?? ""}`;
 }
 
+const PROJECT_REMOVE_BODY = "De map en alle bestanden blijven op je computer staan. Sessies en routines van dit project zie je hier niet meer.";
+
 export const copy = {
   appName: "BonzaiWork",
 
@@ -428,7 +430,8 @@ export const copy = {
     settings: "Projectinstellingen",
     remove: "Uit BonzaiWork halen",
     removeTitle: (name: string) => `${name} uit BonzaiWork halen?`,
-    removeBody: "De map en alle bestanden blijven op je computer staan. Sessies en routines van dit project zie je hier niet meer.",
+    /** With a shared layer the confirmation says that it leaves this computer too, and nothing changes for the team. */
+    removeBodyFor: (shared: boolean) => (shared ? `${PROJECT_REMOVE_BODY} De gedeelde laag van je team gaat van deze computer af. Bij je team verandert er niets.` : PROJECT_REMOVE_BODY),
     removeConfirm: "Uit BonzaiWork halen",
     removed: "Project uit BonzaiWork gehaald",
     chats: (count: number) => (count === 1 ? "1 sessie" : `${count} sessies`),

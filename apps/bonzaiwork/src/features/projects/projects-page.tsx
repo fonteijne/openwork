@@ -3,7 +3,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, ChevronDown, Ellipsis, FolderPlus, Pencil, Pin, PinOff, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectHasKey, useAttention, usePersonalBrain, useProjects, useStatus, useUsage } from "~/backend/queries";
+import { keys, projectHasKey, useAttention, useBrain, usePersonalBrain, useProjects, useStatus, useUsage } from "~/backend/queries";
 import type { AttentionItem, Project, ProjectSummary } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { ProjectIcon } from "~/components/project-icon";
@@ -61,6 +61,8 @@ function ProjectActions(props: { project: Project }) {
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const { project } = props;
+  // A shared layer leaves this computer with the project: the confirmation says so.
+  const sharedLayer = useBrain(project.id)?.status.kind === "project";
   const readOnly = status.data?.readOnly ?? false;
 
   const update = async (patch: Parameters<typeof backend.projects.update>[1], message?: string, undo?: Parameters<typeof backend.projects.update>[1]) => {
@@ -138,7 +140,7 @@ function ProjectActions(props: { project: Project }) {
         open={removing}
         onOpenChange={setRemoving}
         title={copy.projects.removeTitle(project.name)}
-        body={copy.projects.removeBody}
+        body={copy.projects.removeBodyFor(sharedLayer)}
         confirmLabel={copy.projects.removeConfirm}
         onConfirm={() => void remove()}
         busy={busy}

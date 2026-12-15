@@ -75,4 +75,23 @@ describe("Instellingen, groep Project", () => {
     expect(text).toContain(copy.projects.archive);
     expect(text).toContain(copy.ui2.project.visibility.label);
   });
+
+  it("zegt bij het weghalen van een project met een gedeelde laag dat die van deze computer gaat en bij het team niets verandert", async () => {
+    const confirmText = async (projectId: string) => {
+      await open(projectId);
+      const remove = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === copy.projects.removeConfirm);
+      act(() => remove?.click());
+      await settle();
+      return document.querySelector('[role="alertdialog"], [role="dialog"]')?.textContent ?? "";
+    };
+    const shared = await confirmText("p-offertes");
+    expect(shared).toContain(copy.projects.removeBodyFor(false));
+    expect(shared).toContain("gedeelde laag");
+    expect(shared).toContain("Bij je team verandert er niets");
+    act(() => root.unmount());
+    root = createRoot(host);
+    const plain = await confirmText("p-website");
+    expect(plain).toContain(copy.projects.removeBodyFor(false));
+    expect(plain).not.toContain("gedeelde laag");
+  });
 });

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, usePersonalBrain, useStatus } from "~/backend/queries";
+import { keys, useBrain, usePersonalBrain, useStatus } from "~/backend/queries";
 import { PROJECT_COLORS, PROJECT_ICONS, type Project, type ProjectPatch } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PROJECT_ICON_COMPONENTS, ProjectIcon } from "~/components/project-icon";
@@ -30,6 +30,8 @@ export function ProjectGroup(props: { project: Project }) {
   const status = useStatus();
   const { project } = props;
   const personal = usePersonalBrain()?.projectId === project.id;
+  // A shared layer leaves this computer with the project: the confirmation says so.
+  const sharedLayer = useBrain(project.id)?.status.kind === "project";
   const [removing, setRemoving] = useState(false);
   const readOnly = status.data?.readOnly ?? false;
   const update = async (patch: ProjectPatch) => {
@@ -123,7 +125,7 @@ export function ProjectGroup(props: { project: Project }) {
         open={removing}
         onOpenChange={setRemoving}
         title={copy.projects.removeTitle(project.name)}
-        body={copy.projects.removeBody}
+        body={copy.projects.removeBodyFor(sharedLayer)}
         confirmLabel={copy.projects.removeConfirm}
         onConfirm={() => {
           setRemoving(false);
