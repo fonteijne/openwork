@@ -63,3 +63,14 @@ moeten bestaan. Dat bestand is bindend, met deze aanvullingen:
 | A3 | **Terugzetten in de gedeelde laag noemt wat de gebruiker zag** (`seen`: de bovenste regel van de gedeelde geschiedenis in de app). Kwam er daarna iets bij voor die notitie, dan gaat er niets |
 | A4 | **In de eigen geschiedenis van een project kan alleen een notitie teruggezet worden.** Een hele beurt terugdraaien raakt ook wat buiten de werkmap veranderde; dat blijft op de pagina van "Mijn agent" |
 | A5 | **Aangenomen zoals geadviseerd:** bij "geen verbinding" kan een verzending toch zijn aangekomen en ziet de gebruiker dat pas na het bijwerken; een collega die een regel met dezelfde tekst erboven zet, kan het vinkje op de andere regel laten komen; twee vensters kunnen vijf seconden iets anders tonen; iets nieuws rechtstreeks voor het team toevoegen kan niet (eerst eigen, dan delen, of `/delen`); "Delen met het team" bij een taak vraagt geen extra bevestiging; `brainKind` blijft naast `layer` tot fase 7 |
+
+## Gewijzigd na de security-review: een eigen taak delen
+
+| | Besluit |
+|---|---|
+| A6 | **Een eigen taak delen toont eerst de hele regel, en de klik geldt voor precies die regel.** Dit vervangt in T5 en A5 "geen extra bevestiging". De app vraagt de server om een voorvertoning: de regel zoals hij in `taken.md` van het team komt, met een versie daarvan. De bevestiging toont die regel letterlijk en volledig. Het verzoek om te delen noemt de versie; is de regel intussen veranderd (ook alleen de eigenaar, de datum of het vinkje), dan gaat er niets. De server neemt de regel alleen uit `taken.md` van de werkmap, niet uit een andere notitie. Een regel die langer is dan een taak die de AI mag toevoegen, of waar een plaatje, een ingesloten notitie of HTML in staat, kan zo niet gedeeld worden: dat gaat via `/delen`, met een kaart. De eigenaar die de server erbij zet, komt alleen uit de gegevens van dit project |
+
+Waarom: de rij in de lijst kapt de tekst af en toont de eigenaar niet, terwijl de hele regel naar het team gaat. Een
+AI die is omgepraat, kan in de eigen lijst een regel zetten met een gewoon begin en daarachter iets wat een collega
+schaadt (een plaatje op afstand met gegevens in het adres). Zonder dat de gebruiker de hele regel ziet, is de klik
+geen akkoord op wat er gaat; dat is dezelfde eis als bij de deelkaart.
