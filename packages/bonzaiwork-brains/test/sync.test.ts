@@ -454,51 +454,74 @@ describe("git-veiligheid (plan §7.4)", () => {
 describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
   const head = async (layer: Device) => (await layer.git(["rev-parse", "HEAD"])).stdout.trim();
 
-  test("in de kloon komt nooit een eigen commit, ook niet na bijwerken met een lokale wijziging erin", async () => {
+  test("een lokale wijziging in de kloon vervalt: bijwerken zet hem terug op de stand van het team, en er gaat niets naar het team", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n" });
     const layer = await world.layer("Laag");
     await layer.write("knowledge/a.md", "mijn aantekening\n");
     await layer.write("knowledge/lokaal.md", "lokaal\n");
     await world.seed({ "knowledge/a.md": "a van het team\n", "knowledge/nieuw.md": "nieuw\n" });
-    const before = await head(layer);
+    const team = async () => (await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim();
 
-    // The team changed the same note: the update waits, nothing is recorded or overwritten.
-    const waiting = await layer.sync.prepareTurn();
-    expect(waiting.state).toBe("error");
-    expect(waiting.error).toContain("knowledge/a.md");
-    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("mijn aantekening\n");
-    expect(await head(layer)).toBe(before);
     // Nothing a personal brain does after a turn touches the shared layer.
+    const before = await head(layer);
     expect((await layer.sync.finishTurn({ title: "Beurt", chatId: "ses_1" })).committed).toBe(false);
     await layer.sync.recordOwn();
     await layer.sync.share();
     expect(await head(layer)).toBe(before);
 
-    // Put back: the update goes through as a fast-forward; the local note stays, unrecorded.
-    await layer.write("knowledge/a.md", "a\n");
+    // The clone has nothing of the user's: the update does not wait, it takes the team's version.
     const after = await layer.sync.prepareTurn();
     expect(after).toMatchObject({ state: "synced", ahead: 0, behind: 0, error: null });
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a van het team\n");
     expect(existsSync(join(layer.path, "knowledge/nieuw.md"))).toBe(true);
-    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("?? knowledge/lokaal.md");
-    expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
+    expect(await head(layer)).toBe(await team());
     expect((await layer.git(["log", "--format=%an"])).stdout.trim().split("\n").every((name) => name === "Teamlid")).toBe(true);
     expect(await onServer(world, "knowledge/lokaal.md")).toBe("");
+
+    // Also without news from the team: a change in the clone is put back on the next update.
+    await layer.write("knowledge/a.md", "weer anders\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a van het team\n");
   });
 
-  test("een eigen commit buiten BonzaiWork om wordt niet samengevoegd of verstuurd", async () => {
+  test("een eigen commit in de kloon buiten BonzaiWork om vervalt: de kloon gaat terug naar het team en verstuurt niets", async () => {
     world = await createWorld();
     const layer = await world.layer("Laag");
-    await layer.write("knowledge/eigen.md", "eigen\n");
-    await layer.git(["add", "-A"]);
-    await layer.git(["commit", "-q", "-m", "buiten BonzaiWork"]);
+    const commit = async (file: string) => {
+      await layer.write(file, "eigen\n");
+      await layer.git(["add", "-A"]);
+      await layer.git(["commit", "-q", "-m", "buiten BonzaiWork"]);
+    };
+    await commit("knowledge/eigen.md");
     await world.seed({ "knowledge/team.md": "team\n" });
     const status = await layer.sync.prepareTurn();
-    expect(status.state).toBe("error");
-    expect(status.error).toContain("knowledge/eigen.md");
+    expect(status).toMatchObject({ state: "synced", ahead: 0, behind: 0, error: null });
+    expect(existsSync(join(layer.path, "knowledge/eigen.md"))).toBe(false);
+    expect(existsSync(join(layer.path, "knowledge/team.md"))).toBe(true);
     expect(await onServer(world, "knowledge/eigen.md")).toBe("");
-    expect(existsSync(join(layer.path, "knowledge/team.md"))).toBe(false);
+    // Ahead of the team without news: back as well.
+    await commit("knowledge/nog-een.md");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", ahead: 0, error: null });
+    expect(existsSync(join(layer.path, "knowledge/nog-een.md"))).toBe(false);
+    expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
+  });
+
+  test("een herschreven geschiedenis bij het team: de kloon stopt, en Herstellen neemt de stand van het team over", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/a.md": "a\n" }, "tweede");
+    const layer = await world.layer("Laag");
+    await world.raw(["reset", "-q", "--hard", "HEAD~1"]);
+    await world.raw(["push", "-q", "--force", "origin", "HEAD:refs/heads/main"]);
+    const stopped = await layer.sync.prepareTurn();
+    expect(stopped).toMatchObject({ state: "error", repairable: true });
+    expect(stopped.error).toContain("herschreven");
+    const repaired = await layer.sync.repair();
+    expect(repaired).toMatchObject({ state: "synced", error: null, repairable: false });
+    expect(existsSync(join(layer.path, "knowledge/a.md"))).toBe(false);
+    expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
+    // And it stays that way.
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
   });
 
   test("wat alleen het persoonlijke brein doet, doet niets in de gedeelde laag", async () => {
@@ -513,6 +536,16 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect((await layer.sync.attachRemote(world.url)).state).toBe("synced");
     expect(await head(layer)).toBe(before);
     expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
+  });
+
+  test("een server die niet bereikbaar is: de tekst zegt dat de gedeelde laag later bijgewerkt wordt, niet dat er iets gedeeld wordt", async () => {
+    world = await createWorld();
+    const git = failing(world.git, (args) => args.includes("fetch") ? fail("ssh: connect to host gitlab.com port 22: Connection refused\nfatal: Could not read from remote repository.") : null);
+    const layer = await world.layer("Laag", { git, retryDelaysMs: [60_000] });
+    const status = await layer.sync.prepareTurn();
+    expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.unreachableShared });
+    expect(status.error).not.toContain("worden gedeeld");
+    layer.sync.dispose();
   });
 
   test("offline zegt dat de gedeelde laag later bijgewerkt wordt, en werkt hem daarna vanzelf bij", async () => {

@@ -55,6 +55,7 @@ export const SYNC_MESSAGES = {
   unrelatedRemote: "Deze repository is niet leeg en hoort niet bij dit brein. Kies een lege, private repository.",
   // The shared layer of a project only receives (delen-op-verzoek fase 3, contract §3, §5).
   offlineShared: "Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent.",
+  unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   notABrain: "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,

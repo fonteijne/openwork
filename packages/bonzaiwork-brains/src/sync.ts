@@ -223,7 +223,7 @@ export class BrainSync {
 
   private fail(cause: RemoteProblem | "git", stderr: string): Problem {
     const problem: Problem = cause === "offline" || cause === "unreachable"
-      ? { kind: "offline", message: cause === "offline" && this.receives ? SYNC_MESSAGES.offlineShared : remoteProblemMessage(cause, this.options.platform) }
+      ? { kind: "offline", message: !this.receives ? remoteProblemMessage(cause, this.options.platform) : cause === "offline" ? SYNC_MESSAGES.offlineShared : SYNC_MESSAGES.unreachableShared }
       : cause === "read_only"
         ? { kind: "read_only", message: remoteProblemMessage("read_only", this.options.platform) }
         : { kind: "error", cause, message: remoteProblemMessage(cause === "git" ? "unknown" : cause, this.options.platform) };
@@ -444,6 +444,21 @@ export class BrainSync {
     if (!await this.applyTrust(this.remoteRef())) return;
     if (this.problem?.kind === "error" && this.problem.cause === "local") this.problem = null;
     const head = await this.revParse("HEAD");
+    // The shared layer has nothing of the user's: a change or a commit made in it outside
+    // BonzaiWork is dropped, and it goes back to the team's version. Nothing is ever sent.
+    if (this.receives) {
+      const changed = head ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [];
+      if (head !== remote || changed.length) {
+        if (changed.length || (head && !await this.isAncestor(head, remote))) this.log("warn", "shared layer had changes of its own; they are dropped", { files: changed.length });
+        const reset = await this.run(["reset", "-q", "--hard", this.remoteRef()]);
+        if (reset.exitCode !== 0) {
+          this.problem = this.fail("git", reset.stderr);
+          return;
+        }
+      }
+      await this.persist({ lastSyncedRemote: remote });
+      return;
+    }
     // Changes that were not recorded (alleen-lezen, or too large): never stashed and popped, which
     // can leave a half-merged folder that says "bijgewerkt" (review #5).
     const unrecorded = head ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [];
@@ -461,13 +476,6 @@ export class BrainSync {
         return;
       }
       await this.persist({ lastSyncedRemote: remote });
-      return;
-    }
-    // The shared layer never has commits of its own: one made outside BonzaiWork is never merged
-    // or sent, the update waits until it is gone.
-    if (this.receives) {
-      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.localChanges(splitNul(await this.ok(["diff", "--name-only", "-z", this.remoteRef(), "HEAD"]))) };
-      this.log("warn", "shared layer has commits of its own", {});
       return;
     }
     if (unrecorded.length) {
@@ -780,9 +788,14 @@ export class BrainSync {
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
       if (head.stdout.trim() !== this.record.branch) await this.run(["checkout", "-q", this.record.branch]);
       await this.rememberConfig();
-      // A rewritten history is checked again on the next update: it stays stopped until the
-      // shared history contains what was shared before (the administrator put it back).
+      // The personal brain: a rewritten history is checked again on the next update; it stays
+      // stopped until the shared history contains what was shared before (the administrator put it
+      // back). The shared layer has nothing of its own to protect: it takes the team's version now.
       if (this.problem?.kind === "error") this.problem = null;
+      if (this.receives) {
+        await this.persist({ lastSyncedRemote: null });
+        if (await this.guard()) await this.update();
+      }
       return this.statusNow();
     });
   }
