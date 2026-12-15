@@ -207,12 +207,14 @@ export type SharedPathRefusal =
  *
  * `existing`: dit pad staat precies zo in de stand van het team (B6). Dan mag het bijgewerkt worden ook als de naam
  * niet aan de regel voor nieuwe namen voldoet (NFD, een dubbele spatie, te lang): die regel en de lengte vervallen.
- * Alles wat een collega als instructie of werkwijze volgt, verborgen namen en onzichtbare tekens blijven geweigerd.
+ * Ook de controle op geheimen in de naam vervalt: die naam staat al in de geschiedenis van het team. Alles wat een
+ * collega als instructie of werkwijze volgt, verborgen namen en onzichtbare tekens blijven geweigerd.
  */
 export function sharedPathRefusal(path: string, existing = false): SharedPathRefusal | null {
   if (HIDDEN_CHARACTER.test(path) || INVISIBLE_MARK.test(path)) return "hidden_characters";
   if (!path || !normalPath(path) || (!existing && unsafePath(path))) return "form";
-  if (secretIn("", path)) return "secret";
+  // Een nieuw pad komt met zijn naam in de geschiedenis van het team; een pad dat het team precies zo heeft, staat er al (P32, ronde 7 Z7).
+  if (!existing && secretIn("", path)) return "secret";
   const parts = path.split("/");
   if (parts.some((part) => part.startsWith("."))) return "hidden";
   if (!existing) {
@@ -347,8 +349,9 @@ function noteProblem(note: CheckedNote): NoteProblem | null {
   if (Buffer.byteLength(note.content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path: note.path };
   const hidden = hiddenLines(note.content);
   if (hidden.length) {
-    const lines = note.content.split("\n");
-    const team = note.team?.split("\n") ?? [];
+    // Beide kanten op dezelfde manier in regels: een regel van het team hield anders zijn `\r` (ronde 7, Z8).
+    const lines = note.content.split(/\r?\n/);
+    const team = note.team?.split(/\r?\n/) ?? [];
     const own = hidden.find((line) => !team.includes(lines[line - 1]));
     return own !== undefined
       ? { problem: "hidden_characters", path: note.path, line: own, team: false }

@@ -222,10 +222,10 @@ test("een combinerend teken zonder zichtbaar effect in een pad (S1): op niets, o
   for (const path of ["notities/Café.md", "notities/a̶b.md"]) expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
 });
 
-test("een sleutel in het pad wordt gezien, ook in een pad dat het team al heeft (S2)", () => {
+test("een sleutel in een nieuw pad wordt gezien (S2); een pad dat het team al heeft, staat er al (ronde 7, Z7)", () => {
   const token = ["gh", "p_", "B".repeat(36)].join("");
   expect(sharedPathRefusal(`notes/${token}.md`)).toBe("secret");
-  expect(sharedPathRefusal(`notes/${token}.md`, true)).toBe("secret");
+  expect(sharedPathRefusal(`notes/${token}.md`, true)).toBeNull();
   expect(noteProblem(`notes/${token}.md`, "# a\n")).toMatchObject({ problem: "unsafe_path", refusal: "secret" });
 });
 

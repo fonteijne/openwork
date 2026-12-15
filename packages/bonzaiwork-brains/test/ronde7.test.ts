@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { sharedPathRefusal } from "../src/share.ts";
+import { noteText, notesProblems, secretIn, sharedPathRefusal } from "../src/share.ts";
 
 // --- ronde 7 van de server (bevindingen-ronde7-server.md) -------------------------------------------
 
@@ -12,4 +12,47 @@ test("Z1: een emoji met variatieteken in een pad is gewoon, ook als het team dat
   for (const path of ["notities/x️.md", "notities/1️.md", "notities/❤️️.md", "notities/️a.md"]) {
     expect([path, sharedPathRefusal(path, true)]).toEqual([path, "hidden_characters"]);
   }
+});
+
+test("Z7: een pad dat het team precies zo al heeft, wordt niet op geheimen in de naam beoordeeld; een nieuw pad wel, met een melding om een andere naam te kiezen", async () => {
+  const { SHARE_MESSAGES } = await import("../src/messages.ts");
+  const ordinary = "notities/sk-learning-plan-for-q3.md";
+  expect(sharedPathRefusal(ordinary)).toBe("secret");
+  expect(sharedPathRefusal(ordinary, true)).toBeNull();
+  expect(notesProblems([{ path: ordinary, content: "# Plan\n", team: "# Plan\n\noud\n", merged: false }])).toEqual([]);
+  expect(SHARE_MESSAGES.path.secret(ordinary)).toContain("Kies een andere naam");
+  // Wat in de tekst staat, wordt altijd beoordeeld.
+  const token = ["gh", "p_", "B".repeat(36)].join("");
+  expect(notesProblems([{ path: ordinary, content: `# Plan\n${token}\n`, team: "# Plan\n", merged: false }])).toMatchObject([{ problem: "secret", line: 2 }]);
+});
+
+test("S5: een sleutel met een vast voorvoegsel wordt ook gezien met een letter ervoor of een _ erachter, in pad en inhoud", () => {
+  const gh = ["gh", "p_"].join("") + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const aws = ["AK", "IA"].join("") + "ABCDEFGHIJKLMNOP";
+  const google = ["AI", "za"].join("") + "B".repeat(35);
+  const pat = ["github", "_pat_"].join("") + "C".repeat(60);
+  const gl = ["gl", "pat-"].join("") + "D".repeat(20);
+  const stripe = ["sk", "_live_"].join("") + "E".repeat(24);
+  for (const text of [`${gh}_`, `x${gh}`, `key${aws}`, `${aws}_`, `x${google}`, `${google}x`, `x${pat}`, `x${gl}`, `key_${stripe}`, `${stripe}_`]) {
+    expect([text, secretIn("", `zie ${text} hier`)?.reason ?? null]).not.toEqual([text, null]);
+    expect([text, sharedPathRefusal(`notities/${text}.md`)]).toEqual([text, "secret"]);
+  }
+});
+
+test("S5: gewone namen en woorden blijven gewoon (de patronen zonder woordgrens raken ze niet)", () => {
+  for (const text of [
+    "notities/sk-teams.md", "notities/task_live_updates_dashboard.md", "notities/network_live_overview_for_2026.md", "notities/Highs_en_lows.md",
+    "notities/ASIA PACIFIC 2026 Q3.md", "notities/Overleg AKIA.md", "notities/AIza.md", "notities/glpat.md", "notities/ghp_kort.md",
+  ]) {
+    expect([text, sharedPathRefusal(text)]).toEqual([text, null]);
+    expect([text, secretIn("", text)]).toEqual([text, null]);
+  }
+});
+
+test("Z8: bij een notitie van het team met CRLF is een onzichtbaar teken in een regel van het team van het team, niet van de AI", () => {
+  // Niet helemaal CRLF: de tekst die gaat heeft dan LF (`noteText`), de regels van het team houden hun \r.
+  const team = "# Taken\r\n- [ ] collega \u202everborgen\r\n- [ ] nog een\n";
+  const content = noteText("# Taken\n- [ ] collega \u202everborgen\n- [ ] van mij\n", team);
+  expect(content).not.toContain("\r");
+  expect(notesProblems([{ path: "taken.md", content, team, merged: false }])).toEqual([{ problem: "hidden_characters", path: "taken.md", line: 2, team: true }]);
 });

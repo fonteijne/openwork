@@ -18,13 +18,15 @@ const SECRET_CONTENT: Array<[RegExp, string]> = [
   [/-----BEGIN (?:RSA |DSA |EC |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/, "privésleutel"],
   // LiteLLM virtual keys and OpenAI/Anthropic-style keys.
   [/\bsk-(?:ant-|proj-|svcacct-)?[A-Za-z0-9_-]{20,}/, "API-sleutel"],
-  [/\bgh[pousr]_[A-Za-z0-9]{36,}\b/, "GitHub-token"],
-  [/\bgithub_pat_[A-Za-z0-9_]{60,}\b/, "GitHub-token"],
-  [/\bglpat-[A-Za-z0-9_-]{20,}\b/, "GitLab-token"],
-  [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/, "AWS-sleutel"],
-  [/\bAIza[0-9A-Za-z_-]{35}\b/, "Google-sleutel"],
+  // A fixed prefix that no word has: no word boundary, so a letter before or a `_` after does not hide the key
+  // (delen-op-verzoek fase 5, ronde 7 S5). Stripe's prefix ends ordinary names (`task_live_`): only not after a letter or digit.
+  [/gh[pousr]_[A-Za-z0-9]{36,}/, "GitHub-token"],
+  [/github_pat_[A-Za-z0-9_]{60,}/, "GitHub-token"],
+  [/glpat-[A-Za-z0-9_-]{20,}/, "GitLab-token"],
+  [/(?:AKIA|ASIA)[0-9A-Z]{16}/, "AWS-sleutel"],
+  [/AIza[0-9A-Za-z_-]{35}/, "Google-sleutel"],
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}/, "Slack-token"],
-  [/\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/, "Stripe-sleutel"],
+  [/(?<![A-Za-z0-9])(?:sk|rk)_live_[A-Za-z0-9]{20,}/, "Stripe-sleutel"],
   [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/, "token"],
 ];
 
