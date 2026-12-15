@@ -103,13 +103,15 @@ function diffMiddle(a: Line[], b: Line[]): DiffLine[] {
 }
 
 /**
- * A line split before the spaces and tabs it ends in, so a change of only those can be marked (V9).
- * `body + trailing` is the line as it is; `spaces` and `tabs` count what is in `trailing`.
+ * A line split before the white space it ends in, so a change of only that can be marked (V9): plain
+ * spaces and tabs, and any other (a hard space, a thin one, a lone `\r`), which reads the same (Y8).
+ * `body + trailing` is the line as it is; `spaces`, `tabs` and `other` count what is in `trailing`.
  */
-export function trailingWhitespace(text: string): { body: string; trailing: string; spaces: number; tabs: number } {
-  const trailing = /[ \t]*$/.exec(text)?.[0] ?? "";
+export function trailingWhitespace(text: string): { body: string; trailing: string; spaces: number; tabs: number; other: number } {
+  const trailing = /\s*$/.exec(text)?.[0] ?? "";
+  const spaces = trailing.split(" ").length - 1;
   const tabs = trailing.split("\t").length - 1;
-  return { body: text.slice(0, text.length - trailing.length), trailing, spaces: trailing.length - tabs, tabs };
+  return { body: text.slice(0, text.length - trailing.length), trailing, spaces, tabs, other: trailing.length - spaces - tabs };
 }
 
 export type DiffRow = DiffLine | { kind: "gap"; lines: number };
@@ -261,7 +263,8 @@ export type ShareLine = { id: string; /** When the proposal was made. */ at: num
 /**
  * The lines the chat shows about its share proposals: shared, waiting, why nothing was shared, and what
  * the person declined (`declined`: those of this chat). A failed attempt is dropped once a newer proposal stands on the card (B12); a
- * wait stays, because it can still be taken back.
+ * wait stays, because it can still be taken back. The server is the truth: a proposal it still lists is
+ * not shown as declined, even if this device remembers a "no" for it (another window, Y6).
  */
 export function shareLines(shares: readonly ShareProposal[], declined: readonly DeclinedShare[], chatId: string): ShareLine[] {
   const card = shareForChat(shares, chatId);
@@ -273,7 +276,10 @@ export function shareLines(shares: readonly ShareProposal[], declined: readonly 
     if (notice.tone === "problem" && card && movedAt(card) > movedAt(share)) continue;
     lines.push({ id: share.id, at: share.at, notice, share });
   }
-  for (const entry of declined) lines.push({ id: entry.id, at: entry.at, notice: declinedNotice(entry), share: null });
+  for (const entry of declined) {
+    if (shares.some((share) => share.id === entry.id)) continue;
+    lines.push({ id: entry.id, at: entry.at, notice: declinedNotice(entry), share: null });
+  }
   return lines.sort((a, b) => a.at - b.at);
 }
 
@@ -281,13 +287,15 @@ export function shareLines(shares: readonly ShareProposal[], declined: readonly 
  * The lines of each turn on screen, by the turn's index (U1). `starts` holds the first message time of
  * every turn the chat knows, in order, also those hidden after an undo; the first `shown` are on screen.
  * A line belongs to the last turn whose first message came before it, not to the end of the chat, so a
- * later attempt never makes an earlier one read as its own. A line whose turn is not on screen (hidden
- * after an undo, or older than the first turn known) is not shown under another one (V5).
+ * later attempt never makes an earlier one read as its own. A line whose turn is hidden after an undo is
+ * not shown under another one (V5). A line from before the first turn known belongs to that first turn:
+ * an undo only hides turns at the end, so none is hidden before it, and the server's clock and the
+ * engine's can differ a little (Y9).
  */
 export function linesByTurn(lines: readonly ShareLine[], starts: readonly number[], shown: number): ShareLine[][] {
   const out: ShareLine[][] = starts.slice(0, shown).map(() => []);
   for (const line of lines) {
-    let turn = -1;
+    let turn = 0;
     starts.forEach((start, index) => {
       if (start <= line.at) turn = index;
     });

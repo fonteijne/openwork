@@ -83,8 +83,8 @@ function Diff(props: { note: ShareNote }) {
           );
         }
         const marker = row.kind === "added" ? "+" : row.kind === "removed" ? "−" : "";
-        // A changed line that ends in spaces or tabs shows them tinted and says so: otherwise a change of
-        // only those reads as the same text twice. The text itself stays as it is (V9).
+        // A changed line that ends in white space (spaces, tabs, a hard space) shows it tinted and says so:
+        // otherwise a change of only that reads as the same text twice. The text itself stays as it is (V9, Y8).
         const end = row.kind === "same" ? null : trailingWhitespace(row.text);
         return (
           <div key={index} className={cn(DIFF_ROW, row.kind === "added" && "bg-green-3", row.kind === "removed" && "bg-red-3 line-through decoration-1")}>
@@ -105,7 +105,7 @@ function Diff(props: { note: ShareNote }) {
                   row.text || " "
                 )}
               </span>
-              {end?.trailing ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.trailing(end.spaces, end.tabs)}</span> : null}
+              {end?.trailing ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.trailing(end.spaces, end.tabs, end.other)}</span> : null}
               {/* A changed line says how it ends when that is not the usual way: a change of only the ending shows (B8). */}
               {row.kind !== "same" && row.end !== "lf" ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.lineEnd[row.end]}</span> : null}
             </span>

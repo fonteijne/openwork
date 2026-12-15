@@ -175,11 +175,21 @@ describe("de deelkaart: wat erop staat is wat er gaat", () => {
     expect(added.map((row) => row.querySelector('[data-verbatim="true"]')?.textContent)).toEqual(["Regel  ", "Tab\t"]);
     // Wat er aan het eind staat, is gemarkeerd en benoemd.
     expect(added.map((row) => row.querySelector("[data-trailing]")?.textContent)).toEqual(["  ", "\t"]);
-    expect(added[0]?.textContent).toContain(copy.share.trailing(2, 0));
-    expect(added[1]?.textContent).toContain(copy.share.trailing(0, 1));
+    expect(added[0]?.textContent).toContain(copy.share.trailing(2, 0, 0));
+    expect(added[1]?.textContent).toContain(copy.share.trailing(0, 1, 0));
     // De oude regels hebben niets aan het eind: daar staat geen markering.
     const removed = rows.filter((row) => row.className.includes("bg-red-3"));
     expect(removed.every((row) => row.querySelector("[data-trailing]") === null)).toBe(true);
+  });
+
+  it("markeert ook een harde spatie aan het eind: geen twee keer zichtbaar dezelfde regel (Y8)", async () => {
+    const notes: ShareNote[] = [{ path: "Hard.md", content: "# Kop\nRegel\u00a0\n", previous: "# Kop\nRegel\n", appends: false }];
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
+    const added = [...document.querySelectorAll<HTMLElement>('[data-testid="share-diff"] > div')].filter((row) => row.className.includes("bg-green-3"));
+    expect(added.map((row) => row.querySelector('[data-verbatim="true"]')?.textContent)).toEqual(["Regel\u00a0"]);
+    expect(added.map((row) => row.querySelector("[data-trailing]")?.textContent)).toEqual(["\u00a0"]);
+    expect(added[0]?.textContent).toContain(copy.share.trailing(0, 0, 1));
   });
 
   it("heeft geen veld om de tekst te bewerken", async () => {
@@ -887,8 +897,13 @@ describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
     const { backend } = stub([share({ state: "waiting", title: "Wachtte" })]);
     await mount(backend, <Lines chatId="c1" />);
     await click(button(copy.share.withdraw));
+    // De server heeft hem daarna niet meer: pas dan staat er "Niet gedeeld" (de server is de waarheid, Y6).
     const { backend: gone } = stub([]);
     await mount(gone, <Lines chatId="c1" />);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: keys.shares });
+    });
+    await settle();
     expect(text()).toContain(copy.share.declined("Wachtte"));
   });
 });

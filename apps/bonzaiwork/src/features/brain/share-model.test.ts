@@ -255,10 +255,25 @@ describe("linesByTurn (U1, V5)", () => {
     expect(ids(linesByTurn(lines, [100, 200, 300], 2))).toEqual([["share_150"], ["share_250"]]);
   });
 
-  it("een regel van vóór de eerste bekende beurt staat er niet (die beurt is niet in beeld)", () => {
+  it("een regel met een tijd vóór de eerste beurt valt onder de eerste beurt: er staat geen verborgen beurt vóór (klokverschil, Y9)", () => {
     const lines = shareLines([at(50), at(150)], [], "c1");
-    expect(ids(linesByTurn(lines, [100, 200], 2))).toEqual([["share_150"], []]);
+    expect(ids(linesByTurn(lines, [100, 200], 2))).toEqual([["share_50", "share_150"], []]);
+    // Ook als alleen de eerste beurt in beeld is.
+    expect(ids(linesByTurn(lines, [100, 200], 1))).toEqual([["share_50", "share_150"]]);
+    // Geen beurt in beeld: nergens.
+    expect(linesByTurn(lines, [100, 200], 0)).toEqual([]);
     expect(linesByTurn(lines, [], 0)).toEqual([]);
+  });
+});
+
+describe("shareLines en wat de server nog heeft (Y6)", () => {
+  it("toont geen 'Niet gedeeld' voor een voorstel dat nog in de lijst van de server staat", () => {
+    // In een ander venster afgewezen terwijl de server het (hier) nog als open voorstel heeft.
+    const declined = { id: "share_000000000001", title: "Vergadering", at: NOW - 1000, decidedAt: NOW };
+    expect(shareLines([share()], [declined], "c1")).toEqual([]);
+    expect(shareLines([share({ state: "sharing" })], [declined], "c1")).toEqual([]);
+    // Heeft de server hem niet meer, dan blijft de regel.
+    expect(shareLines([], [declined], "c1").map((line) => line.notice.tone)).toEqual(["declined"]);
   });
 });
 
@@ -310,12 +325,26 @@ describe("trailingWhitespace (V9)", () => {
       const { body, trailing } = trailingWhitespace(line);
       expect(body + trailing).toBe(line);
     }
-    expect(trailingWhitespace("Gemengd \t ")).toEqual({ body: "Gemengd", trailing: " \t ", spaces: 2, tabs: 1 });
-    expect(trailingWhitespace("Geen")).toEqual({ body: "Geen", trailing: "", spaces: 0, tabs: 0 });
+    expect(trailingWhitespace("Gemengd \t ")).toEqual({ body: "Gemengd", trailing: " \t ", spaces: 2, tabs: 1, other: 0 });
+    expect(trailingWhitespace("Geen")).toEqual({ body: "Geen", trailing: "", spaces: 0, tabs: 0, other: 0 });
+  });
+
+  it("markeert elke witruimte aan het eind, ook een harde spatie of een andere (Y8)", () => {
+    for (const line of ["Hard\u00a0", "Smal\u202f", "Em\u2003 ", "Los\r", "Alles \t\u00a0"]) {
+      const { body, trailing } = trailingWhitespace(line);
+      expect(body + trailing).toBe(line);
+      expect(trailing.length).toBeGreaterThan(0);
+    }
+    expect(trailingWhitespace("Hard\u00a0")).toEqual({ body: "Hard", trailing: "\u00a0", spaces: 0, tabs: 0, other: 1 });
+    expect(trailingWhitespace("Alles \t\u00a0")).toEqual({ body: "Alles", trailing: " \t\u00a0", spaces: 1, tabs: 1, other: 1 });
+    // Wat geen witruimte is, blijft in de regel.
+    expect(trailingWhitespace("Punt.")).toEqual({ body: "Punt.", trailing: "", spaces: 0, tabs: 0, other: 0 });
   });
 
   it("noemt wat er aan het eind staat", () => {
-    expect(copy.share.trailing(2, 0)).toBe("eindigt op 2 spaties");
-    expect(copy.share.trailing(1, 1)).toBe("eindigt op 1 spatie en 1 tab");
+    expect(copy.share.trailing(2, 0, 0)).toBe("eindigt op 2 spaties");
+    expect(copy.share.trailing(1, 1, 0)).toBe("eindigt op 1 spatie en 1 tab");
+    expect(copy.share.trailing(0, 0, 1)).toBe("eindigt op 1 bijzondere spatie");
+    expect(copy.share.trailing(1, 1, 2)).toBe("eindigt op 1 spatie, 1 tab en 2 bijzondere spaties");
   });
 });
