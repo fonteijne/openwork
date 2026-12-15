@@ -1110,8 +1110,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const clearing = (await Promise.all(fetching.map((job) => job.registering?.then(() => true, () => false) ?? false))).includes(false);
     const found = known(workspaceId);
     syncs.delete(workspaceId);
-    // What runs in the layer's queue (sharing above all) finishes first (R15); nothing new starts there.
+    // What runs in the layer's queue (sharing above all) finishes first (R15); nothing new starts there. Also when
+    // `reconcile` took it away already and closes it in the background (ronde 7, Z5): git may still work in the clone.
     await found?.close();
+    await closing.get(workspaceId);
     await registry.remove(workspaceId);
     await sharing.layerGone(workspaceId);
     // Only BonzaiWork's own folder is deleted, never a folder an older version registered. The link

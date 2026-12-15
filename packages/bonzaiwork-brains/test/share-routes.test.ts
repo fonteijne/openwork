@@ -433,3 +433,26 @@ test("reconcile wacht niet op een lopende verzending van een laag die wegging, e
   expect((await sending).body.share).toMatchObject({ state: "shared" });
   await until(async () => (await listed()).includes(clone), "the layer is back");
 });
+
+test("loskoppelen terwijl een laag die wegging nog op de achtergrond een verzending afmaakt: de kloon blijft tot die klaar is (ronde 7, Z5)", async () => {
+  const { host, clone } = await started({ reconcileEveryMs: 50 });
+  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  await writeFile(join(world.root, "hang"), "");
+  const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  await Bun.sleep(300);
+  host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
+  await until(async () => !(await listed()).includes(clone), "the layer is closing in the background");
+  let unregistered = false;
+  const removing = call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" }).then((answer) => { unregistered = true; return answer; });
+  await Bun.sleep(400);
+  // git still works in the clone: it is not taken away under it.
+  expect(unregistered).toBe(false);
+  expect(existsSync(join(clone, ".git"))).toBe(true);
+  await rm(join(world.root, "hang"));
+  expect((await sending).body.share).toMatchObject({ state: "shared" });
+  expect((await removing).status).toBe(200);
+  expect(existsSync(clone)).toBe(false);
+  expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
+});
