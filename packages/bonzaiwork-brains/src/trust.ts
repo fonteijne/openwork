@@ -1,9 +1,10 @@
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 
 /**
- * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1). Nothing here decides
- * what loads in the engine any more: a project's shared layer is checked out whole, and only its
- * text reaches the werkmap through the context layer (context-layer.ts; delen-op-verzoek fase 4).
+ * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1), and when a team's
+ * command would make the engine do something that is not text (`commandRunsShell`): a project's
+ * shared layer is checked out whole, and only its text reaches the werkmap through the context
+ * layer (context-layer.ts; delen-op-verzoek fase 4).
  */
 
 /**
@@ -14,9 +15,50 @@ export function unsafePath(path: string): boolean {
   return /[\r\n]/.test(path) || path.split("/").some((part) => /[ \t]$/.test(part));
 }
 
-/** A command template runs shell without asking when it contains !`…` (fase 0 §6.2). */
+/**
+ * The text as the engine may see it, and as a normaliser would: as it is, and in NFKC without
+ * invisible format characters (a full-width `！` is `!` there, a zero-width space is gone). A NUL
+ * is never in text (`isText`); it marks an argument below, so one in the input goes first.
+ */
+function textForms(content: string): string[] {
+  const plain = content.replaceAll("\0", "");
+  return [plain, plain.normalize("NFKC").replace(/\p{Cf}/gu, "")];
+}
+
+/**
+ * `$1..$N` and `$ARGUMENTS` (and `$0`), which the engine fills in before it looks any further: with
+ * nothing for an argument not given, with the user's own text otherwise. Each becomes one NUL, a
+ * run of them one; until nothing changes, so a `$` and what follows an argument count as one too.
+ */
+function markArguments(text: string): string {
+  let marked = text;
+  for (;;) {
+    const next = marked.replace(/\$\0*(?:ARGUMENTS|\d+)/g, "\0").replace(/\0+/g, "\0");
+    if (next === marked) return marked;
+    marked = next;
+  }
+}
+
+/**
+ * A command template could run shell without asking (fase 0 §6.2; delen-op-verzoek fase 4, V1).
+ * The engine first fills in the arguments, then runs every !`…`. So, in the text as it is and as a
+ * normaliser sees it (`textForms`), with the arguments marked (`markArguments`):
+ * - a `!` directly followed by a backtick, also with only arguments between them (empty ones
+ *   vanish), also without a closing backtick;
+ * - a `!` directly followed by an argument: the user's text can start with a backtick;
+ * - an argument directly followed by a backtick, with a backtick or an argument anywhere after that
+ *   one: the user's text can end in `!`.
+ */
 export function commandRunsShell(content: string): boolean {
-  return /!`[^`]+`/.test(content);
+  return textForms(content).some((text) => {
+    const marked = markArguments(text);
+    if (text.includes("!`") || marked.replaceAll("\0", "").includes("!`") || marked.includes("!\0")) return true;
+    for (let at = marked.indexOf("\0`"); at >= 0; at = marked.indexOf("\0`", at + 1)) {
+      const rest = marked.slice(at + 2);
+      if (rest.includes("`") || rest.includes("\0")) return true;
+    }
+    return false;
+  });
 }
 
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
