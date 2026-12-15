@@ -120,3 +120,23 @@ Vastgelegd, niet in deze ronde (afwijkingen G82 tot en met G84): na een onleesba
 uit de lijst, ook het persoonlijke, tot ze opnieuw worden toegevoegd; de demo toont een conflict op
 `_system/Index.md` dat de server nooit geeft, en een andere mapnaam voor `Niet gedeeld/` dan de server schrijft; de
 kaart vult naam en e-mail vooraf in uit de instellingen van git op de computer.
+
+## Slotreview van de laatste ronde (`ab02ce1cb..44d5aec40` en de wijziging in de app)
+
+Eén reviewer keek met de blik van juistheid en veiligheid. Volgens hem hoeft er niets opgelost te zijn vóór een
+eerste gebruik. Nagelopen en in orde: een wachtend voorstel kan niet twee keer gaan, niet gaan na een afwijzing en
+niet naar een andere laag; de namen van kopieën; "heel of niet"; de controle op tekst die geen UTF-8 is; het opzij
+zetten van bestanden van de server; de regels voor de titel en voor tekens in een pad; en in de app kan het opnieuw
+ophalen niet blijven herhalen en geen kaart van een andere chat tonen.
+
+Wat hij vond, is vastgelegd en niet meer opgelost in deze fase (afwijkingen G78, G88, G89):
+
+- De patronen voor geheimen zien een sleutel van Google of AWS niet als hij direct aan een letter of cijfer vastzit;
+  dat is de prijs van het niet meer weigeren van gewone woorden en base64. Omgekeerd weigert het patroon voor Slack
+  nu gewone woorden met `xoxo-` of `xoxa-` erin.
+- Een voorstel dat wacht omdat de laag even niet actief is, toont "Wacht op verbinding", ook als de gebruiker gewoon
+  online is, en blijft wachten zolang de werkmap niet terugkomt en niemand de laag loskoppelt. De gebruiker kan het
+  intrekken.
+- Kleine punten: de kopie van een voorstel uit een met de hand bewerkt `shares.json` kan notities missen terwijl de
+  uitkomst een map noemt; de zin "de derde notitie" kan bij een misvormd aanbod de verkeerde noemen; een leesfout bij
+  de start zet het opslaan voor die looptijd stil zonder dat de gebruiker het hoort.

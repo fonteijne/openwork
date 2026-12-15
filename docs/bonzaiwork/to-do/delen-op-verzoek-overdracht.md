@@ -4,10 +4,12 @@ Geschreven op 15 december 2026, midden in fase 5, voor wie de bouw in een nieuwe
 daarna `delen-op-verzoek-bouwplan.md` (hoe de bouw loopt en wat de regie-agent doet) en
 `delen-op-verzoek-afwijkingen.md` (elke afwijking, met wat er later nog moet).
 
-**Bijgewerkt later op dezelfde dag:** de bouw is in dezelfde sessie voortgezet. De lijsten met open punten
-hieronder zijn daardoor deels achterhaald: de oplosrondes van de app en twee van de server zijn gedaan en gepusht.
-Wat nu open staat, staat in `delen-op-verzoek-fase5/bevindingen-ronde7-server.md` en in de afwijkingen (B30, G73
-tot en met G77). De rest van dit document klopt nog als oriëntatie.
+**Bijgewerkt later op dezelfde dag:** de bouw is in dezelfde sessie voortgezet en fase 5 is gebouwd, gereviewd en
+gepusht tot aan het stoppunt. De lijsten met open punten hieronder zijn daardoor achterhaald. Wat de reviews vonden en
+wat ermee gedaan is, staat in `delen-op-verzoek-fase5/` (de laatste twee: `bevindingen-ronde7-server.md` en
+`bevindingen-ronde8.md`); wat is blijven staan, staat in de afwijkingen (P22 tot en met P37, B26 tot en met B30,
+G62 tot en met G89). Wat nog moet: de vrijgave van fase 5 door de gebruiker, en daarna fase 6. De rest van dit
+document klopt nog als oriëntatie op hoe de bouw loopt.
 
 ## Waar het staat
 
