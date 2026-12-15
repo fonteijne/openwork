@@ -2,8 +2,11 @@ import { expect, test } from "bun:test";
 
 import { APP_RULES } from "../src/personal.ts";
 import {
-  appendsTo, hiddenLine, noteProblem, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
+  appendsTo, hiddenLine, notesProblems, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
 } from "../src/share.ts";
+
+/** One new note through the rules of a proposal. */
+const noteProblem = (path: string, content: string) => notesProblems([{ path, content, existing: false, already: null }])[0] ?? null;
 
 // --- de padregel (R5, D6) -------------------------------------------------------------------------
 
@@ -11,10 +14,11 @@ test("de padregel weigert elke plek waar een notitie bij een collega meer dan te
   const refused: Array<[string, string]> = [
     // De vorm die git vastlegt, en namen die niet op elk systeem kunnen.
     ["", "form"], ["/x.md", "form"], ["a//x.md", "form"], ["./x.md", "form"], ["a/../x.md", "form"], ["x.md/", "form"],
-    ["a:b.md", "form"], ["Aux.md", "form"], ["con.md", "form"], ["map/NUL.md", "form"], ["a\\b.md", "form"], ["a*b.md", "form"],
-    ["Notitie.md ", "form"], ["Notitie.md.", "form"], ["map /x.md", "form"], ["x\n.md", "hidden_characters"], ["a#b.md", "form"], ["[x].md", "form"],
+    ["a:b.md", "name_characters"], ["Aux.md", "name_reserved"], ["con.md", "name_reserved"], ["map/NUL.md", "name_reserved"], ["a\\b.md", "name_characters"], ["a*b.md", "name_characters"],
+    ["CONIN$.md", "name_reserved"], ["a/conout$.md", "name_reserved"], ["GIT~1/x.md", "name_git"], ["Notities  oud/x.md", "name_spaces"],
+    ["Notitie.md ", "form"], ["Notitie.md.", "name_edges"], ["map /x.md", "form"], ["x\n.md", "hidden_characters"], ["a#b.md", "name_characters"], ["[x].md", "name_characters"],
     // NFD in plaats van NFC.
-    ["Café.md", "form"],
+    ["Café.md", "name_not_nfc"],
     [`${"a".repeat(60)}/${"b".repeat(60)}/${"c".repeat(60)}/${"d".repeat(30)}.md`, "too_long"],
     // Geen Markdown.
     ["opencode.json", "not_note"], ["notities/x.txt", "not_note"], ["script.sh", "not_note"], ["x.MD.js", "not_note"],
@@ -29,13 +33,13 @@ test("de padregel weigert elke plek waar een notitie bij een collega meer dan te
     ["HARNESS/x.md", "harness"], ["harness/vault/note-create.md", "harness"], ["_system/Registry.md", "system"], ["_SYSTEM/templates/Project.md", "system"],
   ];
   for (const [path, why] of refused) expect([path, sharedPathRefusal(path)]).toEqual([path, why]);
-  for (const path of ["_system/Index.md", "10 Projects/Alfa/Alfa.md", "10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg.md", "taken.md", "Notitie .md", "Café.md", "Git~1/x.md", "todo~1.md"]) {
+  for (const path of ["_system/Index.md", "10 Projects/Alfa/Alfa.md", "10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg.md", "taken.md", "Notitie .md", "Café.md", "Git~2/x.md", "todo~1.md"]) {
     expect([path, sharedPathRefusal(path)]).toEqual([path, null]);
   }
   const longest = `${"a".repeat(79)}/${"b".repeat(79)}/${"c".repeat(SHARE_PATH_MAX - 163)}.md`;
   expect([longest.length, sharedPathRefusal(longest)]).toEqual([SHARE_PATH_MAX, null]);
   expect(sharedPathRefusal(`${longest}x`.replace(/\.mdx$/, "x.md"))).toBe("too_long");
-  expect(sharedPathRefusal(`${"a".repeat(81)}.md`)).toBe("form");
+  expect(sharedPathRefusal(`${"a".repeat(81)}.md`)).toBe("name_too_long");
 });
 
 test("_gedeeld/ voor het pad gaat er één keer af, en niet vaker", () => {
@@ -147,4 +151,45 @@ test("code voor Obsidian in een lijstpunt of citaat, en de andere plug-ins die c
     "```js-engine\nreturn 1\n```", "- ~~~meta-bind-js-view\n{x} as x\n---\nreturn x\n~~~", "```dataviewjs2\nx\n```",
   ]) expect([code, runsInObsidian(code)]).toEqual([code, true]);
   for (const text of ["- ```dataview\nLIST\n```", "```js\nconsole.log(1)\n```", "```meta-bind\nINPUT[toggle:x]\n```"]) expect([text, runsInObsidian(text)]).toEqual([text, false]);
+});
+
+test("een pad dat precies zo bij het team staat, mag bijgewerkt worden ook als de naam niet aan de regel voor nieuwe namen voldoet; de regels voor instructies, werkwijzen en verborgen namen blijven (B6)", () => {
+  for (const path of ["Cafe\u0301.md", "Notities  oud/x.md", `${"a".repeat(81)}.md`, "a:b.md", "map /x.md", `${"é".repeat(70)}/${"é".repeat(70)}.md`]) {
+    expect([path, sharedPathRefusal(path, false)]).not.toEqual([path, null]);
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, null]);
+  }
+  for (const [path, why] of [["AGENTS.md", "instructions"], ["HARNESS/x.md", "harness"], ["_system/Registry.md", "system"], [".github/x.md", "hidden"], ["a\u202eb.md", "hidden_characters"], ["x.txt", "not_note"], ["a/../x.md", "form"]] as const) {
+    expect([path, sharedPathRefusal(path, true)]).toEqual([path, why]);
+  }
+});
+
+test("de lengte van een nieuw pad telt in UTF-8-bytes, het strengst van wat de systemen tellen (C10)", () => {
+  const ascii = `${"a".repeat(79)}/${"b".repeat(79)}/${"c".repeat(SHARE_PATH_MAX - 163)}.md`;
+  expect(sharedPathRefusal(ascii)).toBeNull();
+  // 70 + 1 + 70 + 3 code points, but every é is two bytes: 284 bytes.
+  expect(sharedPathRefusal(`${"é".repeat(70)}/${"é".repeat(70)}.md`)).toBe("too_long");
+  expect(sharedPathRefusal(`${"😀a".repeat(25)}/${"😀a".repeat(25)}.md`)).toBe("too_long");
+});
+
+test("twee schrijfwijzen van één map of notitie in één voorstel, of een notitie waar een andere een map heeft: geweigerd (C4)", () => {
+  const notes = (...paths: string[]) => paths.map((path) => ({ path, content: "# x\n", existing: false, already: null }));
+  expect(notesProblems(notes("Notities/a.md", "notities/b.md"))).toEqual([{ problem: "spelling", path: "notities/b.md", other: "Notities" }]);
+  expect(notesProblems(notes("10 Projects/Alfa/a.md", "10 projects/Alfa/b.md"))).toMatchObject([{ problem: "spelling", other: "10 Projects" }]);
+  expect(notesProblems(notes("a.md", "a.md/x.md"))).toMatchObject([{ problem: "spelling", path: "a.md/x.md", other: "a.md" }]);
+  expect(notesProblems(notes("a/x.md", "a.md", "A.md"))).toMatchObject([{ problem: "spelling", path: "A.md", other: "a.md" }]);
+  expect(notesProblems(notes("a.md", "a.md"))).toMatchObject([{ problem: "spelling", path: "a.md", other: "a.md" }]);
+  expect(notesProblems(notes("Notities/a.md", "Notities/b.md", "Notities/sub/c.md"))).toEqual([]);
+});
+
+test("een geheim in de titel: geweigerd, want de titel komt in de geschiedenis van het team (C5)", () => {
+  expect(titleProblem(`Overleg ghp_${"a1B2c3D4e5".repeat(4)}`)).toBe("secret");
+  expect(titleProblem(`sleutel sk-ant-${"A".repeat(30)}`)).toBe("secret");
+  expect(titleProblem("Overleg over de sleutel van het kantoor")).toBeNull();
+});
+
+test("bij een samenvoegsel telt alleen code voor Obsidian die er nieuw in komt (C7)", () => {
+  const team = "# Taken\n\n```dataviewjs\ndv.view()\n```\n- [ ] een\n- [ ] collega %>\n";
+  expect(runsInObsidian(`${team}- [ ] van mij\n`, team)).toBe(false);
+  expect(runsInObsidian("# Taken\n\n- [ ] <% tp.file.include('x')\n- [ ] collega %>\n", team)).toBe(true);
+  expect(runsInObsidian("# Taken\n\n```dataviewjs\ndv.view()\n- [ ] van mij\n```\n", team)).toBe(true);
 });

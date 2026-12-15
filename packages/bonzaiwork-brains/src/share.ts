@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { folderNameProblem, SHARED_FOLDER, type FolderNameProblem } from "@bonzaiwork/policy";
 
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 import { scanForSecrets } from "./secrets.ts";
@@ -43,7 +43,9 @@ export type ShareState =
  */
 export type ShareProblem =
   | "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access"
-  | "layer_gone" | "unknown";
+  | "layer_gone" | "unknown"
+  /** In wat het team al had staat een teken dat BonzaiWork niet doorlaat (D2): `path` en `line` zeggen waar. */
+  | "hidden_characters";
 
 export type ShareOutcome = {
   at: number;
@@ -172,7 +174,11 @@ export const SHARE_TOOL = {
 
 // --- de regels -----------------------------------------------------------------------------------
 
-/** Een pad in de gedeelde laag is hoogstens zo lang (de kloon staat diep in de map van de app; Windows). */
+/**
+ * Een nieuw pad in de gedeelde laag is hoogstens zo lang, in UTF-8-bytes (C10): het strengst van wat de systemen
+ * tellen (Windows telt UTF-16-eenheden, Linux en macOS bytes, 255 per naam), en de kloon staat diep in de map van
+ * de app.
+ */
 export const SHARE_PATH_MAX = 200;
 
 /** De namen die een engine als instructie laadt, op elke diepte (v1 alle drie, v2 `AGENTS.md`). */
@@ -181,7 +187,9 @@ const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
 /** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
 export type SharedPathRefusal =
   | "hidden_characters" // een teken dat niets toont of de tekst anders toont (`HIDDEN_CHARACTER`)
-  | "form" // niet in de ene vorm die git vastlegt, of een naam die niet op elk systeem kan
+  | "form" // niet in de ene vorm die git vastlegt: leeg, een leeg deel, `.` of `..`, een deel dat op een spatie eindigt
+  | `name_${FolderNameProblem}` // een nieuwe naam die niet op elk systeem kan (`folderNameProblem`), met de regel die faalt
+  | "name_git" // `git~1`: git weigert die naam overal (de Windows-kortnaam van `.git`)
   | "too_long"
   | "not_note" // geen Markdown
   | "hidden" // een deel dat met een punt begint
@@ -190,24 +198,29 @@ export type SharedPathRefusal =
   | "harness" // de werkwijzen van het team
   | "system"; // `_system/` behalve `Index.md`
 
-/** Een deel van een pad dat op elk systeem zo kan heten: `projectFolderName` laat het ongewijzigd. */
-function plainName(part: string): boolean {
-  const named = projectFolderName(part);
-  return named.ok && named.folderName === part;
-}
-
 /**
  * De padregel van delen (R5, D6): de regel van het persoonlijke brein (`personalRefuses`, met de naamvergelijking
  * `pathKey` van fase 4) met daarbovenop wat een collega als instructie of werkwijze zou volgen. Zo komt niets wat
  * BonzaiWork deelt bij een collega als skill, commando, agent, plugin, configuratie of instructie terecht.
  * Het pad is zonder `_gedeeld/` (`sharedPath`).
+ *
+ * `existing`: dit pad staat precies zo in de stand van het team (B6). Dan mag het bijgewerkt worden ook als de naam
+ * niet aan de regel voor nieuwe namen voldoet (NFD, een dubbele spatie, te lang): die regel en de lengte vervallen.
+ * Alles wat een collega als instructie of werkwijze volgt, verborgen namen en onzichtbare tekens blijven geweigerd.
  */
-export function sharedPathRefusal(path: string): SharedPathRefusal | null {
+export function sharedPathRefusal(path: string, existing = false): SharedPathRefusal | null {
   if (HIDDEN_CHARACTER.test(path)) return "hidden_characters";
-  if (!path || !normalPath(path) || unsafePath(path)) return "form";
-  if (path.split("/").some((part) => part.startsWith("."))) return "hidden";
-  if (!path.split("/").every(plainName)) return "form";
-  if (Array.from(path).length > SHARE_PATH_MAX) return "too_long";
+  if (!path || !normalPath(path) || (!existing && unsafePath(path))) return "form";
+  const parts = path.split("/");
+  if (parts.some((part) => part.startsWith("."))) return "hidden";
+  if (!existing) {
+    for (const part of parts) {
+      const problem = folderNameProblem(part);
+      if (problem) return `name_${problem}`;
+      if (part.toLowerCase() === "git~1") return "name_git";
+    }
+    if (Buffer.byteLength(path) > SHARE_PATH_MAX) return "too_long";
+  }
   const keys = pathKey(path).split("/");
   if (keys.some((key) => key === SHARED_FOLDER.toLowerCase() || key === KEPT_FOLDER)) return "app_folder";
   if (keys.some((key) => INSTRUCTION_NAMES.includes(key))) return "instructions";
@@ -283,32 +296,70 @@ export function noteText(content: string, previous: string | null): string {
   return crlf ? ended.replace(/\n/g, "\r\n") : ended;
 }
 
-/** Wat een notitie tegenhoudt, met het pad (en bij een geheim de regel, nooit de tekst). */
+/** Wat een notitie of een voorstel tegenhoudt, met het pad (en bij een geheim of een onzichtbaar teken de regel, nooit de tekst). */
 export type NoteProblem =
   | { problem: "hidden_characters"; path: string; line: number }
   | { problem: "unsafe_path"; path: string; refusal: SharedPathRefusal }
   | { problem: "too_large"; path: string }
-  | { problem: "secret"; path: string; line: number | null; reason: string };
+  | { problem: "secret"; path: string; line: number | null; reason: string }
+  | { problem: "obsidian"; path: string }
+  /** Twee notities op één pad of in één map, in twee schrijfwijzen, of een notitie waar een andere een map heeft (C4). */
+  | { problem: "spelling"; path: string; other: string }
+  | { problem: "total" };
 
-/**
- * De padregel, de grens per notitie en de geheimen (D4, D7): bij het voorstel, en bij het akkoord op wat er
- * werkelijk geschreven wordt (ook het samenvoegsel van D9).
- */
-export function noteProblem(path: string, content: string): NoteProblem | null {
-  const refusal = sharedPathRefusal(path);
-  if (refusal) return { problem: "unsafe_path", path, refusal };
-  if (Buffer.byteLength(content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path };
-  const hidden = hiddenLine(content);
-  if (hidden !== null) return { problem: "hidden_characters", path, line: hidden };
-  const secret = scanForSecrets([{ path, content }])[0];
-  return secret ? { problem: "secret", path, line: secret.line ?? null, reason: secret.reason } : null;
+/** Eén notitie zoals hij gaat: `existing` het pad staat precies zo bij het team; `already` de tekst van het team waarmee hij is samengevoegd (D9). */
+export type CheckedNote = { path: string; content: string; existing: boolean; already: string | null };
+
+/** De padregel, de grens per notitie, onzichtbare tekens en de geheimen van één notitie. */
+function noteProblem(note: CheckedNote): NoteProblem | null {
+  const refusal = sharedPathRefusal(note.path, note.existing);
+  if (refusal) return { problem: "unsafe_path", path: note.path, refusal };
+  if (Buffer.byteLength(note.content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path: note.path };
+  const hidden = hiddenLine(note.content);
+  if (hidden !== null) return { problem: "hidden_characters", path: note.path, line: hidden };
+  const secret = scanForSecrets([{ path: note.path, content: note.content }])[0];
+  if (secret) return { problem: "secret", path: note.path, line: secret.line ?? null, reason: secret.reason };
+  return runsInObsidian(note.content, note.already) ? { problem: "obsidian", path: note.path } : null;
 }
 
-/** Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, of niet één regel zonder stuurtekens. */
-export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | null {
+/**
+ * Alle regels voor de notities van een voorstel, op één plek (D4, A3): bij het voorstel, en bij het akkoord op wat er
+ * werkelijk geschreven wordt (ook het samenvoegsel van D9, C7): per notitie de padregel, de grens, onzichtbare tekens,
+ * geheimen en code voor Obsidian; binnen het voorstel geen pad of map in twee schrijfwijzen (`pathKey`, C4) en geen
+ * notitie waar een andere een map heeft; en samen hoogstens `SHARE_LIMITS.totalBytes`.
+ */
+export function notesProblems(notes: readonly CheckedNote[]): NoteProblem[] {
+  const problems: NoteProblem[] = [];
+  const seen = new Map<string, { name: string; file: boolean }>();
+  for (const note of notes) {
+    const problem = noteProblem(note);
+    if (problem) {
+      problems.push(problem);
+      continue;
+    }
+    const parts = note.path.split("/");
+    for (let at = 1; at <= parts.length; at += 1) {
+      const name = parts.slice(0, at).join("/");
+      const file = at === parts.length;
+      const key = pathKey(name);
+      const other = seen.get(key);
+      if (!other) seen.set(key, { name, file });
+      else if (other.name !== name || other.file !== file || file) {
+        problems.push({ problem: "spelling", path: note.path, other: other.name });
+        break;
+      }
+    }
+  }
+  if (notes.reduce((sum, note) => sum + Buffer.byteLength(note.content), 0) > SHARE_LIMITS.totalBytes) problems.push({ problem: "total" });
+  return problems;
+}
+
+/** Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, niet één regel zonder onzichtbare tekens, of met iets wat op een sleutel lijkt (C5). */
+export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | "secret" | null {
   if (!title.trim()) return "empty";
   if (HIDDEN_CHARACTER.test(title)) return "not_one_line";
-  return Array.from(title.trim()).length > SHARE_LIMITS.titleChars ? "too_long" : null;
+  if (Array.from(title.trim()).length > SHARE_LIMITS.titleChars) return "too_long";
+  return scanForSecrets([{ path: "", content: title }]).length ? "secret" : null;
 }
 
 /**

@@ -173,7 +173,7 @@ test("wat het hulpmiddel weigert, zegt het per pad, en er komt geen kaart; een t
   for (const titel of ["", "a\nb", "x".repeat(101)]) expect((await tool(host, { titel, notities: [{ pad: "a.md", inhoud: "x" }] }, "ses_alfa")).isError).toBe(true);
   expect((await tool(host, { titel: "x", notities: [] }, "ses_alfa")).text).toContain("Bied 1 tot 20 notities");
   expect((await tool(host, { titel: "x", notities: Array.from({ length: 21 }, (_, at) => ({ pad: `n${at}.md`, inhoud: "x" })) }, "ses_alfa")).isError).toBe(true);
-  expect((await tool(host, { titel: "x", notities: [{ pad: "a.md", inhoud: "x" }, { pad: "A.md", inhoud: "y" }] }, "ses_alfa")).text).toContain("twee keer");
+  expect((await tool(host, { titel: "x", notities: [{ pad: "a.md", inhoud: "x" }, { pad: "A.md", inhoud: "y" }] }, "ses_alfa")).text).toContain("A.md botst met a.md in dit voorstel");
   expect(await shares()).toEqual([]);
   const huge = await tool(host, {}, "ses_alfa", JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: SHARE_TOOL_NAME, arguments: { titel: "x", notities: [{ pad: "a.md", inhoud: "a".repeat(SHARE_LIMITS.requestBytes) }] } } }));
   expect(huge.status).toBe(413);
@@ -339,4 +339,47 @@ test("regeleinden: wat op de kaart staat, zijn de bytes die gaan; een notitie di
   expect(await teamFile("notities/windows.md")).toBe("# Van Windows\r\n\r\nRegel\r\nErbij\r\n");
   expect(await teamFile("notities/nieuw.md")).toBe("a\nb\n");
   expect((await tool(host, { titel: "Los", notities: [{ pad: "a.md", inhoud: "a\rb" }] }, "ses_alfa")).text).toContain("onzichtbaar teken");
+});
+
+test("de grootte telt op de tekst die echt gaat: met de regeleinden van het team past hij niet, dus geen kaart die pas bij de klik mislukt (B5)", async () => {
+  const { host } = await started();
+  await world.seed({ "notities/windows.md": "# Van Windows\r\n" }, "collega");
+  await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
+  // 200 000 bytes with \n, 300 000 with \r\n: over the limit of 256 KiB only as it goes.
+  const content = "a\n".repeat(100_000);
+  const answer = await tool(host, { titel: "Groot", notities: [{ pad: "notities/windows.md", inhoud: content }] }, "ses_alfa");
+  expect(answer.isError).toBe(true);
+  expect(answer.text).toContain("notities/windows.md is te groot om te delen");
+  expect(await shares()).toEqual([]);
+});
+
+test("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
+  const { host } = await started();
+  const nfd = "notities/Café  overleg.md";
+  await world.seed({ [nfd]: "# Overleg\n" }, "collega");
+  await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
+  const updated = await tool(host, { titel: "Bijgewerkt", notities: [{ pad: nfd, inhoud: "# Overleg\n\nErbij.\n" }] }, "ses_alfa");
+  expect(updated.isError).toBe(false);
+  const [share] = await shares();
+  expect(share.notes).toMatchObject([{ path: nfd, previous: "# Overleg\n" }]);
+  expect((await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } })).body.share).toMatchObject({ state: "shared" });
+  expect(await teamFile(nfd)).toBe("# Overleg\n\nErbij.\n");
+  const fresh = await tool(host, { titel: "Nieuw", notities: [{ pad: "notities/Nieuw  overleg.md", inhoud: "# x\n" }, { pad: "notities/a:b.md", inhoud: "# x\n" }] }, "ses_alfa2");
+  expect(fresh.text).toContain("notities/Nieuw  overleg.md bevat twee spaties achter elkaar");
+  expect(fresh.text).toContain("notities/a:b.md bevat een teken dat niet in een naam mag");
+});
+
+test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar teken dat het team al had: geen kaart, en de zin zegt wat er aan de hand is (C5, C4, D2)", async () => {
+  const { host } = await started();
+  const key = `ghp_${"a1B2c3D4e5".repeat(4)}`;
+  const titled = await tool(host, { titel: `Overleg ${key}`, notities: [{ pad: "a.md", inhoud: "# A\n" }] }, "ses_alfa");
+  expect(titled.text).toContain("In de titel staat iets wat op een wachtwoord of sleutel lijkt");
+  expect(titled.text).not.toContain(key);
+  const spelled = await tool(host, { titel: "Twee", notities: [{ pad: "Notities/a.md", inhoud: "# A\n" }, { pad: "notities/b.md", inhoud: "# B\n" }] }, "ses_alfa");
+  expect(spelled.text).toContain("notities/b.md botst met Notities in dit voorstel");
+  await world.seed({ "taken.md": "# Taken\n- [ ] collega ‮verborgen\n" }, "collega");
+  await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
+  const hidden = await tool(host, { titel: "Taak", notities: [{ pad: "taken.md", inhoud: "# Taken\n- [ ] collega ‮verborgen\n- [ ] van mij\n" }] }, "ses_alfa");
+  expect(hidden.text).toContain("In taken.md van het team (regel 2) staat al een onzichtbaar teken");
+  expect(await shares()).toEqual([]);
 });

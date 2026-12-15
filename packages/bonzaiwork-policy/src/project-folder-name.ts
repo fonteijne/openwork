@@ -37,3 +37,23 @@ export function projectFolderName(name: string): ProjectFolderName {
 export function sameFolderName(a: string, b: string): boolean {
   return a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
 }
+
+/** Which rule a name breaks (`folderNameProblem`). */
+export type FolderNameProblem = "not_nfc" | "characters" | "spaces" | "edges" | "no_letters" | "reserved" | "too_long";
+
+/**
+ * Why `projectFolderName` would not take this name as it stands, by the same rules, or null when it would (then
+ * `projectFolderName(name)` gives the name itself): not NFC, a character that is not allowed, white space other than
+ * single spaces, a dot or space at an edge, no letter or digit, a name Windows reserves, or longer than
+ * `PROJECT_FOLDER_NAME_MAX`. So a caller can say what is wrong (delen-op-verzoek fase 5, B6).
+ */
+export function folderNameProblem(name: string): FolderNameProblem | null {
+  if (name !== name.normalize("NFC")) return "not_nfc";
+  if (new RegExp(UNSAFE_RUN.source, "u").test(name)) return "characters";
+  if (name.replace(new RegExp(WHITESPACE_RUN.source, "gu"), " ") !== name) return "spaces";
+  if (new RegExp(EDGE_DOTS_AND_SPACES.source, "u").test(name)) return "edges";
+  if (!LETTER_OR_DIGIT.test(name)) return "no_letters";
+  const named = projectFolderName(name);
+  if (!named.ok) return named.reason === "too_long" ? "too_long" : "reserved";
+  return named.folderName === name ? null : "characters";
+}

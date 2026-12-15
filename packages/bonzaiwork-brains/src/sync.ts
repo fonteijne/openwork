@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
-import { noteProblem, SHARE_LIMITS, type ShareNote, type ShareProblem } from "./share.ts";
+import { hiddenLine, notesProblems, SHARE_LIMITS, type CheckedNote, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -1338,6 +1338,8 @@ export class BrainSync {
     return this.lock(async () => {
       if (this.disposed) return failed("layer_gone");
       if (!this.receives || !await this.guard()) return failed("not_clean");
+      // The title on the card goes into the team's history too (C5).
+      if (scanForSecrets([{ path: "", content: input.message }]).length) return failed("secret");
       // What is in the clone of ours while it is not the team's: put back on any error, also one nobody expected (B8).
       let written: { before: string; plan: Planned[] } | null = null;
       try {
@@ -1425,25 +1427,36 @@ export class BrainSync {
    */
   private async planNotes(notes: readonly TeamNote[]): Promise<Planned[] | TeamSend> {
     const team = await this.teamPaths(notes.map((note) => note.path));
-    const plan: Planned[] = [];
+    const plan: Array<Planned & CheckedNote & { team: string | null }> = [];
     for (const [at, note] of notes.entries()) {
-      const { refusal, base: current } = team[at];
+      const { refusal, base: current, previous } = team[at];
       if (refusal) return failed(refusal.kind === "too_large" ? "too_large" : "unsafe_path", note.path);
       let content = note.content;
       let object = await this.blobOf(content);
+      let already: string | null = null;
       if (current !== note.base && current !== object) {
         if (!note.appends || current === null) return { state: "conflict", path: note.path, by: await this.lastAuthor([note.path]) };
         const merged = await this.run(["merge-file", "--union", "-p", "--object-id", await this.blobOf(content, true), note.base ?? await this.blobOf("", true), current]);
         if (merged.exitCode !== 0) return failed("unknown", note.path);
         content = merged.stdout;
         object = await this.blobOf(content);
+        // Code for Obsidian the team had already is the team's; what the merge makes new is not (C7).
+        already = previous;
       }
       if (object === current) continue;
-      const problem = noteProblem(note.path, content);
-      if (problem) return failed(problem.problem === "hidden_characters" ? "unknown" : problem.problem, note.path, problem.problem === "secret" || problem.problem === "hidden_characters" ? problem.line : null);
-      plan.push({ path: note.path, content, object });
+      plan.push({ path: note.path, content, object, existing: current !== null, already, team: previous });
     }
-    return plan;
+    // The same rules as at the proposal, on what is really written now (A3, D4): also the merge, the total, two spellings.
+    const [problem] = notesProblems(plan);
+    if (!problem) return plan.map(({ path, content, object }) => ({ path, content, object }));
+    if (problem.problem === "total") return failed("too_large");
+    if (problem.problem === "too_large" || problem.problem === "secret") return failed(problem.problem, problem.path, problem.problem === "secret" ? problem.line : null);
+    if (problem.problem === "hidden_characters") {
+      // Usually the team's own text, in a note both added to (D2): say where it is in the team's note.
+      const team = plan.find((note) => note.path === problem.path)?.team ?? null;
+      return failed("hidden_characters", problem.path, (team === null ? null : hiddenLine(team)) ?? problem.line);
+    }
+    return failed(problem.problem === "obsidian" ? "unknown" : "unsafe_path", problem.path);
   }
 
   /**

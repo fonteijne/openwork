@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName } from "../src/index.ts";
+import { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName } from "../src/index.ts";
 
 const folder = (name: string): string | null => {
   const result = projectFolderName(name);
@@ -94,5 +94,18 @@ describe("sameFolderName", () => {
   test("NFC against NFD", () => {
     expect(sameFolderName("café", "café")).toBe(true);
     expect(sameFolderName("Café", "café")).toBe(true);
+  });
+});
+
+describe("folderNameProblem", () => {
+  test("says which rule a name breaks, and is null exactly when projectFolderName keeps the name as it is", () => {
+    const cases: Array<[string, string | null]> = [
+      ["Notities", null], ["Offertes 2026", null], ["Café", null], ["日本", null], ["a".repeat(80), null], ["todo~1", null],
+      ["Cafe\u0301", "not_nfc"], ["a:b", "characters"], ["a#b", "characters"], ["a\tb", "characters"], ["a\\b", "characters"],
+      ["a  b", "spaces"], ["a\u00a0b", "spaces"], [" a", "edges"], ["a.", "edges"], [".a", "edges"], ["-", "no_letters"], ["", "no_letters"],
+      ["con", "reserved"], ["CONIN$", "reserved"], ["nul .md", "reserved"], ["a".repeat(81), "too_long"],
+    ];
+    for (const [name, problem] of cases) expect([name, folderNameProblem(name)]).toEqual([name, problem]);
+    for (const [name] of cases) expect([name, folderNameProblem(name) === null]).toEqual([name, folder(name) === name]);
   });
 });

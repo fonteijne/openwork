@@ -145,5 +145,5 @@ export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: str
  */
 export const SHARED_FOLDER = "_gedeeld";
 
-export { PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type ProjectFolderName } from "./project-folder-name.ts";
+export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";

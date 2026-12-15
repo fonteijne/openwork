@@ -5,12 +5,12 @@ import { basename, dirname, join } from "node:path";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
 import {
-  appendsTo, NOT_SHARED_FOLDER, noteProblem, noteText, runsInObsidian, SHARE_LIMITS, sharedPath, shareVersion, shareView, titleProblem,
+  appendsTo, hiddenLine, NOT_SHARED_FOLDER, notesProblems, noteText, SHARE_LIMITS, sharedPath, shareVersion, shareView, titleProblem,
   type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal, type ShareProposalView,
   type ShareRouteError, type ShareState,
 } from "./share.ts";
 import { stampOf, type Author, type BrainSync, type TeamRefusal, type TeamSend } from "./sync.ts";
-import { isRecord, pathKey } from "./trust.ts";
+import { isRecord } from "./trust.ts";
 
 /**
  * Delen op verzoek, fase 5: the share proposals and what happens with them (D1 to D3, D8 to D15). The AI offers
@@ -51,7 +51,7 @@ export type ShareDecision = { ok: true; share: ShareProposalView } | { ok: false
 export const SHARE_KEPT_MS = 24 * 60 * 60_000;
 
 const STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "conflict", "failed", "rejected"];
-const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown"];
+const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown", "hidden_characters"];
 
 const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -86,19 +86,26 @@ function readShare(value: unknown): ShareProposal | null {
   return { id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome), sent };
 }
 
-/** The sentence for the AI for a problem of a note (D14). */
-function noteSentence(problem: NoteProblem): string {
-  if (problem.problem === "hidden_characters") return SHARE_MESSAGES.hiddenCharacters(problem.path, problem.line);
+/** The sentence for the AI for a problem of a note or of the proposal (D14); `previous` the team's text at a path, if any. */
+function noteSentence(problem: NoteProblem, previous: (path: string) => string | null = () => null): string {
+  if (problem.problem === "hidden_characters") {
+    const team = previous(problem.path);
+    const there = team === null ? null : hiddenLine(team);
+    return there === null ? SHARE_MESSAGES.hiddenCharacters(problem.path, problem.line) : SHARE_MESSAGES.teamHidden(problem.path, there);
+  }
   if (problem.problem === "unsafe_path") return SHARE_MESSAGES.path[problem.refusal](problem.path);
   if (problem.problem === "too_large") return SHARE_MESSAGES.tooLarge(problem.path, SHARE_LIMITS.noteBytes);
-  return SHARE_MESSAGES.secret(problem.path, problem.line, problem.reason);
+  if (problem.problem === "secret") return SHARE_MESSAGES.secret(problem.path, problem.line, problem.reason);
+  if (problem.problem === "obsidian") return SHARE_MESSAGES.obsidian(problem.path);
+  if (problem.problem === "spelling") return SHARE_MESSAGES.spelling(problem.path, problem.other);
+  return SHARE_MESSAGES.total(SHARE_LIMITS.totalBytes);
 }
 
 function teamSentence(path: string, refusal: TeamRefusal): string {
   return refusal.kind === "near_name" ? SHARE_MESSAGES.team.near_name(path, refusal.existing) : SHARE_MESSAGES.team[refusal.kind](path);
 }
 
-/** What the AI offered, read without trusting its shape: the title, the notes (path without `_gedeeld/`), or what is wrong. */
+/** What the AI offered, read without trusting its shape: the title, the notes (path without `_gedeeld/`, text as it goes), or what is wrong with the offer itself. */
 function readOffer(args: Record<string, unknown>): { title: string; notes: Array<{ path: string; content: string }>; problems: string[] } {
   const problems: string[] = [];
   const title = typeof args.titel === "string" ? args.titel.trim() : "";
@@ -114,28 +121,7 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
     }
     notes.push({ path: sharedPath(item.pad.trim()), content: noteText(item.inhoud, null) });
   }
-  problems.push(...offerProblems(notes));
   return { title, notes, problems };
-}
-
-/**
- * The rules for the notes themselves, at the proposal and again at the click (D4): the path rule, the limits, the
- * secrets, code for Obsidian (R6), the total, and no two notes on one path in any spelling.
- */
-function offerProblems(notes: ReadonlyArray<{ path: string; content: string }>): string[] {
-  const problems: string[] = [];
-  const seen = new Set<string>();
-  for (const note of notes) {
-    const problem = noteProblem(note.path, note.content);
-    if (problem) problems.push(noteSentence(problem));
-    else if (runsInObsidian(note.content)) problems.push(SHARE_MESSAGES.obsidian(note.path));
-    const key = pathKey(note.path);
-    if (seen.has(key)) problems.push(SHARE_MESSAGES.twice(note.path));
-    seen.add(key);
-  }
-  const total = notes.reduce((sum, note) => sum + Buffer.byteLength(note.content), 0);
-  if (total > SHARE_LIMITS.totalBytes) problems.push(SHARE_MESSAGES.total(SHARE_LIMITS.totalBytes));
-  return problems;
 }
 
 export function createSharing(host: SharingHost) {
@@ -318,7 +304,11 @@ export function createSharing(host: SharingHost) {
       const layer = workspaceId ? host.layer(workspaceId) : null;
       if (!workspaceId || !layer) return refuse(SHARE_MESSAGES.noLayer);
       const offer = readOffer(args);
-      if (offer.problems.length) return refuse(SHARE_MESSAGES.refused(offer.problems));
+      // Before a path goes to git: every rule, all at once, except that a name may be one the team has already (B6);
+      // an invisible character in the text is said once the team's text is known (it may be the team's, D2).
+      const early = notesProblems(offer.notes.map((note) => ({ ...note, existing: true, already: null })))
+        .filter((problem) => problem.problem !== "hidden_characters").map((problem) => noteSentence(problem));
+      if (offer.problems.length || early.length) return refuse(SHARE_MESSAGES.refused([...offer.problems, ...early]));
       const busy = () => shares.some((share) => share.chatId === chatId && (share.state === "sharing" || share.state === "waiting"));
       if (busy()) return refuse(SHARE_MESSAGES.busy);
       await host.refresh(workspaceId);
@@ -327,6 +317,9 @@ export function createSharing(host: SharingHost) {
       const refused = team.flatMap((found) => (found.refusal ? [teamSentence(found.path, found.refusal)] : []));
       if (refused.length) return refuse(SHARE_MESSAGES.refused(refused));
       const notes: ShareNote[] = offer.notes.map((note, at) => ({ ...note, content: noteText(note.content, team[at].previous), base: team[at].base, previous: team[at].previous, appends: appendsTo(note.path) }));
+      // Again on the text as it goes (its line ends can be the team's, B5), with the names the team has (B6).
+      const late = notesProblems(notes.map((note) => ({ path: note.path, content: note.content, existing: note.base !== null, already: null })));
+      if (late.length) return refuse(SHARE_MESSAGES.refused(late.map((problem) => noteSentence(problem, (path) => notes.find((note) => note.path === path)?.previous ?? null))));
       const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, sent: [] };
       // The chat may have shared meanwhile; else a new proposal replaces the open one of this chat (D2): the old id is gone.
       if (busy()) return refuse(SHARE_MESSAGES.busy);

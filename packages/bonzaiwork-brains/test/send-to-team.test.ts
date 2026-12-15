@@ -139,7 +139,7 @@ test("een geheim dat pas in het samenvoegsel staat (van de collega): niets verst
   expect(await clean(layer)).toBe(true);
 });
 
-test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles draaien op het samenvoegsel: een onzichtbaar teken van de collega houdt het tegen", async () => {
+test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles draaien op het samenvoegsel: een onzichtbaar teken van de collega houdt het tegen, met waar het staat (D2)", async () => {
   world = await createWorld();
   await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n" });
   const layer = await world.layer("alfa");
@@ -147,7 +147,7 @@ test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles dr
   const team = "# Taken\n\n- [ ] een\n- [ ] collega \u202everborgen\n";
   await world.seed({ "taken.md": team }, "collega");
   const before = await onTeam();
-  expect(await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n", base)])).toMatchObject({ state: "failed", problem: "unknown", path: "taken.md", line: 5 });
+  expect(await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n", base)])).toEqual({ state: "failed", problem: "hidden_characters", path: "taken.md", line: 4 });
   expect(await onTeam()).toBe(before);
   // Without it: the team's file byte for byte, and only the line the card added.
   await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n- [ ] collega\n" }, "collega");
@@ -324,4 +324,46 @@ test("een onverwachte fout na het vastleggen: niets van ons blijft in de kloon, 
   expect(sent).toEqual({ state: "shared", commit: await onTeam() });
   expect(await teamFile("notities/kaart.md")).toBe("# Kaart\n");
   expect(await clean(other)).toBe(true);
+});
+
+test("twee schrijfwijzen van één map in één voorstel gaan ook bij het akkoord niet, en het delen in die map zit daarna niet vast (C4)", async () => {
+  world = await createWorld();
+  const layer = await world.layer("alfa");
+  const before = await onTeam();
+  expect(await send(layer, [note("Notities/a.md", "# a\n"), note("notities/b.md", "# b\n")])).toEqual({ state: "failed", problem: "unsafe_path", path: "notities/b.md", line: null });
+  expect(await onTeam()).toBe(before);
+  expect((await layer.sync.teamBase(["notities/c.md", "Notities/c.md"]))?.map((found) => found.refusal)).toEqual([null, null]);
+});
+
+test("samenvoegen dat code voor Obsidian oplevert, of meer dan de grens: niets verstuurd (C7)", async () => {
+  world = await createWorld();
+  await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n" });
+  const layer = await world.layer("alfa");
+  const base = await blob(layer, "taken.md");
+  // A colleague adds `%>` at the same moment we add `<% …`: together they are Templater code.
+  await world.seed({ "taken.md": "# Taken\n\n- [ ] een\n- [ ] collega %>\n" }, "collega");
+  const before = await onTeam();
+  expect(await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] <% tp.file.include('x')\n", base)])).toMatchObject({ state: "failed", problem: "unknown", path: "taken.md" });
+  expect(await onTeam()).toBe(before);
+  // What the team had already is the team's: adding a line to a note with a code block goes.
+  await world.seed({ "taken.md": "# Taken\n\n```dataviewjs\ndv.view()\n```\n- [ ] een\n" }, "collega");
+  const fresh = await blob(layer, "taken.md");
+  await world.seed({ "taken.md": "# Taken\n\n```dataviewjs\ndv.view()\n```\n- [ ] een\n- [ ] collega\n" }, "collega");
+  expect((await send(layer, [note("taken.md", "# Taken\n\n```dataviewjs\ndv.view()\n```\n- [ ] een\n- [ ] van mij\n", fresh)])).state).toBe("shared");
+  // Two halves under the limit, together over it.
+  const big = await blob(layer, "taken.md");
+  const half = (who: string) => Array.from({ length: 4500 }, (_, at) => `- [ ] ${who} ${at} ${"x".repeat(20)}`).join("\n");
+  const current = await teamFile("taken.md");
+  await world.seed({ "taken.md": `${current}${half("collega")}\n` }, "collega");
+  const now = await onTeam();
+  expect(await send(layer, [note("taken.md", `${current}${half("mij")}\n`, big)])).toMatchObject({ state: "failed", problem: "too_large", path: "taken.md" });
+  expect(await onTeam()).toBe(now);
+});
+
+test("een geheim in de titel gaat niet in de geschiedenis van het team, ook niet bij het akkoord (C5)", async () => {
+  world = await createWorld();
+  const layer = await world.layer("alfa");
+  const before = await onTeam();
+  expect(await send(layer, [note("a.md", "# A\n")], `Overleg ghp_${"a1B2c3D4e5".repeat(4)}`)).toEqual({ state: "failed", problem: "secret", path: null, line: null });
+  expect(await onTeam()).toBe(before);
 });
