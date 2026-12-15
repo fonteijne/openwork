@@ -5,13 +5,12 @@ import type { Refusal } from "./trust.ts";
 
 /** What came in, in words, and why it is not taken (SYNC_MESSAGES.incomingRefused). */
 const RUNS = "want het kan iets uitvoeren op deze computer";
-const INCOMING: Record<Refusal, { what: string; why: string }> = {
+const INCOMING: Record<Exclude<Refusal, "excluded">, { what: string; why: string }> = {
   link: { what: "een snelkoppeling naar een andere plek", why: "want het kan bestanden of gegevens van deze computer aan de AI geven" },
   nested: { what: "een map die zijn inhoud van een andere plek haalt", why: RUNS },
   not_markdown: { what: "een bestand dat geen notitie is", why: "want tussen je apparaten gaan alleen notities heen en weer" },
   engine: { what: "een skill, commando of instelling voor de AI", why: "want die blijven op het apparaat waar ze gemaakt zijn" },
   kept_here: { what: "een bestand in een map die nooit gedeeld wordt", why: "want wat daarin staat, blijft op elk apparaat zoals het daar is" },
-  excluded: { what: "een notitie in een map die je op dit apparaat hebt uitgesloten", why: "want wat in een uitgesloten map staat, gaat niet heen en weer" },
   tools: { what: "een hulpmiddel dat iets uitvoert", why: RUNS },
 };
 
@@ -94,7 +93,10 @@ export const SYNC_MESSAGES = {
   /** A note shared before is no regular file here any more (a link): it is not recorded, and an update waits on it (X1). */
   notAFile: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier geen gewone notitie meer maar een snelkoppeling, en die deelt BonzaiWork niet. Maak er weer een gewone notitie van, of haal de snelkoppeling weg, en probeer het opnieuw.`,
   /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
-  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren. ${refusal === "excluded" ? "Wil je die map op dit apparaat toch delen, haal hem dan weg bij Uitgesloten mappen en probeer het opnieuw. Anders helpt alleen weghalen niet, want het staat ook in de geschiedenis: zet je privérepo dan terug naar de stand van vóór dit bestand." : "Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw."}`,
+  incomingRefused: (path: string, refusal: Refusal) => refusal === "excluded"
+    // A folder the user excluded on this device (fase 4, ronde 6, F1).
+    ? `Bijwerken gestopt: er kwam een notitie binnen in een map die je op dit apparaat hebt uitgesloten (${path}). BonzaiWork neemt die niet over, want wat in een uitgesloten map staat, gaat niet heen en weer. Er is niets bijgewerkt en niets verloren. Wil je die map op dit apparaat toch delen, haal hem dan weg bij Uitgesloten mappen en probeer het opnieuw. Anders helpt alleen weghalen niet, want het staat ook in de geschiedenis: zet je privérepo dan terug naar de stand van vóór dit bestand.`
+    : `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw.`,
   /** The personal brain did not take in a file larger than what it shares itself (fase 4, ronde 6, F3). */
   incomingTooLarge: (path: string, limit: number) => `Bijwerken gestopt: er kwam een notitie binnen in je agent die groter is dan ${megabytes(limit)} (${path}). BonzaiWork neemt die niet over, want zo grote bestanden deelt BonzaiWork ook zelf niet. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw.`,
   /** Something of the repository would land on a file of this computer that is not shared, such as one in an excluded folder (W1). */
