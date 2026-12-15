@@ -20,6 +20,21 @@ Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/
 persoonlijke brein. De koppeling tussen werkmap en gedeelde laag staat alleen in `brains.json`: het record met het
 workspace-id van de werkmap als `id` en de kloon als `path`.
 
+**De contextlaag** (delen-op-verzoek fase 4, `src/context-layer.ts`): de werkmap van een project met een gedeelde
+laag heeft `_gedeeld`, een link naar de kloon (op Windows een junction). Een chat in de werkmap leest de laag daar als
+gewone bestanden. In het config-bestand dat upstream voor de werkmap kiest (het eerste van `opencode.jsonc`,
+`opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json`, anders `opencode.jsonc`) zet de server alleen
+`instructions` (`_gedeeld/AGENTS.md`), `skills` en `commands`, met `jsonc-parser`: commentaar, werkmodus,
+verbindingen en plugins blijven staan, net als eigen regels in `instructions` en `skills`; `commands` is van de
+server. Alleen wat uit tekst bestaat komt erin: een skill met alleen Markdown zonder shell-aanroep (`` !`…` ``), zonder links, binnen
+de grenzen (`CONTEXT_LAYER_LIMITS`), een commando zonder shell, en geen naam van een skill of commando van de app of
+van Mijn agent. Agents, plugins en de config van het team worden nooit gekoppeld. De server trekt de werkmap gelijk
+na het toevoegen van de laag, bij het starten, vóór een beurt, periodiek, vóór `brein_lezen` en na "Herstellen".
+Weghalen gaat eerst: de link met `unlink` (nooit recursief), dan de kloon. Staat er op de plek van `_gedeeld` iets
+van de gebruiker, of is de config geen geldige JSONC, dan raakt de server het niet aan. Schrijven in `_gedeeld` en
+in een `opencode.json*` is voor de AI dicht, net als lezen in de laag van een ander project (`*/_gedeeld/*`);
+`_gedeeld` blijft buiten de geschiedenis van het persoonlijke brein.
+
 | Bestand | Wat |
 |---|---|
 | `src/git.ts` | Elke git-aanroep: opgebouwde omgeving, geen config van de gebruiker, `-c`-opties vóór de repo-config (geen hooks, fsmonitor, signing, LFS), alleen SSH (`file://` alleen in tests). Gebruikt de meegeleverde dugite-native-git als `gitDirectory` is gezet, anders git van het `PATH` |
@@ -35,6 +50,7 @@ workspace-id van de werkmap als `id` en de kloon als `path`.
 | `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. `BONZAIWORK_HARNESS=0` zet het uit |
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
+| `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`textOnlySkill`, `textOnlyCommand`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
 | `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken), met de controles van plan §7.4 |

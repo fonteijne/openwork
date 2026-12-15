@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { callBrainTool } from "../src/mcp.ts";
@@ -290,6 +290,132 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   expect(host.reloads).toBeGreaterThan(reloads);
   // And can be added again.
   expect(await addShared("ws_sales", world.url)).toMatchObject({ state: "done" });
+});
+
+// --- the context layer in the werkmap (delen-op-verzoek fase 4, K5) ---------------------------
+
+const TEAM_SKILL = "---\nname: offerte\ndescription: Een offerte maken\n---\n\nSchrijf de offerte.\n";
+const configOf = async (folder: string): Promise<Record<string, unknown>> => {
+  const parsed: unknown = JSON.parse(await readFile(join(folder, "opencode.jsonc"), "utf8"));
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed)) : {};
+};
+const linkIn = async (folder: string) => (await lstat(join(folder, "_gedeeld")).catch(() => null))?.isSymbolicLink() ?? false;
+
+test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór een beurt en na herstellen, ontkoppeld vóór de kloon weggaat", async () => {
+  const { host, personal } = await personalWorld([]);
+  await world.seed({ ".opencode/skills/offerte/SKILL.md": TEAM_SKILL, ".opencode/skills/script/SKILL.md": TEAM_SKILL, ".opencode/skills/script/run.py": "print(1)\n", ".opencode/commands/kort.md": "Kort samenvatten.\n" });
+  const folder = await project(host, "ws_sales", "Sales");
+  const clone = join(world.root, "state-app", "shared", "ws_sales");
+  expect(await addShared("ws_sales", world.url)).toMatchObject({ state: "done" });
+  // Linked before the job said done.
+  expect(await realpath(join(folder, "_gedeeld"))).toBe(await realpath(clone));
+  expect(await readFile(join(folder, "_gedeeld", "AGENTS.md"), "utf8")).toBe("# Team\n");
+  expect(await configOf(folder)).toEqual({
+    instructions: ["_gedeeld/AGENTS.md"], skills: ["_gedeeld/.opencode/skills/offerte"], commands: { kort: { template: "Kort samenvatten.\n" } },
+  });
+
+  // Before a turn: the team's new skill is there, and a link the user threw away is back.
+  await world.seed({ ".opencode/skills/factuur/SKILL.md": TEAM_SKILL });
+  await unlink(join(folder, "_gedeeld"));
+  await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: { sessionId: "ses_s" } });
+  expect(await linkIn(folder)).toBe(true);
+  expect((await configOf(folder)).skills).toEqual(["_gedeeld/.opencode/skills/factuur", "_gedeeld/.opencode/skills/offerte"]);
+
+  // After repairing.
+  await unlink(join(folder, "_gedeeld"));
+  expect((await call("/bonzaiwork/brains/ws_sales/repair", { method: "POST" })).status).toBe(200);
+  expect(await linkIn(folder)).toBe(true);
+
+  // A turn in the werkmap: the personal brain records the werkmap, never what is behind the link.
+  await writeFile(join(folder, "notulen.md"), "# Notulen\n");
+  host.emit({ workspaceId: "ws_sales", sessionId: "ses_s", state: "running" });
+  host.emit({ workspaceId: "ws_sales", sessionId: "ses_s", state: "idle", outcome: "succeeded" });
+  await until(async () => Boolean(holding(await entries("ws_mijn"), "10 Projects/Sales/notulen.md")), "recorded");
+  const history = { cwd: personal, gitDir: join(world.root, "state-app", "history", "ws_mijn.git") };
+  expect((await world.git.ok(["ls-files"], history)).split("\n").filter((path) => path.includes("_gedeeld"))).toEqual([]);
+
+  // The layer goes: first the link (unlink), then the clone. The werkmap and its notes stay.
+  expect((await call("/bonzaiwork/brains/ws_sales", { method: "DELETE" })).body).toEqual({ ok: true });
+  expect(await lstat(join(folder, "_gedeeld")).catch(() => null)).toBeNull();
+  expect(existsSync(clone)).toBe(false);
+  expect(await readFile(join(folder, "notulen.md"), "utf8")).toBe("# Notulen\n");
+  expect(existsSync(join(folder, "Sales.md"))).toBe(true);
+  expect(await configOf(folder)).toEqual({});
+});
+
+test("de laag wordt af en toe en vóór lezen opnieuw gekoppeld; bij het starten ook", async () => {
+  const { host } = await personalWorld([], { fetchEveryMs: 60 });
+  const folder = await project(host, "ws_alfa", "Alfa");
+  await addShared("ws_alfa", world.url);
+  await unlink(join(folder, "_gedeeld"));
+  await until(() => linkIn(folder), "periodic relink");
+  hooks.stop();
+
+  // Before brein_lezen.
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await unlink(join(folder, "_gedeeld"));
+  await hooks.start(host);
+  // Started: the layer is opened and linked again.
+  expect(await linkIn(folder)).toBe(true);
+  await unlink(join(folder, "_gedeeld"));
+  expect((await callBrainTool(hooks.personalAccess, "brein_lezen", { brein: "alfa", pad: "AGENTS.md" })).content[0]?.text).toContain("# Team");
+  expect(await linkIn(folder)).toBe(true);
+});
+
+test("een eigen map _gedeeld in de werkmap blijft van de gebruiker, ook als de laag weggaat", async () => {
+  const { host } = await personalWorld([]);
+  const folder = await project(host, "ws_alfa", "Alfa");
+  await mkdir(join(folder, "_gedeeld"));
+  await writeFile(join(folder, "_gedeeld", "eigen.md"), "# Van mij\n");
+  expect(await addShared("ws_alfa", world.url)).toMatchObject({ state: "done" });
+  expect(await linkIn(folder)).toBe(false);
+  expect(existsSync(join(folder, "opencode.jsonc"))).toBe(false);
+  expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
+  expect(await readFile(join(folder, "_gedeeld", "eigen.md"), "utf8")).toBe("# Van mij\n");
+});
+
+test("de laag weghalen van een project waarvan de workspace al weg is: de link in de werkmap gaat toch, de werkmap blijft", async () => {
+  const { host } = await personalWorld([], { reconcileEveryMs: 30 });
+  const folder = await project(host, "ws_alfa", "Alfa");
+  await addShared("ws_alfa", world.url);
+  expect(await linkIn(folder)).toBe(true);
+  host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
+  await until(async () => {
+    const brains = (await call("/bonzaiwork/brains")).body.brains;
+    return Array.isArray(brains) && brains.length === 1;
+  }, "the layer's sync stopped");
+  expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
+  expect(await lstat(join(folder, "_gedeeld")).catch(() => null)).toBeNull();
+  expect(existsSync(join(folder, "Alfa.md"))).toBe(true);
+});
+
+test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen in de laag van een ander project", async () => {
+  await personalWorld([]);
+  const resources = hooks.enginePolicies().map((policy) => `${policy.action} ${policy.effect} ${policy.resource}`);
+  for (const rule of ["edit:_gedeeld/*", "edit:*/_gedeeld/*", "edit:opencode.json*", "edit:*/opencode.json*", "read:*/_gedeeld/*"]) {
+    expect(resources).toContain(`tool.use deny ${rule}`);
+  }
+  expect(resources).not.toContain("tool.use deny read:_gedeeld/*");
+});
+
+test("de bestanden van de gedeelde laag: wat het team vastlegde, zonder punt-mappen; alleen voor een project met een laag", async () => {
+  const { host } = await personalWorld([]);
+  await world.seed({ "kennis/notitie.md": "# Notitie\n", ".opencode/skills/offerte/SKILL.md": TEAM_SKILL });
+  await project(host, "ws_alfa", "Alfa");
+  expect((await call("/bonzaiwork/brains/ws_alfa/files")).body).toMatchObject({ code: "brain_not_found" });
+  await addShared("ws_alfa", world.url);
+  const clone = join(world.root, "state-app", "shared", "ws_alfa");
+  await writeFile(join(clone, "los.md"), "niet vastgelegd\n");
+  const listed = await call("/bonzaiwork/brains/ws_alfa/files");
+  expect(listed.status).toBe(200);
+  expect(Object.keys(listed.body)).toEqual(["files"]);
+  const files = Array.isArray(listed.body.files) ? listed.body.files : [];
+  expect(files.map((file: { path: string }) => file.path)).toEqual(["AGENTS.md", "_system/Registry.md", "kennis/notitie.md"]);
+  const agents = (await stat(join(clone, "AGENTS.md")));
+  expect(files[0]).toEqual({ path: "AGENTS.md", bytes: agents.size, updatedAt: Math.round(agents.mtimeMs) });
+  expect((await call("/bonzaiwork/brains/ws_mijn/files")).status).toBe(409);
+  expect((await call("/bonzaiwork/brains/ws_mijn/files")).body).toMatchObject({ code: "not_shared" });
+  expect((await call("/bonzaiwork/brains/ws_nope/files")).status).toBe(404);
 });
 
 test("een beurt in een werkmap komt in de geschiedenis van het persoonlijke brein en niet in de kloon", async () => {
