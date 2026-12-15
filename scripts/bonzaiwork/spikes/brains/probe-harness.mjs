@@ -28,11 +28,12 @@ async function engineBinary() {
 const SUB = () => ["subagent", { agent: "general", description: "probe", prompt: "SUBTASK" }];
 
 /**
- * Starts the stand-in model. "DO_<NAME>" in the last user message makes it call the tool that
- * `scripted[NAME](tools, text)` returns as `[name, args]`. Returns `engineConfig(extra)` for the
- * global opencode.json and `start()`, which launches the engine once the folders are written.
+ * The stand-in OpenAI-compatible model both engines talk to, recording each request: "DO_<NAME>" in the last user
+ * message makes it call the tool that `scripted[NAME](tools, text)` returns as `[name, args]` ("DO_SUB" starts a
+ * sub-task); anything else it answers with "Klaar.". `offeredOnly`: only a tool the engine offers is called, as the
+ * v1 probes measure it. Returns its `url`, the `requests` and `close()`.
  */
-export async function createProbe({ root, home, configDir, scripted }) {
+async function startModel(scripted, { offeredOnly = false } = {}) {
   const requests = [];
   let calls = 0;
   const model = createServer(async (request, response) => {
@@ -47,7 +48,7 @@ export async function createProbe({ root, home, configDir, scripted }) {
     const [name, args] = step ? step(tools, text.replaceAll("\\\\", "\\")) : [undefined, undefined];
     response.writeHead(200, { "content-type": "text/event-stream" });
     const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-    if (name) {
+    if (name && (!offeredOnly || tools.includes(name))) {
       chunk({ tool_calls: [{ index: 0, id: `call_${++calls}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
       chunk({}, "tool_calls");
     } else {
@@ -57,11 +58,20 @@ export async function createProbe({ root, home, configDir, scripted }) {
     response.end("data: [DONE]\n\n");
   });
   await new Promise((done) => model.listen(0, "127.0.0.1", done));
-  const modelUrl = `http://127.0.0.1:${model.address().port}/v1`;
+  return { url: `http://127.0.0.1:${model.address().port}/v1`, requests, close: () => model.close() };
+}
+
+/**
+ * Engine v2 with the stand-in model (`startModel`). Returns `engineConfig(extra)` for the global opencode.json and
+ * `start()`, which launches the engine once the folders are written.
+ */
+export async function createProbe({ root, home, configDir, scripted }) {
+  const model = await startModel(scripted);
+  const { requests } = model;
 
   const engineConfig = (extra = {}) => JSON.stringify({
     $schema: "https://opencode.ai/config.json",
-    providers: { standin: { name: "Standin", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: modelUrl, apiKey: "probe", name: "standin" }, models: { m: { name: "M", capabilities: { tools: true, input: ["text"], output: ["text"] }, limit: { context: 128_000, output: 8_192 } } } } },
+    providers: { standin: { name: "Standin", package: "@opencode/ai/providers/openai-compatible", settings: { baseURL: model.url, apiKey: "probe", name: "standin" }, models: { m: { name: "M", capabilities: { tools: true, input: ["text"], output: ["text"] }, limit: { context: 128_000, output: 8_192 } } } } },
     ...extra,
   }, null, 2);
 
@@ -185,40 +195,17 @@ export const v1Bin = process.env.OPENCODE_V1_BIN || join(repoRoot, "apps/desktop
 
 /**
  * Engine v1, the way the v1 probes start it (mcp-session-probe.mjs, kept-copy-probe.mjs): `serve` in `cwd` with a
- * minimal environment under `home`, and a stand-in model in v1's config format. "DO_<NAME>" in the last user message
- * makes the model call the tool that `scripted[NAME](tools, text)` returns as `[name, args]`, if the engine offers
- * it. `engineConfig(extra)` is the config to write as `<cwd>/opencode.json`; `start()` launches the engine once the
- * folders are written.
+ * minimal environment under `home`, and the stand-in model (`startModel`, calling only a tool the engine offers) in
+ * v1's config format. `engineConfig(extra)` is the config to write as `<cwd>/opencode.json`; `start()` launches the
+ * engine once the folders are written.
  */
 export async function createV1Probe({ home, cwd, scripted }) {
-  const requests = [];
-  let calls = 0;
-  const model = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const parsed = JSON.parse(body || "{}");
-    requests.push(parsed);
-    const last = (parsed.messages ?? []).at(-1);
-    const text = last?.role === "user" ? JSON.stringify(last.content) : "";
-    const tools = (parsed.tools ?? []).map((entry) => entry.function?.name ?? "");
-    const step = scripted[/DO_([A-Z]+)/.exec(text)?.[1] ?? ""];
-    const [name, args] = step ? step(tools, text) : [undefined, undefined];
-    response.writeHead(200, { "content-type": "text/event-stream" });
-    const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id: "probe", object: "chat.completion.chunk", model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-    if (name && tools.includes(name)) {
-      chunk({ tool_calls: [{ index: 0, id: `call_${++calls}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
-      chunk({}, "tool_calls");
-    } else {
-      chunk({ content: "Klaar." });
-      chunk({}, "stop");
-    }
-    response.end("data: [DONE]\n\n");
-  });
-  await new Promise((done) => model.listen(0, "127.0.0.1", done));
+  const model = await startModel(scripted, { offeredOnly: true });
+  const { requests } = model;
 
   const engineConfig = (extra = {}) => JSON.stringify({
     $schema: "https://opencode.ai/config.json",
-    provider: { standin: { npm: "@ai-sdk/openai-compatible", name: "Standin", options: { baseURL: `http://127.0.0.1:${model.address().port}/v1`, apiKey: "probe" }, models: { m: { name: "M", tool_call: true } } } },
+    provider: { standin: { npm: "@ai-sdk/openai-compatible", name: "Standin", options: { baseURL: model.url, apiKey: "probe" }, models: { m: { name: "M", tool_call: true } } } },
     ...extra,
   }, null, 2);
 
