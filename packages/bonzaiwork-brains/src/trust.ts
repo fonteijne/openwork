@@ -4,11 +4,11 @@ import { parse as parseYaml } from "yaml";
 import { PROJECTS_FOLDER } from "./project-folder.ts";
 
 /**
- * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1), what the personal brain
- * takes in from its own repository (`incomingRisk`), and when text of someone else would make the
- * engine do something that is not text (`othersText`): a project's shared layer is checked out whole,
- * and only its text reaches the werkmap through the context layer (context-layer.ts; delen-op-verzoek
- * fase 4).
+ * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1), the one rule of what the
+ * personal brain shares with and takes in from its own repository (`personalRefuses`), and when text of
+ * someone else would make the engine do something that is not text (`othersText`): a project's shared
+ * layer is checked out whole, and only its text reaches the werkmap through the context layer
+ * (context-layer.ts; delen-op-verzoek fase 4).
  */
 
 /**
@@ -154,9 +154,8 @@ export type TextRisk = "not_text" | "head" | "runs_shell" | "reference" | "confi
 
 /**
  * Text of someone else that the engine may read as a skill, a command or an agent (delen-op-verzoek
- * fase 4, ronde 4, S2 and S3): a command or any Markdown file of a skill of the team, and every
- * Markdown file under `.opencode`, `.claude` or `.agents` that the personal brain takes in from its
- * own repository. One check for all of them, because engine v1 offers every skill as a command too.
+ * fase 4, ronde 4, S2 and S3): a command or any Markdown file of a skill of the team (context-layer.ts).
+ * One check for both, because engine v1 offers every skill as a command too.
  * Refused: a NUL (not text); a head the engine could read otherwise than we do (`frontmatter`), or
  * one that is not a YAML mapping; a shell call (`commandRunsShell`); a reference to a file or an
  * agent (`commandReferences`); `{file:…}` or `{env:…}` (`configVariable`). The last three in the text
@@ -173,11 +172,14 @@ export function othersText(text: string): TextRisk | null {
   return null;
 }
 
-/** What a personal brain does not take in from its own repository (`incomingRisk`, `othersText`). */
-export type IncomingRisk = "link" | "nested" | "config" | "mcp" | "attributes" | "tools" | "plugin" | "agent" | "engine_file" | TextRisk;
+/**
+ * Why the personal brain neither shares a file with its own repository nor takes it in from there
+ * (`personalRefuses`).
+ */
+export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "tools";
 
-/** The folders the engine reads skills, commands, agents, plugins and settings from, in any case. */
-const ENGINE_FOLDERS = new Set([".opencode", ".claude", ".agents"]);
+/** The folders the engine reads skills, commands, agents, plugins and settings from. */
+const ENGINE_FOLDERS = [".opencode", ".claude", ".agents"];
 
 /**
  * A part of a path the way a file system may read it: case does not count (macOS, Windows), Windows
@@ -188,109 +190,58 @@ function nameKey(part: string): string {
   return part.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[. ]+$/, "").toLowerCase();
 }
 
-/** Names the rule below looks for; on a disk that makes Windows short names, each can also be read by one. */
-const ENGINE_NAMES = [...ENGINE_FOLDERS, "opencode.json", "opencode.jsonc", ".mcp.json", ".gitattributes"];
-
 /** A Windows short name: up to six characters of the name (or two and four hex digits), `~` and a number, up to three of the extension. */
 const SHORT_NAME = /^([^. ]{1,6})~\d{1,6}(?:\.([^.]{1,3}))?$/;
 
 /**
- * The name of the engine a part of a path can be a Windows short name of (`OPENCO~1` for `.opencode`,
- * `MCP~1.JSO` for `.mcp.json`), so that it is treated as that name (ronde 5, U1). An ordinary name with
- * a tilde (`todo~1.md`, `Q1~2`) is no short name of any of them, and stays what it is.
+ * The folder a part of a path can be a Windows short name of (`OPENCO~1` for `.opencode`), so that it
+ * is treated as that folder (ronde 5, U1). An ordinary name with a tilde (`todo~1.md`, `Q1~2`) is no
+ * short name of any of them, and stays what it is.
  */
-function engineNameOf(key: string): string | null {
+function folderNameOf(key: string): string | null {
   const short = SHORT_NAME.exec(key);
-  if (!short) return null;
-  const [, start, extension = ""] = short;
+  if (!short || short[2]) return null;
+  const start = short[1];
   const hashed = start.length === 6 && /^[0-9a-f]{4}$/.test(start.slice(2));
-  return ENGINE_NAMES.find((name) => {
+  return [...ENGINE_FOLDERS, ...ALWAYS_EXCLUDED_FOLDERS].find((name) => {
     const long = name.replace(/^\.+/, "");
-    const dot = long.lastIndexOf(".");
-    const base = dot > 0 ? long.slice(0, dot) : long;
-    const ext = dot > 0 ? long.slice(dot + 1) : "";
-    return (base.startsWith(start) || hashed && base.startsWith(start.slice(0, 2))) && ext.slice(0, 3) === extension;
+    return long.startsWith(start) || hashed && long.startsWith(start.slice(0, 2));
   }) ?? null;
 }
 
+/** The parts of a path the way the rule compares them: one place for case, Unicode, trailing dots and short names. */
+function pathKeys(path: string): string[] {
+  return path.split("/").map(nameKey).map((key) => folderNameOf(key) ?? key);
+}
+
 /**
- * What the personal brain takes in from its own repository, by path and kind (delen-op-verzoek fase
- * 4, ronde 4, S1): a list of what may come, so that something new an engine loads is not a new way in.
- * Refused, at any depth and in any case:
- * 1. anything that is not a regular file (a link, mode 120000, or a reference to another repository);
- *    a part that Windows could read as one of the names below (a short name like `OPENCO~1`) counts as that name;
- * 2. `opencode.json`, `opencode.jsonc` and `.mcp.json`, in any folder; and `.gitattributes`, which could
- *    make what lands on disk differ from what was checked (ronde 5, T1);
- * 3. anything under a folder `.opencode`, except Markdown under `skill/` or `skills/` and Markdown
- *    directly in `command/` or `commands/`;
- * 4. anything under a folder `.claude` or `.agents` that is not Markdown;
- * 5. `_tools/` at the root, where the trust of fase 3 looked;
- * and of the Markdown that 3 and 4 let through, what `othersText` refuses (`incomingTextChecked`).
+ * The one rule of the personal brain for its own repository, the same for what it shares and what it
+ * takes in, by path and kind only: what goes between the user's devices are notes, text (fase 4, ronde
+ * 5 of the regie). The folders of the engine stay on the device where they are, and keep working there.
+ * Refused, at any depth, in any case and for a Windows short name too:
+ * 1. anything that is not a regular file (a link, mode 120000; a reference to another repository, 160000);
+ * 2. anything that is not Markdown (`opencode.json`, `.mcp.json`, `.gitattributes`, `.gitignore`, a script);
+ * 3. anything in a folder `.opencode`, `.claude` or `.agents`, or with that name;
+ * 4. anything in a folder that never leaves a device: `ALWAYS_EXCLUDED_FOLDERS` (Obsidian's settings and
+ *    plugins among them) at any depth, `_bewaard` at the root, `_gedeeld` and `_bewaard` in a werkmap;
+ * 5. `_tools/` at the root, where the trust of fase 3 looked.
  */
-export function incomingRisk(path: string, mode: string): IncomingRisk | null {
+export function personalRefuses(path: string, mode: string): Refusal | null {
   if (mode === "160000") return "nested";
   if (mode !== "100644" && mode !== "100755") return "link";
-  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
-  const name = keys[keys.length - 1];
-  if (name === "opencode.json" || name === "opencode.jsonc") return "config";
-  if (name === ".mcp.json") return "mcp";
-  if (name === ".gitattributes") return "attributes";
+  const keys = pathKeys(path);
+  if (keys.some((key) => ENGINE_FOLDERS.includes(key))) return "engine";
+  if (keys.some((key) => ALWAYS_EXCLUDED_FOLDERS.includes(key))) return "kept_here";
+  if (keys.length > 1 && keys[0] === KEPT_FOLDER) return "kept_here";
+  if (keys.length > 3 && keys[0] === PROJECTS_FOLDER.toLowerCase() && (keys[2] === SHARED_FOLDER.toLowerCase() || keys[2] === KEPT_FOLDER)) return "kept_here";
   if (keys.length > 1 && keys[0] === "_tools") return "tools";
-  const markdown = name.endsWith(".md");
-  for (let at = 0; at < keys.length - 1; at += 1) {
-    if (!ENGINE_FOLDERS.has(keys[at])) continue;
-    const rest = keys.slice(at + 1);
-    if (keys[at] !== ".opencode") {
-      if (!markdown) return "engine_file";
-      continue;
-    }
-    const allowed = markdown && ((rest[0] === "skill" || rest[0] === "skills") && rest.length > 1 || (rest[0] === "command" || rest[0] === "commands") && rest.length === 2);
-    if (allowed) continue;
-    if (rest[0] === "plugin" || rest[0] === "plugins") return "plugin";
-    if (/^(?:agents?|modes?)$/.test(rest[0])) return "agent";
-    if (rest[0] === "tool" || rest[0] === "tools") return "tools";
-    return "engine_file";
-  }
+  if (!keys[keys.length - 1].endsWith(".md")) return "not_markdown";
   return null;
 }
 
-/** A file that `incomingRisk` lets through and whose text `othersText` checks: Markdown under `.opencode`, `.claude` or `.agents`. */
-function incomingTextChecked(path: string): boolean {
-  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
-  return keys[keys.length - 1].endsWith(".md") && keys.slice(0, -1).some((key) => ENGINE_FOLDERS.has(key));
-}
-
-/**
- * The one rule of the personal brain for a file of its own repository: by path and kind
- * (`incomingRisk`), then, for Markdown in a folder of the engine, by its text (`othersText`). What
- * it refuses to take in it does not share either (ronde 5), so the user's own text never stops
- * another device of theirs. `text` is read only when the text counts.
- */
-export async function personalRefuses(path: string, mode: string, text: () => Promise<string>): Promise<IncomingRisk | null> {
-  return incomingRisk(path, mode) ?? (incomingTextChecked(path) ? othersText(await text()) : null);
-}
-
-/** Where the excludes of the personal brain can hide a file of a folder of the engine, in any case (`ls-files` pathspecs). */
-export const ENGINE_FOLDER_PATHSPECS = [...ENGINE_FOLDERS].map((folder) => `:(glob,icase)**/${folder}/**`);
-
-/**
- * A file the excludes of the personal brain keep out of its history that is reported as staying on
- * this computer (ronde 5, U2): one in a folder of the engine (a script in an own skill, an agent, a
- * command in a subfolder). Not what is never the user's work to share: chat attachments, what the
- * engine installs (`node_modules`), the folders that are never part of it or that the user excluded,
- * and a project's shared layer and the copies kept of it.
- */
-export function reportedAsKeptHere(path: string, excluded: readonly string[]): boolean {
-  const keys = path.split("/").map(nameKey).map((key) => engineNameOf(key) ?? key);
-  const engine = keys.findIndex((key) => ENGINE_FOLDERS.has(key));
-  if (engine < 0 || engine === keys.length - 1) return false;
-  if (keys.includes("node_modules")) return false;
-  if (keys[engine] === ".opencode" && keys[engine + 1] === "openwork") return false;
-  if (keys[0] === KEPT_FOLDER || keys[0] === PROJECTS_FOLDER.toLowerCase() && (keys[2] === KEPT_FOLDER || keys[2] === SHARED_FOLDER.toLowerCase())) return false;
-  return ![...ALWAYS_EXCLUDED_FOLDERS, ...excluded].some((folder) => {
-    const inside = folder.replace(/^\/+|\/+$/g, "");
-    return inside !== "" && (path === inside || path.startsWith(`${inside}/`));
-  });
+/** A refusal for what a file is (`link`, `nested`), not for where it is: a version shared before stays shared. */
+export function refusedForKind(refusal: Refusal): boolean {
+  return refusal === "link" || refusal === "nested";
 }
 
 /** Local copies of work a reset would otherwise overwrite (sync.ts `keepMineApart`, `keepShared`); excluded from sharing. */
@@ -322,14 +273,13 @@ export const LOCAL_EXCLUDES = [
   "/.opencode/opencode.jsonc",
 ];
 
-/** Never part of a personal brain, whatever the user ticks (plan §5.1.1). */
+/** Never part of a personal brain, whatever the user ticks (plan §5.1.1), and never taken in (`personalRefuses`). */
 export const ALWAYS_EXCLUDED_FOLDERS = [".obsidian", ".trash", ".logseq", ".git"];
 
 /**
  * A personal brain keeps history of Markdown only (N5), outside the folders the user excluded;
- * attachments never make the history big. Under `.opencode` only what another device of the user's
- * takes in (`incomingRisk`, ronde 4 S1): Markdown in `skill(s)/` and directly in `command(s)/`; a
- * script in an own skill stays on this computer.
+ * attachments never make the history big. The folders of the engine are left out whole, so that git
+ * does not walk them on every turn (`node_modules`); what is recorded is decided by `personalRefuses`.
  */
 export function personalExcludes(excluded: readonly string[]): string[] {
   const folders = [...ALWAYS_EXCLUDED_FOLDERS, ...excluded]
@@ -337,7 +287,7 @@ export function personalExcludes(excluded: readonly string[]): string[] {
     .filter((folder) => folder && !folder.includes(".."));
   return [
     "*", "!*/", "!*.md",
-    "**/.opencode/*", "!**/.opencode/skill/", "!**/.opencode/skills/", "!**/.opencode/command/", "!**/.opencode/commands/", "**/.opencode/command/*/", "**/.opencode/commands/*/",
+    ...ENGINE_FOLDERS.map((folder) => `**/${folder}/`),
     ...[...new Set(folders)].map((folder) => `/${folder.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`)}/`),
     // The link to a project's shared layer (`SHARED_FOLDER`, context-layer.ts) directly in a werkmap: no `/` at the
     // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).

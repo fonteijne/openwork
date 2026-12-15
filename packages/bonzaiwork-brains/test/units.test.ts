@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bundledGit, createGit } from "../src/git.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
-import { commandReferences, commandRunsShell, configVariable, unsafePath, withLocalExcludes } from "../src/trust.ts";
+import { commandReferences, commandRunsShell, configVariable, personalRefuses, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
 describe("geheimenscan (plan §7.2)", () => {
   test("namen en inhoud", () => {
@@ -164,6 +164,40 @@ describe("commando's, namen en uitsluitingen", () => {
     expect(withLocalExcludes(once)).toBe(once);
     expect(once.startsWith("# eigen regel\n*.log\n# >>> BonzaiWork")).toBe(true);
     expect(once).toContain("**/.opencode/openwork/inbox/");
+  });
+});
+
+describe("de regel van het persoonlijke brein: alleen op het pad, voor delen en aannemen (fase 4, ronde 5)", () => {
+  test("notities gaan heen en weer, ook met een naam die op iets van de engine lijkt", () => {
+    for (const path of ["knowledge/a.md", "Hoofdletters.MD", "10 Projects/Beta/_tools/uitleg.md", "30 Resources/_gedeeld/eigen.md", "tools/opencode.json.md", "todo~1.md", "Q1~2/a.md", "notities/.claude.md", "10 Projects/Beta/AGENTS.md"]) {
+      expect(personalRefuses(path, "100644")).toBeNull();
+    }
+    expect(personalRefuses("knowledge/a.md", "100755")).toBeNull();
+  });
+
+  test("wat geen gewoon bestand is, om wat het is", () => {
+    expect(personalRefuses("knowledge/a.md", "120000")).toBe("link");
+    expect(personalRefuses("extern", "160000")).toBe("nested");
+    expect(personalRefuses("knowledge/a.md", "040000")).toBe("link");
+  });
+
+  test("wat geen Markdown is, waar ook", () => {
+    for (const path of ["opencode.json", "10 Projects/Beta/opencode.jsonc", ".mcp.json", ".gitattributes", "knowledge/.gitignore", "HARNESS/harness/validate.py", "plaatje.png", "a.md.sh", "constructor", "__proto__"]) {
+      expect(personalRefuses(path, "100644")).toBe("not_markdown");
+    }
+  });
+
+  test("alles in of met de naam van een map van de engine, in elke schrijfwijze en als korte naam", () => {
+    for (const path of [".opencode/skills/x/SKILL.md", ".claude/commands/k.md", ".agents/skills/p/SKILL.md", "10 Projects/Beta/.opencode/command/k.md", ".OpenCode/a.md", ".opencode /a.md", ".opencode./a.md", "OPENCO~1/a.md", "CLAUDE~1/a.md", ".open\u200Bcode/a.md", ".opencode"]) {
+      expect(personalRefuses(path, "100644")).toBe("engine");
+    }
+  });
+
+  test("alles in een map die nooit gedeeld wordt, en _tools in de wortel", () => {
+    for (const path of [".obsidian/notitie.md", "sub/.obsidian/x.md", ".trash/oud.md", ".logseq/a.md", "OBSIDI~1/a.md", "_bewaard/x/a.md", "10 Projects/Beta/_gedeeld/AGENTS.md", "10 Projects/Beta/_bewaard/x/a.md", "10 projects/beta/_GEDEELD/a.md"]) {
+      expect(personalRefuses(path, "100644")).toBe("kept_here");
+    }
+    expect(personalRefuses("_tools/uitleg.md", "100644")).toBe("tools");
   });
 });
 

@@ -350,7 +350,7 @@ describe("het persoonlijke brein in de server", () => {
     const fileGit = await createGit({ stateDirectory: join(state, "check2"), allowFileProtocol: true });
     expect(await fileGit.ok(["log", "-1", "--format=%s", "main"], { cwd: bare })).toBe("Teruggedraaid: Klantmail schrijven\n");
   });
-  test("een tweede apparaat haalt een persoonlijk brein van het echte sjabloon op, met een eigen skill en commando die via de app zijn gemaakt (ronde 4, S1)", async () => {
+  test("een tweede apparaat haalt een persoonlijk brein van het echte sjabloon op, met eigen skills en commando's die via de app zijn gemaakt en op het eerste apparaat blijven (fase 4, ronde 5)", async () => {
     const root = await mkdtemp(join(tmpdir(), "vault-"));
     const state = await mkdtemp(join(tmpdir(), "state-"));
     cleanup.push(root, state);
@@ -381,29 +381,20 @@ describe("het persoonlijke brein in de server", () => {
     await git.ok(["init", "-q", "--bare", "-b", "main", bare], { cwd: state });
     expect((await call("POST", "/bonzaiwork/brains/:workspaceId/remote", { workspaceId: "ws_mijn" }, { url: `file://${bare}` })).body).toMatchObject({ state: "synced" });
 
-    // In Mijn agent through the editor of the app (the OpenWork server), and on the Agent page (with a colon in the description).
+    // In Mijn agent through the editor of the app (the OpenWork server), and on the Agent page (with a colon in the description),
+    // also with text that can do something: they work here, and stay on this device (fase 4, ronde 5 of the regie).
     await upsertSkill(root, { name: "notulen", description: "Notulen maken", content: "Maak notulen van het gesprek.\n" });
     await upsertCommand(root, { name: "kort", description: "Kort samenvatten", template: "Vat $ARGUMENTS samen in drie punten." });
-    const saved = await call("PUT", "/bonzaiwork/brains/:workspaceId/skills/:name", { workspaceId: "ws_mijn", name: "offerte" }, { description: "Offertes: opzet en toon", content: "Schrijf een offerte voor $ARGUMENTS.\n\nGebruik de toon uit USER.md." });
-    expect(saved.body.status).toMatchObject({ state: "synced", error: null });
-    const sent = (await git.ok(["ls-tree", "-r", "--name-only", "main"], { cwd: bare })).split("\n");
-    for (const path of [".opencode/skills/notulen/SKILL.md", ".opencode/commands/kort.md", ".opencode/skills/offerte/SKILL.md", "SOUL.md", "AGENTS.md", "CLAUDE.md"]) expect(sent).toContain(path);
-
-    // Own text that another device would refuse (ronde 5): it stays here, works here, and is reported; nothing of it is sent.
     await upsertSkill(root, { name: "weekoverzicht", description: "Weekoverzicht", content: "Vat @notities/week.md samen.\n" });
     await upsertCommand(root, { name: "lijst", description: "Lijst", template: "Uit: !`ls`" });
-    const kept = await call("PUT", "/bonzaiwork/brains/:workspaceId/skills/:name", { workspaceId: "ws_mijn", name: "mail" }, { description: "Mail", content: "Schrijf een korte mail.\n" });
-    expect(kept.body.status).toMatchObject({ state: "synced", error: null });
-    expect(kept.body.status.unshared).toEqual(expect.arrayContaining([
-      { path: ".opencode/skills/weekoverzicht/SKILL.md", reason: "runs_or_reads" },
-      { path: ".opencode/commands/lijst.md", reason: "runs_or_reads" },
-    ]));
-    const sentAfter = (await git.ok(["ls-tree", "-r", "--name-only", "main"], { cwd: bare })).split("\n");
-    expect(sentAfter).toContain(".opencode/skills/mail/SKILL.md");
-    expect(sentAfter).not.toContain(".opencode/skills/weekoverzicht/SKILL.md");
-    expect(sentAfter).not.toContain(".opencode/commands/lijst.md");
+    const saved = await call("PUT", "/bonzaiwork/brains/:workspaceId/skills/:name", { workspaceId: "ws_mijn", name: "offerte" }, { description: "Offertes: opzet en toon", content: "Schrijf een offerte voor $ARGUMENTS.\n\nGebruik de toon uit USER.md." });
+    expect(saved.body.status).toMatchObject({ state: "synced", error: null, unshared: [] });
+    const own = [".opencode/skills/notulen/SKILL.md", ".opencode/commands/kort.md", ".opencode/skills/weekoverzicht/SKILL.md", ".opencode/commands/lijst.md", ".opencode/skills/offerte/SKILL.md"];
+    for (const path of own) expect(existsSync(join(root, path))).toBe(true);
     expect(await readFile(join(root, ".opencode/skills/weekoverzicht/SKILL.md"), "utf8")).toContain("@notities/week.md");
-    sent.splice(0, sent.length, ...sentAfter);
+    const sent = (await git.ok(["ls-tree", "-r", "--name-only", "main"], { cwd: bare })).split("\n");
+    for (const path of ["SOUL.md", "AGENTS.md", "CLAUDE.md"]) expect(sent).toContain(path);
+    expect(sent.filter((path) => path.startsWith(".opencode/"))).toEqual([]);
 
     // The second device: an empty history that takes the repository in on its first update, every file checked.
     const second = join(state, "tweede");
@@ -415,8 +406,7 @@ describe("het persoonlijke brein in de server", () => {
     await device.open();
     expect(await device.prepareTurn()).toMatchObject({ state: "synced", error: null });
     for (const path of sent.filter(Boolean)) expect(await readFile(join(second, path), "utf8")).toBe(await readFile(join(root, path), "utf8"));
-    expect(await readFile(join(second, ".opencode/skills/offerte/SKILL.md"), "utf8")).toContain("Schrijf een offerte");
-    expect(existsSync(join(second, ".opencode/skills/weekoverzicht/SKILL.md"))).toBe(false);
+    for (const path of own) expect(existsSync(join(second, path))).toBe(false);
     device.dispose();
   });
 

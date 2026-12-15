@@ -1145,12 +1145,7 @@ export const copy = {
     updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als de andere sessie klaar is.",
     sharedDone: "Gedeeld",
     historyEmpty: "Nog niets vastgelegd.",
-    unsharedReason: {
-      not_markdown: "geen Markdown",
-      too_large: "groter dan 10 MB",
-      // Mijn agent: what another device of the user's would not take in (a script, an agent, a shell call, an @-reference) stays here.
-      runs_or_reads: "blijft op deze computer: het kan een opdracht uitvoeren of een bestand aanhalen, en zoiets stuurt BonzaiWork niet naar een ander apparaat",
-    },
+    unsharedReason: { not_markdown: "geen Markdown", too_large: "groter dan 10 MB" },
     // Under a finished turn.
     turnShared: "Gedeeld met het brein",
     turnPending: "Wordt gedeeld zodra je weer online bent",

@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
-import { ENGINE_FOLDER_PATHSPECS, KEPT_FOLDER, personalExcludes, personalRefuses, reportedAsKeptHere, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
+import { KEPT_FOLDER, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -51,13 +51,8 @@ export type BrainRecord = {
   excluded: string[];
 };
 
-/**
- * Why a file of the personal brain stays on this computer: not Markdown, over the size limit, or
- * something the personal brain would refuse to take in from its own repository (`personalRefuses`:
- * a link, a file of the engine that is no skill or command such as a script or an agent, or text that
- * can run something or quote a file), so it never stops another device.
- */
-export type Unshared = { path: string; reason: "not_markdown" | "too_large" | "runs_or_reads" };
+/** Why a new file of the personal brain stays on this computer: not Markdown, or over the size limit. */
+export type Unshared = { path: string; reason: "not_markdown" | "too_large" };
 
 /** A project (the shared layer) is only ever synced, syncing, behind, offline or error. */
 export type BrainStatus = {
@@ -146,10 +141,9 @@ export const SHARED_KEEP_LIMITS = { files: 100, bytes: 10 * 1024 * 1024 } as con
  * The brain's own `info/attributes`: no conversion between what was recorded and what is on disk,
  * whatever a `.gitattributes` says (this file wins over it). A shared layer (ronde 4, S4): otherwise a
  * file could count as changed for ever, and a copy of it would be kept on every update. The personal
- * brain (ronde 5, T1): what is checked (`personalRefuses`, on the recorded content) is what lands on
- * disk, so a `.gitattributes` in its repository cannot turn harmless text into a shell call on
- * checkout. Written before anything is checked out, guarded with the config (`guard`) and put back by
- * "Herstellen".
+ * brain (ronde 5, T1): what lands on disk is what was recorded, whatever a `.gitattributes` of the
+ * user's own in the folder asks. Written before anything is checked out, guarded with the config
+ * (`guard`) and put back by "Herstellen".
  */
 const NO_CONVERSIONS = "* -text -crlf -eol -ident -filter -working-tree-encoding\n";
 
@@ -177,16 +171,16 @@ function splitNul(text: string): string[] {
   return text.split("\0").filter(Boolean);
 }
 
-/** A file as git records it: its path, mode and content. */
-type TreeEntry = { path: string; mode: string; blob: string };
+/** A file as git records it: its path and mode. */
+type TreeEntry = { path: string; mode: string };
 
-/** The added and changed files of a raw diff (`-z --no-renames`, full object names), with what they become. */
+/** The added and changed files of a raw diff (`-z --no-renames`), with the mode they get. */
 function rawEntries(output: string): TreeEntry[] {
   const fields = splitNul(output);
   const entries: TreeEntry[] = [];
   for (let at = 0; at + 1 < fields.length; at += 2) {
-    const [, mode, , blob, status] = fields[at].split(" ");
-    if (status !== "D" && mode && blob) entries.push({ path: fields[at + 1], mode, blob });
+    const [, mode, , , status] = fields[at].split(" ");
+    if (status !== "D" && mode) entries.push({ path: fields[at + 1], mode });
   }
   return entries;
 }
@@ -332,6 +326,16 @@ export class BrainSync {
     return splitNul(await this.ok(["ls-tree", "-r", "-z", "--name-only", "--full-tree", ref]));
   }
 
+  /** The files in a commit's tree, with their mode. */
+  private async treeEntries(ref: string): Promise<TreeEntry[]> {
+    const entries: TreeEntry[] = [];
+    for (const entry of splitNul(await this.ok(["ls-tree", "-r", "-z", "--full-tree", ref]))) {
+      const match = /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry);
+      if (match) entries.push({ path: match[2], mode: match[1] });
+    }
+    return entries;
+  }
+
   private async writeLocalExcludes(): Promise<void> {
     const file = join(this.gitDir, "info", "exclude");
     await mkdir(dirname(file), { recursive: true });
@@ -408,10 +412,10 @@ export class BrainSync {
 
   /**
    * Stages what goes along by itself (plan §4.3): changed or deleted files
-   * that were shared already, and new Markdown. Other new files, files
-   * over the size limit and files another device would refuse (`personalRefuses`)
-   * are reported, never staged; `include` names new files that go along anyway
-   * (the template BonzaiWork just wrote), under the same rule.
+   * that were shared already, and new Markdown. Other new files and files
+   * over the size limit are reported, never staged; `include` names new files
+   * that go along anyway (the template BonzaiWork just wrote). In the personal
+   * brain the rule decides last (`keepRefusedOut`).
    */
   private async stage(include: ReadonlySet<string> = new Set()): Promise<{ staged: boolean; secrets?: SecretHit[] }> {
     const limit = this.options.sizeLimitBytes ?? SIZE_LIMIT;
@@ -433,9 +437,10 @@ export class BrainSync {
       else add.push(path);
     }
     if (add.length) {
-      await this.ok(["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${add.join("\0")}\0` });
+      // Exactly these paths, also where an ignore file would hold one back (`-f`): what is listed was chosen above.
+      await this.ok(["--literal-pathspecs", "add", "-A", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${add.join("\0")}\0` });
     }
-    if (!this.receives) await this.keepWhatIsRefused(unshared);
+    if (!this.receives) await this.keepRefusedOut();
     this.unshared = unshared;
     const staged = splitNul(await this.ok(["diff", "--cached", "--name-only", "-z", "--diff-filter=AM"]));
     const files = await Promise.all(staged.map(async (path) => {
@@ -452,22 +457,29 @@ export class BrainSync {
   }
 
   /**
-   * The personal brain shares exactly what it would take in (ronde 5): one rule (`personalRefuses`),
-   * on exactly what would be recorded. What it refuses is taken out of what is staged and reported;
-   * it stays on disk as it is, and a version shared before stays shared. What the excludes keep out
-   * of the history in a folder of the engine (a script in an own skill, an agent, a command in a
-   * subfolder) is reported the same way (U2), so the devices never differ without the user seeing it.
+   * The personal brain records only what its rule lets through (`personalRefuses`, the same rule as for
+   * what it takes in), whatever git staged: what it refuses leaves the index, never the disk. A file in
+   * a folder of the engine, also one shared before, leaves the history from now on and stays here as it
+   * is (fase 4, ronde 5 of the regie). A note shared before that is now a link here keeps its shared
+   * version (`refusedForKind`).
    */
-  private async keepWhatIsRefused(unshared: Unshared[]): Promise<void> {
-    const hidden = splitNul(await this.ok(["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ...ENGINE_FOLDER_PATHSPECS]));
-    for (const path of hidden) {
-      if (reportedAsKeptHere(path, this.record.excluded)) unshared.push({ path, reason: "runs_or_reads" });
+  private async keepRefusedOut(): Promise<void> {
+    const refused: Array<{ path: string; refusal: Refusal }> = [];
+    for (const line of splitNul(await this.ok(["ls-files", "-z", "--stage"]))) {
+      const match = /^(\d+) [0-9a-f]+ 0\t(.+)$/s.exec(line);
+      const refusal = match ? personalRefuses(match[2], match[1]) : null;
+      if (match && refusal) refused.push({ path: match[2], refusal });
     }
-    const refused = await this.refused(rawEntries(await this.ok(["diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev"])));
     if (!refused.length) return;
-    await this.ok(["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${refused.map((found) => found.path).join("\0")}\0` });
-    for (const found of refused) unshared.push({ path: found.path, reason: "runs_or_reads" });
-    this.log("info", "personal brain keeps files another device would refuse", { files: refused.map((found) => `${found.path} (${found.risk})`) });
+    const shared = new Set<string>();
+    if (refused.some((found) => refusedForKind(found.refusal)) && await this.hasCommit("HEAD")) {
+      for (const entry of await this.treeEntries("HEAD")) if (!personalRefuses(entry.path, entry.mode)) shared.add(entry.path);
+    }
+    const back = refused.filter((found) => refusedForKind(found.refusal) && shared.has(found.path)).map((found) => found.path);
+    const out = refused.filter((found) => !back.includes(found.path)).map((found) => found.path);
+    if (back.length) await this.ok(["--literal-pathspecs", "reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${back.join("\0")}\0` });
+    if (out.length) await this.ok(["--literal-pathspecs", "rm", "-q", "--cached", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: `${out.join("\0")}\0` });
+    this.log("info", "personal brain keeps files out of its history", { files: refused.map((found) => `${found.path} (${found.refusal})`) });
   }
 
   private async commit(message: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
@@ -572,45 +584,29 @@ export class BrainSync {
   }
 
   /**
-   * The personal brain takes in nothing from its own repository that can make the engine or the
-   * server run something, or put a file of this computer in a chat (ronde 3, M1; ronde 4, S1 and S2):
-   * what the remote side changed since the common history (all of it without one) is checked before
-   * any merge, against a list of what may come (`incomingRisk`) and, for Markdown in a folder of the
-   * engine, its text (`othersText`, the check of the team's commands and skills). Found:
-   * nothing is merged, and the brain stops with a sentence that names the path, until it is gone
-   * there. What was the user's already (the same path and content as in the common history) is not
-   * looked at again.
+   * The personal brain takes in from its own repository only what its rule lets through
+   * (`personalRefuses`, the same rule as for what it shares): what the remote side changed since the
+   * common history (all of it without one) is checked before any merge. Found: nothing is merged, and
+   * the brain stops with a sentence that names the path, until it is gone there.
    */
   private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
     const found = await this.refusedIncoming(head, remote);
     if (!found) return true;
-    this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.risk) };
-    this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, risk: found.risk });
+    this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal) };
+    this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
     return false;
   }
 
-  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; risk: IncomingRisk } | null> {
+  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; refusal: Refusal } | null> {
     const base = head ? await this.run(["merge-base", head, remote]) : null;
-    let entries: TreeEntry[] = [];
-    if (base && base.exitCode === 0 && base.stdout.trim()) {
-      entries = rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", base.stdout.trim(), remote]));
-    } else {
-      for (const entry of splitNul(await this.ok(["ls-tree", "-r", "-z", "--full-tree", remote]))) {
-        const match = /^(\d+) \w+ ([0-9a-f]+)\t(.+)$/s.exec(entry);
-        if (match) entries.push({ path: match[3], mode: match[1], blob: match[2] });
-      }
-    }
-    return (await this.refused(entries))[0] ?? null;
-  }
-
-  /** The entries the personal brain does not take in from its own repository, and therefore does not share (`personalRefuses`). */
-  private async refused(entries: readonly TreeEntry[]): Promise<Array<{ path: string; risk: IncomingRisk }>> {
-    const found: Array<{ path: string; risk: IncomingRisk }> = [];
+    const entries = base && base.exitCode === 0 && base.stdout.trim()
+      ? rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", base.stdout.trim(), remote]))
+      : await this.treeEntries(remote);
     for (const entry of entries) {
-      const risk = await personalRefuses(entry.path, entry.mode, () => this.ok(["cat-file", "blob", entry.blob]));
-      if (risk) found.push({ path: entry.path, risk });
+      const refusal = personalRefuses(entry.path, entry.mode);
+      if (refusal) return { path: entry.path, refusal };
     }
-    return found;
+    return null;
   }
 
   private async conflictFiles(): Promise<string[]> {

@@ -40,20 +40,6 @@ describe("brain status", () => {
     });
   });
 
-  it("reads why a file stays on this computer, also when another device would not take it in", () => {
-    const status = readBrainStatus({ state: "synced", kind: "personal", unshared: [
-      { path: ".opencode/skills/week/SKILL.md", reason: "runs_or_reads" },
-      { path: "groot.md", reason: "too_large" },
-      { path: "plaatje.png", reason: "not_markdown" },
-      { reason: "too_large" },
-    ] });
-    expect(status?.unshared).toEqual([
-      { path: ".opencode/skills/week/SKILL.md", reason: "runs_or_reads" },
-      { path: "groot.md", reason: "too_large" },
-      { path: "plaatje.png", reason: "not_markdown" },
-    ]);
-  });
-
   it("refuses an unknown state", () => {
     expect(readBrainStatus({ state: "exploded" })).toBeNull();
     // A server that still asks for trust (before its own cleanup) must not break a screen: the state is simply unknown.

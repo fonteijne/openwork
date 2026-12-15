@@ -1,26 +1,17 @@
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import type { RemoteProblem } from "./ssh.ts";
-import type { IncomingRisk } from "./trust.ts";
+import type { Refusal } from "./trust.ts";
 
 /** What came in, in words, and why it is not taken (SYNC_MESSAGES.incomingRefused). */
 const RUNS = "want het kan iets uitvoeren op deze computer";
-const READS = "want het kan bestanden of gegevens van deze computer aan de AI geven";
-const INCOMING: Record<IncomingRisk, { what: string; why: string }> = {
-  link: { what: "een snelkoppeling naar een andere plek", why: READS },
+const INCOMING: Record<Refusal, { what: string; why: string }> = {
+  link: { what: "een snelkoppeling naar een andere plek", why: "want het kan bestanden of gegevens van deze computer aan de AI geven" },
   nested: { what: "een map die zijn inhoud van een andere plek haalt", why: RUNS },
-  config: { what: "een instellingenbestand voor de AI", why: RUNS },
-  mcp: { what: "een verbinding met een ander programma (MCP)", why: RUNS },
-  attributes: { what: "een bestand dat bepaalt hoe andere bestanden op deze computer worden neergezet", why: RUNS },
+  not_markdown: { what: "een bestand dat geen notitie is", why: "want tussen je apparaten gaan alleen notities heen en weer" },
+  engine: { what: "een skill, commando of instelling voor de AI", why: "want die blijven op het apparaat waar ze gemaakt zijn" },
+  kept_here: { what: "een bestand in een map die nooit gedeeld wordt", why: "want wat daarin staat, blijft op elk apparaat zoals het daar is" },
   tools: { what: "een hulpmiddel dat iets uitvoert", why: RUNS },
-  plugin: { what: "een plugin", why: RUNS },
-  agent: { what: "een agent", why: RUNS },
-  engine_file: { what: "een bestand voor de AI dat geen skill, commando of notitie is", why: RUNS },
-  not_text: { what: "een skill of commando dat geen tekst is", why: RUNS },
-  head: { what: "een skill of commando met een kop die BonzaiWork niet zeker kan lezen", why: RUNS },
-  runs_shell: { what: "een skill of commando dat zelf iets uitvoert", why: RUNS },
-  reference: { what: "een skill of commando dat een bestand of andere agent erbij haalt (met @)", why: READS },
-  config_variable: { what: "een skill of commando dat een bestand of instelling invult (met {file:} of {env:})", why: READS },
 };
 
 /** Bytes as the user reads them: "6 kB", "0,4 MB", "12 MB"; never "0,0 MB" (U6). */
@@ -100,7 +91,7 @@ export const SYNC_MESSAGES = {
   unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
-  incomingRefused: (path: string, risk: IncomingRisk) => `Bijwerken gestopt: er kwam ${INCOMING[risk].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[risk].why}. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
+  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */

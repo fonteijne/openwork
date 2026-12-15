@@ -70,7 +70,8 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
       await mkdir(dirname(join(scratch, path)), { recursive: true });
       await writeFile(join(scratch, path), content);
     }
-    await git.ok(["add", "-A"], { cwd: scratch });
+    // Whatever an ignore file in the repository says: these files are what gets committed.
+    await git.ok(["add", "-A", "-f"], { cwd: scratch });
     await git.ok(["commit", "-q", "-m", message], { cwd: scratch, config: identity });
     await git.ok(["push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: scratch });
   };

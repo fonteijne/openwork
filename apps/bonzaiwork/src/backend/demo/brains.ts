@@ -25,8 +25,7 @@ import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
  *
  * `?brein=<staat>` puts "Offertes 2026" (its shared layer) in that state for design review:
  * offline, fout, instellingen, achter, bezig. `?brein=conflict` gives Mijn agent a
- * private repository and a conflict (only the personal brain shares); `?brein=nietgedeeld` a private
- * repository and files that stay on this computer, one for each reason. `?brein=voorkeur` adds a
+ * private repository and a conflict (only the personal brain shares). `?brein=voorkeur` adds a
  * preference card, `?brein=dromen` the cards of a night's dream (and dreaming switched on),
  * `?brein=dromen-slot` dreaming turned off for the installation.
  *
@@ -89,17 +88,6 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   instellingen: { on: "shared", patch: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
-  nietgedeeld: {
-    on: "personal",
-    patch: {
-      state: "synced",
-      remote: "git@gitlab.com:bonzai-demo/mijn-agent.git",
-      unshared: [
-        { path: ".opencode/skills/weekoverzicht/SKILL.md", reason: "runs_or_reads" },
-        { path: "30 Resources/presentatie.pptx", reason: "not_markdown" },
-      ],
-    },
-  },
 };
 
 const HOUR_MS = 60 * MIN;

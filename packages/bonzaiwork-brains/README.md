@@ -9,17 +9,20 @@ Twee soorten (`BrainKind`):
 
 - **Het persoonlijke brein** (`personal`, "Mijn agent"): elke beurt wordt erin vastgelegd onder de titel van de
   chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
-  Wat uit die repository binnenkomt, neemt het alleen aan als het op een lijst staat (ronde 3, M1; ronde 4, S1 en S2):
-  vóór elke vorm van samenvoegen (ook bij het eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar
-  mijn versie apart") kijkt de server naar wat de kant op afstand veranderde sinds de gemeenschappelijke geschiedenis
-  (`incomingRisk`, `incomingTextChecked`, `othersText` in `src/trust.ts`). Geweigerd, op elke diepte en zonder op
-  hoofdletters te letten: alles wat geen gewoon bestand is (een link), een korte Windows-naam (`OPENCO~1`),
-  `opencode.json(c)` en `.mcp.json` in elke map, `_tools/` in de wortel, alles onder `.opencode` behalve Markdown in
-  `skill(s)/` en direct in `command(s)/`, alles onder `.claude` en `.agents` behalve Markdown, en van die Markdown wat
-  niet door de controle op tekst van een ander komt (`othersText`, dezelfde als voor een commando of skill van het
-  team). Staat er iets van in, dan wordt er niets samengevoegd en zegt de fout welk pad het is
-  (`SYNC_MESSAGES.incomingRefused`), tot het daar weg is. Wat het brein zelf deelt, volgt dezelfde lijst voor paden
-  (`personalExcludes`): een script in een eigen skill blijft op deze computer.
+  Wat het deelt en wat het uit die repository aanneemt, volgt één regel op het pad (`personalRefuses` in
+  `src/trust.ts`; fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Geweigerd, op elke diepte,
+  zonder op hoofdletters te letten en ook als korte Windows-naam (`OPENCO~1`): wat geen gewoon bestand is (een link,
+  een verwijzing naar een andere repository), wat geen Markdown is (dus ook `opencode.json(c)`, `.mcp.json`,
+  `.gitattributes`, `.gitignore` en scripts), alles in een map `.opencode`, `.claude` of `.agents`, alles in een map
+  die nooit gedeeld wordt (`.obsidian`, `.trash`, `.logseq`, `.git`, `_bewaard` in de wortel, `_gedeeld` en
+  `_bewaard` in een werkmap) en `_tools/` in de wortel. Bij het delen beslist de regel als laatste: wat git klaarzet
+  en de regel weigert, gaat er weer uit (de uitsluitingen van git houden de mappen van de engine alleen grof buiten,
+  zodat git ze niet bij elke beurt doorloopt). Een bestand in een map van de engine dat een oudere versie al deelde,
+  gaat vanaf nu uit de geschiedenis en blijft op schijf zoals het is; een gedeelde notitie die hier een link wordt,
+  houdt haar gedeelde versie. Komt er iets binnen wat de regel weigert (vóór elke vorm van samenvoegen, ook bij het
+  eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar mijn versie apart"), dan wordt er niets
+  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`), tot het daar weg is.
+  Eigen skills en commando's blijven zo op het apparaat waar ze gemaakt zijn, en werken daar gewoon.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
   overnemen), nooit vastgelegd en nooit verstuurd. Alles wat het team vastlegde staat erin (geen sparse-checkout, geen
@@ -90,7 +93,7 @@ leesbaar zijn.
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
 | `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
-| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath`, wat het persoonlijke brein aanneemt (`incomingRisk`, `incomingTextChecked`), hoe de engine een kop leest (`frontmatter`), en wanneer tekst van een ander meer doet dan tekst zijn (`othersText`, met `commandRunsShell`, `commandReferences`, `configVariable`) |
+| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`), `unsafePath`, de regel van het persoonlijke brein voor wat het deelt en aanneemt (`personalRefuses`), hoe de engine een kop leest (`frontmatter`), en wanneer tekst van het team meer doet dan tekst zijn (`othersText`, met `commandRunsShell`, `commandReferences`, `configVariable`) |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
@@ -160,9 +163,9 @@ Wat de app ermee doet:
   staan in de map, niet in de geschiedenis.
 - `BONZAIWORK_HARNESS=0` zet alleen de BonzaiWork-onderdelen uit; een nieuw persoonlijk brein krijgt ook dan
   dit sjabloon.
-- Eigen skills en commando's in `.opencode/skills/` en `.opencode/commands/` tellen in elk project mee en gaan als
-  Markdown mee in de geschiedenis, net als de rest; een script in een eigen skill blijft op deze computer, want een
-  ander apparaat neemt onder `.opencode` niets anders aan (fase 4, ronde 4).
+- Eigen skills en commando's in `.opencode/skills/` en `.opencode/commands/` tellen in elk project mee, maar blijven
+  op het apparaat waar ze gemaakt zijn: ze gaan niet mee in de geschiedenis en niet naar de eigen repository
+  (fase 4, ronde 5).
 
 ## Dromen
 

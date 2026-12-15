@@ -513,7 +513,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const content = text(body, "content") ?? "";
     const description = (text(body, "description") ?? "").replace(/\s+/g, " ");
     if (!content) return failure(400, "invalid_body", "Send content (and a description).");
-    // The head as safe YAML (a colon in the description is no new key): what another device takes in (ronde 4, S1).
+    // The head as safe YAML (a colon in the description is no new key), as the engine and the Agent page read it.
     const file = content.startsWith("---") ? content : skillFile(name, description || name, `\n${content.trimEnd()}\n`);
     await mkdir(folder, { recursive: true });
     await writeFile(join(folder, "SKILL.md"), file);
@@ -534,7 +534,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (!await readFile(join(source, "SKILL.md"), "utf8").catch(() => null)) return failure(404, "skill_not_found", "That project has no skill of that name.");
     const target = join(own.snapshot.path, ".opencode", "skills", name);
     await rm(target, { recursive: true, force: true });
-    // Text files only: a skill's scripts come along on this computer, a stray binary does not; only its Markdown is shared (ronde 4, S1).
+    // Text files only: a skill's scripts come along on this computer, a stray binary does not. It stays on this device (ronde 5).
     await cp(source, target, { recursive: true, filter: async (path) => (await stat(path)).isDirectory() || isTextFile(path) });
     // A werkmap is in the personal brain: the move is recorded there with the rest.
     if (body.move === true) await rm(source, { recursive: true, force: true });

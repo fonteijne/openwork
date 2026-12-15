@@ -77,8 +77,8 @@ async function folderItems(base: { skills: string; commands: string }, source: H
 
 /**
  * The user's own skills and commands in the personal brain (`.opencode/skills/<name>/SKILL.md`,
- * `.opencode/commands/<name>.md`); never agents (`LOCAL_EXCLUDES` keeps them out of its history,
- * and a chat could write one that then runs everywhere).
+ * `.opencode/commands/<name>.md`), on this device only; never agents (a chat could write one that
+ * then runs everywhere).
  */
 export function personalItems(personalRoot: string): Promise<HarnessView[]> {
   return folderItems({ skills: join(personalRoot, ".opencode", "skills"), commands: join(personalRoot, ".opencode", "commands") }, "personal", null);
