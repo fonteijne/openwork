@@ -469,11 +469,11 @@ ontvangt. Hij heeft het workspace-id van de werkmap; zijn `path` is de kloon, di
 ```ts
 type BrainKind = "project" | "personal";
 type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict"
-  | "read_only" | "local_only" | "needs_trust" | "error";
+  | "read_only" | "local_only" | "error";
 type BrainStatus = {
   kind: BrainKind;
   state: BrainState;              // local_only: persoonlijk brein zonder eigen repo; een gedeelde laag is alleen
-                                  // synced, syncing, behind, offline, needs_trust of error
+                                  // synced, syncing, behind, offline of error
   remote: string | null;          // SSH-vorm, bijv. git@gitlab.com:team/brein.git
   branch: string;
   ahead: number;
@@ -483,7 +483,6 @@ type BrainStatus = {
   conflictBy: string | null;      // naam van wie de andere wijziging deed
   merging: boolean;               // beide versies staan in de notities; een chat voegt samen
   error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log
-  pendingTrust: { path: string; kind: "config" | "plugin" | "agent" | "command" | "script"; mcpServers: string[] }[];
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
   warnings: string[];             // advies dat niets blokkeert (Nederlands)
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
@@ -506,7 +505,6 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/sync` | host | persoonlijk brein: "Opnieuw proberen"; `409 receive_only` voor een gedeelde laag |
 | `GET /bonzaiwork/brains/:workspaceId/history` | client | `{ entries: [{ commit, author, at, title, chatId, files }] }` |
 | `POST /bonzaiwork/brains/:workspaceId/resolve` | host | persoonlijk brein: `{ strategy: "keep-mine-apart" }`, of `{ strategy: "ai" }` → `{ files, by, prompt, status }`: de app start een chat met `prompt`; `409 receive_only` voor een gedeelde laag |
-| `POST /bonzaiwork/brains/:workspaceId/trust` | host | `{ paths }`: onderdelen die iets kunnen uitvoeren toestaan |
 | `POST /bonzaiwork/brains/:workspaceId/repair` | host | "Herstellen" na een fout (config, remote, herschreven geschiedenis) |
 | `PUT /bonzaiwork/brains/:workspaceId/excluded` | host | `{ folders }`: uitgesloten mappen (persoonlijk brein; `409 receive_only` voor een gedeelde laag) |
 | `POST /bonzaiwork/brains/:workspaceId/remote` | host | `{ url }`: privérepo aan het persoonlijke brein koppelen (`409 receive_only` voor een gedeelde laag) |
@@ -517,7 +515,13 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
 
-Schermen: statuspil in de projectkop, kaarten boven de composer (conflict, vertrouwen, voorkeur), één
+Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
+vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`). Een link uit de
+repository van het team staat in de kloon als klein tekstbestand. Een wijziging in de kloon buiten BonzaiWork om
+(bijvoorbeeld in Obsidian via `_gedeeld`) gaat bij het bijwerken terug naar de stand van het team; een kopie staat
+dan in `_bewaard/<tijd>/` in de kloon. De app meldt dat nog niet.
+
+Schermen: statuspil in de projectkop, kaarten boven de composer (conflict, voorkeur), één
 regel onder de beurt, "Uit een gedeeld brein" in Nieuw project, onboardingstap "Je persoonlijke brein",
 Projectinstellingen → Brein en Instellingen → Breinen.
 Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
@@ -544,7 +548,9 @@ type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | n
 
 De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
 Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) gaan als tekstbestanden mee
-in zijn geschiedenis, ook zonder `.md`-extensie.
+in zijn geschiedenis, ook zonder `.md`-extensie. Ligt Mijn agent in de thuismap, dan vindt de engine ze zelf in elke chat in Mijn agent of
+een werkmap eronder; de server zet ze dan niet nog eens in de config-map (delen-op-verzoek fase 4). `HarnessInfo`
+noemt ze in beide gevallen.
 
 Schermen: Agent → "Werkwijzen en skills" (Van BonzaiWork <versie> / Van jou; Nieuwe skill, Bewerken, Verwijderen),
 "Overal gebruiken" in Projectinstellingen → Agent → Werkwijzen, herkomst-chips in Instellingen → Voor alle

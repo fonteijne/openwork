@@ -11,9 +11,13 @@ Twee soorten (`BrainKind`):
   chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
-  overnemen), nooit vastgelegd en nooit verstuurd. Een wijziging of commit die er buiten BonzaiWork om in kwam,
-  vervalt bij het bijwerken; "Herstellen" na een herschreven geschiedenis neemt de stand van het team over. De enige
-  uitzondering op "nooit verstuurd" is het inrichten van een lege repository met het sjabloon.
+  overnemen), nooit vastgelegd en nooit verstuurd. Alles wat het team vastlegde staat erin (geen sparse-checkout, geen
+  stap om iets toe te staan); een link uit de repository komt er als klein tekstbestand in (`core.symlinks=false`,
+  ook voor een kloon van vóór fase 4 bij het eerstvolgende bijwerken). Een wijziging, een nieuw bestand dat het team
+  ook toevoegt of een commit die er buiten BonzaiWork om in kwam, gaat bij het bijwerken terug naar de stand van het
+  team, maar eerst staat er een kopie in `_bewaard/<tijd>/` in de kloon (buiten wat git ziet); "Herstellen" doet
+  hetzelfde en neemt na een herschreven geschiedenis de stand van het team over. De enige uitzondering op "nooit
+  verstuurd" is het inrichten van een lege repository met het sjabloon.
 
 Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/<map>/`, met een hub
 (`<map>/<map>.md`) en een regel in `_system/Index.md`. Een beurt in een werkmap komt in de geschiedenis van het
@@ -33,7 +37,9 @@ na het toevoegen van de laag, bij het starten, vóór een beurt, periodiek, vó�
 Weghalen gaat eerst: de link met `unlink` (nooit recursief), dan de kloon. Staat er op de plek van `_gedeeld` iets
 van de gebruiker, of is de config geen geldige JSONC, dan raakt de server het niet aan. Schrijven in `_gedeeld` en
 in een `opencode.json*` is voor de AI dicht, net als lezen in de laag van een ander project (`*/_gedeeld/*`);
-`_gedeeld` blijft buiten de geschiedenis van het persoonlijke brein.
+`_gedeeld` blijft buiten de geschiedenis van het persoonlijke brein. Wat in de kloon code kan draaien (plugins,
+agents, `opencode.json` met MCP-servers, commando's met shell, `_tools/`) laadt dus nergens: de werkmap ziet de kloon
+alleen via `_gedeeld`, en de engine kijkt niet in `_gedeeld/.opencode/`.
 
 | Bestand | Wat |
 |---|---|
@@ -42,18 +48,18 @@ in een `opencode.json*` is voor de AI dicht, net als lezen in de laag van een an
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
 | `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
-| `src/trust.ts` | Wat code kan draaien (plugins, agents, `opencode.json`, commando's met shell, `_tools/`) en de sparse-checkout-regels die het buiten de map houden |
+| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`, de eigen skills en commando's van Mijn agent), `unsafePath` en `commandRunsShell` |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
 | `src/template-files.ts` | Alle bestanden onder `templates/` als tekst, gegenereerd met `bun scripts/template-manifest.ts`. Skills en commando's horen niet in een sjabloon: die komen uit `@bonzaiwork/harness` |
-| `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. `BONZAIWORK_HARNESS=0` zet het uit |
-| `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
+| `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Ligt Mijn agent in de thuismap, dan vindt de engine zijn eigen skills en commando's zelf (elke chat draait erin of eronder): die staan dan alleen in de lijst, niet nog eens in de config-map. `BONZAIWORK_HARNESS=0` zet het uit |
+| `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB; `AGENTS.md` niet als Mijn agent in de thuismap ligt, want dan geeft de engine hem zelf mee), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
 | `src/context-layer.ts` | De contextlaag: `syncContextLayer` (de link `_gedeeld` en de drie sleutels in de config van de werkmap), de regel "alleen wat uit tekst bestaat" (`textOnlySkill`, `textOnlyCommand`) en de bestanden van een laag voor de app (`sharedLayerFiles`) |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
 | `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt, één werkmap tegelijk, en nooit door een symlink heen |
-| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken), met de controles van plan §7.4 |
+| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken met een kopie in `_bewaard/` van wat er buiten BonzaiWork om in kwam, `core.symlinks=false`), met de controles van plan §7.4 |
 
 Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:
 twee apparaten op één persoonlijk brein, en gedeelde lagen die alleen ontvangen (`test/world.ts`). De SSH-tests
