@@ -121,22 +121,24 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
 - **Eén controle, twee momenten.** `notesProblems` (`src/share.ts`) is de ene plek voor de regels van de notities: de
   padregel (`sharedPathRefusal`), de grenzen (`SHARE_LIMITS`), onzichtbare tekens (`HIDDEN_CHARACTER` in
   `src/trust.ts`, de klasse die de contextlaag ook gebruikt: alles wat Unicode als onzichtbaar te negeren telt, en
-  U+200D alleen tussen twee emoji), geheimen (in de tekst en in het pad, ook zonder wat niets toont), code voor Obsidian, twee schrijfwijzen van één
+  U+200D alleen tussen twee emoji), witruimte die de kaart niet laat zien (spaties of tabs aan het eind van een regel en
+  elke spatie uit `\p{Zs}` behalve U+0020, alleen in regels die het team niet precies zo al heeft), geheimen (in de
+  tekst en in een nieuw pad, ook zonder wat niets toont), code voor Obsidian, twee schrijfwijzen van één
   map of notitie binnen het voorstel, en het totaal. Hij draait bij het voorstel (nog eens op de tekst met de
   regeleinden van het team) en bij het akkoord in `planNotes` op wat echt geschreven wordt, ook het samenvoegsel. De
-  titel komt in de geschiedenis van het team en wordt ook op geheimen gescand.
+  titel komt in de geschiedenis van het team en wordt ook op geheimen en op die witruimte gescand.
 - **De padregel** is de regel van het persoonlijke brein, plus: geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/
   `CONTEXT.md` op welke diepte ook, niets in `HARNESS/`, `_bewaard` of `_gedeeld`, in `_system/` alleen `Index.md`. Een
   nieuwe naam moet zijn zoals `projectFolderName` hem laat (`folderNameProblem` zegt welke regel faalt), geen `git~1`,
   en het pad hoogstens 200 UTF-8-bytes. Een pad dat precies zo bij het team staat, mag bijgewerkt worden ook als zijn
-  naam dat niet is (NFD, een dubbele spatie): een collega heeft hem al.
+  naam dat niet is (NFD, een dubbele spatie) of als de naam op een sleutel lijkt: een collega heeft hem al.
 - **Code voor Obsidian** (`runsInObsidian`, één lijst): een codeblok `dataviewjs`, `js-engine`, `meta-bind-js-view` of
   `meta-bind-button` (een knop die bij een klik code uit de notitie of een commando draait), wat er ook voor de fence
   staat; inline `$=`; Templater `<% %>`. De grens: plug-ins die alleen een bestand uitvoeren dat er al staat
   (CustomJS), want delen zet alleen Markdown. In een samenvoegsel telt alleen wat het samenvoegen nieuw maakt.
 - **Wat op de kaart staat, gaat.** Het voorstel staat bevroren in het geheugen (`shares.json` is de bewaring, op
   volgorde geschreven, alleen bij de start gelezen; wat dan nog kan gaan, gaat opnieuw door de controle van het
-  voorstel, en wat niet slaagt valt weg). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de
+  voorstel, en `previous` moet de tekst van het object `base` zijn). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de
   kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden vastleggen, elk
   object in de index en de commit vergelijken met de tekst in het geheugen, en die commit bij zijn hash versturen,
   nooit met force. Wijzigde een collega een notitie intussen, dan gaat niets (alles of niets), behalve bij `taken.md`,
@@ -144,15 +146,26 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
 - **Nooit iets kwijt, niets van ons in de kloon.** Bij elke uitkomst behalve `shared` staat de kloon weer op de stand
   van het team; wat de gebruiker er intussen via `_gedeeld` wijzigde, gaat eerst naar `<werkmap>/_bewaard/` (een naam
   die een engine als instructie laadt, zoals `AGENTS.md`, daar als `AGENTS (bewaard).md`: beide engines laden hem
-  anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`), en de
+  anders zodra de AI daar leest, gemeten met `kept-copy-probe.mjs`; is die naam in de kopie al bezet, dan met een
+  nummer, `AGENTS (bewaard 2).md`), en de
   eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, vastgelegd in het persoonlijke
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
+- **Wat de gebruiker goedkeurde, gaat nooit zonder kopie.** Een voorstel onthoudt in `shares.json` dat de gebruiker
+  op "Delen" klikte (`approved`). Er is één plek waar een voorstel de lijst verlaat (`retire` in `src/sharing.ts`):
+  verloopt het, vervangt een nieuw voorstel van de chat het, gaat de laag weg of haalt het bij de start de controle
+  niet meer, dan gaat een goedgekeurd voorstel eerst naar `Niet gedeeld/` (zonder werkmap blijft het in `shares.json`)
+  en eindigt het als `failed` met een uitkomst die de gebruiker ziet. Zonder akkoord valt het weg; wijst de gebruiker
+  het zelf af, dan komt er geen kopie.
 - **Later versturen.** Zonder verbinding wacht een voorstel en gaat het na het eerstvolgende geslaagde bijwerken van
   de laag, met de naam en het e-mailadres van de klik. Na een herstart verstuurt de server niets zonder een nieuwe klik:
   wat wachtte of bezig was, staat weer open, zonder controle bij de start. Elke commit wordt vóór het versturen in het
   geheugen bij het voorstel onthouden (niet in `shares.json`); staat hij bij een nieuwe poging in dezelfde looptijd al
   bij het team, dan is het gedeeld. Na een herstart klikt de gebruiker opnieuw; staat de inhoud dan al bij het team,
   dan valt er niets te schrijven en is het gedeeld.
+- **De bestanden van de server** (`shares.json`, `brains.json`, `proposals.json`) worden bij de start met
+  `readKeptJson` (`src/plain-fs.ts`) gelezen: een bestand dat er niet is, is een lege start; een dat niet te lezen is,
+  gaat opzij als `<naam>.onleesbaar-<stempel>` en wordt nooit met een lege lijst overschreven; lukt opzij zetten niet,
+  dan wordt het in die looptijd niet geschreven.
 - Weghalen van de laag wacht op wat er in zijn rij loopt. Verdwijnt de werkmap buiten de route om, dan stopt de laag
   ook pas na zijn rij (zonder de andere breinen op te houden, en hij start niet opnieuw voor die klaar is), maar zolang
   de laag geregistreerd is, blijven open en wachtende voorstellen staan. De shell
