@@ -1,0 +1,42 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { markdownFiles, scanBrain } from "../src/scan.ts";
+
+/**
+ * Delen-op-verzoek fase 4 (D8): a werkmap in the personal brain has `_gedeeld`, a link to the
+ * project's shared layer (a junction on Windows). Vandaag reads that layer as its own brain; walking
+ * the personal brain never follows the link, so no team to-do counts twice or as the user's own.
+ */
+let root = "";
+afterEach(async () => {
+  if (root) await rm(root, { recursive: true, force: true });
+  root = "";
+});
+
+async function put(base: string, files: Record<string, string>): Promise<void> {
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(base, path)), { recursive: true });
+    await writeFile(join(base, path), content);
+  }
+}
+
+test("Vandaag volgt de koppeling _gedeeld in een werkmap niet", async () => {
+  root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
+  const personal = join(root, "Mijn agent");
+  const clone = join(root, "state", "shared", "ws_alfa");
+  await put(clone, { "AGENTS.md": "# Team\n", "taken.md": "- [ ] offerte versturen\n", "kennis/notitie.md": "- [ ] lijst bijwerken @bram\n" });
+  await put(personal, { "taken.md": "- [ ] boodschappen\n", "10 Projects/Alfa/Alfa.md": "- [ ] kick-off plannen\n" });
+  await symlink(clone, join(personal, "10 Projects", "Alfa", "_gedeeld"), process.platform === "win32" ? "junction" : "dir");
+
+  const files = await markdownFiles(personal, []);
+  expect(files).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
+
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], readOnly: false }, ["anna"]);
+  expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
+  // The layer itself, read as its own brain, has its to-dos once.
+  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "project", root: clone, excluded: [], readOnly: true }, ["anna"]);
+  expect(team.todos.map((todo) => todo.path).sort()).toEqual(["kennis/notitie.md", "taken.md"]);
+});
