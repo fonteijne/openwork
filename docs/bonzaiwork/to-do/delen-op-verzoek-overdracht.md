@@ -82,7 +82,20 @@ De werkdocumenten van fase 5 staan in `delen-op-verzoek-fase5/`:
 
 Bij het afronden van de sessie liepen nog drie bouwers. Wat zij vastlegden en wat niet:
 
-(zie onderaan: "Aanvulling bij het afsluiten")
+- **De server (oplosronde):** niets gewijzigd. De bouwer las alles en schetste oplossingen; de schets staat
+  onderaan `delen-op-verzoek-fase5/bevindingen-ronde2-server.md`. Alle punten daar zijn open.
+- **De app (na de gebruikerstest):** niets gewijzigd; U1 tot en met U7 zijn open. Wat de bouwer in de code zag,
+  staat onderaan `delen-op-verzoek-fase5/bevindingen-ronde3-app-gebruikerstest.md`.
+- **De kennisbank:** klaar en samengevoegd; de controle slaagt (103 begrippen, 60 besluiten, 9 indexen). Nieuw:
+  `architectuur/delen.md`, `architectuur/lektoets.md` en de besluiten over het delen in `besluiten/breinen/`. Nog te
+  doen: in `server-hooks.md` het hulpmiddel `brein_delen` en de routes voor deelvoorstellen, in `ui-app.md` de
+  deelkaart en "Voor jou", in de begrippen `project` en `brein` een verwijzing naar `delen.md`, en de gewijzigde
+  commando's (G62) stuk voor stuk. En na de oplosrondes: wat daar verandert (P30, P32, de nieuwe code voor een
+  onzichtbaar teken van een collega).
+
+Nog niet gedaan in deze sessie en dus nog te doen: de security-review na de oplosronde, de controleur, de tweede
+gebruikerstest, de tekst en de beelden van de PR voor fase 5, en het stoppunt. De schermafbeeldingen van fase 5 uit
+deze sessie zijn niet bewaard; de controleur of de gebruikerstest maakt nieuwe als de app is bijgewerkt.
 
 ## Praktisch voor de nieuwe sessie
 

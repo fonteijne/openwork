@@ -65,3 +65,18 @@ die de andere omvat. Een tweede `/delen` in dezelfde chat voegt de regel in `_sy
 - Geen markering op de kaart van wat over een persoon gaat (R7).
 - De zin van de AI "De kaart staat klaar; daar beslis jij wat er gaat." blijft na het delen in de chat staan: dat is
   de beurt van de AI; de regel eronder zegt wat er daarna gebeurde.
+
+## Stand bij de overdracht
+
+Geen van deze punten is opgelost: de bouwer is gestopt vóór zijn eerste wijziging. Wat hij in de code zag:
+
+- **U1:** `ShareTurnLine` in `features/chat/chat-view.tsx` staat onder de laatste beurt van de chat en kiest één
+  voorstel via `shareForLine`. De regel moet aan de beurt van het voorstel hangen (bijvoorbeeld de laatste beurt
+  waarvan het eerste bericht vóór `share.at` gemaakt is). Een afgewezen voorstel is weg van de server, dus voor "er
+  is niets gedeeld" moet de app zelf een blijvende notitie bewaren (id, chat, tijd, titel), gevuld uit het antwoord
+  van `decideShare` met de staat `rejected`.
+- **U2:** de scrollbalk komt niet uit het ingeklapte deel (`Folded`) maar uit de `Callout`: het vak heeft
+  `overflow-y-auto` omdat de dock in `chat-view.tsx` `max-h-full` heeft. Zonder eigen scrollbalk moet de deelkaart
+  in de pagina staan (de scroller van de chat) in plaats van in de dock; alleen `Folded` aanpassen is niet genoeg.
+- **U6 en U7:** `share()` in `backend/demo/replies.ts` stelt altijd eerst de vraag, met vaste onderwerpen;
+  `offerShare` in `backend/demo/brains.ts` weigert pas na de vraag als er geen gedeelde laag is.
