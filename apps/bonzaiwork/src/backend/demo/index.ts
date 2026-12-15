@@ -722,6 +722,13 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         save();
         return toProject(entry);
       },
+      createPersonal: (input) => backend.projects.create({
+        ...input,
+        description: null,
+        defaultModel: null,
+        instructions: null,
+        folderPath: `${state.defaultFolder}/${input.name.trim()}`,
+      }),
       async update(projectId, patch) {
         await latency("write");
         const entry = projectEntry(projectId);

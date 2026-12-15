@@ -202,6 +202,11 @@ export function createDemoBrains(input: { now: number; home: string; storageKey:
       jobs.set(jobId, { url, path: folderPath });
       return { jobId, folderPath };
     },
+    async addShared() {
+      await later();
+      // Fase 3 (contract §7, 3B): the demo plays the job later.
+      throw new BackendError("not_implemented", "Fase 3: nog niet gebouwd.", 501);
+    },
     async job(jobId) {
       await later(1600);
       const job = jobs.get(jobId);

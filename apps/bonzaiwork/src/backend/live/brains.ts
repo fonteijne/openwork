@@ -175,6 +175,12 @@ export function createBrainsClient(req: Request, folderFor: (target: { folderPat
       if (!jobId) throw new BackendError("invalid_response", "De server startte het ophalen niet.");
       return { jobId, folderPath };
     },
+    async addShared(projectId, url) {
+      const payload = await req(`${brain(projectId)}/shared`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 });
+      const jobId = str(payload, "jobId");
+      if (!jobId) throw new BackendError("invalid_response", "De server startte het ophalen niet.");
+      return { jobId };
+    },
     async job(jobId, signal) {
       // The clone runs on the server; poll briefly so the dialog can keep its place (P11).
       for (;;) {

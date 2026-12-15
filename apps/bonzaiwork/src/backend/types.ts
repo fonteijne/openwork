@@ -153,6 +153,9 @@ export type NewProjectInput = {
   visibility?: ProjectVisibility;
 };
 
+/** What the first start needs to make the workspace of Mijn agent (delen-op-verzoek fase 3). */
+export type NewPersonalInput = Pick<NewProjectInput, "name" | "color" | "icon" | "allowedModels">;
+
 export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels" | "client" | "visibility">> & {
   archived?: boolean;
 };
@@ -492,6 +495,10 @@ export type HarnessInfo = {
   personalId: string | null;
 };
 
+/**
+ * personal: the Mijn agent folder (shown on Mijn agent). project: the clone of the shared layer;
+ * technical, the app never shows or opens it.
+ */
 export type Brain = { projectId: string; path: string; status: BrainStatus };
 
 export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
@@ -506,6 +513,7 @@ export type RemoteCheck =
 
 export type BrainCandidate = { repository: { remote: string | null; branch: string | null; ssh: boolean } | null };
 
+/** The job of `brains.addShared`; `error` is the sentence to show, `status` the shared layer once it is linked. */
 export type CloneJob = { state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
 
 /** The files of the personal brain that say who the user is and who the agent is (in every chat). */
@@ -620,10 +628,20 @@ export interface Backend {
 
   projects: {
     list(): Promise<Project[]>;
+    /**
+     * A werkmap in the personal brain: `<Mijn agent>/10 Projects/<folder>/` with its hub (contract B1).
+     * Errors: invalid_name, name_too_long, project_exists, personal_missing. Without
+     * capabilities.brains: unsupported (501).
+     */
     create(input: NewProjectInput): Promise<Project>;
+    /** First start only: the workspace of Mijn agent at `<default folder>/<name>`. Does not register it. */
+    createPersonal(input: NewPersonalInput): Promise<Project>;
     update(projectId: string, patch: ProjectPatch): Promise<Project>;
     setDefaultModel(projectId: string, model: string | null): Promise<Project>;
-    /** Detaches the project from BonzaiWork; the folder stays on disk. */
+    /**
+     * Detaches the project from BonzaiWork; the folder stays on disk. With a shared layer:
+     * brains.unregister first (the clone goes); the werkmap stays on disk.
+     */
     remove(projectId: string): Promise<void>;
     summary(projectId: string): Promise<ProjectSummary>;
     usage(projectId: string): Promise<Usage | null>;
@@ -739,10 +757,20 @@ export interface Backend {
     trustHost(url: string, fingerprints: string[]): Promise<void>;
     /** Clones into `folderPath`, or into a new folder named after the project in the default folder. */
     clone(url: string, target: { folderPath: string | null; name: string }): Promise<{ jobId: string; folderPath: string }>;
-    /** Waits for the clone; `signal` stops the waiting (the dialog was closed), not the clone. */
+    /**
+     * "Gedeelde laag toevoegen": the server fetches the team's brain into its own folder and links it
+     * to this project when done. Same jobId while one runs for this project.
+     * Errors: link_*, workspace_not_found, personal_missing, not_a_project_folder, already_shared.
+     */
+    addShared(projectId: string, url: string): Promise<{ jobId: string }>;
+    /**
+     * Waits for the job; `signal` stops the waiting (the dialog was closed), not the job.
+     * 404 job_not_found: interrupted (the server restarted).
+     */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
     /** Makes a project a brain: after a clone (`jobId`), or as the personal brain in its folder. */
     register(projectId: string, input: { jobId?: string; kind: BrainKind; mode?: BrainMode; trusted?: string[]; excluded?: string[] }): Promise<BrainStatus>;
+    /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */
     reads(projectId: string): Promise<string[]>;
@@ -755,10 +783,11 @@ export interface Backend {
     publish(projectId: string, url: string): Promise<BrainStatus>;
     /** Puts the brain template in an empty shared brain and shares it (plan §6.1). */
     setUp(projectId: string): Promise<BrainStatus>;
-    /** Before a turn: updates the project brain and the personal brain (at most ~5 s). */
     /**
-     * `waited`: "updated", or "fetched" (another chat runs: only looked), or "timeout" (it goes on in
-     * the background). `status` says whether it worked (offline, conflict, …).
+     * Before a turn: updates (at most ~5 s). `waited`: "updated", or "fetched" (another chat runs:
+     * only looked), or "timeout" (it goes on in the background). `status` says whether it worked
+     * (offline, conflict, …): the project's shared layer; for Mijn agent itself the personal brain;
+     * else null.
      */
     prepare(projectId: string, chatId: string): Promise<{ waited: "updated" | "fetched" | "timeout"; status: BrainStatus | null }>;
     share(projectId: string): Promise<BrainStatus>;

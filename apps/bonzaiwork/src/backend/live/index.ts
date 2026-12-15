@@ -12,6 +12,7 @@ import {
   type ChatStatus,
   type Connection as ConnectionEntry,
   type KeyState,
+  type NewProjectInput,
   type PermissionRequest,
   type Project,
   type ProjectEvent,
@@ -604,6 +605,21 @@ export async function createLiveBackend(): Promise<Backend> {
     return sortAttention(items);
   }
 
+  /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
+  async function createWorkspaceAt(
+    folderPath: string,
+    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel" | "instructions"> & { client?: string | null },
+  ): Promise<Project> {
+    const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
+    const listed = await listWorkspaces();
+    const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
+    if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
+    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
+    if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
+    if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
+    return projectById(id);
+  }
+
   /** Where a new project's folder goes (`resolveDefaultFolder`). */
   async function defaultFolder(): Promise<string> {
     const known = workspaces.size ? [...workspaces.values()] : await listWorkspaces();
@@ -671,15 +687,10 @@ export async function createLiveBackend(): Promise<Backend> {
         return entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
       },
       async create(input) {
-        const folderPath = input.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(input.name)}`;
-        const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
-        const listed = await listWorkspaces();
-        const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
-        if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
-        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
-        if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
-        if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
-        return projectById(id);
+        return createWorkspaceAt(input.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(input.name)}`, input);
+      },
+      async createPersonal(input) {
+        return createWorkspaceAt(`${await defaultFolder()}/${safeFolderName(input.name)}`, { ...input, description: null, defaultModel: null, instructions: null });
       },
       async update(projectId, patch) {
         if (patch.archived) await keepPersonal(projectId);
