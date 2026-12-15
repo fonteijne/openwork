@@ -49,9 +49,19 @@ function Folded(props: { foldable: boolean; open: boolean; onToggle: () => void;
   );
 }
 
+/**
+ * What a note says is shown character for character (U3): a mono face, with ligatures and contextual
+ * alternates off, so three dashes stay three dashes and nothing is merged or swapped for a prettier sign.
+ */
+export const VERBATIM_TEXT = "font-mono [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'calt'_0,'clig'_0,'dlig'_0] [font-variant-numeric:normal] [text-rendering:optimizeSpeed]";
+
 function WholeText(props: { content: string }) {
   if (!props.content) return <p className="text-sm text-muted-foreground">{copy.share.empty}</p>;
-  return <div className="whitespace-pre-wrap break-words text-sm text-foreground">{props.content}</div>;
+  return (
+    <div data-verbatim="true" className={cn(VERBATIM_TEXT, "whitespace-pre-wrap break-words text-sm text-foreground")}>
+      {props.content}
+    </div>
+  );
 }
 
 const DIFF_ROW = "flex gap-2 rounded-sm px-1.5 text-sm";
@@ -75,8 +85,10 @@ function Diff(props: { note: ShareNote }) {
               {marker}
             </span>
             {row.kind === "same" ? null : <span className="sr-only">{row.kind === "added" ? copy.share.added : copy.share.removed}: </span>}
-            <span className="min-w-0 whitespace-pre-wrap break-words text-foreground">
-              {row.text || " "}
+            <span className="min-w-0">
+              <span data-verbatim="true" className={cn(VERBATIM_TEXT, "whitespace-pre-wrap break-words text-foreground")}>
+                {row.text || " "}
+              </span>
               {/* A changed line says how it ends when that is not the usual way: a change of only the ending shows (B8). */}
               {row.kind !== "same" && row.end !== "lf" ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.lineEnd[row.end]}</span> : null}
             </span>

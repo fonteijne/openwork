@@ -12,7 +12,7 @@ import { copy } from "~/copy";
 import { AttentionCard } from "../home/attention-cards";
 
 import { BrainCards, ChatShareCard } from "./cards";
-import { ShareCard, ShareTurnLine, useShareLines } from "./share-card";
+import { ShareCard, ShareTurnLine, useShareLines, VERBATIM_TEXT } from "./share-card";
 import { CHANGE_WAIT_MS } from "./share-model";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -494,6 +494,34 @@ describe("lange notities: delen kan pas als alles open is (U2)", () => {
     expect(showAll()).toHaveLength(2);
     await ready();
     expect(button(copy.share.share)?.disabled).toBe(true);
+  });
+});
+
+/** U3: what the card shows is what goes, sign for sign: three dashes are three dashes. */
+describe("de tekst staat teken voor teken op de kaart (U3)", () => {
+  const frontmatter = "---\ntype: meeting\ndate: 2026-12-15\n---\n# Overleg\n";
+
+  it("toont drie streepjes als drie streepjes, in een lettertype zonder ligaturen", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "Nieuw.md", content: frontmatter, previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    const body = document.querySelector<HTMLElement>('[data-verbatim="true"]');
+    expect(body?.textContent).toBe(frontmatter);
+    expect(body?.textContent?.split("\n")[0]).toBe("---");
+    for (const token of VERBATIM_TEXT.split(" ")) expect(body?.className).toContain(token);
+    expect(VERBATIM_TEXT).toContain("font-mono");
+    expect(VERBATIM_TEXT).toContain("[font-variant-ligatures:none]");
+    expect(VERBATIM_TEXT).toContain("'calt'_0");
+    expect(VERBATIM_TEXT).toContain("'liga'_0");
+  });
+
+  it("zet ook de regels van een verschil in dat lettertype, met de streepjes ongemoeid", async () => {
+    const { backend } = stub([]);
+    const note: ShareNote = { path: "Oud.md", content: "---\nnieuw\n---\n", previous: "---\n---\n", appends: false };
+    await mount(backend, <ShareCard share={share({ notes: [note] })} projectName="Offertes 2026" />);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="share-diff"] [data-verbatim="true"]')].map((row) => row.textContent);
+    expect(rows).toContain("---");
+    expect(rows).toContain("nieuw");
+    expect(rows.every((row) => !row?.includes("—") && !row?.includes("–"))).toBe(true);
   });
 });
 
