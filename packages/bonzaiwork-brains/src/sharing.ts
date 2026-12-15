@@ -6,7 +6,7 @@ import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
-import { plainFolder, readKeptJson, writeNewTree } from "./plain-fs.ts";
+import { plainFolder, putAside, readKeptJson, writeNewTree } from "./plain-fs.ts";
 import {
   appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
   shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal,
@@ -334,6 +334,15 @@ export function createSharing(host: SharingHost) {
       }
       if (kept.kind !== "read") return;
       const read = kept.value.map(readShare).filter((share): share is ShareProposal => share !== null);
+      // What this version cannot read is left out of the list; the file as it was goes aside first, never written over (ronde 8, V8).
+      if (read.length < kept.value.length) {
+        const aside = await putAside(host.file, stampOf(now(), true));
+        if (aside.kind === "aside") host.log("warn", "shares.json held proposals this version cannot read; it is kept aside", { file: aside.aside, left: kept.value.length - read.length });
+        else {
+          writable = false;
+          host.log("error", "shares.json held proposals this version cannot read, and could not be put aside; it is not written in this run", { error: aside.error });
+        }
+      }
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
       shares = read.map(reopened);
       // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.

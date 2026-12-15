@@ -183,6 +183,14 @@ export async function readKeptJson<T>(file: string, stamp: string, fits: (value:
       // Cut off or no JSON: put aside below.
     }
   }
+  return putAside(file, stamp);
+}
+
+/**
+ * A kept JSON file put aside as `<file>.onleesbaar-<stamp>`, as it is: when it could not be read (`readKeptJson`), or
+ * when it held something this version leaves out (`shares.json`, ronde 8 V8). "stuck": never write over it in this run.
+ */
+export function putAside(file: string, stamp: string): Promise<Extract<KeptJson<never>, { kind: "aside" | "stuck" }>> {
   const aside = `${file}.onleesbaar-${stamp}`;
   return rename(file, aside).then(() => ({ kind: "aside", aside }), (error: unknown) => ({ kind: "stuck", error: String(error) }));
 }

@@ -601,3 +601,20 @@ test("een kopie in Niet gedeeld/ krijgt geen naam die een engine als instructie 
   expect((await filesIn(folder)).sort()).toEqual(["notities/AGENTS (bewaard).md", "notities/a.md"]);
   expect(await readFile(join(folder, "notities/AGENTS (bewaard).md"), "utf8")).toBe("# Instructies\n");
 });
+
+test("een voorstel in shares.json dat deze versie niet kan lezen, valt niet stil weg: het bestand gaat eerst opzij, de rest blijft (ronde 8, V8)", async () => {
+  const setup_ = await setup();
+  await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# Gewoon\n" }]);
+  const stored: unknown = JSON.parse(await readFile(setup_.host.file, "utf8"));
+  const shares = Array.isArray(stored) ? stored : [];
+  const unknown = { ...(isRecord(shares[0]) ? shares[0] : {}), id: "share_0123456789ab", chatId: "ses_2", state: "bevroren" };
+  const whole = `${JSON.stringify([...shares, unknown], null, 2)}\n`;
+  await writeFile(setup_.host.file, whole);
+  const again = await setup_.restart();
+  expect((await again.list()).map((share) => share.chatId)).toEqual(["ses_1"]);
+  const folder = dirname(setup_.host.file);
+  const aside = (await readdir(folder)).filter((name) => name.startsWith("shares.json.onleesbaar-"));
+  expect(aside).toHaveLength(1);
+  expect(await readFile(join(folder, aside[0] ?? "-"), "utf8")).toBe(whole);
+  expect(await readFile(setup_.host.file, "utf8")).not.toContain("bevroren");
+});
