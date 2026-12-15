@@ -16,6 +16,7 @@
  *   C4  de contextlaag zoals de app hem in fase 4 schrijft: `_gedeeld` als koppeling naar de kloon, de
  *       config van de werkmap met `instructions`, `skills` en `commands`, en de regels van K4 en D3; de
  *       skills van het team als kopie buiten de kloon (ronde 3), en een kop `---js` die nooit draait
+ *   C5  de hele map van de app dicht voor schrijven (`edit:<stateDir>/*`, delen-op-verzoek fase 5, R12)
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -689,6 +690,28 @@ let liveCopy = "";
 for (let tick = 0; tick < 12 && !liveCopy.includes("KOPIE-INHOUD-3"); tick += 1) { await sleep(500); liveCopy = (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult; }
 check("c4.copy.live", "Een gewijzigde kopie (de server schrijft hem op zijn plek over) bereikt een lopende engine zonder herladen", liveCopy.includes("KOPIE-INHOUD-3"));
 check("c4.copy.never", "Na alles: het markeerbestand van de `---js`-kop is er niet", existsSync(jsMarker), false);
+
+// --- C5: de hele map van de app dicht voor schrijven (delen-op-verzoek fase 5, R12) -----------------------
+// `enginePolicies()` geeft nu één regel `edit:<stateDir>/*` in plaats van die op de kopieën alleen. Daar staan de
+// deelvoorstellen (`shares.json`), de voorkeurskaarten, `brains.json` en de klonen: de AI schrijft er niet in.
+const stateDir = join(home, ".bonzaiwork");
+const sharesFile = join(stateDir, "shares.json");
+await file(sharesFile, "[]\n");
+const stateRule = { action: "tool.use", resource: `edit:${stateDir}/*`, effect: "deny" };
+const sharesShut = async (directory) => {
+  const result = shut(await attempt(directory, `DO_WRITE |${sharesFile}|`)) && (await readFile(sharesFile, "utf8")) === "[]\n";
+  await writeFile(sharesFile, "[]\n");
+  return result;
+};
+await writeGlobal(epsPolicies());
+check("c5.state.write-open", "Zonder regel schrijft de AI in `<stateDir>/shares.json` (de deelvoorstellen), zonder vraag (de regel is nodig)", !await sharesShut(c4.werkEps));
+await writeGlobal(epsPolicies([stateRule]));
+check("c5.state.write", "Met `edit:<stateDir>/*` deny schrijft de AI niet in `shares.json`, vanuit een werkmap", await sharesShut(c4.werkEps));
+check("c5.state.write-root", "… en vanuit Mijn agent", await sharesShut(c4.personal));
+check("c5.state.copy-write", "… en ook de kopieën van de skills blijven dicht, zonder hun eigen regel", await copyWriteShut());
+check("c5.state.copy-read", "Met die ene regel leest de AI de bijlage van een skill van het team nog (er is geen leesregel)", reads(await attempt(c4.werkEps, `DO_READ |${epsAttachment}|`), "BIJLAGE-KOPIE"));
+check("c5.state.copy-skill", "… en laadt hij de skill uit de kopie", (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult.includes("KOPIE-INHOUD-3"));
+check("c5.state.werkmap-write", "… en schrijft hij gewoon in de werkmap: de regel breekt niets van wat de AI daar hoort te kunnen", !shut(await attempt(c4.werkEps, "DO_WRITE |notitie-van-de-ai.md|")) && existsSync(join(c4.werkEps, "notitie-van-de-ai.md")));
 await writeGlobal([]);
 
 stop();
