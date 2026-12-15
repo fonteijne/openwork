@@ -65,6 +65,14 @@ describe("diffLines", () => {
     expect(rows.filter((row) => row.kind === "added")).toEqual([{ kind: "added", text: "a", end: "lf" }, { kind: "added", text: "b", end: "lf" }]);
   });
 
+  it("toont bij gemengde regeleinden alleen de regel die in zijn regeleinde verschilt als gewijzigd", () => {
+    expect(diffLines("a\r\nb\n", "a\nb\n")).toEqual([
+      { kind: "removed", text: "a", end: "crlf" },
+      { kind: "added", text: "a", end: "lf" },
+      { kind: "same", text: "b", end: "lf" },
+    ]);
+  });
+
   it("toont twee teksten die in bytes verschillen nooit als alleen ongewijzigd (B8)", () => {
     const pairs: Array<[string, string]> = [["a", "a\n"], ["a\n", "a"], ["a\r\n", "a\n"], ["a\rb", "a\nb"], ["a\n\n", "a\n"]];
     for (const [before, after] of pairs) expect(diffLines(before, after).some((row) => row.kind !== "same")).toBe(true);

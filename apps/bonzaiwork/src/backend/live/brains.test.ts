@@ -184,16 +184,10 @@ describe("share proposals", () => {
     notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }, { path: "taken.md", content: "- [ ] x\n", previous: "", appends: true }],
     outcome: null,
   };
-  const share = {
-    id: "share_0123456789ab", projectId: "p1", chatId: "c1", title: "Notulen vergadering", version: "abc", at: 5, state: "open",
-    author: { name: "Anna", email: "anna@example.invalid" },
-    notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }, { path: "taken.md", content: "- [ ] x\n", previous: "", appends: true }],
-    outcome: null,
-  };
-
   it("reads the list; an empty list and an unreadable entry give nothing", async () => {
     const { brains } = client({ "/bonzaiwork/brains/shares": { shares: [wire, { id: "share_x", state: "open" }, { ...wire, id: "share_y", state: "exploded" }] } });
-    expect(await brains.shares()).toEqual([share]);
+    // A readable entry comes through as it is on the wire.
+    expect(await brains.shares()).toEqual([wire]);
     expect(await client({ "/bonzaiwork/brains/shares": { shares: [] } }).brains.shares()).toEqual([]);
   });
 

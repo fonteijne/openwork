@@ -50,7 +50,9 @@ describe("demo: /delen en /share", () => {
     const { chatId, question } = await startDelen(backend, "p-offertes", "delen");
     const [field] = question.fields;
     expect(field?.multiple).toBe(true);
-    expect(field?.title).toBe("Naar het team van dit project");
+    expect(field?.title).toBe("Delen met het team");
+    // De vraag zelf staat in de beschrijving; de titel herhaalt hem niet (A11).
+    expect(field?.description).toBe("Wat gaat er naar het team van dit project?");
     expect(field?.options.length).toBeGreaterThan(1);
     expect(await backend.brains.shares()).toEqual([]);
     const first = field?.options.find((option) => option.value === "planning")?.label ?? "";

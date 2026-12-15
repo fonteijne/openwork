@@ -595,7 +595,7 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
 // shows the whole text; here the person is taken to it. An outcome that came while away says why.
 // ---------------------------------------------------------------------------
 
-function ShareCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "share" }>; project: Project; cardRef: AttentionCardProps["cardRef"] }) {
+function ShareAttentionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "share" }>; project: Project; cardRef: AttentionCardProps["cardRef"] }) {
   const { share } = props.item;
   const { project } = props;
   const notice = shareNotice(share);
@@ -650,7 +650,7 @@ export function AttentionCard(props: AttentionCardProps) {
     case "proposal":
       return <ProposalCard isFocal={props.isFocal} item={item} onResolved={props.onResolved} cardRef={props.cardRef} />;
     case "share":
-      return project ? <ShareCard isFocal={props.isFocal} item={item} project={project} cardRef={props.cardRef} /> : null;
+      return project ? <ShareAttentionCard isFocal={props.isFocal} item={item} project={project} cardRef={props.cardRef} /> : null;
     case "world":
       return <WorldCard isFocal={props.isFocal} item={item.item} onResolved={props.onResolved} cardRef={props.cardRef} />;
   }

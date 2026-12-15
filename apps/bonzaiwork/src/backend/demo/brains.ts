@@ -2,6 +2,7 @@ import { SHARED_FOLDER, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import {
   BackendError,
+  SHARE_OUTCOME_VISIBLE_MS,
   type Backend,
   type Brain,
   type BrainHistoryEntry,
@@ -349,7 +350,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const stampOf = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
   const problemNote = (share: DemoShare, prefer: (note: ShareNote) => boolean) => share.notes.find(prefer) ?? share.notes[0];
 
-  /** Ends a wait that ran out and drops what is older than a day (a rejection is dropped at once). */
+  /** Ends a wait that ran out and drops an outcome once it no longer shows (a rejection is dropped at once). */
   const settleShares = () => {
     const now = Date.now();
     let changed = false;
@@ -360,7 +361,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       share.outcome = outcomeOf(share, "conflict", now, true);
       changed = true;
     }
-    const kept = state.shares.filter((share) => !(share.outcome && now - share.outcome.at > DAY_MS));
+    const kept = state.shares.filter((share) => !(share.outcome && now - share.outcome.at > SHARE_OUTCOME_VISIBLE_MS));
     if (kept.length !== state.shares.length) {
       state.shares = kept;
       changed = true;

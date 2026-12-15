@@ -68,7 +68,8 @@ describe("demo: een deelvoorstel", () => {
     expect(demo.sharedContent(DEMO_BRAINS.offertes, "_gedeeld/10 Projects/Offertes 2026/Resources/Meetings/2026-12-15 Overleg.md")).toBe("# Overleg\n\nWe lanceren in januari.\n");
     expect(demo.sharedContent(DEMO_BRAINS.offertes, "_gedeeld/_system/Index.md")).toContain("Overleg lancering");
     const history = await demo.history(DEMO_BRAINS.offertes);
-    expect(history[0]).toMatchObject({ title: OFFER.title, author: "Jij" });
+    // Zoals op de server (D12, R2): geen chat in de geschiedenis van het team; de chat staat bij het voorstel.
+    expect(history[0]).toMatchObject({ title: OFFER.title, author: "Jij", chatId: null });
   });
 
   it("weigert een akkoord met een andere versie dan die van het voorstel, en schrijft niets", async () => {

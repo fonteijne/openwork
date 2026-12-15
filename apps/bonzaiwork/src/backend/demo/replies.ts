@@ -308,8 +308,8 @@ function share(prompt: string, context: PlanContext): Plan {
         kind: "question",
         field: {
           key: "delen",
-          title: "Naar het team van dit project",
-          description: "Naar het team van dit project",
+          title: "Delen met het team",
+          description: "Wat gaat er naar het team van dit project?",
           multiple: true,
           custom: true,
           options: [
