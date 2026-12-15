@@ -137,10 +137,14 @@ export function frontmatter(text: string): Head {
 /**
  * A character that shows nothing, or shows text otherwise than it is: control characters, format characters
  * (direction overrides and isolates U+202A–202E and U+2066–2069, zero-width U+200B, U+2060, U+FEFF), lone
- * surrogates, line and paragraph separators, and the two non-characters. The one class for text of someone
- * else that the server writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5).
+ * surrogates, line and paragraph separators, and the two non-characters. Also what shows nothing but is a letter
+ * or a mark to Unicode (delen-op-verzoek fase 5, C2): the variation selectors (U+FE00–FE0F, U+E0100–E01EF and the
+ * Mongolian ones), in which a text can be hidden that a reader decodes again, except U+FE0E and U+FE0F directly
+ * after an emoji (where they choose how it shows), and the fillers that show as blank (Hangul U+115F, U+1160,
+ * U+3164, U+FFA0, and the blank braille pattern U+2800). The one class for text of someone else that the server
+ * writes in a line of its own (context-layer.ts) or that a card shows (delen, fase 5).
  */
-export const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFE\uFFFF]/u;
+export const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFE\uFFFF\uFE00-\uFE0D\u180B-\u180D\u180F\u{E0100}-\u{E01EF}\u115F\u1160\u3164\uFFA0\u2800]|(?<!\p{Emoji})[\uFE0E\uFE0F]/u;
 
 /** A plain object (not null, not an array): what JSON or YAML gives for a mapping. */
 export function isRecord(value: unknown): value is Record<string, unknown> {

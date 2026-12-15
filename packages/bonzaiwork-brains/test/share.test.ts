@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { APP_RULES } from "../src/personal.ts";
 import {
-  appendsTo, noteProblem, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
+  appendsTo, hiddenLine, noteProblem, runsInObsidian, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
 } from "../src/share.ts";
 
 // --- de padregel (R5, D6) -------------------------------------------------------------------------
@@ -132,4 +132,19 @@ test("de versie op de kaart dekt ook de auteur", async () => {
   expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, { ...anna, email: "anders@example.invalid" }));
   expect(cardVersion(proposal, anna)).not.toBe(cardVersion(proposal, null));
   expect(cardVersion(proposal, anna)).not.toBe(cardVersion({ version: "abd" }, anna));
+});
+
+test("variatiekiezers en blanco vullers tonen niets, ook niet op de kaart: geweigerd in inhoud, titel en pad (C2); na een emoji mag U+FE0E/U+FE0F", () => {
+  // De proef van de security-review: een verborgen tekst in variatiekiezers, die het team weer kan decoderen.
+  const hidden = Array.from(new TextEncoder().encode("salaris: 4800")).map((byte) => String.fromCodePoint(byte < 16 ? 0xfe00 + byte : 0xe0100 + byte - 16)).join("");
+  const smuggled = `# Overleg\n\nAkkoord 👍${hidden} klaar\n`;
+  expect(noteProblem("a.md", smuggled)).toMatchObject({ problem: "hidden_characters", path: "a.md", line: 3 });
+  for (const mark of ["\uFE00", "\uFE0D", "\u{E0100}", "\u{E01EF}", "\u3164", "\u115F", "\u1160", "\uFFA0", "\u2800", "\u180B", "x\uFE0F", "a\uFE0E"]) {
+    expect([JSON.stringify(mark), hiddenLine(`# Kop\nveilig ${mark}tekst\n`)]).toEqual([JSON.stringify(mark), 2]);
+    expect([JSON.stringify(mark), sharedPathRefusal(`notities/a${mark}b.md`)]).toEqual([JSON.stringify(mark), "hidden_characters"]);
+    expect([JSON.stringify(mark), titleProblem(`Overleg ${mark}`)]).toEqual([JSON.stringify(mark), "not_one_line"]);
+  }
+  expect(sharedPathRefusal("x\uFE0F.md")).toBe("hidden_characters");
+  expect(hiddenLine("# Emoji\n❤️ ☺︎ 1️⃣ #️⃣ 👍🏽 👨‍👩‍👧\n")).toBeNull();
+  expect(titleProblem("Overleg ❤️")).toBeNull();
 });

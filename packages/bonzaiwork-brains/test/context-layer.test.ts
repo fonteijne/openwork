@@ -8,7 +8,7 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
 import { parse as parseYaml } from "yaml";
 
-import { CONTEXT_LAYER_LIMITS, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
+import { CONTEXT_LAYER_LIMITS, linkType, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { readPlainFile } from "../src/plain-fs.ts";
 import { PROJECTS_FOLDER } from "../src/project-folder.ts";
 import { frontmatter, personalExcludes } from "../src/trust.ts";
@@ -944,4 +944,11 @@ describe("ontkoppelen (clone null)", () => {
     expect(await lstat(join(at.werkmap, SHARED_FOLDER)).catch(() => null)).toBeNull();
     expect((await syncContextLayer({ werkmap: join(root, "nergens"), clone: null, sharedRoot: at.sharedRoot, contextRoot: at.contextRoot, layer: "ws_alfa", reserved: RESERVED, platform: process.platform })).state).toBe("unlinked");
   });
+});
+
+test("de beschrijving die de server in een kop zet, houdt geen onzichtbare variatiekiezers of blanco vullers (fase 5, C2); een emoji blijft heel", () => {
+  const smuggled = `Vat samen${"\u{E0101}\u{E0102}\uFE00"} nu\u3164${"\u2800"}klaar ❤️ 1️⃣`;
+  const written = skillFile("x", smuggled, "Tekst\n");
+  expect(written).toContain('description: "Vat samen nu klaar ❤️ 1️⃣"');
+  for (const mark of ["\u{E0101}", "\uFE00", "\u3164", "\u2800"]) expect(written).not.toContain(mark);
 });
