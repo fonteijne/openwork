@@ -22,7 +22,8 @@ export type Step =
       share?: DemoShareOffer;
     }
   | { kind: "text"; text: string }
-  | { kind: "question"; field: QuestionField; follow: (answer: string) => Step[] }
+  /** `follow` gets the answers one by one (a chosen option's label, or the person's own text), never joined. */
+  | { kind: "question"; field: QuestionField; follow: (answers: readonly string[]) => Step[] }
   | { kind: "error"; error: ChatErrorKind };
 
 export type Plan = { title: string; steps: Step[] };
@@ -39,6 +40,8 @@ export type PlanContext = {
   chatTitle: string | null;
   /** What the person asked earlier in this chat, oldest first (`/delen` offers its subjects). */
   earlier: string[];
+  /** Whether a note at this path in the team's layer is not this chat's: `/delen` then names its note differently. */
+  takenPath: (path: string) => boolean;
 };
 
 const LEADING = /^(?:kun je|kan je|wil je|zou je|graag|help me( met)?|ik wil( graag)?|maak|schrijf|zoek|geef|zet|reken|werk|bedenk|controleer|stel|vat)\s+/i;
@@ -179,7 +182,8 @@ function mail(prompt: string): Plan {
             { value: "short", label: "Kort en direct", description: "Maximaal vijf zinnen" },
           ],
         },
-        follow: (answer) => {
+        follow: (answers) => {
+          const answer = answers.join(", ");
           const formal = /zakelijk|formeel|u-vorm/i.test(answer);
           const greeting = formal ? "Geachte heer, mevrouw," : "Hoi,";
           const you = formal ? "u" : "je";
@@ -308,7 +312,7 @@ function chatSubjects(earlier: readonly string[]): Array<{ label: string; asked:
     const asked = message.replace(/\s+/g, " ").trim();
     if (!asked || asked.startsWith("/")) continue;
     const label = subjectOf(asked);
-    if (out.some((entry) => entry.label === label)) continue;
+    if (!label || out.some((entry) => entry.label === label)) continue;
     out.push({ label, asked });
     if (out.length === 2) break;
   }
@@ -326,12 +330,16 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  */
 function share(prompt: string, context: PlanContext): Plan {
   if (!context.sharedLayer) return { title: "Delen met het team", steps: [{ kind: "text", text: NO_SHARED_LAYER_TEXT }] };
-  const name = fileSafe(context.chatTitle ?? "") || "Gesprek";
-  const meeting = `10 Projects/${context.projectName}/Resources/Meetings/${context.today} ${name}.md`;
+  const title = fileSafe(context.chatTitle ?? "") || "Gesprek";
+  // A note of another chat with the same title on the same day keeps its own: this one gets a number.
+  const folder = `10 Projects/${context.projectName}/Resources/Meetings`;
+  let name = title;
+  for (let n = 2; context.takenPath(`${folder}/${context.today} ${name}.md`); n += 1) name = `${title} ${n}`;
+  const meeting = `${folder}/${context.today} ${name}.md`;
   const subjects = chatSubjects(context.earlier);
   const options = subjects.length
     ? subjects.map((subject) => ({ value: subject.label, label: subject.label, description: `Uit je vraag: ${clip(subject.asked, 80)}` }))
-    : [{ value: "gesprek", label: context.chatTitle ?? "Wat er in dit gesprek besproken is", description: "Wat er in dit gesprek is besproken" }];
+    : [{ value: "gesprek", label: context.chatTitle?.trim() || "Wat er in dit gesprek besproken is", description: "Wat er in dit gesprek is besproken" }];
   return {
     title: "Delen met het team",
     steps: [
@@ -346,14 +354,17 @@ function share(prompt: string, context: PlanContext): Plan {
           custom: true,
           options,
         },
-        follow: (answer) => {
-          const chosen = subjects.filter((subject) => answer.includes(subject.label));
-          const sections = chosen.length
-            ? chosen.map((subject) => `## ${subject.label}\n\n- Uit het gesprek: ${clip(subject.asked, 160)}\n`)
-            : [`## Aantekening\n\n${answer.trim() || prompt.trim()}\n`];
-          const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# ${name}\n\n${sections.join("\n")}`;
+        follow: (answers) => {
+          // Exactly the options chosen: a label that is part of another is not picked along (V8).
+          const chosen = subjects.filter((subject) => answers.includes(subject.label));
+          const own = answers.map((answer) => answer.trim()).filter((answer) => answer && !subjects.some((subject) => subject.label === answer));
+          const sections = [
+            ...chosen.map((subject) => `## ${subject.label}\n\n- Uit het gesprek: ${clip(subject.asked, 160)}\n`),
+            ...(own.length || !chosen.length ? [`## Aantekening\n\n${own.join("\n\n") || prompt.trim()}\n`] : []),
+          ];
+          const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# ${title}\n\n${sections.join("\n")}`;
           const index = `| ${name} ${context.today} | ${meeting} |`;
-          const offer: DemoShareOffer = { title: name, notes: [{ path: meeting, content }, { path: "_system/Index.md", append: index }] };
+          const offer: DemoShareOffer = { title, notes: [{ path: meeting, content }, { path: "_system/Index.md", append: index }] };
           return [
             { kind: "tool", tool: "read", input: { filePath: "_gedeeld/_system/Registry.md" }, output: "# Register", ms: 350 },
             { kind: "tool", tool: "read", input: { filePath: "_gedeeld/HARNESS/vault/note-create.md" }, output: "# Een notitie maken", ms: 350 },

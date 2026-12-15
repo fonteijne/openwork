@@ -221,6 +221,11 @@ export type DemoBrainsApi = Backend["brains"] & {
   sharedFiles(projectId: string): ProjectFile[];
   /** The project has a shared layer (a fetched team repository) that a share can go into. */
   hasSharedLayer(projectId: string): boolean;
+  /**
+   * Whether a note at `path` in the project's shared layer is not this chat's: the team has it and this chat
+   * never offered it, or another chat offered it. `/delen` then names its note differently (V8).
+   */
+  takenPath(projectId: string, chatId: string, path: string): boolean;
   /** The text of one of them (`_gedeeld/…`), or null. */
   sharedContent(projectId: string, path: string): string | null;
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
@@ -636,6 +641,10 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
     },
     hasSharedLayer: (projectId) => state.brains[projectId]?.kind === "project",
+    takenPath(projectId, chatId, path) {
+      const offered = (mine: boolean) => state.shares.some((share) => share.projectId === projectId && (share.chatId === chatId) === mine && share.notes.some((note) => note.path === path));
+      return offered(false) || (layerText(projectId, path) !== null && !offered(true));
+    },
     sharedFiles: (projectId) =>
       state.brains[projectId]?.kind === "project"
         ? (state.layerFiles[projectId] ?? []).map((file) => ({ path: `${SHARED_FOLDER}/${file.path}`, bytes: new TextEncoder().encode(file.content).length, updatedAt: file.updatedAt, layer: "shared" }))

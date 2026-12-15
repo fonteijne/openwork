@@ -321,7 +321,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     }
   }
 
-  async function askQuestion(chat: Chat, step: Extract<Step, { kind: "question" }>, signal: AbortSignal): Promise<string | null> {
+  /** The answers to the step's question, one per chosen option or own text; null when it was closed. */
+  async function askQuestion(chat: Chat, step: Extract<Step, { kind: "question" }>, signal: AbortSignal): Promise<string[] | null> {
     const request = { id: newId("q"), chatId: chat.id, fields: [step.field] };
     state.questions.push(request);
     setStatus(chat, "waiting");
@@ -332,7 +333,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         questionWaiters.set(request.id, { resolve, reject });
         signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
       });
-      return answers?.[0]?.join(", ") ?? null;
+      return answers?.[0] ?? null;
     } finally {
       questionWaiters.delete(request.id);
       state.questions = state.questions.filter((entry) => entry.id !== request.id);
@@ -355,10 +356,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       } else if (step.kind === "text") {
         await streamText(chat, message, step.text, signal);
       } else if (step.kind === "question") {
-        const answer = await askQuestion(chat, step, signal);
+        const answers = await askQuestion(chat, step, signal);
         // Closing the question stops the turn, like the engine: nothing is chosen and nothing follows.
-        if (answer === null) return null;
-        const failure = await runSteps(chat, message, step.follow(answer), signal);
+        if (answers === null) return null;
+        const failure = await runSteps(chat, message, step.follow(answers), signal);
         if (failure) return failure;
       } else {
         const part: ToolPart = {
@@ -434,6 +435,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
         today: new Date().toISOString().slice(0, 10),
         sharedLayer: brains.hasSharedLayer(chat.projectId),
+        takenPath: (path) => brains.takenPath(chat.projectId, chat.id, path),
         chatTitle: chat.untitled ? null : chat.title,
         earlier: messagesOf(chat.id).flatMap((entry) => (entry.role === "user" ? [entry.parts.map((part) => (part.type === "text" ? part.text : "")).join("")] : [])),
       });
