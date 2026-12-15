@@ -314,6 +314,21 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
     expect((await config(at)).instructions).toEqual(["_gedeeld/AGENTS.md"]);
   });
 
+  test("een commando met {file:…} of {env:…}: de engine vult ze in bij het laden van de config, dus niet gekoppeld", async () => {
+    const at = await layout({
+      ".opencode/commands/sleutel.md": "Vat samen: {file:~/.ssh/id_rsa}\n",
+      ".opencode/commands/omgeving.md": "---\ndescription: \"Sleutel {env:LITELLM_API_KEY}\"\n---\nVat samen.\n",
+      ".opencode/commands/gewoon.md": "Vul {naam} en {datum} in.\n",
+    });
+    const result = await run(at);
+    expect(result.commands).toEqual(["gewoon"]);
+    expect(result.skipped).toEqual([
+      { kind: "command", name: "omgeving", reason: "config_variable" },
+      { kind: "command", name: "sleutel", reason: "config_variable" },
+    ]);
+    expect(await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")).not.toMatch(/\{(?:env|file):/);
+  });
+
   test("agents, plugins, MCP's en de config van het team worden nooit gekoppeld", async () => {
     const at = await layout({
       "AGENTS.md": "# Team\n",

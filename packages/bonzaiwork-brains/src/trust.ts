@@ -81,6 +81,16 @@ export function commandReferences(content: string): boolean {
   });
 }
 
+/**
+ * Text that the engine fills in when it loads a config file: `{env:NAAM}` and `{file:pad}`, anywhere
+ * in the file's text, also in a command's template or description (`ConfigVariable.substitute`;
+ * `~/`, absolute and relative paths). Team text with it would put the user's files or environment
+ * in a command. In every form of the text, in any case, also without a closing brace.
+ */
+export function configVariable(content: string): boolean {
+  return textForms(content).some((text) => /\{(?:env|file):/i.test(text));
+}
+
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";
 const EXCLUDE_END = "# <<< BonzaiWork";
 
