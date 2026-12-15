@@ -294,7 +294,7 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
 
 // --- the context layer in the werkmap (delen-op-verzoek fase 4, K5) ---------------------------
 
-const TEAM_SKILL = "---\nname: offerte\ndescription: Een offerte maken\n---\n\nSchrijf de offerte.\n";
+const TEAM_SKILL = "---\ndescription: Een offerte maken\n---\n\nSchrijf de offerte.\n";
 const configOf = async (folder: string): Promise<Record<string, unknown>> => {
   const parsed: unknown = JSON.parse(await readFile(join(folder, "opencode.jsonc"), "utf8"));
   return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed)) : {};

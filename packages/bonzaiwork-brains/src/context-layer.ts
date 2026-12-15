@@ -35,6 +35,10 @@ export const CONTEXT_LAYER_LIMITS = {
   commandBytes: 64 * 1024,
   /** Bytes of the team's `AGENTS.md`: larger, and it is not given as instructions. */
   instructionsBytes: 64 * 1024,
+  /** Skills of one layer: more are skipped, always the same ones (by folder, then by name). */
+  skills: 50,
+  /** Commands of one layer, the same way. */
+  commands: 50,
   /** Files the route `GET /bonzaiwork/brains/:workspaceId/files` lists at most. */
   listedFiles: 1000,
 } as const;
@@ -42,7 +46,7 @@ export const CONTEXT_LAYER_LIMITS = {
 /** The name rule of a skill or command (as `SKILL_NAME` in server-hooks.ts and the junctions in downstream-hooks.ts). */
 const ITEM_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "config_variable" | "too_large" | "no_skill_md";
+export type SkipReason = "name" | "name_taken" | "link" | "not_text" | "runs_shell" | "reference" | "config_variable" | "too_large" | "too_many" | "no_skill_md";
 export type SkippedItem = { kind: "skill" | "command"; name: string; reason: SkipReason };
 
 export type ContextLayerResult = {
@@ -121,10 +125,12 @@ const isText = (content: Buffer): boolean => !content.includes(0);
 
 /**
  * K2 for one skill folder `<clone>/.opencode/skills/<name>/`: `SKILL.md` directly in it, only regular
- * folders and files (no link anywhere), every file Markdown, text and without `!\`…\``, within the
- * limits. One file that fails keeps the whole skill out. The name rules are checked by the caller.
+ * folders and files (no link anywhere), every file Markdown, text and without a shell call
+ * (`commandRunsShell`), within the limits, and a `name:` in the head of `SKILL.md` that is missing
+ * or the folder's name (V5). One file that fails keeps the whole skill out. The caller checks the
+ * folder's name.
  */
-export async function textOnlySkill(folder: string): Promise<SkipReason | null> {
+export async function textOnlySkill(folder: string, name: string): Promise<SkipReason | null> {
   const self = await lstat(folder).catch(() => null);
   if (!self || self.isSymbolicLink()) return "link";
   if (!self.isDirectory()) return "no_skill_md";
@@ -156,21 +162,25 @@ export async function textOnlySkill(folder: string): Promise<SkipReason | null> 
     }
     return null;
   }
-  return walk(folder, 0);
+  const problem = await walk(folder, 0);
+  if (problem) return problem;
+  // The engine may take the name from the head: another name could stand in for a skill or command of the app's or the user's.
+  const { head } = splitFrontmatter(await readFile(join(folder, "SKILL.md"), "utf8"));
+  return head === null || (head.name !== undefined && head.name !== name) ? "name" : null;
 }
 
-/** Frontmatter and body of a Markdown file. */
-function splitFrontmatter(content: string): { description: string | null; body: string } {
+/** Head and body of a Markdown file. `head` is empty without a head, null for one that is not a YAML mapping. */
+function splitFrontmatter(content: string): { head: Record<string, unknown> | null; body: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(content);
-  if (!match) return { description: null, body: content };
-  let description: string | null = null;
+  if (!match) return { head: {}, body: content };
+  let head: Record<string, unknown> | null = null;
   try {
     const parsed: unknown = parseYaml(match[1]);
-    if (isRecord(parsed) && typeof parsed.description === "string") description = parsed.description.replace(/\s+/g, " ").trim() || null;
+    head = parsed === null || parsed === undefined ? {} : isRecord(parsed) ? parsed : null;
   } catch {
-    description = null;
+    head = null;
   }
-  return { description, body: content.slice(match[0].length) };
+  return { head, body: content.slice(match[0].length) };
 }
 
 /**
@@ -189,7 +199,8 @@ export async function textOnlyCommand(file: string): Promise<{ ok: true; command
   if (!isText(content)) return { ok: false, reason: "not_text" };
   const text = content.toString("utf8");
   if (commandRunsShell(text)) return { ok: false, reason: "runs_shell" };
-  const { description, body } = splitFrontmatter(text);
+  const { head, body } = splitFrontmatter(text);
+  const description = typeof head?.description === "string" ? head.description.replace(/\s+/g, " ").trim() || null : null;
   // The description as YAML reads it too: an escape there (`\x40`) is not in the file as it is.
   if (description !== null && commandRunsShell(description)) return { ok: false, reason: "runs_shell" };
   if (commandReferences(text) || (description !== null && commandReferences(description))) return { ok: false, reason: "reference" };
@@ -216,9 +227,10 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
     }
     for (const name of (await readdir(base)).sort()) {
       if (name.startsWith(".")) continue;
-      const reason = !ITEM_NAME.test(name) ? "name"
-        : reserved.has(name) || skills.has(name) ? "name_taken"
-          : await textOnlySkill(join(base, name));
+      const reason = skills.size >= CONTEXT_LAYER_LIMITS.skills ? "too_many"
+        : !ITEM_NAME.test(name) ? "name"
+          : reserved.has(name) || skills.has(name) ? "name_taken"
+            : await textOnlySkill(join(base, name), name);
       if (reason) skipped.push({ kind: "skill", name, reason });
       else skills.set(name, `${SHARED_LINK}/.opencode/${container}/${name}`);
     }
@@ -233,6 +245,7 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
     for (const file of (await readdir(base)).sort()) {
       if (!/\.md$/i.test(file)) continue;
       const name = file.slice(0, -3);
+      if (commands.size >= CONTEXT_LAYER_LIMITS.commands) { skipped.push({ kind: "command", name, reason: "too_many" }); continue; }
       if (!ITEM_NAME.test(name)) { skipped.push({ kind: "command", name, reason: "name" }); continue; }
       if (reserved.has(name) || commands.has(name)) { skipped.push({ kind: "command", name, reason: "name_taken" }); continue; }
       const checked = await textOnlyCommand(join(base, file));
@@ -303,21 +316,9 @@ async function writeConfig(werkmap: string, wanted: Wanted, log: Log): Promise<"
   };
   for (const key of ["instructions", "skills"] as const) {
     const existing = root[key];
-    if (!Array.isArray(existing)) {
-      set(key, existing, wanted[key].length ? wanted[key] : undefined);
-      continue;
-    }
-    const own = existing.filter((entry) => !ours(entry));
-    if (JSON.stringify(existing) === JSON.stringify([...own, ...wanted[key]])) continue;
-    if (!own.length && !wanted[key].length) {
-      text = applyEdits(text, modify(text, [key], undefined, FORMAT));
-      continue;
-    }
-    // Entry by entry, so the user's own entries keep their layout: ours out (from the end), then ours in at the end.
-    for (let index = existing.length - 1; index >= 0; index -= 1) {
-      if (ours(existing[index])) text = applyEdits(text, modify(text, [key, index], undefined, FORMAT));
-    }
-    for (const entry of wanted[key]) text = applyEdits(text, modify(text, [key, -1], entry, { ...FORMAT, isArrayInsertion: true }));
+    // The user's own entries first, ours at the end; the key in one go (the list may be laid out anew).
+    const next = [...(Array.isArray(existing) ? existing.filter((entry) => !ours(entry)) : []), ...wanted[key]];
+    set(key, existing, next.length ? next : undefined);
   }
   set("commands", root.commands, Object.keys(wanted.commands).length ? wanted.commands : undefined);
   if (current === null && text === "{}") return "ok";

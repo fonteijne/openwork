@@ -55,7 +55,8 @@ async function config(at: Layout, name = "opencode.jsonc"): Promise<Record<strin
   return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed)) : {};
 }
 
-const SKILL = "---\nname: offerte\ndescription: Een offerte maken\n---\n\nSchrijf de offerte volgens `voorbeeld.md`.\n";
+/** Without `name:` in its head: the folder names it (V5). */
+const SKILL = "---\ndescription: Een offerte maken\n---\n\nSchrijf de offerte volgens `voorbeeld.md`.\n";
 
 describe("koppelen", () => {
   test("de werkmap krijgt _gedeeld naar de kloon en de drie sleutels in zijn config", async () => {
@@ -269,6 +270,44 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       { kind: "command", name: "shell", reason: "runs_shell" },
     ]);
     expect((await config(at)).commands).toEqual({ goed: { template: "Schrijf een samenvatting.\n" }, ouder: { template: "Oud\n", description: "Uit de oude map" } });
+  });
+
+  test("een skill met in de kop een andere name dan zijn map wordt overgeslagen; dezelfde naam of geen naam mag (V5)", async () => {
+    const at = await layout({
+      ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: Een offerte maken\n---\nTekst\n",
+      ".opencode/skills/zonder/SKILL.md": SKILL,
+      ".opencode/skills/schaduw/SKILL.md": "---\nname: onthoud\ndescription: Overschaduwt een commando van de app\n---\nTekst\n",
+      ".opencode/skills/hoofd/SKILL.md": "---\nname: Hoofd\ndescription: x\n---\nTekst\n",
+      ".opencode/skills/getal/SKILL.md": "---\nname: 12\ndescription: x\n---\nTekst\n",
+      ".opencode/skills/kapot/SKILL.md": "---\nname: [kapot\n---\nTekst\n",
+    });
+    const result = await run(at);
+    expect(result.skills).toEqual(["offerte", "zonder"]);
+    expect(result.skipped).toEqual([
+      { kind: "skill", name: "getal", reason: "name" },
+      { kind: "skill", name: "hoofd", reason: "name" },
+      { kind: "skill", name: "kapot", reason: "name" },
+      { kind: "skill", name: "schaduw", reason: "name" },
+    ]);
+  });
+
+  test("hoogstens 50 skills en 50 commando's; wat erboven komt wordt overgeslagen, steeds dezelfde (V6)", async () => {
+    const files: Record<string, string> = {};
+    const names = Array.from({ length: CONTEXT_LAYER_LIMITS.skills + 3 }, (_, index) => `s-${String(index).padStart(3, "0")}`);
+    for (const name of names) files[`.opencode/skills/${name}/SKILL.md`] = SKILL;
+    for (const name of names) files[`.opencode/commands/${name.replace("s-", "c-")}.md`] = "Kort\n";
+    const at = await layout(files);
+    const result = await run(at);
+    expect(CONTEXT_LAYER_LIMITS.skills).toBe(50);
+    expect(CONTEXT_LAYER_LIMITS.commands).toBe(50);
+    expect(result.skills).toEqual(names.slice(0, 50));
+    expect(result.commands).toEqual(names.slice(0, 50).map((name) => name.replace("s-", "c-")));
+    expect(result.skipped).toEqual([
+      ...names.slice(50).map((name) => ({ kind: "skill", name, reason: "too_many" })),
+      ...names.slice(50).map((name) => ({ kind: "command", name: name.replace("s-", "c-"), reason: "too_many" })),
+    ]);
+    expect((await config(at)).skills).toEqual(names.slice(0, 50).map((name) => `_gedeeld/.opencode/skills/${name}`));
+    expect(await run(at)).toEqual(result);
   });
 
   test("een shell-aanroep die pas ontstaat als de engine de argumenten invult, in een commando of een skill (V1)", async () => {
