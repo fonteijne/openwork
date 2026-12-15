@@ -1,6 +1,16 @@
+import { createHash } from "node:crypto";
+
+import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
+
+import { PROJECTS_FOLDER } from "./project-folder.ts";
+import { scanForSecrets } from "./secrets.ts";
+import { KEPT_FOLDER, normalPath, pathKey, personalRefuses, unsafePath } from "./trust.ts";
+
 /**
- * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel).
- * Dit bestand heeft geen gedrag; de server, de app en het commando bouwen ertegen.
+ * Delen op verzoek, fase 5: het contract van een deelvoorstel (types, grenzen, het hulpmiddel) en de regels die
+ * bij het voorstel én bij het akkoord gelden (de padregel, de grenzen, de geheimen, code voor Obsidian), elk op
+ * één plek. De opslag en de stappen staan in `sharing.ts`; wat in de kloon schrijft en verstuurt in
+ * `BrainSync.sendToTeam` (sync.ts).
  */
 
 /** Eén notitie zoals hij op de kaart staat en zo naar het team gaat. */
@@ -155,3 +165,117 @@ export const SHARE_TOOL = {
     required: ["titel", "notities"],
   },
 };
+
+// --- de regels -----------------------------------------------------------------------------------
+
+/** Een pad in de gedeelde laag is hoogstens zo lang (de kloon staat diep in de map van de app; Windows). */
+export const SHARE_PATH_MAX = 200;
+
+/** De namen die een engine als instructie laadt, op elke diepte (v1 alle drie, v2 `AGENTS.md`). */
+const INSTRUCTION_NAMES = ["agents.md", "claude.md", "context.md"];
+
+/** Waarom een pad geen plek in het team is waar BonzaiWork een notitie mag zetten (`sharedPathRefusal`). */
+export type SharedPathRefusal =
+  | "form" // niet in de ene vorm die git vastlegt, of een naam die niet op elk systeem kan
+  | "too_long"
+  | "not_note" // geen Markdown
+  | "hidden" // een deel dat met een punt begint
+  | "app_folder" // een map van de engine, van Obsidian, van de app (`_gedeeld`, `_bewaard`, `_tools`)
+  | "instructions" // `AGENTS.md`, `CLAUDE.md` of `CONTEXT.md`
+  | "harness" // de werkwijzen van het team
+  | "system"; // `_system/` behalve `Index.md`
+
+/** Een deel van een pad dat op elk systeem zo kan heten: `projectFolderName` laat het ongewijzigd. */
+function plainName(part: string): boolean {
+  const named = projectFolderName(part);
+  return named.ok && named.folderName === part;
+}
+
+/**
+ * De padregel van delen (R5, D6): de regel van het persoonlijke brein (`personalRefuses`, met de naamvergelijking
+ * `pathKey` van fase 4) met daarbovenop wat een collega als instructie of werkwijze zou volgen. Zo komt niets wat
+ * BonzaiWork deelt bij een collega als skill, commando, agent, plugin, configuratie of instructie terecht.
+ * Het pad is zonder `_gedeeld/` (`sharedPath`).
+ */
+export function sharedPathRefusal(path: string): SharedPathRefusal | null {
+  if (!path || !normalPath(path) || unsafePath(path)) return "form";
+  if (path.split("/").some((part) => part.startsWith("."))) return "hidden";
+  if (!path.split("/").every(plainName)) return "form";
+  if (Array.from(path).length > SHARE_PATH_MAX) return "too_long";
+  const keys = pathKey(path).split("/");
+  if (keys.some((key) => key === SHARED_FOLDER.toLowerCase() || key === KEPT_FOLDER)) return "app_folder";
+  if (keys.some((key) => INSTRUCTION_NAMES.includes(key))) return "instructions";
+  if (keys[0] === "harness") return "harness";
+  if (keys[0] === "_system" && keys.join("/") !== "_system/index.md") return "system";
+  const refused = personalRefuses(path, "100644", []);
+  if (refused === "not_markdown") return "not_note";
+  return refused ? "app_folder" : null;
+}
+
+/** Het pad zoals de AI het geeft, in de laag: `_gedeeld/` ervoor gaat er één keer af. */
+export function sharedPath(given: string): string {
+  const prefix = `${SHARED_FOLDER}/`;
+  return given.startsWith(prefix) ? given.slice(prefix.length) : given;
+}
+
+/**
+ * Bij een gelijktijdige wijziging blijven beide toevoegingen (D9): `taken.md` op elke diepte, `_system/Index.md`, en
+ * de hub van een project of gebied (`10 Projects/<X>/<X>.md`, `20 Areas/<X>/<X>.md`).
+ */
+export function appendsTo(path: string): boolean {
+  const keys = pathKey(path).split("/");
+  if (keys.at(-1) === "taken.md" || keys.join("/") === "_system/index.md") return true;
+  return keys.length === 3 && [PROJECTS_FOLDER.toLowerCase(), "20 areas"].includes(keys[0]) && keys[2] === `${keys[1]}.md`;
+}
+
+/**
+ * Code die een plug-in van Obsidian bij een collega uitvoert (R6): een codeblok `dataviewjs`, inline `` `$= `` van
+ * Dataview, en `<% … %>` van Templater. Ook in de vorm die een normaliseerder ervan maakt.
+ */
+const OBSIDIAN_CODE = [/^[ \t>]*(?:`{3,}|~{3,})[ \t]*dataviewjs\b/im, /`[ \t]*\$=/, /<%[\s\S]*?%>/];
+export function runsInObsidian(content: string): boolean {
+  return [content, content.normalize("NFKC")].some((text) => OBSIDIAN_CODE.some((pattern) => pattern.test(text)));
+}
+
+/** Wat een notitie tegenhoudt, met het pad (en bij een geheim de regel, nooit de tekst). */
+export type NoteProblem =
+  | { problem: "unsafe_path"; path: string; refusal: SharedPathRefusal }
+  | { problem: "too_large"; path: string }
+  | { problem: "secret"; path: string; line: number | null; reason: string };
+
+/**
+ * De padregel, de grens per notitie en de geheimen (D4, D7): bij het voorstel, en bij het akkoord op wat er
+ * werkelijk geschreven wordt (ook het samenvoegsel van D9).
+ */
+export function noteProblem(path: string, content: string): NoteProblem | null {
+  const refusal = sharedPathRefusal(path);
+  if (refusal) return { problem: "unsafe_path", path, refusal };
+  if (Buffer.byteLength(content) > SHARE_LIMITS.noteBytes) return { problem: "too_large", path };
+  const secret = scanForSecrets([{ path, content }])[0];
+  return secret ? { problem: "secret", path, line: secret.line ?? null, reason: secret.reason } : null;
+}
+
+/** Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, of niet één regel zonder stuurtekens. */
+export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | null {
+  if (!title.trim()) return "empty";
+  if (/[\p{Cc}\p{Cf}]/u.test(title)) return "not_one_line";
+  return Array.from(title.trim()).length > SHARE_LIMITS.titleChars ? "too_long" : null;
+}
+
+/**
+ * `ShareProposal.version`: sha256 (hex) van `JSON.stringify([workspaceId, title, [[path, content, base], …]])`, de
+ * notities in de volgorde van het voorstel. Wat de kaart toont, in één getal; het akkoord stuurt het mee.
+ */
+export function shareVersion(input: { workspaceId: string; title: string; notes: ReadonlyArray<Pick<ShareNote, "path" | "content" | "base">> }): string {
+  const value = JSON.stringify([input.workspaceId, input.title, input.notes.map((note) => [note.path, note.content, note.base])]);
+  return createHash("sha256").update(value).digest("hex");
+}
+
+/** Wat de app van een voorstel ziet (`ShareProposalView`). */
+export function shareView(proposal: ShareProposal, author: { name: string; email: string } | null): ShareProposalView {
+  return {
+    id: proposal.id, projectId: proposal.workspaceId, chatId: proposal.chatId, title: proposal.title,
+    notes: proposal.notes.map(({ path, content, previous, appends }) => ({ path, content, previous, appends })),
+    version: proposal.version, author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
+  };
+}

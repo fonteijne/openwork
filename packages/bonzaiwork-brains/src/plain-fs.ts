@@ -105,3 +105,28 @@ export async function replaceFile(folder: string, name: string, content: Uint8Ar
 export function writeNewFile(path: string, content: Uint8Array): Promise<void> {
   return writeFile(path, content, { flag: "wx", mode: 0o644 });
 }
+
+/**
+ * A new folder `name` in `parent` (a real folder), never one that is there already: `name-2`, `name-3`, … when it
+ * is. Returns its path. A copy kept there never writes over an earlier one.
+ */
+export async function freshFolder(parent: string, name: string): Promise<string> {
+  for (let number = 1; ; number += 1) {
+    const folder = join(parent, number === 1 ? name : `${name}-${number}`);
+    const made = await mkdir(folder).then(() => true, (error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+      throw error;
+    });
+    if (made) return folder;
+  }
+}
+
+/** A new file at `<root>/<parts…>`: every folder on the way a real folder (made when missing), never over anything (`writeNewFile`). */
+export async function writeNewFileIn(root: string, parts: readonly string[], content: Uint8Array): Promise<void> {
+  let at = root;
+  for (const part of parts.slice(0, -1)) {
+    at = join(at, part);
+    if (await plainFolder(at) !== "ok") throw new Error("a folder is in the way");
+  }
+  await writeNewFile(join(at, parts[parts.length - 1]), content);
+}

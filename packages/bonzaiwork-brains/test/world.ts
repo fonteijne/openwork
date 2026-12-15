@@ -29,7 +29,7 @@ export type World = {
   /** Raw git in a scratch clone (for force-pushes and other things BonzaiWork never does). */
   raw(args: readonly string[], cwd?: string): Promise<GitResult>;
   device(name: string, options?: BrainOptions): Promise<Device>;
-  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[]; keepIn?: () => string | null }): Promise<Device>;
+  layer(name: string, options?: { git?: Git; retryDelaysMs?: number[]; keepIn?: () => string | null; updated?: () => void }): Promise<Device>;
   dispose(): Promise<void>;
 };
 
@@ -114,6 +114,7 @@ export async function createWorld(options: { empty?: boolean } = {}): Promise<Wo
       const options = {
         git: layerOptions.git ?? git, author: author(name), save: async (record: BrainRecord) => { saved.push(record); },
         retryDelaysMs: layerOptions.retryDelaysMs ?? [60_000], keepIn: layerOptions.keepIn ?? (() => werkmap),
+        ...(layerOptions.updated ? { updated: layerOptions.updated } : {}),
       };
       // As the app does (server-hooks.ts): the clone's BrainSync is put away, the registry starts one from its record (U5).
       const cloned = await BrainSync.clone({ ...options, id: name, remote: url, path });

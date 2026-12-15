@@ -9,7 +9,8 @@ import { applyTemplate } from "./template.ts";
 import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
+import { freshFolder, plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewFileIn } from "./plain-fs.ts";
+import { noteProblem, SHARE_LIMITS, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
@@ -113,6 +114,11 @@ export type BrainSyncOptions = {
    * BrainSync that `clone` returned), when the app starts the layer anew from its record (ronde 5, U5).
    */
   checkedOut?: ReadonlyMap<string, string>;
+  /**
+   * A shared layer was brought up to the team's version, online (delen-op-verzoek fase 5, D11 step 12): what
+   * waited for a connection is tried again. Called inside the brain's queue: never wait on its work there.
+   */
+  updated?: () => void;
 };
 
 type ErrorCause = RemoteProblem | "secret" | "config" | "remote" | "branch" | "history" | "git" | "local" | "incoming";
@@ -127,6 +133,24 @@ type Problem =
 const GUARDED: readonly ErrorCause[] = ["config", "remote", "branch", "history"];
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
+
+/** A note for the team (delen-op-verzoek fase 5): its path in the layer, its whole text, and what it builds on. */
+export type TeamNote = Pick<ShareNote, "path" | "content" | "base" | "appends">;
+
+/** Why a note cannot go where it would go in the team's version now (`teamPaths`). */
+export type TeamRefusal = { kind: "near_name"; existing: string } | { kind: "in_the_way" | "ignored" | "not_a_note" | "too_large" };
+
+/** What the team has at a path now: its object (null: nothing), its text, and why a note cannot go there. */
+export type TeamPath = { path: string; base: string | null; previous: string | null; refusal: TeamRefusal | null };
+
+/** What `sendToTeam` did. Nothing of it stays in the clone unless it is the team's now (`shared`). */
+export type TeamSend =
+  | { state: "shared"; commit: string }
+  | { state: "waiting" }
+  | { state: "conflict"; path: string; by: string | null }
+  | { state: "failed"; problem: ShareProblem; path: string | null; line: number | null };
+
+const failed = (problem: ShareProblem, path: string | null = null, line: number | null = null): TeamSend => ({ state: "failed", problem, path, line });
 
 /**
  * What a shared layer keeps at most in one go of what was changed in it outside BonzaiWork (ronde 4,
@@ -848,6 +872,7 @@ export class BrainSync {
     if (!await this.fetch()) return;
     if (this.problem?.kind === "offline") this.problem = null;
     await this.integrate();
+    if (this.receives && !this.problem) this.options.updated?.();
   }
 
   // --- sharing ----------------------------------------------------------------
@@ -1164,24 +1189,8 @@ export class BrainSync {
         if (!content) throw new Error("a file changed while it was kept");
         contents.push([parts, content]);
       }
-      const stamp = stampOf(this.now(), true);
-      let folder = "";
-      for (let number = 1; !folder; number += 1) {
-        const name = number === 1 ? stamp : `${stamp}-${number}`;
-        const made = await mkdir(join(kept, name)).then(() => true, (error: unknown) => {
-          if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
-          throw error;
-        });
-        if (made) folder = join(kept, name);
-      }
-      for (const [parts, content] of contents) {
-        let at = folder;
-        for (const part of parts.slice(0, -1)) {
-          at = join(at, part);
-          if (await plainFolder(at) !== "ok") throw new Error("a folder is in the way");
-        }
-        await writeNewFile(join(at, parts[parts.length - 1]), content);
-      }
+      const folder = await freshFolder(kept, stampOf(this.now(), true));
+      for (const [parts, content] of contents) await writeNewFileIn(folder, parts, content);
       this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
       return true;
     } catch (error) {
@@ -1228,6 +1237,215 @@ export class BrainSync {
     return since.exitCode === 0 ? splitNul(since.stdout) : splitNul(await this.ok(["ls-files", "-z"]));
   }
 
+  // --- sending to the team (delen-op-verzoek fase 5) ----------------------------------------------
+
+  /**
+   * The one way anything goes to the team (R18): this commit, by its hash, to the team's branch; never with force.
+   * Sent: `origin/<branch>` is it, and the record says so.
+   */
+  private async pushToTeam(commit: string): Promise<{ pushed: true } | { pushed: false; cause: RemoteProblem; output: string }> {
+    const result = await this.run(["push", "--quiet", "--porcelain", "origin", `${commit}:refs/heads/${this.record.branch}`], { timeoutMs: 60_000 });
+    if (result.exitCode === 0 && !result.timedOut) {
+      await this.ok(["update-ref", this.remoteRef(), commit]);
+      await this.persist({ lastSyncedRemote: commit, lastSyncAt: this.now() });
+      return { pushed: true };
+    }
+    const output = `${result.stdout}\n${result.stderr}`;
+    return { pushed: false, cause: classifyGitError(output, result.timedOut), output };
+  }
+
+  /** The object git would give this text, without writing it (`write`: written, for `merge-file`). */
+  private async blobOf(content: string, write = false): Promise<string> {
+    return (await this.ok(["hash-object", ...(write ? ["-w"] : []), "--stdin"], { input: content })).trim();
+  }
+
+  /**
+   * What the team has at these paths now (HEAD of the clone, which only ever is the team's version), and why a
+   * note cannot go there (D6 against the team's version): a name that differs from what is there only in the way
+   * a disk may read it (`pathKey`), a folder where the note goes or a file where a folder of it goes, a file this
+   * disk cannot hold as it was recorded (`checkedOut`), a path the team's ignore rules keep out, something that is
+   * no plain note (a link lands as text here: writing it would change where it points), or a note too large to
+   * change. Never read from disk.
+   */
+  private async teamPaths(paths: readonly string[]): Promise<TeamPath[]> {
+    const tree = await this.hasCommit("HEAD") ? await this.treeEntries("HEAD") : [];
+    const files = new Map(tree.map((entry) => [entry.path, entry]));
+    const folders = new Set(tree.flatMap((entry) => entry.path.split("/").slice(0, -1).map((_, at, parts) => parts.slice(0, at + 1).join("/"))));
+    const spellings = new Map<string, Set<string>>();
+    for (const name of [...files.keys(), ...folders]) {
+      const key = pathKey(name);
+      spellings.set(key, (spellings.get(key) ?? new Set()).add(name));
+    }
+    const ignored = new Set(paths.length ? splitNul((await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${paths.join("\0")}\0` })).stdout) : []);
+    const found: TeamPath[] = [];
+    for (const path of paths) {
+      const parts = path.split("/");
+      let refusal: TeamRefusal | null = null;
+      for (let at = 1; at <= parts.length && !refusal; at += 1) {
+        const prefix = parts.slice(0, at).join("/");
+        const other = [...spellings.get(pathKey(prefix)) ?? []].find((name) => name !== prefix);
+        if (other) refusal = { kind: "near_name", existing: other };
+        else if (at < parts.length && files.has(prefix)) refusal = { kind: "in_the_way" };
+      }
+      const entry = files.get(path);
+      if (!refusal && (folders.has(path) || this.checkedOut.has(path))) refusal = { kind: "in_the_way" };
+      if (!refusal && ignored.has(path)) refusal = { kind: "ignored" };
+      if (!refusal && entry && entry.mode !== "100644") refusal = { kind: "not_a_note" };
+      let previous: string | null = null;
+      if (!refusal && entry) {
+        const size = Number((await this.ok(["cat-file", "-s", entry.object])).trim());
+        if (size > SHARE_LIMITS.noteBytes) refusal = { kind: "too_large" };
+        else previous = await this.ok(["cat-file", "blob", entry.object]);
+      }
+      found.push({ path, base: entry?.object ?? null, previous, refusal });
+    }
+    return found;
+  }
+
+  /**
+   * A proposal: what the team has at these paths now (`teamPaths`). Null when the layer cannot be read now (what
+   * BonzaiWork guards changed, or it was taken away).
+   */
+  teamBase(paths: readonly string[]): Promise<TeamPath[] | null> {
+    return this.lock(async () => (this.receives && !this.disposed && await this.guard() ? this.teamPaths(paths) : null));
+  }
+
+  /**
+   * Sends exactly these notes to the team's branch, in one commit (delen-op-verzoek fase 5, D11), and nothing else:
+   * written from memory, the approved paths recorded and no others, each object in the index and the commit
+   * checked against the text in memory, and that commit sent by its hash. Updated first (what was changed in the
+   * clone outside BonzaiWork goes to `<werkmap>/_bewaard/` first, as with every update) and checked clean. A note
+   * the team changed since its `base` is a conflict, and then nothing goes (R4), unless it `appends`: then both
+   * additions stay (`git merge-file --union`, on objects, never in the work tree), and what comes of it goes
+   * through the same checks. Someone was first: updated and tried again, at most three times. Whatever happens,
+   * no commit of ours stays in the clone unless it is the team's now: it only receives (P12).
+   */
+  sendToTeam(input: { notes: readonly TeamNote[]; message: string; author: Author }): Promise<TeamSend> {
+    return this.lock(async () => {
+      if (this.disposed) return failed("layer_gone");
+      if (!this.receives || !await this.guard()) return failed("not_clean");
+      for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt += 1) {
+        if (!await this.fetch()) return this.problem?.kind === "offline" ? { state: "waiting" } : failed(this.connectionProblem());
+        if (this.problem?.kind === "offline") this.problem = null;
+        await this.integrate();
+        if (this.problem) return failed("not_clean");
+        const before = await this.revParse("HEAD");
+        const { untracked } = await this.localChanges();
+        if (!before || before !== await this.revParse(this.remoteRef()) || untracked.length || (await this.changedSinceCheckout()).length) return failed("not_clean");
+        const plan = await this.planNotes(input.notes);
+        if (!Array.isArray(plan)) return plan;
+        if (!plan.length) return { state: "shared", commit: before };
+        const commit = await this.recordNotes(plan, before, input);
+        if (typeof commit !== "string") return commit;
+        const sent = await this.pushToTeam(commit);
+        if (sent.pushed) {
+          this.problem = null;
+          this.clearRetry();
+          this.log("info", "shared with the team", { files: plan.length });
+          return { state: "shared", commit };
+        }
+        await this.backTo(before, plan.map((note) => note.path));
+        if (sent.cause === "rejected") continue;
+        this.problem = this.fail(sent.cause, sent.output);
+        if (this.problem.kind === "offline") {
+          this.scheduleRetry();
+          return { state: "waiting" };
+        }
+        return failed(this.connectionProblem());
+      }
+      this.log("warn", "sharing gave up: someone else was first every time", { attempts: MAX_PUSH_ATTEMPTS });
+      return failed("unknown");
+    });
+  }
+
+  /** The code of the problem a fetch or push left: only these reach the user as themselves. */
+  private connectionProblem(): ShareProblem {
+    if (this.problem?.kind === "read_only") return "read_only";
+    return this.problem?.kind === "error" && this.problem.cause === "no_access" ? "no_access" : "unknown";
+  }
+
+  /**
+   * What each note becomes against the team's version now (D8, D9), checked again (D4): the text to write, or the
+   * conflict or problem that stops it all. A note that is there already as it would be written is left out.
+   */
+  private async planNotes(notes: readonly TeamNote[]): Promise<Array<{ path: string; content: string; object: string }> | TeamSend> {
+    const team = await this.teamPaths(notes.map((note) => note.path));
+    const plan: Array<{ path: string; content: string; object: string }> = [];
+    for (const [at, note] of notes.entries()) {
+      const { refusal, base: current } = team[at];
+      if (refusal) return failed(refusal.kind === "too_large" ? "too_large" : "unsafe_path", note.path);
+      let content = note.content;
+      let object = await this.blobOf(content);
+      if (current !== note.base && current !== object) {
+        if (!note.appends || current === null) return { state: "conflict", path: note.path, by: await this.lastAuthor([note.path]) };
+        const merged = await this.run(["merge-file", "--union", "-p", "--object-id", await this.blobOf(content, true), note.base ?? await this.blobOf("", true), current]);
+        if (merged.exitCode !== 0) return failed("unknown", note.path);
+        content = merged.stdout;
+        object = await this.blobOf(content);
+      }
+      if (object === current) continue;
+      const problem = noteProblem(note.path, content);
+      if (problem) return failed(problem.problem, note.path, problem.problem === "secret" ? problem.line : null);
+      plan.push({ path: note.path, content, object });
+    }
+    return plan;
+  }
+
+  /**
+   * Writes the notes (never through a link, every folder on the way a real folder), records exactly these paths
+   * and checks the index and the commit against the objects in memory (D11, steps 6 to 10). Anything else: the
+   * clone goes back to `before`, and the problem.
+   */
+  private async recordNotes(plan: ReadonlyArray<{ path: string; content: string; object: string }>, before: string, input: { message: string; author: Author }): Promise<string | TeamSend> {
+    const paths = plan.map((note) => note.path);
+    const stop = async (problem: ShareProblem, reason: string, path: string | null = null): Promise<TeamSend> => {
+      this.log("error", "sharing stopped: what would be recorded is not what was approved", { reason, path });
+      await this.backTo(before, paths);
+      return failed(problem, path);
+    };
+    for (const note of plan) {
+      const parts = note.path.split("/");
+      let folder = this.record.path;
+      for (const part of parts.slice(0, -1)) {
+        folder = join(folder, part);
+        if (await plainFolder(folder) !== "ok") return stop("unsafe_path", "a folder on the way is no folder", note.path);
+      }
+      const name = parts[parts.length - 1];
+      if ((await lstat(join(folder, name)).catch(() => null))?.isDirectory()) return stop("unsafe_path", "a folder is in the way", note.path);
+      await replaceFile(folder, name, Buffer.from(note.content, "utf8"));
+    }
+    const added = await this.run(["--literal-pathspecs", "add", "--", ...paths]);
+    if (added.exitCode !== 0) return stop("unknown", "add failed");
+    const staged = splitNul(await this.ok(["diff", "--cached", "--name-only", "-z"]));
+    if (staged.length !== paths.length || !paths.every((path) => staged.includes(path))) return stop("unknown", "other paths in the index");
+    for (const note of plan) {
+      const [entry = ""] = splitNul(await this.ok(["--literal-pathspecs", "ls-files", "-s", "-z", "--", note.path]));
+      if (entry !== `100644 ${note.object} 0\t${note.path}`) return stop("unknown", "the index holds other text", note.path);
+    }
+    const committed = await this.run(["commit", "-q", "--no-verify", "-F", "-"], { input: input.message, config: { "user.name": input.author.name, "user.email": input.author.email } });
+    const commit = committed.exitCode === 0 ? await this.revParse("HEAD") : null;
+    if (!commit) return stop("unknown", "no commit");
+    const parents = (await this.ok(["rev-list", "--parents", "-n", "1", commit])).trim().split(" ").slice(1);
+    const fields = splitNul(await this.ok(["diff-tree", "-r", "-z", "--no-renames", before, commit]));
+    const changes = new Map<string, string>();
+    for (let at = 0; at + 1 < fields.length; at += 2) {
+      const [, mode, , object, status] = fields[at].split(" ");
+      changes.set(fields[at + 1], `${status === "A" || status === "M" ? mode : "-"} ${object}`);
+    }
+    if (parents.join(" ") !== before || changes.size !== plan.length || !plan.every((note) => changes.get(note.path) === `100644 ${note.object}`)) {
+      return stop("unknown", "the commit holds something else");
+    }
+    return commit;
+  }
+
+  /** Nothing of ours stays: the clone back to `before`, and what we wrote that the team does not have gone from it. */
+  private async backTo(before: string, paths: readonly string[]): Promise<void> {
+    await this.run(["reset", "-q", "--hard", before]);
+    const team = new Set(await this.treePaths(before));
+    const ours = paths.filter((path) => !team.has(path));
+    if (ours.length) await this.run(["--literal-pathspecs", "clean", "-f", "-q", "--", ...ours]);
+  }
+
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */
   repair(): Promise<BrainStatus> {
     return this.lock(async () => {
@@ -1269,6 +1487,11 @@ export class BrainSync {
   dispose(): void {
     this.disposed = true;
     this.clearRetry();
+  }
+
+  /** Disposes once what runs or waits in this brain's queue now is done: a layer is taken away only after that (R15). */
+  close(): Promise<void> {
+    return this.lock(async () => this.dispose());
   }
 
   /** A turn of this brain's own history: only those are put back or undone. */
@@ -1526,16 +1749,12 @@ export class BrainSync {
         const template = await applyTemplate(input.path, "project");
         const recorded = await sync.commit(setupMessage("Brein ingericht", template.template), template.written);
         if (!recorded.committed) throw new BrainCloneError("unknown", remoteProblemMessage("unknown", input.platform));
-        const pushed = await input.git.run(["push", "--quiet", "--porcelain", "origin", `HEAD:refs/heads/${branch}`], { ...base, timeoutMs: 60_000 });
-        if (pushed.exitCode !== 0 || pushed.timedOut) {
-          const output = `${pushed.stdout}\n${pushed.stderr}`;
-          const problem = classifyGitError(output, pushed.timedOut);
-          input.log?.("warn", "setting up an empty brain failed", { problem, stderr: output.trim().slice(-500) });
-          throw new BrainCloneError(problem, fetchProblemMessage(problem, input.platform));
+        // The same way to the team as sharing (R18).
+        const pushed = await sync.pushToTeam((await input.git.ok(["rev-parse", "HEAD"], base)).trim());
+        if (!pushed.pushed) {
+          input.log?.("warn", "setting up an empty brain failed", { problem: pushed.cause, stderr: pushed.output.trim().slice(-500) });
+          throw new BrainCloneError(pushed.cause, fetchProblemMessage(pushed.cause, input.platform));
         }
-        const first = (await input.git.ok(["rev-parse", "HEAD"], base)).trim();
-        await input.git.ok(["update-ref", remoteRef, first], base);
-        await sync.persist({ lastSyncedRemote: first, lastSyncAt: input.now?.() ?? Date.now() });
         input.log?.("info", "empty brain set up with the template", { template: template.template });
       }
       await sync.rememberConfig();
@@ -1550,7 +1769,7 @@ export class BrainSync {
 }
 
 /** `YYYYMMDD-HHMM` (UTC), with seconds when two copies in one minute must not meet: a folder name under `_bewaard/`. */
-function stampOf(at: number, seconds: boolean): string {
+export function stampOf(at: number, seconds: boolean): string {
   return new Date(at).toISOString().slice(0, seconds ? 19 : 16).replace(/[-:]/g, "").replace("T", "-");
 }
 
