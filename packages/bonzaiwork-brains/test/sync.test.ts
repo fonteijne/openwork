@@ -366,6 +366,105 @@ describe("wat er meegaat (persoonlijk brein)", () => {
   });
 });
 
+describe("het persoonlijke brein deelt precies wat het zelf zou aannemen (fase 4, ronde 5)", () => {
+  /** What the check of text of someone else (`othersText`) refuses: the user's own text, written on this computer. */
+  const kinds: Array<[string, string]> = [
+    ["een @-verwijzing", "---\ndescription: Samenvatten\n---\nVat @notities/week.md samen.\n"],
+    ["een shell-aanroep", "---\ndescription: Lijst\n---\nUit: !`ls`\n"],
+    ["{env:…}", "---\ndescription: Sleutel\n---\nGebruik {env:HOME}.\n"],
+    ["een vreemde kop", "---json\n{ \"description\": \"x\" }\n---\nTekst\n"],
+    ["een BOM", "﻿---\ndescription: Met BOM\n---\nTekst\n"],
+  ];
+  const places = [".opencode/skills/eigen/SKILL.md", ".opencode/commands/eigen.md", ".claude/commands/eigen.md", ".agents/skills/eigen/SKILL.md"];
+  for (const place of places) {
+    for (const [kind, content] of kinds) {
+      test(`${place} met ${kind}: blijft op deze computer, gemeld, en een tweede apparaat werkt gewoon bij`, async () => {
+        world = await createWorld();
+        const a = await world.device("Anna");
+        const b = await world.device("Bram");
+        await a.write(place, content);
+        await a.write("knowledge/gewoon.md", "gewoon\n");
+        const turn = await a.sync.finishTurn({ title: "Eigen", chatId: "ses_e" });
+        expect(turn.shared).toBe(true);
+        expect(turn.status).toMatchObject({ state: "synced", error: null });
+        expect(turn.status.unshared).toEqual([{ path: place, reason: "runs_or_reads" }]);
+        expect(await onServer(world, place)).toBe("");
+        expect(await onServer(world, "knowledge/gewoon.md")).toBe("gewoon\n");
+        // On disk exactly as written, and it stays out of every later turn.
+        expect(await readFile(join(a.path, place), "utf8")).toBe(content);
+        expect((await a.sync.finishTurn({ title: "Nog een", chatId: "ses_e" })).status.unshared).toEqual([{ path: place, reason: "runs_or_reads" }]);
+        expect(await onServer(world, place)).toBe("");
+        // The other device takes in what was shared, without an error.
+        expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+        expect(await readFile(join(b.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
+        expect(existsSync(join(b.path, place))).toBe(false);
+      });
+    }
+  }
+
+  test("een gewone eigen skill en een gewoon eigen commando gaan gewoon mee", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    const files = {
+      ".opencode/skills/offerte/SKILL.md": "---\nname: offerte\ndescription: Offertes\n---\nSchrijf een offerte voor $ARGUMENTS.\n",
+      ".opencode/commands/kort.md": "---\ndescription: Kort\n---\nVat $ARGUMENTS samen.\n",
+      ".claude/commands/kort.md": "Vat $ARGUMENTS samen.\n",
+      ".agents/skills/plan/SKILL.md": "---\nname: plan\ndescription: Plannen\n---\nMaak een plan.\n",
+    };
+    for (const [path, content] of Object.entries(files)) await a.write(path, content);
+    const turn = await a.sync.finishTurn({ title: "Eigen", chatId: "ses_e" });
+    expect(turn.status).toMatchObject({ state: "synced", unshared: [] });
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    for (const [path, content] of Object.entries(files)) expect(await readFile(join(b.path, path), "utf8")).toBe(content);
+  });
+
+  test("een al gedeelde skill die nu iets bevat wat niet mee mag: de vorige versie blijft gedeeld, de nieuwe blijft hier en werkt hier", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    const path = ".opencode/skills/eigen/SKILL.md";
+    const before = "---\nname: eigen\ndescription: Eigen\n---\nVat samen.\n";
+    const after = "---\nname: eigen\ndescription: Eigen\n---\nVat @notities/week.md samen.\n";
+    await a.write(path, before);
+    await a.sync.finishTurn({ title: "Eerst", chatId: "ses_e" });
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    await a.write(path, after);
+    await a.write("knowledge/later.md", "later\n");
+    const turn = await a.sync.finishTurn({ title: "Daarna", chatId: "ses_e" });
+    expect(turn.status).toMatchObject({ state: "synced", error: null, unshared: [{ path, reason: "runs_or_reads" }] });
+    expect(await onServer(world, path)).toBe(before);
+    expect(await onServer(world, "knowledge/later.md")).toBe("later\n");
+    expect(await readFile(join(a.path, path), "utf8")).toBe(after);
+    // The other device keeps the version it took in and goes on.
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await readFile(join(b.path, path), "utf8")).toBe(before);
+    expect(await readFile(join(b.path, "knowledge/later.md"), "utf8")).toBe("later\n");
+    // Something new from the other device still comes in on this one, and the own version stays.
+    await b.write("knowledge/van-b.md", "b\n");
+    await b.sync.finishTurn({ title: "B", chatId: "ses_b" });
+    expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
+    expect(await readFile(join(a.path, "knowledge/van-b.md"), "utf8")).toBe("b\n");
+    expect(await readFile(join(a.path, path), "utf8")).toBe(after);
+    // Taken out again: shared as usual.
+    await a.write(path, before.replace("Vat samen.", "Vat kort samen."));
+    expect((await a.sync.finishTurn({ title: "Weer gewoon", chatId: "ses_e" })).status).toMatchObject({ state: "synced", unshared: [] });
+    expect(await onServer(world, path)).toContain("Vat kort samen.");
+  });
+
+  test("een link naar een notitie gaat niet mee: hij blijft hier en het andere apparaat werkt gewoon bij", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("knowledge/echt.md", "echt\n");
+    await symlink("echt.md", join(a.path, "knowledge", "link.md"));
+    const turn = await a.sync.finishTurn({ title: "Link", chatId: "ses_l" });
+    expect(turn.status).toMatchObject({ state: "synced", unshared: [{ path: "knowledge/link.md", reason: "runs_or_reads" }] });
+    expect((await lstat(join(a.path, "knowledge/link.md"))).isSymbolicLink()).toBe(true);
+    expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+  });
+});
+
 describe("de gedeelde laag haalt alles op wat het team vastlegde (fase 4, D6)", () => {
   test("plugins, agents, configs, commando's met shell, scripts en rare namen staan gewoon in de kloon; geen vertrouwen, geen sparse-checkout", async () => {
     world = await createWorld();

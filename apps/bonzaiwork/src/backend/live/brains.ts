@@ -15,6 +15,7 @@ import {
   type ProjectFile,
   type RemoteCheck,
   type RemoteProblem,
+  type UnsharedReason,
 } from "../types";
 
 import { enc, type RequestOptions } from "./http";
@@ -28,6 +29,7 @@ import { bool, field, list, num, rec, str, strings } from "./read";
 type Request = (path: string, options?: RequestOptions) => Promise<unknown>;
 
 const STATES: readonly BrainState[] = ["synced", "syncing", "behind", "ahead", "offline", "conflict", "read_only", "local_only", "error"];
+const UNSHARED_REASONS: readonly UnsharedReason[] = ["not_markdown", "too_large", "runs_or_reads"];
 const PROBLEMS: readonly RemoteProblem[] = ["host_unknown", "host_changed", "no_access", "key_locked", "not_found", "read_only", "rejected", "unreachable", "offline", "ssh_missing", "unknown"];
 
 export function readBrainStatus(value: unknown): BrainStatus | null {
@@ -50,7 +52,7 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     fixInNotes: field(value, "fixInNotes") === true,
     unshared: list(value, "unshared").flatMap((item) => {
       const path = str(item, "path");
-      const reason: BrainStatus["unshared"][number]["reason"] = str(item, "reason") === "too_large" ? "too_large" : "not_markdown";
+      const reason = UNSHARED_REASONS.find((entry) => entry === str(item, "reason")) ?? "not_markdown";
       return path ? [{ path, reason }] : [];
     }),
     warnings: strings(field(value, "warnings")),

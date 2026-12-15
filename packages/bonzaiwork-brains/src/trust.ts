@@ -231,9 +231,19 @@ export function incomingRisk(path: string, mode: string): IncomingRisk | null {
 }
 
 /** A file that `incomingRisk` lets through and whose text `othersText` checks: Markdown under `.opencode`, `.claude` or `.agents`. */
-export function incomingTextChecked(path: string): boolean {
+function incomingTextChecked(path: string): boolean {
   const keys = path.split("/").map(nameKey);
   return keys[keys.length - 1].endsWith(".md") && keys.slice(0, -1).some((key) => ENGINE_FOLDERS.has(key));
+}
+
+/**
+ * The one rule of the personal brain for a file of its own repository: by path and kind
+ * (`incomingRisk`), then, for Markdown in a folder of the engine, by its text (`othersText`). What
+ * it refuses to take in it does not share either (ronde 5), so the user's own text never stops
+ * another device of theirs. `text` is read only when the text counts.
+ */
+export async function personalRefuses(path: string, mode: string, text: () => Promise<string>): Promise<IncomingRisk | null> {
+  return incomingRisk(path, mode) ?? (incomingTextChecked(path) ? othersText(await text()) : null);
 }
 
 const EXCLUDE_START = "# >>> BonzaiWork (beheerd, niet gedeeld)";

@@ -472,10 +472,13 @@ export type BrainStatus = {
   repairable: boolean;
   /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
   fixInNotes: boolean;
-  unshared: { path: string; reason: "not_markdown" | "too_large" }[];
+  /** Files that stay on this computer; `runs_or_reads`: something another device of the user's does not take in (a link, or text that can run a command or quote a file). */
+  unshared: { path: string; reason: UnsharedReason }[];
   warnings: string[];
   excluded: string[];
 };
+
+export type UnsharedReason = "not_markdown" | "too_large" | "runs_or_reads";
 
 export type HarnessItemKind = "skill" | "command" | "agent";
 
