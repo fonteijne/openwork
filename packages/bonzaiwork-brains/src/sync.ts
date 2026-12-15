@@ -10,7 +10,7 @@ import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./mess
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
-import { KEPT_FOLDER, normalPath, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
+import { KEPT_FOLDER, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -642,10 +642,20 @@ export class BrainSync {
 
   /**
    * Puts back what `keepOutside` kept, exactly, where it differs now: never through a link (a link in the way
-   * goes itself, a folder on the way must be a real folder), never over a folder.
+   * goes itself, a folder on the way must be a real folder), never over a folder, and never over a file the
+   * history follows now, also in another spelling (`pathKey`): on a disk that does not tell case apart, that
+   * file just came in from the other side (Z2).
    */
   private async putBackOutside(kept: ReadonlyMap<string, Outside>): Promise<void> {
+    if (!kept.size) return;
+    // Never a throw here (it runs in a `finally`): without the list, everything is put back as before.
+    const listed = await this.run(["ls-files", "-z"]);
+    const tracked = new Set(listed.exitCode === 0 ? splitNul(listed.stdout).map(pathKey) : []);
     for (const [path, outside] of kept) {
+      if (tracked.has(pathKey(path))) {
+        this.log("warn", "a file outside the history was not put back after an update: the history follows it now", { path });
+        continue;
+      }
       try {
         const parts = path.split("/");
         let folder = this.record.path;
@@ -676,15 +686,24 @@ export class BrainSync {
 
   /**
    * The personal brain takes in from its own repository only what its rule lets through
-   * (`personalRefuses`, the same rule as for what it shares), checked before any merge (W1): the tree
-   * it would take in, and every commit on the way there, against each of its parents (also a merge of
-   * the other side's), so that nothing the rule refuses ever enters the history, not even for one
-   * commit that a later one takes out again. Found: nothing is merged, and the brain stops with a
-   * sentence that names the path. Nor does anything land on a file of this computer that is not in
-   * the history (one in an excluded folder): git would write over it without asking.
+   * (`personalRefuses`, the same rule as for what it shares), checked before any merge (W1): every commit
+   * on the way, against each of its parents (also a merge of the other side's, with any number of
+   * parents; a root against nothing), so that nothing the rule refuses ever enters the history, not even
+   * for one commit that a later one takes out again. The whole tree that comes in only without a shared
+   * history (Z1): with one, what no commit on the way added or changed is in every shared stand as it is
+   * in the tree that comes in, and the merge leaves such a file as it is here; refusing it would stop the
+   * brain on what was in its own history already (a note of a folder excluded after it was shared).
+   * A folder the user excluded on this device goes by what lands here (`landing`): nothing new comes in
+   * there and nothing there is overwritten; what came and went again on the way changes nothing here.
+   * Found: nothing is merged, and the brain stops with a sentence that names the path. Nor does anything
+   * land on a file of this computer that is not in the history (one in an excluded folder): git would
+   * write over it without asking.
    */
   private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
-    const found = await this.refusedIncoming(head, remote);
+    const commits = await this.ok(["rev-list", remote, ...(head ? ["--not", head] : [])]);
+    const changes = rawEntries(commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "");
+    const { landing, written } = await this.landing(head, remote, changes);
+    const found = await this.refusedIncoming(head, remote, changes, landing);
     if (found) {
       const message = found.refusal === "too_large"
         ? SYNC_MESSAGES.incomingTooLarge(found.path, this.options.sizeLimitBytes ?? SIZE_LIMIT)
@@ -693,7 +712,7 @@ export class BrainSync {
       this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
       return false;
     }
-    const local = await this.landsOnUnshared(head, remote);
+    const local = await this.landsOnUnshared(written);
     if (local) {
       this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingOverLocal(local) };
       this.log("warn", "personal brain did not take in what would land on an unshared file", { path: local });
@@ -702,11 +721,35 @@ export class BrainSync {
     return true;
   }
 
-  private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
-    const commits = await this.ok(["rev-list", remote, ...(head ? ["--not", head] : [])]);
-    const changes = rawEntries(commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "");
-    for (const entry of [...await this.treeEntries(remote), ...changes]) {
+  /**
+   * The files the merge writes from what comes in (`landing`): what differs from `head` in the tree that comes
+   * in and was added or changed by a commit on the way (`changes`). What differs and no commit on the way
+   * touched, the own turns changed: the merge keeps the own version. Replaying them writes it for a moment all
+   * the same (`written`); a file or link there that is outside the history, `keepOutside` puts back as it was.
+   */
+  private async landing(head: string | null, remote: string, changes: readonly RawEntry[]): Promise<{ landing: TreeEntry[]; written: TreeEntry[] }> {
+    if (!head) {
+      const tree = await this.treeEntries(remote);
+      return { landing: tree, written: tree };
+    }
+    const changed = new Set(changes.map((entry) => entry.path));
+    const differs = rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", head, remote]));
+    const landing = differs.filter((entry) => changed.has(entry.path));
+    const written = [...landing];
+    for (const entry of differs) {
+      if (changed.has(entry.path)) continue;
+      const info = await lstat(join(this.record.path, ...entry.path.split("/"))).catch(() => null);
+      if (!info?.isFile() && !info?.isSymbolicLink()) written.push(entry);
+    }
+    return { landing, written };
+  }
+
+  private async refusedIncoming(head: string | null, remote: string, changes: readonly RawEntry[], landing: readonly TreeEntry[]): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
+    const shared = head !== null && (await this.run(["merge-base", head, remote])).exitCode === 0;
+    const lands = new Set(landing.map((entry) => entry.path));
+    for (const entry of [...(shared ? [] : await this.treeEntries(remote)), ...changes]) {
       const refusal = this.refuses(entry.path, entry.mode);
+      if (refusal === "excluded" && !lands.has(entry.path)) continue;
       if (refusal) return { path: entry.path, refusal };
     }
     const large = await this.tooLargeIncoming(changes);
@@ -735,8 +778,8 @@ export class BrainSync {
    * ignores (a note in an excluded folder; a file where a folder comes): git would write over it or
    * remove it without asking. What git does not ignore, it refuses to overwrite by itself.
    */
-  private async landsOnUnshared(head: string | null, remote: string): Promise<string | null> {
-    const landing = (head ? rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", head, remote])) : await this.treeEntries(remote)).map((entry) => entry.path);
+  private async landsOnUnshared(entries: readonly TreeEntry[]): Promise<string | null> {
+    const landing = entries.map((entry) => entry.path);
     if (!landing.length) return null;
     const tracked = new Set(splitNul(await this.ok(["ls-files", "-z"])));
     const present: string[] = [];

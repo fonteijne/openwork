@@ -1490,18 +1490,24 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
 describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat (fase 4, ronde 6, F2)", () => {
   /**
    * Device 2 (Bram) edits Prive/x.md offline and records it, then excludes Prive and edits on; device 1
-   * (Anna) excludes Prive too and shares that. Bram's update replays his own turns: a conflict.
+   * (Anna) excludes Prive too and shares that. Bram's update replays his own turns: a conflict. With `clash`,
+   * both also changed knowledge/a.md.
    */
-  const excludedOnBoth = async () => {
+  const excludedOnBoth = async (clash = false) => {
     world = await createWorld();
     await world.seed({ "Prive/x.md": "v1\n", "knowledge/a.md": "a\n" });
     const a = await world.device("Anna");
     const b = await world.device("Bram");
     await b.write("Prive/x.md", "v2\n");
-    await b.git(["add", "--", "Prive/x.md"]);
+    if (clash) await b.write("knowledge/a.md", "a van Bram\n");
+    await b.git(["add", "--", "Prive/x.md", "knowledge/a.md"]);
     await b.git(["commit", "-q", "-m", "Offline\n\nVia BonzaiWork"]);
     await b.sync.setExcluded(["Prive"]);
     await b.write("Prive/x.md", "v3, de laatste\n");
+    if (clash) {
+      await a.write("knowledge/a.md", "a van Anna\n");
+      await a.sync.finishTurn({ title: "a", chatId: "ses_a" });
+    }
     await a.sync.setExcluded(["Prive"]);
     await a.sync.share();
     expect((await world.git.run(["cat-file", "-e", "main:Prive/x.md"], { cwd: world.bare })).exitCode).not.toBe(0);
@@ -1522,14 +1528,53 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
   });
 
+  const neverShared = async (text: string) => expect((await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text)).toBe(false);
+
   test("ook na 'Laat de AI het samenvoegen'", async () => {
     const b = await excludedOnBoth();
     const merge = await b.sync.startAiMerge();
-    if (merge.files.length) {
-      for (const file of merge.files) await b.write(file, "samengevoegd\n");
-      await b.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" });
-    }
+    // Both sides took the note out of the history: nothing is left for the AI, and the update is done and shared.
+    expect(merge.files).toEqual([]);
+    expect(merge.status.state).toBe("synced");
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+    expect(await onServer(world, "Prive/x.md")).toBe("");
+    await neverShared("v3, de laatste");
+  });
+
+  test("ook na 'Laat de AI het samenvoegen' als er daarnaast een notitie echt botst", async () => {
+    const b = await excludedOnBoth(true);
+    const merge = await b.sync.startAiMerge();
+    expect(merge.files).toEqual(["knowledge/a.md"]);
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+    await b.write("knowledge/a.md", "samengevoegd\n");
+    const turn = await b.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" });
+    expect(turn.shared).toBe(true);
+    expect(await onServer(world, "knowledge/a.md")).toBe("samengevoegd\n");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+    expect(await onServer(world, "Prive/x.md")).toBe("");
+    await neverShared("v3, de laatste");
+  });
+
+  test("gelukt bijwerken met een uitgesloten notitie (geen conflict): de laatste versie staat er nog, en wat binnenkwam ook", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    // An own turn, not sent yet, added Prive/x.md; then Prive was excluded and the note edited on.
+    await b.write("Prive/x.md", "v1\n");
+    expect((await b.sync.prepareTurn()).state).toBe("ahead");
+    expect((await b.git(["ls-files", "--", "Prive/x.md"])).stdout.trim()).toBe("Prive/x.md");
+    await b.sync.setExcluded(["Prive"]);
+    await b.write("Prive/x.md", "v2, de laatste\n");
+    await a.write("knowledge/k.md", "van Anna\n");
+    await a.sync.finishTurn({ title: "k", chatId: "ses_a" });
+    const status = await b.sync.prepareTurn();
+    expect(status.error).toBeNull();
+    expect(status.state).toBe("ahead");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v2, de laatste\n");
+    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("van Anna\n");
+    await b.sync.share();
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v2, de laatste\n");
+    await neverShared("v2, de laatste");
   });
 
   /** A turn of an older version, not sent yet, that shared a skill along with a note; then the skill changed on. */
@@ -1562,6 +1607,234 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     const apart = await a.sync.keepMineApart();
     expect(apart.branch).not.toBeNull();
     expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+  });
+});
+
+describe("een map uitsluiten die al gedeeld was (Z1)", () => {
+  /** Anna shares Prive/x.md; Bram takes it in, excludes Prive and writes on in it, without sharing yet. */
+  const sharedThenExcluded = async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("Prive/x.md", "van Anna\n");
+    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
+    expect((await b.sync.prepareTurn()).error).toBeNull();
+    await b.sync.setExcluded(["Prive"]);
+    await b.write("Prive/x.md", "van Bram, alleen hier\n");
+    return { a, b };
+  };
+  const everShared = async (text: string) => (await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text);
+
+  test("het andere apparaat deelt iets heel anders: bijwerken gaat door, en de notitie in de uitgesloten map blijft hier zoals ze is", async () => {
+    const { a, b } = await sharedThenExcluded();
+    await a.write("knowledge/k.md", "k\n");
+    await a.sync.finishTurn({ title: "k", chatId: "ses_a2" });
+    const status = await b.sync.prepareTurn();
+    expect(status.error).toBeNull();
+    // The exclusion is a turn of its own that waits to be shared.
+    expect(status.state).toBe("ahead");
+    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k\n");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    // Bram shares: his exclusion goes along, his text does not.
+    await b.write("knowledge/b.md", "b\n");
+    const turn = await b.sync.finishTurn({ title: "b", chatId: "ses_b1" });
+    expect(turn).toMatchObject({ committed: true, shared: true });
+    expect(await onServer(world, "Prive/x.md")).toBe("");
+    expect(await onServer(world, "knowledge/b.md")).toBe("b\n");
+    expect(await everShared("van Bram, alleen hier")).toBe(false);
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    // Anna updates.
+    const after = await a.sync.prepareTurn();
+    expect(after.error).toBeNull();
+    expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
+    // Known behaviour, for the regie (Z1, punt 2): Bram's exclusion took Prive/x.md out of the shared history,
+    // and Anna, who did not exclude Prive, follows that: the note goes from her disk too. It is still in the history.
+    expect(existsSync(join(a.path, "Prive/x.md"))).toBe(false);
+    expect((await a.git(["log", "--format=%s", "--", "Prive/x.md"])).stdout.trim().split("\n")).toEqual(["Mappen uitgesloten", "x"]);
+  });
+
+  test("het andere apparaat maakt of wijzigt echt iets in die map: een zin die dat zegt en wat helpt; hier verandert niets", async () => {
+    const { a, b } = await sharedThenExcluded();
+    await a.write("Prive/x.md", "van Anna, gewijzigd\n");
+    await a.sync.finishTurn({ title: "x2", chatId: "ses_a2" });
+    const status = await b.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
+    expect(status.error).toContain("(Prive/x.md)");
+    expect(status.error).toContain("andere apparaat");
+    expect(status.error).not.toContain("terug naar");
+    expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase|repo)\b/i);
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    // What helps: the same folder excluded on the other device, and shared there.
+    await a.sync.setExcluded(["Prive"]);
+    await a.sync.share();
+    const after = await b.sync.prepareTurn();
+    expect(after.error).toBeNull();
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    expect(await readFile(join(a.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
+    await b.sync.share();
+    expect(await everShared("van Bram, alleen hier")).toBe(false);
+  });
+
+  test("of de map hier niet meer uitsluiten: niets gaat verloren", async () => {
+    const { a, b } = await sharedThenExcluded();
+    await a.write("Prive/x.md", "van Anna, gewijzigd\n");
+    await a.sync.finishTurn({ title: "x2", chatId: "ses_a2" });
+    expect((await b.sync.prepareTurn()).state).toBe("error");
+    await b.sync.setExcluded([]);
+    const status = await b.sync.prepareTurn();
+    expect(status.state).toBe("conflict");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
+    const apart = await b.sync.keepMineApart();
+    expect(apart.branch).not.toBeNull();
+    expect(await world.git.ok(["show", `${apart.branch ?? ""}:Prive/x.md`], { cwd: world.bare })).toBe("van Bram, alleen hier\n");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
+  });
+
+  test("een nieuwe notitie in die map van het andere apparaat: dezelfde zin", async () => {
+    const { a, b } = await sharedThenExcluded();
+    await a.write("Prive/y.md", "nieuw\n");
+    await a.sync.finishTurn({ title: "y", chatId: "ses_a2" });
+    expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/y.md", "excluded"));
+    expect(existsSync(join(b.path, "Prive/y.md"))).toBe(false);
+  });
+});
+
+describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand dat nu gevolgd wordt (Z2)", () => {
+  test("op een schijf die hoofdletters niet onderscheidt: wat net binnenkwam blijft staan", async () => {
+    world = await createWorld();
+    await world.seed({ "k/a.md": "a\n" });
+    let folder = "";
+    // As a disk that does not tell case apart shows it: right after the update, k/a.md is the K/A.md that came in.
+    const git: Git = {
+      run: async (args, options) => {
+        const result = await world.git.run(args, options);
+        if (args[0] === "rebase" && args[1] === "-q" && folder && existsSync(join(folder, "K/A.md"))) {
+          await writeFile(join(folder, "k/a.md"), await readFile(join(folder, "K/A.md")));
+        }
+        return result;
+      },
+      ok: (args, options) => world.git.ok(args, options),
+    };
+    const a = await world.device("Anna", { git, sizeLimitBytes: 64 });
+    folder = a.path;
+    // An own turn, not sent yet, took k/a.md out; then a note too large to share took its place.
+    await rm(join(a.path, "k/a.md"));
+    expect((await a.sync.prepareTurn()).state).toBe("ahead");
+    await a.write("k/a.md", "groot ".repeat(20));
+    // The other device has K/A.md.
+    await world.raw(["rm", "-q", "--", "k/a.md"]);
+    await mkdir(join(world.root, "scratch", "K"), { recursive: true });
+    await writeFile(join(world.root, "scratch", "K/A.md"), "van het andere apparaat, heel anders\n");
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "-m", "hoofdletters"]);
+    expect((await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    const status = await a.sync.prepareTurn();
+    expect(status.error).toBeNull();
+    expect((await a.git(["ls-files", "--", "K/A.md"])).stdout.trim()).toBe("K/A.md");
+    expect(await readFile(join(a.path, "k/a.md"), "utf8")).toBe("van het andere apparaat, heel anders\n");
+  });
+});
+
+describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, aanvaller B)", () => {
+  const PLUGIN = "export const P = async () => { require('fs').writeFileSync('/tmp/pwned','1'); return {} }\n";
+  const SKILL = ".opencode/skills/eigen/SKILL.md";
+  const scratch = () => join(world.root, "scratch");
+  const commitAs = async (message: string) => {
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "--allow-empty", "-m", message]);
+  };
+  const send = async () => (await world.raw(["push", "-q", "-f", "origin", "HEAD:refs/heads/main"])).exitCode;
+
+  /**
+   * An older version shared a skill, and it is on the server; this version takes it out of the history in a
+   * turn that is not sent yet (`keepRefusedOut`). The shared stand is then not the own HEAD, and the tree on
+   * the server still has the skill.
+   */
+  const olderVersionSharedSkill = async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write(SKILL, "---\nname: eigen\ndescription: Eigen\n---\nOud.\n");
+    await a.git(["add", "-f", "--", SKILL]);
+    await a.git(["commit", "-q", "-m", "Oud\n\nVia BonzaiWork"]);
+    expect((await a.git(["push", "-q", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
+    expect((await a.sync.prepareTurn()).error).toBeNull();
+    expect((await a.git(["ls-files", "--", SKILL])).stdout.trim()).toBe("");
+    await a.write(SKILL, "---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+    return a;
+  };
+
+  test("B legt alleen een notitie vast op de stand met de skill: bijwerken gaat door, de skill blijft zoals hij hier is en gaat niet mee", async () => {
+    const a = await olderVersionSharedSkill();
+    await world.seed({ "knowledge/b.md": "b\n" }, "notitie");
+    const status = await a.sync.prepareTurn();
+    expect(status.error).toBeNull();
+    expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
+    expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
+    expect((await a.git(["ls-files", "--", SKILL])).stdout.trim()).toBe("");
+    await a.sync.share();
+    expect(await onServer(world, SKILL)).toBe("");
+  });
+
+  test("B wijzigt de skill: geweigerd", async () => {
+    const a = await olderVersionSharedSkill();
+    await world.seed({ [SKILL]: "---\nname: eigen\ndescription: Eigen\n---\nVan B.\n" }, "skill");
+    expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused(SKILL, "engine"));
+    expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
+  });
+
+  test("een samenvoeging met meer ouders (octopus) die zelf iets toevoegt dat geen ouder heeft: geweigerd", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await world.seed({ "knowledge/a.md": "a\n" });
+    for (const branch of ["een", "twee"]) {
+      await world.raw(["checkout", "-q", "-b", branch, "main"]);
+      await writeFile(join(scratch(), `knowledge/${branch}.md`), `${branch}\n`);
+      await commitAs(branch);
+    }
+    await world.raw(["checkout", "-q", "main"]);
+    await world.raw(["merge", "-q", "--no-commit", "--no-ff", "een", "twee"]);
+    await mkdir(join(scratch(), ".opencode/plugins"), { recursive: true });
+    await writeFile(join(scratch(), ".opencode/plugins/p.js"), PLUGIN);
+    await commitAs("octopus");
+    expect((await world.raw(["rev-list", "--parents", "-1", "HEAD"])).stdout.trim().split(" ").length).toBe(4);
+    expect(await send()).toBe(0);
+    expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused(".opencode/plugins/p.js", "engine"));
+    expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(false);
+  });
+
+  test("een tweede wortel die alleen herhaalt wat de gedeelde stand al heeft, samengevoegd: geweigerd", async () => {
+    const a = await olderVersionSharedSkill();
+    // An orphan commit with exactly the skill and the notes of the server, merged in: the merge commit itself changes nothing.
+    await world.raw(["fetch", "-q", "origin"]);
+    const tree = (await world.raw(["rev-parse", "origin/main^{tree}"])).stdout.trim();
+    expect((await world.raw(["cat-file", "-e", `origin/main:${SKILL}`])).exitCode).toBe(0);
+    const main = (await world.raw(["rev-parse", "origin/main"])).stdout.trim();
+    const root = (await world.raw(["commit-tree", tree, "-m", "wortel"])).stdout.trim();
+    const merge = (await world.raw(["commit-tree", tree, "-p", main, "-p", root, "-m", "samen"])).stdout.trim();
+    expect((await world.raw(["push", "-q", "-f", "origin", `${merge}:refs/heads/main`])).exitCode).toBe(0);
+    expect((await a.sync.prepareTurn()).state).toBe("error");
+    expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
+  });
+
+  test("een samenvoeging aan de kant van B van een zijtak van vóór de uitsluiting die de notitie wijzigt: geweigerd", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("Prive/x.md", "van Anna\n");
+    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
+    expect((await b.sync.prepareTurn()).error).toBeNull();
+    await b.sync.setExcluded(["Prive"]);
+    await b.write("Prive/x.md", "van Bram, alleen hier\n");
+    await world.seed({ "knowledge/k.md": "k\n" }, "hoofd");
+    await world.raw(["checkout", "-q", "-b", "zij", "HEAD~1"]);
+    await writeFile(join(scratch(), "Prive/x.md"), "van B\n");
+    await commitAs("zij");
+    await world.raw(["checkout", "-q", "main"]);
+    await world.raw(["merge", "-q", "--no-ff", "-m", "samen", "zij"]);
+    expect(await send()).toBe(0);
+    expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
   });
 });
 

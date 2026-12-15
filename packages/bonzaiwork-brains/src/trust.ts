@@ -225,6 +225,11 @@ function pathKeys(path: string): string[] {
   return path.split("/").map(nameKey).map((key) => folderNameOf(key) ?? key);
 }
 
+/** A path as the rule compares it (`pathKeys`): two paths with the same key are one file on a disk that reads them alike. */
+export function pathKey(path: string): string {
+  return pathKeys(path).join("/");
+}
+
 /** In (or at) one of the folders the user excluded on this device (`BrainRecord.excluded`), compared as the rule compares. */
 function inExcluded(keys: readonly string[], excluded: readonly string[]): boolean {
   return excluded.some((folder) => {
