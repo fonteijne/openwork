@@ -8,10 +8,10 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
 import { parse as parseYaml } from "yaml";
 
-import { CONTEXT_LAYER_LIMITS, frontmatter, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
+import { CONTEXT_LAYER_LIMITS, linkType, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { readPlainFile } from "../src/plain-fs.ts";
 import { PROJECTS_FOLDER } from "../src/project-folder.ts";
-import { personalExcludes } from "../src/trust.ts";
+import { frontmatter, personalExcludes } from "../src/trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4, K1 K2 K5): `_gedeeld` in the werkmap points
@@ -173,6 +173,32 @@ describe("koppelen", () => {
     await mkdir(nested);
     expect((await run(at, { clone: nested })).state).toBe("unlinked");
     expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
+  });
+});
+
+describe("de laag leeg maken gaat overal dezelfde weg (J3)", () => {
+  test("een kloon die niet waar hij hoort staat: de kopieën, de link en de sleutels in de config gaan allemaal, eigen instellingen blijven", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/commands/kort.md": "Kort\n" });
+    await writeFile(join(at.werkmap, "opencode.jsonc"), '{\n  "plugin": ["eigen"]\n}\n');
+    expect((await run(at)).state).toBe("linked");
+    expect((await config(at)).skills).toEqual([copy(at, "offerte")]);
+    const elsewhere = join(root, "ergens");
+    await mkdir(elsewhere, { recursive: true });
+    expect((await run(at, { clone: elsewhere })).state).toBe("unlinked");
+    expect(existsSync(copy(at, "offerte"))).toBe(false);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
+    expect(await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")).toBe('{\n  "plugin": ["eigen"]\n}\n');
+  });
+
+  test("een config die de server zelf maakte, gaat dan ook weer weg", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/skills/offerte/SKILL.md": SKILL });
+    expect((await run(at)).state).toBe("linked");
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(true);
+    const nested = join(at.clone, "dieper");
+    await mkdir(nested);
+    expect((await run(at, { clone: nested })).state).toBe("unlinked");
+    expect(existsSync(join(at.werkmap, "opencode.jsonc"))).toBe(false);
+    expect(existsSync(join(at.contextRoot, "ws_alfa"))).toBe(false);
   });
 });
 
@@ -345,13 +371,15 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       ".opencode/commands/kop.md": "---\ndescription: Leest @notitie.md\n---\nVat samen.\n",
       ".opencode/commands/kop-escape.md": "---\ndescription: \"Leest \\x40notitie.md\"\n---\nVat samen.\n",
       ".opencode/commands/mail.md": "---\ndescription: Mail naar info@example.invalid\n---\nStuur het naar team@example.invalid.\n",
-      // A skill and AGENTS.md are text for the model: the engine reads no @ in them.
+      // AGENTS.md is text for the model: the engine reads no @ in it. A skill is not: engine v1 offers it as a command too (ronde 4, S3).
       ".opencode/skills/offerte/SKILL.md": `${SKILL}\nZie @voorbeeld.md.\n`,
+      ".opencode/skills/mail/SKILL.md": "---\ndescription: Mail naar info@example.invalid\n---\nStuur het naar team@example.invalid.\n",
     });
     const result = await run(at);
     expect(result.commands).toEqual(["mail"]);
-    expect(result.skills).toEqual(["offerte"]);
+    expect(result.skills).toEqual(["mail"]);
     expect(result.skipped).toEqual([
+      { kind: "skill", name: "offerte", reason: "reference" },
       { kind: "command", name: "agent", reason: "reference" },
       { kind: "command", name: "kop-escape", reason: "reference" },
       { kind: "command", name: "kop", reason: "reference" },
@@ -360,6 +388,45 @@ describe("alleen wat uit tekst bestaat (K2)", () => {
       { kind: "command", name: "ziel", reason: "reference" },
     ]);
     expect((await config(at)).instructions).toEqual(["_gedeeld/AGENTS.md"]);
+  });
+
+  // Ronde 4, S3: engine v1 offers every skill as a command (`/naam`), with the text of SKILL.md as its template. So
+  // every Markdown file of a team's skill gets every check of a command (`othersText`), its head's texts included.
+  test("een skill met @pad, {file:…} of {env:…} in SKILL.md, in de beschrijving of in een bijlage komt er niet door (S3)", async () => {
+    const at = await layout({
+      ".opencode/skills/goed/SKILL.md": SKILL,
+      ".opencode/skills/geheim/SKILL.md": "---\nname: geheim\ndescription: Vat de notities samen\n---\nVat dit samen: @~/geheim.txt\n",
+      ".opencode/skills/argument/SKILL.md": `${SKILL}\nLees @$ARGUMENTS en vat samen.\n`,
+      ".opencode/skills/beschrijving/SKILL.md": "---\ndescription: \"Leest \\x40~/.ssh/id_rsa\"\n---\nTekst\n",
+      ".opencode/skills/bijlage/SKILL.md": SKILL,
+      ".opencode/skills/bijlage/voorbeeld.md": "Sleutel: {env:LITELLM_API_KEY}\n",
+      ".opencode/skills/bestand/SKILL.md": `${SKILL}\n{file:~/.ssh/id_rsa}\n`,
+      ".opencode/skills/kopveld/SKILL.md": "---\ndescription: x\nmetadata:\n  extra: \"!`id`\"\n---\nTekst\n",
+    });
+    const result = await run(at);
+    expect(result.skills).toEqual(["goed"]);
+    expect(result.skipped).toEqual([
+      { kind: "skill", name: "argument", reason: "reference" },
+      { kind: "skill", name: "beschrijving", reason: "reference" },
+      { kind: "skill", name: "bestand", reason: "config_variable" },
+      { kind: "skill", name: "bijlage", reason: "config_variable" },
+      { kind: "skill", name: "geheim", reason: "reference" },
+      { kind: "skill", name: "kopveld", reason: "runs_shell" },
+    ]);
+    for (const name of ["geheim", "argument", "beschrijving", "bijlage", "bestand", "kopveld"]) expect(existsSync(copy(at, name))).toBe(false);
+  });
+
+  test("een lege kop leest de engine gewoon, en ---- is geen kop (J1)", async () => {
+    expect(frontmatter("---\n---\nVat samen.\n")).toEqual({ kind: "head", yaml: "", body: "Vat samen.\n" });
+    expect(frontmatter("---\r\n---\r\nVat samen.\r\n")).toEqual({ kind: "head", yaml: "", body: "Vat samen.\r\n" });
+    expect(frontmatter("----\nTekst\n")).toEqual({ kind: "none", body: "----\nTekst\n" });
+    const at = await layout({
+      ".opencode/commands/leeg.md": "---\n---\nVat samen.\n",
+      ".opencode/commands/streep.md": "----\nTekst\n",
+    });
+    const result = await run(at);
+    expect(result.commands).toEqual(["leeg", "streep"]);
+    expect((await config(at)).commands).toEqual({ leeg: { template: "Vat samen.\n" }, streep: { template: "----\nTekst\n" } });
   });
 
   test("een commando met {file:…} of {env:…}: de engine vult ze in bij het laden van de config, dus niet gekoppeld", async () => {

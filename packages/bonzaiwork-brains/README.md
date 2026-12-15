@@ -70,7 +70,10 @@ regel tussen aanhalingstekens); `skills` in de config wijst naar die kopie. Wat 
 bereikt de engine pas na de volgende controle. Eerst komen de kopieën, dan de config, dan gaan de kopieën die niet
 meer horen: halverwege stoppen laat de engine een eerder goedgekeurde kopie of niets. De regel weigert ook een
 bestand met een BOM, een eerste regel die met `---` begint maar niet precies `---` is, een kop die niet op een regel
-`---` eindigt, een tweede `SKILL.md` in een skill en een `description` die geen tekst is (reden `head`). Schrijven in
+`---` eindigt, een tweede `SKILL.md` in een skill en een `description` die geen tekst is (reden `head`). Engine v1
+biedt elke skill ook als commando aan (`/naam`, met de tekst van de skill als sjabloon): daarom gaat elk
+Markdown-bestand van een skill, de kop meegerekend, door dezelfde controle als een commando (`othersText` in
+`src/trust.ts`: geen shell-aanroep, geen `@`-verwijzing, geen `{file:…}` of `{env:…}`; ronde 4, S3). Schrijven in
 `<state>/context/` is voor de AI dicht (`edit`-deny); lezen kan zonder regel, zodat de bijlagen van een skill
 leesbaar zijn.
 

@@ -6,12 +6,11 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
 // The ESM build: bundled with `bun build --target node` (server-hooks.js), the package's UMD main loses `./impl/*`.
 import { findNodeAtLocation, getNodeValue, parseTree, type Node, type ParseError } from "jsonc-parser/lib/esm/main.js";
-import { parse as parseYaml } from "yaml";
 
 import { comparablePath, folderContains } from "./brain-activity.ts";
 import type { Git } from "./git.ts";
 import { plainFolder, plainPart, readPlainFile, removeTree, replaceFile } from "./plain-fs.ts";
-import { commandReferences, commandRunsShell, configVariable } from "./trust.ts";
+import { frontmatter, headFields, othersText } from "./trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4): a chat in a project's werkmap reads the
@@ -83,7 +82,7 @@ export function linkType(platform: NodeJS.Platform): "junction" | "dir" {
 }
 
 /** A command in the werkmap's config (engine v2 `commands`): the text after the frontmatter, and its description. */
-export type ConfigCommand = { template: string; description?: string };
+type ConfigCommand = { template: string; description?: string };
 
 type Wanted = { instructions: string[]; skills: string[]; commands: Record<string, ConfigCommand> };
 const NOTHING: Wanted = { instructions: [], skills: [], commands: {} };
@@ -147,49 +146,8 @@ async function realFolder(path: string): Promise<boolean> {
 /** Text: no NUL byte (as `isTextFile` in harness.ts). */
 const isText = (content: Buffer): boolean => !content.includes(0);
 
-/** The head of a Markdown file as gray-matter (the engine's parser) finds it, or "bad" for one it could read otherwise. */
-export type Frontmatter = { kind: "none"; body: string } | { kind: "head"; yaml: string; body: string } | { kind: "bad" };
-
-/**
- * The head of a Markdown file, split the way gray-matter splits it, and only when that leaves no
- * doubt (ronde 3, H1): gray-matter strips a byte order mark, takes what follows `---` on the first
- * line as the language of the head (`---js` is run with `eval`, `---json` is parsed as JSON), and
- * ends the head at the first line that starts with `---`, whatever follows it there. So "bad": a
- * byte order mark, a first line that starts with `---` but is not exactly `---`, a head without an
- * end, or one that ends in a line that is not exactly `---`. A file whose first line does not start
- * with `---` has no head for gray-matter either.
- */
-export function frontmatter(text: string): Frontmatter {
-  if (text.startsWith("﻿")) return { kind: "bad" };
-  const firstEnd = text.indexOf("\n");
-  const first = (firstEnd < 0 ? text : text.slice(0, firstEnd)).replace(/\r$/, "");
-  if (!first.startsWith("---")) return { kind: "none", body: text };
-  if (first !== "---" || firstEnd < 0) return { kind: "bad" };
-  // From the newline that ends the first line: gray-matter looks for "\n---" from there.
-  const rest = text.slice(firstEnd);
-  const close = rest.indexOf("\n---", 1);
-  if (close < 0) return { kind: "bad" };
-  const after = rest.slice(close + 1);
-  const lineEnd = after.indexOf("\n");
-  const closing = (lineEnd < 0 ? after : after.slice(0, lineEnd)).replace(/\r$/, "");
-  if (closing !== "---") return { kind: "bad" };
-  return { kind: "head", yaml: rest.slice(1, close).replace(/\r$/, ""), body: lineEnd < 0 ? "" : after.slice(lineEnd + 1) };
-}
-
-/** The head as a YAML mapping: empty without a head, null for a head that is not a mapping (or a bad one). */
-function headOf(parsed: Frontmatter): Record<string, unknown> | null {
-  if (parsed.kind === "bad") return null;
-  if (parsed.kind === "none" || !parsed.yaml.replace(/^\s*#[^\n]*$/gm, "").trim()) return {};
-  try {
-    const value: unknown = parseYaml(parsed.yaml);
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 /** One line of plain text for a head the server writes: no line break or other control or format character, no lone surrogate, at most `max` characters. */
-export function plainLine(value: string, max: number): string {
+function plainLine(value: string, max: number): string {
   const line = value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}￾￿]/gu, " ").replace(/\s+/g, " ").trim();
   return Array.from(line).slice(0, max).join("").trim();
 }
@@ -210,8 +168,9 @@ type CheckedSkill = { name: string; files: Map<string, Buffer> };
 
 /**
  * K2 for one skill folder `<clone>/.opencode/<container>/<name>/` (the caller checks the name): only
- * regular folders and files (no link anywhere), every file Markdown, text, without a shell call
- * (`commandRunsShell`) and without a head the engine could read otherwise (`frontmatter`), within
+ * regular folders and files (no link anywhere), every file Markdown that passes the check of text of
+ * someone else (`othersText`: engine v1 offers a skill as a command too, so no shell call, no
+ * reference, no `{file:…}` or `{env:…}`, no head the engine could read otherwise; ronde 4, S3), within
  * the limits; exactly one file named `SKILL.md` in any case, directly in the folder, whose head is a
  * YAML mapping with a `name` that is missing or the folder's name (V5) and a `description` that is
  * text. One file that fails keeps the whole skill out. Each file is read once (`readPlainFile`): what
@@ -249,11 +208,8 @@ async function readSkill(clone: string, container: string, name: string): Promis
       // Gone, grown past the limit or swapped for a link since it was listed.
       if (!content) return "link";
       bytes += content.length;
-      if (!isText(content)) return "not_text";
-      if (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf) return "head";
-      const text = content.toString("utf8");
-      if (frontmatter(text).kind === "bad") return "head";
-      if (commandRunsShell(text)) return "runs_shell";
+      const risk = othersText(content.toString("utf8"));
+      if (risk) return risk;
       files.set([...parts, entry].join("/"), content);
     }
     return null;
@@ -263,8 +219,8 @@ async function readSkill(clone: string, container: string, name: string): Promis
   const own = files.get("SKILL.md");
   if (!skillMd || !own) return { ok: false, reason: "no_skill_md" };
   const parsed = frontmatter(own.toString("utf8"));
-  const head = headOf(parsed);
-  if (!head || parsed.kind === "bad" || typeof head.description !== "string") return { ok: false, reason: "head" };
+  const head = headFields(parsed);
+  if (parsed.kind !== "head" || !head || typeof head.description !== "string") return { ok: false, reason: "head" };
   // The engine takes the name from the head: another name could stand in for a skill or command of the app's or the user's.
   if (head.name !== undefined && head.name !== name) return { ok: false, reason: "name" };
   files.set("SKILL.md", Buffer.from(skillFile(name, head.description, parsed.body), "utf8"));
@@ -272,13 +228,12 @@ async function readSkill(clone: string, container: string, name: string): Promis
 }
 
 /**
- * K2 for one command file `<clone>/.opencode/commands/<name>.md`: a regular file (no link), text,
- * within the limit, with a head that leaves no doubt (`frontmatter`), without a shell call
- * (`commandRunsShell`) and without a reference to a file or an agent (`commandReferences`) and
- * without `{env:…}` or `{file:…}`, which the engine fills in when it loads the config
- * (`configVariable`), in the file and in its description. What passes is the command for the config:
- * the text after the frontmatter and its description; `agent`, `model` and `subtask` are never taken
- * over.
+ * K2 for one command file `<clone>/.opencode/commands/<name>.md`: a regular file (no link), within the
+ * limit, that passes the check of text of someone else (`othersText`: text, a head that leaves no
+ * doubt, no shell call, no reference to a file or an agent, no `{env:…}` or `{file:…}`, which the
+ * engine fills in when it loads the config, in the file and in every text of its head). What passes
+ * is the command for the config: the text after the frontmatter and its description; `agent`,
+ * `model` and `subtask` are never taken over.
  */
 async function textOnlyCommand(clone: string, container: string, file: string): Promise<{ ok: true; command: ConfigCommand } | { ok: false; reason: SkipReason }> {
   const info = await lstat(join(clone, ".opencode", container, file)).catch(() => null);
@@ -287,18 +242,13 @@ async function textOnlyCommand(clone: string, container: string, file: string): 
   if (info.size > CONTEXT_LAYER_LIMITS.commandBytes) return { ok: false, reason: "too_large" };
   const content = await readPlainFile(clone, [".opencode", container, file], CONTEXT_LAYER_LIMITS.commandBytes);
   if (!content) return { ok: false, reason: "link" };
-  if (!isText(content)) return { ok: false, reason: "not_text" };
   const text = content.toString("utf8");
+  const risk = othersText(text);
+  if (risk) return { ok: false, reason: risk };
   const parsed = frontmatter(text);
-  const head = headOf(parsed);
-  if (parsed.kind === "bad" || (content[0] === 0xef && content[1] === 0xbb && content[2] === 0xbf)) return { ok: false, reason: "head" };
-  if (commandRunsShell(text)) return { ok: false, reason: "runs_shell" };
+  const head = headFields(parsed) ?? {};
   const body = parsed.kind === "head" ? parsed.body : text;
-  const description = typeof head?.description === "string" ? plainLine(head.description, CONTEXT_LAYER_LIMITS.descriptionChars) || null : null;
-  // The description as YAML reads it too: an escape there (`\x40`) is not in the file as it is.
-  if (description !== null && commandRunsShell(description)) return { ok: false, reason: "runs_shell" };
-  if (commandReferences(text) || (description !== null && commandReferences(description))) return { ok: false, reason: "reference" };
-  if (configVariable(text) || (description !== null && configVariable(description))) return { ok: false, reason: "config_variable" };
+  const description = typeof head.description === "string" ? plainLine(head.description, CONTEXT_LAYER_LIMITS.descriptionChars) || null : null;
   return { ok: true, command: { template: body.replace(/^(?:\r?\n)+/, ""), ...(description ? { description } : {}) } };
 }
 
@@ -368,7 +318,7 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
 }
 
 /** Where the copies of a layer's skills are: `<contextRoot>/<layer>/skills`. */
-export function skillCopies(contextRoot: string, layer: string): string {
+function skillCopies(contextRoot: string, layer: string): string {
   return join(contextRoot, layer, "skills");
 }
 
@@ -486,7 +436,7 @@ const jsonText = (value: unknown): string => JSON.stringify(value, null, 2).repl
  * file. "invalid": not JSONC, not an object, a link, or `instructions`/`skills` that are not a list:
  * nothing is written.
  */
-async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, memory: ConfigMemory, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
+async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, layer: string, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
   const file = resolveWorkspaceOpencodeConfigPath(werkmap);
   const info = await lstat(file).catch(() => null);
   if (info && (info.isSymbolicLink() || !info.isFile())) {
@@ -502,10 +452,10 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
     if (wanted.skills.length) content.skills = wanted.skills;
     if (Object.keys(wanted.commands).length) content.commands = wanted.commands;
     await replaceConfig(file, `${JSON.stringify(content, null, 2)}\n`, 0o644);
-    await memory.save({ file, made: true, keys: Object.keys(content) });
+    await saveConfigState(contextRoot, layer, { file, made: true, keys: Object.keys(content) });
     return "ok";
   }
-  const state = await memory.load(file);
+  const state = await loadConfigState(contextRoot, layer, file);
   let text = current.trim() ? current : "{}";
   const errors: ParseError[] = [];
   const tree = parseTree(text, errors, PARSE);
@@ -563,11 +513,11 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
   // A file the server made, with nothing in it any more: it goes again.
   if (!root().children?.length && state.made) {
     await unlink(file);
-    await memory.save({ file, made: false, keys: [] });
+    await saveConfigState(contextRoot, layer, { file, made: false, keys: [] });
     return "ok";
   }
   await replaceConfig(file, text, info ? info.mode & 0o777 : 0o644);
-  await memory.save(state);
+  await saveConfigState(contextRoot, layer, state);
   return "ok";
 }
 
@@ -590,30 +540,26 @@ async function replaceConfig(file: string, content: string, mode: number): Promi
  * ours is left in them; a key or file that was there before stays, empty or not.
  */
 type ConfigState = { file: string; made: boolean; keys: string[] };
-type ConfigMemory = { load(file: string): Promise<ConfigState>; save(state: ConfigState): Promise<void> };
 
-function configMemory(contextRoot: string, layer: string): ConfigMemory {
+async function loadConfigState(contextRoot: string, layer: string, file: string): Promise<ConfigState> {
+  const raw = (await readPlainFile(join(contextRoot, layer), ["config.json"]))?.toString("utf8") ?? "";
+  let parsed: unknown = null;
+  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
+  if (!isRecord(parsed) || parsed.file !== file) return { file, made: false, keys: [] };
+  const keys = Array.isArray(parsed.keys) ? parsed.keys.filter((key): key is string => typeof key === "string") : [];
+  return { file, made: parsed.made === true, keys };
+}
+
+async function saveConfigState(contextRoot: string, layer: string, state: ConfigState): Promise<void> {
   const folder = join(contextRoot, layer);
-  return {
-    async load(file) {
-      const raw = (await readPlainFile(folder, ["config.json"]))?.toString("utf8") ?? "";
-      let parsed: unknown = null;
-      try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
-      if (!isRecord(parsed) || parsed.file !== file) return { file, made: false, keys: [] };
-      const keys = Array.isArray(parsed.keys) ? parsed.keys.filter((key): key is string => typeof key === "string") : [];
-      return { file, made: parsed.made === true, keys };
-    },
-    async save(state) {
-      const marker = join(folder, "config.json");
-      if (!state.made && !state.keys.length) {
-        if ((await lstat(marker).catch(() => null))?.isFile()) await unlink(marker);
-        return;
-      }
-      await mkdir(contextRoot, { recursive: true }).catch(() => undefined);
-      if (!(await lstat(contextRoot).catch(() => null))?.isDirectory() || await ownFolder(folder) !== "ok") return;
-      await replaceFile(folder, "config.json", Buffer.from(`${JSON.stringify(state)}\n`, "utf8"));
-    },
-  };
+  const marker = join(folder, "config.json");
+  if (!state.made && !state.keys.length) {
+    if ((await lstat(marker).catch(() => null))?.isFile()) await unlink(marker);
+    return;
+  }
+  await mkdir(contextRoot, { recursive: true }).catch(() => undefined);
+  if (!(await lstat(contextRoot).catch(() => null))?.isDirectory() || await ownFolder(folder) !== "ok") return;
+  await replaceFile(folder, "config.json", Buffer.from(`${JSON.stringify(state)}\n`, "utf8"));
 }
 
 /**
@@ -646,21 +592,28 @@ export async function syncContextLayer(input: {
   const link = join(werkmap, SHARED_FOLDER);
   const result = (state: ContextLayerResult["state"], blockedBy: ContextLayerResult["blockedBy"] = null, skipped: SkippedItem[] = []): ContextLayerResult =>
     ({ state, blockedBy, skills: [], commands: [], skipped });
-  const config = (wanted: Wanted) => writeConfig(werkmap, wanted, contextRoot, configMemory(contextRoot, layer), platform, log);
+  const config = (wanted: Wanted) => writeConfig(werkmap, wanted, contextRoot, layer, platform, log);
+  /**
+   * The one way to empty the layer in a werkmap that is there (J3): our link goes (only with `unlink`),
+   * our keys leave its config, and then the copies of the layer's skills go; the user's own `_gedeeld`
+   * and config entries stay.
+   */
+  const clear = async (): Promise<"ok" | "invalid"> => {
+    await removeLink(link, sharedRoot, platform);
+    const written = await config(NOTHING);
+    await removeLayerCopies(contextRoot, layer);
+    return written;
+  };
 
   const folder = await lstat(werkmap).catch(() => null);
   if (!folder?.isDirectory()) {
+    // No werkmap, so no config to clean: the copies go, and what the server added to its config is remembered for when it is back.
     if (input.clone !== null) log("warn", "the werkmap is not there; the shared layer is not linked", { werkmap });
     await pruneCopies(contextRoot, layer, []);
     return result("unlinked");
   }
 
-  if (input.clone === null) {
-    await removeLink(link, sharedRoot, platform);
-    const written = await config(NOTHING);
-    await removeLayerCopies(contextRoot, layer);
-    return written === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
-  }
+  if (input.clone === null) return (await clear()) === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
 
   // The clone is a real folder directly in `<stateDir>/shared`: a link never points anywhere else.
   const clone = resolve(input.clone);
@@ -669,15 +622,13 @@ export async function syncContextLayer(input: {
   const realRoot = await realpath(sharedRoot).catch(() => null);
   if (!cloneInfo?.isDirectory() || !realClone || !realRoot || comparablePath(dirname(realClone), platform) !== comparablePath(realRoot, platform)) {
     log("warn", "the clone is not a folder directly in the shared folder; nothing is linked", { clone });
-    await pruneCopies(contextRoot, layer, []);
-    return result("unlinked");
+    return (await clear()) === "invalid" ? result("blocked", "config_invalid") : result("unlinked");
   }
 
   if ((await ensureLink(link, clone, realClone, sharedRoot, platform)) === "taken") {
-    // The user's own `_gedeeld`: never loaded as the team's instructions.
+    // The user's own `_gedeeld`: never loaded as the team's instructions, and never removed (`clear` removes only a link of ours).
     log("warn", "the werkmap has its own _gedeeld; the shared layer is not linked", { werkmap });
-    await config(NOTHING);
-    await pruneCopies(contextRoot, layer, []);
+    await clear();
     return result("blocked", "link_taken");
   }
 
@@ -690,7 +641,7 @@ export async function syncContextLayer(input: {
   return { state: "linked", blockedBy: null, skills, commands: Object.keys(scan.commands), skipped: scan.skipped };
 }
 
-export type SharedLayerFile = { path: string; bytes: number; updatedAt: number };
+type SharedLayerFile = { path: string; bytes: number; updatedAt: number };
 
 /**
  * The files of a shared layer for the app (K7): what the team recorded (`git ls-files`), as it is
@@ -700,13 +651,13 @@ export type SharedLayerFile = { path: string; bytes: number; updatedAt: number }
 export async function sharedLayerFiles(git: Git, clone: string): Promise<SharedLayerFile[]> {
   const listed = (await git.ok(["ls-files", "-z"], { cwd: clone })).split("\0").filter(Boolean);
   const folders = new Map<string, boolean>();
-  const plainFolder = async (relative: string): Promise<boolean> => {
+  const listedFolder = async (relative: string): Promise<boolean> => {
     if (!relative) return true;
     const known = folders.get(relative);
     if (known !== undefined) return known;
     const parent = relative.includes("/") ? relative.slice(0, relative.lastIndexOf("/")) : "";
     const info = await lstat(join(clone, relative)).catch(() => null);
-    const plain = (await plainFolder(parent)) && Boolean(info?.isDirectory());
+    const plain = (await listedFolder(parent)) && Boolean(info?.isDirectory());
     folders.set(relative, plain);
     return plain;
   };
@@ -714,7 +665,7 @@ export async function sharedLayerFiles(git: Git, clone: string): Promise<SharedL
   for (const path of listed) {
     if (files.length >= CONTEXT_LAYER_LIMITS.listedFiles) break;
     if (path.split("/").some((part) => part.startsWith("."))) continue;
-    if (!(await plainFolder(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""))) continue;
+    if (!(await listedFolder(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""))) continue;
     const info = await lstat(join(clone, path)).catch(() => null);
     if (!info?.isFile()) continue;
     files.push({ path, bytes: info.size, updatedAt: Math.round(info.mtimeMs) });
