@@ -456,6 +456,32 @@ describe("lange notities: delen kan pas als alles open is (U2)", () => {
     expect(document.activeElement?.closest("li")?.textContent).toContain("Twee.md");
   });
 
+  it("brengt de eerste ingeklapte notitie in beeld door alleen de scroller van de chat te schuiven, nooit met scrollIntoView (V1)", async () => {
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.hasAttribute("data-scroller") ? 100 : this.tagName === "LI" && this.textContent?.includes("Twee.md") ? 700 : 0;
+      return DOMRect.fromRect({ x: 0, y: top, width: 100, height: 10 });
+    });
+    const { backend } = stub([]);
+    await mount(
+      backend,
+      <div data-testid="app" style={{ overflow: "hidden" }}>
+        <div data-scroller="" data-testid="scroller" style={{ overflowY: "auto" }}>
+          <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />
+        </div>
+      </div>,
+    );
+    await ready();
+    await click(showAll()[0] ?? null);
+    await click(button(copy.share.viewFirst(1)));
+    rect.mockRestore();
+    intoView.mockRestore();
+    expect(intoView).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLElement>('[data-testid="scroller"]')?.scrollTop).toBe(700 - 100 - 16);
+    expect(document.querySelector<HTMLElement>('[data-testid="app"]')?.scrollTop).toBe(0);
+    expect(document.documentElement.scrollTop).toBe(0);
+  });
+
   it("een lange notitie staat in de pagina: geen vak met een eigen scrollbalk, ook niet uitgeklapt", async () => {
     const { backend } = stub([]);
     await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);

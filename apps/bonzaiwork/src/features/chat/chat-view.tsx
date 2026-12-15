@@ -17,6 +17,7 @@ import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
+import { SCROLLER, scrollToTop } from "~/lib/scroller";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
@@ -291,7 +292,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       const questions = element.querySelectorAll('[data-role="user"]');
       const last = questions[questions.length - 1];
       if (last) {
-        element.scrollTop = Math.max(0, last.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - QUESTION_OFFSET_PX);
+        scrollToTop(element, last, QUESTION_OFFSET_PX);
         stick.current = atBottom();
         if (stick.current) placed.current = false;
         setShowJump(false);
@@ -716,7 +717,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             onKeyDown={released}
             onPointerDown={released}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            // The dock lies over the end of the scroll area: keep focus and scrollIntoView above it (WCAG 2.4.11).
+            {...{ [SCROLLER]: "" }}
+            // The dock lies over the end of the scroll area: keep focus above it (WCAG 2.4.11).
             style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
@@ -779,7 +781,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
                       // The top of a new proposal is what the person reads first; the end-follow must not carry the page past it.
                       stick.current = false;
                       placed.current = false;
-                      card.scrollIntoView({ block: "start" });
+                      // Only the chat's own scroll moves: scrollIntoView would push the breadcrumb and the tabs out of a low window (V1).
+                      if (scroller.current) scrollToTop(scroller.current, card, QUESTION_OFFSET_PX);
                     }}
                   />
                   {revertAt >= 0 ? (

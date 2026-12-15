@@ -15,6 +15,7 @@ import { copy } from "~/copy";
 import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
+import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
 import { rememberDeclined, useDeclinedShares } from "./share-declined";
 import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, splitPath, type ShareLine } from "./share-model";
@@ -26,6 +27,9 @@ import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind,
  * (an edit would send something the checks at the proposal never saw). The click sends the `version`
  * this card showed, so a proposal that changed meanwhile is refused and the card shows the new one.
  */
+
+/** Room above a note brought into view, so its folder line is not glued to the edge. */
+const NOTE_OFFSET_PX = 16;
 
 const FOLDED_CLASS = "max-h-72 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]";
 
@@ -222,8 +226,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const showFirstFolded = () => {
     const body = card.current?.querySelector('[data-collapsed="true"]');
     const note = body?.closest("li");
-    note?.scrollIntoView({ block: "start" });
-    note?.querySelector<HTMLElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+    if (!note) return;
+    // Only the chat's own scroll moves, never the app around it (V1).
+    const scroller = scrollerOf(note);
+    if (scroller) scrollToTop(scroller, note, NOTE_OFFSET_PX);
+    note.querySelector<HTMLElement>("button[aria-expanded]")?.focus({ preventScroll: true });
   };
 
   const decide = async (decision: "accept" | "reject") => {
