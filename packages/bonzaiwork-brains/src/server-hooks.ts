@@ -20,10 +20,11 @@ import { remoteProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
+import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
-import { isRecord } from "./trust.ts";
+import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
 /**
  * openwork-server hooks for brains (plan §3, §8.1). The types mirror
@@ -1369,7 +1370,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
      */
     todayAccess: {
       // A shared layer only receives: its to-dos are read, never ticked here (fase 6 shows them).
-      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], readOnly: sync.snapshot.kind === "project" }))),
+      // Where BonzaiWork keeps copies (D1): a copy of `taken.md` there is no to-do of its own.
+      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "project" }))),
       author,
       /**
        * The user's own change in the personal brain: recorded now when no chat runs, else as the

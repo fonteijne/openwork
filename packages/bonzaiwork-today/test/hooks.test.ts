@@ -105,8 +105,8 @@ beforeEach(async () => {
     routines,
     brains: {
       brains: async () => [
-        ...(personal ? [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], readOnly: false }] : []),
-        { id: "ws-sales", name: "Sales", root: join(root, "sales"), kind: "project" as const, excluded: [], readOnly: false },
+        ...(personal ? [{ id: "ws-mijn", name: "Mijn brein", root: join(root, "mijn"), kind: "personal" as const, excluded: [], kept: [], readOnly: false }] : []),
+        { id: "ws-sales", name: "Sales", root: join(root, "sales"), kind: "project" as const, excluded: [], kept: [], readOnly: false },
       ],
       author: () => ({ name: "Sam Jansen", email: "sam@example.invalid" }),
       changed: async (id) => { changed.push(id); },

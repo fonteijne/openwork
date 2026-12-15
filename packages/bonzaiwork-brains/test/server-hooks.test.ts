@@ -278,6 +278,8 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   expect((await callBrainTool(hooks.personalAccess, "brein_lezen", { brein: "sales", pad: "AGENTS.md" })).content[0]?.text).toContain("# Team");
   const today = await hooks.todayAccess.brains();
   expect(today.map((brain) => [brain.id, brain.name, brain.root, brain.readOnly])).toEqual(expect.arrayContaining([["ws_sales", "Sales", clone, true], ["ws_mijn", "Mijn agent", personal, false]]));
+  // Where BonzaiWork keeps copies, Vandaag finds no to-dos of their own (delen-op-verzoek fase 5, D1).
+  for (const brain of today) expect(brain.kept).toEqual(["_bewaard", "Niet gedeeld"]);
   expect((await call("/bonzaiwork/brains/ws_mijn/reads", { method: "PUT", body: { brains: ["ws_sales", "ws_nope", "ws_mijn"] } })).body).toEqual({ brains: ["ws_sales"] });
 
   // The shared layer goes: the clone is deleted; the project and its werkmap stay.

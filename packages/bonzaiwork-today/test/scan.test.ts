@@ -31,12 +31,26 @@ test("Vandaag volgt de koppeling _gedeeld in een werkmap niet", async () => {
   await put(personal, { "taken.md": "- [ ] boodschappen\n", "10 Projects/Alfa/Alfa.md": "- [ ] kick-off plannen\n" });
   await symlink(clone, join(personal, "10 Projects", "Alfa", "_gedeeld"), process.platform === "win32" ? "junction" : "dir");
 
-  const files = await markdownFiles(personal, []);
+  const files = await markdownFiles(personal, [], []);
   expect(files).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
 
-  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], readOnly: false }, ["anna"]);
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: [], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
   // The layer itself, read as its own brain, has its to-dos once.
-  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "project", root: clone, excluded: [], readOnly: true }, ["anna"]);
+  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "project", root: clone, excluded: [], kept: [], readOnly: true }, ["anna"]);
   expect(team.todos.map((todo) => todo.path).sort()).toEqual(["kennis/notitie.md", "taken.md"]);
+});
+
+test("kopieën die BonzaiWork bewaarde (een niet gedeeld voorstel, een kopie voor het bijwerken) tellen niet als taken, op elke diepte (delen-op-verzoek fase 5, D1)", async () => {
+  root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
+  const personal = join(root, "Mijn agent");
+  await put(personal, {
+    "taken.md": "- [ ] boodschappen\n",
+    "10 Projects/Alfa/taken.md": "- [ ] offerte versturen\n",
+    "10 Projects/Alfa/Niet gedeeld/20261215-090000/taken.md": "- [ ] offerte versturen\n",
+    "10 Projects/Alfa/_bewaard/20261215-0900/taken.md": "- [ ] offerte versturen\n",
+    "_bewaard/20261215-0900/taken.md": "- [ ] boodschappen\n",
+  });
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
+  expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/taken.md", "taken.md"]);
 });

@@ -29,7 +29,7 @@ export type TodayPermission = { action: string; resource: string; effect: "allow
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
-  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; readOnly: boolean }>>;
+  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; kept: readonly string[]; readOnly: boolean }>>;
   author(): Author | null;
   changed(brainId: string): Promise<void>;
 };
@@ -104,7 +104,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const ms365 = options.ms365 ?? createMs365({ command: () => store.state.settings.ms365Command, environment, platform: options.platform });
 
   async function brainFolders(): Promise<BrainFolder[]> {
-    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, excluded: brain.excluded, readOnly: brain.readOnly }));
+    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, excluded: brain.excluded, kept: brain.kept, readOnly: brain.readOnly }));
   }
 
   function rounds(): AgentRound[] {
