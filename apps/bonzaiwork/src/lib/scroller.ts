@@ -14,3 +14,10 @@ export const scrollerOf = (element: Element): HTMLElement | null => element.clos
 export function scrollToTop(scroller: HTMLElement, target: Element, offset = 0): void {
   scroller.scrollTop = Math.max(0, target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - offset);
 }
+
+/** Whether any part of `target` is within the visible part of `scroller`. */
+export function inView(scroller: HTMLElement, target: Element): boolean {
+  const area = scroller.getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  return box.bottom > area.top && box.top < area.bottom;
+}

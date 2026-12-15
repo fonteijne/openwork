@@ -17,7 +17,7 @@ import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
-import { SCROLLER, scrollToTop } from "~/lib/scroller";
+import { inView, SCROLLER, scrollToTop } from "~/lib/scroller";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
@@ -284,6 +284,15 @@ export function SessionView(props: { project: Project; chatId: string }) {
    * Where the answer stands: a finished session opens at its last question (sketch 04), a running one
    * follows the end while it streams, unless the person scrolled up to read.
    */
+  /**
+   * "Naar nieuwste bericht" floats over the end of the scroll area: while the share card is in view it
+   * would lie over the card's text and catch clicks meant for it, so it waits until the card is out of view (V7).
+   */
+  const offerJump = (wanted: boolean) => {
+    const element = scroller.current;
+    const card = shareCard.current;
+    setShowJump(wanted && !(element && card?.isConnected && inView(element, card)));
+  };
   const place = useRef<() => void>(() => undefined);
   place.current = () => {
     const element = scroller.current;
@@ -319,7 +328,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       placed.current = false;
     }
     if (stick.current) element.scrollTop = element.scrollHeight;
-    else setShowJump(!atBottom());
+    else offerJump(!atBottom());
   };
 
   useLayoutEffect(() => {
@@ -350,7 +359,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     stick.current = atBottom;
     if (atBottom) placed.current = false;
     // Placed at the question: the rest of the answer is below on purpose, the jump waits until the person scrolls.
-    setShowJump(!atBottom && !placed.current);
+    offerJump(!atBottom && !placed.current);
   };
   /** The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its opening place. */
   const released = () => {
