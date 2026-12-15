@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
 status: draft
 ---
 # Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer
@@ -33,8 +33,18 @@ tekst.[^plan]
 De app koppelt uit de gedeelde laag alleen wat uit tekst bestaat. Wat iets kan uitvoeren laadt niet. Heeft een
 skill of commando een koppeling nodig, dan legt de gebruiker die zelf aan. De kaart "Toestaan", de toestand
 `needs_trust`, de sparse-checkout en de route ervoor zijn weg, ook voor het persoonlijke brein met een eigen
-repository: zonder de kaart is er geen manier meer om het te geven, en het is de eigen repository van de
-gebruiker.[^plan][^afwijkingen]
+repository.[^plan][^afwijkingen]
+
+Een skill van het team leest de engine nooit uit de kloon zelf. De server kopieert een goedgekeurde skill naar
+een eigen map buiten de kloon en de werkmap, met precies de bytes die hij controleerde, en schrijft de kop van
+`SKILL.md` zelf. De engine leest de kop van een skill met een bibliotheek die een kop in een andere taal dan
+YAML uitvoert, en hij leest een skillmap opnieuw zodra de inhoud verandert; uit de kloon lezen gaf een collega
+zo een weg om iets uit te voeren.[^afwijkingen]
+
+Het persoonlijke brein met een eigen repository neemt niets aan dat iets kan uitvoeren: komt er van die
+repository een plugin, een agent, een configuratiebestand van de engine, een commando met een shell-aanroep of
+een link binnen, dan wordt er niet samengevoegd en krijgt het brein een fout die het pad noemt. Er is geen
+kaart meer om het toe te staan.[^afwijkingen]
 
 **Wat het filter doorlaat** (`context-layer.ts` en `trust.ts` in `packages/bonzaiwork-brains`):[^afwijkingen]
 

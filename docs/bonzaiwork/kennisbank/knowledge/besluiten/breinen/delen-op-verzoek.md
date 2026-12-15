@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
 status: draft
 ---
 # Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag
@@ -119,8 +119,7 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   uit de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^plan][^afwijkingen]
 - **Niets raakt stil kwijt in de kopie van het team.** Wat daar buiten BonzaiWork om is gewijzigd, bijvoorbeeld
   in Obsidian via `_gedeeld`, gaat bij het bijwerken terug naar de stand van het team, maar wordt eerst bewaard
-  in `_bewaard/` in de kopie (P18). Die bewaarde kopieën stapelen zich op en gaan weg met de gedeelde laag
-  (G52).[^afwijkingen]
+  in de werkmap van het project, in `_bewaard/` (P18). Die bewaarde kopieën stapelen zich op (G52).[^afwijkingen]
 - Wat nog niet kan, tot de latere fasen: `/delen` ontbreekt (fase 5); taken, geschiedenis en Updates per laag
   volgen (fase 6); meldingen in de app over wat is overgeslagen of bewaard volgen in fase 7.[^plan][^afwijkingen]
 - Tot een bestaande map als extra map gekoppeld kan worden, kan werk in een map buiten het persoonlijke

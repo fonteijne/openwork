@@ -15,7 +15,7 @@ sources:
     resource: ../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:53:46.123Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
 ---
 # Het projectmodel
 
@@ -60,7 +60,8 @@ een sessie in.[^plan]
 - Hij **ontvangt alleen**: hij wordt bijgewerkt, er wordt nooit in vastgelegd en er gaat niets naartoe
   (`sync.ts`, soort `project`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
   BonzaiWork om (bijvoorbeeld in Obsidian via `_gedeeld`), dan gaat de kloon bij het bijwerken terug naar de
-  stand van het team, maar de wijziging wordt eerst bewaard in `_bewaard/` in de kloon.[^afwijkingen]
+  stand van het team, maar de wijziging wordt eerst bewaard in de werkmap van het project, in `_bewaard/`.
+  Lukt het bewaren niet, dan wordt de kloon niet teruggezet en krijgt de laag een fout.[^afwijkingen]
 - Een link in de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^afwijkingen]
 - Eén uitzondering: een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
   ingericht", en wordt verstuurd. Dat is het enige dat nu naar het team gaat.[^afwijkingen]
@@ -86,6 +87,8 @@ Hij is alleen om te lezen en bestaat uit twee dingen:[^plan][^afwijkingen]
 - **Drie sleutels** in het configuratiebestand van de werkmap, dat ook van upstream en van de gebruiker is: de
   instructies van het team (`AGENTS.md` in de kloon), de skills en de commando's. De rest van het bestand blijft
   staan. Eigen instructies en skills van de gebruiker blijven; de sleutel `commands` is van de server (G51).
+  De skills wijzen niet naar de kloon maar naar een gecontroleerde kopie in een map van de server
+  ([Alleen tekst uit de gedeelde laag](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).
 
 De server trekt dit gelijk na het toevoegen van de laag, vóór een beurt, periodiek, na herstellen en bij starten,
 en haalt het weg als de laag weggaat. De app toont de bestanden van het team op het tabblad Bestanden van het
@@ -122,8 +125,7 @@ kiezen is er niet meer. Een bestaande map als project of als extra map kan niet.
 
 ## Bekende grenzen
 
-- De bewaarde kopieën in `_bewaard/` hebben geen grens en geen opruiming, en gaan weg als de gedeelde laag of het
-  project weggaat (G52).[^afwijkingen]
+- De bewaarde kopieën in `_bewaard/` in de werkmap hebben geen grens en geen opruiming (G52).[^afwijkingen]
 - Een workspace op het pad van de kloon, alleen buiten de app om, laadt wel alles wat het team vastlegde, ook
   plugins (G48).[^afwijkingen]
 
