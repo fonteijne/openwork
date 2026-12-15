@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, ChevronLeft, FilePen, MessageSquare, Play, Repeat, Settings2 } from "lucide-react";
+import { BookOpen, ChevronLeft, MessageSquare, Play, Repeat, Settings2 } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrain, useBrainAuthor, useBrainHistory, useProjectFiles, useRefreshAttention, useRoutines } from "~/backend/queries";
-import type { Project, Routine } from "~/backend/types";
+import { keys, useBrain, useBrainHistory, useRefreshAttention, useRoutines } from "~/backend/queries";
+import type { BrainHistoryEntry, Project, Routine } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Locked, MetaLine, Skeleton } from "~/components/ui/misc";
@@ -18,18 +18,14 @@ import { href, navigate } from "~/lib/router";
 import { describeSchedule } from "~/lib/schedule";
 
 import { BrainLine } from "../brain/brain-line";
-import { useOpenProjectFile } from "../chat/file-link";
 import { ProjectSection } from "./details";
-import { useChangedIn, useFileTitle } from "./files-tab";
 import { PROJECT_COLUMN } from "./frame";
 import { nextRoutine } from "../home/model";
 import { buildUpdates, dayHeading, groupByDay, type SessionPhase, type UpdateEvent } from "./project-model";
-import { useProjectState, useRuntime } from "./runtime";
+import { useProjectState } from "./runtime";
 
 const text = copy.ui2.project.updates;
 const PAGE = 40;
-/** Sessions whose messages the feed loads to name the session that changed a file. */
-const RECENT_SESSIONS = 5;
 
 /** "Nu uitvoeren" with a toast that offers the new session. */
 function useRunRoutine(projectId: string) {
@@ -121,18 +117,13 @@ function hasChip(phase: SessionPhase): phase is "running" | "waiting" | "failed"
   return phase === "running" || phase === "waiting" || phase === "failed";
 }
 
-/** A changed file in the feed, named as everywhere else: its `# h1` for Markdown, else its file name. */
-function FileTitle(props: { project: Project; path: string; onOpen: () => void }) {
-  const title = useFileTitle(props.project.id, props.path);
-  return (
-    <button type="button" className="font-semibold text-foreground underline-offset-4 hover:underline" title={props.path} onClick={props.onOpen}>
-      {title}
-    </button>
-  );
+/** Who changed the team's brain (U1): "Jij …" for the user's own change, the name otherwise. */
+export function brainAuthorLine(entry: Pick<BrainHistoryEntry, "author" | "mine">): string {
+  return entry.mine ? copy.team.updates.mine : copy.team.updates.theirs(entry.author);
 }
 
 /** One line of the feed: an icon, what happened (the object as a link where it has a home), and when. */
-function EventRow(props: { project: Project; event: UpdateEvent; onOpenFile: (path: string) => void }) {
+function EventRow(props: { project: Project; event: UpdateEvent }) {
   const { event, project } = props;
   const time = formatTime(event.at);
   let icon: ReactNode;
@@ -153,17 +144,10 @@ function EventRow(props: { project: Project; event: UpdateEvent; onOpenFile: (pa
       meta = [hasChip(event.phase) ? text.session : label, time];
       break;
     }
-    case "file":
-      icon = <FilePen />;
-      what = <FileTitle project={project} path={event.path} onOpen={() => props.onOpenFile(event.path)} />;
-      // "Gewijzigd in <sessie>" only where a session is known to have changed it; otherwise the feed
-      // claims nothing about who did (an upload, a colleague, an editor).
-      meta = event.chatTitle ? [text.fileChanged, text.fileChangedIn(event.chatTitle), time] : [text.fileUpdated, time];
-      break;
     case "brain":
       icon = <BookOpen />;
       what = <span className="font-semibold text-foreground">{event.entry.title}</span>;
-      meta = [text.brainCommit(event.entry.author), time];
+      meta = [brainAuthorLine(event.entry), time];
       break;
     case "audit":
       icon = <Settings2 />;
@@ -200,14 +184,10 @@ function Feed(props: { project: Project }) {
   const brain = useBrain(props.project.id);
   const chats = useProjectState((state) => state.chats);
   const chatsState = useProjectState((state) => state.chatsState);
-  const files = useProjectFiles(props.project.id);
-  const changedIn = useChangedIn(props.project.path);
-  const history = useBrainHistory(props.project.id, brain !== null);
-  const author = useBrainAuthor();
-  const runtime = useRuntime();
+  // Of the brain only what the team has (U1): a project without a shared layer has nothing of it here.
+  const history = useBrainHistory(props.project.id, brain?.status.kind === "project", "shared");
   const audit = useQuery({ queryKey: keys.audit(props.project.id), queryFn: () => backend.config.audit(props.project.id), staleTime: 30_000 });
   const routines = useRoutines(props.project.id);
-  const openFile = useOpenProjectFile(props.project, null);
   const [shown, setShown] = useState(PAGE);
   const now = Date.now();
 
@@ -215,34 +195,16 @@ function Feed(props: { project: Project }) {
     () =>
       buildUpdates({
         chats: Object.values(chats),
-        files: files.data ?? [],
-        changedIn,
-        brainHistory: history.data ?? [],
+        brainHistory: brain?.status.kind === "project" ? (history.data ?? []) : [],
         audit: audit.data ?? [],
         routines: routines.data ?? [],
-        you: author.data?.author?.name ?? author.data?.suggested?.name ?? null,
       }),
-    [chats, files.data, changedIn, history.data, audit.data, routines.data, author.data],
+    [chats, brain?.status.kind, history.data, audit.data, routines.data],
   );
 
-  // Which session changed a file is read from the sessions' messages: load the newest few, so the
-  // feed names them on a fresh visit too (older sessions: see the missing activity route).
-  const recent = useMemo(
-    () =>
-      Object.values(chats)
-        .filter((chat) => !chat.parentId && !chat.archived)
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, RECENT_SESSIONS)
-        .map((chat) => chat.id)
-        .join(" "),
-    [chats],
-  );
-  useEffect(() => {
-    for (const chatId of recent.split(" ").filter(Boolean)) void runtime.ensureMessages(chatId);
-  }, [recent, runtime]);
   const days = useMemo(() => groupByDay(events.slice(0, shown)), [events, shown]);
-  const loading = (chatsState === "loading" || files.isLoading || audit.isLoading) && events.length === 0;
-  const failed = chatsState === "error" || files.isError || audit.isError || history.isError;
+  const loading = (chatsState === "loading" || audit.isLoading) && events.length === 0;
+  const failed = chatsState === "error" || audit.isError || history.isError;
 
   return (
     <ProjectSection title={text.label} testId="updates-feed">
@@ -268,7 +230,7 @@ function Feed(props: { project: Project }) {
               <h3 className="text-base font-semibold text-muted-foreground first-letter:uppercase">{dayHeading(day.day, now, text)}</h3>
               <ul className="flex flex-col">
                 {day.events.map((event) => (
-                  <EventRow key={event.id} project={props.project} event={event} onOpenFile={openFile} />
+                  <EventRow key={event.id} project={props.project} event={event} />
                 ))}
               </ul>
             </section>
@@ -287,8 +249,8 @@ function Feed(props: { project: Project }) {
 }
 
 /**
- * Updates (spec §10.2): what happened in the project (sessions, files changed by sessions, the brain's
- * commits by colleagues, settings changes, routine runs) next to the routines that
+ * Updates (spec §10.2): what happened in the project (sessions, what changed in the team's brain, by
+ * colleagues and by the user, settings changes, routine runs) next to the routines that
  * used to live in the Details column.
  */
 export function UpdatesTab(props: { project: Project }) {

@@ -1147,9 +1147,6 @@ export const copy = {
     sharedDone: "Gedeeld",
     historyEmpty: "Nog niets vastgelegd.",
     unsharedReason: { not_markdown: "geen Markdown", too_large: "groter dan 10 MB" },
-    // Under a finished turn.
-    turnShared: "Gedeeld met het brein",
-    turnPending: "Wordt gedeeld zodra je weer online bent",
     // Conflict card (§4.5).
     keepMineApart: "Bewaar mijn versie apart",
     mergeWithAi: "Laat de AI het samenvoegen",

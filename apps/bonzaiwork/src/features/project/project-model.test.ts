@@ -83,23 +83,24 @@ describe("dates", () => {
 });
 
 describe("buildUpdates", () => {
-  const empty = { chats: [], files: [], changedIn: new Map<string, string>(), brainHistory: [], audit: [], routines: [] };
+  const empty = { chats: [], brainHistory: [], audit: [], routines: [] };
 
-  it("orders everything newest first and leaves sub-tasks and AGENTS.md out", () => {
+  it("orders everything newest first and leaves sub-tasks out", () => {
     const events = buildUpdates({
       ...empty,
       chats: [chat({ id: "a", createdAt: NOW - 3 * HOUR, updatedAt: NOW - 3 * HOUR }), chat({ id: "sub", parentId: "a", createdAt: NOW - HOUR })],
-      files: [
-        { path: "AGENTS.md", bytes: 1, updatedAt: NOW, layer: "own" },
-        { path: "offerte.md", bytes: 1, updatedAt: NOW - 2 * HOUR, layer: "own" },
-      ],
-      changedIn: new Map([["offerte.md", "Offerte"]]),
       brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [], mine: false }],
       audit: [{ id: "x", action: "config.update", summary: "Model gewijzigd", actor: "Jij", at: NOW - 4 * HOUR }],
     });
-    expect(events.map((event) => event.id)).toEqual(["brain:abc", "file:offerte.md", "session-start:a", "audit:x"]);
-    const file = events[1];
-    expect(file?.kind === "file" ? file.chatTitle : null).toBe("Offerte");
+    expect(events.map((event) => event.id)).toEqual(["brain:abc", "session-start:a", "audit:x"]);
+  });
+
+  it("makes no lines for files: the own werkmap is not news (U1)", () => {
+    const events = buildUpdates({
+      ...empty,
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: ["30 Resources/Prijzen.md"], mine: false }],
+    });
+    expect(events.map((event) => event.kind)).toEqual(["brain"]);
   });
 
   it("adds the session's latest state when it came later or still needs attention", () => {
@@ -115,16 +116,15 @@ describe("buildUpdates", () => {
     expect(phases).toEqual(["busy:running", "busy:started", "long:updated", "short:started", "long:started"]);
   });
 
-  it("leaves the person's own brain commits out: the feed shows colleagues' work", () => {
+  it("keeps the user's own changes to the team's brain: they are shared too (U1)", () => {
     const events = buildUpdates({
       ...empty,
       brainHistory: [
-        { commit: "mine", author: "Jij", at: NOW - HOUR, title: "Eigen wijziging", chatId: null, files: [], mine: false },
+        { commit: "mine", author: "Een andere naam", at: NOW - HOUR, title: "Taak afgevinkt", chatId: null, files: [], mine: true },
         { commit: "theirs", author: "Een collega", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [], mine: false },
       ],
-      you: "jij",
     });
-    expect(events.map((event) => event.id)).toEqual(["brain:theirs"]);
+    expect(events.map((event) => event.id)).toEqual(["brain:mine", "brain:theirs"]);
   });
 
   it("shows a routine's last run when it has one", () => {
@@ -144,8 +144,6 @@ describe("groupByDay", () => {
   it("groups consecutive events per calendar day", () => {
     const events = buildUpdates({
       chats: [chat({ id: "a", createdAt: NOW - HOUR, updatedAt: NOW - HOUR }), chat({ id: "b", createdAt: NOW - 26 * HOUR, updatedAt: NOW - 26 * HOUR })],
-      files: [],
-      changedIn: new Map(),
       brainHistory: [],
       audit: [],
       routines: [],
