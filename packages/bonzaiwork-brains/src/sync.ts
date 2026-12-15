@@ -1316,12 +1316,16 @@ export class BrainSync {
       const key = pathKey(name);
       spellings.set(key, (spellings.get(key) ?? new Set()).add(name));
     }
-    const ignored = await this.ignoredPaths(paths);
+    // A folder on the way that is a link in the clone (made there outside BonzaiWork): git stops at a path beyond it
+    // and then says nothing about any path. Such a note is in the way; git is asked about the others (ronde 7, Z6).
+    const beyondLink = new Set<string>();
+    for (const path of paths) if (await this.beyondLink(path)) beyondLink.add(path);
+    const ignored = await this.ignoredPaths(paths.filter((path) => !beyondLink.has(path)));
     if (!ignored) return null;
     const found: TeamPath[] = [];
     for (const path of paths) {
       const parts = path.split("/");
-      let refusal: TeamRefusal | null = null;
+      let refusal: TeamRefusal | null = beyondLink.has(path) ? { kind: "in_the_way" } : null;
       for (let at = 1; at <= parts.length && !refusal; at += 1) {
         const prefix = parts.slice(0, at).join("/");
         const other = [...spellings.get(pathKey(prefix)) ?? []].find((name) => name !== prefix);
@@ -1341,6 +1345,17 @@ export class BrainSync {
       found.push({ path, base: entry?.object ?? null, previous, refusal });
     }
     return found;
+  }
+
+  /** Whether a folder on the way to `path` in the clone is a link (a folder that is not there ends the way: nothing beyond it). */
+  private async beyondLink(path: string): Promise<boolean> {
+    const parts = path.split("/");
+    for (let at = 1; at < parts.length; at += 1) {
+      const info = await lstat(join(this.record.path, ...parts.slice(0, at))).catch(() => null);
+      if (!info) return false;
+      if (info.isSymbolicLink()) return true;
+    }
+    return false;
   }
 
   /**

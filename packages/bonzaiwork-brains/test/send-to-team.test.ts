@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
-import { readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { appendsTo } from "../src/share.ts";
@@ -451,4 +451,21 @@ test("een eenmalige weigering van de verzending is de uitkomst van die deling, n
   expect(logged).not.toContain("brain sync stopped");
   expect(logged).toContain("the team refused this share");
   expect(await layer.sync.status()).toMatchObject({ error: null });
+});
+
+test("een pad onder een map die in de kloon een snelkoppeling is: die notitie staat in de weg, de rest van het voorstel houdt zijn eigen uitslag (ronde 7, Z6)", async () => {
+  world = await createWorld();
+  await world.seed({ "notities/plan.md": "# Plan\n" });
+  const layer = await world.layer("alfa");
+  // Made in the clone outside BonzaiWork: git stops at a path beyond it ("beyond a symbolic link").
+  await mkdir(join(world.root, "elders"), { recursive: true });
+  await symlink(join(world.root, "elders"), join(layer.path, "linkmap"));
+  const base = await layer.sync.teamBase(["linkmap/x.md", "linkmap/diep/y.md", "notities/plan.md", "notities/nieuw.md"]);
+  expect(base?.map((found) => found.refusal)).toEqual([{ kind: "in_the_way" }, { kind: "in_the_way" }, null, null]);
+  expect(base?.[2]).toMatchObject({ previous: "# Plan\n" });
+  // Sharing updates the clone first, which takes the link away (a copy of what it held is kept): then the note goes as
+  // a note in a real folder, and nothing is ever written through the link.
+  expect(await send(layer, [note("linkmap/x.md", "# Van mij\n")])).toMatchObject({ state: "shared" });
+  expect(await teamFile("linkmap/x.md")).toBe("# Van mij\n");
+  expect(await readdir(join(world.root, "elders"))).toEqual([]);
 });
