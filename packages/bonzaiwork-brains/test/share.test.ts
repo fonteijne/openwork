@@ -88,6 +88,13 @@ test("de titel is één regel van hoogstens 100 tekens", () => {
   expect(titleProblem("é".repeat(101))).toBe("too_long");
 });
 
+test("twee of meer spaties achter elkaar in de titel worden geweigerd: op de kaart vallen ze weg, in de commit niet (ronde 8, V3)", () => {
+  for (const title of ["Overleg  15 december", "Overleg   vandaag", "Overleg 15  december"]) {
+    expect([title, titleProblem(title)]).toEqual([title, "whitespace"]);
+  }
+  expect(titleProblem("Overleg 15 december")).toBeNull();
+});
+
 test("de versie hangt af van project, titel, per notitie pad, tekst en basis in die volgorde, en de auteur op de kaart (A5)", () => {
   const notes = [{ path: "a.md", content: "A", base: null }, { path: "b.md", content: "B", base: "abc" }];
   const anna = { name: "Anna Verzonnen", email: "anna@example.invalid" };

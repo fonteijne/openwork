@@ -419,12 +419,13 @@ export function notesProblems(notes: readonly CheckedNote[]): NoteProblem[] {
 
 /**
  * Waarom een titel niet kan: leeg, langer dan `SHARE_LIMITS.titleChars`, niet één regel zonder onzichtbare tekens, met
- * witruimte die de kaart niet laat zien (`UNSEEN_SPACE`, ronde 7 S2), of met iets wat op een sleutel lijkt (C5).
+ * witruimte die de kaart niet laat zien (`UNSEEN_SPACE`, ronde 7 S2; en twee spaties achter elkaar, die de kaart als
+ * één toont, ronde 8 V3), of met iets wat op een sleutel lijkt (C5).
  */
 export function titleProblem(title: string): "empty" | "too_long" | "not_one_line" | "whitespace" | "secret" | null {
   if (!title.trim()) return "empty";
   if (HIDDEN_CHARACTER.test(title)) return "not_one_line";
-  if (UNSEEN_SPACE.test(title)) return "whitespace";
+  if (UNSEEN_SPACE.test(title) || title.includes("  ")) return "whitespace";
   if (Array.from(title.trim()).length > SHARE_LIMITS.titleChars) return "too_long";
   return secretIn("", title) ? "secret" : null;
 }

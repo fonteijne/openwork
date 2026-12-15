@@ -126,7 +126,8 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   tekst en in een nieuw pad, ook zonder wat niets toont), code voor Obsidian, twee schrijfwijzen van één
   map of notitie binnen het voorstel, en het totaal. Hij draait bij het voorstel (nog eens op de tekst met de
   regeleinden van het team) en bij het akkoord in `planNotes` op wat echt geschreven wordt, ook het samenvoegsel. De
-  titel komt in de geschiedenis van het team en wordt ook op geheimen en op die witruimte gescand.
+  titel komt in de geschiedenis van het team en wordt ook op geheimen, op die witruimte en op twee spaties achter
+  elkaar gescand.
 - **De padregel** is de regel van het persoonlijke brein, plus: geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/
   `CONTEXT.md` op welke diepte ook, niets in `HARNESS/`, `_bewaard` of `_gedeeld`, in `_system/` alleen `Index.md`. Een
   nieuwe naam moet zijn zoals `projectFolderName` hem laat (`folderNameProblem` zegt welke regel faalt), geen `git~1`,

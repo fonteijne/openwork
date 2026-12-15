@@ -140,7 +140,7 @@ export const SHARE_MESSAGES = {
     empty: "Geef een titel: één regel die zegt wat je deelt.",
     too_long: (limit: number) => `De titel is langer dan ${limit} tekens.`,
     not_one_line: "De titel is één regel, zonder regeleinden of onzichtbare tekens.",
-    whitespace: "In de titel staat een spatie die geen gewone spatie is, of witruimte aan het eind: op de kaart is die niet te zien. Gebruik gewone spaties en haal de witruimte aan het eind weg.",
+    whitespace: "In de titel staat een spatie die geen gewone spatie is, twee spaties achter elkaar, of witruimte aan het eind: op de kaart is die niet te zien. Gebruik één gewone spatie tussen woorden en haal de witruimte aan het eind weg.",
     secret: "In de titel staat iets wat op een wachtwoord of sleutel lijkt; de titel komt in de geschiedenis van het team. Haal het weg.",
   },
   count: (given: number, limit: number) => given < 1 ? "Bied minstens één notitie aan." : `Dat zijn meer dan ${limit} notities: zoveel past niet op één kaart. ${NOT_AT_ONCE}`,
