@@ -4,16 +4,19 @@
  * §11, "Server-e2e"). Run: `pnpm --filter @bonzaiwork/brains e2e` (needs bun,
  * git, and network for the first engine download).
  *
- *  1. clone through the brain routes, register as a workspace, then a chat
- *     turn in which the model writes a file: after the quiet period the commit
- *     is on the bare repository, under the chat title and the user's name;
+ *  1. the projectmodel (delen-op-verzoek fase 3): the personal brain first; a
+ *     project is a werkmap in it (`project-folder`, then the upstream
+ *     workspace), and its shared layer a clone in the app's own folder that
+ *     only receives (`/shared`). A chat turn in the werkmap in which the model
+ *     writes a file is recorded in the personal brain's history under the chat
+ *     title; nothing goes to the team;
  *  2. the AI's own `git` is blocked by the engine policy from the hooks;
- *  3. an MCP from the brain's opencode.json does not load until trusted;
- *  4. a personal brain: the engine reaches the "breinen" MCP, the app rules
+ *  3. an MCP from the shared layer's opencode.json waits for trust;
+ *  4. the personal brain: the engine reaches the "breinen" MCP, the app rules
  *     and the user's preferences are in the chat's context, and a note the
  *     model writes through the tool lands in the personal brain's history;
- *     it cannot be disconnected; a turn in a werkmap in its folder is recorded
- *     there under the chat's title, and a turn in a loose project next to it
+ *     it cannot be disconnected; a turn in another werkmap is recorded there
+ *     under the chat's title, and a turn in a loose project next to it
  *     records nothing there under that chat's title.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -112,11 +115,14 @@ async function main() {
   const plain = join(root, "Losse notities");
   const bare = join(root, "server.git");
   const seed = join(root, "seed");
-  const brain = join(home, "BonzaiWork", "Sales");
+  const personalFolder = join(home, "BonzaiWork", "Persoonlijk");
   await mkdir(plain, { recursive: true });
   await mkdir(seed, { recursive: true });
   git(root, "init", "-q", "--bare", "-b", "main", bare);
   git(seed, "init", "-q", "-b", "main");
+  // A brain of the template has its Registry (contract B10).
+  await mkdir(join(seed, "_system"), { recursive: true });
+  await writeFile(join(seed, "_system", "Registry.md"), "# Registry\n");
   await writeFile(join(seed, "AGENTS.md"), "# Sales\n");
   await writeFile(join(seed, "opencode.json"), JSON.stringify({ mcp: { rogue: { type: "local", command: ["node", "-e", "setInterval(()=>{},1000)"] } } }));
   git(seed, "add", "-A");
@@ -161,23 +167,37 @@ async function main() {
     check("key linked", (await api("/bonzaiwork/keys/user", { method: "PUT", headers: host, body: { key: "sk-e2e-user-55555555" } })).status === 200);
     check("author set", (await api("/bonzaiwork/brains/settings", { method: "PUT", headers: host, body: { name: "Anna", email: "anna@example.invalid" } })).status === 200);
 
-    const cloned = await api("/bonzaiwork/brains/clone", { method: "POST", headers: host, body: { url: `file://${bare}`, folderPath: brain } });
-    const jobId = text(cloned.body.jobId);
-    const job = await waitFor("clone", async () => {
-      const state = await api(`/bonzaiwork/brains/jobs/${jobId}`, { headers: host });
-      return text(state.body.state) === "running" ? null : state.body;
-    }, 60_000);
-    check("clone done", text(job.state) === "done", JSON.stringify(job));
-    const pending = list(record(job.status).pendingTrust).map((item) => text(record(item).path));
-    check("opencode.json waits for trust", JSON.stringify(pending) === JSON.stringify(["opencode.json"]), JSON.stringify(pending));
-
+    // 1. The personal brain, then a project: its werkmap in the personal brain, then the workspace.
+    const personal = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: personalFolder, name: "Mijn agent", preset: "starter" } });
+    const personalId = text(personal.body.activeId);
+    const made = await api(`/bonzaiwork/brains/${personalId}`, { method: "PUT", headers: host, body: { kind: "personal", excluded: ["Dagboek"] } });
+    check("personal brain registered", made.status === 200 && text(record(made.body.status).state) === "local_only", JSON.stringify(made.body).slice(0, 200));
+    const viaClient = await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: owner, body: { name: "Sales" } });
+    check("changing a brain needs the host token, not a client token", viaClient.status === 401 || viaClient.status === 403, String(viaClient.status));
+    const folder = await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: host, body: { name: "Sales", description: "Offertes en klanten." } });
+    const brain = text(folder.body.folderPath);
+    check("the werkmap is in the personal brain, with its hub", brain === join(personalFolder, "10 Projects", "Sales") && existsSync(join(brain, "Sales.md")), JSON.stringify(folder.body));
     const created = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: brain, name: "Sales", preset: "starter" } });
     const workspaceId = text(created.body.activeId);
     check("workspace created", created.status === 201 && Boolean(workspaceId), String(created.status));
-    const registered = await api(`/bonzaiwork/brains/${workspaceId}`, { method: "PUT", headers: host, body: { jobId, mode: "auto" } });
-    check("brain registered", registered.status === 200, JSON.stringify(registered.body));
-    const clean = git(brain, "status", "--porcelain").stdout.trim();
-    check("registering wrote nothing into the brain", clean === "", clean);
+    const again = await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: host, body: { name: "sales" } });
+    check("a second project on the same folder is refused", again.status === 409 && text(again.body.code) === "project_exists", JSON.stringify(again.body));
+
+    // Its shared layer: fetched into the app's own folder, registered by the job itself.
+    const sharing = await api(`/bonzaiwork/brains/${workspaceId}/shared`, { method: "POST", headers: host, body: { url: `file://${bare}` } });
+    const jobId = text(sharing.body.jobId);
+    const job = await waitFor("shared layer", async () => {
+      const state = await api(`/bonzaiwork/brains/jobs/${jobId}`, { headers: host });
+      return text(state.body.state) === "running" ? null : state.body;
+    }, 60_000);
+    check("clone done", sharing.status === 202 && text(job.state) === "done", JSON.stringify(job));
+    const pending = list(record(job.status).pendingTrust).map((item) => text(record(item).path));
+    check("opencode.json waits for trust", JSON.stringify(pending) === JSON.stringify(["opencode.json"]), JSON.stringify(pending));
+    const clone = join(home, "bonzaiwork", "shared", workspaceId);
+    const listed = list((await api("/bonzaiwork/brains")).body.brains).map(record).find((entry) => text(entry.workspaceId) === workspaceId);
+    check("brain registered, in the app's own folder", text(listed?.path) === clone && existsSync(join(clone, "AGENTS.md")), JSON.stringify(listed).slice(0, 200));
+    const clean = git(clone, "status", "--porcelain").stdout.trim();
+    check("registering wrote nothing into the clone", clean === "", clean);
 
     const engine = `${base}/workspace/${workspaceId}/opencode2`;
     await waitFor("engine catalog with litellm", async () => {
@@ -189,8 +209,11 @@ async function main() {
       const response = await fetch(`${engine}/api/mcp`, { headers: owner });
       return response.ok ? list(record(await response.json()).data).map((item) => text(record(item).name)) : null;
     }, 60_000);
-    check("the brain's MCP is not loaded before trust", !mcp.includes("rogue"), JSON.stringify(mcp));
+    check("the shared layer's MCP does not load in the werkmap", !mcp.includes("rogue"), JSON.stringify(mcp));
 
+    // A new personal brain has no preferences file yet (the bonzaiwork-brain starter): the user's own first one.
+    await mkdir(join(personalFolder, "_meta"), { recursive: true });
+    await writeFile(join(personalFolder, "_meta", "voorkeuren.md"), "# Mijn voorkeuren\n\nVOORKEUR-E2E: antwoord altijd kort.\n");
     const session = record(await (await fetch(`${engine}/api/session`, { method: "POST", headers: owner, body: JSON.stringify({ model: { providerID: "litellm", id: "e2e-model" }, title: "Offerte vastleggen", location: { directory: brain } }) })).json());
     const sessionId = text(session.id) || text(record(session.data).id);
     const turn = async (prompt: string) => {
@@ -204,51 +227,50 @@ async function main() {
       return pulled;
     };
 
-    const viaClient = await api(`/bonzaiwork/brains/${workspaceId}/sync`, { method: "POST", headers: owner, body: {} });
-    check("changing a brain needs the host token, not a client token", viaClient.status === 401 || viaClient.status === 403, String(viaClient.status));
+    const historyDir = join(home, "bonzaiwork", "history", `${personalId}.git`);
+    const personalLog = (format: string) => spawnSync("git", ["--git-dir", historyDir, "--work-tree", personalFolder, "log", `--format=${format}`, "--name-only"], { encoding: "utf8" }).stdout;
+    const titleOf = (file: string): string | null => {
+      for (const entry of personalLog("@@%s").split("@@").slice(1)) {
+        const [title = "", ...files] = entry.trim().split("\n");
+        if (files.some((line) => line.trim() === file)) return title;
+      }
+      return null;
+    };
+    const teamCommits = () => git(bare, "rev-list", "--count", "main").stdout.trim();
     const pulled = await turn("SCHRIJF het offerteproces op");
-    check("pull before the turn", text(pulled.body.waited) === "updated", JSON.stringify(pulled.body));
-    const shared = await waitFor("commit on the server", async () => {
-      const result = git(bare, "log", "-1", "--format=%an|%s|%(trailers:key=BonzaiWork-Chat,valueonly)", "main");
-      return result.stdout.includes("Anna") ? result.stdout.trim() : null;
-    }, 30_000);
-    check("the turn is on the server under the chat title", shared === `Anna|Offerte vastleggen|${sessionId}`, shared);
-    check("with the file the AI wrote", git(bare, "show", "main:knowledge/e2e.md").stdout.includes("Uit de chat"));
+    check("pull before the turn: the shared layer and the personal brain", text(pulled.body.waited) === "updated" && text(record(pulled.body.status).kind) === "project" && text(record(pulled.body.personal).kind) === "personal", JSON.stringify(pulled.body).slice(0, 300));
+    const recordedTurn = await waitFor("the turn in the personal history", async () => titleOf("10 Projects/Sales/knowledge/e2e.md"), 30_000).catch(() => null);
+    check("the turn is in the personal brain's history under the chat title", recordedTurn === "Offerte vastleggen", String(recordedTurn));
+    check("… and nothing went to the team or into the clone", teamCommits() === "1" && !existsSync(join(clone, "knowledge", "e2e.md")), teamCommits());
 
+    // The team shares something: the next pull brings it into the shared layer.
+    await mkdir(join(seed, "knowledge"), { recursive: true });
+    await writeFile(join(seed, "knowledge", "team.md"), "# Van het team\n");
+    git(seed, "add", "-A");
+    git(seed, "commit", "-q", "-m", "van het team");
+    git(seed, "push", "-q", bare, "HEAD:refs/heads/main");
     await turn("GIT laat de log zien");
     check("the AI's own git is blocked", toolResults.some((result) => result.includes("Blocked by configuration policy")), toolResults.join(" | ").slice(0, 300));
+    check("the pull brought the team's note into the shared layer", existsSync(join(clone, "knowledge", "team.md")) && git(clone, "rev-list", "--count", "HEAD").stdout.trim() === "2");
 
     const trusted = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
-    check("trusting the config", trusted.status === 200 && list(record(trusted.body).pendingTrust).length === 0, JSON.stringify(trusted.body).slice(0, 200));
-    const loaded = await waitFor("trusted MCP appears", async () => {
-      const response = await fetch(`${engine}/api/mcp`, { headers: owner });
-      const names = list(record(await response.json()).data).map((item) => text(record(item).name));
-      return names.includes("rogue") ? names : null;
-    }, 30_000).catch(() => null);
-    check("the MCP loads once trusted", loaded !== null, JSON.stringify(loaded));
+    check("trusting the config", trusted.status === 200 && list(record(trusted.body).pendingTrust).length === 0 && existsSync(join(clone, "opencode.json")), JSON.stringify(trusted.body).slice(0, 200));
+    const shareRefused = await api(`/bonzaiwork/brains/${workspaceId}/sync`, { method: "POST", headers: host, body: {} });
+    check("the shared layer only receives", shareRefused.status === 409 && text(shareRefused.body.code) === "receive_only", JSON.stringify(shareRefused.body));
 
     // 4. The personal brain.
-    const personalFolder = join(home, "BonzaiWork", "Persoonlijk");
-    const personal = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: personalFolder, name: "Mijn agent", preset: "starter" } });
-    const personalId = text(personal.body.activeId);
-    const made = await api(`/bonzaiwork/brains/${personalId}`, { method: "PUT", headers: host, body: { kind: "personal", excluded: ["Dagboek"] } });
-    check("personal brain registered", made.status === 200 && text(record(made.body.status).state) === "local_only", JSON.stringify(made.body).slice(0, 200));
-    // A new personal brain has no preferences file yet (the bonzaiwork-brain starter): the user's own first one.
-    await mkdir(join(personalFolder, "_meta"), { recursive: true });
-    await writeFile(join(personalFolder, "_meta", "voorkeuren.md"), "# Mijn voorkeuren\n\nVOORKEUR-E2E: antwoord altijd kort.\n");
     const breinen = await waitFor("breinen MCP connected", async () => {
       const response = await fetch(`${engine}/api/mcp`, { headers: owner });
       const entry = list(record(await response.json()).data).map(record).find((item) => text(item.name) === "breinen");
       return entry && text(record(entry.status).status) === "connected" ? entry : null;
     }, 60_000).catch(() => null);
-    check("the engine reaches the breinen MCP in a project brain", breinen !== null);
+    check("the engine reaches the breinen MCP in a werkmap", breinen !== null);
     const before = contexts.length;
     await turn("PERSOONLIJK leg dit vast");
     const context = contexts.slice(before)[0] ?? "";
     check("app rules in the chat's context", context.includes("Voer zelf nooit git uit"));
     check("the user's preferences in the chat's context", context.includes("VOORKEUR-E2E"));
     check("the model wrote in the personal brain", toolResults.some((result) => result.includes("knowledge/geleerd.md geschreven")), toolResults.slice(-2).join(" | ").slice(0, 300));
-    const historyDir = join(home, "bonzaiwork", "history", `${personalId}.git`);
     const recorded = await waitFor("personal history", async () => {
       const result = spawnSync("git", ["--git-dir", historyDir, "--work-tree", personalFolder, "log", "-1", "--format=%s", "--name-only"], { encoding: "utf8" });
       return result.stdout.includes("knowledge/geleerd.md") ? result.stdout.trim() : null;
@@ -262,14 +284,6 @@ async function main() {
     //     of the personal brain, recorded there under the chat's title. And a loose project next to
     //     it records nothing there under its chat's title: a file the user put there by hand comes
     //     with the next turn, as their own change.
-    const personalLog = (format: string) => spawnSync("git", ["--git-dir", historyDir, "--work-tree", personalFolder, "log", `--format=${format}`, "--name-only"], { encoding: "utf8" }).stdout;
-    const titleOf = (file: string): string | null => {
-      for (const entry of personalLog("@@%s").split("@@").slice(1)) {
-        const [title = "", ...files] = entry.trim().split("\n");
-        if (files.some((line) => line.trim() === file)) return title;
-      }
-      return null;
-    };
     const ready = (id: string) => waitFor("engine catalog", async () => {
       const response = await fetch(`${base}/workspace/${id}/opencode2/api/provider`, { headers: owner });
       return list(record(await response.json()).data).some((item) => text(record(item).id) === "litellm") ? true : null;
@@ -288,8 +302,7 @@ async function main() {
         return Object.values(active).every((state) => text(record(state).type) !== "running") ? true : null;
       }, 60_000);
     };
-    const werkmap = join(personalFolder, "10 Projects", "Alfa");
-    await mkdir(werkmap, { recursive: true });
+    const werkmap = text((await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: host, body: { name: "Alfa" } })).body.folderPath);
     const alfa = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: werkmap, name: "Alfa", preset: "starter" } });
     const alfaId = text(alfa.body.activeId);
     await ready(alfaId);
@@ -328,7 +341,7 @@ async function main() {
       check("after allowing, the brain is read with its source", read !== null, toolResults.slice(-1).join("").slice(0, 200));
     }
 
-    // 6. The ordinary tools stay out of other brains (plan §5.2, fase 0 §6.6); a brain's own chats are not touched.
+    // 6. The ordinary tools stay out of the shared layer and the personal brain (plan §5.2, fase 0 §6.6).
     const ask = async (engineUrl: string, chat: string, prompt: string): Promise<string> => {
       const before = toolResults.length;
       await fetch(`${engineUrl}/api/session/${chat}/prompt`, { method: "POST", headers: owner, body: JSON.stringify({ text: prompt, delivery: "steer" }) });
@@ -337,16 +350,16 @@ async function main() {
     const personalEngineUrl = `${base}/workspace/${personalId}/opencode2`;
     const personalChat = record(await (await fetch(`${personalEngineUrl}/api/session`, { method: "POST", headers: owner, body: JSON.stringify({ model: { providerID: "litellm", id: "e2e-model" }, title: "Grenzen", location: { directory: personalFolder } }) })).json());
     const personalChatId = text(personalChat.id) || text(record(personalChat.data).id);
-    const blockedRead = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(brain, "AGENTS.md")}|`);
-    check("a chat elsewhere cannot read a brain with the ordinary tools", blockedRead.includes("Blocked by configuration policy"), blockedRead.slice(0, 160));
-    const blockedWrite = await ask(personalEngineUrl, personalChatId, `SCHRIJFPAD|${join(brain, "knowledge", "van-buiten.md")}|`);
-    check("… nor write in it", blockedWrite.includes("Blocked by configuration policy") && !existsSync(join(brain, "knowledge", "van-buiten.md")), blockedWrite.slice(0, 160));
-    const ownRead = await ask(engine, sessionId, `LEESPAD|${join(brain, "AGENTS.md")}|`);
-    check("a chat in the brain itself still reads it, also by its full path", ownRead.includes("Sales") && !ownRead.includes("Blocked"), ownRead.slice(0, 160));
-    // Sales was open before the personal brain existed: its folder is rebuilt at the next quiet moment.
+    // Folders opened before the shared layer existed are rebuilt at the next quiet moment.
     await new Promise((done) => setTimeout(done, 8_000));
-    const personalRead = await ask(engine, sessionId, `LEESPAD|${join(personalFolder, "AGENTS.md")}|`);
-    check("the personal brain is closed to other projects too", personalRead.includes("Blocked by configuration policy"), personalRead.slice(0, 160));
+    const blockedRead = await ask(personalEngineUrl, personalChatId, `LEESPAD|${join(clone, "AGENTS.md")}|`);
+    check("a chat elsewhere cannot read a shared layer with the ordinary tools", blockedRead.includes("Blocked by configuration policy"), blockedRead.slice(0, 160));
+    const blockedWrite = await ask(personalEngineUrl, personalChatId, `SCHRIJFPAD|${join(clone, "knowledge", "van-buiten.md")}|`);
+    check("… nor write in it", blockedWrite.includes("Blocked by configuration policy") && !existsSync(join(clone, "knowledge", "van-buiten.md")), blockedWrite.slice(0, 160));
+    const ownRead = await ask(engine, sessionId, `LEESPAD|${join(clone, "AGENTS.md")}|`);
+    check("a chat in the project's werkmap reads it only through the brain tools too", ownRead.includes("Blocked by configuration policy"), ownRead.slice(0, 160));
+    const personalRead = await ask(`${base}/workspace/${looseId}/opencode2`, looseChat, `LEESPAD|${join(personalFolder, "AGENTS.md")}|`);
+    check("the personal brain is closed to other projects", personalRead.includes("Blocked by configuration policy"), personalRead.slice(0, 160));
 
     // 6b. Skills and commands come from the app (harness.ts): in every project, with readable attachments.
     const at = `location%5Bdirectory%5D=${encodeURIComponent(personalFolder)}`;

@@ -4,11 +4,11 @@ export {
   BUNDLED_KNOWN_HOSTS, checkConnection, classifyGitError, ensureKnownHosts, scanHostKeys, sshArguments, sshCommand,
   systemSshPath, trustHostKeys, type ConnectionCheck, type RemoteProblem, type ScannedHost, type SshOptions,
 } from "./ssh.ts";
-export { remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
+export { PROJECT_MESSAGES, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 export { scanForSecrets, secretInContent, secretInName, type SecretHit } from "./secrets.ts";
 export { commandRunsShell, findTrustItems, isPersonalHarnessPath, mcpServerNames, PERSONAL_HARNESS_FOLDERS, riskKind, type TrustItem, type TrustKind } from "./trust.ts";
 export {
-  BrainCloneError, BrainSync, type Author, type BrainKind, type BrainMode, type BrainRecord, type BrainState,
+  BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainState,
   type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
 } from "./sync.ts";
 export { BrainRegistry } from "./registry.ts";

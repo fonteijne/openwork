@@ -159,14 +159,17 @@ async function search(root: string, excluded: readonly string[], query: string):
     .map((hit) => `- ${hit.title} (\`${hit.path}\`): …${hit.fragment}…`).join("\n");
 }
 
-/** A brain by name, folder or a clear part of either. */
+/**
+ * A brain by its name or a clear part of it. A shared layer is named after its project's werkmap
+ * (`describeBrain`); its clone's folder is a technical one and never matches (delen-op-verzoek fase 3).
+ */
 export function findBrain(brains: TeamBrain[], wanted: string): TeamBrain | null {
   const key = wanted.trim().toLowerCase().replace(/[-_]?brein$/, "").trim();
   if (!key) return null;
-  const names = (brain: TeamBrain) => [brain.name, posix.basename(brain.root.replace(/\\/g, "/"))].map((name) => name.toLowerCase());
-  const exact = brains.filter((brain) => names(brain).some((name) => name === key || name.replace(/[-_]?brein$/, "").trim() === key));
+  const name = (brain: TeamBrain) => brain.name.toLowerCase();
+  const exact = brains.filter((brain) => name(brain) === key || name(brain).replace(/[-_]?brein$/, "").trim() === key);
   if (exact.length === 1) return exact[0] ?? null;
-  const partial = brains.filter((brain) => names(brain).some((name) => name.includes(key)));
+  const partial = brains.filter((brain) => name(brain).includes(key));
   return partial.length === 1 ? partial[0] ?? null : null;
 }
 

@@ -63,17 +63,20 @@ describe("projectbrein-sjabloon", () => {
     expect((await applyTemplate(scratch, "project")).extendedAgents).toBe(false);
   });
 
-  test("inrichten deelt het hele sjabloon in één commit; een collega krijgt dezelfde mappen", async () => {
+  test("een lege repository wordt bij het ophalen ingericht: het hele sjabloon in één commit, en dat is het enige wat verstuurd wordt", async () => {
     world = await createWorld({ empty: true });
-    const anna = await world.user("Anna");
-    const setUp = await anna.sync.setUp();
-    expect(setUp.written).toEqual([...starter.keys()].sort());
-    expect(setUp.status).toMatchObject({ state: "synced", unshared: [] });
+    const anna = await world.layer("Anna");
+    expect(await anna.sync.status()).toMatchObject({ kind: "project", state: "synced", ahead: 0, behind: 0, unshared: [], pendingTrust: [] });
     const shared = (await world.git.ok(["ls-tree", "-r", "--name-only", "-z", "main"], { cwd: world.bare })).split("\0").filter(Boolean).sort();
     expect(shared).toEqual([...starter.keys()].sort());
     expect(await world.git.ok(["show", "main:HARNESS/harness/validate.py"], { cwd: world.bare })).toBe(starter.get("HARNESS/harness/validate.py") ?? "");
-    expect(await world.git.ok(["log", "-1", "--format=%B", "main"], { cwd: world.bare })).toBe(`Brein ingericht\n\nSjabloon: ${projectBrainTemplateLabel()}\nVia BonzaiWork\n\n`);
-    const bram = await world.user("Bram");
+    expect(await world.git.ok(["log", "-1", "--format=%an|%B", "main"], { cwd: world.bare })).toBe(`Anna|Brein ingericht\n\nSjabloon: ${projectBrainTemplateLabel()}\nVia BonzaiWork\n\n`);
+    // One commit on one branch: nothing else went to the team.
+    expect((await world.git.ok(["rev-list", "--all", "--count"], { cwd: world.bare })).trim()).toBe("1");
+    expect((await world.git.ok(["for-each-ref", "--format=%(refname)"], { cwd: world.bare })).trim()).toBe("refs/heads/main");
+    // A colleague fetches a brain of the template now, with the same folders.
+    const bram = await world.layer("Bram");
     expect(await listFiles(bram.path)).toEqual([...starter.keys()].sort());
+    expect((await world.git.ok(["rev-list", "--all", "--count"], { cwd: world.bare })).trim()).toBe("1");
   });
 });

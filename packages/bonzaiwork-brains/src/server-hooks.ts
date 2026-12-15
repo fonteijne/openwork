@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { HARNESS_VERSION } from "@bonzaiwork/harness";
 
@@ -14,12 +14,12 @@ import { composeInstructions, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, t
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
-import { remoteProblemMessage } from "./messages.ts";
+import { PROJECT_MESSAGES, remoteProblemMessage } from "./messages.ts";
+import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
-import { createProposalService, type ProposalService } from "./proposals.ts";
 import { parseRemote } from "./remote.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
-import { BrainCloneError, BrainSync, type Author, type BrainKind, type BrainMode, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainStatus } from "./sync.ts";
 
 /**
  * openwork-server hooks for brains (plan §3, §8.1). The types mirror
@@ -103,7 +103,6 @@ export type BrainsHooksOptions = {
   quietMs?: number;
   /** How long a turn waits for the update before it goes on (plan §2). */
   prepareTimeoutMs?: number;
-  proposals?: ProposalService;
   /** How often running chats of projects with "zonder vragen" brains are checked for questions. */
   readsEveryMs?: number;
   /** How often a pending rebuild of the engine folders checks whether all chats are quiet. */
@@ -119,7 +118,7 @@ export type BrainsHooksOptions = {
   ssh?: Partial<SshOptions>;
   /** The routines (@bonzaiwork/routines): the nightly dream is one (dream.ts). */
   routines?: DreamRoutines;
-  /** The zone the dream's night is in; the laptop's own by default. */
+  /** The zone the dream's night and a new project's hub dates are in; the laptop's own by default. */
   timezone?: string;
   /** How long after the start a night missed while the app was closed is dreamt (default 2 min). */
   dreamCatchUpAfterMs?: number;
@@ -135,8 +134,12 @@ export const BASE_ENGINE_POLICIES: readonly EnginePolicy[] = [
 ];
 
 const BODY_LIMIT = 64 * 1024;
-const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
-const KINDS: readonly BrainKind[] = ["project", "personal"];
+/** `register` only adds the personal brain; a project's shared layer comes through `/shared` (contract B8). */
+const KINDS: readonly BrainKind[] = ["personal"];
+/** A workspace id used as a folder name (`<stateDir>/shared/<id>`, contract B7). */
+const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+/** How long a finished job can still be asked about. */
+const JOB_KEPT_MS = 60 * 60_000;
 
 /** One folder, however it is written (`comparablePath`). */
 export function samePath(a: string, b: string, platform: NodeJS.Platform): boolean {
@@ -180,12 +183,13 @@ function suggestedAuthor(environment: NodeJS.ProcessEnv): Author | null {
   return name && email ? { name, email } : null;
 }
 
-type Job = { state: "running" | "done" | "failed"; path: string; error: string | null; problem: string | null; sync: BrainSync | null; status: BrainStatus | null };
+/** Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done (contract B8). */
+type Job = { state: "running" | "done" | "failed"; workspaceId: string; error: string | null; problem: string | null; status: BrainStatus | null };
 
 export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const environment = options.environment ?? process.env;
   const platform = options.platform ?? process.platform;
-  const stateDirectory = options.stateDirectory ?? environment.BONZAIWORK_STATE_DIR?.trim() ?? join(homedir(), ".bonzaiwork");
+  const stateDirectory = options.stateDirectory ?? (environment.BONZAIWORK_STATE_DIR?.trim() || join(homedir(), ".bonzaiwork"));
   const gitDirectory = options.gitDirectory ?? (environment.BONZAIWORK_GIT_DIRECTORY?.trim() || undefined);
   // The two BONZAIWORK_TEST_* variables exist for e2e/brains.e2e.ts; a packaged build never sets them.
   const quietMs = options.quietMs ?? (Number(environment.BONZAIWORK_TEST_QUIET_MS) || 15_000);
@@ -202,10 +206,14 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let git: Git | null = null;
   const syncs = new Map<string, BrainSync>();
   const jobs = new Map<string, Job>();
-  // Which brain a turn belongs to, and when every chat in it is quiet (brain-activity.ts).
+  // Which brain a turn belongs to, and when every chat in it is quiet (brain-activity.ts). Only the
+  // personal brain: no chat runs in a shared layer, a turn in a werkmap is the personal brain's (B5).
   const activity = createBrainActivity({
     host: () => host,
-    brains: () => [...syncs.entries()].map(([id, sync]) => ({ id, path: sync.snapshot.path })),
+    brains: () => {
+      const own = personal()?.snapshot;
+      return own ? [{ id: own.id, path: own.path }] : [];
+    },
     platform,
     quietMs,
     announcedGraceMs: options.announcedGraceMs ?? 10_000,
@@ -269,13 +277,20 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   let reconcileTimer: ReturnType<typeof setInterval> | null = null;
   let fetchTimer: ReturnType<typeof setInterval> | null = null;
   const fetchEveryMs = options.fetchEveryMs ?? 10 * 60_000;
-  // "Via voorstel": GitLab through push options, GitHub through the user's own gh (plan §4.4).
-  const proposalService = options.proposals ?? createProposalService({ environment, platform });
+  const timezone = options.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Amsterdam");
 
-  /** Periodic fetch: only looks, never changes the folder; a brain with a running chat waits. */
+  /**
+   * Periodic: a shared layer is brought up to date at once, no chat writes in it (contract B11, V6).
+   * The personal brain only looks, and waits while a chat runs.
+   */
   async function fetchQuietBrains(): Promise<void> {
     for (const [id, sync] of syncs) {
-      if (!sync.snapshot.remote || (await activity.engineRunning(id))?.length) continue;
+      const { kind, remote } = sync.snapshot;
+      if (kind === "project") {
+        await sync.prepareTurn().catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
+        continue;
+      }
+      if (!remote || (await activity.engineRunning(id))?.length) continue;
       await sync.fetchOnly().catch((error: unknown) => log("warn", "periodic brain fetch failed", { brain: id, error: String(error) }));
     }
   }
@@ -302,7 +317,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     routines: options.routines ?? null,
     host: () => host,
     personal: () => personal()?.snapshot.id ?? null,
-    timezone: options.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Amsterdam"),
+    timezone,
     now: () => Date.now(),
     catchUpFrom: () => startedAt + (options.dreamCatchUpAfterMs ?? 2 * 60_000),
     log: (level, message, fields) => log(level, message, fields),
@@ -322,15 +337,15 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function syncFor(record: BrainRecord): BrainSync {
     if (!git) throw new Error("brains not started");
-    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, proposals: proposalService, busy: async () => chatsWriteIn(record) });
+    return new BrainSync({ git, record, author, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record) });
   }
 
   /**
-   * A chat runs that may write in this brain: in its own workspace or one in its folder, and for the
-   * personal brain any chat (its tools reach it from every project).
+   * A chat runs that may write in this brain: for the personal brain any chat (its tools reach it
+   * from every project). No chat writes in a shared layer: it never waits (contract B11).
    */
-  function chatsWriteIn(record: Pick<BrainRecord, "id" | "kind">): boolean {
-    return record.kind === "personal" ? activity.anyRunning() : activity.writing(record.id);
+  function chatsWriteIn(record: Pick<BrainRecord, "kind">): boolean {
+    return record.kind === "personal" && activity.anyRunning();
   }
 
   const personal = (): BrainSync | undefined => [...syncs.values()].find((sync) => sync.snapshot.kind === "personal");
@@ -481,12 +496,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     await rm(target, { recursive: true, force: true });
     // Text files only: a skill's scripts and notes travel, a stray binary does not (N5 stays for the rest).
     await cp(source, target, { recursive: true, filter: async (path) => (await stat(path)).isDirectory() || isTextFile(path) });
-    if (body.move === true) {
-      await rm(source, { recursive: true, force: true });
-      // A project brain records the move as the user's own change, like a to-do ticked on Vandaag.
-      const project = known(fromId);
-      if (project && project.snapshot.kind === "project" && !chatsWriteIn(project.snapshot)) await project.recordOwn();
-    }
+    // A werkmap is in the personal brain: the move is recorded there with the rest.
+    if (body.move === true) await rm(source, { recursive: true, force: true });
     await personalChanged(own);
     return json({ ok: true, status: await own.status() });
   }
@@ -521,26 +532,33 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     }
   }
 
+  /** The last part of a folder path. */
+  const folderOf = (path: string): string | null => path.split(/[\\/]/).filter(Boolean).at(-1) ?? null;
+
   /**
-   * Name and first paragraph from a brain's AGENTS.md (the old templates write both). A starter's
-   * router ("AGENTS.md — PARA + CODE Brain Router", then a quoted note) names the file, not the
-   * brain: then the folder is the name and there is no description.
+   * A brain for the tools and Vandaag. A project's shared layer is named after its werkmap (the
+   * project's folder in the personal brain); its description is the first paragraph of the clone's
+   * AGENTS.md, and `root` is the clone. The personal brain: the heading of its AGENTS.md, else its
+   * folder. A starter's router ("AGENTS.md — PARA + CODE Brain Router", then a quoted note) names the
+   * file, not the brain: then there is no description.
    */
   async function describeBrain(sync: BrainSync): Promise<TeamBrain> {
-    const { id, path, lastSyncAt } = sync.snapshot;
+    const { id, kind, path, lastSyncAt } = sync.snapshot;
     const agents = await readFile(join(path, "AGENTS.md"), "utf8").catch(() => "");
     const heading = /^#\s+(.+)$/m.exec(agents)?.[1]?.trim();
     const title = heading && !heading.includes("{{") && !/^agents\.md\b/i.test(heading) ? heading : null;
     const description = agents.replace(/^#\s+.+$/m, "").trim().split(/\n\s*\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
-    const folder = path.split(/[\\/]/).filter(Boolean).at(-1) ?? id;
-    return { id, name: title ?? folder, description: /^[#|>]/.test(description) ? "" : description.slice(0, 300), root: path, lastSyncAt };
+    const werkmap = kind === "project" ? host?.workspaces().find((workspace) => workspace.id === id)?.path : undefined;
+    const name = kind === "project" ? (werkmap ? folderOf(werkmap) : null) ?? title ?? id : title ?? folderOf(path) ?? id;
+    return { id, name, description: /^[#|>]/.test(description) ? "" : description.slice(0, 300), root: path, lastSyncAt };
   }
 
   const access: PersonalAccess = {
     teamBrains: () => Promise.all([...syncs.values()].filter((sync) => sync.snapshot.kind === "project").map(describeBrain)),
+    // A shared layer before it is read: brought up to date at once, no chat writes in it (B11).
     refresh: async (id) => {
       const sync = syncs.get(id);
-      if (!sync || (await activity.engineRunning(id))?.length) return;
+      if (!sync || (sync.snapshot.kind !== "project" && (await activity.engineRunning(id))?.length)) return;
       await Promise.race([sync.prepareTurn(), new Promise((resolve) => setTimeout(resolve, 3_000))]);
     },
     root: () => personal()?.snapshot.path ?? null,
@@ -619,8 +637,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     else void reloadFoldersWhenQuiet();
   }
 
-  async function activate(record: BrainRecord, path: string): Promise<BrainSync> {
-    const sync = syncFor({ ...record, path });
+  /** Starts a brain from its record; the record's path is never changed (contract B5). */
+  async function activate(record: BrainRecord): Promise<BrainSync> {
+    const sync = syncFor(record);
     syncs.set(record.id, sync);
     activity.refresh();
     await sync.open().catch((error: unknown) => log("warn", "Brain could not be opened", { brain: record.id, error: String(error) }));
@@ -630,13 +649,12 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /** Brains follow their workspace: one that is gone stops, one that (re)appears starts. */
   async function reconcile(): Promise<void> {
     if (!host) return;
-    const workspaces = new Map(host.workspaces().map((workspace) => [workspace.id, workspace.path]));
+    const workspaces = new Set(host.workspaces().map((workspace) => workspace.id));
     for (const [id, sync] of syncs) {
       if (!workspaces.has(id)) { sync.dispose(); syncs.delete(id); }
     }
     for (const record of registry.brains) {
-      const path = workspaces.get(record.id);
-      if (path && !syncs.has(record.id)) await activate(record, path);
+      if (workspaces.has(record.id) && !syncs.has(record.id)) await activate(record);
     }
     activity.refresh();
     await activity.pruneAll();
@@ -654,12 +672,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /**
-   * Every chat in a brain's folder is quiet (brain-activity.ts): the turn is recorded in that brain
-   * under the chat's title. What a chat wrote in the personal brain through its tools is recorded
-   * there under that chat's title too; what the user changed meanwhile waits for all chats.
+   * Every chat in the personal brain's folder is quiet (brain-activity.ts): the turn is recorded
+   * there under the chat's title. What a chat elsewhere wrote in it through its tools is recorded
+   * under that chat's title too; what the user changed meanwhile waits for all chats.
    */
   async function finish({ scope, chatId, sessions }: QuietTurn): Promise<void> {
-    const sync = syncs.get(scope);
+    const scoped = syncs.get(scope);
+    const sync = scoped?.snapshot.kind === "personal" ? scoped : undefined;
     const { id: chat, title } = await rootChat(chatId);
     const own = personal();
     const wrote = personalUnheard || [...sessions].some((id) => personalWriters.has(id));
@@ -714,70 +733,24 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return json({ ok: true });
   }
 
-  async function clone(request: Request): Promise<Response> {
-    if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
-    const body = await readBody(request);
-    const url = body ? text(body, "url") : null;
-    const folderPath = body ? text(body, "folderPath") : null;
-    const local = allowFileProtocol && url?.startsWith("file://") ? url : null;
-    const parsed = parseRemote(url ?? "");
-    if (!local && !parsed.ok) return failure(400, `link_${parsed.ok ? "invalid" : parsed.reason}`, "This is not a repository link.");
-    if (!folderPath || !isAbsolute(folderPath)) return failure(400, "invalid_folder", "Choose a folder.");
-    const remote = local ?? (parsed.ok ? parsed.link.sshUrl : "");
-    const id = `job_${randomBytes(8).toString("hex")}`;
-    const job: Job = { state: "running", path: folderPath, error: null, problem: null, sync: null, status: null };
-    jobs.set(id, job);
-    void (async () => {
-      try {
-        if (!git) throw new Error("not started");
-        const sync = await BrainSync.clone({ git, id, kind: "project", mode: "auto", remote, path: folderPath, author, save: async () => {}, log, platform });
-        job.sync = sync;
-        job.status = await sync.open();
-        job.state = "done";
-      } catch (error) {
-        job.state = "failed";
-        job.problem = error instanceof BrainCloneError ? error.problem : "unknown";
-        job.error = error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
-      }
-      // A clone nobody registers (the dialog was closed) is let go after an hour; the folder stays.
-      const forget = setTimeout(() => {
-        if (jobs.get(id) !== job) return;
-        job.sync?.dispose();
-        jobs.delete(id);
-      }, 60 * 60_000);
-      forget.unref?.();
-    })();
-    return json({ jobId: id, sshUrl: remote }, 202);
-  }
-
   function jobView(id: string, job: Job) {
-    return { jobId: id, state: job.state, path: job.path, error: job.error, problem: job.problem, status: job.status };
+    return { jobId: id, state: job.state, error: job.error, problem: job.problem, status: job.status };
   }
 
+  /**
+   * Adds the personal brain (the workspace of Mijn agent): the history in `<stateDir>/history`, the
+   * template where it is missing. A project's shared layer comes through `/shared` (contract B8).
+   */
   async function register(request: Request, workspaceId: string): Promise<Response> {
     if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
     const body = await readBody(request);
-    if (!body) return failure(400, "invalid_body", "Expected a JSON object.");
+    const kind = KINDS.find((candidate) => candidate === body?.kind);
+    if (!body || !kind || "jobId" in body || "mode" in body) return failure(400, "invalid_body", "Send kind personal (and excluded folders).");
     const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
     if (!workspace) return failure(404, "workspace_not_found", "Workspace not found.");
-    const mode = MODES.find((candidate) => candidate === body.mode) ?? "auto";
-    const kind = KINDS.find((candidate) => candidate === body.kind) ?? "project";
-    const trusted = Array.isArray(body.trusted) ? body.trusted.filter((value): value is string => typeof value === "string") : [];
-    const jobId = text(body, "jobId");
     let sync = known(workspaceId);
-    if (jobId) {
-      const job = jobs.get(jobId);
-      if (!job || job.state !== "done" || !job.sync) return failure(409, "clone_not_ready", "The brain is not cloned yet.");
-      if (!samePath(job.path, workspace.path, platform)) return failure(409, "folder_mismatch", "The workspace is not the cloned folder.");
-      sync?.dispose();
-      job.sync.dispose();
-      if (kind === "personal" && personal()) return failure(409, "personal_exists", "There is a personal brain already.");
-      const record: BrainRecord = { ...job.sync.snapshot, id: workspaceId, kind, mode };
-      await registry.upsert(record);
-      jobs.delete(jobId);
-      sync = await activate(record, workspace.path);
-    } else if (!sync && kind === "personal") {
-      if (personal()) return failure(409, "personal_exists", "There is a personal brain already.");
+    if (sync?.snapshot.kind !== "personal") {
+      if (personal() || sync) return failure(409, "personal_exists", "There is a personal brain already.");
       if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
       const excluded = Array.isArray(body.excluded) ? body.excluded.filter((value): value is string => typeof value === "string") : [];
       const created = await BrainSync.initLocal({
@@ -787,63 +760,99 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       await applyTemplate(workspace.path, "personal");
       await registry.upsert(created.snapshot);
       created.dispose();
-      sync = await activate(created.snapshot, workspace.path);
+      sync = await activate(created.snapshot);
       if (!chatsWriteIn(sync.snapshot)) await sync.share();
-      await refreshGlobalContext();
-    } else if (!sync) {
-      return failure(400, "invalid_body", "Send the jobId of a clone, or kind personal.");
-    } else if (sync.snapshot.mode !== mode) {
-      await sync.setMode(mode);
     }
-    const status = trusted.length ? await sync.trust(trusted) : await sync.status();
+    const status = await sync.status();
     await refreshPolicies();
-    if ((sync?.snapshot.kind ?? kind) === "personal") await refreshGlobalContext();
+    await refreshGlobalContext();
     return json({ workspaceId, status });
   }
 
-  /** What a project that is not a brain yet can become (projectinstellingen → Brein). */
-  async function candidate(workspaceId: string): Promise<Response> {
-    const workspace = host?.workspaces().find((entry) => entry.id === workspaceId);
-    if (!workspace || !git) return failure(404, "workspace_not_found", "Workspace not found.");
-    const base = { cwd: workspace.path };
-    const inside = await git.run(["rev-parse", "--git-dir"], base);
-    if (inside.exitCode !== 0 || inside.stdout.trim() !== ".git") return json({ repository: null });
-    const remote = (await git.run(["remote", "get-url", "origin"], base)).stdout.trim() || null;
-    const branch = (await git.run(["symbolic-ref", "--short", "-q", "HEAD"], base)).stdout.trim() || null;
-    return json({ repository: { remote, branch, ssh: remote !== null && /^(git@|ssh:\/\/)/.test(remote) } });
+  /**
+   * The werkmap of a new project in the personal brain (contract B1, B2, B4), recorded there as the
+   * user's own change: now, or at the next quiet moment while a chat runs. The app then makes the
+   * workspace on `folderPath` with the upstream `POST /workspaces/local`.
+   */
+  async function projectFolder(request: Request): Promise<Response> {
+    const body = await readBody(request);
+    if (!body) return failure(400, "invalid_body", "Expected a JSON object.");
+    const own = personal();
+    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.", { userMessage: PROJECT_MESSAGES.personalMissing });
+    const made = await makeProjectFolder({
+      personalRoot: own.snapshot.path,
+      name: typeof body.name === "string" ? body.name : "",
+      description: text(body, "description"),
+      instructions: text(body, "instructions"),
+      taken: (folderPath) => host?.workspaces().some((workspace) => samePath(workspace.path, folderPath, platform)) ?? false,
+      today: dateIn(timezone),
+    });
+    if (!made.ok) {
+      if (made.code === "project_exists") return failure(409, made.code, "A workspace uses this folder already.", { userMessage: PROJECT_MESSAGES.projectExists });
+      if (made.code === "name_too_long") return failure(400, made.code, "The name is too long for a folder.", { userMessage: PROJECT_MESSAGES.nameTooLong });
+      return failure(400, made.code, "No folder can be made from this name.", { userMessage: PROJECT_MESSAGES.invalidName });
+    }
+    if (made.written.length) {
+      if (!chatsWriteIn(own.snapshot)) await own.share();
+      else personalOwnPending = true;
+    }
+    log("info", "project folder ready", { written: made.written.length });
+    return json({ folderPath: made.folderPath });
   }
 
-  /** "Als brein synchroniseren" and "Deel als nieuw brein" (plan §4.1, fase 2). */
-  async function become(request: Request, workspaceId: string, how: "adopt" | "publish"): Promise<Response> {
-    if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
-    const workspace = host?.workspaces().find((entry) => entry.id === workspaceId);
-    if (!workspace) return failure(404, "workspace_not_found", "Workspace not found.");
-    if (known(workspaceId)) return failure(409, "already_brain", "This project is a brain already.");
+  /** Where a project's shared layer lives: BonzaiWork's own folder (contract B7). */
+  const sharedFolder = (workspaceId: string) => join(stateDirectory, "shared", workspaceId);
+
+  /**
+   * "Gedeelde laag toevoegen" (contract B8): a job fetches the team's brain into
+   * `<stateDir>/shared/<id>` and registers it itself when done. A folder there without a record is
+   * left from an interrupted job, and goes first.
+   */
+  async function addShared(request: Request, workspaceId: string): Promise<Response> {
+    const body = await readBody(request);
+    const url = body ? text(body, "url") : null;
+    const local = allowFileProtocol && url?.startsWith("file://") ? url : null;
+    const parsed = parseRemote(url ?? "");
+    if (!local && !parsed.ok) return failure(400, `link_${parsed.ok ? "invalid" : parsed.reason}`, "This is not a repository link.");
+    const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
+    if (!workspace || !SAFE_ID.test(workspaceId)) return failure(404, "workspace_not_found", "Workspace not found.");
+    const own = personal();
+    if (!own) return failure(409, "personal_missing", "There is no personal brain yet.", { userMessage: PROJECT_MESSAGES.personalMissing });
+    if (!samePath(dirname(workspace.path), join(own.snapshot.path, PROJECTS_FOLDER), platform)) {
+      return failure(409, "not_a_project_folder", "Only a project folder directly in the personal brain's 10 Projects gets a shared layer.");
+    }
+    const running = [...jobs.entries()].find(([, job]) => job.workspaceId === workspaceId && job.state === "running");
+    if (running) return json({ jobId: running[0] }, 202);
+    if (registry.find(workspaceId)) return failure(409, "already_shared", "This project has a shared layer already.", { userMessage: PROJECT_MESSAGES.alreadyShared });
     if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
-    const body = (await readBody(request)) ?? {};
-    const options = { git, id: workspaceId, path: workspace.path, author, save: (next: BrainRecord) => registry.upsert(next), log, platform };
-    let made: BrainSync;
-    try {
-      if (how === "adopt") {
-        made = await BrainSync.adopt({ ...options, mode: MODES.find((candidate) => candidate === body.mode) ?? "auto", allowFileProtocol });
-      } else {
-        const parsed = parseRemote(text(body, "url") ?? "");
-        const local = allowFileProtocol && text(body, "url")?.startsWith("file://") ? text(body, "url") : null;
-        if (!local && !parsed.ok) return failure(400, "link_invalid", "This is not a repository link.");
-        made = await BrainSync.publish({ ...options, remote: local ?? (parsed.ok ? parsed.link.sshUrl : "") });
+    const remote = local ?? (parsed.ok ? parsed.link.sshUrl : "");
+    const jobId = `job_${randomBytes(8).toString("hex")}`;
+    const job: Job = { state: "running", workspaceId, error: null, problem: null, status: null };
+    jobs.set(jobId, job);
+    const current = git;
+    void (async () => {
+      const path = sharedFolder(workspaceId);
+      try {
+        await rm(path, { recursive: true, force: true });
+        const cloned = await BrainSync.clone({ git: current, id: workspaceId, remote, path, author, save: async () => {}, log, platform });
+        const record = cloned.snapshot;
+        cloned.dispose();
+        await registry.upsert(record);
+        const sync = host?.workspaces().some((entry) => entry.id === workspaceId) ? await activate(record) : null;
+        await refreshPolicies();
+        job.status = sync ? await sync.status() : null;
+        job.state = "done";
+      } catch (error) {
+        await rm(path, { recursive: true, force: true }).catch(() => undefined);
+        job.state = "failed";
+        job.problem = error instanceof BrainCloneError ? error.problem : "unknown";
+        job.error = error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
+        if (!(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
       }
-    } catch (error) {
-      if (error instanceof BrainCloneError) return failure(409, error.problem, error.message, { userMessage: error.message });
-      throw error;
-    }
-    await registry.upsert(made.snapshot);
-    made.dispose();
-    const sync = await activate(made.snapshot, workspace.path);
-    const status = how === "publish"
-      ? await sync.firstShare()
-      : await sync.prepareTurn();
-    await refreshPolicies();
-    return json({ workspaceId, status });
+      const forget = setTimeout(() => { if (jobs.get(jobId) === job) jobs.delete(jobId); }, JOB_KEPT_MS);
+      forget.unref?.();
+    })();
+    return json({ jobId }, 202);
   }
 
   /** "Breinen die dit project zonder vragen mag raadplegen" (plan §5.2, §8.2). */
@@ -881,18 +890,21 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /**
-   * "Loskoppelen" of a project brain: the folder stays a plain project, nothing is deleted. The
+   * The shared layer goes (contract B7): the clone is deleted; the project and its werkmap stay. The
    * personal brain is required (delen-op-verzoek V1): every chat works from it, so it is refused.
    */
   async function unregister(workspaceId: string): Promise<Response> {
     const sync = known(workspaceId);
-    if (sync?.snapshot.kind === "personal") {
+    const record = registry.find(workspaceId);
+    if (sync?.snapshot.kind === "personal" || record?.kind === "personal") {
       const userMessage = "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee.";
       return failure(409, "personal_required", "The personal brain cannot be disconnected.", { userMessage });
     }
     sync?.dispose();
     syncs.delete(workspaceId);
     await registry.remove(workspaceId);
+    // Only BonzaiWork's own folder is deleted, never a folder an older version registered.
+    if (SAFE_ID.test(workspaceId)) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
     activity.refresh();
     await refreshPolicies();
     return json({ ok: true });
@@ -904,44 +916,53 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /**
-   * UserPromptSubmit (plan §2): waits at most ~5 s, then the turn goes on. The brain that holds the
-   * workspace is brought up to date (the workspace itself, or the brain whose folder it is in), and
-   * the personal brain; `status` is that brain's.
+   * UserPromptSubmit (plan §2): waits at most ~5 s, then the turn goes on (contract B11).
+   * - The project's shared layer is brought up to date at once: no chat writes in it.
+   * - The personal brain records the user's own changes and updates, but only fetches while another
+   *   chat in its folder (a werkmap, or Mijn agent itself) runs.
+   * `status` is the shared layer of this workspace, for Mijn agent itself the personal brain, else
+   * null; `personal` is the personal brain unless that is `status` already.
    */
   async function pull(request: Request, workspaceId: string): Promise<Response> {
     const body = (await readBody(request)) ?? {};
     const sessionId = text(body, "sessionId");
     // A rebuild of the engine folders happens between turns, never into one: this turn waits for it.
     await reloadFoldersWhenQuiet(sessionId);
-    const brain = activity.brainOf(workspaceId);
-    const sync = brain ? known(brain) : undefined;
+    const found = known(workspaceId);
+    const shared = found?.snapshot.kind === "project" ? found : undefined;
     const own = personal();
-    if (!sync && !own) return notABrain();
+    if (!shared && !own) return notABrain();
     // The engine does not replay events: the turn is only heard when the folder's stream is open
     // before the prompt goes out (a project made a moment ago has none yet).
     const following = host?.followSessions?.(workspaceId) ?? Promise.resolve(true);
     if (sessionId) activity.announce(workspaceId, sessionId);
-    // Never update while another chat in this brain's folder runs (plan §4.2); fetching is fine.
-    // Asking the engine counts within the limit, and only when there is a brain to update. An
+    // Never update the personal brain while another chat in its folder runs (plan §4.2); fetching
+    // is fine. Asking the engine counts within the limit, and only for a workspace in its folder. An
     // answer that comes after the limit is too late to merge on: the turn has started and writes,
     // and what ran is the picture of that moment. Then it only fetches.
     let others: string[] = [];
     let late = false;
-    const work = sync && brain ? activity.engineRunning(brain).then((live) => {
-      others = live?.filter((id) => id !== sessionId) ?? [];
-      return others.length || late ? sync.fetchOnly() : sync.prepareTurn();
-    }) : Promise.resolve(null);
-    const personalWork = own && own !== sync ? own.prepareTurn() : Promise.resolve(null);
-    const both = Promise.all([work, personalWork]);
+    const scope = activity.brainOf(workspaceId);
+    const personalWork = !own ? Promise.resolve(null)
+      : scope === own.id ? activity.engineRunning(scope).then((live) => {
+        others = live?.filter((id) => id !== sessionId) ?? [];
+        return others.length || late ? own.fetchOnly() : own.prepareTurn();
+      })
+        : own.prepareTurn();
+    const sharedWork = shared ? shared.prepareTurn() : Promise.resolve(null);
+    const both = Promise.all([sharedWork, personalWork]);
     const timeout = new Promise<null>((resolve) => setTimeout(() => { late = true; resolve(null); }, prepareTimeoutMs));
     const [done, heard] = await Promise.all([Promise.race([both, timeout]), following]);
     if (!heard) log("warn", "The engine's events for this project are not followed yet; the periodic check records the turn", { brain: workspaceId });
     void both.then(() => refreshPolicies()).catch(() => undefined);
     // Also when updating failed or took too long: the local version of the preferences counts (plan §5.1).
     if (await refreshGlobalContext()) await new Promise((resolve) => setTimeout(resolve, 500));
+    const sharedStatus = shared ? done?.[0] ?? await shared.status() : null;
+    const personalStatus = own ? done?.[1] ?? await own.status() : null;
+    const itself = !shared && own?.id === workspaceId;
     return json({
-      status: sync ? (done?.[0] ?? await sync.status()) : null,
-      personal: own ? (own === sync ? null : done?.[1] ?? await own.status()) : null,
+      status: shared ? sharedStatus : itself ? personalStatus : null,
+      personal: itself ? null : personalStatus,
       warning: personalWarning,
       waited: done === null ? "timeout" : others.length ? "fetched" : "updated",
     });
@@ -953,6 +974,12 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const result = await run(sync);
     await refreshPolicies();
     return json(result);
+  }
+
+  /** Sharing, resolving, restoring, linking and excluding are the personal brain's; a shared layer only receives. */
+  function personalOnly(workspaceId: string, run: (sync: BrainSync) => Promise<unknown>): Promise<Response> {
+    if (known(workspaceId)?.snapshot.kind === "project") return Promise.resolve(failure(409, "receive_only", "A project's shared layer only receives."));
+    return act(workspaceId, run);
   }
 
   async function settings(request: Request): Promise<Response> {
@@ -994,7 +1021,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     { method: "POST", path: "/bonzaiwork/brains/check-remote", auth: "host-token", handle: (request) => checkRemote(request) },
     { method: "POST", path: "/bonzaiwork/brains/trust-host", auth: "host-token", handle: (request) => trustHost(request) },
-    { method: "POST", path: "/bonzaiwork/brains/clone", auth: "host-token", handle: (request) => clone(request) },
     {
       method: "GET", path: "/bonzaiwork/brains/jobs/:jobId", auth: "host-token",
       handle: async (_request, params) => {
@@ -1002,29 +1028,23 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         return job ? json(jobView(params.jobId, job)) : failure(404, "job_not_found", "Job not found.");
       },
     },
-    // Before /:workspaceId, which would take "dreaming" for a workspace id.
-    // Delen op verzoek, fase 3 (contract B1, B8): the two routes below are the contract; the server
-    // builder (3A) fills them in, the app builder (3B) calls them. Both are `writable()` (403
-    // `read_only` on a read-only device) and wait for `whenStarted`.
+    // Before /:workspaceId, which would take "project-folder" or "dreaming" for a workspace id.
+    // Delen op verzoek, fase 3 (contract B1, B8). Both are `writable()` and wait for `whenStarted`.
     //
     // POST /bonzaiwork/brains/project-folder   {name: string, description?: string | null, instructions?: string | null}
-    //   Makes the werkmap of a project in the personal brain: `<Mijn agent>/10 Projects/<folder>/`.
-    //   The folder name is `projectFolderName(name)` (@bonzaiwork/policy); an existing folder with the
-    //   same name (`sameFolderName`) is used, with its own spelling, and only what is missing is added:
-    //   the hub `<folder>/<folder>.md`, the line `- [[<folder>]]` under `## Projects` in
-    //   `_system/Index.md`, and `AGENTS.md` (only when `instructions` is sent). Recorded in the personal
-    //   brain. The app then creates the workspace with the upstream `POST /workspaces/local`.
-    //   200 {folderPath}. Errors: 400 invalid_name, 400 name_too_long, 409 project_exists (a workspace
-    //   hangs on that folder already), 409 personal_missing.
-    { method: "POST", path: "/bonzaiwork/brains/project-folder", auth: "host-token", handle: async () => failure(501, "not_implemented", "Fase 3: nog niet gebouwd.") },
+    //   Makes the werkmap of a project in the personal brain: `<Mijn agent>/10 Projects/<folder>/`
+    //   (project-folder.ts). The app then creates the workspace with the upstream
+    //   `POST /workspaces/local`. 200 {folderPath}. Errors: 400 invalid_name, 400 name_too_long,
+    //   409 project_exists (a workspace hangs on that folder already), 409 personal_missing.
+    { method: "POST", path: "/bonzaiwork/brains/project-folder", auth: "host-token", handle: (request) => projectFolder(request) },
     // POST /bonzaiwork/brains/:workspaceId/shared   {url: string}
-    //   "Gedeelde laag toevoegen": starts a job that fetches the team's brain into
-    //   `<stateDir>/shared/<workspaceId>` and registers it itself when done (an empty repository is set
-    //   up with the template and sent to the branch). Poll with GET /bonzaiwork/brains/jobs/:jobId.
-    //   202 {jobId} (a running job for this id answers with the same jobId). Errors: 400 link_*,
-    //   404 workspace_not_found, 409 personal_missing, 409 not_a_project_folder (the workspace is not a
-    //   direct subfolder of `<personal>/10 Projects`), 409 already_shared.
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/shared", auth: "host-token", handle: async () => failure(501, "not_implemented", "Fase 3: nog niet gebouwd.") },
+    //   "Gedeelde laag toevoegen": a job fetches the team's brain into `<stateDir>/shared/<workspaceId>`
+    //   and registers it itself when done (an empty repository is set up with the template and sent
+    //   to the branch). Poll with GET /bonzaiwork/brains/jobs/:jobId. 202 {jobId} (a running job for
+    //   this id answers with the same jobId). Errors: 400 link_*, 404 workspace_not_found,
+    //   409 personal_missing, 409 not_a_project_folder (the workspace is not a direct subfolder of
+    //   `<personal>/10 Projects`), 409 already_shared.
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/shared", auth: "host-token", handle: (request, params) => addShared(request, params.workspaceId) },
     { method: "GET", path: "/bonzaiwork/brains/dreaming", auth: "client", handle: async () => json(dreaming.view()) },
     {
       method: "PUT", path: "/bonzaiwork/brains/dreaming", auth: "host-token",
@@ -1044,16 +1064,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     { method: "DELETE", path: "/bonzaiwork/brains/:workspaceId", auth: "host-token", handle: (_request, params) => unregister(params.workspaceId) },
     { method: "GET", path: "/bonzaiwork/brains/:workspaceId/status", auth: "client", handle: (_request, params) => act(params.workspaceId, (sync) => sync.status()) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/pull", auth: "host-token", handle: (request, params) => pull(request, params.workspaceId) },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/sync", auth: "host-token", handle: (_request, params) => act(params.workspaceId, (sync) => sync.share()) },
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/sync", auth: "host-token", handle: (_request, params) => personalOnly(params.workspaceId, (sync) => sync.share()) },
     { method: "GET", path: "/bonzaiwork/brains/:workspaceId/history", auth: "client", handle: (_request, params) => act(params.workspaceId, async (sync) => ({ entries: await sync.history() })) },
     {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/resolve", auth: "host-token",
       handle: async (request, params) => {
         const body = await readBody(request);
         // "ai": both versions go into the notes; the app starts a chat with `prompt` (plan §4.5).
-        if (body?.strategy === "ai") return act(params.workspaceId, (sync) => sync.startAiMerge());
+        if (body?.strategy === "ai") return personalOnly(params.workspaceId, (sync) => sync.startAiMerge());
         if (body?.strategy !== "keep-mine-apart") return failure(400, "unsupported_strategy", "Use keep-mine-apart or ai.");
-        return act(params.workspaceId, (sync) => sync.keepMineApart());
+        return personalOnly(params.workspaceId, (sync) => sync.keepMineApart());
       },
     },
     {
@@ -1070,7 +1090,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: async (request, params) => {
         const body = (await readBody(request)) ?? {};
         const folders = Array.isArray(body.folders) ? body.folders.filter((value): value is string => typeof value === "string") : [];
-        return act(params.workspaceId, (sync) => sync.setExcluded(folders));
+        return personalOnly(params.workspaceId, (sync) => sync.setExcluded(folders));
       },
     },
     {
@@ -1078,6 +1098,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: async (request, params) => {
         const sync = known(params.workspaceId);
         if (!sync) return notABrain();
+        if (sync.snapshot.kind === "project") return failure(409, "receive_only", "A project's shared layer only receives.");
         if (isCloudFolder(sync.snapshot.path)) return failure(409, "cloud_folder", "This folder is synced by a cloud service already.");
         const body = (await readBody(request)) ?? {};
         const parsed = parseRemote(text(body, "url") ?? "");
@@ -1097,7 +1118,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         const body = (await readBody(request)) ?? {};
         const commit = text(body, "commit") ?? "";
         const path = text(body, "path");
-        return act(params.workspaceId, async (sync) => {
+        return personalOnly(params.workspaceId, async (sync) => {
           const status = path ? await sync.restoreFile(commit, path) : await sync.revertCommit(commit);
           await refreshGlobalContext();
           return status;
@@ -1109,13 +1130,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: (request, params) => reads(request, params.workspaceId),
     },
     { method: "PUT", path: "/bonzaiwork/brains/:workspaceId/reads", auth: "host-token", handle: (request, params) => reads(request, params.workspaceId) },
-    {
-      method: "GET", path: "/bonzaiwork/brains/:workspaceId/candidate", auth: "host-token",
-      handle: (_request, params) => candidate(params.workspaceId),
-    },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/adopt", auth: "host-token", handle: (request, params) => become(request, params.workspaceId, "adopt") },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/publish", auth: "host-token", handle: (request, params) => become(request, params.workspaceId, "publish") },
-    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/setup", auth: "host-token", handle: (_request, params) => act(params.workspaceId, (sync) => sync.setUp()) },
     { method: "POST", path: "/bonzaiwork/brains/:workspaceId/skills/adopt", auth: "host-token", handle: (request, params) => adoptSkill(request, params.workspaceId) },
     { method: "PUT", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
     { method: "DELETE", path: "/bonzaiwork/brains/:workspaceId/skills/:name", auth: "host-token", handle: (request, params) => personalSkill(request, params.workspaceId, params.name) },
@@ -1137,18 +1151,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
      * writes here, and "BonzaiWork changed this folder outside a chat".
      */
     todayAccess: {
-      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], readOnly: sync.snapshot.mode === "read_only" }))),
+      // A shared layer only receives: its to-dos are read, never ticked here (fase 6 shows them).
+      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], readOnly: sync.snapshot.kind === "project" }))),
       author,
       /**
-       * The user's own change: recorded now when no chat writes in the brain. Otherwise a quiet
-       * moment of a chat in that brain takes it along; in the personal brain it is recorded as the
-       * user's own once every chat is quiet.
+       * The user's own change in the personal brain: recorded now when no chat runs, else as the
+       * user's own once every chat is quiet. Nothing is recorded in a shared layer.
        */
       changed: async (id: string): Promise<void> => {
         const sync = syncs.get(id);
-        if (!sync) return;
+        if (!sync || sync.snapshot.kind !== "personal") return;
         if (chatsWriteIn(sync.snapshot)) {
-          if (sync.snapshot.kind === "personal") personalOwnPending = true;
+          personalOwnPending = true;
           return;
         }
         await sync.recordOwn().catch((error: unknown) => log("warn", "Brain change from Vandaag not recorded", { brain: id, error: String(error) }));

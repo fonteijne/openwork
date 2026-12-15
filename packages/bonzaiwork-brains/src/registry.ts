@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import type { Author, BrainKind, BrainMode, BrainRecord, Proposal } from "./sync.ts";
+import type { Author, BrainKind, BrainRecord } from "./sync.ts";
 
 /**
  * Which folders are brains, per user (userData/bonzaiwork/brains.json; plan
@@ -21,31 +21,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const KINDS: readonly BrainKind[] = ["project", "personal"];
-const MODES: readonly BrainMode[] = ["auto", "manual", "read_only", "proposal"];
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+/** Needs id, kind, path and branch; anything else an older version wrote (a mode) is not read. */
 function readRecord(value: unknown): BrainRecord | null {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.path !== "string" || typeof value.branch !== "string") return null;
   const kind = KINDS.find((candidate) => candidate === value.kind);
-  const mode = MODES.find((candidate) => candidate === value.mode);
-  if (!kind || !mode) return null;
+  if (!kind) return null;
   const trusted: Record<string, string> = {};
   if (isRecord(value.trusted)) for (const [path, blob] of Object.entries(value.trusted)) if (typeof blob === "string") trusted[path] = blob;
   return {
-    id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), mode, remote: stringOrNull(value.remote),
+    id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), remote: stringOrNull(value.remote),
     branch: value.branch, trusted, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
     lastSyncAt: typeof value.lastSyncAt === "number" ? value.lastSyncAt : null, gitConfig: stringOrNull(value.gitConfig),
     excluded: Array.isArray(value.excluded) ? value.excluded.filter((folder): folder is string => typeof folder === "string") : [],
-    proposal: readProposal(value.proposal),
   };
-}
-
-function readProposal(value: unknown): Proposal | null {
-  return isRecord(value) && typeof value.branch === "string"
-    ? { branch: value.branch, url: stringOrNull(value.url), manual: value.manual === true } : null;
 }
 
 function readReads(value: unknown): Record<string, string[]> {

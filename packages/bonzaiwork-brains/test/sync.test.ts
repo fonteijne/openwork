@@ -3,20 +3,27 @@ import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { SYNC_MESSAGES } from "../src/messages.ts";
 import { BrainCloneError, BrainSync } from "../src/sync.ts";
-import { createWorld, fail, failing, type World } from "./world.ts";
+import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
+/**
+ * The personal brain with its own private repository (F3) keeps sharing, conflicts and offline:
+ * two devices on one repository are the user's two laptops. A project's shared layer only
+ * receives (delen-op-verzoek fase 3, contract B6, B9, B10, B11).
+ */
 let world: World;
 afterEach(async () => { await world?.dispose(); });
 
 const log = async (w: World, format = "%an|%s") => (await w.git.ok(["log", "--format=" + format, "main"], { cwd: w.bare })).trim().split("\n");
 const onServer = async (w: World, path: string) => (await w.git.run(["show", `main:${path}`], { cwd: w.bare })).stdout;
+const offlineError = "ssh: Could not resolve hostname gitlab.com: Name or service not known\nfatal: Could not read from remote repository.";
 
-describe("twee gebruikers op één brein", () => {
+describe("twee apparaten op één persoonlijk brein", () => {
   test("A deelt na een beurt, B ziet het vóór zijn beurt", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
-    const b = await world.user("Bram");
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
     await a.write("knowledge/offertes.md", "Offertes gaan via de teamleider.\n");
     const turn = await a.sync.finishTurn({ title: "Offerteproces  vastleggen", chatId: "ses_1" });
     expect(turn).toMatchObject({ committed: true, shared: true });
@@ -33,7 +40,7 @@ describe("twee gebruikers op één brein", () => {
 
   test("eigen wijzigingen en die van de AI komen in aparte commits", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
     await a.write("knowledge/eigen.md", "Zelf getypt in Obsidian.\n");
     await a.sync.prepareTurn();
     await a.write("knowledge/ai.md", "Door de AI.\n");
@@ -44,8 +51,8 @@ describe("twee gebruikers op één brein", () => {
 
   test("wie later deelt, haalt eerst op en deelt dan ook", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
-    const b = await world.user("Bram");
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
     await a.write("knowledge/a.md", "A\n");
     await b.write("knowledge/b.md", "B\n");
     await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
@@ -56,12 +63,12 @@ describe("twee gebruikers op één brein", () => {
   });
 });
 
-describe("conflict", () => {
+describe("conflict (persoonlijk brein)", () => {
   test("niets gaat verloren, en 'Bewaar mijn versie apart' zet de map terug", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/korting.md": "Korting: 10%\n" });
-    const a = await world.user("Anna");
-    const b = await world.user("Bram");
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
     await a.write("knowledge/korting.md", "Korting: 15%\n");
     await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
     await b.write("knowledge/korting.md", "Korting: 20%\n");
@@ -71,7 +78,7 @@ describe("conflict", () => {
     expect(turn.status.conflictFiles).toEqual(["knowledge/korting.md"]);
     expect(turn.status.conflictBy).toBe("Anna");
     // B's version is still committed locally.
-    expect(await world.git.ok(["show", "HEAD:knowledge/korting.md"], { cwd: b.path })).toBe("Korting: 20%\n");
+    expect((await b.git(["show", "HEAD:knowledge/korting.md"])).stdout).toBe("Korting: 20%\n");
     // Updating pauses; the folder keeps B's version meanwhile.
     expect((await b.sync.prepareTurn()).state).toBe("conflict");
 
@@ -83,31 +90,12 @@ describe("conflict", () => {
   });
 });
 
-describe("niet vastgelegde wijzigingen bij bijwerken (review #5)", () => {
-  test("alleen lezen: een lokale wijziging blijft staan en de status zegt waarom er niet bijgewerkt is", async () => {
-    world = await createWorld();
-    await world.seed({ "knowledge/a.md": "a\n" });
-    const reader = await world.user("Lezer", { mode: "read_only" });
-    await reader.write("knowledge/a.md", "mijn aantekening\n");
-    await world.seed({ "knowledge/a.md": "a van het team\n" });
-    const status = await reader.sync.prepareTurn();
-    expect(status.state).toBe("error");
-    expect(status.error).toContain("knowledge/a.md");
-    expect(await readFile(join(reader.path, "knowledge/a.md"), "utf8")).toBe("mijn aantekening\n");
-    expect((await world.git.ok(["status", "--porcelain"], { cwd: reader.path })).trim()).toBe("M knowledge/a.md");
-    // Put back: the next update goes through.
-    await reader.write("knowledge/a.md", "a\n");
-    expect((await reader.sync.prepareTurn()).state).toBe("read_only");
-    expect(await readFile(join(reader.path, "knowledge/a.md"), "utf8")).toBe("a van het team\n");
-  });
-});
-
 describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
   test("wat na het conflict getypt is gaat mee; wat niet vast te leggen is, staat in _bewaard/", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/korting.md": "10%\n", "groot.bin": "klein\n" });
-    const a = await world.user("Anna");
-    const b = await world.user("Bram", { sizeLimitBytes: 64 });
+    const a = await world.device("Anna");
+    const b = await world.device("Bram", { sizeLimitBytes: 64 });
     await a.write("knowledge/korting.md", "15%\n");
     await a.sync.finishTurn({ title: "A", chatId: "a" });
     await b.write("knowledge/korting.md", "20%\n");
@@ -127,12 +115,12 @@ describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
   });
 });
 
-describe("Laat de AI het samenvoegen", () => {
+describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
   const conflicted = async () => {
     world = await createWorld();
     await world.seed({ "knowledge/korting.md": "# Korting\n\nStandaard: 10%\n", "knowledge/log.md": "# Log\n" });
-    const a = await world.user("Anna");
-    const b = await world.user("Bram");
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
     await a.write("knowledge/korting.md", "# Korting\n\nStandaard: 15%\n");
     await a.write("knowledge/a.md", "Van Anna\n");
     await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
@@ -192,13 +180,13 @@ describe("Laat de AI het samenvoegen", () => {
   });
 });
 
-describe("offline en zonder schrijfrechten", () => {
+describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
   test("offline blijven commits lokaal en worden later vanzelf gedeeld", async () => {
     world = await createWorld();
-    let offline = true;
-    const git = failing(world.git, (args) => offline && (args.includes("push") || args.includes("fetch"))
-      ? fail("ssh: Could not resolve hostname gitlab.com: Name or service not known\nfatal: Could not read from remote repository.") : null);
-    const a = await world.user("Anna", { git, retryDelaysMs: [50] });
+    let offline = false;
+    const git = failing(world.git, (args) => offline && (args.includes("push") || args.includes("fetch")) ? fail(offlineError) : null);
+    const a = await world.device("Anna", { git, retryDelaysMs: [50] });
+    offline = true;
     await a.write("knowledge/trein.md", "Geschreven in de trein.\n");
     const turn = await a.sync.finishTurn({ title: "Trein", chatId: "ses_t" });
     expect(turn).toMatchObject({ committed: true, shared: false });
@@ -211,34 +199,22 @@ describe("offline en zonder schrijfrechten", () => {
     a.sync.dispose();
   });
 
-  test("handmatig deelt ook na offline niet vanzelf; een retry wacht op een stille map (review #5)", async () => {
+  test("een retry na offline wacht op een stille map (review #5)", async () => {
     world = await createWorld();
-    let offline = true;
-    const git = failing(world.git, (args) => offline && (args.includes("push") || args.includes("fetch"))
-      ? fail("ssh: Could not resolve hostname gitlab.com: Name or service not known\nfatal: Could not read from remote repository.") : null);
-    const manual = await world.user("Mia", { git, mode: "manual", retryDelaysMs: [30] });
-    await manual.write("knowledge/m.md", "nog niet delen\n");
-    await manual.sync.finishTurn({ title: "M", chatId: "m" });
-    expect((await manual.sync.prepareTurn()).state).toBe("offline");
-    offline = false;
-    for (let attempt = 0; attempt < 40 && (await manual.sync.status()).state === "offline"; attempt += 1) await Bun.sleep(25);
-    await Bun.sleep(100);
-    expect((await manual.sync.status()).state).toBe("ahead");
-    expect(await onServer(world, "knowledge/m.md")).toBe("");
-    manual.sync.dispose();
-
-    offline = true;
+    let offline = false;
+    const git = failing(world.git, (args) => offline && (args.includes("push") || args.includes("fetch")) ? fail(offlineError) : null);
     let busy = true;
-    const auto = await world.user("Anna", { git, retryDelaysMs: [30], busy: async () => busy });
-    await auto.write("knowledge/a.md", "a\n");
-    expect((await auto.sync.finishTurn({ title: "A", chatId: "a" })).status.state).toBe("offline");
+    const a = await world.device("Anna", { git, retryDelaysMs: [30], busy: async () => busy });
+    offline = true;
+    await a.write("knowledge/a.md", "a\n");
+    expect((await a.sync.finishTurn({ title: "A", chatId: "a" })).status.state).toBe("offline");
     offline = false;
     await Bun.sleep(200);
     expect(await onServer(world, "knowledge/a.md")).toBe("");
     busy = false;
-    for (let attempt = 0; attempt < 80 && (await auto.sync.status()).state !== "synced"; attempt += 1) await Bun.sleep(25);
+    for (let attempt = 0; attempt < 80 && (await a.sync.status()).state !== "synced"; attempt += 1) await Bun.sleep(25);
     expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
-    auto.sync.dispose();
+    a.sync.dispose();
   });
 
   test("een beschermde branch geeft 'alleen lezen', de commit blijft", async () => {
@@ -246,50 +222,41 @@ describe("offline en zonder schrijfrechten", () => {
     let protectedBranch = true;
     const git = failing(world.git, (args) => protectedBranch && args.includes("push")
       ? fail("remote: GitLab: You are not allowed to push code to protected branches on this project.\nTo gitlab.com:team/brein.git\n ! [remote rejected] HEAD -> main (pre-receive hook declined)") : null);
-    const a = await world.user("Anna", { git });
+    const a = await world.device("Anna", { git });
     await a.write("knowledge/x.md", "x\n");
     const turn = await a.sync.finishTurn({ title: "X", chatId: "ses_x" });
     expect(turn.status).toMatchObject({ state: "read_only", ahead: 1 });
     protectedBranch = false;
     expect((await a.sync.share()).state).toBe("synced");
   });
-
-  test("modus alleen lezen: bijwerken wel, vastleggen nooit", async () => {
-    world = await createWorld();
-    const a = await world.user("Anna", { mode: "read_only" });
-    await a.write("knowledge/lokaal.md", "lokaal\n");
-    await world.seed({ "knowledge/nieuw.md": "nieuw\n" });
-    expect((await a.sync.prepareTurn()).state).toBe("read_only");
-    expect(existsSync(join(a.path, "knowledge/nieuw.md"))).toBe(true);
-    expect(await readFile(join(a.path, "knowledge/lokaal.md"), "utf8")).toBe("lokaal\n");
-    expect((await a.sync.finishTurn({ title: "x", chatId: "s" })).committed).toBe(false);
-    expect(await onServer(world, "knowledge/lokaal.md")).toBe("");
-  });
 });
 
-describe("wat er meegaat", () => {
-  test("alleen Markdown vanzelf, gewijzigde gedeelde bestanden wel, inbox en te groot nooit", async () => {
+describe("wat er meegaat (persoonlijk brein)", () => {
+  test("Markdown en eigen skills vanzelf; nooit wat geen Markdown is, te groot is, of een bijlage of agent van een chat, ook niet in een werkmap", async () => {
     world = await createWorld();
     await world.seed({ ".opencode/skills/pptx/maak.py": "print(1)\n" });
-    const a = await world.user("Anna", { sizeLimitBytes: 1000 });
+    const a = await world.device("Anna", { sizeLimitBytes: 1000 });
     await a.write("knowledge/ok.md", "ok\n");
     await a.write("presentatie.pptx", "binary");
     await a.write(".opencode/skills/pptx/maak.py", "print(2)\n");
     await a.write(".opencode/openwork/inbox/bijlage.md", "privé\n");
     await a.write("knowledge/groot.md", "x".repeat(2000));
+    // A werkmap (delen-op-verzoek fase 3): its notes go along, its chat attachments and agents never.
+    await a.write("10 Projects/Alfa/notulen.md", "# Notulen\n");
+    await a.write("10 Projects/Alfa/.opencode/openwork/inbox/bijlage.md", "privé\n");
+    await a.write("10 Projects/Alfa/.opencode/agents/helper.md", "agent\n");
+    await a.write("10 Projects/Alfa/.opencode/plugins/p.md", "plugin\n");
     const turn = await a.sync.finishTurn({ title: "Mix", chatId: "ses_m" });
     expect(turn.shared).toBe(true);
     const files = (await world.git.ok(["show", "--name-only", "--format=", "main"], { cwd: world.bare })).trim().split("\n").sort();
-    expect(files).toEqual([".opencode/skills/pptx/maak.py", "knowledge/ok.md"]);
-    expect(turn.status.unshared).toEqual([
-      { path: "knowledge/groot.md", reason: "too_large" },
-      { path: "presentatie.pptx", reason: "not_markdown" },
-    ]);
+    expect(files).toEqual([".opencode/skills/pptx/maak.py", "10 Projects/Alfa/notulen.md", "knowledge/ok.md"]);
+    // What is not Markdown is never part of a personal brain's history, not even reported (N5).
+    expect(turn.status.unshared).toEqual([{ path: "knowledge/groot.md", reason: "too_large" }]);
   });
 
   test("een geheim blokkeert de hele commit", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
     await a.write("knowledge/ok.md", "ok\n");
     await a.write("knowledge/notitie.md", "sleutel:\n-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n");
     const turn = await a.sync.finishTurn({ title: "Geheim", chatId: "ses_g" });
@@ -304,7 +271,7 @@ describe("wat er meegaat", () => {
 
   test("alle bestanden met een geheim staan in één melding, met regel, zonder de sleutel zelf", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
     const key = "sk-1234567890abcdefghijklmn";
     await a.write("knowledge/a.md", `# A\n\nAuthorization: Bearer ${key}\n`);
     await a.write("knowledge/b.md", "# B\nghp_abcdefghijklmnopqrstuvwxyz0123456789AB\n");
@@ -323,9 +290,10 @@ describe("wat er meegaat", () => {
     await a.write("knowledge/b.md", "# B\n");
     expect((await a.sync.finishTurn({ title: "Opgeruimd", chatId: "ses_g2" })).status.state).toBe("synced");
   });
+
   test("een buiten de chat opgelost geheim deelt met Opnieuw proberen; een weggehaald bestand laat het brein niet op Actie nodig staan (#23)", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
     const key = "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB";
     await a.write("knowledge/a.md", `# A\n${key}\n`);
     expect((await a.sync.finishTurn({ title: "x", chatId: "s" })).status).toMatchObject({ state: "error", repairable: false, fixInNotes: true });
@@ -339,9 +307,22 @@ describe("wat er meegaat", () => {
     // Nothing is left to record; the block is still over.
     expect(await a.sync.share()).toMatchObject({ state: "synced", error: null });
   });
+
+  test("een plugin of agent die de AI zelf maakt, gaat niet vanzelf mee", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write(".opencode/plugins/nieuw.js", "export default {}\n");
+    await a.write(".opencode/agents/nieuw.md", "agent\n");
+    await a.write("knowledge/x.md", "x\n");
+    const turn = await a.sync.finishTurn({ title: "x", chatId: "s" });
+    expect(turn.shared).toBe(true);
+    expect(await onServer(world, "knowledge/x.md")).toBe("x\n");
+    expect(await onServer(world, ".opencode/agents/nieuw.md")).toBe("");
+    expect(await onServer(world, ".opencode/plugins/nieuw.js")).toBe("");
+  });
 });
 
-describe("vertrouwen (plan §7.1)", () => {
+describe("vertrouwen in de gedeelde laag (plan §7.1, tot fase 4)", () => {
   test("een symlink wacht altijd op akkoord; hoofdletters omzeilen niets; rare namen stoppen het bijwerken (review #5)", async () => {
     world = await createWorld();
     await world.seed({ "plug/plugins/evil.js": "export default {}\n", ".OpenCode/Plugins/p.js": "x\n", "OpenCode.json": "{}\n" });
@@ -350,7 +331,7 @@ describe("vertrouwen (plan §7.1)", () => {
     await world.raw(["add", "-A"]);
     await world.raw(["commit", "-q", "-m", "link"]);
     await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
-    const a = await world.user("Anna");
+    const a = await world.layer("Anna");
     const status = await a.sync.status();
     expect(status.pendingTrust.map((item) => `${item.kind}:${item.path}`).sort()).toEqual(["config:OpenCode.json", "link:.opencode", "plugin:.OpenCode/Plugins/p.js"]);
     expect(await lstat(join(a.path, ".opencode")).catch(() => null)).toBeNull();
@@ -372,7 +353,7 @@ describe("vertrouwen (plan §7.1)", () => {
       ".opencode/commands/verwerk.md": "Verwerk $ARGUMENTS\n",
       ".opencode/agents/ruim.md": "agent\n",
     });
-    const a = await world.user("Anna");
+    const a = await world.layer("Anna");
     const status = await a.sync.status();
     expect(status.state).toBe("needs_trust");
     expect(status.pendingTrust.map((item) => `${item.kind}:${item.path}`).sort()).toEqual([
@@ -384,13 +365,9 @@ describe("vertrouwen (plan §7.1)", () => {
     }
     expect(existsSync(join(a.path, ".opencode/commands/verwerk.md"))).toBe(true);
 
-    // Sharing still works and keeps the excluded files on the server.
-    await a.write("knowledge/x.md", "x\n");
-    await a.sync.finishTurn({ title: "x", chatId: "s" });
-    expect(await onServer(world, ".opencode/plugins/p.js")).toBe("export default {}\n");
-
     const trusted = await a.sync.trust(status.pendingTrust.map((item) => item.path));
     expect(trusted.pendingTrust).toEqual([]);
+    expect(trusted.state).toBe("synced");
     expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(true);
     expect(a.sync.untrustedMcpServers).toEqual([]);
 
@@ -400,34 +377,24 @@ describe("vertrouwen (plan §7.1)", () => {
     expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(false);
     expect(existsSync(join(a.path, "opencode.json"))).toBe(true);
   });
-
-  test("een plugin die de AI zelf maakt, gaat niet vanzelf mee", async () => {
-    world = await createWorld();
-    const a = await world.user("Anna");
-    await a.write(".opencode/plugins/nieuw.js", "export default {}\n");
-    await a.write(".opencode/agents/nieuw.md", "agent\n");
-    await a.write("knowledge/x.md", "x\n");
-    const turn = await a.sync.finishTurn({ title: "x", chatId: "s" });
-    expect(turn.shared).toBe(true);
-    expect(await onServer(world, ".opencode/agents/nieuw.md")).toBe("");
-  });
 });
 
 describe("git-veiligheid (plan §7.4)", () => {
-  test("hooks in .git draaien niet bij de sync", async () => {
+  test("hooks in de geschiedenis van het persoonlijke brein draaien niet bij de sync", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
     const marker = join(world.root, "hook-ran");
-    await writeFile(join(a.path, ".git/hooks/pre-commit"), `#!/bin/sh\ntouch "${marker}"\n`);
-    await chmod(join(a.path, ".git/hooks/pre-commit"), 0o755);
+    await mkdir(join(a.gitDir, "hooks"), { recursive: true });
+    await writeFile(join(a.gitDir, "hooks/pre-commit"), `#!/bin/sh\ntouch "${marker}"\n`);
+    await chmod(join(a.gitDir, "hooks/pre-commit"), 0o755);
     await a.write("knowledge/x.md", "x\n");
     expect((await a.sync.finishTurn({ title: "x", chatId: "s" })).shared).toBe(true);
     expect(existsSync(marker)).toBe(false);
   });
 
-  test("een gewijzigde .git/config stopt alles tot 'Herstellen'", async () => {
+  test("een gewijzigde .git/config van de gedeelde laag stopt alles tot 'Herstellen'", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
+    const a = await world.layer("Anna");
     const config = join(a.path, ".git/config");
     await writeFile(config, `${await readFile(config, "utf8")}[core]\n\tfsmonitor = /tmp/evil\n`);
     await world.seed({ "knowledge/nieuw.md": "nieuw\n" });
@@ -442,18 +409,19 @@ describe("git-veiligheid (plan §7.4)", () => {
     expect(existsSync(join(a.path, "knowledge/nieuw.md"))).toBe(true);
   });
 
-  test("een andere remote of branch stopt de sync", async () => {
+  test("een andere remote of branch stopt de gedeelde laag", async () => {
     world = await createWorld();
-    const a = await world.user("Anna");
-    await world.git.ok(["checkout", "-q", "-b", "ander"], { cwd: a.path });
+    const a = await world.layer("Anna");
+    await a.git(["checkout", "-q", "-b", "ander"]);
     expect((await a.sync.prepareTurn()).error).toContain("andere versie");
     expect((await a.sync.repair()).state).toBe("synced");
   });
 
-  test("een herschreven gedeelde geschiedenis: niets wordt verstuurd", async () => {
+  test("een herschreven gedeelde geschiedenis: het persoonlijke brein verstuurt niets, de gedeelde laag werkt niet bij", async () => {
     world = await createWorld();
     await world.seed({ "knowledge/a.md": "a\n" }, "tweede");
-    const a = await world.user("Anna");
+    const a = await world.device("Anna");
+    const layer = await world.layer("Laag");
     // Someone force-pushes the server back one commit, outside BonzaiWork.
     const shared = (await world.raw(["rev-parse", "HEAD"])).stdout.trim();
     await world.raw(["reset", "-q", "--hard", "HEAD~1"]);
@@ -466,6 +434,8 @@ describe("git-veiligheid (plan §7.4)", () => {
     expect(turn.shared).toBe(false);
     expect(await onServer(world, "knowledge/b.md")).toBe("");
     expect(await onServer(world, "knowledge/a.md")).toBe("");
+    expect((await layer.sync.prepareTurn()).error).toContain("herschreven");
+    expect(existsSync(join(layer.path, "knowledge/a.md"))).toBe(true);
     // "Herstellen" checks again: still rewritten, still stopped.
     await a.sync.repair();
     expect((await a.sync.prepareTurn()).error).toContain("herschreven");
@@ -476,43 +446,130 @@ describe("git-veiligheid (plan §7.4)", () => {
     expect(after.error).toBeNull();
     expect((await a.sync.finishTurn({ title: "b", chatId: "s" })).shared).toBe(true);
     expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
+    await layer.sync.repair();
+    expect((await layer.sync.prepareTurn()).state).toBe("synced");
   });
 });
 
-describe("toevoegen", () => {
-  test("niet in een map die al iets bevat", async () => {
+describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
+  const head = async (layer: Device) => (await layer.git(["rev-parse", "HEAD"])).stdout.trim();
+
+  test("in de kloon komt nooit een eigen commit, ook niet na bijwerken met een lokale wijziging erin", async () => {
     world = await createWorld();
-    const target = join(world.root, "kapot");
-    await mkdir(target, { recursive: true });
-    await writeFile(join(target, "iets.md"), "x");
-    const notEmpty = await world.user("kapot").catch((error: unknown) => error);
-    expect(notEmpty).toBeInstanceOf(BrainCloneError);
-    expect(notEmpty instanceof BrainCloneError && notEmpty.problem).toBe("not_empty");
+    await world.seed({ "knowledge/a.md": "a\n" });
+    const layer = await world.layer("Laag");
+    await layer.write("knowledge/a.md", "mijn aantekening\n");
+    await layer.write("knowledge/lokaal.md", "lokaal\n");
+    await world.seed({ "knowledge/a.md": "a van het team\n", "knowledge/nieuw.md": "nieuw\n" });
+    const before = await head(layer);
+
+    // The team changed the same note: the update waits, nothing is recorded or overwritten.
+    const waiting = await layer.sync.prepareTurn();
+    expect(waiting.state).toBe("error");
+    expect(waiting.error).toContain("knowledge/a.md");
+    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("mijn aantekening\n");
+    expect(await head(layer)).toBe(before);
+    // Nothing a personal brain does after a turn touches the shared layer.
+    expect((await layer.sync.finishTurn({ title: "Beurt", chatId: "ses_1" })).committed).toBe(false);
+    await layer.sync.recordOwn();
+    await layer.sync.share();
+    expect(await head(layer)).toBe(before);
+
+    // Put back: the update goes through as a fast-forward; the local note stays, unrecorded.
+    await layer.write("knowledge/a.md", "a\n");
+    const after = await layer.sync.prepareTurn();
+    expect(after).toMatchObject({ state: "synced", ahead: 0, behind: 0, error: null });
+    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a van het team\n");
+    expect(existsSync(join(layer.path, "knowledge/nieuw.md"))).toBe(true);
+    expect((await layer.git(["status", "--porcelain"])).stdout.trim()).toBe("?? knowledge/lokaal.md");
+    expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
+    expect((await layer.git(["log", "--format=%an"])).stdout.trim().split("\n").every((name) => name === "Teamlid")).toBe(true);
+    expect(await onServer(world, "knowledge/lokaal.md")).toBe("");
   });
 
-  test("een lege repo: de eerste beurt maakt de eerste commit", async () => {
+  test("een eigen commit buiten BonzaiWork om wordt niet samengevoegd of verstuurd", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await layer.write("knowledge/eigen.md", "eigen\n");
+    await layer.git(["add", "-A"]);
+    await layer.git(["commit", "-q", "-m", "buiten BonzaiWork"]);
+    await world.seed({ "knowledge/team.md": "team\n" });
+    const status = await layer.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toContain("knowledge/eigen.md");
+    expect(await onServer(world, "knowledge/eigen.md")).toBe("");
+    expect(existsSync(join(layer.path, "knowledge/team.md"))).toBe(false);
+  });
+
+  test("wat alleen het persoonlijke brein doet, doet niets in de gedeelde laag", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    const before = await head(layer);
+    expect((await layer.sync.startAiMerge()).prompt).toBeNull();
+    expect((await layer.sync.keepMineApart()).branch).toBeNull();
+    expect((await layer.sync.restoreFile(before, "AGENTS.md")).state).toBe("synced");
+    expect((await layer.sync.revertCommit(before)).state).toBe("synced");
+    expect((await layer.sync.setExcluded(["knowledge"])).excluded).toEqual([]);
+    expect((await layer.sync.attachRemote(world.url)).state).toBe("synced");
+    expect(await head(layer)).toBe(before);
+    expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
+  });
+
+  test("offline zegt dat de gedeelde laag later bijgewerkt wordt, en werkt hem daarna vanzelf bij", async () => {
+    world = await createWorld();
+    let offline = false;
+    const git = failing(world.git, (args) => offline && args.includes("fetch") ? fail(offlineError) : null);
+    const layer = await world.layer("Laag", { git, retryDelaysMs: [50] });
+    offline = true;
+    await world.seed({ "knowledge/nieuw.md": "nieuw\n" });
+    const status = await layer.sync.prepareTurn();
+    expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.offlineShared });
+    offline = false;
+    for (let attempt = 0; attempt < 80 && (await layer.sync.status()).state !== "synced"; attempt += 1) await Bun.sleep(25);
+    expect((await layer.sync.status()).state).toBe("synced");
+    expect(existsSync(join(layer.path, "knowledge/nieuw.md"))).toBe(true);
+    layer.sync.dispose();
+  });
+});
+
+describe("een gedeelde laag ophalen (contract B9, B10)", () => {
+  const clone = (w: World, remote: string, git = w.git) => BrainSync.clone({
+    git, id: "ws_x", remote, path: join(w.root, "shared", "ws_x"), author: () => ({ name: "x", email: "x@example.invalid" }), save: async () => {},
+  });
+
+  test("een repository die geen teambrein is, wordt geweigerd en laat niets achter", async () => {
     world = await createWorld({ empty: true });
-    const a = await world.user("Anna");
-    expect((await a.sync.status()).state).toBe("synced");
-    await a.write("AGENTS.md", "# Nieuw brein\n");
-    const turn = await a.sync.finishTurn({ title: "Begin", chatId: "s" });
-    expect(turn.shared).toBe(true);
-    expect(await onServer(world, "AGENTS.md")).toBe("# Nieuw brein\n");
+    await world.seed({ "README.md": "# Iets anders\n", "src/index.ts": "export {};\n" });
+    const error = await clone(world, world.url).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(BrainCloneError);
+    expect(error instanceof BrainCloneError && error.problem).toBe("not_a_brain");
+    expect(error instanceof Error && error.message).toBe(SYNC_MESSAGES.notABrain);
+    expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
+  });
+
+  test("een lege repository waar niet naar verstuurd mag worden: niets blijft achter, niets is verstuurd", async () => {
+    world = await createWorld({ empty: true });
+    const git = failing(world.git, (args) => args.includes("push") ? fail("ERROR: Permission to team/brein.git denied to jan.") : null);
+    const error = await clone(world, world.url, git).catch((caught: unknown) => caught);
+    expect(error instanceof BrainCloneError && error.problem).toBe("read_only");
+    expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
+    expect((await world.git.run(["rev-parse", "--verify", "-q", "main"], { cwd: world.bare })).exitCode).not.toBe(0);
   });
 
   test("clonen van een plek die niet bestaat", async () => {
     world = await createWorld();
-    const error = await createWorldUserFrom(world, `file://${join(world.root, "bestaat-niet.git")}`).catch((caught: unknown) => caught);
+    const error = await clone(world, `file://${join(world.root, "bestaat-niet.git")}`).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(BrainCloneError);
     expect(error instanceof BrainCloneError && error.problem).toBe("not_found");
-    expect(existsSync(join(world.root, "nergens"))).toBe(false);
+    expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
+  });
+
+  test("een map die al iets bevat wordt nooit weggegooid door het ophalen", async () => {
+    world = await createWorld();
+    const target = join(world.root, "shared", "ws_x");
+    await mkdir(target, { recursive: true });
+    await writeFile(join(target, "iets.md"), "x");
+    expect(await clone(world, world.url).catch((caught: unknown) => caught)).toBeInstanceOf(Error);
+    expect(await readFile(join(target, "iets.md"), "utf8")).toBe("x");
   });
 });
-
-async function createWorldUserFrom(w: World, remote: string) {
-  const { BrainSync } = await import("../src/sync.ts");
-  return BrainSync.clone({
-    git: w.git, id: "x", kind: "project", mode: "auto", remote, path: join(w.root, "nergens"),
-    author: () => ({ name: "x", email: "x@example.invalid" }), save: async () => {},
-  });
-}
