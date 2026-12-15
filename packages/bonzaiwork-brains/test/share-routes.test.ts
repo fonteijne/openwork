@@ -24,6 +24,8 @@ type FakeHost = BrainsHost & { workspaceList: Array<{ id: string; path: string }
 
 function fakeHost(): FakeHost {
   const listeners = new Set<(activity: SessionActivity) => void>();
+  /** The chats that run per workspace, as the events said: what the engine would answer (ronde 8, V6). */
+  const running = new Map<string, Set<string>>();
   const host: FakeHost = {
     port: 4242, engineConfigDirectory: "/engine/config", readOnly: false, mcp: {}, workspaceList: [], parents: {},
     updateEngineMcp: async (servers) => { Object.assign(host.mcp, servers); return true; },
@@ -31,11 +33,17 @@ function fakeHost(): FakeHost {
     workspaces: () => host.workspaceList,
     reloadEngineProviders: async () => {},
     onSessionActivity: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
-    runningSessions: async () => [],
+    runningSessions: async (workspaceId) => [...running.get(workspaceId) ?? []],
     followSessions: async () => true,
     sessionInfo: async (id) => ({ id, title: "Een chat", parentId: host.parents[id] ?? null }),
     log: () => {},
-    emit: (activity) => { for (const listener of listeners) listener(activity); },
+    emit: (activity) => {
+      const chats = running.get(activity.workspaceId) ?? new Set<string>();
+      if (activity.state === "running") chats.add(activity.sessionId);
+      else chats.delete(activity.sessionId);
+      running.set(activity.workspaceId, chats);
+      for (const listener of listeners) listener(activity);
+    },
   };
   return host;
 }
@@ -396,16 +404,17 @@ test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar 
 });
 
 test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is: open en wachtende voorstellen blijven, en wat wacht gaat later alsnog (X2)", async () => {
-  const { host } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
+  const { host, clone } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
+  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   await writeFile(join(world.root, "offline"), "");
-  await tool(host, OFFER, "ses_alfa");
-  host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa2", state: "running" });
+  expect((await tool(host, OFFER, "ses_alfa")).text).toContain("De deelkaart staat");
   expect((await tool(host, { titel: "Nog open", notities: [{ pad: "b.md", inhoud: "# B\n" }] }, "ses_alfa2")).text).toContain("De deelkaart staat");
   const waiting = (await shares()).find((share) => share.chatId === "ses_alfa");
   expect((await call(`/bonzaiwork/brains/proposals/${String(waiting?.id)}`, { method: "POST", body: { decision: "accept", version: waiting?.version } })).body.share).toMatchObject({ state: "waiting" });
+  expect(await listed()).toContain(clone);
   const list = host.workspaceList;
   host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa");
-  await Bun.sleep(400);
+  await until(async () => !(await listed()).includes(clone), "the layer stops while its werkmap is not listed");
   expect((await shares()).map((share) => [share.chatId, share.state])).toEqual([["ses_alfa", "waiting"], ["ses_alfa2", "open"]]);
   host.workspaceList = list;
   await rm(join(world.root, "offline"));
