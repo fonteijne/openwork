@@ -246,7 +246,7 @@ export type ShareLine = { id: string; /** When the proposal was made. */ at: num
 
 /**
  * The lines the chat shows about its share proposals: shared, waiting, why nothing was shared, and what
- * the person declined. A failed attempt is dropped once a newer proposal stands on the card (B12); a
+ * the person declined (`declined`: those of this chat). A failed attempt is dropped once a newer proposal stands on the card (B12); a
  * wait stays, because it can still be taken back.
  */
 export function shareLines(shares: readonly ShareProposal[], declined: readonly DeclinedShare[], chatId: string): ShareLine[] {
@@ -259,9 +259,7 @@ export function shareLines(shares: readonly ShareProposal[], declined: readonly 
     if (notice.tone === "problem" && card && movedAt(card) > movedAt(share)) continue;
     lines.push({ id: share.id, at: share.at, notice, share });
   }
-  for (const entry of declined) {
-    if (entry.chatId === chatId) lines.push({ id: entry.id, at: entry.at, notice: declinedNotice(entry), share: null });
-  }
+  for (const entry of declined) lines.push({ id: entry.id, at: entry.at, notice: declinedNotice(entry), share: null });
   return lines.sort((a, b) => a.at - b.at);
 }
 

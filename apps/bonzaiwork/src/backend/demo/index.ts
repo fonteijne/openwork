@@ -27,7 +27,7 @@ import {
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
 import { keepPersonalProject } from "../personal";
 import { copy } from "~/copy";
-import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
+import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
 import { createDemoBrains } from "./brains";
@@ -677,6 +677,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     reset() {
       for (const controller of running.values()) controller.abort();
       writeLocal(storageKey, null);
+      // Seeded chats keep their ids: a line about a declined share must not show up in the fresh chat (V6).
+      removeLocalPrefix(DECLINED_SHARES_PREFIX);
       state = createSeed(Date.now(), options);
       today.reset();
       extras.reset();

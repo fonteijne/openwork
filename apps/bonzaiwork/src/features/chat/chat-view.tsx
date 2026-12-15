@@ -230,7 +230,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
   const turnStarts = useMemo(() => toItems(messages).flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [messages]);
-  const shareLines = useShareLines(props.chatId, turnStarts, turns.length);
+  const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   const awaitingFirstStep = running && lastItem?.kind === "user";

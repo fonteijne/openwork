@@ -718,9 +718,9 @@ describe("de kaart staat alleen in de chat van het voorstel", () => {
 });
 
 /** The lines of a chat's turns, each list under its turn (U1); by default one turn that began before every proposal. */
-function Lines(props: { chatId: string; starts?: number[] }) {
+function Lines(props: { chatId: string; starts?: number[]; projectId?: string }) {
   const starts = useMemo(() => props.starts ?? [NOW - 600_000], [props.starts]);
-  const turns = useShareLines(props.chatId, starts, starts.length);
+  const turns = useShareLines(props.projectId ?? "p-offertes", props.chatId, starts, starts.length);
   return (
     <>
       {turns.map((lines, turn) => (

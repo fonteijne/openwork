@@ -243,7 +243,7 @@ describe("linesByTurn (U1, V5)", () => {
   });
 
   it("verdeelt de regels over de beurten, en laat een afgewezen poging naast een gedeelde staan", () => {
-    const declined = { id: "share_twee", chatId: "c1", projectId: "p", title: "Tweede", at: 250, decidedAt: 260 };
+    const declined = { id: "share_twee", title: "Tweede", at: 250, decidedAt: 260 };
     const lines = shareLines([at(150)], [declined], "c1");
     const turns = linesByTurn(lines, [100, 200], 2);
     expect(turns.map((turn) => turn.map((line) => line.notice.tone))).toEqual([["done"], ["declined"]]);
