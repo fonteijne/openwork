@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
@@ -168,6 +168,9 @@ const SECRET_SCAN_LIMIT = 1024 * 1024;
 function splitNul(text: string): string[] {
   return text.split("\0").filter(Boolean);
 }
+
+/** What was on disk outside the history before own turns were replayed (`keepOutside`). */
+type Outside = { kind: "file"; content: Buffer; mode: number } | { kind: "link"; target: string };
 
 /** A file as git records it: its path and mode. */
 type TreeEntry = { path: string; mode: string };
@@ -588,16 +591,84 @@ export class BrainSync {
       this.problem = { kind: "error", cause: "local", message: await this.waitsOn(unrecorded) };
       return;
     }
-    const rebased = await this.run(["rebase", "-q", this.remoteRef()], { config: this.author() });
-    if (rebased.exitCode !== 0) {
-      const files = await this.conflictFiles();
-      const by = await this.lastAuthor(files);
-      await this.run(["rebase", "--abort"]);
-      this.problem = { kind: "conflict", message: SYNC_MESSAGES.conflict, files, by };
-      this.log("info", "brain update needs the user", { files });
-      return;
+    // Replaying the own turns writes over, and an abort removes, what they touched that is now outside the
+    // history (F2): an excluded note, a skill an older version shared. It is put back as it was, whatever happens.
+    const outside = await this.keepOutside(remote);
+    try {
+      const rebased = await this.run(["rebase", "-q", this.remoteRef()], { config: this.author() });
+      if (rebased.exitCode !== 0) {
+        const files = await this.conflictFiles();
+        const by = await this.lastAuthor(files);
+        await this.run(["rebase", "--abort"]);
+        this.problem = { kind: "conflict", message: SYNC_MESSAGES.conflict, files, by };
+        this.log("info", "brain update needs the user", { files });
+        return;
+      }
+    } finally {
+      await this.putBackOutside(outside);
     }
     await this.persist({ lastSyncedRemote: remote });
+  }
+
+  /**
+   * What the own turns that were not sent yet (`HEAD` not in `remote`) touched and that is on disk now but
+   * not in the history (F2): the bytes and mode of a regular file, or where a link points, read without
+   * following a link. Replaying those turns would write over it or remove it; `putBackOutside` puts it back.
+   */
+  private async keepOutside(remote: string): Promise<Map<string, Outside>> {
+    const kept = new Map<string, Outside>();
+    const own = await this.ok(["rev-list", "HEAD", "--not", remote]);
+    if (!own.trim()) return kept;
+    const touched = new Set(splitNul(await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id", "--name-only"], { input: own })));
+    const tracked = new Set(splitNul(await this.ok(["ls-files", "-z"])));
+    for (const path of touched) {
+      if (tracked.has(path)) continue;
+      const parts = path.split("/");
+      const info = await lstat(join(this.record.path, ...parts)).catch(() => null);
+      if (info?.isSymbolicLink()) {
+        kept.set(path, { kind: "link", target: await readlink(join(this.record.path, ...parts)) });
+      } else if (info?.isFile()) {
+        const content = await readPlainFile(this.record.path, parts);
+        if (content) kept.set(path, { kind: "file", content, mode: info.mode & 0o777 });
+        else this.log("warn", "a file outside the history could not be kept before an update", { path });
+      }
+    }
+    if (kept.size) this.log("info", "files outside the history kept before replaying own turns", { count: kept.size });
+    return kept;
+  }
+
+  /**
+   * Puts back what `keepOutside` kept, exactly, where it differs now: never through a link (a link in the way
+   * goes itself, a folder on the way must be a real folder), never over a folder.
+   */
+  private async putBackOutside(kept: ReadonlyMap<string, Outside>): Promise<void> {
+    for (const [path, outside] of kept) {
+      try {
+        const parts = path.split("/");
+        let folder = this.record.path;
+        for (const part of parts.slice(0, -1)) {
+          folder = join(folder, part);
+          if (await plainFolder(folder) !== "ok") throw new Error("a folder on the way is not a folder");
+        }
+        const target = join(folder, parts[parts.length - 1]);
+        const now = await lstat(target).catch(() => null);
+        if (outside.kind === "link") {
+          if (now?.isSymbolicLink() && await readlink(target) === outside.target) continue;
+        } else if (now?.isFile() && (now.mode & 0o777) === outside.mode) {
+          const content = await readPlainFile(this.record.path, parts);
+          if (content?.equals(outside.content)) continue;
+        }
+        if (now?.isDirectory()) throw new Error("a folder is in the way");
+        if (now) await unlink(target);
+        if (outside.kind === "link") await symlink(outside.target, target);
+        else {
+          await writeNewFile(target, outside.content);
+          await chmod(target, outside.mode);
+        }
+      } catch (error) {
+        this.log("error", "a file outside the history could not be put back after an update", { path, error: String(error) });
+      }
+    }
   }
 
   /**

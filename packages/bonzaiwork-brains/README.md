@@ -38,6 +38,10 @@ Twee soorten (`BrainKind`):
   patroon is, en zetten niets op schijf wat de regel weigert (een beurt die zoiets veranderde, wordt niet
   teruggedraaid); wat de AI bij "Laat de AI het samenvoegen" maakt, gaat door dezelfde regel voor het wordt
   vastgelegd.
+  Bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat: speelt het de eigen, nog niet
+  verstuurde beurten opnieuw af, dan worden vooraf de bytes (of het doel van een link) bewaard van elk pad dat die
+  beurten raken en dat nu op schijf staat zonder gevolgd te worden (een notitie in een map die daarna is uitgesloten,
+  een skill die een oudere versie deelde), en na afloop, gelukt of mislukt, precies zo teruggezet.
   Eigen skills en commando's blijven zo op het apparaat waar ze gemaakt zijn, en werken daar gewoon.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team

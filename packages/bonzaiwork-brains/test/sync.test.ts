@@ -1487,6 +1487,84 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
   });
 });
 
+describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat (fase 4, ronde 6, F2)", () => {
+  /**
+   * Device 2 (Bram) edits Prive/x.md offline and records it, then excludes Prive and edits on; device 1
+   * (Anna) excludes Prive too and shares that. Bram's update replays his own turns: a conflict.
+   */
+  const excludedOnBoth = async () => {
+    world = await createWorld();
+    await world.seed({ "Prive/x.md": "v1\n", "knowledge/a.md": "a\n" });
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await b.write("Prive/x.md", "v2\n");
+    await b.git(["add", "--", "Prive/x.md"]);
+    await b.git(["commit", "-q", "-m", "Offline\n\nVia BonzaiWork"]);
+    await b.sync.setExcluded(["Prive"]);
+    await b.write("Prive/x.md", "v3, de laatste\n");
+    await a.sync.setExcluded(["Prive"]);
+    await a.sync.share();
+    expect((await world.git.run(["cat-file", "-e", "main:Prive/x.md"], { cwd: world.bare })).exitCode).not.toBe(0);
+    const status = await b.sync.prepareTurn();
+    expect(status.state).toBe("conflict");
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+    return b;
+  };
+
+  test("een notitie in een map die op beide apparaten is uitgesloten: na het mislukte bijwerken staat de laatste versie er nog", async () => {
+    await excludedOnBoth();
+  });
+
+  test("ook na 'Bewaar mijn versie apart'", async () => {
+    const b = await excludedOnBoth();
+    const apart = await b.sync.keepMineApart();
+    expect(apart.branch).not.toBeNull();
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+  });
+
+  test("ook na 'Laat de AI het samenvoegen'", async () => {
+    const b = await excludedOnBoth();
+    const merge = await b.sync.startAiMerge();
+    if (merge.files.length) {
+      for (const file of merge.files) await b.write(file, "samengevoegd\n");
+      await b.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" });
+    }
+    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
+  });
+
+  /** A turn of an older version, not sent yet, that shared a skill along with a note; then the skill changed on. */
+  const oldTurnWithSkill = async (remote: Record<string, string>) => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const skill = ".opencode/skills/eigen/SKILL.md";
+    await a.write(skill, "---\nname: eigen\ndescription: Eigen\n---\nOud.\n");
+    await a.write("knowledge/a.md", "van mij\n");
+    await a.git(["add", "-f", "--", skill, "knowledge/a.md"]);
+    await a.git(["commit", "-q", "-m", "Oud\n\nVia BonzaiWork"]);
+    await a.write(skill, "---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+    await world.seed(remote, "ander apparaat");
+    return { a, skill };
+  };
+
+  test("een nog niet verstuurde beurt van vóór deze versie die een eigen skill raakte: na gelukt bijwerken staat de skill er zoals hij nu is", async () => {
+    const { a, skill } = await oldTurnWithSkill({ "knowledge/b.md": "b\n" });
+    const turn = await a.sync.finishTurn({ title: "Nu", chatId: "ses_n" });
+    expect(turn.status.error).toBeNull();
+    expect(await onServer(world, "knowledge/b.md")).toBe("b\n");
+    expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+  });
+
+  test("en na mislukt bijwerken ook", async () => {
+    const { a, skill } = await oldTurnWithSkill({ "knowledge/a.md": "van het andere apparaat\n" });
+    const turn = await a.sync.finishTurn({ title: "Nu", chatId: "ses_n" });
+    expect(turn.status.state).toBe("conflict");
+    expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+    const apart = await a.sync.keepMineApart();
+    expect(apart.branch).not.toBeNull();
+    expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
+  });
+});
+
 describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
   test("een .gitignore van B die een uitgesloten map, de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
     world = await createWorld();
