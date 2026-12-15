@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Backend, Message, QuestionRequest } from "../types";
 import { createDemoBackend } from "./index";
+import { planReply, type PlanContext, type Step } from "./replies";
 
 // The demo agent takes seconds per step, like the real one. Time runs on a ticker.
 const realInterval = globalThis.setInterval;
@@ -35,6 +36,22 @@ async function startDelen(backend: Backend, projectId: string, command: string, 
   return { chatId, question };
 }
 
+const userTexts = (messages: Message[]) => messages.filter((message) => message.role === "user").map((message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""));
+
+/**
+ * The seeded chats of a project, read from the demo itself (no name written out here): each with its
+ * title and what the person asked in it. `asked` holds two questions or more for the chat `/delen` is tried in.
+ */
+async function seededChats(backend: Backend, projectId: string): Promise<Array<{ id: string; title: string; asked: string[] }>> {
+  const { items } = await backend.chats.list(projectId, null);
+  return Promise.all(items.map(async (chat) => ({ id: chat.id, title: chat.title, asked: userTexts(await backend.chats.messages(projectId, chat.id)) })));
+}
+async function chatWithTwoQuestions(backend: Backend, projectId: string) {
+  const chat = (await seededChats(backend, projectId)).find((entry) => entry.asked.length >= 2);
+  if (!chat) throw new Error("geen chat met twee vragen in de demo");
+  return chat;
+}
+
 const textOf = (messages: Message[]) => messages.filter((message) => message.role === "assistant").flatMap((message) => message.parts).map((part) => (part.type === "text" ? part.text : "")).join("");
 
 describe("demo: /delen en /share", () => {
@@ -48,17 +65,21 @@ describe("demo: /delen en /share", () => {
 
   it("speelt een vraag met de onderwerpen van deze chat en zet dan een voorstel in die chat", async () => {
     const backend = demo();
-    const { chatId, question } = await startDelen(backend, "p-offertes", "delen", "c-vandijk");
+    const seeded = await chatWithTwoQuestions(backend, "p-offertes");
+    const { chatId, question } = await startDelen(backend, "p-offertes", "delen", seeded.id);
     const [field] = question.fields;
     expect(field?.multiple).toBe(true);
     expect(field?.title).toBe("Delen met het team");
     // De vraag zelf staat in de beschrijving; de titel herhaalt hem niet (A11).
     expect(field?.description).toBe("Wat gaat er naar het team van dit project?");
-    // De opties komen uit wat in deze chat gevraagd is (U7), niet uit een vast overleg.
-    expect(field?.options.map((option) => option.label)).toEqual(["Offerte voor Bakkerij Van Dijk", "Korte begeleidende mail aan Marieke"]);
+    // De opties komen uit wat in deze chat gevraagd is (U7), niet uit een vast overleg: één per vraag, in volgorde.
+    const options = field?.options ?? [];
+    expect(options).toHaveLength(2);
+    options.forEach((option, index) => expect(option.description).toContain(`Uit je vraag: ${(seeded.asked[index] ?? "").slice(0, 30)}`));
     expect(JSON.stringify(field)).not.toMatch(/lancering/i);
+    const [firstLabel, secondLabel] = options.map((option) => option.label);
     expect(await backend.brains.shares()).toEqual([]);
-    await backend.interactions.replyQuestion("p-offertes", chatId, question.id, [["Korte begeleidende mail aan Marieke"]]);
+    await backend.interactions.replyQuestion("p-offertes", chatId, question.id, [[secondLabel ?? ""]]);
     const [share] = await until(async () => {
       const list = await backend.brains.shares();
       return list.length ? list : null;
@@ -67,9 +88,9 @@ describe("demo: /delen en /share", () => {
     expect(share?.notes).toHaveLength(2);
     // Alleen het gekozen onderwerp staat in de notitie, het andere niet.
     const meeting = share?.notes[0]?.content ?? "";
-    expect(share?.notes[0]?.path).toContain("Offerte onderhoudscontract Bakkerij Van Dijk");
-    expect(meeting).toContain("## Korte begeleidende mail aan Marieke");
-    expect(meeting).not.toContain("## Offerte voor Bakkerij Van Dijk");
+    expect(share?.notes[0]?.path).toContain(seeded.title);
+    expect(meeting).toContain(`## ${secondLabel}`);
+    expect(meeting).not.toContain(`## ${firstLabel}`);
     expect(share?.notes[1]).toMatchObject({ path: "_system/Index.md", appends: true });
     // De agent zegt alleen dat de kaart klaarstaat, nooit dat het gedeeld is.
     const text = await until(async () => {
@@ -81,10 +102,18 @@ describe("demo: /delen en /share", () => {
 
   it("biedt in een andere chat andere opties aan, en geen optie die de andere omvat (U7)", async () => {
     const backend = demo();
-    const { question } = await startDelen(backend, "p-offertes", "delen", "c-index");
+    const seeded = await chatWithTwoQuestions(backend, "p-offertes");
+    const other = (await seededChats(backend, "p-offertes")).find((entry) => entry.id !== seeded.id && entry.asked.length > 0);
+    if (!other) throw new Error("geen tweede chat in de demo");
+    const { question } = await startDelen(backend, "p-offertes", "delen", other.id);
     const labels = question.fields[0]?.options.map((option) => option.label) ?? [];
     expect(labels.length).toBeGreaterThan(0);
-    expect(labels.join(" ")).not.toMatch(/lancering|Van Dijk/i);
+    expect(labels.join(" ")).not.toMatch(/lancering/i);
+    // Niets uit de andere chat: geen van zijn vragen en niet zijn titel.
+    for (const label of labels) {
+      expect(label).not.toBe(seeded.title);
+      for (const asked of seeded.asked) expect(asked.includes(label)).toBe(false);
+    }
     // Geen label dat een ander omvat.
     for (const label of labels) for (const other of labels) if (label !== other) expect(label.includes(other)).toBe(false);
     expect(labels.join(" ").toLowerCase()).not.toContain("helemaal");
@@ -130,8 +159,10 @@ describe("demo: /delen en /share", () => {
 
   it("een tweede /delen in dezelfde chat voegt de regel in _system/Index.md niet nog een keer toe (U7)", async () => {
     const backend = demo();
-    const first = await startDelen(backend, "p-offertes", "delen", "c-vandijk");
-    await backend.interactions.replyQuestion("p-offertes", first.chatId, first.question.id, [["Offerte voor Bakkerij Van Dijk"]]);
+    const seeded = await chatWithTwoQuestions(backend, "p-offertes");
+    const first = await startDelen(backend, "p-offertes", "delen", seeded.id);
+    const [firstLabel, secondLabel] = first.question.fields[0]?.options.map((option) => option.label) ?? [];
+    await backend.interactions.replyQuestion("p-offertes", first.chatId, first.question.id, [[firstLabel ?? ""]]);
     const [one] = await until(async () => {
       const list = await backend.brains.shares();
       return list.length ? list : null;
@@ -144,7 +175,7 @@ describe("demo: /delen en /share", () => {
 
     await backend.chats.send("p-offertes", first.chatId, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
     const second = await until(async () => (await backend.interactions.questions("p-offertes", first.chatId))[0], "de tweede vraag");
-    await backend.interactions.replyQuestion("p-offertes", first.chatId, second.id, [["Korte begeleidende mail aan Marieke"]]);
+    await backend.interactions.replyQuestion("p-offertes", first.chatId, second.id, [[secondLabel ?? ""]]);
     const [two] = await until(async () => {
       const list = (await backend.brains.shares()).filter((entry) => entry.state === "open");
       return list.length ? list : null;
@@ -164,5 +195,78 @@ describe("demo: Stoppen bij een vraag (G1)", () => {
     expect(textOf(await backend.chats.messages("p-offertes", chatId))).toBe("");
     expect(await backend.brains.shares()).toEqual([]);
     expect((await backend.chats.list("p-offertes", null)).items.find((chat) => chat.id === chatId)?.status).toBe("idle");
+  });
+});
+
+/** V8: what the demo agent offers follows exactly what was chosen, and two chats never write one note. */
+describe("demo: /delen kiest precies wat gekozen is (V8)", () => {
+  const context = (patch: Partial<PlanContext> = {}): PlanContext => ({
+    hasConnection: () => false,
+    projectName: "Alfa",
+    today: "2026-12-15",
+    sharedLayer: true,
+    chatTitle: "Overleg",
+    earlier: [],
+    takenPath: () => false,
+    ...patch,
+  });
+  /** The question of `/delen`, answered with `answers`: the offer of the `brein_delen` step that follows. */
+  function offerFor(ctx: PlanContext, answers: string[]) {
+    const question = planReply("/delen", ctx).steps.find((step): step is Extract<Step, { kind: "question" }> => step.kind === "question");
+    if (!question) throw new Error("geen vraag");
+    const offer = question.follow(answers).flatMap((step) => (step.kind === "tool" && step.share ? [step.share] : []))[0];
+    if (!offer) throw new Error("geen voorstel");
+    return { question, offer };
+  }
+  const meetingOf = (offer: ReturnType<typeof offerFor>["offer"]) => {
+    const note = offer.notes[0];
+    return note && "content" in note ? note : null;
+  };
+
+  it("een label dat deel is van een ander label wordt niet ongevraagd meegekozen", () => {
+    const ctx = context({ earlier: ["Begroting", "Begroting voor de lancering"] });
+    const { question, offer } = offerFor(ctx, ["Begroting voor de lancering"]);
+    expect(question.field.options.map((option) => option.label)).toEqual(["Begroting", "Begroting voor de lancering"]);
+    const content = meetingOf(offer)?.content ?? "";
+    expect(content).toContain("## Begroting voor de lancering");
+    expect(content).not.toMatch(/## Begroting\n/);
+  });
+
+  it("een lege titel geeft geen leeg label, en een leeg antwoord kiest niets mee", () => {
+    const { question, offer } = offerFor(context({ chatTitle: "" }), ["Eigen aantekening"]);
+    expect(question.field.options.every((option) => option.label.trim().length > 0)).toBe(true);
+    expect(meetingOf(offer)?.content).toContain("## Aantekening\n\nEigen aantekening");
+  });
+
+  it("een eigen antwoord naast een gekozen onderwerp komt er ook in", () => {
+    const { offer } = offerFor(context({ earlier: ["Begroting voor de lancering"] }), ["Begroting voor de lancering", "En de planning"]);
+    const content = meetingOf(offer)?.content ?? "";
+    expect(content).toContain("## Begroting voor de lancering");
+    expect(content).toContain("En de planning");
+  });
+
+  it("is de plek van de notitie al van een andere chat, dan krijgt deze notitie een eigen naam, ook in de Index", () => {
+    const taken = "10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg.md";
+    const { offer } = offerFor(context({ takenPath: (path) => path === taken }), ["Overleg"]);
+    expect(meetingOf(offer)?.path).toBe("10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg 2.md");
+    const index = offer.notes[1];
+    expect(index && "append" in index ? index.append : "").toContain("2026-12-15 Overleg 2.md");
+  });
+
+  it("twee chats met dezelfde titel op dezelfde dag overschrijven elkaars notitie niet", async () => {
+    const backend = demo();
+    const paths: string[] = [];
+    for (const round of [1, 2]) {
+      const { chatId, question } = await startDelen(backend, "p-offertes", "delen");
+      await backend.interactions.replyQuestion("p-offertes", chatId, question.id, [[question.fields[0]?.options[0]?.label ?? ""]]);
+      const share = await until(async () => (await backend.brains.shares()).find((entry) => entry.chatId === chatId && entry.state === "open"), `voorstel ${round}`);
+      // Een nieuwe notitie, niet een wijziging van die van de andere chat.
+      expect(share.notes[0]?.previous).toBeNull();
+      paths.push(share.notes[0]?.path ?? "");
+      const done = backend.brains.decideShare(share.id, "accept", share.version);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect((await done).state).toBe("shared");
+    }
+    expect(new Set(paths).size).toBe(2);
   });
 });

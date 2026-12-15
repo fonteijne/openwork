@@ -1,0 +1,287 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Backend, ShareNote, ShareProposal } from "~/backend/types";
+import { copy } from "~/copy";
+import { CHANGE_WAIT_MS } from "~/features/brain/share-model";
+
+Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+let host: HTMLElement;
+let root: Root;
+
+const textOf = () => document.body.textContent ?? "";
+
+async function settle(ms = 50) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+async function until(check: () => boolean, timeoutMs = 8000) {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeoutMs) throw new Error(`until: timed out\n${textOf().slice(0, 800)}`);
+    await settle(40);
+  }
+}
+
+const NOW = Date.now();
+
+/**
+ * The seeded chat of "p-offertes" with two questions, read from the demo (no name written out here), and
+ * its second question: an undo there hides the last turn.
+ */
+let CHAT = "";
+let SECOND_QUESTION = "";
+beforeAll(async () => {
+  const { createDemoBackend } = await import("~/backend/demo");
+  const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+  for (const chat of (await backend.chats.list("p-offertes", null)).items) {
+    const questions = (await backend.chats.messages("p-offertes", chat.id)).filter((message) => message.role === "user");
+    const second = questions[1];
+    if (second) {
+      CHAT = chat.id;
+      SECOND_QUESTION = second.id;
+      return;
+    }
+  }
+  throw new Error("geen chat met twee vragen in de demo");
+});
+const LONG: ShareNote = { path: "10 Projects/Alfa/Lang.md", content: Array.from({ length: 30 }, (_, i) => `Regel ${i + 1}`).join("\n"), previous: null, appends: false };
+const open = (patch: Partial<ShareProposal> = {}): ShareProposal => ({
+  id: "share_000000000001", projectId: "p-offertes", chatId: CHAT, title: "Overleg over Alfa",
+  notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }],
+  version: "v1", author: { name: "De planner", email: "planner@voorbeeld.nl" }, at: NOW, state: "open", outcome: null,
+  ...patch,
+});
+
+const delay = (ms: number | undefined) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+
+/** `sharesAfter` / `messagesAfter`: that answer comes only after this many ms, so the other is there first. */
+async function render(shares: ShareProposal[], options: { sharesAfter?: number; messagesAfter?: number; revertTo?: string } = {}) {
+  // A project's runtime is kept per project for the whole app: each test loads the modules afresh, so
+  // its messages come from this test's backend (and its timing), not from the test before.
+  vi.resetModules();
+  const [{ BackendProvider }, { createDemoBackend }, { ProjectRuntimeProvider }, { SessionView }] = await Promise.all([
+    import("~/backend/context"),
+    import("~/backend/demo"),
+    import("../project/runtime"),
+    import("./chat-view"),
+  ]);
+  const base = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+  const backend: Backend = {
+    ...base,
+    chats: {
+      ...base.chats,
+      messages: async (projectId, chatId) => {
+        await delay(options.messagesAfter);
+        return base.chats.messages(projectId, chatId);
+      },
+    },
+    brains: {
+      ...base.brains,
+      shares: async () => {
+        await delay(options.sharesAfter);
+        return structuredClone(shares);
+      },
+    },
+  };
+  if (options.revertTo) await backend.chats.revert("p-offertes", CHAT, options.revertTo);
+  const project = (await backend.projects.list()).find((entry) => entry.id === "p-offertes");
+  if (!project) throw new Error("project missing");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <BackendProvider backend={backend}>
+          <ProjectRuntimeProvider projectId="p-offertes">
+            <SessionView project={project} chatId={CHAT} />
+          </ProjectRuntimeProvider>
+        </BackendProvider>
+      </QueryClientProvider>,
+    );
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState({}, "", "/");
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  document.body.innerHTML = "";
+});
+
+const scroller = () => document.querySelector<HTMLElement>('[data-testid="chat-scroller"]');
+const card = () => document.querySelector<HTMLElement>('[data-testid="share-card"]');
+
+/** A layout for happy-dom: the chat's scroll area starts at 100 px, the share card at 900 px. */
+function layout() {
+  return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const top = this.getAttribute("data-testid") === "chat-scroller" ? 100 : this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card" ? 900 : 0;
+    return DOMRect.fromRect({ x: 0, y: top, width: 800, height: 10 });
+  });
+}
+
+describe("de deelkaart in de chat", { timeout: 30_000 }, () => {
+  it("brengt de bovenkant van een nieuw voorstel in beeld met alleen de scroller van de chat, nooit met scrollIntoView (V1)", async () => {
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const rect = layout();
+    try {
+      await render([open()]);
+      await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
+      await settle(200);
+      expect(intoView).not.toHaveBeenCalled();
+      expect(document.documentElement.scrollTop).toBe(0);
+      expect(document.querySelector<HTMLElement>("main")?.scrollTop).toBe(0);
+    } finally {
+      rect.mockRestore();
+      intoView.mockRestore();
+    }
+  });
+});
+
+const buttonNamed = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim().startsWith(label)) ?? null;
+const tab = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((entry) => entry.textContent?.startsWith(label)) ?? null;
+async function press(target: HTMLElement | null) {
+  if (!target) throw new Error("niets om op te klikken");
+  await act(async () => {
+    target.click();
+  });
+  await settle();
+}
+
+describe("Antwoord en Bronnen houden de kaart vast (V4)", { timeout: 30_000 }, () => {
+  it("Antwoord → Bronnen → Antwoord: wat uitgeklapt was blijft open en de kaart wacht niet opnieuw", async () => {
+    await render([open({ notes: [LONG] })]);
+    await until(() => card() !== null);
+    await settle(CHANGE_WAIT_MS + 50);
+    await press(buttonNamed(copy.share.showAll));
+    expect(buttonNamed(copy.share.share)?.disabled).toBe(false);
+    await press(tab(copy.ui2.session.tabs.sources));
+    await press(tab(copy.ui2.session.tabs.answer));
+    expect(card()).not.toBeNull();
+    expect(document.querySelector('[data-collapsed="true"]')).toBeNull();
+    // Geen nieuwe wachttijd: de kaart is dezelfde, met hetzelfde voorstel.
+    expect(buttonNamed(copy.share.share)?.disabled).toBe(false);
+  });
+
+  for (const [order, timing] of [["het voorstel eerst", { messagesAfter: 600 }], ["de berichten eerst", { sharesAfter: 600 }]] as const) {
+    it(`een chat met een open voorstel opent bij de bovenkant van de kaart, met ${order}`, async () => {
+      const rect = layout();
+      try {
+        await render([open()], timing);
+        await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
+        await settle(200);
+        expect(scroller()?.scrollTop).toBe(900 - 100 - 32);
+      } finally {
+        rect.mockRestore();
+      }
+    });
+  }
+});
+
+describe("een open voorstel onder Bronnen (V3)", { timeout: 30_000 }, () => {
+  const waiting = () => document.querySelector<HTMLElement>('[data-testid="share-pending"]');
+
+  it("zegt in de dock dat er een voorstel wacht, en de knop brengt naar Antwoord en de bovenkant van de kaart", async () => {
+    const rect = layout();
+    try {
+      await render([open()]);
+      await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
+      // In Antwoord staat de kaart zelf: geen regel in de dock.
+      expect(waiting()).toBeNull();
+      await press(tab(copy.ui2.session.tabs.sources));
+      expect(waiting()?.textContent).toContain(copy.share.pending("Overleg over Alfa"));
+      expect(document.querySelector('[data-testid="composer-dock"]')?.contains(waiting())).toBe(true);
+      // Eén kaart, niet een tweede in de dock.
+      expect(document.querySelectorAll('[data-testid="share-card"]')).toHaveLength(1);
+      scroller()?.scrollTo({ top: 0 });
+      await press(buttonNamed(copy.share.review));
+      expect(tab(copy.ui2.session.tabs.answer)?.getAttribute("aria-selected")).toBe("true");
+      expect(waiting()).toBeNull();
+      expect(scroller()?.scrollTop).toBe(900 - 100 - 32);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("zonder voorstel staat er niets in de dock", async () => {
+    await render([]);
+    await until(() => document.querySelector('[data-role="user"]') !== null);
+    await press(tab(copy.ui2.session.tabs.sources));
+    expect(waiting()).toBeNull();
+  });
+});
+
+describe("de regel over een deelpoging na terugdraaien (V5)", { timeout: 30_000 }, () => {
+  const shared = () => open({ state: "shared", outcome: { at: NOW, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false } });
+  const lines = () => document.querySelectorAll('[data-testid="share-turn-line"]');
+
+  it("staat onder zijn beurt zolang die in beeld is", async () => {
+    await render([shared()]);
+    await until(() => lines().length > 0);
+    expect(lines()).toHaveLength(1);
+  });
+
+  it("staat er niet als zijn beurt is teruggedraaid, ook niet onder een eerdere beurt", async () => {
+    // De tweede vraag en het antwoord erop zijn teruggedraaid; het voorstel kwam in dat antwoord.
+    await render([shared()], { revertTo: SECOND_QUESTION });
+    await until(() => document.querySelector('[data-role="user"]') !== null && textOf().includes(copy.chat.revertedBanner));
+    await settle(300);
+    expect(lines()).toHaveLength(0);
+  });
+});
+
+describe("Naar nieuwste bericht en de deelkaart (V7)", { timeout: 30_000 }, () => {
+  /** The scroll area runs from 100 to 700 px and holds 3000 px; the card starts 900 px into it. */
+  function scrolling() {
+    return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const area = scroller();
+      if (this === area) return DOMRect.fromRect({ x: 0, y: 100, width: 800, height: 600 });
+      const isCard = this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card";
+      return DOMRect.fromRect({ x: 0, y: isCard ? 100 + 900 - (area?.scrollTop ?? 0) : 0, width: 800, height: isCard ? 400 : 10 });
+    });
+  }
+  const jump = () => buttonNamed(copy.chat.jumpToLatest);
+  async function scrollTo(top: number) {
+    const area = scroller();
+    if (!area) throw new Error("geen scroller");
+    area.scrollTop = top;
+    await act(async () => {
+      area.dispatchEvent(new Event("scroll"));
+    });
+    await settle();
+  }
+
+  it("staat er niet zolang de kaart in beeld is, en komt terug als de kaart uit beeld is", async () => {
+    const rect = scrolling();
+    try {
+      await render([open()]);
+      await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
+      const area = scroller();
+      if (!area) throw new Error("geen scroller");
+      Object.defineProperty(area, "scrollHeight", { configurable: true, get: () => 3000 });
+      Object.defineProperty(area, "clientHeight", { configurable: true, get: () => 600 });
+      // De kaart staat in beeld, het einde niet: geen knop over de tekst van de kaart.
+      await scrollTo(800);
+      expect(jump()).toBeNull();
+      await scrollTo(1100);
+      expect(jump()).toBeNull();
+      // Ver omhoog gescrold: de kaart is uit beeld, de knop helpt weer.
+      await scrollTo(0);
+      expect(jump()).not.toBeNull();
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
