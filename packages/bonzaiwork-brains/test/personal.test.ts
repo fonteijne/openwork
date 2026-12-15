@@ -48,6 +48,8 @@ describe("paden en instructies", () => {
     expect(await reason("dagboek/2026-10-30.md")).toContain("uitgesloten");
     expect(await reason(".obsidian/x.md")).toContain("uitgesloten");
     expect(await reason(".opencode/openwork/inbox/bijlage.md")).toContain("uitgesloten");
+    // A werkmap's own chat attachments too (delen-op-verzoek fase 3).
+    expect(await reason("10 Projects/Alfa/.opencode/openwork/inbox/bijlage.md")).toContain("uitgesloten");
     expect(await reason("link/geheim.md")).toContain("buiten");
   });
 

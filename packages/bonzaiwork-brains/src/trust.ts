@@ -100,16 +100,18 @@ const EXCLUDE_END = "# <<< BonzaiWork";
  * Local-only ignores in .git/info/exclude (plan §4.1): chat attachments, OS
  * clutter, and new risky files, so an AI-made plugin is
  * never shared by itself. Tracked files there still update via `add -u`.
+ * Chat attachments, agents and plugins count in every folder, not only at the root: a werkmap in
+ * the personal brain (`10 Projects/<map>/`) has its own (delen-op-verzoek fase 3).
  */
 export const LOCAL_EXCLUDES = [
-  "/.opencode/openwork/inbox/",
+  "**/.opencode/openwork/inbox/",
   ".DS_Store",
   "Thumbs.db",
   "/_bewaard/",
-  "/.opencode/plugin/",
-  "/.opencode/plugins/",
-  "/.opencode/agent/",
-  "/.opencode/agents/",
+  "**/.opencode/plugin/",
+  "**/.opencode/plugins/",
+  "**/.opencode/agent/",
+  "**/.opencode/agents/",
   "/_tools/",
   "/opencode.json",
   "/opencode.jsonc",

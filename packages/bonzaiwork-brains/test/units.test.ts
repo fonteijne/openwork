@@ -59,7 +59,7 @@ describe("vertrouwen", () => {
     const once = withLocalExcludes("# eigen regel\n*.log\n");
     expect(withLocalExcludes(once)).toBe(once);
     expect(once.startsWith("# eigen regel\n*.log\n# >>> BonzaiWork")).toBe(true);
-    expect(once).toContain("/.opencode/openwork/inbox/");
+    expect(once).toContain("**/.opencode/openwork/inbox/");
   });
 });
 

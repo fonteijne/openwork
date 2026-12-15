@@ -93,7 +93,8 @@ export async function brainPath(root: string, requested: string, excluded: reado
   const segments = path.split("/");
   const blocked = [...ALWAYS_EXCLUDED_FOLDERS, ...excluded].map((folder) => folder.replace(/^\/+|\/+$/g, "").toLowerCase());
   if (segments.some((segment) => segment.toLowerCase() === ".git")
-    || path.toLowerCase().startsWith(".opencode/openwork/inbox/")
+    // Chat attachments, also those of a werkmap (`10 Projects/<map>/.opencode/openwork/inbox/`).
+    || `/${path.toLowerCase()}`.includes("/.opencode/openwork/inbox/")
     || blocked.some((folder) => folder && (path.toLowerCase() === folder || path.toLowerCase().startsWith(`${folder}/`)))) {
     return { ok: false, reason: "Deze map is uitgesloten; daar lees of schrijf je niet." };
   }
