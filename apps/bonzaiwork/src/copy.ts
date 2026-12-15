@@ -1348,6 +1348,11 @@ export const copy = {
     removed: "Weg",
     /** After a changed line that does not end the usual way, so a change of only the line ending shows (B8). */
     lineEnd: { crlf: "regeleinde van Windows", none: "geen regeleinde" },
+    /** After a changed line that ends in spaces or tabs, so a change of only those shows (V9). */
+    trailing: (spaces: number, tabs: number) => {
+      const parts = [spaces ? (spaces === 1 ? "1 spatie" : `${spaces} spaties`) : null, tabs ? (tabs === 1 ? "1 tab" : `${tabs} tabs`) : null].filter((part) => part !== null);
+      return `eindigt op ${parts.join(" en ")}`;
+    },
     unchangedLines: (count: number) => (count === 1 ? "1 regel ongewijzigd" : `${count} regels ongewijzigd`),
     empty: "Deze notitie is leeg.",
     showWhole: "Hele notitie tonen",

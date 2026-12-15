@@ -161,6 +161,23 @@ describe("de deelkaart: wat erop staat is wat er gaat", () => {
     expect(diffs[1]?.textContent).toContain(copy.share.lineEnd.crlf);
   });
 
+  it("maakt een verschil van alleen spaties of tabs aan het eind van een regel zichtbaar, zonder de tekst te veranderen (V9)", async () => {
+    const notes: ShareNote[] = [{ path: "Spaties.md", content: "# Kop\nRegel  \nTab\t\n", previous: "# Kop\nRegel\nTab\n", appends: false }];
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="share-diff"] > div')];
+    const added = rows.filter((row) => row.className.includes("bg-green-3"));
+    // De tekst zelf staat er teken voor teken, met de spaties en de tab.
+    expect(added.map((row) => row.querySelector('[data-verbatim="true"]')?.textContent)).toEqual(["Regel  ", "Tab\t"]);
+    // Wat er aan het eind staat, is gemarkeerd en benoemd.
+    expect(added.map((row) => row.querySelector("[data-trailing]")?.textContent)).toEqual(["  ", "\t"]);
+    expect(added[0]?.textContent).toContain(copy.share.trailing(2, 0));
+    expect(added[1]?.textContent).toContain(copy.share.trailing(0, 1));
+    // De oude regels hebben niets aan het eind: daar staat geen markering.
+    const removed = rows.filter((row) => row.className.includes("bg-red-3"));
+    expect(removed.every((row) => row.querySelector("[data-trailing]") === null)).toBe(true);
+  });
+
   it("heeft geen veld om de tekst te bewerken", async () => {
     const { backend } = stub([share()]);
     await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);

@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -299,5 +299,21 @@ describe("de regel na het delen noemt de notities (U5)", () => {
   it("valt terug op de korte zin als er geen notities meer zijn (24 uur na de uitkomst)", () => {
     expect(text()).toBe("Gedeeld met het team");
     expect(noteTitle("a/b/Notitie.MD")).toBe("Notitie");
+  });
+});
+
+describe("trailingWhitespace (V9)", () => {
+  it("splitst spaties en tabs aan het eind af, en samen is het de regel zoals hij is", () => {
+    for (const line of ["Regel  ", "Tab\t", "Gemengd \t ", "Geen", "", "   "]) {
+      const { body, trailing } = trailingWhitespace(line);
+      expect(body + trailing).toBe(line);
+    }
+    expect(trailingWhitespace("Gemengd \t ")).toEqual({ body: "Gemengd", trailing: " \t ", spaces: 2, tabs: 1 });
+    expect(trailingWhitespace("Geen")).toEqual({ body: "Geen", trailing: "", spaces: 0, tabs: 0 });
+  });
+
+  it("noemt wat er aan het eind staat", () => {
+    expect(copy.share.trailing(2, 0)).toBe("eindigt op 2 spaties");
+    expect(copy.share.trailing(1, 1)).toBe("eindigt op 1 spatie en 1 tab");
   });
 });

@@ -16,7 +16,7 @@ import { errorText } from "~/lib/errors";
 import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
 import { rememberDeclined, useDeclinedShares } from "./share-declined";
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, splitPath, type ShareLine } from "./share-model";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -83,6 +83,9 @@ function Diff(props: { note: ShareNote }) {
           );
         }
         const marker = row.kind === "added" ? "+" : row.kind === "removed" ? "−" : "";
+        // A changed line that ends in spaces or tabs shows them tinted and says so: otherwise a change of
+        // only those reads as the same text twice. The text itself stays as it is (V9).
+        const end = row.kind === "same" ? null : trailingWhitespace(row.text);
         return (
           <div key={index} className={cn(DIFF_ROW, row.kind === "added" && "bg-green-3", row.kind === "removed" && "bg-red-3 line-through decoration-1")}>
             <span aria-hidden="true" className="w-3 shrink-0 select-none text-muted-foreground">
@@ -91,8 +94,18 @@ function Diff(props: { note: ShareNote }) {
             {row.kind === "same" ? null : <span className="sr-only">{row.kind === "added" ? copy.share.added : copy.share.removed}: </span>}
             <span className="min-w-0">
               <span data-verbatim="true" className={cn(VERBATIM_TEXT, "whitespace-pre-wrap break-words text-foreground")}>
-                {row.text || " "}
+                {end?.trailing ? (
+                  <>
+                    {end.body}
+                    <span data-trailing="" className="whitespace-pre rounded-sm bg-amber-9/40">
+                      {end.trailing}
+                    </span>
+                  </>
+                ) : (
+                  row.text || " "
+                )}
               </span>
+              {end?.trailing ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.trailing(end.spaces, end.tabs)}</span> : null}
               {/* A changed line says how it ends when that is not the usual way: a change of only the ending shows (B8). */}
               {row.kind !== "same" && row.end !== "lf" ? <span className="ms-2 text-xs text-muted-foreground">{copy.share.lineEnd[row.end]}</span> : null}
             </span>

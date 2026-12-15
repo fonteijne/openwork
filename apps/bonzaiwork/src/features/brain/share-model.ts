@@ -102,6 +102,16 @@ function diffMiddle(a: Line[], b: Line[]): DiffLine[] {
   return out;
 }
 
+/**
+ * A line split before the spaces and tabs it ends in, so a change of only those can be marked (V9).
+ * `body + trailing` is the line as it is; `spaces` and `tabs` count what is in `trailing`.
+ */
+export function trailingWhitespace(text: string): { body: string; trailing: string; spaces: number; tabs: number } {
+  const trailing = /[ \t]*$/.exec(text)?.[0] ?? "";
+  const tabs = trailing.split("\t").length - 1;
+  return { body: text.slice(0, text.length - trailing.length), trailing, spaces: trailing.length - tabs, tabs };
+}
+
 export type DiffRow = DiffLine | { kind: "gap"; lines: number };
 
 /** The compact view of a comparison: the changes with a little around them, and one row for each stretch left out. */
