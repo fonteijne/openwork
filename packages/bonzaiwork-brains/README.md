@@ -20,7 +20,7 @@ Twee soorten (`BrainKind`):
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
   overnemen), nooit vastgelegd en nooit verstuurd. Alles wat het team vastlegde staat erin (geen sparse-checkout, geen
   stap om iets toe te staan); een link uit de repository komt er als klein tekstbestand in (`core.symlinks=false`,
-  ook voor een kloon van vóór fase 4 bij het eerstvolgende bijwerken). Een wijziging, een nieuw bestand dat het team
+  bij het ophalen gezet en bewaakt met de rest van `.git/config`: weg buiten BonzaiWork om stopt de laag tot "Herstellen"). Een wijziging, een nieuw bestand dat het team
   ook toevoegt of een commit die er buiten BonzaiWork om in kwam, gaat bij het bijwerken terug naar de stand van het
   team, maar eerst staat er een kopie in de werkmap van het project, `<werkmap>/_bewaard/<tijd>/<pad>` (een eerdere
   kopie wordt nooit overschreven: dan `<tijd>-2`); een nieuw bestand dat het team niet heeft, wordt daarna ook uit de

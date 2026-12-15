@@ -1,6 +1,7 @@
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
@@ -13,7 +14,7 @@ import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
  * Folders a cloud service syncs: BonzaiWork then never adds a remote of its
  * own (plan §5.1.1, "Bestaande sync blijft van de gebruiker").
  */
-export function isCloudFolder(path: string, home = homedir()): boolean {
+export function isCloudFolder(path: string, home: string): boolean {
   const normal = resolve(path).split(sep).join("/").toLowerCase();
   const base = home.split(sep).join("/").toLowerCase();
   const inside = (folder: string) => normal === folder || normal.startsWith(`${folder}/`);
@@ -31,7 +32,7 @@ export const APP_RULES = `# Werken in BonzaiWork
 - \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent". Een wijziging in \`USER.md\` of \`SOUL.md\` stel je voor met \`identiteit_voorstellen\`.
 - Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
 - Mensen (\`31 People/\`), projecten (\`10 Projects/\`) en besluiten (ADR's) die ook buiten dit project tellen horen in het persoonlijke brein; het commando \`/onthoud\` legt ze uit een gesprek vast, de agent "Agent" beheert ze.
-- Heeft het project een gedeelde laag van het team, dan staat die in de map \`_gedeeld/\` van het project. Daar lees je; je schrijft er niets in, ook niet met de shell. Een pad in de \`AGENTS.md\` van het team is een pad in \`_gedeeld/\` (\`_system/Index.md\` van het team is \`_gedeeld/_system/Index.md\`).
+- Heeft het project een gedeelde laag van het team, dan staat die in de map \`${SHARED_FOLDER}/\` van het project. Daar lees je; je schrijft er niets in, ook niet met de shell. Een pad in de \`AGENTS.md\` van het team is een pad in \`${SHARED_FOLDER}/\` (\`_system/Index.md\` van het team is \`${SHARED_FOLDER}/_system/Index.md\`).
 - Kijk alleen in een ander brein als de gebruiker erom vraagt. Denk je dat een ander brein helpt, stel het dan in één zin voor en wacht op antwoord.
 - Uit een ander brein (\`breinen_lijst\`, \`brein_zoeken\`, \`brein_lezen\`) lees je alleen. Wat je gebruikt, zet je in het huidige project met de bron erbij (brein en pad); een ander brein pas je nooit aan.
 - Een taak schrijf je als afvinkregel: \`- [ ] wat er moet gebeuren @naam 📅 JJJJ-MM-DD\`. \`@naam\` is wie het doet (in een gedeeld brein; weet je het niet, laat hem weg), \`📅\` een deadline, \`⏳\` een datum waarop de eigenaar op iemand anders wacht. Verzin geen datum.
@@ -44,9 +45,6 @@ export const APP_RULES = `# Werken in BonzaiWork
  * but the chat usually runs in another project.
  */
 const PERSONAL_PATHS = "Dit komt uit het persoonlijke brein. Een pad hieronder is een pad in dat brein: buiten het project \"Mijn agent\" lees en schrijf je het met de `persoonlijk_brein_*`-tools, niet in het project van de chat.";
-
-/** The personal `AGENTS.md` that the engine brings itself (`engineFindsPersonal`) names paths in that brain too. */
-const PERSONAL_AGENTS_BY_ENGINE = "Dat geldt ook voor de `AGENTS.md` van het persoonlijke brein, die apart meekomt.";
 
 /** N6: what goes into every chat, at most. */
 export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
@@ -70,34 +68,39 @@ export const INSTRUCTION_FILES: readonly string[] = ["AGENTS.md", PREFERENCES_FI
  * `AGENTS.md`, skills and commands into every chat by itself; one elsewhere (`D:\Brein`) does not
  * (D9). The home folder itself does not count.
  */
-export function engineFindsPersonal(personalRoot: string, home: string = homedir()): boolean {
+export function engineFindsPersonal(personalRoot: string, home: string): boolean {
   const inside = relative(resolve(home), resolve(personalRoot));
   return inside !== "" && !inside.startsWith("..") && !isAbsolute(inside);
 }
 
-export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean };
+export type GlobalInstructions = { text: string; personalBytes: number; truncated: boolean; warning: string | null };
 
 /**
  * App rules plus the personal `AGENTS.md`, preferences, `SOUL.md` and `USER.md`, cut at N6 rather
  * than dropped. `AGENTS.md` only when the engine does not bring it itself (`engineFindsPersonal`):
- * once in the context (K3, D9).
+ * once in the context (K3, D9). Its size counts all the same (ronde 3, C2): `personalBytes` is all
+ * of them, and above N6 `warning` says what happens, cut or not.
  */
-export async function composeInstructions(personalRoot: string | null, home: string = homedir()): Promise<GlobalInstructions> {
-  if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false };
+export async function composeInstructions(personalRoot: string | null, home: string): Promise<GlobalInstructions> {
+  if (!personalRoot) return { text: APP_RULES, personalBytes: 0, truncated: false, warning: null };
   const read = (path: string) => readFile(join(personalRoot, path), "utf8").catch(() => "");
   const byEngine = engineFindsPersonal(personalRoot, home);
-  const files = byEngine ? INSTRUCTION_FILES.filter((file) => file !== "AGENTS.md") : INSTRUCTION_FILES;
-  const parts = (await Promise.all(files.map(read))).map((part) => part.trim()).filter(Boolean);
-  let personal = parts.join("\n\n");
-  const personalBytes = Buffer.byteLength(personal);
-  const truncated = personalBytes > PERSONAL_INSTRUCTIONS_LIMIT;
+  const all = (await Promise.all(INSTRUCTION_FILES.map(async (file): Promise<[string, string]> => [file, (await read(file)).trim()]))).filter(([, part]) => part);
+  let personal = all.filter(([file]) => !byEngine || file !== "AGENTS.md").map(([, part]) => part).join("\n\n");
+  const personalBytes = Buffer.byteLength(all.map(([, part]) => part).join("\n\n"));
+  const truncated = Buffer.byteLength(personal) > PERSONAL_INSTRUCTIONS_LIMIT;
   if (truncated) {
-    personal = Buffer.from(personal).subarray(0, PERSONAL_INSTRUCTIONS_LIMIT).toString("utf8").replace(/�+$/, "");
+    personal = Buffer.from(personal).subarray(0, PERSONAL_INSTRUCTIONS_LIMIT).toString("utf8").replace(/\uFFFD+$/, "");
     personal += "\n\n[Ingekort: de persoonlijke instructies zijn groter dan 32 KiB. Vraag de gebruiker ze in te korten.]";
   }
-  const paths = byEngine ? `${PERSONAL_PATHS} ${PERSONAL_AGENTS_BY_ENGINE}` : PERSONAL_PATHS;
+  const paths = byEngine ? `${PERSONAL_PATHS} Dat geldt ook voor de \`AGENTS.md\` van het persoonlijke brein, die apart meekomt.` : PERSONAL_PATHS;
   const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${paths}\n\n${personal}\n` : APP_RULES;
-  return { text, personalBytes, truncated };
+  const warning = truncated
+    ? "Je persoonlijke instructies zijn groter dan 32 KiB en worden ingekort meegestuurd. Maak ze korter."
+    : personalBytes > PERSONAL_INSTRUCTIONS_LIMIT
+      ? "Je persoonlijke instructies zijn samen groter dan 32 KiB. Ze gaan helemaal mee in elke chat en nemen daar veel ruimte in. Maak ze korter."
+      : null;
+  return { text, personalBytes, truncated, warning };
 }
 
 export type PathCheck = { ok: true; path: string; absolute: string } | { ok: false; reason: string };

@@ -11,6 +11,9 @@ import { brainPath, composeInstructions, engineFindsPersonal, INSTRUCTION_FILES,
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
 
+/** A home folder no vault of these tests is in: the engine does not find the personal brain itself. */
+const NO_HOME = join(tmpdir(), "bonzaiwork-geen-thuis");
+
 const cleanup: string[] = [];
 let hooks: BrainsServerHooks | undefined;
 afterEach(async () => {
@@ -55,28 +58,28 @@ describe("paden en instructies", () => {
 
   test("instructies: app-regels plus AGENTS.md, voorkeuren, SOUL.md en USER.md, ingekort boven 32 KiB", async () => {
     const root = await vault();
-    expect((await composeInstructions(null)).text).toContain("Voer zelf nooit git uit");
+    expect((await composeInstructions(null, NO_HOME)).text).toContain("Voer zelf nooit git uit");
     await mkdir(join(root, "_meta"), { recursive: true });
     await writeFile(join(root, "AGENTS.md"), "# Mijn brein\n");
     await writeFile(join(root, "_meta/voorkeuren.md"), "Samenvattingen in drie punten.\n");
-    const small = await composeInstructions(root);
+    const small = await composeInstructions(root, NO_HOME);
     expect(small.text).toContain("Samenvattingen in drie punten.");
     expect(small.truncated).toBe(false);
     // Who the agent and the user are, after the router and the preferences.
     await writeFile(join(root, "SOUL.md"), "# SOUL.md\n\nIk ben Bonzai.\n");
     await writeFile(join(root, "USER.md"), "# USER.md\n\nAnna, projectleider.\n");
-    const identity = (await composeInstructions(root)).text;
+    const identity = (await composeInstructions(root, NO_HOME)).text;
     const order = ["# Mijn brein", "Samenvattingen in drie punten.", "Ik ben Bonzai.", "Anna, projectleider."].map((part) => identity.indexOf(part));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // A USER.md that grows is the part that is cut, not the router or the preferences.
     await writeFile(join(root, "USER.md"), `# USER.md\n\n${"x".repeat(PERSONAL_INSTRUCTIONS_LIMIT + 10)}`);
-    const grown = await composeInstructions(root);
+    const grown = await composeInstructions(root, NO_HOME);
     expect(grown.truncated).toBe(true);
     expect(grown.text).toContain("Samenvattingen in drie punten.");
     expect(grown.text).toContain("Ik ben Bonzai.");
     await writeFile(join(root, "_meta/voorkeuren.md"), "x".repeat(PERSONAL_INSTRUCTIONS_LIMIT + 10));
-    const big = await composeInstructions(root);
+    const big = await composeInstructions(root, NO_HOME);
     expect(big.truncated).toBe(true);
     expect(big.text).toContain("Ingekort");
   });
@@ -108,8 +111,28 @@ describe("paden en instructies", () => {
     expect(INSTRUCTION_FILES).toContain("AGENTS.md");
   });
 
+  test("de AGENTS.md die de engine zelf meegeeft, telt mee voor de grens van 32 KiB en de waarschuwing (C2)", async () => {
+    const home = await mkdtemp(join(tmpdir(), "thuis-"));
+    cleanup.push(home);
+    const inside = join(home, "BonzaiWork", "Persoonlijk");
+    await mkdir(join(inside, "_meta"), { recursive: true });
+    await writeFile(join(inside, "_meta/voorkeuren.md"), "Kort.\n");
+    await writeFile(join(inside, "AGENTS.md"), `# Router\n\n${"x".repeat(PERSONAL_INSTRUCTIONS_LIMIT)}\n`);
+    const big = await composeInstructions(inside, home);
+    expect(big.text).not.toContain("# Router");
+    expect(big.truncated).toBe(false);
+    expect(big.personalBytes).toBeGreaterThan(PERSONAL_INSTRUCTIONS_LIMIT);
+    expect(big.warning).toContain("groter dan 32 KiB");
+    expect(big.warning).toContain("helemaal mee");
+    await writeFile(join(inside, "AGENTS.md"), "# Router\n");
+    expect((await composeInstructions(inside, home)).warning).toBeNull();
+    // Cut: the warning says so.
+    await writeFile(join(inside, "_meta/voorkeuren.md"), "x".repeat(PERSONAL_INSTRUCTIONS_LIMIT + 10));
+    expect((await composeInstructions(inside, home)).warning).toContain("ingekort");
+  });
+
   test("de app-regels zeggen waar de gedeelde laag van een project staat: lezen in _gedeeld/, niet schrijven, paden van het team zijn paden daarin", async () => {
-    const { text } = await composeInstructions(null);
+    const { text } = await composeInstructions(null, NO_HOME);
     const line = text.split("\n").find((entry) => entry.includes("_gedeeld/")) ?? "";
     expect(line).toContain("Daar lees je");
     expect(line).toContain("je schrijft er niets in");

@@ -115,6 +115,23 @@ export function withSoul(agent: string, soul: string | null): string {
 }
 
 /**
+ * What of the user's own skills and commands (`personalItems`) the server gives the engine: links
+ * for the skills, the text of the commands. Nothing when the engine finds the personal brain itself
+ * because every chat runs in it or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): the one
+ * place of that rule, with the harness and without it.
+ */
+export async function personalGiven(items: readonly HarnessView[], personalByEngine: boolean): Promise<{ skills: Record<string, string>; commands: Record<string, string> }> {
+  const skills: Record<string, string> = {};
+  const commands: Record<string, string> = {};
+  if (personalByEngine) return { skills, commands };
+  for (const item of items) {
+    if (item.kind === "skill") skills[item.name] = item.path;
+    else if (item.kind === "command") commands[item.name] = await readFile(item.path, "utf8").catch(() => "");
+  }
+  return { skills, commands };
+}
+
+/**
  * Bundled items, then the user's own: a later source wins a name clash. `personalByEngine`: the
  * engine finds the personal brain's own skills and commands itself, because every chat runs in it
  * or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): they are listed in `items`, and a
@@ -134,18 +151,17 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
     else if (item.kind === "command") commands[item.name] = item.files.get(`${item.name}.md`) ?? "";
     else agents[item.name] = withSoul(item.files.get(`${item.name}.md`) ?? "", input.soul ?? null);
   }
-  if (input.personalRoot) {
-    for (const view of await personalItems(input.personalRoot)) {
-      const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
-      if (index >= 0) items.splice(index, 1);
-      items.push(view);
-      if (view.kind === "skill") delete skills[view.name];
-      else if (view.kind === "command") delete commands[view.name];
-      if (input.personalByEngine) continue;
-      if (view.kind === "skill") skills[view.name] = view.path;
-      else if (view.kind === "command") commands[view.name] = await readFile(view.path, "utf8").catch(() => "");
-    }
+  const own = input.personalRoot ? await personalItems(input.personalRoot) : [];
+  for (const view of own) {
+    const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
+    if (index >= 0) items.splice(index, 1);
+    items.push(view);
+    if (view.kind === "skill") delete skills[view.name];
+    else if (view.kind === "command") delete commands[view.name];
   }
+  const given = await personalGiven(own, input.personalByEngine ?? false);
+  Object.assign(skills, given.skills);
+  Object.assign(commands, given.commands);
   items.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   return { version: HARNESS_VERSION, items, skills, commands, agents };
 }

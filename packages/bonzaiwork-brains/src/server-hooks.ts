@@ -10,7 +10,7 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, syncContextLayer } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
-import { composeHarness, isTextFile, personalItems, type HarnessView } from "./harness.ts";
+import { composeHarness, isTextFile, personalGiven, personalItems, type HarnessView } from "./harness.ts";
 import { handleMcpRequest, type PersonalAccess, type TeamBrain } from "./mcp.ts";
 import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder, PREFERENCES_FILE, type IdentityFile } from "./personal.ts";
 import { answerBrainReads } from "./answers.ts";
@@ -454,7 +454,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const root = personal()?.snapshot.path ?? null;
     const instructions = await composeInstructions(root, home);
     const personalByEngine = root !== null && engineFindsPersonal(root, home);
-    personalWarning = instructions.truncated ? "Je persoonlijke instructies zijn groter dan 32 KiB en worden ingekort meegestuurd. Maak ze korter." : null;
+    personalWarning = instructions.warning;
     let context: EngineGlobalContext;
     if (harnessEnabled) {
       const soul = root ? (await readFile(join(root, "SOUL.md"), "utf8").catch(() => "")).trim() || null : null;
@@ -462,9 +462,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       harnessItemsView = composed.items;
       context = { instructions: instructions.text, skills: composed.skills, commands: composed.commands, agents: composed.agents };
     } else {
-      // Without the harness: only the user's own skills, as before (plan §5.1), unless the engine finds them itself.
-      const skills: Record<string, string> = {};
-      if (root && !personalByEngine) for (const item of await personalItems(root)) if (item.kind === "skill") skills[item.name] = item.path;
+      // Without the harness: only the user's own skills, as before (plan §5.1).
+      const { skills } = await personalGiven(root ? await personalItems(root) : [], personalByEngine);
       harnessItemsView = [];
       context = { instructions: instructions.text, skills, commands: {}, agents: {} };
     }
@@ -1260,7 +1259,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         const sync = known(params.workspaceId);
         if (!sync) return notABrain();
         if (sync.snapshot.kind === "project") return failure(409, "receive_only", "A project's shared layer only receives.");
-        if (isCloudFolder(sync.snapshot.path)) return failure(409, "cloud_folder", "This folder is synced by a cloud service already.");
+        if (isCloudFolder(sync.snapshot.path, home)) return failure(409, "cloud_folder", "This folder is synced by a cloud service already.");
         const body = (await readBody(request)) ?? {};
         const parsed = parseRemote(text(body, "url") ?? "");
         const local = allowFileProtocol && text(body, "url")?.startsWith("file://") ? text(body, "url") : null;

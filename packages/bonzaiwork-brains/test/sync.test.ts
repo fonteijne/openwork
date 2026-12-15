@@ -583,28 +583,17 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
     for (const file of files) expect(await readFile(join(a.path, file.path), "utf8")).not.toContain("GEHEIM");
   });
 
-  test("een kloon van vóór fase 4 met een link op schijf: het eerstvolgende bijwerken zet core.symlinks uit en vervangt de link", async () => {
+  test("core.symlinks=false hoort bij de bewaakte instellingen: weg buiten BonzaiWork om stopt de laag, Herstellen zet hem terug (P1)", async () => {
     world = await createWorld();
-    const secret = await outside();
-    await seedLinks({ "naar-buiten.md": join(secret, "sleutel.md") });
-    const old = await world.layer("Anna");
-    // As a clone of fase 3 had it: git wrote links as links.
-    await old.git(["config", "core.symlinks", "true"]);
-    await rm(join(old.path, "naar-buiten.md"));
-    await old.git(["checkout", "--", "naar-buiten.md"]);
-    expect((await lstat(join(old.path, "naar-buiten.md"))).isSymbolicLink()).toBe(true);
-    old.sync.dispose();
-    const gitConfig = await readFile(join(old.gitDir, "config"), "utf8");
-    const sync = new BrainSync({ git: world.git, record: { ...old.sync.snapshot, gitConfig }, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {} });
-    await sync.open();
-    expect(await sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
-    expect(await noLink(join(old.path, "naar-buiten.md"))).toBe(true);
-    expect(await readFile(join(old.path, "naar-buiten.md"), "utf8")).toBe(join(secret, "sleutel.md"));
-    expect((await old.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("false");
-    expect((await old.git(["status", "--porcelain"])).stdout.trim()).toBe("");
-    // BonzaiWork changed the config itself: the next update is not stopped by it.
-    expect(await sync.prepareTurn()).toMatchObject({ state: "synced", error: null, repairable: false });
-    sync.dispose();
+    const a = await world.layer("Anna");
+    const config = join(a.gitDir, "config");
+    expect(a.sync.snapshot.gitConfig).toMatch(/symlinks = false/);
+    await writeFile(config, (await readFile(config, "utf8")).replace(/\n\s*symlinks = false/, ""));
+    expect((await a.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("");
+    const stopped = await a.sync.prepareTurn();
+    expect(stopped).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged });
+    expect(await a.sync.repair()).toMatchObject({ state: "synced", error: null });
+    expect((await a.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("false");
   });
 });
 

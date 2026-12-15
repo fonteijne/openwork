@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
@@ -517,8 +517,6 @@ export class BrainSync {
     if (!this.receives) {
       const own = await this.commitOwn();
       if (own.blockedBy) return;
-    } else {
-      await this.withoutLinks();
     }
     // Without a remote there is nothing to fetch: history only (local_only).
     if (!this.record.remote) return;
@@ -852,27 +850,6 @@ export class BrainSync {
   private async ownCommitPaths(remote: string): Promise<string[]> {
     const since = await this.run(["diff", "--name-only", "-z", `${remote}...HEAD`]);
     return since.exitCode === 0 ? splitNul(since.stdout) : splitNul(await this.ok(["ls-files", "-z"]));
-  }
-
-  /**
-   * A link in the team's repository never lands as a link on disk (fase 4, K9 risico 5): through
-   * `_gedeeld` the AI would read outside the clone. `core.symlinks=false` makes git write it as a
-   * small text file; a clone fetched before that gets it on its next update, and a link already on
-   * disk is replaced (only with `unlink`, never through it).
-   */
-  private async withoutLinks(): Promise<void> {
-    if ((await this.run(["config", "--local", "--get", "core.symlinks"])).stdout.trim() !== "false") {
-      await this.ok(["config", "--local", "core.symlinks", "false"]);
-      await this.rememberConfig();
-    }
-    for (const entry of splitNul(await this.ok(["ls-files", "-s", "-z"]))) {
-      const match = /^120000 [0-9a-f]+ \d\t(.+)$/s.exec(entry);
-      if (!match) continue;
-      const file = join(this.record.path, match[1]);
-      if (!(await lstat(file).catch(() => null))?.isSymbolicLink()) continue;
-      await unlink(file);
-      await this.ok(["checkout", "-q", "--", match[1]]);
-    }
   }
 
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */
