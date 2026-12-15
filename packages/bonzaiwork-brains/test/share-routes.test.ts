@@ -443,6 +443,27 @@ test("reconcile wacht niet op een lopende verzending van een laag die wegging, e
   await until(async () => (await listed()).includes(clone), "the layer is back");
 });
 
+test("reconcile start een laag die wordt losgekoppeld niet opnieuw terwijl het loskoppelen op een verzending wacht (ronde 8, V11)", async () => {
+  const { host, clone } = await started({ reconcileEveryMs: 50 });
+  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  await writeFile(join(world.root, "hang"), "");
+  const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  await Bun.sleep(300);
+  const removing = call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" });
+  await until(async () => !(await listed()).includes(clone), "the layer is taken away");
+  // Several rounds of reconcile while the werkmap is still listed: none starts the layer again.
+  await Bun.sleep(400);
+  expect(await listed()).not.toContain(clone);
+  await rm(join(world.root, "hang"));
+  await sending;
+  expect((await removing).status).toBe(200);
+  await Bun.sleep(200);
+  expect(await listed()).not.toContain(clone);
+  expect(existsSync(clone)).toBe(false);
+});
+
 test("loskoppelen terwijl een laag die wegging nog op de achtergrond een verzending afmaakt: de kloon blijft tot die klaar is (ronde 7, Z5)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50 });
   const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);

@@ -804,6 +804,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /** Brains of a workspace that went, until what ran in their queue is done (a share can take a minute): not started again before that. */
   const closing = new Map<string, Promise<void>>();
+  /** Layers being taken away by the route (`unregister`): `reconcile` never starts them again meanwhile (ronde 8, V11). */
+  const unregistering = new Set<string>();
 
   /**
    * Brains follow their workspace: one that is gone stops, one that (re)appears starts. A brain that stops finishes
@@ -824,7 +826,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       closing.set(id, closed);
     }
     for (const record of registry.brains) {
-      if (workspaces.has(record.id) && !syncs.has(record.id) && !closing.has(record.id)) await activate(record);
+      if (workspaces.has(record.id) && !syncs.has(record.id) && !closing.has(record.id) && !unregistering.has(record.id)) await activate(record);
     }
     activity.refresh();
     await activity.pruneAll();
@@ -1104,6 +1106,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     }
     // A job that fetches this layer registers nothing any more and clears its own folder; one that
     // is registering already is waited for, and then taken away like any layer.
+    unregistering.add(workspaceId);
+    try {
+      return await takeAway(workspaceId);
+    } finally {
+      unregistering.delete(workspaceId);
+    }
+  }
+
+  /** `unregister` once it is allowed, while `reconcile` leaves the layer alone. */
+  async function takeAway(workspaceId: string): Promise<Response> {
     const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
     for (const job of fetching) job.cancelled = true;
     // A job that did not register (or could not) clears its own folder.
