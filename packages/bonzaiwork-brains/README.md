@@ -111,38 +111,44 @@ de hele map van de app (`<state>/`, met de kopieën, de klonen, `shares.json` en
 (één `edit`-deny, fase 5 R12); lezen kan zonder regel, zodat de bijlagen van een skill leesbaar zijn.
 
 **Delen** (delen-op-verzoek fase 5, `src/share.ts`, `src/sharing.ts`, `BrainSync.sendToTeam`). Naar het team gaat
-alleen wat de gebruiker op een kaart goedkeurt. De AI biedt het aan met `brein_delen` (titel en per notitie pad en
-hele tekst); het doel is altijd de gedeelde laag van het project van de chat die aanroept. Welke chat dat is, zegt de
-engine in `params._meta["ai.opencode/sessionID"]` van `tools/call`, nooit een argument; engine v1 (1.18.33) stuurt het
-niet mee (gemeten, `scripts/bonzaiwork/spikes/brains/mcp-session-probe.mjs`), en daar weigert het hulpmiddel met een
-zin. De server controleert bij het voorstel de padregel (`sharedPathRefusal`: de regel van het persoonlijke brein,
-plus geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/`CONTEXT.md` op welke diepte ook, niets in `HARNESS/` of
-`_bewaard`/`_gedeeld`, in `_system/` alleen `Index.md`, elke naam zoals `projectFolderName` hem laat, hoogstens 200
-tekens), de grenzen (`SHARE_LIMITS`: 20 notities, 256 KiB elk, 1 MiB samen, titel 100 tekens; een MCP-verzoek boven
-2 MiB komt niet binnen), geheimen, code voor plug-ins van Obsidian (`dataviewjs`, `$=`, `<% %>`), tekens die niets tonen of
-de leesrichting omdraaien in pad en tekst (`HIDDEN_CHARACTER` in `src/trust.ts`, de klasse die de contextlaag ook
-gebruikt; regeleinde, tab en U+200D mogen), en tegen de stand
-van het team: een naam die alleen in schrijfwijze verschilt van wat er staat, een map in de weg, een pad dat het team
-negeert, een snelkoppeling. Dan bevriest hij het voorstel in het geheugen (`shares.json` is de bewaring, alleen bij
-de start gelezen), met de versie van het team waarop elke notitie voortbouwt en een `version` over alles wat de kaart
-toont (`version`; de kaart draagt `cardVersion`, die ook de auteur dekt). De tekst krijgt bij het voorstel zijn vaste
-vorm (`noteText`: regeleinden `\n` en één aan het eind, of overal `\r\n` als de notitie van het team dat had), zodat de
-kaart en de bytes hetzelfde zeggen. Eén open voorstel per chat; een nieuw vervangt het. Het akkoord (`POST /bonzaiwork/brains/proposals/share_…`,
-alleen met het token van de host en de `version` van de kaart, en alleen met een ingestelde naam en e-mail) schrijft
-uit het geheugen: bijwerken (wat buiten BonzaiWork om in de kloon stond, gaat eerst naar `_bewaard/` in de werkmap),
-nagaan dat de kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden
-vastleggen (`--literal-pathspecs`, zonder `-f`), elk object in de index en de commit vergelijken met de tekst in het
-geheugen, en die commit bij zijn hash naar de hoofdbranch van het team sturen, nooit met force. Onderwerp is de titel
-van de kaart, met "Gedeeld via BonzaiWork" en geen chat-id. Wijzigde een collega een notitie intussen, dan gaat niets
-van het voorstel (alles of niets), behalve bij `taken.md`, een hub en `_system/Index.md`: daar blijven beide
-toevoegingen (`git merge-file --union` op objecten, niet in de kloon), en wat daaruit komt gaat door dezelfde
-controles. Iemand was eerder: opnieuw bijgewerkt en verstuurd, hoogstens drie keer. Geen verbinding: het voorstel
-wacht (`waiting`), zonder commit van ons in de kloon, en gaat na het eerstvolgende geslaagde bijwerken van de laag of
-na een herstart. Bij elke andere uitkomst staat de kloon weer op de stand van het team en staan de eigen versies in
-`<werkmap>/Niet gedeeld/<stempel>/` (nooit over iets heen), vastgelegd in het persoonlijke brein. Een afgewezen
-voorstel gaat meteen weg, een open voorstel en een uitkomst na 24 uur; wat niet in de werkmap kon, blijft. Weghalen
-van de laag wacht op wat er in zijn rij loopt. De shell blijft de grens: een AI met de shell kan het token van de
-host lezen (een vangrail, geen slot).
+alleen wat de gebruiker op een kaart goedkeurt; de AI doet geen git en kan zelf geen akkoord geven. De AI biedt het aan
+met `brein_delen`; het doel is altijd de gedeelde laag van het project van de chat die aanroept, en welke chat dat is
+zegt de engine (`_meta`), nooit een argument (engine v1 stuurt het niet mee: daar weigert het hulpmiddel, gemeten met
+`scripts/bonzaiwork/spikes/brains/mcp-session-probe.mjs`). De vorm van het voorstel, `version`, de regeleinden, de
+routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de app
+(`docs/bonzaiwork/frontend-contract.md`, "Delen"); hier wat de server doet en waarom.
+
+- **Eén controle, twee momenten.** `notesProblems` (`src/share.ts`) is de ene plek voor de regels van de notities: de
+  padregel (`sharedPathRefusal`), de grenzen (`SHARE_LIMITS`), onzichtbare tekens (`HIDDEN_CHARACTER` in
+  `src/trust.ts`, de klasse die de contextlaag ook gebruikt), geheimen, code voor Obsidian, twee schrijfwijzen van één
+  map of notitie binnen het voorstel, en het totaal. Hij draait bij het voorstel (nog eens op de tekst met de
+  regeleinden van het team) en bij het akkoord in `planNotes` op wat echt geschreven wordt, ook het samenvoegsel. De
+  titel komt in de geschiedenis van het team en wordt ook op geheimen gescand.
+- **De padregel** is de regel van het persoonlijke brein, plus: geen verborgen namen, geen `AGENTS.md`/`CLAUDE.md`/
+  `CONTEXT.md` op welke diepte ook, niets in `HARNESS/`, `_bewaard` of `_gedeeld`, in `_system/` alleen `Index.md`. Een
+  nieuwe naam moet zijn zoals `projectFolderName` hem laat (`folderNameProblem` zegt welke regel faalt), geen `git~1`,
+  en het pad hoogstens 200 UTF-8-bytes. Een pad dat precies zo bij het team staat, mag bijgewerkt worden ook als zijn
+  naam dat niet is (NFD, een dubbele spatie): een collega heeft hem al.
+- **Code voor Obsidian** (`runsInObsidian`, één lijst): een codeblok `dataviewjs`, `js-engine` of `meta-bind-js-view`,
+  wat er ook voor de fence staat; inline `$=`; Templater `<% %>`. De grens: plug-ins die alleen een bestand uitvoeren
+  dat er al staat (een knop, CustomJS), want delen zet alleen Markdown. In een samenvoegsel telt alleen wat het
+  samenvoegen nieuw maakt.
+- **Wat op de kaart staat, gaat.** Het voorstel staat bevroren in het geheugen (`shares.json` is de bewaring, op
+  volgorde geschreven, alleen bij de start gelezen). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de
+  kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden vastleggen, elk
+  object in de index en de commit vergelijken met de tekst in het geheugen, en die commit bij zijn hash versturen,
+  nooit met force. Wijzigde een collega een notitie intussen, dan gaat niets (alles of niets), behalve bij `taken.md`,
+  een hub en `_system/Index.md`: daar blijven beide toevoegingen (`git merge-file --union` op objecten).
+- **Nooit iets kwijt, niets van ons in de kloon.** Bij elke uitkomst behalve `shared` staat de kloon weer op de stand
+  van het team; wat de gebruiker er intussen via `_gedeeld` wijzigde, gaat eerst naar `<werkmap>/_bewaard/`, en de
+  eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, vastgelegd in het persoonlijke
+  brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
+- **Later versturen.** Zonder verbinding wacht een voorstel en gaat het na het eerstvolgende geslaagde bijwerken van
+  de laag, met de naam en het e-mailadres van de klik. Na een herstart verstuurt de server niets zonder een nieuwe klik:
+  wat wachtte of bezig was, staat weer open. Elke commit wordt vóór het versturen bij het voorstel bewaard; staat hij
+  bij een nieuwe poging (of na een herstart) al bij het team, dan is het gedeeld.
+- Weghalen van de laag, ook als de werkmap buiten de route om verdwijnt, wacht op wat er in zijn rij loopt. De shell
+  blijft de grens: een AI met de shell kan het token van de host lezen (een vangrail, geen slot).
 
 | Bestand | Wat |
 |---|---|
