@@ -503,12 +503,13 @@ type BrainStatus = {
 | `GET /bonzaiwork/brains/:workspaceId/files` | client | de bestanden van de gedeelde laag van een project: `{ files: [{ path, bytes, updatedAt }] }`, met `path` relatief aan de laag (zonder `_gedeeld/`; in de werkmap staat het bestand onder `_gedeeld/<path>`, en `readFile` leest het daar) en `updatedAt` in ms. Alleen wat het team vastlegde, zoals het nu op schijf staat, zonder links te volgen; geen pad met een deel dat met een punt begint; hoogstens 1000. `404 brain_not_found` (geen laag), `409 not_shared` (het persoonlijke brein) |
 | `POST /bonzaiwork/brains/:workspaceId/pull` | host | vóór een beurt (max. ~5 s): de gedeelde laag meteen bijwerken, het persoonlijke brein bijwerken (alleen ophalen als er een andere chat in loopt), dan de globale instructies. `{ status, personal, warning, waited }`: `status` is de gedeelde laag van dit project, voor Mijn agent zelf het persoonlijke brein, anders `null`; `personal` het persoonlijke brein, behalve als dat al `status` is |
 | `POST /bonzaiwork/brains/:workspaceId/sync` | host | persoonlijk brein: "Opnieuw proberen"; `409 receive_only` voor een gedeelde laag |
-| `GET /bonzaiwork/brains/:workspaceId/history` | client | `{ entries: [{ commit, author, at, title, chatId, files }] }` |
+| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` | client | `{ entries: [{ commit, author, at, title, chatId, files, mine }] }`; `mine`: het e-mailadres van de commit is dat van de ingestelde auteur (het adres zelf komt niet mee; zonder auteur `false`). Persoonlijk brein: de hele geschiedenis, `layer` doet niets. Project (een werkmap direct in `10 Projects/`, fase 6, H1): `own` is de geschiedenis van het persoonlijke brein onder de werkmap, met alleen de `files` daaronder (`409 personal_missing`); `shared` (de standaard) is die van de kloon (`409 not_shared` zonder laag). Anders `404 brain_not_found` |
 | `POST /bonzaiwork/brains/:workspaceId/resolve` | host | persoonlijk brein: `{ strategy: "keep-mine-apart" }`, of `{ strategy: "ai" }` → `{ files, by, prompt, status }`: de app start een chat met `prompt`; `409 receive_only` voor een gedeelde laag |
 | `POST /bonzaiwork/brains/:workspaceId/repair` | host | "Herstellen" na een fout (config, remote, herschreven geschiedenis) |
 | `PUT /bonzaiwork/brains/:workspaceId/excluded` | host | `{ folders }`: uitgesloten mappen (persoonlijk brein; `409 receive_only` voor een gedeelde laag) |
 | `POST /bonzaiwork/brains/:workspaceId/remote` | host | `{ url }`: privérepo aan het persoonlijke brein koppelen (`409 receive_only` voor een gedeelde laag) |
 | `POST /bonzaiwork/brains/:workspaceId/restore` | host | persoonlijk brein: `{ commit, path? }`: notitie terugzetten, of zonder `path` de beurt terugdraaien; `409 receive_only` voor een gedeelde laag |
+| `POST /bonzaiwork/brains/:workspaceId/shared/restore` | host | fase 6 (H3): één notitie van de gedeelde laag terug naar haar versie van vóór `commit`; het team krijgt dat, als één commit met de vaste titel "Notitie teruggezet". Verzoek `{ commit, path, seen }`, met `seen` de bovenste regel van de gedeelde geschiedenis die de app toonde (A3) → `200 { commit }`. De app vraagt eerst een bevestiging. Fouten: `400 invalid_body`, `404 commit_not_found`, `409 not_shared` / `note_changed` (na `seen` kwam er iets voor deze notitie) / `would_remove` (vóór `commit` bestond ze niet) / `author_missing` / `no_layer`, `409 refused_secret` / `refused_hidden_characters` / `refused_too_large` / `refused_path` / `refused`, `403 read_only` / `no_access`, `503 offline`, `502 share_failed`. De app wacht hooguit 240 s. Een notitie in de eigen geschiedenis van een project zet de app terug met de route hierboven, op het id van het persoonlijke brein (A4: alleen een notitie, nooit een hele beurt) |
 | `GET` / `PUT /bonzaiwork/brains/:workspaceId/reads` | client / host | `{ brains }`: andere breinen die dit project zonder vragen mag raadplegen; de server beantwoordt die vragen |
 | `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`) |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
@@ -555,6 +556,30 @@ regel onder de beurt, "Uit een gedeeld brein" in Nieuw project, onboardingstap "
 Projectinstellingen → Brein en Instellingen → Breinen.
 Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 [`brein-beheer.md`](./brein-beheer.md).
+
+#### Taken: eigen en van het team (delen-op-verzoek fase 6)
+
+Server: `packages/bonzaiwork-today/src/hooks.ts`; UI-client: `apps/bonzaiwork/src/backend/live/today.ts`. Elke taak
+heeft `layer` (`"own"`: in het persoonlijke brein, in de wortel of in de werkmap van een project; `"shared"`: in
+`taken.md` van de gedeelde laag) en `projectId` (het project; `null`: Mijn agent zelf). Een eigen taak van een
+project staat in `10 Projects/<map>/taken.md` en heeft als `brainId` het persoonlijke brein. Alle routes behalve de
+GET vragen de sleutel van de host; `403 read_only` op een apparaat dat alleen mag lezen.
+
+| Route | Auth | Doel |
+|---|---|---|
+| `GET /bonzaiwork/today/todos` | client | `200 { items: Todo[] }` |
+| `POST /bonzaiwork/today/todos` | host | `{ text, projectId?: string \| null, owner?, due?, waiting? }` → `201 { todo }`, altijd `layer: "own"`: met een project in zijn werkmap, anders (of met het id van het persoonlijke brein) in `taken.md` van Mijn agent; nooit in de lijst van het team. Geen eigenaar als standaard. `400 invalid_todo` / `invalid_date`, `404 project_not_found`, `409 no_personal_brain` |
+| `POST /bonzaiwork/today/todos/:todoId/done` | host | `{ done: boolean }` → `200 { todo }`. Een eigen taak gaat meteen. Een taak van het team wacht in de app vijf seconden met "Ongedaan maken" (T1) en gaat dan als één commit met de vaste titel ("Taak afgevinkt", "Taak weer open") naar het team. `404 todo_not_found`, `409 todo_changed` (de regel is weg of staat al zo; de app haalt de lijst opnieuw op) en de fouten van het delen hieronder |
+| `GET /bonzaiwork/today/todos/:todoId/share` | client | voorvertoning van "Delen met het team" (T5) → `200 { line, version }`: de regel precies zoals hij in `taken.md` van het team komt (vakje, tekst, eigenaar, datum) en een versie daarvan. De app toont hem letterlijk en heel in een bevestiging, met het project waar hij heen gaat; pas de knop daarin deelt. `404 todo_not_found`, `409 not_own` / `no_project` / `no_layer`, `409 refused_too_long` / `refused_content` (een plaatje, een ingesloten notitie of HTML) / `refused_secret` / `refused_hidden_characters`: dan toont de bevestiging waarom en geen knop om te delen |
+| `POST /bonzaiwork/today/todos/:todoId/share` | host | `{ version }` (uit de voorvertoning) → `200 { todo }`: de taak zoals hij bij het team staat, met een nieuw id ("Taak gedeeld"). `409 todo_changed` als de regel intussen niet meer die versie is (de app haalt de lijst opnieuw op), `409 not_own` / `no_project` / `no_layer` en de fouten van het delen hieronder; weigert de controle, dan blijft de taak eigen |
+
+Fouten van het delen, voor `done`, `share` en `shared/restore` hetzelfde: `409 todo_changed` (`note_changed` bij
+terugzetten), `503 offline`, `409 author_missing` (de app zegt waar je naam en e-mail invult), `409 no_layer`,
+`403 read_only`, `403 no_access`, `409 refused_secret` / `refused_hidden_characters` / `refused_too_large` /
+`refused_path` / `refused` (bij delen ook `refused_too_long` / `refused_content`), `502 share_failed`. De body is `{ code, message, userMessage }`; de app toont per code
+haar eigen zin (`copy.team.errors`). Er is geen wachtrij: zonder verbinding mislukt de actie en staat de taak weer
+zoals hij stond. De app wacht hooguit 240 s. De demo speelt dit na, met `?taak=` (`veranderd`, `offline`,
+`geen-auteur`, `geweigerd` (weigert bij delen al de voorvertoning), `geen-laag`) en `?terugzetten=` (`veranderd`, `offline`, `weghalen`).
 
 #### De BonzaiWork-onderdelen en eigen skills (brein-harnas-plan, fase 4 PR A)
 
