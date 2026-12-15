@@ -215,12 +215,13 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     if (!job || job.state !== "running") return;
     const { projectId, url } = job;
     running.delete(projectId);
-    const fail = (error: string) => {
+    const fail = (error: string | null) => {
       job.state = "failed";
       job.error = error;
     };
+    // Like the server: a project that went, or a layer taken away meanwhile, gets nothing linked.
     if (input.projectPath(projectId) === null) {
-      jobs.delete(jobId);
+      fail(null);
       return;
     }
     if (/onderbroken/i.test(url) && !failedOnce.has(url)) {
@@ -348,6 +349,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       // The shared layer goes and its clone with it; the project and its werkmap stay.
       delete state.brains[projectId];
       delete state.history[projectId];
+      // A fetch that runs for it links nothing any more (the server's job is cancelled).
+      const going = jobs.get(running.get(projectId) ?? "");
+      if (going?.state === "running") Object.assign(going, { state: "failed", error: null });
       running.delete(projectId);
       save();
     },

@@ -718,10 +718,9 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       async remove(projectId) {
         await keepPersonal(projectId);
-        // The shared layer goes first (its clone is deleted); the werkmap stays on disk.
-        if (capabilities.brains && (await brains.list()).some((brain) => brain.projectId === projectId && brain.status.kind === "project")) {
-          await brains.unregister(projectId);
-        }
+        // The shared layer goes first (its clone is deleted), also one that is still being fetched (the
+        // server cancels that job); a project without one gets an ok. The werkmap stays on disk.
+        if (capabilities.brains) await brains.unregister(projectId);
         await req(`/workspaces/${enc(projectId)}`, { method: "DELETE", ...host });
         await meta.remove(projectId);
         workspaces.delete(projectId);

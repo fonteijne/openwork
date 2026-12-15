@@ -183,8 +183,16 @@ function suggestedAuthor(environment: NodeJS.ProcessEnv): Author | null {
   return name && email ? { name, email } : null;
 }
 
-/** Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done (contract B8). */
-type Job = { state: "running" | "done" | "failed"; workspaceId: string; error: string | null; problem: string | null; status: BrainStatus | null };
+/**
+ * Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done
+ * (contract B8). `cancelled`: the shared layer was taken away while it ran (`unregister`), it then
+ * registers nothing. `registering`: set once it registers, so `unregister` waits for that and then
+ * takes it away. `over`: the job has ended and its folder is clean.
+ */
+type Job = {
+  state: "running" | "done" | "failed"; workspaceId: string; error: string | null; problem: string | null; status: BrainStatus | null;
+  cancelled: boolean; registering: Promise<void> | null; over: Promise<void>;
+};
 
 export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const environment = options.environment ?? process.env;
@@ -821,34 +829,55 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (!samePath(dirname(workspace.path), join(own.snapshot.path, PROJECTS_FOLDER), platform)) {
       return failure(409, "not_a_project_folder", "Only a project folder directly in the personal brain's 10 Projects gets a shared layer.");
     }
-    const running = [...jobs.entries()].find(([, job]) => job.workspaceId === workspaceId && job.state === "running");
+    const running = [...jobs.entries()].find(([, job]) => job.workspaceId === workspaceId && job.state === "running" && !job.cancelled);
     if (running) return json({ jobId: running[0] }, 202);
     if (registry.find(workspaceId)) return failure(409, "already_shared", "This project has a shared layer already.", { userMessage: PROJECT_MESSAGES.alreadyShared });
     if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
     const remote = local ?? (parsed.ok ? parsed.link.sshUrl : "");
     const jobId = `job_${randomBytes(8).toString("hex")}`;
-    const job: Job = { state: "running", workspaceId, error: null, problem: null, status: null };
+    // A job that was cancelled may still be cleaning the same folder: this one starts after it.
+    const before = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running").map((job) => job.over);
+    let end = () => {};
+    const job: Job = { state: "running", workspaceId, error: null, problem: null, status: null, cancelled: false, registering: null, over: new Promise<void>((resolve) => { end = resolve; }) };
     jobs.set(jobId, job);
     const current = git;
     void (async () => {
       const path = sharedFolder(workspaceId);
       try {
+        await Promise.all(before);
         await rm(path, { recursive: true, force: true });
         const cloned = await BrainSync.clone({ git: current, id: workspaceId, remote, path, author, save: async () => {}, log, platform });
         const record = cloned.snapshot;
         cloned.dispose();
-        await registry.upsert(record);
-        const sync = host?.workspaces().some((entry) => entry.id === workspaceId) ? await activate(record) : null;
-        await refreshPolicies();
-        job.status = sync ? await sync.status() : null;
-        job.state = "done";
+        // Only for a project that is still there and still wants it: never a layer for a later
+        // project on the same folder (the same workspace id).
+        if (job.cancelled || !host?.workspaces().some((entry) => entry.id === workspaceId)) {
+          job.cancelled = true;
+          throw new Error("cancelled");
+        }
+        job.registering = (async () => {
+          await registry.upsert(record);
+          await activate(record);
+        })();
+        await job.registering;
       } catch (error) {
-        await rm(path, { recursive: true, force: true }).catch(() => undefined);
-        job.state = "failed";
-        job.problem = error instanceof BrainCloneError ? error.problem : "unknown";
-        job.error = error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
-        if (!(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
+        // Not registered: nothing is left behind. Registered: the layer is there, whatever came next.
+        if (!job.registering) {
+          await rm(path, { recursive: true, force: true }).catch(() => undefined);
+          job.state = "failed";
+          job.problem = job.cancelled ? "cancelled" : error instanceof BrainCloneError ? error.problem : "unknown";
+          job.error = error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
+          if (!job.cancelled && !(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
+        } else {
+          log("error", "shared layer registered, but not started", { brain: workspaceId, error: String(error) });
+        }
       }
+      if (job.registering) {
+        await refreshPolicies().catch((error: unknown) => log("warn", "policies not refreshed after a shared layer", { error: String(error) }));
+        job.status = await known(workspaceId)?.status().catch(() => null) ?? null;
+        job.state = "done";
+      }
+      end();
       const forget = setTimeout(() => { if (jobs.get(jobId) === job) jobs.delete(jobId); }, JOB_KEPT_MS);
       forget.unref?.();
     })();
@@ -900,11 +929,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const userMessage = "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee.";
       return failure(409, "personal_required", "The personal brain cannot be disconnected.", { userMessage });
     }
-    sync?.dispose();
+    // A job that fetches this layer registers nothing any more and clears its own folder; one that
+    // is registering already is waited for, and then taken away like any layer.
+    const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
+    for (const job of fetching) job.cancelled = true;
+    await Promise.all(fetching.map((job) => job.registering?.catch(() => undefined)));
+    const clearing = fetching.some((job) => !job.registering);
+    const found = known(workspaceId);
+    found?.dispose();
     syncs.delete(workspaceId);
     await registry.remove(workspaceId);
     // Only BonzaiWork's own folder is deleted, never a folder an older version registered.
-    if (SAFE_ID.test(workspaceId)) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
+    if (SAFE_ID.test(workspaceId) && !clearing) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
     activity.refresh();
     await refreshPolicies();
     return json({ ok: true });

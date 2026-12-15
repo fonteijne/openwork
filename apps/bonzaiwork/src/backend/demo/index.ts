@@ -777,8 +777,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         projectEntry(projectId);
         await keepPersonal(projectId);
-        // The shared layer goes first; the werkmap stays on disk.
-        if ((await brains.list()).some((brain) => brain.projectId === projectId && brain.status.kind === "project")) await brains.unregister(projectId);
+        // The shared layer goes first, also one that is still being fetched; the werkmap stays on disk.
+        await brains.unregister(projectId);
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);

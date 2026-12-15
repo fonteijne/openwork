@@ -374,6 +374,76 @@ test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repositor
   expect(existsSync(join(personal, "10 Projects", "Beta", "Beta.md"))).toBe(true);
 });
 
+/** The shared layer of a project is in brains.json. */
+const registered = async (id: string): Promise<boolean> => {
+  const file: unknown = JSON.parse(await readFile(join(world.root, "state-app", "brains.json"), "utf8"));
+  const brains: unknown = typeof file === "object" && file !== null ? Reflect.get(file, "brains") : null;
+  return Array.isArray(brains) && brains.some((brain: unknown) => typeof brain === "object" && brain !== null && Reflect.get(brain, "id") === id);
+};
+
+/** The job of a `/shared` call until it is over. */
+async function jobDone(jobId: unknown): Promise<Record<string, unknown>> {
+  let job: Record<string, unknown> = {};
+  await until(async () => (job = (await call(`/bonzaiwork/brains/jobs/${String(jobId)}`)).body).state !== "running", "job");
+  return job;
+}
+
+test("een project verwijderd terwijl zijn gedeelde laag wordt opgehaald: geen record, geen kloon; een nieuw project met dezelfde naam heeft geen laag", async () => {
+  const { host } = await personalWorld([], { reconcileEveryMs: 20 });
+  await project(host, "ws_alfa", "Alfa");
+  const clone = join(world.root, "state-app", "shared", "ws_alfa");
+  const started = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
+  expect(started.status).toBe(202);
+  // The workspace goes while the job runs.
+  host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
+  expect(await jobDone(started.body.jobId)).toMatchObject({ state: "failed", status: null });
+  expect(existsSync(clone)).toBe(false);
+  expect(await registered("ws_alfa")).toBe(false);
+
+  // A new project with the same name: the same folder, so the same workspace id; it has no shared layer.
+  await project(host, "ws_alfa", "Alfa");
+  await Bun.sleep(150);
+  expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
+  expect(existsSync(clone)).toBe(false);
+});
+
+test("de gedeelde laag weghalen terwijl hij wordt opgehaald: de job registreert niets en ruimt zijn map op; daarna kan hij opnieuw", async () => {
+  const { host } = await personalWorld([], { reconcileEveryMs: 20 });
+  await project(host, "ws_alfa", "Alfa");
+  const clone = join(world.root, "state-app", "shared", "ws_alfa");
+  const started = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
+  expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
+  expect(await jobDone(started.body.jobId)).toMatchObject({ state: "failed", status: null });
+  expect(existsSync(clone)).toBe(false);
+  expect(await registered("ws_alfa")).toBe(false);
+  await Bun.sleep(150);
+  expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
+  // A new try is a new job, and it is linked.
+  expect(await addShared("ws_alfa", world.url)).toMatchObject({ state: "done" });
+  expect(await registered("ws_alfa")).toBe(true);
+  expect(existsSync(join(clone, "AGENTS.md"))).toBe(true);
+});
+
+test("een fout rond het registreren laat geen half geheel achter: record en kloon zijn er samen, of geen van beide", async () => {
+  const { host } = await personalWorld([]);
+  const list = host.workspaces;
+  for (const [index, id] of ["ws_een", "ws_twee", "ws_drie"].entries()) {
+    await project(host, id, `Project ${id}`);
+    const clone = join(world.root, "state-app", "shared", id);
+    // The host fails once, at the (index+1)-th question after the clone is there.
+    let asked = 0;
+    host.workspaces = () => {
+      if (existsSync(join(clone, "AGENTS.md")) && ++asked === index + 1) throw new Error("de host antwoordt niet");
+      return list();
+    };
+    const job = await addShared(id, world.url);
+    host.workspaces = list;
+    const kept = await registered(id);
+    expect([id, existsSync(clone)]).toEqual([id, kept]);
+    expect([id, job.state === "done"]).toEqual([id, kept]);
+  }
+});
+
 // --- the personal brain (delen-op-verzoek §3a, fase 2) -----------------------------------
 // The host sends each turn once, for the workspace of the chat's home folder (downstream-hooks.ts).
 

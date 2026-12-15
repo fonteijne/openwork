@@ -109,7 +109,7 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains/project-folder")).toBe(false);
   });
 
-  it("een project verwijderen haalt eerst de gedeelde laag weg, dan de workspace; zonder laag alleen de workspace", async () => {
+  it("een project verwijderen haalt altijd eerst de gedeelde laag weg, dan de workspace; ook als de lijst (nog) geen laag toont", async () => {
     const fake = server();
     const backend = await createLiveBackend();
     const made = await backend.projects.create(input("Offertes"));
@@ -120,7 +120,8 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     const sequence = fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path);
     expect(sequence).toEqual([`/bonzaiwork/brains/${made.id}`, `/workspaces/${made.id}`]);
     fake.calls.length = 0;
+    // A layer that is still being fetched is not in the list: the server cancels that job.
     await backend.projects.remove(other.id);
-    expect(fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/workspaces/${other.id}`]);
+    expect(fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/bonzaiwork/brains/${other.id}`, `/workspaces/${other.id}`]);
   });
 });

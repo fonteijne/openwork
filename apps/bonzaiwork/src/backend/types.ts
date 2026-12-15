@@ -630,8 +630,8 @@ export interface Backend {
     update(projectId: string, patch: ProjectPatch): Promise<Project>;
     setDefaultModel(projectId: string, model: string | null): Promise<Project>;
     /**
-     * Detaches the project from BonzaiWork; the folder stays on disk. With a shared layer:
-     * brains.unregister first (the clone goes); the werkmap stays on disk.
+     * Detaches the project from BonzaiWork; the folder stays on disk. Always brains.unregister first:
+     * the shared layer goes (the clone too), also one that is still being fetched.
      */
     remove(projectId: string): Promise<void>;
     summary(projectId: string): Promise<ProjectSummary>;

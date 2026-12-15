@@ -267,6 +267,21 @@ describe("demo: de gedeelde laag", () => {
     expect(await backend.brains.repair("p-service")).toMatchObject({ kind: "project" });
   });
 
+  it("de laag weghalen of het project verwijderen tijdens het ophalen: de job koppelt niets meer", async () => {
+    const backend = demo(false);
+    const { jobId } = await backend.brains.addShared("p-website", SSH("website"));
+    await backend.brains.unregister("p-website");
+    expect(await backend.brains.job(jobId)).toMatchObject({ state: "failed", status: null });
+    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    // A new try is a new job.
+    expect((await fetched(backend, "p-website", SSH("website"))).job.state).toBe("done");
+
+    const other = await backend.projects.create(project("Nieuw project"));
+    const started = await backend.brains.addShared(other.id, SSH("website"));
+    await backend.projects.remove(other.id);
+    expect(await backend.brains.job(started.jobId)).toMatchObject({ state: "failed", status: null });
+  }, 15_000);
+
   it("'Gedeelde laag weghalen' haalt de laag weg en laat het project staan; opnieuw toevoegen kan", async () => {
     const backend = demo(false);
     await backend.brains.unregister("p-offertes");
