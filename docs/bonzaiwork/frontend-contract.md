@@ -94,7 +94,7 @@ verwijderen; keys koppelen) vragen het **host-token**. In de desktop-app heeft d
 betekent dit alleen dat die acties bij een alleen-lezen-installatie uitgegrijsd kunnen zijn (`read_only`).
 Bij breinen en routines vraagt elke route die iets verandert het host-token, en geeft een
 alleen-lezen-installatie daar `403 read_only`. Alleen de lees-routes en de schemavoorbeelden mogen met
-het client-token; `GET jobs/:jobId` en `GET candidate` vragen ook het host-token (zie de tabel). Ook
+het client-token; `GET jobs/:jobId` vraagt ook het host-token (zie de tabel). Ook
 `/pull` verandert de map: op een alleen-lezen-installatie wordt een brein dus niet bijgewerkt.
 
 **Foutmeldingen.** Een fout is `{ code, message }`; `message` is Engelse uitleg voor de log, de app toont
@@ -448,10 +448,17 @@ project en stuurt de prompt, precies zoals de UI dat doet. Runs zijn dus gewone 
 
 ### 7.5 Breinen
 
-Gebouwd in fase 1 van [`project-breinen-plan.md`](./project-breinen-plan.md) (§8). Server:
+Gebouwd in fase 1 van [`project-breinen-plan.md`](./project-breinen-plan.md) (§8), met het projectmodel van
+[`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) §3a (fase 3). Server:
 `packages/bonzaiwork-brains/src/server-hooks.ts`; UI-client: `apps/bonzaiwork/src/backend/live/brains.ts`.
 `Capabilities.brains` gaat aan als `GET /bonzaiwork/brains` antwoordt; zonder staat alles zichtbaar maar
 vergrendeld met de reden (DESIGN.md P4).
+
+Een project is een werkmap in het persoonlijke brein (`<Mijn agent>/10 Projects/<map>/`); de app maakt hem met
+`POST project-folder` en daarna de workspace met de upstream-route `POST /workspaces/local`. Een beurt in een
+werkmap komt in de geschiedenis van het persoonlijke brein. De gedeelde laag van een project is een brein van
+soort `project`: een kloon in de eigen map van de app (`<userData>/bonzaiwork/shared/<workspaceId>/`) die alleen
+ontvangt. Hij heeft het workspace-id van de werkmap; zijn `path` is de kloon, die de app nooit toont of opent.
 
 ```ts
 type BrainKind = "project" | "personal";
@@ -459,8 +466,8 @@ type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "confl
   | "read_only" | "local_only" | "needs_trust" | "error";
 type BrainStatus = {
   kind: BrainKind;
-  state: BrainState;              // local_only: persoonlijk brein zonder eigen repo
-  mode: "auto" | "manual" | "read_only" | "proposal";
+  state: BrainState;              // local_only: persoonlijk brein zonder eigen repo; een gedeelde laag is alleen
+                                  // synced, syncing, behind, offline, needs_trust of error
   remote: string | null;          // SSH-vorm, bijv. git@gitlab.com:team/brein.git
   branch: string;
   ahead: number;
@@ -474,34 +481,30 @@ type BrainStatus = {
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
   warnings: string[];             // advies dat niets blokkeert (Nederlands)
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
-  proposal: { branch: string; url: string | null; manual: boolean } | null; // "via voorstel"
 };
 ```
 
 | Route | Auth | Doel |
 |---|---|---|
-| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status }] }` |
+| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status }] }`; `path` van een gedeelde laag is de kloon |
 | `POST /bonzaiwork/brains/check-remote` | host | `{ url }` → `{ ok, sshUrl, name, defaultBranch, empty }` of `{ ok: false, problem, message, host? }` ("Verbinding testen") |
 | `POST /bonzaiwork/brains/trust-host` | host | `{ url, fingerprints }`: onbekende host na bevestiging opslaan; `409` als de sleutel intussen anders is |
-| `POST /bonzaiwork/brains/clone` | host | `{ url, folderPath }` → `202 { jobId }`; de map moet leeg zijn of niet bestaan. Sluit de app het venster, dan gaat de clone door: de map blijft staan en kan later als bestaande map een project worden (een nieuwe clone in dezelfde map geeft `not_empty`) |
-| `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ state: "running" \| "done" \| "failed", error, problem, status }` |
-| `PUT /bonzaiwork/brains/:workspaceId` | host | registreren `{ jobId?, kind, mode?, trusted?, excluded? }` (persoonlijk zonder `jobId`: geschiedenis buiten de map plus sjabloon), of `{ mode }` wijzigen |
-| `DELETE /bonzaiwork/brains/:workspaceId` | host | synchronisatie uitzetten; de map blijft. Het persoonlijke brein is verplicht en kan niet losgekoppeld worden: `409 personal_required` |
+| `POST /bonzaiwork/brains/project-folder` | host | `{ name, description?, instructions? }` → `{ folderPath }`: de werkmap in het persoonlijke brein, met de hub `<map>/<map>.md`, de regel in `_system/Index.md` en `AGENTS.md` (alleen wat ontbreekt; een bestaande map met dezelfde naam wordt gebruikt), vastgelegd als eigen wijziging. `400 invalid_name` / `name_too_long`, `409 project_exists` (er hangt al een workspace aan die map) / `personal_missing` |
+| `POST /bonzaiwork/brains/:workspaceId/shared` | host | `{ url }` → `202 { jobId }` ("Gedeelde laag toevoegen"; een lopende job voor dit project geeft hetzelfde `jobId`). De job haalt het teambrein op in de eigen map van de app en koppelt het zelf als hij klaar is; een lege repository krijgt eerst het sjabloon ("Brein ingericht", het enige wat verstuurd wordt), een repository zonder `_system/Registry.md` mislukt met `not_a_brain`. `400 link_*`, `404 workspace_not_found`, `409 personal_missing` / `not_a_project_folder` / `already_shared` |
+| `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ jobId, state: "running" \| "done" \| "failed", error, problem, status }`; `404 job_not_found` na een herstart |
+| `PUT /bonzaiwork/brains/:workspaceId` | host | het persoonlijke brein registreren: `{ kind: "personal", excluded? }` (geschiedenis buiten de map plus sjabloon). `400 invalid_body` (ook met `jobId`, `mode` of `kind: "project"`), `409 personal_exists` |
+| `DELETE /bonzaiwork/brains/:workspaceId` | host | de gedeelde laag weghalen: de kloon gaat weg, het project en de werkmap blijven. Het persoonlijke brein is verplicht en kan niet losgekoppeld worden: `409 personal_required` |
 | `GET /bonzaiwork/brains/:workspaceId/status` | client | `BrainStatus` |
-| `POST /bonzaiwork/brains/:workspaceId/pull` | host | vóór een beurt: projectbrein en persoonlijk brein bijwerken (max. ~5 s), dan de globale instructies |
-| `POST /bonzaiwork/brains/:workspaceId/sync` | host | "Wijzigingen delen" / "Opnieuw proberen" |
+| `POST /bonzaiwork/brains/:workspaceId/pull` | host | vóór een beurt (max. ~5 s): de gedeelde laag meteen bijwerken, het persoonlijke brein bijwerken (alleen ophalen als er een andere chat in loopt), dan de globale instructies. `{ status, personal, warning, waited }`: `status` is de gedeelde laag van dit project, voor Mijn agent zelf het persoonlijke brein, anders `null`; `personal` het persoonlijke brein, behalve als dat al `status` is |
+| `POST /bonzaiwork/brains/:workspaceId/sync` | host | persoonlijk brein: "Opnieuw proberen"; `409 receive_only` voor een gedeelde laag |
 | `GET /bonzaiwork/brains/:workspaceId/history` | client | `{ entries: [{ commit, author, at, title, chatId, files }] }` |
-| `POST /bonzaiwork/brains/:workspaceId/resolve` | host | `{ strategy: "keep-mine-apart" }`, of `{ strategy: "ai" }` → `{ files, by, prompt, status }`: de app start een chat met `prompt` |
+| `POST /bonzaiwork/brains/:workspaceId/resolve` | host | persoonlijk brein: `{ strategy: "keep-mine-apart" }`, of `{ strategy: "ai" }` → `{ files, by, prompt, status }`: de app start een chat met `prompt`; `409 receive_only` voor een gedeelde laag |
 | `POST /bonzaiwork/brains/:workspaceId/trust` | host | `{ paths }`: onderdelen die iets kunnen uitvoeren toestaan |
 | `POST /bonzaiwork/brains/:workspaceId/repair` | host | "Herstellen" na een fout (config, remote, herschreven geschiedenis) |
-| `PUT /bonzaiwork/brains/:workspaceId/excluded` | host | `{ folders }`: uitgesloten mappen (persoonlijk brein) |
-| `POST /bonzaiwork/brains/:workspaceId/remote` | host | `{ url }`: privérepo aan het persoonlijke brein koppelen |
-| `POST /bonzaiwork/brains/:workspaceId/restore` | host | `{ commit, path? }`: notitie terugzetten, of zonder `path` de beurt terugdraaien |
+| `PUT /bonzaiwork/brains/:workspaceId/excluded` | host | `{ folders }`: uitgesloten mappen (persoonlijk brein; `409 receive_only` voor een gedeelde laag) |
+| `POST /bonzaiwork/brains/:workspaceId/remote` | host | `{ url }`: privérepo aan het persoonlijke brein koppelen (`409 receive_only` voor een gedeelde laag) |
+| `POST /bonzaiwork/brains/:workspaceId/restore` | host | persoonlijk brein: `{ commit, path? }`: notitie terugzetten, of zonder `path` de beurt terugdraaien; `409 receive_only` voor een gedeelde laag |
 | `GET` / `PUT /bonzaiwork/brains/:workspaceId/reads` | client / host | `{ brains }`: andere breinen die dit project zonder vragen mag raadplegen; de server beantwoordt die vragen |
-| `GET /bonzaiwork/brains/:workspaceId/candidate` | host | `{ repository: { remote, branch, ssh } \| null }`: is de projectmap al een git-repo? |
-| `POST /bonzaiwork/brains/:workspaceId/adopt` | host | "Als brein synchroniseren": repo met SSH-link wordt een brein zoals hij is |
-| `POST /bonzaiwork/brains/:workspaceId/publish` | host | `{ url }`: "Deel als nieuw brein" in een lege repo; `409 remote_not_empty` / `already_repository` |
-| `POST /bonzaiwork/brains/:workspaceId/setup` | host | breinsjabloon in een lege repo, daarna delen |
 | `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`) |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
@@ -529,7 +532,7 @@ type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | n
 | Route | Auth | Doel |
 |---|---|---|
 | `GET /bonzaiwork/harness` | client | `HarnessInfo`: wat in elk project meetelt (meegeleverd en eigen) en welke workspace Mijn agent is |
-| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project en legt dat vast in dat brein) |
+| `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; `move` haalt hem uit het project) |
 | `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
 
 De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.

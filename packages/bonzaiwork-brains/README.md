@@ -1,8 +1,22 @@
 # @bonzaiwork/brains
 
-Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna deelt. Ontwerp in
+Breinen: git-repo's die BonzaiWork bijwerkt en vastlegt. Ontwerp in
 [`docs/bonzaiwork/project-breinen-plan.md`](../../docs/bonzaiwork/project-breinen-plan.md), metingen in
-[`project-breinen-fase0.md`](../../docs/bonzaiwork/project-breinen-fase0.md).
+[`project-breinen-fase0.md`](../../docs/bonzaiwork/project-breinen-fase0.md); het projectmodel in
+[`docs/bonzaiwork/to-do/delen-op-verzoek.md`](../../docs/bonzaiwork/to-do/delen-op-verzoek.md) §3a.
+
+Twee soorten (`BrainKind`):
+
+- **Het persoonlijke brein** (`personal`, "Mijn agent"): elke beurt wordt erin vastgelegd onder de titel van de
+  chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
+- **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
+  `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en vooruitspoelen), nooit
+  vastgelegd en nooit verstuurd. De enige uitzondering is het inrichten van een lege repository met het sjabloon.
+
+Een project is een werkmap in het persoonlijke brein, `<Mijn agent>/10 Projects/<map>/`, met een hub
+(`<map>/<map>.md`) en een regel in `_system/Index.md`. Een beurt in een werkmap komt in de geschiedenis van het
+persoonlijke brein. De koppeling tussen werkmap en gedeelde laag staat alleen in `brains.json`: het record met het
+workspace-id van de werkmap als `id` en de kloon als `path`.
 
 | Bestand | Wat |
 |---|---|
@@ -20,15 +34,17 @@ Project-breinen: git-repo's die BonzaiWork vóór een beurt bijwerkt en erna dee
 | `src/personal.ts`, `src/mcp.ts` | Het persoonlijke brein: cloudmappen, de globale instructies (app-regels + `AGENTS.md` + `_meta/voorkeuren.md` + `SOUL.md` + `USER.md`, max. 32 KiB), veilige paden, en de lokale MCP-server `breinen` met `persoonlijk_brein_lezen/zoeken/schrijven/bewerken`, `voorkeur_voorstellen`, `identiteit_voorstellen` en `dromen_chats_lezen` |
 | `src/dream.ts` | De nachtelijke droom: de routine "Agent: dromen", de chats sinds de vorige droom lezen, en hoe ver hij las (`dreams.json`). Zie "Dromen" hieronder |
 | `src/registry.ts`, `src/server-hooks.ts` | `brains.json`, de routes `/bonzaiwork/brains/*`, de `Stop`-hook en de engine-policies |
-| `src/sync.ts` | `BrainSync`: clone, bijwerken, vastleggen per beurt, delen met retry, offline, alleen-lezen, conflict met "Bewaar mijn versie apart", controles van plan §7.4 |
+| `src/project-folder.ts` | De werkmap van een project in het persoonlijke brein: de mapnaam (`projectFolderName` uit `@bonzaiwork/policy`), een bestaande map met dezelfde naam, de hub uit `_system/templates/Project.md`, de regel in `_system/Index.md` en `AGENTS.md`; alleen wat ontbreekt |
+| `src/sync.ts` | `BrainSync`: het persoonlijke brein (vastleggen per beurt, delen met retry, offline, conflict met "Bewaar mijn versie apart") en de gedeelde laag (ophalen met `not_a_brain` en het inrichten van een lege repository, alleen bijwerken), met de controles van plan §7.4 |
 
-Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server, met twee gebruikers. De SSH-tests
+Tests (`bun test`, en `pnpm e2e` tegen de echte server en engine) draaien echte git tegen een bare repo als server:
+twee apparaten op één persoonlijk brein, en gedeelde lagen die alleen ontvangen (`test/world.ts`). De SSH-tests
 tegen een echte `sshd` worden overgeslagen als `sshd` hier niet kan starten.
 
 ## Projectbrein-sjabloon
 
-Een nieuw gedeeld projectbrein ("Inrichten" in een lege repository, of "Deel als nieuw brein") begint met
-het PARACODE-sjabloon uit [fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template).
+Een nieuw teambrein (een lege repository die als gedeelde laag wordt opgehaald: `BrainSync.clone` richt hem in,
+legt vast als "Brein ingericht" en verstuurt) begint met het PARACODE-sjabloon uit [fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template).
 Die repository is privé en wordt hier alleen gelezen: de app haalt hem niet op, en een brein werkt nooit bij
 vanuit het sjabloon. Een kopie staat in `templates/project-brain/` en gaat als tekst mee in de build;
 `src/project-brain-template.ts` zegt van welke commit. De eerste commit van een brein noemt die commit
