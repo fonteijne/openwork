@@ -7,7 +7,7 @@ import { SHARE_MESSAGES } from "./messages.ts";
 import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
 import {
   appendsTo, hiddenLine, NOT_SHARED_FOLDER, notesProblems, noteText, SHARE_LIMITS, sharedPath, shareVersion, shareView, titleProblem,
-  type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal, type ShareProposalView,
+  type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal, type ShareProposalView,
   type ShareRouteError, type ShareState,
 } from "./share.ts";
 import { stampOf, type Author, type BrainSync, type TeamRefusal, type TeamSend } from "./sync.ts";
@@ -55,8 +55,9 @@ const stringOrNull = (value: unknown): string | null => (typeof value === "strin
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 function readNote(value: unknown): ShareNote | null {
-  if (!isRecord(value) || typeof value.path !== "string" || typeof value.content !== "string" || typeof value.appends !== "boolean") return null;
-  return { path: value.path, content: value.content, base: stringOrNull(value.base), previous: stringOrNull(value.previous), appends: value.appends };
+  if (!isRecord(value) || typeof value.path !== "string" || typeof value.content !== "string") return null;
+  // Whether both additions stay follows from the path, never from the file (D9).
+  return { path: value.path, content: value.content, base: stringOrNull(value.base), previous: stringOrNull(value.previous), appends: appendsTo(value.path) };
 }
 
 function readOutcome(value: unknown): ShareOutcome | null {
@@ -115,6 +116,18 @@ function readOffer(args: Record<string, unknown>): { title: string; notes: Array
     notes.push({ path: sharedPath(item.pad.trim()), content: noteText(item.inhoud, null) });
   }
   return { title, notes, problems };
+}
+
+/** The notes as they go, for the rules (`notesProblems`): an existing path is one the team had at the proposal (B6). */
+const asChecked = (notes: readonly ShareNote[]): CheckedNote[] => notes.map((note) => ({ path: note.path, content: note.content, existing: note.base !== null, already: null }));
+
+/**
+ * Whether a proposal that can still go passes the rules of a proposal (S4): the title, the number of notes, and every
+ * note as it goes. The same functions as `propose`; at the start on what `shares.json` holds, which this run did not
+ * check itself.
+ */
+function passes(share: ShareProposal): boolean {
+  return titleProblem(share.title) === null && share.notes.length >= 1 && share.notes.length <= SHARE_LIMITS.notes && !notesProblems(asChecked(share.notes)).length;
 }
 
 export function createSharing(host: SharingHost) {
@@ -264,7 +277,13 @@ export function createSharing(host: SharingHost) {
       } catch {
         read = [];
       }
-      shares = read.map((share) => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share));
+      const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
+      shares = read.map(reopened).filter((share) => {
+        // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.
+        if (share.state !== "open" || passes(share)) return true;
+        host.log("warn", "a share proposal in shares.json does not pass the checks; it is left out", { share: share.id });
+        return false;
+      });
       approvals.clear();
       sent.clear();
       await prune();
@@ -294,7 +313,7 @@ export function createSharing(host: SharingHost) {
       if (refused.length) return refuse(SHARE_MESSAGES.refused(refused));
       const notes: ShareNote[] = offer.notes.map((note, at) => ({ ...note, content: noteText(note.content, team[at].previous), base: team[at].base, previous: team[at].previous, appends: appendsTo(note.path) }));
       // Again on the text as it goes (its line ends can be the team's, B5), with the names the team has (B6).
-      const late = notesProblems(notes.map((note) => ({ path: note.path, content: note.content, existing: note.base !== null, already: null })));
+      const late = notesProblems(asChecked(notes));
       if (late.length) return refuse(SHARE_MESSAGES.refused(late.map((problem) => noteSentence(problem, (path) => notes.find((note) => note.path === path)?.previous ?? null))));
       const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null };
       // The chat may have shared meanwhile; else a new proposal replaces the open one of this chat (D2): the old id is gone.

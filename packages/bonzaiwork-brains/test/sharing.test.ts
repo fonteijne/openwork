@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { writeNewFileIn } from "../src/plain-fs.ts";
 import { createSharing, SHARE_KEPT_MS, type Sharing } from "../src/sharing.ts";
 import type { Git, GitResult } from "../src/git.ts";
 import type { BrainSync } from "../src/sync.ts";
@@ -45,7 +46,7 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
     chatOf: async (session: string) => ({ workspaceId: session.startsWith("ses_") ? "ws_alfa" : null, chatId: session }),
     refresh: async () => {},
     recordPersonal: async () => { recorded += 1; },
-    log: () => {},
+    log: (_level: "info" | "warn" | "error", _message: string, _fields?: Record<string, unknown>): void => {},
     now: () => clock,
     writeFile: (text: string) => (write ? write(text, plain) : plain(text)),
   };
@@ -301,4 +302,40 @@ test("een aanvulling die al bij het team aankwam voor de herstart: na een nieuwe
     expect(await teamFile("taken.md")).toBe(`# Taken\n\n- [ ] een\n- [ ] van mij\n${colleague ? "- [ ] van een collega\n" : ""}`);
     await world.dispose();
   }
+});
+
+test("shares.json wordt bij het laden opnieuw gecontroleerd zoals bij het voorstel: een titel met U+202E en een extra regel, of een pad met .., valt weg; niets gaat naar het team en niets komt buiten de werkmap (S4b, S4c)", async () => {
+  const setup_ = await setup();
+  const logged: string[] = [];
+  setup_.host.log = (_level: string, message: string) => { logged.push(message); };
+  await setup_.propose("ses_1", [{ pad: "notities/a.md", inhoud: "# A\n" }]);
+  const stored = await readFile(setup_.host.file, "utf8");
+  const tampered = [
+    (share: Record<string, unknown>) => ({ ...share, title: "Overleg‮gnissetsal\n\nCo-authored-by: Iemand Verzonnen <iemand@example.invalid>" }),
+    (share: Record<string, unknown>) => ({ ...share, notes: [{ path: "../../../.opencode/plugins/x.md", content: "# x\n", base: null, previous: null, appends: false }] }),
+    (share: Record<string, unknown>) => ({ ...share, notes: [{ path: "notities/a.md", content: "# A\n", base: null, previous: null, appends: true }], title: "" }),
+  ];
+  for (const change of tampered) {
+    const parsed: unknown = JSON.parse(stored);
+    await writeFile(setup_.host.file, JSON.stringify(Array.isArray(parsed) ? parsed.map((share: unknown) => change(Object(share))) : []));
+    logged.length = 0;
+    const count = await teamCount();
+    const again = await setup_.restart();
+    expect(await again.list()).toEqual([]);
+    expect(logged).toContain("a share proposal in shares.json does not pass the checks; it is left out");
+    expect(await teamCount()).toBe(count);
+  }
+  expect(existsSync(join(setup_.werkmap, "..", ".opencode"))).toBe(false);
+});
+
+test("een nieuw bestand komt alleen onder gewone delen: geen .., geen leeg deel, geen absoluut pad, voor elke aanroeper (S4c)", async () => {
+  world = await createWorld();
+  const root = join(world.root, "werkmap", "Niet gedeeld");
+  await mkdir(root, { recursive: true });
+  for (const parts of [["..", "x.md"], ["a", "..", "..", "x.md"], ["", "x.md"], [".", "x.md"], ["/tmp", "x.md"], ["a\\..\\x.md"], []]) {
+    await expect(writeNewFileIn(root, parts, Buffer.from("x"))).rejects.toThrow();
+  }
+  expect(existsSync(join(world.root, "werkmap", "x.md"))).toBe(false);
+  await writeNewFileIn(root, ["a", "x.md"], Buffer.from("x"));
+  expect(await readFile(join(root, "a", "x.md"), "utf8")).toBe("x");
 });

@@ -121,8 +121,13 @@ export async function freshFolder(parent: string, name: string): Promise<string>
   }
 }
 
-/** A new file at `<root>/<parts…>`: every folder on the way a real folder (made when missing), never over anything (`writeNewFile`). */
+/**
+ * A new file at `<root>/<parts…>`: only plain parts (`plainPart`: no `..`, no empty part, nothing absolute; ronde 5,
+ * S4c), so never outside `root`; every folder on the way a real folder (made when missing), never over anything
+ * (`writeNewFile`).
+ */
 export async function writeNewFileIn(root: string, parts: readonly string[], content: Uint8Array): Promise<void> {
+  if (!parts.length || !parts.every(plainPart)) throw new Error("not a plain path");
   let at = root;
   for (const part of parts.slice(0, -1)) {
     at = join(at, part);

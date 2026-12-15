@@ -135,7 +135,8 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   dat er al staat (een knop, CustomJS), want delen zet alleen Markdown. In een samenvoegsel telt alleen wat het
   samenvoegen nieuw maakt.
 - **Wat op de kaart staat, gaat.** Het voorstel staat bevroren in het geheugen (`shares.json` is de bewaring, op
-  volgorde geschreven, alleen bij de start gelezen). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de
+  volgorde geschreven, alleen bij de start gelezen; wat dan nog kan gaan, gaat opnieuw door de controle van het
+  voorstel, en wat niet slaagt valt weg). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de
   kloon schoon is, alles opnieuw controleren, schrijven zonder een link te volgen, precies die paden vastleggen, elk
   object in de index en de commit vergelijken met de tekst in het geheugen, en die commit bij zijn hash versturen,
   nooit met force. Wijzigde een collega een notitie intussen, dan gaat niets (alles of niets), behalve bij `taken.md`,
