@@ -156,32 +156,31 @@ export type KeptJson<T> =
   | { kind: "read"; value: T }
   /** There is none: an ordinary empty start. */
   | { kind: "none" }
-  /** It could not be read, or held something else: put aside as `aside`, with what may be the only copy of something. */
+  /** Cut off or held something else: put aside as `aside`, with what may be the only copy of something. */
   | { kind: "aside"; aside: string }
-  /** It could not be read nor put aside: never write over it in this run. */
+  /** It could not be read now, or not be put aside: never write over it in this run. */
   | { kind: "stuck"; error: string };
 
 /**
  * A JSON file the server keeps in its own folder (`shares.json`, `brains.json`, `proposals.json`; fase 5 X3, ronde 7
- * R1), read at the start. One that is there but cannot be read, is cut off or holds no `fits` is never written over
- * with an empty start: it goes aside as `<file>.onleesbaar-<stamp>`, and when that fails too, the caller writes
- * nothing in this run.
+ * R1), read at the start. One that is cut off or holds no `fits` is never written over with an empty start: it goes
+ * aside as `<file>.onleesbaar-<stamp>`, and when that fails too, the caller writes nothing in this run. One that is
+ * there but cannot be read now stays where it is, and the caller writes nothing in this run either ("stuck").
  */
 export async function readKeptJson<T>(file: string, stamp: string, fits: (value: unknown) => value is T): Promise<KeptJson<T>> {
-  let raw: string | null;
+  let raw: string;
   try {
     raw = await readFile(file, "utf8");
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return { kind: "none" };
-    raw = null;
+    // A read that failed says nothing about what it holds (ronde 8, V9): it stays where it is, and is not written over.
+    return { kind: "stuck", error: String(error) };
   }
-  if (raw !== null) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (fits(parsed)) return { kind: "read", value: parsed };
-    } catch {
-      // Cut off or no JSON: put aside below.
-    }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (fits(parsed)) return { kind: "read", value: parsed };
+  } catch {
+    // Cut off or no JSON: put aside below.
   }
   return putAside(file, stamp);
 }

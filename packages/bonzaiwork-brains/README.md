@@ -167,9 +167,9 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   bij het team, dan is het gedeeld. Na een herstart klikt de gebruiker opnieuw; staat de inhoud dan al bij het team,
   dan valt er niets te schrijven en is het gedeeld.
 - **De bestanden van de server** (`shares.json`, `brains.json`, `proposals.json`) worden bij de start met
-  `readKeptJson` (`src/plain-fs.ts`) gelezen: een bestand dat er niet is, is een lege start; een dat niet te lezen is,
+  `readKeptJson` (`src/plain-fs.ts`) gelezen: een bestand dat er niet is, is een lege start; een met kapotte inhoud
   gaat opzij als `<naam>.onleesbaar-<stempel>` en wordt nooit met een lege lijst overschreven; lukt opzij zetten niet,
-  dan wordt het in die looptijd niet geschreven. Houdt `shares.json` een voorstel dat deze versie niet kan lezen, dan
+  of lukt het lezen zelf niet, dan blijft het staan en wordt het in die looptijd niet geschreven. Houdt `shares.json` een voorstel dat deze versie niet kan lezen, dan
   gaat het bestand zo eerst opzij en gaat de rest door.
 - Weghalen van de laag wacht op wat er in zijn rij loopt. Verdwijnt de werkmap buiten de route om, dan stopt de laag
   ook pas na zijn rij (zonder de andere breinen op te houden, en hij start niet opnieuw voor die klaar is), maar zolang
