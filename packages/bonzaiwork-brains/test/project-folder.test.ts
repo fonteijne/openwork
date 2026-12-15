@@ -80,6 +80,16 @@ describe("de werkmap van een project", () => {
     expect(withIndexLine("## Projects\n\n- [[10 Projects/Marketing/Marketing]]\n", "Marketing", null)).toBeNull();
   });
 
+  test("een relatief pad vanuit _system telt ook: . en .. vooraan tellen niet mee", () => {
+    expect(withIndexLine("## Projects\n\n- [[../10 Projects/Alfa/Alfa]]\n", "Alfa", null)).toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[./10 Projects/Alfa]]\n", "Alfa", null)).toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[../../10 Projects/Alfa|Alfa]]\n", "Alfa", null)).toBeNull();
+    expect(withIndexLine("## Projects\n\n- [[../20 Areas/Alfa]]\n", "Alfa", null)).toBe("## Projects\n\n- [[../20 Areas/Alfa]]\n- [[Alfa]]\n");
+    expect(withIndexLine("## Projects\n\n- [[../10 Projects/Alfa/Notities]]\n", "Alfa", null)).not.toBeNull();
+    // Only at the start: `..` further on is not skipped.
+    expect(withIndexLine("## Projects\n\n- [[10 Projects/../10 Projects/Alfa]]\n", "Alfa", null)).not.toBeNull();
+  });
+
   test("twee aanvragen tegelijk voor verschillende namen: beide regels staan in de Index", async () => {
     const personal = await vault();
     const names = ["Alfa", "Beta", "Gamma", "Delta"];

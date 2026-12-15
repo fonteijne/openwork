@@ -65,7 +65,10 @@ export async function hubContent(personalRoot: string, folderName: string, descr
 
 /** A link in the Index to this project: `[[Acme]]`, or a path to its folder or hub in 10 Projects (`[[10 Projects/Acme/Acme|Acme]]`). */
 function linksToProject(target: string, folderName: string): boolean {
-  const [first = "", ...rest] = target.split("/").map((part) => part.trim()).filter(Boolean);
+  const parts = target.split("/").map((part) => part.trim()).filter(Boolean);
+  // A path relative to `_system/` (`[[../10 Projects/Acme]]`, `[[./10 Projects/Acme]]`): `.` and `..` at its start do not count.
+  const start = parts.findIndex((part) => part !== "." && part !== "..");
+  const [first = "", ...rest] = start < 0 ? [] : parts.slice(start);
   if (!rest.length) return sameFolderName(first, folderName);
   // A path elsewhere (`[[20 Areas/Marketing]]`) is another note with the same name.
   return sameFolderName(first, PROJECTS_FOLDER) && rest.length <= 2 && rest.every((part) => sameFolderName(part, folderName));
