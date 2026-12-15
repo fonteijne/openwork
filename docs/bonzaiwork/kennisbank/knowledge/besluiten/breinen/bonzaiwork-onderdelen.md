@@ -15,6 +15,9 @@ sources:
   - id: lagen
     resource: ../../references/skills-in-drie-lagen.md
     title: "Plan: skills in drie lagen"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
 generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
 status: draft
 ---
@@ -46,8 +49,14 @@ daar niet meer bij.[^plan]
 
 - Het plan "skills in drie lagen" is hiermee gebouwd; de open vragen O1–O8 zijn bij P1 beantwoord.[^lagen]
 - Een teamwerkwijze pas je aan in `HARNESS/vault/` van het brein, niet in het commando.
-- Nog apart: sjabloonversies met een verouderd-kaart, een teamrepo met skills ("Van je team") en de automatische
-  overstap van een oud persoonlijk brein (fase 4 PR B–D).[^plan]
+- Nog apart: sjabloonversies met een verouderd-kaart en de automatische overstap van een oud persoonlijk brein
+  (fase 4 PR B–D).[^plan]
+- Skills en commando's van het team komen sinds fase 4 van [Delen op verzoek](delen-op-verzoek.md) als vierde bron
+  bij, alleen als ze uit tekst bestaan ([Uit de gedeelde laag laadt alleen tekst](alleen-tekst-uit-de-gedeelde-laag.md)).
+  Botst de naam met een skill of commando van de app of van de gebruiker, dan wordt die van het team
+  overgeslagen: het team wint nooit een naam.[^afwijkingen]
+- Ligt het persoonlijke brein in de thuismap, dan vindt de engine zijn `AGENTS.md`, skills en commando's zelf en geeft
+  de app ze niet een tweede keer mee (P20).[^afwijkingen]
 
 ## Niet gekozen
 
@@ -59,3 +68,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 [^readme]: README, "Genomen beslissingen" (P1 en P3).
 [^plan]: Plan BonzaiWork-onderdelen, fase 3 (P1–P3) en fase 4 §4.1.
 [^lagen]: Plan skills in drie lagen, "Hoe het nu werkt" en "Open vragen".
+[^afwijkingen]: Afwijkingen, P16 en P20 (fase 4).

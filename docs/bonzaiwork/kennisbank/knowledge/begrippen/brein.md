@@ -21,7 +21,9 @@ status: draft
 - **Brein van het team**, in de UI de **gedeelde laag** van een project: een git-repo die BonzaiWork via SSH clonet
   in de map van de app en alleen bijwerkt, met de gedeelde kennis en werkwijzen van een team, in de indeling
   van het sjabloon (`AGENTS.md` als router). Een project is zelf geen brein maar een werkmap in het persoonlijke
-  brein. In code heet het nog `kind: "project"`.[^breinen][^readme][^delen]
+  brein, waarin de gedeelde laag als `_gedeeld` te lezen is. Uit de gedeelde laag laadt alleen tekst: instructies,
+  skills en commando's van het team ([Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).
+  In code heet het nog `kind: "project"`.[^breinen][^readme][^delen]
 - **Persoonlijk brein**: één per gebruiker, verplicht, met eigen voorkeuren, kennis en werkwijzen die in elk
   project meetellen.[^breinen][^delen] Het ontstaat bij de eerste start, vóór het eerste project, en laat zich niet loskoppelen. In de UI heet het
   "Mijn agent"; in code en tools nog `persoonlijk_brein_*` en `kind: "personal"`.[^readme]

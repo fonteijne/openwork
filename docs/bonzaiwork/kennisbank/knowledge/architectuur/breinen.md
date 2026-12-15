@@ -86,13 +86,14 @@ kent alleen dat brein: in een gedeelde laag draait geen chat.[^delen]
   zodra alles stil is.[^afwijkingen]
 
 Het persoonlijke brein legt per beurt vast en handelt zijn eigen conflicten af. Een gedeelde laag niet: die
-ontvangt alleen. Nog niet gebouwd: de contextlaag in de werkmap (fase 4), `/delen` (fase 5) en taken,
-geschiedenis en Updates per laag (fase 6).
+ontvangt alleen. Sinds fase 4 ziet een sessie de gedeelde laag in haar werkmap en krijgt ze er de tekst van het
+team uit ([De contextlaag](projectmodel.md#de-contextlaag)). Nog niet gebouwd: `/delen` (fase 5), taken,
+geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of bewaard (fase 7).
 
 ## Code
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
-pull/commit/push, conflicten; soort `personal` en soort `project`, de gedeelde laag), `project-folder.ts` (de werkmap van een project), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
+pull/commit/push, conflicten; soort `personal` en soort `project`, de gedeelde laag), `project-folder.ts` (de werkmap van een project), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `context-layer.ts` en `trust.ts` (de koppeling `_gedeeld` en het filter op tekst), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
 `secrets.ts`. `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
@@ -104,7 +105,9 @@ en `/onthoud`, de skill `brein-mensen` en de agent "Agent" levert de app zelf ui
 brein krijgt er geen kopie van; elk commando volgt `HARNESS/vault/` van het brein waarin de sessie loopt.
 `packages/bonzaiwork-brains/src/harness.ts` stelt die onderdelen samen met de eigen skills en commando's van Mijn
 agent (`.opencode/skills/`, `.opencode/commands/`), die zo in elk project meetellen; bij dezelfde naam wint het
-project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas]
+project, dan eigen, dan BonzaiWork. Ligt het persoonlijke brein in de thuismap, dan vindt de engine zijn `AGENTS.md`, skills en commando's zelf (de werkmap
+ligt eronder), en geeft de app ze niet een tweede keer mee; ligt het daarbuiten, dan blijft het zoals het was.
+`BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas][^afwijkingen]
 
 ## Besluiten
 
@@ -112,10 +115,11 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 - [Git gaat mee in de app](../besluiten/breinen/git-meegeleverd.md)
 - [Alleen SSH met de sleutels die er al zijn](../besluiten/breinen/alleen-ssh.md)
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md) (deels vervangen: geldt nog voor het persoonlijke brein)
-- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 3)
+- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 4)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md) (vervangen)
-- [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md) (vervalt in fase 4)
+- [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
+- [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md) (vervangen)
 - [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)
 - [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](../besluiten/breinen/persoonlijk-brein-sjabloon.md)
 - [Kennis in OKF, acties in ICM](../besluiten/breinen/okf-en-icm.md) (vervangen)
@@ -128,4 +132,4 @@ project, dan eigen, dan BonzaiWork. `BONZAIWORK_HARNESS=0` zet het geheel uit.[^
 [^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
 [^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
-[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2) en P7 tot en met P11 en G25 tot en met G28 (fase 3).
+[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3) en P20 (fase 4).

@@ -57,10 +57,25 @@ gedeelde laag heeft geen activiteit.[^metingen]
 
 ## Routes voor projecten
 
-De breinenhook heeft twee routes voor het projectmodel ([Het projectmodel](projectmodel.md)):
+De breinenhook heeft drie routes voor het projectmodel ([Het projectmodel](projectmodel.md)):
 `POST /bonzaiwork/brains/project-folder` maakt de werkmap van een project in het persoonlijke brein (de
 workspace maakt de app daarna zelf), en `POST /bonzaiwork/brains/:workspaceId/shared` haalt de gedeelde laag op,
-als job. Weghalen van de gedeelde laag gooit de kloon weg. Beide vragen het host-token.
+als job. Weghalen van de gedeelde laag haalt eerst de contextlaag weg en gooit dan de kloon weg. Beide vragen het
+host-token. De derde, `GET /bonzaiwork/brains/:workspaceId/files`, geeft de bestanden van de gedeelde laag voor het
+tabblad Bestanden van de app: wat het team vastlegde, zonder koppelingen te volgen.[^afwijkingen]
+
+## De contextlaag en de regels van de engine
+
+De breinenhook trekt de contextlaag van een project gelijk (`syncContextLayer`, [Het projectmodel](projectmodel.md#de-contextlaag)):
+na het toevoegen van de gedeelde laag, vóór een beurt, periodiek, na herstellen en bij starten. De globale context
+voor de engine (instructies, skills, commando's en de agent) geeft het persoonlijke brein niet een tweede keer mee
+als de engine het zelf vindt, omdat het in de thuismap ligt.
+
+`BASE_ENGINE_POLICIES` zet de regels die voor elke workspace gelden: de AI doet geen git en schrijft niet in `.git`,
+schrijven in `_gedeeld` is dicht, elk configuratiebestand van de engine (`opencode.json*`) is dicht voor de AI, en
+lezen, de lijst opvragen en zoeken in de gedeelde laag van een ander project via de koppeling is dicht. Zoeken vanuit
+Mijn agent kan de engine niet afsluiten: de zoekhulpmiddelen toetsen de regel op het patroon, niet op het pad. De
+regels zijn een vangrail: de shell gaat erlangs, en de bestandsroutes van upstream volgen een koppeling.[^afwijkingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
@@ -88,10 +103,11 @@ leest.[^feedback]
 
 - [Een eigen aanhaakpunt voor server-uitbreidingen](../besluiten/platform/server-hooks-aanhaakpunt.md)
 - [Delen op verzoek](../besluiten/breinen/delen-op-verzoek.md): een beurt hoort bij één workspace
+- [Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11.
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4).

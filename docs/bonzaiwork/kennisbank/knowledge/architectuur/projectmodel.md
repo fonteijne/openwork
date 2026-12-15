@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Het projectmodel"
-description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Fase 3 is gebouwd; de contextlaag, delen en taken nog niet."
+description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Gebouwd t/m fase 4: de contextlaag met alleen tekst uit de gedeelde laag; delen en taken nog niet."
 tags: [breinen, projecten, git, delen]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -11,6 +11,9 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: metingen
+    resource: ../../../to-do/delen-op-verzoek-metingen.md
+    title: "Delen op verzoek: metingen voor het omgekeerde model"
 status: draft
 generated: {by: claude-fable-5-2, at: 2026-12-15T02:53:46.123Z}
 ---
@@ -21,7 +24,7 @@ sessies en daar komt alles wat ze maken, dus alles is vanzelf privé en heeft ge
 brein. Het project blijft een workspace ([Project is een workspace](../besluiten/platform/project-is-workspace.md)),
 dus een key per project kan nog. De workspace staat op dat pad; een map kiezen kan niet meer.[^plan]
 
-Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 3 van het
+Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 4 van het
 bouwplan.[^plan]
 
 ## Wat er in de werkmap staat
@@ -56,18 +59,48 @@ een sessie in.[^plan]
 
 - Hij **ontvangt alleen**: hij wordt bijgewerkt, er wordt nooit in vastgelegd en er gaat niets naartoe
   (`sync.ts`, soort `project`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
-  BonzaiWork om, dan vervalt dat bij het bijwerken: de kloon gaat terug naar de stand van het team.[^afwijkingen]
+  BonzaiWork om (bijvoorbeeld in Obsidian via `_gedeeld`), dan gaat de kloon bij het bijwerken terug naar de
+  stand van het team, maar de wijziging wordt eerst bewaard in `_bewaard/` in de kloon.[^afwijkingen]
+- Een link in de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^afwijkingen]
 - Eén uitzondering: een **lege repository** krijgt het vaste sjabloon van een teambrein, één commit "Brein
   ingericht", en wordt verstuurd. Dat is het enige dat nu naar het team gaat.[^afwijkingen]
 - Een repository zonder `_system/Registry.md` wordt **geweigerd**: delen schrijft later notities volgens de
   indeling van het brein zelf.[^afwijkingen]
 - Toevoegen is een job (`POST /bonzaiwork/brains/:workspaceId/shared`, in `server-hooks.ts`). Alleen een project
   direct in `10 Projects` kan een gedeelde laag krijgen.
-- **Weghalen** gooit de kloon weg. Het project en zijn werkmap blijven. Loopt het ophalen nog, dan wordt het
+- **Weghalen** haalt eerst de contextlaag weg (de koppeling, dan de sleutels) en gooit dan de kloon weg. Het project en zijn werkmap blijven. Loopt het ophalen nog, dan wordt het
   afgezegd en blijft er niets achter. Een project verwijderen haalt eerst de gedeelde laag weg.
 
-Wat een gedeelde laag kan uitvoeren laadt nog pas na akkoord van de gebruiker
-([Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md)).
+Alles wat het team vastlegde staat in de kloon. Er is geen vraag om vertrouwen meer: de app koppelt er alleen
+tekst uit ([hieronder](#de-contextlaag)).
+
+## De contextlaag
+
+De contextlaag brengt de gedeelde laag in de werkmap van een project (`context-layer.ts`, `syncContextLayer`).
+Hij is alleen om te lezen en bestaat uit twee dingen:[^plan][^afwijkingen]
+
+- Een **koppeling `_gedeeld`** in de werkmap naar de kloon (op Windows een junction). De server haalt hem weg met
+  `unlink`, vóór de kloon, en raakt nooit aan wat erachter ligt. Heeft de gebruiker zelf een map `_gedeeld`, dan blijft
+  die staan en wordt de laag niet gekoppeld (G49). `_gedeeld` blijft buiten de geschiedenis van het persoonlijke
+  brein.
+- **Drie sleutels** in het configuratiebestand van de werkmap, dat ook van upstream en van de gebruiker is: de
+  instructies van het team (`AGENTS.md` in de kloon), de skills en de commando's. De rest van het bestand blijft
+  staan. Eigen instructies en skills van de gebruiker blijven; de sleutel `commands` is van de server (G51).
+
+De server trekt dit gelijk na het toevoegen van de laag, vóór een beurt, periodiek, na herstellen en bij starten,
+en haalt het weg als de laag weggaat. De app toont de bestanden van het team op het tabblad Bestanden van het
+project, als aparte groep "Van je team" ([De BonzaiWork-app](ui-app.md)).
+
+**Alleen wat uit tekst bestaat.** Een skill laadt als alles erin gewone Markdown is en binnen vaste grenzen
+blijft; een commando is één Markdown-bestand. Alles met een shell-aanroep, `@`-verwijzing, `{file:…}` of `{env:…}`,
+script, afbeelding of link, en elke naam die botst met een skill of commando van de app of van de gebruiker, wordt
+overgeslagen en gelogd. Agents, plugins, MCP-servers en configuratie van het team laden nooit. Het besluit staat in
+[Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md).
+
+**Regels van de engine** (`BASE_ENGINE_POLICIES`, [Server-hooks](server-hooks.md)): schrijven in `_gedeeld` is dicht
+vanuit de werkmap en vanuit Mijn agent, elk configuratiebestand van de engine is voor de AI dicht, en lezen, de
+lijst opvragen en zoeken in de gedeelde laag van een ander project via de koppeling is dicht. Zoeken vanuit Mijn
+agent kan de engine niet afsluiten (G55). De regels zijn een vangrail: de shell gaat erlangs.[^metingen]
 
 ## De drie wegen
 
@@ -82,14 +115,17 @@ kiezen is er niet meer. Een bestaande map als project of als extra map kan niet.
 
 ## Wat nog niet gebouwd is
 
-- **De contextlaag in de werkmap** (fase 4): de koppeling `_gedeeld` naar de gedeelde laag, en het koppelen van
-  de instructies en skills van het team. Tot dan ziet een sessie de gedeelde laag niet in haar werkmap, en
-  bestaan de kaart "Toestaan" en de sparse-checkout nog.
 - **`/delen` en de deelkaart** (fase 5): tot dan kan er niets naar het team, behalve het inrichten van een
   lege repository.
 - **Taken, geschiedenis en Updates per laag** (fase 6).
+- **Meldingen in de app** over wat is overgeslagen of bewaard (fase 7): nu staat het alleen in het logboek.
 
 ## Bekende grenzen
+
+- De bewaarde kopieën in `_bewaard/` hebben geen grens en geen opruiming, en gaan weg als de gedeelde laag of het
+  project weggaat (G52).[^afwijkingen]
+- Een workspace op het pad van de kloon, alleen buiten de app om, laadt wel alles wat het team vastlegde, ook
+  plugins (G48).[^afwijkingen]
 
 - Alleen Markdown komt in de geschiedenis van het persoonlijke brein; een presentatie of script in een
   projectmap staat er niet in en wordt ook niet als niet vastgelegd gemeld (G25).[^afwijkingen]
@@ -100,16 +136,18 @@ kiezen is er niet meer. Een bestaande map als project of als extra map kan niet.
 
 ## Code
 
-`packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `sync.ts` (soort `project`, de kloon, het
+`packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `project`, de kloon, het
 inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bonzaiwork-policy`:
 `project-folder-name.ts`. De app: `apps/bonzaiwork/src/features/brain/`.
 
 ## Besluiten
 
 - [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md)
+- [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 
 Zie ook [Breinen](breinen.md) en [Project](../begrippen/project.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9 (V0, V1 en V9) en §9a.
-[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3).
+[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4).
+[^metingen]: Metingen §7.

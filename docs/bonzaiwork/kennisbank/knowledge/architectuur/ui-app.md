@@ -81,7 +81,10 @@ als er een persoonlijk brein is en een project naast Mijn agent.[^delen]
 map te kiezen: de server maakt de werkmap in Mijn agent, onder `10 Projects` ([Het projectmodel](projectmodel.md)).
 Bij "Van je team" maakt de app eerst het project en haalt dan de gedeelde laag op; mislukt dat, dan staat het project
 er en kan het opnieuw.[^afwijkingen] Op het tabblad Brein van een project staat de sectie "Gedeelde laag", met toevoegen en
-weghalen (het project blijft). "Als brein synchroniseren", "Deel als nieuw brein" en de modi per brein zijn
+weghalen (het project blijft). Er is geen vraag om vertrouwen of kaart "Toestaan" meer: uit de gedeelde laag laadt
+alleen tekst ([Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).
+Het tabblad Bestanden van een project toont de bestanden van het team als aparte groep "Van je team", uit de route
+`GET /bonzaiwork/brains/:workspaceId/files`.[^afwijkingen] "Als brein synchroniseren", "Deel als nieuw brein" en de modi per brein zijn
 weg.[^delen]
 
 ## Project en sessie
@@ -139,4 +142,4 @@ besloten.[^mobiel]
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
 [^mobiel]: Mobiele-appplan, status en §0.
 [^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
-[^afwijkingen]: Afwijkingen, P7 (fase 3).
+[^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4).

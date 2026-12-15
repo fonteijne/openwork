@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag"
-description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; gebouwd t/m fase 3 (project als werkmap, gedeelde laag die alleen ontvangt), /delen en de contextlaag nog niet."
+description: "Een project krijgt zijn werkmap in het persoonlijke brein en het projectbrein wordt een gedeelde kloon ernaast; delen gebeurt alleen met /delen. Besloten; gebouwd t/m fase 4 (project als werkmap, gedeelde laag die alleen ontvangt, de contextlaag met alleen tekst), /delen nog niet."
 tags: [breinen, git, delen, privacy]
 decision_id: delen-op-verzoek/V0
 decision_status: genomen
@@ -29,11 +29,14 @@ git-werkmap van het brein is.[^plan]
 
 ## Besluit
 
-Het is **deels gebouwd**, tot en met fase 3. Het persoonlijke brein is verplicht, een project is een werkmap in
+Het is **deels gebouwd**, tot en met fase 4. Het persoonlijke brein is verplicht, een project is een werkmap in
 het persoonlijke brein, en het brein van het team is een gedeelde laag die alleen ontvangt; zie
-[Het projectmodel](../../architectuur/projectmodel.md). Nog **niet** gebouwd: de contextlaag in de werkmap (fase 4,
-met de koppeling `_gedeeld`), `/delen` en de deelkaart (fase 5; tot dan kan er niets naar het team behalve het
-inrichten van een lege repository) en taken, geschiedenis en Updates per laag (fase 6).
+[Het projectmodel](../../architectuur/projectmodel.md). Sinds fase 4 ziet een sessie de gedeelde laag in haar werkmap
+(de koppeling `_gedeeld`) en krijgt ze de instructies, skills en commando's van het team, alleen als die uit tekst
+bestaan; zie [Uit de gedeelde laag laadt alleen tekst](alleen-tekst-uit-de-gedeelde-laag.md). Nog **niet**
+gebouwd: `/delen` en de deelkaart (fase 5; tot dan kan er niets naar het team behalve het inrichten van een lege
+repository), taken, geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of
+bewaard (fase 7).
 
 - **Het persoonlijke brein is verplicht** en ontstaat bij de eerste start, niet meer via "Maak je agent": het eerste scherm maakt eerst het persoonlijke
   brein en dan het eerste project, en de poort gaat pas open als beide er zijn. Een bestaande map als persoonlijk
@@ -108,9 +111,18 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   Bouwen als het nodig blijkt.[^afwijkingen]
 - De opruiming is kleiner dan het plan schat, omdat het bijwerken en het samenvoegen van conflicten blijven.
   Twee apparaten op één persoonlijke repository is niet getest; beoordelen vóór de livegang.[^afwijkingen]
-- Wat nog niet kan, tot de latere fasen: een sessie ziet de gedeelde laag niet in haar werkmap en de kaart
-  "Toestaan" en de sparse-checkout bestaan nog (fase 4); `/delen` ontbreekt (fase 5); taken, geschiedenis en
-  Updates per laag volgen (fase 6).[^plan]
+- **`AGENTS.md` van het persoonlijke brein staat één keer in de context.** Ligt het persoonlijke brein in de
+  thuismap, dan vindt de engine het zelf (de werkmap ligt eronder) en geeft de app het niet meer apart mee; hetzelfde
+  voor de eigen skills en commando's. Ligt het daarbuiten, dan blijft het zoals het was (P20).[^afwijkingen]
+- **Het vertrouwen is weg** (fase 4): er is geen kaart "Toestaan" en geen sparse-checkout meer, want uit de
+  gedeelde laag laadt alleen tekst ([Vertrouwen per gebruiker](vertrouwen-per-gebruiker.md) is vervangen). Een link
+  uit de repository van het team komt nooit als link op schijf (`core.symlinks=false`).[^plan][^afwijkingen]
+- **Niets raakt stil kwijt in de kopie van het team.** Wat daar buiten BonzaiWork om is gewijzigd, bijvoorbeeld
+  in Obsidian via `_gedeeld`, gaat bij het bijwerken terug naar de stand van het team, maar wordt eerst bewaard
+  in `_bewaard/` in de kopie (P18). Die bewaarde kopieën stapelen zich op en gaan weg met de gedeelde laag
+  (G52).[^afwijkingen]
+- Wat nog niet kan, tot de latere fasen: `/delen` ontbreekt (fase 5); taken, geschiedenis en Updates per laag
+  volgen (fase 6); meldingen in de app over wat is overgeslagen of bewaard volgen in fase 7.[^plan][^afwijkingen]
 - Tot een bestaande map als extra map gekoppeld kan worden, kan werk in een map buiten het persoonlijke
   brein niet aan een project hangen.[^afwijkingen]
 - Er komt geen overgang voor bestaande breinen en geen schakelaar: zie
@@ -129,5 +141,5 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
 Zie [Breinen](../../architectuur/breinen.md).
 
 [^plan]: Plan delen op verzoek, §3a, §4, §9 (ook V8), §9a, §9b en §9d (F2, F3 en F4, besloten op 14 december 2026).
-[^afwijkingen]: Afwijkingen, P1, P2 en P3 (fase 0), B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3).
+[^afwijkingen]: Afwijkingen, P1, P2 en P3 (fase 0), B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4).
 [^metingen]: Metingen, samenvatting en §1 tot en met §4, in het bijzonder §2.1 (`m6.active.*`) en §2.3.
