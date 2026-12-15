@@ -138,12 +138,15 @@ export const KEPT_FOLDER = "_bewaard";
 export const SHARED_KEEP_LIMITS = { files: 100, bytes: 10 * 1024 * 1024 } as const;
 
 /**
- * `.git/info/attributes` of a shared layer (ronde 4, S4): no conversion between what the team recorded
- * and what is on disk, whatever its `.gitattributes` says (this file wins over it). Otherwise a file
- * could count as changed for ever, and a copy of it would be kept on every update. Written when the
- * clone is made, guarded with `.git/config` (`guard`) and put back by "Herstellen".
+ * The brain's own `info/attributes`: no conversion between what was recorded and what is on disk,
+ * whatever a `.gitattributes` says (this file wins over it). A shared layer (ronde 4, S4): otherwise a
+ * file could count as changed for ever, and a copy of it would be kept on every update. The personal
+ * brain (ronde 5, T1): what is checked (`personalRefuses`, on the recorded content) is what lands on
+ * disk, so a `.gitattributes` in its repository cannot turn harmless text into a shell call on
+ * checkout. Written before anything is checked out, guarded with the config (`guard`) and put back by
+ * "Herstellen".
  */
-const SHARED_ATTRIBUTES = "* -text -crlf -eol -ident -filter -working-tree-encoding\n";
+const NO_CONVERSIONS = "* -text -crlf -eol -ident -filter -working-tree-encoding\n";
 
 const CONFLICT_MARKER = /^(<{7}|>{7})( |$)|^={7}$/m;
 
@@ -283,9 +286,9 @@ export class BrainSync {
       this.log("warn", "brain .git/config changed outside BonzaiWork");
       return false;
     }
-    if (this.receives && await readFile(this.attributesFile, "utf8").catch(() => null) !== SHARED_ATTRIBUTES) {
+    if (await readFile(this.attributesFile, "utf8").catch(() => null) !== NO_CONVERSIONS) {
       this.problem = { kind: "error", cause: "config", message: SYNC_MESSAGES.configChanged };
-      this.log("warn", "shared layer .git/info/attributes changed outside BonzaiWork");
+      this.log("warn", "brain info/attributes changed outside BonzaiWork");
       return false;
     }
     if (this.record.remote) {
@@ -332,10 +335,10 @@ export class BrainSync {
 
   private get attributesFile(): string { return join(this.gitDir, "info", "attributes"); }
 
-  /** A shared layer: what is on disk is what the team recorded, byte for byte (`SHARED_ATTRIBUTES`). */
-  private async writeSharedAttributes(): Promise<void> {
+  /** What is on disk is what was recorded, byte for byte (`NO_CONVERSIONS`). */
+  private async writeAttributes(): Promise<void> {
     await mkdir(dirname(this.attributesFile), { recursive: true });
-    await writeFile(this.attributesFile, SHARED_ATTRIBUTES);
+    await writeFile(this.attributesFile, NO_CONVERSIONS);
   }
 
   /** What was changed in the work tree since the last commit, and the new files git does not ignore. */
@@ -995,7 +998,7 @@ export class BrainSync {
   repair(): Promise<BrainStatus> {
     return this.lock(async () => {
       if (this.record.gitConfig !== null) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
-      if (this.receives) await this.writeSharedAttributes();
+      await this.writeAttributes();
       if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
       // The shared layer has nothing of its own to keep: local changes in the way do not stop it,
@@ -1164,6 +1167,12 @@ export class BrainSync {
   open(): Promise<BrainStatus> {
     return this.lock(async () => {
       await this.writeLocalExcludes();
+      // A personal brain from before ronde 5 has no rule yet (T1): it gets it now, before any git work. It turns
+      // conversions off, the safe way; a rule that differs is not overwritten but stops the brain (`guard`).
+      if (!this.receives && await readFile(this.attributesFile, "utf8").catch(() => null) === null) {
+        await this.writeAttributes();
+        this.log("info", "personal brain info/attributes written");
+      }
       if (await this.mergeInProgress()) {
         const files = await this.conflictFiles();
         this.problem = { kind: "conflict", message: SYNC_MESSAGES.merging, files, by: await this.lastAuthor(files), merging: true };
@@ -1193,6 +1202,8 @@ export class BrainSync {
     });
     if (fresh) await sync.ok(["init", "-q", "-b", "main"]);
     await sync.writeLocalExcludes();
+    // Before anything is recorded, merged or checked out, also before a repository is linked later (T1).
+    await sync.writeAttributes();
     await sync.rememberConfig();
     return sync;
   }
@@ -1233,7 +1244,7 @@ export class BrainSync {
       });
       await sync.writeLocalExcludes();
       // Before anything is checked out: the team's `.gitattributes` never makes a file differ from what was recorded (S4).
-      await sync.writeSharedAttributes();
+      await sync.writeAttributes();
       const remoteRef = `refs/remotes/origin/${branch}`;
       if (await sync.hasCommit(remoteRef)) {
         // Delen (fase 5) writes notes by the brain's own Registry.md (plan §3, step 4).

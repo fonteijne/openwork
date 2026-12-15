@@ -174,7 +174,7 @@ export function othersText(text: string): TextRisk | null {
 }
 
 /** What a personal brain does not take in from its own repository (`incomingRisk`, `othersText`). */
-export type IncomingRisk = "link" | "name" | "config" | "mcp" | "tools" | "plugin" | "agent" | "engine_file" | TextRisk;
+export type IncomingRisk = "link" | "name" | "config" | "mcp" | "attributes" | "tools" | "plugin" | "agent" | "engine_file" | TextRisk;
 
 /** The folders the engine reads skills, commands, agents, plugins and settings from, in any case. */
 const ENGINE_FOLDERS = new Set([".opencode", ".claude", ".agents"]);
@@ -197,7 +197,8 @@ const SHORT_NAME = /^[^. ]{1,6}~\d{1,6}(?:\.[^.]{0,3})?$/;
  * Refused, at any depth and in any case:
  * 1. anything that is not a regular file (a link, mode 120000, or a reference to another repository);
  *    and a part that Windows could read as another name (a short name like `OPENCO~1`);
- * 2. `opencode.json`, `opencode.jsonc` and `.mcp.json`, in any folder;
+ * 2. `opencode.json`, `opencode.jsonc` and `.mcp.json`, in any folder; and `.gitattributes`, which could
+ *    make what lands on disk differ from what was checked (ronde 5, T1);
  * 3. anything under a folder `.opencode`, except Markdown under `skill/` or `skills/` and Markdown
  *    directly in `command/` or `commands/`;
  * 4. anything under a folder `.claude` or `.agents` that is not Markdown;
@@ -211,6 +212,7 @@ export function incomingRisk(path: string, mode: string): IncomingRisk | null {
   const name = keys[keys.length - 1];
   if (name === "opencode.json" || name === "opencode.jsonc") return "config";
   if (name === ".mcp.json") return "mcp";
+  if (name === ".gitattributes") return "attributes";
   if (keys.length > 1 && keys[0] === "_tools") return "tools";
   const markdown = name.endsWith(".md");
   for (let at = 0; at < keys.length - 1; at += 1) {

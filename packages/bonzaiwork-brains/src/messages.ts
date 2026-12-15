@@ -11,6 +11,7 @@ const INCOMING: Record<IncomingRisk, { what: string; why: string }> = {
   name: { what: "een map of bestand met een naam die Windows als een andere naam kan lezen", why: RUNS },
   config: { what: "een instellingenbestand voor de AI", why: RUNS },
   mcp: { what: "een verbinding met een ander programma (MCP)", why: RUNS },
+  attributes: { what: "een bestand dat bepaalt hoe andere bestanden op deze computer worden neergezet", why: RUNS },
   tools: { what: "een hulpmiddel dat iets uitvoert", why: RUNS },
   plugin: { what: "een plugin", why: RUNS },
   agent: { what: "een agent", why: RUNS },

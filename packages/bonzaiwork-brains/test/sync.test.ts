@@ -8,6 +8,7 @@ import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS } from "../src/sync.ts";
+import { othersText } from "../src/trust.ts";
 import type { Git } from "../src/git.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
@@ -1027,6 +1028,111 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await lstat(join(layer.path, "map-link")).catch(() => null)).toBeNull();
     expect(await readFile(join(secret, "sleutel.md"), "utf8")).toBe("GEHEIM\n");
     expect(await clean(layer)).toBe("");
+  });
+});
+
+describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5, T1)", () => {
+  const RULE = "* -text -crlf -eol -ident -filter -working-tree-encoding\n";
+  /** Text whose UTF-8 form git holds, and which checked out as UTF-16BE spells `onDisk` (even length, plain ASCII). */
+  const disguised = (onDisk: string): string => {
+    let text = "";
+    for (let at = 0; at < onDisk.length; at += 2) text += String.fromCharCode((onDisk.charCodeAt(at) << 8) | onDisk.charCodeAt(at + 1));
+    return text;
+  };
+  const harmful = "note {env:PROBE_MARKER}\n";
+
+  test("de vermomming werkt zoals de proef: de tekst in de repository komt door de controle, de bytes ervan als UTF-16BE niet", () => {
+    expect(othersText(disguised(harmful))).toBeNull();
+    expect(othersText(harmful)).toBe("config_variable");
+  });
+
+  for (const place of [".opencode/command/x.md", ".opencode/skills/x/SKILL.md", ".claude/commands/x.md", ".agents/skills/x/SKILL.md"]) {
+    test(`een .gitattributes met working-tree-encoding op ${place} wordt geweigerd, op elke diepte en in elke schrijfwijze`, async () => {
+      for (const attributesPath of [".gitattributes", "10 Projects/Beta/.GitAttributes", ".opencode/skills/x/.gitattributes "]) {
+        world = await createWorld();
+        const a = await world.device("Anna");
+        await world.seed({ [place]: disguised(harmful) });
+        await world.seed({ [attributesPath]: `${place} working-tree-encoding=UTF-16BE\n` });
+        const status = await a.sync.prepareTurn();
+        expect(status.state).toBe("error");
+        expect(status.error).toContain(`(${attributesPath})`);
+        expect(existsSync(join(a.path, place))).toBe(false);
+        await world.dispose();
+      }
+    });
+  }
+
+  // Layer 1 alone: a .gitattributes of the user's own in the folder (never shared, never refused) asks for a conversion.
+  const conversions: Array<[string, string, string]> = [
+    ["working-tree-encoding", "*.md working-tree-encoding=UTF-16BE\n", disguised(harmful)],
+    ["eol=crlf", "* text eol=crlf\n", "regel\nregel\n"],
+    ["text=auto", "* text=auto\n", "regel\nregel\n"],
+    ["ident", "* ident\n", "Versie: $Id$\n"],
+    ["filter", "* filter=onbekend\n", "Tekst\n"],
+  ];
+  for (const [label, attributes, content] of conversions) {
+    test(`${label}: met de regel staan op schijf precies de bytes uit de repository`, async () => {
+      world = await createWorld();
+      const a = await world.device("Anna");
+      expect(await readFile(join(a.gitDir, "info", "attributes"), "utf8")).toBe(RULE);
+      await a.write(".gitattributes", attributes);
+      await world.seed({ ".opencode/commands/x.md": content });
+      expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
+      expect(await readFile(join(a.path, ".opencode/commands/x.md"))).toEqual(Buffer.from(content, "utf8"));
+    });
+  }
+
+  test("de regel wordt bewaakt: weg of anders buiten BonzaiWork om, dan stopt het brein; Herstellen zet hem terug", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const file = join(a.gitDir, "info", "attributes");
+    for (const change of [async () => writeFile(file, "* text eol=crlf\n"), async () => rm(file)]) {
+      await change();
+      expect(await a.sync.prepareTurn()).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged });
+      expect(await a.sync.repair()).toMatchObject({ error: null });
+      expect(await readFile(file, "utf8")).toBe(RULE);
+    }
+  });
+
+  test("een persoonlijk brein van vóór de regel krijgt hem bij het openen, en ziet niets gewijzigd: notities met Windows- en Unix-regeleinden blijven zoals ze zijn", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const notes = { "knowledge/windows.md": "regel een\r\nregel twee\r\n", "knowledge/unix.md": "regel een\nregel twee\n", "knowledge/gemengd.md": "een\r\ntwee\ndrie\r\n" };
+    for (const [path, content] of Object.entries(notes)) await a.write(path, content);
+    await a.sync.finishTurn({ title: "Notities", chatId: "ses_n" });
+    const head = (await a.git(["rev-parse", "HEAD"])).stdout.trim();
+    // As before ronde 5: no rule. A new BrainSync on the same folder, as after an update of the app.
+    await rm(join(a.gitDir, "info", "attributes"));
+    const record = a.sync.snapshot;
+    a.sync.dispose();
+    const again = new BrainSync({ git: world.git, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {}, retryDelaysMs: [60_000], record });
+    expect(await again.open()).toMatchObject({ error: null });
+    expect(await readFile(join(a.gitDir, "info", "attributes"), "utf8")).toBe(RULE);
+    expect((await a.git(["status", "--porcelain"])).stdout).toBe("");
+    expect((await again.finishTurn({ title: "Niets", chatId: "ses_n" })).committed).toBe(false);
+    expect((await a.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(head);
+    for (const [path, content] of Object.entries(notes)) {
+      expect(await readFile(join(a.path, path), "utf8")).toBe(content);
+      expect((await a.git(["show", `HEAD:${path}`])).stdout).toBe(content);
+    }
+    again.dispose();
+  });
+
+  test("een persoonlijk brein zonder eigen repository heeft de regel al, ook als er later een gekoppeld wordt", async () => {
+    world = await createWorld({ empty: true });
+    const path = join(world.root, "Mijn agent");
+    const gitDir = join(world.root, "history", "mijn.git");
+    const sync = await BrainSync.initLocal({ git: world.git, id: "mijn", path, gitDir, author: () => ({ name: "Anna", email: "anna@example.invalid" }), save: async () => {} });
+    expect(await readFile(join(gitDir, "info", "attributes"), "utf8")).toBe(RULE);
+    await mkdir(join(path, "knowledge"), { recursive: true });
+    await writeFile(join(path, "knowledge/eigen.md"), "eigen\n");
+    await writeFile(join(path, ".gitattributes"), "* text eol=crlf\n");
+    await sync.share();
+    await world.git.ok(["push", "-q", world.url, "HEAD:refs/heads/main"], { cwd: path, gitDir, workTree: path });
+    await world.seed({ "knowledge/later.md": "later\nmeer\n" });
+    expect((await sync.attachRemote(world.url)).error).toBeNull();
+    expect(await readFile(join(path, "knowledge/later.md"), "utf8")).toBe("later\nmeer\n");
+    sync.dispose();
   });
 });
 
