@@ -337,14 +337,14 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
 }
 
 /**
- * The lines under the turns about what became of the chat's share proposals, one list per turn: each
- * proposal under the turn it was made in (U1), so a later attempt never changes what an earlier turn says.
- * `starts` is the time of each turn's first message.
+ * The lines under the turns about what became of the chat's share proposals, one list per turn on screen:
+ * each proposal under the turn it was made in (U1), so a later attempt never changes what an earlier turn
+ * says. `starts` is the time of each known turn's first message, `shown` how many of them are on screen (V5).
  */
-export function useShareLines(chatId: string, starts: readonly number[]): ShareLine[][] {
+export function useShareLines(chatId: string, starts: readonly number[], shown: number): ShareLine[][] {
   const shares = useShares();
   const declined = useDeclinedShares(chatId);
-  return useMemo(() => linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts), [shares.data, declined, chatId, starts]);
+  return useMemo(() => linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts, shown), [shares.data, declined, chatId, starts, shown]);
 }
 
 /**

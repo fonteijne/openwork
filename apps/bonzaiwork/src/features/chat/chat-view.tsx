@@ -226,10 +226,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const visible = revertAt >= 0 ? messages.slice(0, revertAt) : messages;
   const items = useMemo(() => toItems(visible), [visible]);
   const running = chat?.status === "running" || chat?.status === "waiting";
-  // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1).
+  // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
+  // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
-  const turnStarts = useMemo(() => turns.map((turn) => turn.messages[0]?.createdAt ?? 0), [turns]);
-  const shareLines = useShareLines(props.chatId, turnStarts);
+  const turnStarts = useMemo(() => toItems(messages).flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [messages]);
+  const shareLines = useShareLines(props.chatId, turnStarts, turns.length);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   const awaitingFirstStep = running && lastItem?.kind === "user";

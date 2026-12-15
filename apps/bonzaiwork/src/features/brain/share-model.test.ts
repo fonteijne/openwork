@@ -4,7 +4,7 @@ import { shareAttention, sortAttention, type AttentionItem, type ShareProposal }
 import { copy } from "~/copy";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, turnOfShare, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { noteTitle, splitPath, foldedNotes, linesByTurn, shareLines, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -225,22 +225,32 @@ describe("COLLAPSE_LINES", () => {
   });
 });
 
-describe("turnOfShare en linesByTurn (U1)", () => {
-  it("kiest de laatste beurt waarvan het eerste bericht vóór het voorstel kwam", () => {
-    expect(turnOfShare(150, [100, 200, 300])).toBe(0);
-    expect(turnOfShare(200, [100, 200, 300])).toBe(1);
-    expect(turnOfShare(999, [100, 200, 300])).toBe(2);
-    // Eerder dan elke beurt (klokverschil): de eerste, nooit verloren.
-    expect(turnOfShare(50, [100, 200])).toBe(0);
-    expect(turnOfShare(50, [])).toBeNull();
+describe("linesByTurn (U1, V5)", () => {
+  const at = (time: number) => share({ id: `share_${time}`, at: time, state: "shared", outcome: outcome({ commit: "abc1234" }) });
+  const ids = (turns: ReturnType<typeof linesByTurn>) => turns.map((turn) => turn.map((line) => line.id));
+
+  it("zet een regel onder de laatste beurt waarvan het eerste bericht vóór het voorstel kwam", () => {
+    const lines = shareLines([at(150), at(200), at(999)], [], "c1");
+    expect(ids(linesByTurn(lines, [100, 200, 300], 3))).toEqual([["share_150"], ["share_200"], ["share_999"]]);
   });
 
   it("verdeelt de regels over de beurten, en laat een afgewezen poging naast een gedeelde staan", () => {
-    const shared = share({ id: "share_een", at: 150, state: "shared", outcome: outcome({ commit: "abc1234" }) });
     const declined = { id: "share_twee", chatId: "c1", projectId: "p", title: "Tweede", at: 250, decidedAt: 260 };
-    const lines = shareLines([shared], [declined], "c1");
-    const turns = linesByTurn(lines, [100, 200]);
+    const lines = shareLines([at(150)], [declined], "c1");
+    const turns = linesByTurn(lines, [100, 200], 2);
     expect(turns.map((turn) => turn.map((line) => line.notice.tone))).toEqual([["done"], ["declined"]]);
+  });
+
+  it("na terugdraaien: een regel van een verborgen beurt schuift niet onder een zichtbare, hij staat er niet", () => {
+    // Drie beurten, de laatste is teruggedraaid: alleen de eerste twee zijn zichtbaar.
+    const lines = shareLines([at(150), at(250), at(350)], [], "c1");
+    expect(ids(linesByTurn(lines, [100, 200, 300], 2))).toEqual([["share_150"], ["share_250"]]);
+  });
+
+  it("een regel van vóór de eerste bekende beurt staat er niet (die beurt is niet in beeld)", () => {
+    const lines = shareLines([at(50), at(150)], [], "c1");
+    expect(ids(linesByTurn(lines, [100, 200], 2))).toEqual([["share_150"], []]);
+    expect(linesByTurn(lines, [], 0)).toEqual([]);
   });
 });
 

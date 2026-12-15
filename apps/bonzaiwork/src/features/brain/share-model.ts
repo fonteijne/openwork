@@ -266,25 +266,20 @@ export function shareLines(shares: readonly ShareProposal[], declined: readonly 
 }
 
 /**
- * The turn a proposal was made in: the last one whose first message came before it. `starts` holds
- * each turn's first message time, in order. A line belongs to that turn, not to the end of the chat,
- * so a later attempt never makes an earlier one read as its own (U1). Null when there is no turn.
+ * The lines of each turn on screen, by the turn's index (U1). `starts` holds the first message time of
+ * every turn the chat knows, in order, also those hidden after an undo; the first `shown` are on screen.
+ * A line belongs to the last turn whose first message came before it, not to the end of the chat, so a
+ * later attempt never makes an earlier one read as its own. A line whose turn is not on screen (hidden
+ * after an undo, or older than the first turn known) is not shown under another one (V5).
  */
-export function turnOfShare(at: number, starts: readonly number[]): number | null {
-  if (!starts.length) return null;
-  let found = -1;
-  starts.forEach((start, index) => {
-    if (start <= at) found = index;
-  });
-  return found >= 0 ? found : 0;
-}
-
-/** The lines of each turn, by the turn's index. */
-export function linesByTurn(lines: readonly ShareLine[], starts: readonly number[]): ShareLine[][] {
-  const out: ShareLine[][] = starts.map(() => []);
+export function linesByTurn(lines: readonly ShareLine[], starts: readonly number[], shown: number): ShareLine[][] {
+  const out: ShareLine[][] = starts.slice(0, shown).map(() => []);
   for (const line of lines) {
-    const turn = turnOfShare(line.at, starts);
-    if (turn !== null) out[turn]?.push(line);
+    let turn = -1;
+    starts.forEach((start, index) => {
+      if (start <= line.at) turn = index;
+    });
+    out[turn]?.push(line);
   }
   return out;
 }
