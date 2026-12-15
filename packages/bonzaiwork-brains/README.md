@@ -130,10 +130,10 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   nieuwe naam moet zijn zoals `projectFolderName` hem laat (`folderNameProblem` zegt welke regel faalt), geen `git~1`,
   en het pad hoogstens 200 UTF-8-bytes. Een pad dat precies zo bij het team staat, mag bijgewerkt worden ook als zijn
   naam dat niet is (NFD, een dubbele spatie): een collega heeft hem al.
-- **Code voor Obsidian** (`runsInObsidian`, één lijst): een codeblok `dataviewjs`, `js-engine` of `meta-bind-js-view`,
-  wat er ook voor de fence staat; inline `$=`; Templater `<% %>`. De grens: plug-ins die alleen een bestand uitvoeren
-  dat er al staat (een knop, CustomJS), want delen zet alleen Markdown. In een samenvoegsel telt alleen wat het
-  samenvoegen nieuw maakt.
+- **Code voor Obsidian** (`runsInObsidian`, één lijst): een codeblok `dataviewjs`, `js-engine`, `meta-bind-js-view` of
+  `meta-bind-button` (een knop die bij een klik code uit de notitie of een commando draait), wat er ook voor de fence
+  staat; inline `$=`; Templater `<% %>`. De grens: plug-ins die alleen een bestand uitvoeren dat er al staat
+  (CustomJS), want delen zet alleen Markdown. In een samenvoegsel telt alleen wat het samenvoegen nieuw maakt.
 - **Wat op de kaart staat, gaat.** Het voorstel staat bevroren in het geheugen (`shares.json` is de bewaring, op
   volgorde geschreven, alleen bij de start gelezen; wat dan nog kan gaan, gaat opnieuw door de controle van het
   voorstel, en wat niet slaagt valt weg). Het akkoord schrijft uit het geheugen: bijwerken, nagaan dat de

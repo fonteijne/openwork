@@ -238,3 +238,11 @@ test("een onzichtbaar teken in de eigen tekst is van de AI, ook als het team eld
   // Only the team's line: then it is the team's, at its line in the team's note.
   expect(check("# Taken\n\n- [ ] collega ‮verborgen\n- [ ] van mij\n")).toEqual({ problem: "hidden_characters", path: "taken.md", line: 2, team: true });
 });
+
+test("een knop van Meta Bind (meta-bind-button) voert code of een commando uit bij een klik: herkend, ook in een lijstpunt (S5)", () => {
+  for (const code of [
+    "```meta-bind-button\nlabel: x\nstyle: default\nactions:\n  - type: inlineJS\n    code: \"app.vault.adapter.write('x','y')\"\n```\n",
+    "- ~~~meta-bind-button\nlabel: x\nactions:\n  - type: command\n    command: x\n~~~\n",
+  ]) expect([code, runsInObsidian(code)]).toEqual([code, true]);
+  expect(runsInObsidian("```meta-bind\nINPUT[toggle:x]\n```")).toBe(false);
+});

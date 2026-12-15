@@ -182,5 +182,5 @@ export const SHARE_MESSAGES = {
   },
   tooLarge: (path: string, limit: number) => `${path} is te groot om te delen (meer dan ${megabytes(limit)}); splits hem op.`,
   secret: (path: string, line: number | null, reason: string) => `In ${path}${line ? ` (regel ${line})` : ""} staat iets wat op een ${reason} lijkt; haal het weg.`,
-  obsidian: (path: string) => `${path} bevat code die Obsidian bij een collega uitvoert (een codeblok dataviewjs, js-engine of meta-bind-js-view, inline $= of <% %> van Templater); haal die weg.`,
+  obsidian: (path: string) => `${path} bevat code die Obsidian bij een collega uitvoert (een codeblok dataviewjs, js-engine, meta-bind-js-view of meta-bind-button, inline $= of <% %> van Templater); haal die weg.`,
 } as const;
