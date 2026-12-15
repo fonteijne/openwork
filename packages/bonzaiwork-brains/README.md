@@ -154,6 +154,9 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
   eigen versies van een voorstel dat niet ging naar `<werkmap>/Niet gedeeld/<stempel>/`, met dezelfde namen als in
   `_bewaard` (een notitie met een deel dat met een punt begint, blijft daar weg), vastgelegd in het persoonlijke
   brein. Een fout die niemand verwachtte zet de kloon ook terug; een geweigerde verzending houdt de laag niet vast.
+  Eén uitzondering: stopt de server hard midden in het versturen, dan blijft de commit van het voorstel in de kloon
+  staan. Bij de eerste keer bijwerken na de herstart gaat de kloon terug naar de stand van het team en staat die
+  tekst als kopie in `_bewaard/`; het voorstel staat weer open. Er gaat niets verloren.
 - **Wat de gebruiker goedkeurde, gaat nooit zonder kopie.** Een voorstel onthoudt in `shares.json` dat de gebruiker
   op "Delen" klikte (`approved`). Er is één plek waar een voorstel de lijst verlaat (`retire` in `src/sharing.ts`):
   verloopt het, vervangt een nieuw voorstel van de chat het, gaat de laag weg of haalt het bij de start de controle
@@ -169,11 +172,13 @@ routes, de codes en hoe lang iets bewaard blijft, staan in het contract met de a
 - **De bestanden van de server** (`shares.json`, `brains.json`, `proposals.json`) worden bij de start met
   `readKeptJson` (`src/plain-fs.ts`) gelezen: een bestand dat er niet is, is een lege start; een met kapotte inhoud
   gaat opzij als `<naam>.onleesbaar-<stempel>` en wordt nooit met een lege lijst overschreven; lukt opzij zetten niet,
-  of lukt het lezen zelf niet, dan blijft het staan en wordt het in die looptijd niet geschreven. Houdt `shares.json` een voorstel dat deze versie niet kan lezen, dan
-  gaat het bestand zo eerst opzij en gaat de rest door.
+  of lukt het lezen zelf niet, dan blijft het staan en wordt het in die looptijd niet geschreven. Houdt `shares.json`
+  een voorstel dat deze versie niet kan lezen, dan gaat het bestand zo eerst opzij en gaat de rest door.
 - Weghalen van de laag wacht op wat er in zijn rij loopt. Verdwijnt de werkmap buiten de route om, dan stopt de laag
   ook pas na zijn rij (zonder de andere breinen op te houden, en hij start niet opnieuw voor die klaar is), maar zolang
-  de laag geregistreerd is, blijven open en wachtende voorstellen staan. De shell
+  de laag geregistreerd is, blijven open en wachtende voorstellen staan; een klik op "Delen" in die tijd laat het
+  voorstel wachten tot de laag terug is, zoals zonder verbinding. Terwijl de route een laag loskoppelt, start
+  `reconcile` hem niet opnieuw. De shell
   blijft de grens: een AI met de shell kan het token van de host lezen (een vangrail, geen slot).
 
 | Bestand | Wat |
