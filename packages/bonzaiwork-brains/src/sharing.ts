@@ -87,10 +87,11 @@ function readShare(value: unknown): ShareProposal | null {
   };
 }
 
-/** The sentence for the AI for a problem of a note or of the proposal (D14). */
-function noteSentence(problem: NoteProblem): string {
+/** The sentence for the AI for a problem of a note or of the proposal (D14); `position` is where a path is in the proposal (1 for the first). */
+function noteSentence(problem: NoteProblem, position: (path: string) => number): string {
   if (problem.problem === "hidden_characters") return (problem.team ? SHARE_MESSAGES.teamHidden : SHARE_MESSAGES.hiddenCharacters)(problem.path, problem.line);
   if (problem.problem === "unsafe_path") {
+    if (problem.refusal === "secret") return SHARE_MESSAGES.pathSecret(position(problem.path));
     if (problem.refusal === "name_too_long") return SHARE_MESSAGES.path.name_too_long(problem.path, PROJECT_FOLDER_NAME_MAX);
     return SHARE_MESSAGES.path[problem.refusal](problem.path);
   }
@@ -371,6 +372,7 @@ export function createSharing(host: SharingHost) {
       const layer = workspaceId ? host.layer(workspaceId) : null;
       if (!workspaceId || !layer) return refuse(SHARE_MESSAGES.noLayer);
       const offer = readOffer(args);
+      const position = (path: string) => offer.notes.findIndex((note) => note.path === path) + 1;
       // Before a path goes to git: the path rule as it holds for any path (a name the team has may stay, B6; A3). What
       // passes it is checked once, below, against the team and on the text as it goes; every problem is said at once.
       const early = offer.notes.map((note) => sharedPathRefusal(note.path, true));
@@ -385,10 +387,10 @@ export function createSharing(host: SharingHost) {
       }]));
       const problems = [
         ...offer.problems,
-        ...offer.notes.flatMap((note, at) => { const refusal = early[at]; return refusal ? [noteSentence({ problem: "unsafe_path", path: note.path, refusal })] : []; }),
+        ...offer.notes.flatMap((note, at) => { const refusal = early[at]; return refusal ? [noteSentence({ problem: "unsafe_path", path: note.path, refusal }, position)] : []; }),
         ...team.flatMap((found) => (found.refusal ? [teamSentence(found.path, found.refusal)] : [])),
         // On the text as it goes (its line ends can be the team's, B5), with the names the team has (B6).
-        ...notesProblems(asChecked(notes)).map(noteSentence),
+        ...notesProblems(asChecked(notes)).map((problem) => noteSentence(problem, position)),
       ];
       if (problems.length) return refuse(SHARE_MESSAGES.refused(problems));
       const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, approved: false };

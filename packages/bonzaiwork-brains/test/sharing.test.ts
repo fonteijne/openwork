@@ -396,6 +396,17 @@ test("een sleutel in het pad: geen kaart, en de zin herhaalt de sleutel niet (S2
   expect(await setup_.sharing.list()).toEqual([]);
 });
 
+test("de zin over een sleutel in een pad zegt welke notitie het is, zonder het pad te herhalen (ronde 8, V14)", async () => {
+  const setup_ = await setup();
+  const token = ["gh", "p_", "D".repeat(36)].join("");
+  const refused = await setup_.propose("ses_1", [
+    { pad: "notities/a.md", inhoud: "# A\n" }, { pad: "notities/b.md", inhoud: "# B\n" }, { pad: `notities/${token}.md`, inhoud: "# C\n" },
+  ]);
+  expect(refused.ok).toBe(false);
+  expect(refused.text).toContain("Het pad van de derde notitie lijkt op een wachtwoord of sleutel te bevatten");
+  expect(refused.text).not.toContain(token);
+});
+
 test("de zin over een onzichtbaar teken wijst alleen naar het team als het in een regel van het team staat (X6)", async () => {
   const setup_ = await setup();
   await world.seed({ "notities/plan.md": "# Plan\nvan een collega ‮omgedraaid\n" }, "collega");

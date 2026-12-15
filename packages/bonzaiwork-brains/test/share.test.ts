@@ -300,7 +300,7 @@ test("Z7: een pad dat het team precies zo al heeft, wordt niet op geheimen in de
   expect(sharedPathRefusal(ordinary)).toBe("secret");
   expect(sharedPathRefusal(ordinary, true)).toBeNull();
   expect(notesProblems([{ path: ordinary, content: "# Plan\n", team: "# Plan\n\noud\n", merged: false }])).toEqual([]);
-  expect(SHARE_MESSAGES.path.secret(ordinary)).toContain("Kies een andere naam");
+  expect(SHARE_MESSAGES.pathSecret(1)).toContain("Kies een andere naam");
   // Wat in de tekst staat, wordt altijd beoordeeld.
   const token = ["gh", "p_", "B".repeat(36)].join("");
   expect(notesProblems([{ path: ordinary, content: `# Plan\n${token}\n`, team: "# Plan\n", merged: false }])).toMatchObject([{ problem: "secret", line: 2 }]);

@@ -128,6 +128,12 @@ export const SYNC_MESSAGES = {
  */
 const NOT_AT_ONCE = "Zeg de gebruiker dat het niet in één keer past: hij kiest minder, of deelt in twee keer, de tweede keer pas als hij over de eerste kaart besliste. Bied niet zelf een deel aan: een nieuw voorstel vervangt de kaart die nu open staat in deze chat.";
 
+/** "de derde notitie": the place of a note in a proposal (at most `SHARE_LIMITS.notes`, 20), as a word. */
+const ORDINALS = [
+  "eerste", "tweede", "derde", "vierde", "vijfde", "zesde", "zevende", "achtste", "negende", "tiende",
+  "elfde", "twaalfde", "dertiende", "veertiende", "vijftiende", "zestiende", "zeventiende", "achttiende", "negentiende", "twintigste",
+];
+
 export const SHARE_MESSAGES = {
   proposed: (count: number, project: string) => `De deelkaart staat bij de gebruiker (${count === 1 ? "één notitie" : `${count} notities`} voor het team van ${project}). Stop nu. Schrijf niets meer en zeg niet dat het gedeeld is: dat gebeurt pas als de gebruiker klikt.`,
   noSession: "Ik weet niet uit welke chat dit komt; delen lukt nu niet.",
@@ -154,6 +160,11 @@ export const SHARE_MESSAGES = {
   teamHidden: (path: string, line: number) => `In ${path} van het team (regel ${line}) staat al een onzichtbaar teken, of een teken dat de leesrichting omdraait. BonzaiWork deelt die notitie zo niet. Zeg de gebruiker dat wie het daar zette het moet weghalen; andere notities kun je wel aanbieden.`,
   whitespace: (path: string, line: number) => `In ${path} (regel ${line}) staat witruimte aan het eind van de regel, of een spatie die geen gewone spatie is: op de kaart is die niet te zien. Haal de witruimte aan het eind van de regel weg, gebruik gewone spaties, en bied opnieuw aan.`,
   hiddenCharacters: (path: string, line: number) => `In ${path} (regel ${line}) staat een onzichtbaar teken, of een teken dat de leesrichting omdraait: op de kaart ziet de tekst er dan anders uit dan wat er naar het team gaat. Haal dat teken weg en bied opnieuw aan.`,
+  /**
+   * Never the path itself: that would repeat the key (S2). Which note it is, by its place in the proposal (1 for the
+   * first), so that the AI knows which path to change (ronde 8, V14).
+   */
+  pathSecret: (position: number) => `Het pad van de ${ORDINALS[position - 1] ?? `${position}e`} notitie lijkt op een wachtwoord of sleutel te bevatten; het pad komt in de geschiedenis van het team. Kies een andere naam.`,
   path: {
     hidden_characters: (path: string) => `Het pad ${JSON.stringify(path)} bevat een onzichtbaar teken, of een teken dat de leesrichting omdraait. Haal dat teken weg en bied opnieuw aan.`,
     form: (path: string) => `${path} is geen geldig pad: mappen en een naam gescheiden door /, zonder lege delen, . of .., en geen naam die op een spatie eindigt.`,
@@ -167,8 +178,6 @@ export const SHARE_MESSAGES = {
     name_git: (path: string) => `${path} heeft een naam die git niet toelaat (git~1); kies een andere naam.`,
     too_long: (path: string) => `${path} is een te lang pad; kies kortere namen.`,
     not_note: (path: string) => `${path} is geen notitie: alleen een .md-bestand kan gedeeld worden.`,
-    // Never the path itself: that would repeat the key (S2).
-    secret: (_path: string) => "Het pad van een notitie lijkt op een wachtwoord of sleutel te bevatten; het pad komt in de geschiedenis van het team. Kies een andere naam.",
     hidden: (path: string) => `${path} heeft een naam die met een punt begint; zo'n verborgen bestand of map deelt BonzaiWork niet.`,
     app_folder: (path: string) => `${path} staat in een map van de AI, van Obsidian of van BonzaiWork; daar zet BonzaiWork geen notitie.`,
     instructions: (path: string) => `${path} is een bestand met instructies voor de AI van het team; dat deelt BonzaiWork niet.`,
