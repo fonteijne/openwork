@@ -455,7 +455,8 @@ export const copy = {
     namePlaceholder: "Bijv. Offertes 2026",
     nameRequired: "Geef het project een naam.",
     // A project is a folder in Mijn agent (delen-op-verzoek fase 3): these three answer what the server
-    // refuses (invalid_name, name_too_long, project_exists; also SERVER_MESSAGES in live/http.ts).
+    // refuses (invalid_name, name_too_long, project_exists). The failure carries them (live: SERVER_MESSAGES
+    // in live/http.ts; the demo throws them); the form only picks the field (errorFor).
     nameInvalid: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
     nameTooLong: `Deze naam is te lang. Houd hem op ${PROJECT_FOLDER_NAME_MAX} tekens of minder.`,
     nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",

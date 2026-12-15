@@ -18,14 +18,16 @@ import { starterById, type StarterId } from "./starters";
 export type FormField = "name" | "key" | "form";
 export type FormError = { field: FormField; message: string };
 
-/** Which field a backend failure belongs to, so the message lands under it (assessment P-11, C6). */
+// A project is a folder in Mijn agent: what the server refuses about the name lands under the name (fase 3, B12).
+const NAME_CODES: ReadonlySet<string> = new Set(["invalid_name", "name_too_long", "project_exists"]);
+
+/**
+ * Which field a backend failure belongs to, so the message lands under it (assessment P-11, C6). The
+ * sentence is the one the failure carries (live: SERVER_MESSAGES in live/http.ts; the demo: copy.ts).
+ */
 export function errorFor(failure: unknown): FormError {
   if (failure instanceof BackendError) {
-    // A project is a folder in Mijn agent: what the server refuses about the name lands under the name (fase 3, B12).
-    if (failure.code === "invalid_name") return { field: "name", message: copy.newProject.nameInvalid };
-    if (failure.code === "name_too_long") return { field: "name", message: copy.newProject.nameTooLong };
-    if (failure.code === "project_exists") return { field: "name", message: copy.newProject.nameTaken };
-    if (failure.code === "personal_missing") return { field: "form", message: copy.brain.personalMissing };
+    if (NAME_CODES.has(failure.code)) return { field: "name", message: errorText(failure) };
     if (failure.code === "key_rejected") return { field: "key", message: copy.newProject.keyRejected };
     if (failure.code === "invalid_key") return { field: "key", message: copy.newProject.keyRequired };
     if (failure.code === "litellm_unreachable") return { field: "key", message: copy.newProject.keyUnreachable };

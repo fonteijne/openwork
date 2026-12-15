@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
-import type { Backend } from "~/backend/types";
+import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { NewProjectDialog } from "./new-project-dialog";
+import { errorFor } from "./project-form";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -62,6 +63,15 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = "";
+});
+
+describe("een fout bij het maken van een project", () => {
+  it("komt bij het veld waar hij over gaat, met de zin die al aan de fout hangt", () => {
+    for (const code of ["invalid_name", "name_too_long", "project_exists"]) {
+      expect(errorFor(new BackendError(code, "De zin bij de fout.", 400))).toEqual({ field: "name", message: "De zin bij de fout." });
+    }
+    expect(errorFor(new BackendError("personal_missing", "De zin bij de fout.", 409))).toEqual({ field: "form", message: "De zin bij de fout." });
+  });
 });
 
 describe("Nieuw project", () => {
