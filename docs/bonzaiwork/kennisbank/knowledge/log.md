@@ -1,9 +1,9 @@
 # Logboek
 
 ## 2026-12-15
+* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn

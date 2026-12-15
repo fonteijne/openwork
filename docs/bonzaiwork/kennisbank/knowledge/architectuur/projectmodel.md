@@ -12,7 +12,7 @@ sources:
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T02:53:46.123Z}
 ---
 # Het projectmodel
 
