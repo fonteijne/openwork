@@ -4,8 +4,8 @@
  *   2. launches dist-electron/bonzaiwork/linux-unpacked/bonzaiwork with a fresh
  *      profile, a CDP port, and every outbound request routed through a
  *      recording proxy that refuses to forward anything;
- *   3. does the first start on the welcome screen (the personal brain "Mijn agent", then the first project, the key on both)
- *      and runs one chat turn in the first project;
+ *   3. does the first start on the welcome screen (the personal brain "Mijn agent", then the first project, the key on both;
+ *      the project is a werkmap in Mijn agent, `10 Projects/Smoke/`, made by the server with its hub) and runs one chat turn in it;
  *   4. opens Feedback sturen and saves a report (window capture, redacted logs);
  *   5. fails when any request went to *.openworklabs.com (workstream C);
  *   6. checks the git for brains is in the app and runs (brains plan §3.1);
@@ -149,8 +149,9 @@ try {
   check("packaged app shows BonzaiWork onboarding", (await page.title()) === "BonzaiWork", await page.title());
   check("onboarding shows the baked LiteLLM URL", (await page.textContent('[data-testid="litellm-server"]')) === baked.litellmBaseUrl);
   // The first start is one screen (brief §3; delen-op-verzoek §3a): a project name, the key, Begin. "Begin" makes
-  // the personal brain ("Mijn agent") first and the first project after it, both in the BonzaiWork folder in this
-  // profile's home folder (the desktop shell says where that is: a fresh server has no project to learn it from),
+  // the personal brain ("Mijn agent") first, in the BonzaiWork folder in this profile's home folder (the desktop shell
+  // says where that is: a fresh server has no project to learn it from), and the first project after it, as a werkmap
+  // in its `10 Projects/` (fase 3: the server makes the folder and its hub, the app then makes the workspace),
   // links the key to both, and lands in the new project's empty chat.
   await page.fill('[data-testid="project-name"]', "Smoke");
   await page.fill('[data-testid="litellm-key-input"]', KEY);
@@ -169,7 +170,13 @@ try {
   const agent = server.workspaces.find((item) => item.name === "Mijn agent");
   const first = server.workspaces.find((item) => item.name === "Smoke");
   check("the first start made the personal brain, Mijn agent", Boolean(agent) && server.brains.filter((brain) => brain.kind === "personal").map((brain) => brain.id).join() === agent?.id, JSON.stringify(server.brains));
-  check("the first start made the first project next to it", Boolean(first) && first.path.startsWith(join(profile, "BonzaiWork")) && agent?.path.startsWith(join(profile, "BonzaiWork")), JSON.stringify(server.workspaces.map((item) => item.path)));
+  const agentPath = join(profile, "BonzaiWork", "Mijn agent");
+  check("Mijn agent is in the BonzaiWork folder of this profile", agent?.path === agentPath, JSON.stringify(server.workspaces.map((item) => item.path)));
+  check("the first project is a werkmap in Mijn agent, in 10 Projects", first?.path === join(agentPath, "10 Projects", "Smoke"), JSON.stringify(server.workspaces.map((item) => item.path)));
+  // The server wrote the project's hub (the template's Project.md, filled in) and put it in the Index.
+  check("the first project has its hub", Boolean(first) && existsSync(join(first.path, "Smoke.md")), first ? first.path : "no project");
+  const index = existsSync(join(agentPath, "_system", "Index.md")) ? readFileSync(join(agentPath, "_system", "Index.md"), "utf8") : "";
+  check("the Index of Mijn agent lists the project", index.includes("[[Smoke]]"));
   // User keys: the one key serves every project. Project keys: the first start links it to both.
   const keyed = server.keyMode === "workspace" ? [agent, first].every((item) => item && server.keys.some((entry) => entry.id === item.id && entry.hasKey)) : server.userKey;
   check("the key serves both, so a chat in Mijn agent works too", keyed, `${server.keyMode}: ${JSON.stringify(server.keyMode === "workspace" ? server.keys : server.userKey)}`);
