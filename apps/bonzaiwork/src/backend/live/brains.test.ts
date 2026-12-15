@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BackendError } from "../types";
-import { createBrainsClient, readBrainStatus, readSharedFiles } from "./brains";
+import { createBrainsClient, readBrainStatus, readShare, readSharedFiles } from "./brains";
 import type { RequestOptions } from "./http";
 
 type Call = { path: string; options: RequestOptions | undefined };
@@ -174,5 +174,50 @@ describe("dreaming", () => {
   it("a paused routine reads as paused", async () => {
     const { brains } = client({ "/bonzaiwork/brains/dreaming": { enabled: true, routine: { id: "rtn_1", state: "inactive", model: null, nextRunAt: null } } });
     expect((await brains.dreaming()).routine).toEqual({ id: "rtn_1", paused: true, model: null, nextRunAt: null });
+  });
+});
+
+describe("share proposals", () => {
+  const wire = {
+    id: "share_0123456789ab", projectId: "p1", chatId: "c1", title: "Notulen vergadering", version: "abc", at: 5, state: "open",
+    author: { name: "Anna", email: "anna@example.invalid" },
+    notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }, { path: "taken.md", content: "- [ ] x\n", previous: "", appends: true }],
+    outcome: null,
+  };
+  const share = {
+    id: "share_0123456789ab", projectId: "p1", chatId: "c1", title: "Notulen vergadering", version: "abc", at: 5, state: "open",
+    author: { name: "Anna", email: "anna@example.invalid" },
+    notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }, { path: "taken.md", content: "- [ ] x\n", previous: "", appends: true }],
+    outcome: null,
+  };
+
+  it("reads the list; an empty list and an unreadable entry give nothing", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/shares": { shares: [wire, { id: "share_x", state: "open" }, { ...wire, id: "share_y", state: "exploded" }] } });
+    expect(await brains.shares()).toEqual([share]);
+    expect(await client({ "/bonzaiwork/brains/shares": { shares: [] } }).brains.shares()).toEqual([]);
+  });
+
+  it("reads an outcome with its problem, and no author as null", () => {
+    const outcome = { at: 9, commit: null, problem: "conflict", path: "taken.md", line: null, by: "Bram", keptIn: "Niet gedeeld/2026-12-15", later: true };
+    expect(readShare({ ...wire, author: null, state: "conflict", notes: [], outcome })).toMatchObject({ author: null, state: "conflict", notes: [], outcome });
+    expect(readShare({ ...wire, state: "failed", outcome: { at: 1, problem: "nonsense" } })?.outcome).toMatchObject({ problem: null, later: false, keptIn: null });
+  });
+
+  it("decides with the version and the host token, waits long, and reads the outcome", async () => {
+    const { brains, calls } = client({ "/bonzaiwork/brains/proposals/share_0123456789ab": { share: { ...wire, state: "shared", outcome: { at: 7, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false } } } });
+    const done = await brains.decideShare("share_0123456789ab", "accept", "abc");
+    expect(done.state).toBe("shared");
+    expect(done.outcome?.commit).toBe("abc1234");
+    expect(calls.at(-1)).toEqual({ path: "/bonzaiwork/brains/proposals/share_0123456789ab", options: { method: "POST", body: { decision: "accept", version: "abc" }, timeoutMs: 120_000, host: true } });
+  });
+
+  it("an unreadable answer is an error, never a made-up proposal", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/proposals/": { ok: true } });
+    await expect(brains.decideShare("share_x", "reject", "abc")).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("passes the server's refusal on", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/proposals/": new BackendError("proposal_not_found", "x", 404) });
+    await expect(brains.decideShare("share_x", "accept", "abc")).rejects.toMatchObject({ code: "proposal_not_found", status: 404 });
   });
 });

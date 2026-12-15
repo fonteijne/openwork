@@ -524,6 +524,54 @@ export type PreferenceProposal = { id: string; preference: string; reason: strin
 
 export type HistoryAuthor = { name: string; email: string };
 
+/*
+ * Left to the app builder (5B), because it forces the screens that read AttentionItem: `{ kind: "share"; share: ShareProposal; at: number }`
+ * in `AttentionItem` and "share" right after "question" in `ATTENTION_ORDER`. "Voor jou" lists a proposal in state "open", and one in
+ * "conflict" or "failed" with `outcome.later`, until 24 hours after its outcome.
+ */
+/** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
+export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
+/** Why nothing was shared. Offline is no problem but the state "waiting". */
+export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "unknown";
+/** One note as the card shows it: `path` is in the shared layer, without `_gedeeld/`; `previous` is the team's text now (null: a new note). */
+export type ShareNote = { path: string; content: string; previous: string | null; appends: boolean };
+export type ShareOutcome = {
+  at: number;
+  /** The commit in the team's main branch (state "shared"). */
+  commit: string | null;
+  problem: ShareProblem | null;
+  /** The path the problem is about, and for a secret its line. */
+  path: string | null;
+  line: number | null;
+  /** Who changed the note just before (conflict). */
+  by: string | null;
+  /** Where the user's own versions are now, relative to the werkmap (`Niet gedeeld/<stempel>`); null: nothing was written there. */
+  keptIn: string | null;
+  /** The outcome came after waiting for a connection, not straight after the click. */
+  later: boolean;
+};
+/**
+ * A share proposal (delen op verzoek, fase 5): what the agent offers the team, shown as one card in its own chat
+ * and in "Voor jou". What is on the card is what goes: `notes` hold the whole text, and `version` names exactly this.
+ */
+export type ShareProposal = {
+  /** `share_<12 hex>`. */
+  id: string;
+  projectId: string;
+  chatId: string;
+  /** The subject in the team's history: the title the agent proposed, not the chat's. */
+  title: string;
+  /** Empty after a rejection, and 24 hours after the outcome. */
+  notes: ShareNote[];
+  /** Sent back with the decision; the server refuses (`share_changed`) when it is no longer this proposal's. */
+  version: string;
+  /** Who it will be shared as; null: not set yet (the decision then fails with `author_missing`). */
+  author: HistoryAuthor | null;
+  at: number;
+  state: ShareState;
+  outcome: ShareOutcome | null;
+};
+
 /**
  * Dromen (docs/bonzaiwork/README.md, S4): every night the agent reads the day's chats in every
  * project and proposes changes to USER.md and SOUL.md as cards. Off until the user turns it on.
@@ -790,6 +838,14 @@ export interface Backend {
     author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
+    /** Open, busy and waiting share proposals, plus what ended in the last 24 hours; of all chats. */
+    shares(): Promise<ShareProposal[]>;
+    /**
+     * Accept or reject a share proposal; waits until sharing is done (at most ~2 min) and gives the outcome
+     * (also a conflict, a failure or "waiting": those are outcomes, not errors). Errors: invalid_decision,
+     * version_missing, proposal_not_found (also: replaced), share_changed, share_decided, author_missing, read_only.
+     */
+    decideShare(shareId: string, decision: "accept" | "reject", version: string): Promise<ShareProposal>;
     /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */
     harness(): Promise<HarnessInfo>;
     /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */

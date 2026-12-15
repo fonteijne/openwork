@@ -477,6 +477,12 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
       return dreamingView();
     },
+    // Delen op verzoek, fase 5 (contract): no share proposals in the demo yet.
+    shares: async () => [],
+    async decideShare() {
+      await later();
+      throw new BackendError("proposal_not_found", "Dit deelvoorstel bestaat niet meer.", 404);
+    },
     async decide(proposalId) {
       await later();
       state.proposals = state.proposals.filter((item) => item.id !== proposalId);

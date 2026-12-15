@@ -513,6 +513,12 @@ type BrainStatus = {
 | `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`) |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
+| `GET /bonzaiwork/brains/shares` | client | `{ shares: [ShareProposal] }`: deelvoorstellen van alle chats (open, bezig, wachtend, en wat de afgelopen 24 uur afliep). Fase 5, ronde 1: de route antwoordt nog `{ shares: [] }` |
+| `POST /bonzaiwork/brains/proposals/share_…` | host | dezelfde route als de voorkeuren; een id met `share_` ervoor: `{ decision: "accept" \| "reject", version }` → `200 { share }` (ook bij `conflict`, `failed`, `waiting`: dat is een uitkomst, geen fout). Fouten: `400 invalid_decision`, `400 version_missing`, `404 proposal_not_found`, `409 share_changed`, `409 share_decided`, `409 author_missing`, `403 read_only`. Fase 5, ronde 1: elk `share_…`-id geeft `404 proposal_not_found` |
+
+Een deelvoorstel (`ShareProposal`, `backend/types.ts`): `{ id: "share_<12 hex>", projectId, chatId, title, notes: [{ path, content, previous, appends }], version, author: { name, email } \| null, at, state, outcome }`.
+`notes` hebben het pad in de gedeelde laag (zonder `_gedeeld/`) en de hele nieuwe tekst; `previous` is de tekst van het team nu (`null`: nieuwe notitie); `notes` is leeg na een afwijzing en 24 uur na de uitkomst. `state` is `open`, `sharing`, `waiting`, `shared`, `conflict`, `failed` of `rejected`.
+`outcome` (`null` zolang `open`): `{ at, commit, problem, path, line, by, keptIn, later }`; `problem` is `conflict`, `secret`, `too_large`, `unsafe_path`, `not_clean`, `read_only`, `no_access`, `layer_gone` of `unknown`; `keptIn` is de map in de werkmap waar de eigen versies staan (`Niet gedeeld/<stempel>`); `later`: de uitkomst kwam na het wachten op verbinding. `version` gaat bij het besluit mee terug. De server stuurt codes, de app maakt de zinnen.
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
 
 Het persoonlijke brein met een eigen repository deelt en neemt aan volgens één regel op het pad (delen-op-verzoek

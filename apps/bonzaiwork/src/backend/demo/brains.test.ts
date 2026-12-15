@@ -347,3 +347,13 @@ describe("demo: de gedeelde laag", () => {
     expect((await fetched(backend, "p-offertes", SSH("offertes"))).job.state).toBe("done");
   }, 15_000);
 });
+
+describe("demo: deelvoorstellen (nog niet gebouwd)", () => {
+  it("geeft een lege lijst, en beslissen geeft niet gevonden", async () => {
+    const backend = demo(false);
+    expect(await backend.brains.shares()).toEqual([]);
+    const failure = await backend.brains.decideShare("share_0123456789ab", "accept", "abc").catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BackendError);
+    expect(failure).toMatchObject({ code: "proposal_not_found", status: 404 });
+  });
+});

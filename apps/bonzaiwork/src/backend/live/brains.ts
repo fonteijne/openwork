@@ -15,6 +15,11 @@ import {
   type ProjectFile,
   type RemoteCheck,
   type RemoteProblem,
+  type ShareNote,
+  type ShareOutcome,
+  type ShareProblem,
+  type ShareProposal,
+  type ShareState,
 } from "../types";
 
 import { enc, type RequestOptions } from "./http";
@@ -114,6 +119,52 @@ function readProposals(value: unknown): PreferenceProposal[] {
     if (rawFile && !file) return [];
     return id && preference ? [{ id, preference, reason: str(entry, "reason") ?? null, at: num(entry, "at") ?? 0, file, replaces: file ? str(entry, "replaces") ?? null : null }] : [];
   });
+}
+
+const SHARE_STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "conflict", "failed", "rejected"];
+const SHARE_PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown"];
+
+function readShareOutcome(value: unknown): ShareOutcome | null {
+  if (!rec(value)) return null;
+  const problem = SHARE_PROBLEMS.find((entry) => entry === str(value, "problem")) ?? null;
+  return {
+    at: num(value, "at") ?? 0,
+    commit: str(value, "commit") ?? null,
+    problem,
+    path: str(value, "path") ?? null,
+    line: num(value, "line") ?? null,
+    by: str(value, "by") ?? null,
+    keptIn: str(value, "keptIn") ?? null,
+    later: bool(value, "later") === true,
+  };
+}
+
+/** One share proposal, or null when it is not readable (an unknown state is never guessed). */
+export function readShare(value: unknown): ShareProposal | null {
+  const id = str(value, "id");
+  const projectId = str(value, "projectId");
+  const chatId = str(value, "chatId");
+  const version = str(value, "version");
+  const state = SHARE_STATES.find((entry) => entry === str(value, "state"));
+  if (!id || !projectId || !chatId || !version || !state) return null;
+  const notes = list(value, "notes").flatMap((entry): ShareNote[] => {
+    const path = str(entry, "path");
+    const content = str(entry, "content");
+    return path && content !== undefined ? [{ path, content, previous: str(entry, "previous") ?? null, appends: bool(entry, "appends") === true }] : [];
+  });
+  const name = str(field(value, "author"), "name");
+  const email = str(field(value, "author"), "email");
+  return {
+    id, projectId, chatId, title: str(value, "title") ?? "", notes, version,
+    author: name && email ? { name, email } : null,
+    at: num(value, "at") ?? 0,
+    state,
+    outcome: readShareOutcome(field(value, "outcome")),
+  };
+}
+
+function readShares(value: unknown): ShareProposal[] {
+  return list(value, "shares").flatMap((entry) => readShare(entry) ?? []);
 }
 
 /** An older server without the switch answers 404: then dreaming is not available. */
@@ -217,6 +268,13 @@ export function createBrainsClient(req: Request): Backend["brains"] {
     },
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),
+    shares: async () => readShares(await req("/bonzaiwork/brains/shares")),
+    async decideShare(shareId, decision, version) {
+      const payload = await req(`/bonzaiwork/brains/proposals/${enc(shareId)}`, { method: "POST", body: { decision, version }, timeoutMs: 120_000, ...host });
+      const share = readShare(field(payload, "share"));
+      if (!share) throw new BackendError("invalid_response", "De server gaf een onleesbaar deelvoorstel terug.");
+      return share;
+    },
     harness: async () => readHarness(await req("/bonzaiwork/harness")),
     adoptSkill: async (personalId, fromProjectId, name, move) => void (await req(`${brain(personalId)}/skills/adopt`, { method: "POST", body: { fromWorkspaceId: fromProjectId, name, move }, ...host })),
     savePersonalSkill: async (personalId, input) => void (await req(`${brain(personalId)}/skills/${enc(input.name)}`, { method: "PUT", body: { description: input.description, content: input.content }, ...host })),
