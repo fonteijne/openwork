@@ -1624,13 +1624,13 @@ importers:
       '@bonzaiwork/harness':
         specifier: workspace:*
         version: link:../bonzaiwork-harness
+      '@bonzaiwork/policy':
+        specifier: workspace:*
+        version: link:../bonzaiwork-policy
       yaml:
         specifier: ^2.9.0
         version: 2.9.0
     devDependencies:
-      '@bonzaiwork/policy':
-        specifier: workspace:*
-        version: link:../bonzaiwork-policy
       '@types/node':
         specifier: ^22.10.2
         version: 22.19.7
