@@ -7,7 +7,8 @@ import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
-import { BrainCloneError, BrainSync } from "../src/sync.ts";
+import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS } from "../src/sync.ts";
+import type { Git } from "../src/git.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
 
 /**
@@ -776,6 +777,114 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       if (label.includes("bestand")) expect(await readFile(join(layer.werkmap, "_bewaard"), "utf8")).toBe("van mij\n");
     });
   }
+
+  // Ronde 4, S4: with a `.gitattributes` the team could make a file count as changed for ever (what git writes on
+  // disk is not what was recorded); the server then kept a copy in the werkmap on every turn.
+  const attributeCases: Array<[string, string, string]> = [
+    ["text eol=lf op een bestand met CRLF", "* text eol=lf\n", "regel van het team\r\n".repeat(5000)],
+    ["text eol=crlf op een bestand met LF", "* text eol=crlf\n", "regel van het team\n".repeat(5000)],
+    ["crlf (de oude naam)", "* crlf\n", "regel van het team\r\n".repeat(50)],
+    ["text=auto", "* text=auto\n", "regel van het team\r\n".repeat(50)],
+    ["ident", "* ident\n", "Versie: $Id$\n"],
+    ["working-tree-encoding", "*.md working-tree-encoding=UTF-16LE\n", "Tekst van het team\n"],
+    ["filter", "* filter=lfs\n", "Tekst van het team\n"],
+  ];
+  for (const [label, attributes, content] of attributeCases) {
+    test(`.gitattributes met ${label}: de kloon telt niets als gewijzigd en bewaart niets, ook niet na een paar beurten (S4)`, async () => {
+      world = await createWorld();
+      // The file is recorded first, the attributes after it (as a1 of the review): git would now write it otherwise.
+      await world.seed({ "groot.md": content });
+      const before = await world.layer("Eerder");
+      await writeFile(join(world.root, "scratch", ".gitattributes"), attributes);
+      await world.raw(["add", ".gitattributes"]);
+      await world.raw(["commit", "-q", "-m", "attributen"]);
+      await world.raw(["push", "-q", "origin", "HEAD:refs/heads/main"]);
+      // A clone made after the attributes, and one that gets them with an update.
+      const after = await world.layer("Later");
+      for (const layer of [before, after]) {
+        expect(await readFile(join(layer.gitDir, "info", "attributes"), "utf8")).toBe("* -text -crlf -eol -ident -filter -working-tree-encoding\n");
+        for (let turn = 0; turn < 3; turn += 1) expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+        expect(await kept(layer)).toEqual([]);
+        expect((await layer.git(["status", "--porcelain"])).stdout).toBe("");
+        // On disk exactly what was recorded.
+        expect(await readFile(join(layer.path, "groot.md"), "utf8")).toBe(content);
+        expect((await layer.git(["show", "HEAD:groot.md"])).stdout).toBe(content);
+      }
+    });
+  }
+
+  test("de regel die de omzettingen uitzet hoort bij wat bewaakt wordt: anders buiten BonzaiWork om stopt de laag, Herstellen zet hem terug (S4)", async () => {
+    world = await createWorld();
+    await world.seed({ "groot.md": "regel\r\n".repeat(10), ".gitattributes": "* text eol=lf\n" });
+    const layer = await world.layer("Laag");
+    const file = join(layer.gitDir, "info", "attributes");
+    for (const change of [async () => writeFile(file, "* text eol=lf\n"), async () => rm(file)]) {
+      await change();
+      expect(await layer.sync.prepareTurn()).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged });
+      expect(await kept(layer)).toEqual([]);
+      expect(await layer.sync.repair()).toMatchObject({ state: "synced", error: null });
+      expect(await readFile(file, "utf8")).toBe("* -text -crlf -eol -ident -filter -working-tree-encoding\n");
+      expect(await kept(layer)).toEqual([]);
+    }
+  });
+
+  // What `-text` and friends cannot help: two names one disk sees as one (macOS, Windows). Git then calls a file changed
+  // right after every checkout; played here by a git that always names one. Kept once at most, never on every update.
+  test("wat direct na het terugzetten nog gewijzigd heet, wordt niet bij elke beurt opnieuw bewaard; een echte wijziging wel (S4)", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/a.md": "a\n", "knowledge/b.md": "b\n" });
+    const always = (args: readonly string[]) => args[0] === "diff" && args.includes("--name-only") && args.at(-1) === "HEAD";
+    const named = async (result: Promise<string>) => [...new Set([...(await result).split("\0").filter(Boolean), "knowledge/a.md"])].map((path) => `${path}\0`).join("");
+    const git: Git = {
+      run: async (args, options) => (always(args) ? { exitCode: 0, stdout: await named(world.git.ok(args, options)), stderr: "", timedOut: false } : world.git.run(args, options)),
+      ok: async (args, options) => (always(args) ? named(world.git.ok(args, options)) : world.git.ok(args, options)),
+    };
+    const layer = await world.layer("Laag", { git });
+    for (let turn = 0; turn < 3; turn += 1) {
+      await world.seed({ [`knowledge/nieuw-${turn}.md`]: "nieuw\n" });
+      expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    }
+    expect(await kept(layer)).toEqual([]);
+    // A real change to that file is the user's: kept.
+    await layer.write("knowledge/a.md", "eigen\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await keptFile(layer, "knowledge/a.md")).toBe("eigen\n");
+    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a\n");
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await kept(layer)).toHaveLength(1);
+  });
+
+  test("meer dan de grens in aantal: niets bewaard, niets teruggezet, en een fout die zegt wat er is (S4)", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/a.md": "a\n" });
+    const layer = await world.layer("Laag");
+    await layer.write("knowledge/a.md", "eigen\n");
+    for (let index = 0; index < SHARED_KEEP_LIMITS.files; index += 1) await layer.write(`los/${index}.md`, "x\n");
+    await world.seed({ "knowledge/b.md": "b\n" });
+    const status = await layer.sync.prepareTurn();
+    expect(status).toMatchObject({ state: "error", repairable: false });
+    expect(status.error).toBe(SYNC_MESSAGES.keepTooMuch({ files: SHARED_KEEP_LIMITS.files + 1, bytes: 6 + 2 * SHARED_KEEP_LIMITS.files }, SHARED_KEEP_LIMITS));
+    expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase|reset)\b/i);
+    expect(await kept(layer)).toEqual([]);
+    expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("eigen\n");
+    expect(existsSync(join(layer.path, "los/0.md"))).toBe(true);
+    expect(existsSync(join(layer.path, "knowledge/b.md"))).toBe(false);
+    // One file fewer, and it goes as before.
+    await rm(join(layer.path, "los/0.md"));
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
+    expect(await keptFile(layer, "knowledge/a.md")).toBe("eigen\n");
+    expect(await readFile(join(layer.path, "knowledge/b.md"), "utf8")).toBe("b\n");
+  });
+
+  test("meer dan de grens in omvang: niets bewaard, niets teruggezet (S4)", async () => {
+    world = await createWorld();
+    const layer = await world.layer("Laag");
+    await writeFile(join(layer.path, "groot.md"), Buffer.alloc(SHARED_KEEP_LIMITS.bytes + 1, 0x61));
+    const status = await layer.sync.prepareTurn();
+    expect(status.error).toBe(SYNC_MESSAGES.keepTooMuch({ files: 1, bytes: SHARED_KEEP_LIMITS.bytes + 1 }, SHARED_KEEP_LIMITS));
+    expect(await kept(layer)).toEqual([]);
+    expect((await lstat(join(layer.path, "groot.md"))).size).toBe(SHARED_KEEP_LIMITS.bytes + 1);
+  });
 
   test("lezen in de kloon en schrijven in de werkmap volgen geen link", async () => {
     world = await createWorld();

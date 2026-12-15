@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -8,7 +9,7 @@ import { applyTemplate } from "./template.ts";
 import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type RemoteProblem } from "./ssh.ts";
-import { plainFolder, readPlainFile, writeNewFile } from "./plain-fs.ts";
+import { plainFolder, plainPart, readPlainFile, writeNewFile } from "./plain-fs.ts";
 import { incomingRisk, incomingTextChecked, othersText, personalExcludes, unsafePath, withLocalExcludes, type IncomingRisk } from "./trust.ts";
 
 /**
@@ -123,6 +124,21 @@ export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: stri
 
 /** Local copies of work a reset would otherwise overwrite (keepMineApart); excluded from sharing. */
 export const KEPT_FOLDER = "_bewaard";
+
+/**
+ * What a shared layer keeps at most in one go of what was changed in it outside BonzaiWork (ronde 4,
+ * S4): more, and nothing is kept and nothing put back, with an error that says so. Never silently
+ * lost, and never the disk filled without the user knowing.
+ */
+export const SHARED_KEEP_LIMITS = { files: 100, bytes: 10 * 1024 * 1024 } as const;
+
+/**
+ * `.git/info/attributes` of a shared layer (ronde 4, S4): no conversion between what the team recorded
+ * and what is on disk, whatever its `.gitattributes` says (this file wins over it). Otherwise a file
+ * could count as changed for ever, and a copy of it would be kept on every update. Written when the
+ * clone is made, guarded with `.git/config` (`guard`) and put back by "Herstellen".
+ */
+const SHARED_ATTRIBUTES = "* -text -crlf -eol -ident -filter -working-tree-encoding\n";
 
 const CONFLICT_MARKER = /^(<{7}|>{7})( |$)|^={7}$/m;
 
@@ -248,6 +264,11 @@ export class BrainSync {
       this.log("warn", "brain .git/config changed outside BonzaiWork");
       return false;
     }
+    if (this.receives && await readFile(this.attributesFile, "utf8").catch(() => null) !== SHARED_ATTRIBUTES) {
+      this.problem = { kind: "error", cause: "config", message: SYNC_MESSAGES.configChanged };
+      this.log("warn", "shared layer .git/info/attributes changed outside BonzaiWork");
+      return false;
+    }
     if (this.record.remote) {
       const url = await this.run(["remote", "get-url", "origin"]);
       if (url.stdout.trim() !== this.record.remote) {
@@ -288,6 +309,50 @@ export class BrainSync {
     await mkdir(dirname(file), { recursive: true });
     const extra = this.record.kind === "personal" ? personalExcludes(this.record.excluded) : [];
     await writeFile(file, withLocalExcludes(await readFile(file, "utf8").catch(() => ""), extra));
+  }
+
+  private get attributesFile(): string { return join(this.gitDir, "info", "attributes"); }
+
+  /** A shared layer: what is on disk is what the team recorded, byte for byte (`SHARED_ATTRIBUTES`). */
+  private async writeSharedAttributes(): Promise<void> {
+    await mkdir(dirname(this.attributesFile), { recursive: true });
+    await writeFile(this.attributesFile, SHARED_ATTRIBUTES);
+  }
+
+  /** What was changed in the work tree since the last commit, and the new files git does not ignore. */
+  private async localChanges(): Promise<{ changed: string[]; untracked: string[] }> {
+    return {
+      changed: await this.hasCommit("HEAD") ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [],
+      untracked: splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"])),
+    };
+  }
+
+  /**
+   * A shared layer: what git still calls changed right after the clone was put to the team's version,
+   * with what was on disk then (ronde 4, S4). That is no work of the user's but what this disk cannot
+   * hold as recorded (two names the disk sees as one, on macOS or Windows): it is not kept again on
+   * every update, as long as it stays as it was. In memory only; after a restart one copy can be kept.
+   */
+  private checkedOut = new Map<string, string>();
+
+  private async fingerprint(path: string): Promise<string> {
+    const content = await readPlainFile(this.record.path, path.split("/"));
+    return content ? createHash("sha256").update(content).digest("hex") : "-";
+  }
+
+  private async rememberCheckout(): Promise<void> {
+    const { changed } = await this.localChanges();
+    this.checkedOut = new Map(await Promise.all(changed.map(async (path): Promise<[string, string]> => [path, await this.fingerprint(path)])));
+    if (changed.length) this.log("warn", "shared layer differs from the team's version right after it was put back", { count: changed.length });
+  }
+
+  /** The changed files of a shared layer, without what was so right after the last checkout and still is (`checkedOut`). */
+  private async changedSinceCheckout(): Promise<string[]> {
+    const changed: string[] = [];
+    for (const path of (await this.localChanges()).changed) {
+      if (this.checkedOut.get(path) !== await this.fingerprint(path)) changed.push(path);
+    }
+    return changed;
   }
 
   /** Excluded folders of a personal brain; their files leave the history from now on, not the folder. */
@@ -404,8 +469,8 @@ export class BrainSync {
     // nothing is ever sent. Never silently (D4, C1): a copy goes to `<werkmap>/_bewaard/<stamp>/`
     // first; without it the clone is not put back. Afterwards the clone is exactly the team's (C3).
     if (this.receives) {
-      const changed = head ? splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"])) : [];
-      const untracked = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
+      const { untracked } = await this.localChanges();
+      const changed = await this.changedSinceCheckout();
       if (head !== remote || changed.length || untracked.length) {
         const own = head && !await this.isAncestor(head, remote) ? await this.ownCommitPaths(remote) : [];
         if (!await this.keepShared([...changed, ...untracked, ...own])) return;
@@ -415,6 +480,7 @@ export class BrainSync {
           return;
         }
         if (!await this.cleanShared(untracked)) return;
+        await this.rememberCheckout();
       }
       await this.persist({ lastSyncedRemote: remote });
       return;
@@ -773,8 +839,7 @@ export class BrainSync {
    * `_bewaard/<stamp>/` (never shared). Returns that folder, or null when nothing needed keeping.
    */
   private async keepCopies(stamp: string): Promise<string | null> {
-    const changed = splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]));
-    const untracked = splitNul(await this.ok(["ls-files", "-z", "--others", "--exclude-standard"]));
+    const { changed, untracked } = await this.localChanges();
     const incoming = new Set(await this.treePaths(this.remoteRef()));
     const paths = [...new Set([...changed, ...untracked.filter((path) => incoming.has(path))])];
     const folder = `${KEPT_FOLDER}/${stamp}`;
@@ -793,24 +858,47 @@ export class BrainSync {
   /**
    * A copy of these paths of the shared layer (what was changed or added in the clone outside
    * BonzaiWork) in the werkmap of its project, `<werkmap>/_bewaard/<stamp>/<path>` (ronde 3, C1): read
-   * from the clone without following a link (a link is not copied), written in the werkmap only in a
-   * folder of its own that was not there before (`<stamp>-2`, `-3`, … when it was): an earlier copy is
-   * never written over. Nothing of it stays in the clone. False when the copy could not be made (no
-   * werkmap, or something in the way there): the problem says so, and the clone stays as it is.
+   * from the clone without following a link, written in the werkmap only in a folder of its own that
+   * was not there before (`<stamp>-2`, `-3`, … when it was): an earlier copy is never written over.
+   * Nothing of it stays in the clone. A path that is gone, or that is or goes through a link, has
+   * nothing of its own to keep (a link goes itself, never what it points at).
+   *
+   * False, with a problem that says why, and the clone stays as it is: when a file cannot be kept
+   * under its name (J2), when there is more than `SHARED_KEEP_LIMITS` (S4), or when the copy could not
+   * be made (no werkmap, or something in the way there). So whatever goes from the clone afterwards
+   * was kept first.
    */
   private async keepShared(paths: readonly string[]): Promise<boolean> {
-    const contents: Array<[string[], Buffer]> = [];
+    const keep: Array<{ parts: string[]; size: number }> = [];
+    let bytes = 0;
     for (const path of [...new Set(paths)].sort()) {
+      // A folder git lists whole (another repository in the clone): `git clean -f` leaves it, so nothing to keep.
+      if (path.endsWith("/")) continue;
       const parts = path.split("/");
-      const content = await readPlainFile(this.record.path, parts);
-      if (content) contents.push([parts, content]);
+      const found = await this.sharedFile(parts);
+      if (found === "nothing") continue;
+      if (found === "unsafe") continue;
+      keep.push({ parts, size: found.size });
+      bytes += found.size;
     }
-    if (!contents.length) return true;
+    if (!keep.length) return true;
+    if (keep.length > SHARED_KEEP_LIMITS.files || bytes > SHARED_KEEP_LIMITS.bytes) {
+      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepTooMuch({ files: keep.length, bytes }, SHARED_KEEP_LIMITS) };
+      this.log("warn", "shared layer not put back: more was changed than is kept in one go", { files: keep.length, bytes });
+      return false;
+    }
     const werkmap = this.options.keepIn?.() ?? null;
     try {
       if (!werkmap || !(await lstat(werkmap).catch(() => null))?.isDirectory()) throw new Error("no werkmap");
       const kept = join(werkmap, KEPT_FOLDER);
       if (await plainFolder(kept) !== "ok") throw new Error("_bewaard is in the way");
+      const contents: Array<[string[], Buffer]> = [];
+      for (const { parts, size } of keep) {
+        // Read once, as it was counted; changed meanwhile is no copy, and then nothing goes.
+        const content = await readPlainFile(this.record.path, parts, size);
+        if (!content) throw new Error("a file changed while it was kept");
+        contents.push([parts, content]);
+      }
       const stamp = stampOf(this.now(), true);
       let folder = "";
       for (let number = 1; !folder; number += 1) {
@@ -838,6 +926,27 @@ export class BrainSync {
     }
   }
 
+  /**
+   * What a path in the clone holds to keep: its size for a regular file under real folders; "nothing"
+   * when it is gone or it or a folder on its way is a link; "unsafe" for a name that cannot be kept
+   * as it is (`plainPart`: a backslash, a control character) or for something that is no file.
+   */
+  private async sharedFile(parts: readonly string[]): Promise<{ size: number } | "nothing" | "unsafe"> {
+    let at = this.record.path;
+    for (const [index, part] of parts.entries()) {
+      if (!plainPart(part)) return "unsafe";
+      at = join(at, part);
+      const info = await lstat(at).catch(() => null);
+      if (!info || info.isSymbolicLink()) return "nothing";
+      if (index < parts.length - 1) {
+        if (!info.isDirectory()) return "nothing";
+      } else {
+        return info.isFile() ? { size: info.size } : "unsafe";
+      }
+    }
+    return "nothing";
+  }
+
   /** After the reset: the new files that were kept go from the clone (`git clean`: never through a link, never outside the clone); what git ignores stays. */
   private async cleanShared(untracked: readonly string[]): Promise<boolean> {
     if (!untracked.length) return true;
@@ -857,6 +966,7 @@ export class BrainSync {
   repair(): Promise<BrainStatus> {
     return this.lock(async () => {
       if (this.record.gitConfig !== null) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
+      if (this.receives) await this.writeSharedAttributes();
       if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
       // The shared layer has nothing of its own to keep: local changes in the way do not stop it,
@@ -864,12 +974,12 @@ export class BrainSync {
       let kept = true;
       if (head.stdout.trim() !== this.record.branch) {
         if (this.receives) {
-          const changed = splitNul((await this.run(["diff", "--name-only", "-z", "HEAD"])).stdout);
-          const untracked = splitNul((await this.run(["ls-files", "-z", "--others", "--exclude-standard"])).stdout);
+          const { untracked } = await this.localChanges();
           this.problem = null;
-          kept = await this.keepShared([...changed, ...untracked]);
+          kept = await this.keepShared([...await this.changedSinceCheckout(), ...untracked]);
         }
         if (kept) await this.run(["checkout", "-q", ...(this.receives ? ["--force"] : []), this.record.branch]);
+        if (kept && this.receives) await this.rememberCheckout();
       }
       await this.rememberConfig();
       if (!kept) return this.statusNow();
@@ -1093,6 +1203,8 @@ export class BrainSync {
         record: { id: input.id, kind: "project", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
       });
       await sync.writeLocalExcludes();
+      // Before anything is checked out: the team's `.gitattributes` never makes a file differ from what was recorded (S4).
+      await sync.writeSharedAttributes();
       const remoteRef = `refs/remotes/origin/${branch}`;
       if (await sync.hasCommit(remoteRef)) {
         // Delen (fase 5) writes notes by the brain's own Registry.md (plan §3, step 4).
@@ -1100,6 +1212,7 @@ export class BrainSync {
           throw new BrainCloneError("not_a_brain", SHARED_LAYER_MESSAGES.notABrain);
         }
         await input.git.ok(["checkout", "-q", "--no-track", "-B", branch, remoteRef], base);
+        await sync.rememberCheckout();
         await sync.persist({ lastSyncedRemote: (await input.git.ok(["rev-parse", remoteRef], base)).trim(), lastSyncAt: input.now?.() ?? Date.now() });
       } else {
         await input.git.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`], base);

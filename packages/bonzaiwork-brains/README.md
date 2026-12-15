@@ -30,7 +30,12 @@ Twee soorten (`BrainKind`):
   kopie wordt nooit overschreven: dan `<tijd>-2`); een nieuw bestand dat het team niet heeft, wordt daarna ook uit de
   kloon gehaald (`git clean`, alleen wat bewaard is), zodat de kloon voor git precies de stand van het team is.
   Lezen en schrijven volgen geen link. Kan de kopie niet geschreven worden (geen werkmap, of iets anders dat
-  `_bewaard` heet), dan gaat de kloon niet terug en krijgt de laag een fout. `_bewaard` in een werkmap blijft buiten
+  `_bewaard` heet), of is het meer dan `SHARED_KEEP_LIMITS` (100 bestanden, 10 MB in één keer), dan gaat de kloon
+  niet terug, wordt er niets weggehaald en krijgt de laag een fout die het zegt. Een `.gitattributes` van het team
+  laat een bestand niet blijvend gewijzigd lijken: `.git/info/attributes` zet alle omzettingen uit (`-text -crlf -eol
+  -ident -filter -working-tree-encoding`), bij het ophalen geschreven en bewaakt als `.git/config`. Wat direct na het
+  terugzetten toch nog gewijzigd heet (twee namen die op macOS of Windows één bestand zijn), wordt niet bij elke beurt
+  opnieuw bewaard zolang het zo blijft. `_bewaard` in een werkmap blijft buiten
   de geschiedenis van het persoonlijke brein. "Herstellen" doet hetzelfde en neemt na een herschreven geschiedenis de stand van het team over. De enige uitzondering op "nooit
   verstuurd" is het inrichten van een lege repository met het sjabloon.
 

@@ -533,8 +533,10 @@ als een skill met iets anders dan Markdown of met een kop die de engine anders k
 (`<state>/context/<workspace-id>/skills/<naam>/`), nooit uit de kloon. De app toont wat is overgeslagen niet. Een link uit de
 repository van het team staat in de kloon als klein tekstbestand. Een wijziging in de kloon buiten BonzaiWork om
 (bijvoorbeeld in Obsidian via `_gedeeld`) gaat bij het bijwerken terug naar de stand van het team, ook een nieuw
-bestand; een kopie staat dan in de werkmap van het project, in `_bewaard/<tijd>/<pad>`. Lukt die kopie niet, dan
-blijft de kloon zoals hij is en is `status.state` van de laag `"error"` (`repairable: false`). De app meldt een kopie
+bestand; een kopie staat dan in de werkmap van het project, in `_bewaard/<tijd>/<pad>`. Lukt die kopie niet, of is
+het meer dan 100 bestanden of 10 MB in één keer, dan blijft de kloon zoals hij is en is `status.state` van de laag
+`"error"` (`repairable: false`) met een `error` die zegt wat er is. Een `.gitattributes` van het team laat geen
+bestand blijvend gewijzigd lijken. De app meldt een kopie
 nog niet.
 
 Schermen: statuspil in de projectkop, kaarten boven de composer (conflict, voorkeur), één

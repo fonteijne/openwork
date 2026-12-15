@@ -22,6 +22,15 @@ const INCOMING: Record<IncomingRisk, { what: string; why: string }> = {
   config_variable: { what: "een skill of commando dat een bestand of instelling invult (met {file:} of {env:})", why: READS },
 };
 
+/** Bytes as the user reads them: "0,4 MB", "12 MB". */
+function megabytes(bytes: number): string {
+  const value = bytes / (1024 * 1024);
+  return `${value < 10 ? value.toFixed(1).replace(".", ",") : Math.round(value)} MB`;
+}
+
+type Amount = { files: number; bytes: number };
+const files = (count: number): string => (count === 1 ? "één bestand" : `${count} bestanden`);
+
 /**
  * What a brain's status says when something stops it (BrainStatus.error).
  * Dutch, what happened plus what to do next (DESIGN.md C6), no git words
@@ -92,5 +101,7 @@ export const SYNC_MESSAGES = {
   incomingRefused: (path: string, risk: IncomingRisk) => `Bijwerken gestopt: er kwam ${INCOMING[risk].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[risk].why}. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
+  /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */
+  keepTooMuch: (found: Amount, limit: Amount) => `Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (${files(found.files)}, ${megabytes(found.bytes)}; hoogstens ${files(limit.files)} en ${megabytes(limit.bytes)}). Er is niets weggehaald en niets bijgewerkt. Kopieer wat je wilt houden uit _gedeeld naar je eigen map; wil je de wijzigingen niet houden, haal de gedeelde laag dan weg bij het project en voeg hem opnieuw toe.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
 } as const;
