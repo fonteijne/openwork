@@ -49,12 +49,17 @@ describe("brain status", () => {
 });
 
 describe("files of a shared layer", () => {
-  it("puts _gedeeld/ before each path, marks them shared and leaves out hidden paths", () => {
-    expect(readSharedFiles({ files: [{ path: "AGENTS.md", bytes: 4, updatedAt: 7 }, { path: ".git/config", bytes: 1, updatedAt: 1 }, { path: "_system/Index.md" }, { bytes: 3 }] })).toEqual([
+  it("puts _gedeeld/ before each path and marks them shared (the server leaves out hidden paths)", () => {
+    expect(readSharedFiles({ files: [{ path: "AGENTS.md", bytes: 4, updatedAt: 7 }, { path: "_system/Index.md" }, { bytes: 3 }] })).toEqual([
       { path: "_gedeeld/AGENTS.md", bytes: 4, updatedAt: 7, layer: "shared" },
       { path: "_gedeeld/_system/Index.md", bytes: 0, updatedAt: 0, layer: "shared" },
     ]);
     expect(readSharedFiles(null)).toEqual([]);
+  });
+
+  it("leaves out a path with an empty part: never _gedeeld//x", () => {
+    const files = ["/AGENTS.md", "kennis//notitie.md", "kennis/", "", "goed.md"].map((path) => ({ path, bytes: 1, updatedAt: 1 }));
+    expect(readSharedFiles({ files }).map((file) => file.path)).toEqual(["_gedeeld/goed.md"]);
   });
 });
 

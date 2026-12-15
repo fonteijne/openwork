@@ -279,12 +279,14 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Without brains on the server there is no personal brain to keep. */
   const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, () => brains.list()) : Promise.resolve());
   const brains = createBrainsClient(req);
-  /** The shared layer's files, when the project has one; a server that cannot list them leaves them out. */
+  /**
+   * The shared layer's files. The route answers 404 for a project without a layer and 409 for the
+   * personal brain: then, as for a server that cannot list them, there are none.
+   */
   async function sharedFilesOf(projectId: string): Promise<ProjectFile[]> {
     if (!capabilities.brains) return [];
     try {
-      const layer = (await brains.list()).find((entry) => entry.projectId === projectId && entry.status.kind === "project");
-      return layer ? readSharedFiles(await req(`/bonzaiwork/brains/${enc(projectId)}/files`)) : [];
+      return readSharedFiles(await req(`/bonzaiwork/brains/${enc(projectId)}/files`));
     } catch {
       return [];
     }

@@ -58,11 +58,14 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
   };
 }
 
-/** The files of a project's shared layer, as the server lists them: `_gedeeld/` + the path in the copy. */
+/**
+ * The files of a project's shared layer, as the server lists them: `_gedeeld/` + the path in the
+ * copy. The server leaves out hidden paths; a path with an empty part (`/x`, `a//b`) is left out here.
+ */
 export function readSharedFiles(value: unknown): ProjectFile[] {
   return list(value, "files").flatMap((entry): ProjectFile[] => {
     const path = str(entry, "path");
-    if (!path || path.split("/").some((segment) => segment.startsWith("."))) return [];
+    if (!path || path.split("/").includes("")) return [];
     return [{ path: `${SHARED_FOLDER}/${path}`, bytes: num(entry, "bytes") ?? 0, updatedAt: num(entry, "updatedAt") ?? 0, layer: "shared" }];
   });
 }

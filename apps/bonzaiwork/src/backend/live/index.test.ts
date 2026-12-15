@@ -52,6 +52,8 @@ function server(
     if (path === "/files/sessions/s1/catalog/snapshot") return json({ items: options.files?.own ?? [] });
     if (path === "/files/sessions/s1" && method === "DELETE") return json({ ok: true });
     if (/^\/bonzaiwork\/brains\/[^/]+\/files$/.test(path) && method === "GET") {
+      // As the server: no layer is 404 brain_not_found.
+      if (!layers.some((id) => path === `/bonzaiwork/brains/${id}/files`)) return json({ code: "brain_not_found", message: "Onbekend" }, 404);
       const shared = options.files?.shared ?? [];
       return typeof shared === "number" ? json({ code: "not_found", message: "Onbekend" }, shared) : json({ files: shared });
     }
@@ -160,12 +162,17 @@ describe("live: de bestanden van een project", () => {
     expect(fake.calls.some((call) => call.path === `/bonzaiwork/brains/${made.id}/files`)).toBe(true);
   });
 
-  it("vraagt de gedeelde laag niet als het project er geen heeft", async () => {
+  it("vraagt alleen de bestanden van de laag, niet eerst de lijst van breinen; zonder laag (404) zijn het alleen de eigen bestanden", async () => {
     const fake = server({ files: { own, shared } });
     const backend = await createLiveBackend();
     const made = await backend.projects.create(input("Offertes"));
+    fake.calls.length = 0;
     expect(await backend.config.files(made.id)).toEqual([{ path: "Notitie.md", bytes: 10, updatedAt: 5, layer: "own" }]);
-    expect(fake.calls.some((call) => call.path.endsWith("/files") && call.path.startsWith("/bonzaiwork/brains/"))).toBe(false);
+    expect(fake.calls.some((call) => call.path === `/bonzaiwork/brains/${made.id}/files`)).toBe(true);
+    fake.setLayers([made.id]);
+    fake.calls.length = 0;
+    expect(await backend.config.files(made.id)).toHaveLength(2);
+    expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains")).toBe(false);
   });
 
   it("toont de eigen bestanden als de route een fout geeft (een server die hem nog niet heeft)", async () => {
