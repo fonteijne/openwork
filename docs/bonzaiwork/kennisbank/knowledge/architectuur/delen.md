@@ -14,7 +14,7 @@ sources:
   - id: contract
     resource: ../references/frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-code, at: "2026-12-15T13:00:00.000Z"}
+generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
 status: draft
 ---
 # Delen met het team

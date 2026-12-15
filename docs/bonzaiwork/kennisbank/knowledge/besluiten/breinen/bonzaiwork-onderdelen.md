@@ -18,7 +18,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T10:40:09.106Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
 status: draft
 ---
 # BonzaiWork-onderdelen met versie en skills in drie lagen
