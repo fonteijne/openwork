@@ -81,6 +81,14 @@ describe("paden en instructies", () => {
     expect(big.text).toContain("Ingekort");
   });
 
+  test("de app-regels zeggen waar de gedeelde laag van een project staat: lezen in _gedeeld/, niet schrijven, paden van het team zijn paden daarin", async () => {
+    const { text } = await composeInstructions(null);
+    const line = text.split("\n").find((entry) => entry.includes("_gedeeld/")) ?? "";
+    expect(line).toContain("Daar lees je");
+    expect(line).toContain("je schrijft er niets in");
+    expect(line).toContain("`AGENTS.md`");
+  });
+
   test("cloudmappen", () => {
     expect(isCloudFolder("/Users/jan/Library/Mobile Documents/iCloud~md~obsidian/Documents/Vault", "/Users/jan")).toBe(true);
     expect(isCloudFolder("/Users/jan/Library/CloudStorage/OneDrive-Bedrijf/Vault", "/Users/jan")).toBe(true);
