@@ -269,8 +269,8 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
       const result = await backend.brains.decideShare(share.id, decision, version);
       if (result.state === "rejected") {
         // The server drops a declined proposal at once; the chat keeps the fact that nothing went to the team (U1).
+        // That line is the one message about it: no toast as well (W5).
         rememberDeclined(share);
-        toast(copy.share.rejected);
       }
     } catch (failure) {
       if (latestChanges.current === about) setProblem(errorText(failure));
@@ -376,7 +376,6 @@ export function ShareTurnLine(props: { line: ShareLine }) {
     try {
       await backend.brains.decideShare(share.id, "reject", share.version);
       rememberDeclined(share);
-      toast(copy.share.withdrawn);
     } catch (failure) {
       toast(errorText(failure), { tone: "error" });
     } finally {

@@ -1363,10 +1363,8 @@ export const copy = {
     viewFirst: (count: number) => `Bekijk eerst alle notities: nog ${count} ingeklapt`,
     share: "Delen",
     reject: "Niet delen",
-    rejected: "Niet gedeeld",
     sharing: "Bezig met delen…",
     withdraw: "Niet meer delen",
-    withdrawn: "Niet meer gedeeld",
     review: "Bekijken en beslissen",
     /** In the dock under Bronnen, where the card itself is not (V3); the button is `review`. */
     pending: (title: string) => `Een voorstel om te delen met het team wacht op jou: ${title}`,

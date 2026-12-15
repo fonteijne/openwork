@@ -9,6 +9,7 @@ import { createDemoBackend } from "~/backend/demo";
 import { keys } from "~/backend/queries";
 import { BackendError, type Backend, type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
+import { toast } from "~/components/ui/toast";
 import { AttentionCard } from "../home/attention-cards";
 
 import { BrainCards, ChatShareCard } from "./cards";
@@ -16,6 +17,8 @@ import { ShareCard, ShareTurnLine, useShareLines, VERBATIM_TEXT } from "./share-
 import { CHANGE_WAIT_MS } from "./share-model";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
 
 let host: HTMLElement;
 let root: Root;
@@ -101,6 +104,7 @@ function type(input: HTMLInputElement, value: string) {
 const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>("input")].find((entry) => entry.labels?.[0]?.textContent?.startsWith(label)) ?? null;
 
 beforeEach(() => {
+  vi.mocked(toast).mockClear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   localStorage.clear();
   host = document.createElement("div");
@@ -857,6 +861,17 @@ describe("de regel hoort bij de beurt van het voorstel (U1)", () => {
     await click(button(copy.share.reject));
     await mount(backend, <Lines chatId="c1" starts={[T0, T0 + 60_000]} />);
     expect(turnLines()).toEqual([expect.stringContaining(copy.share.declined("Eerste")), expect.stringContaining(copy.share.done(["Overleg", "Alfa"]))]);
+  });
+
+  it("na Niet delen en na Niet meer delen staat het één keer in de chat, zonder melding rechtsonder (W5)", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await ready();
+    await click(button(copy.share.reject));
+    const { backend: waiting } = stub([share({ id: "share_wacht", state: "waiting", title: "Wachtte" })]);
+    await mount(waiting, <Lines chatId="c1" />);
+    await click(button(copy.share.withdraw));
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("een andere chat ziet de afwijzing niet", async () => {
