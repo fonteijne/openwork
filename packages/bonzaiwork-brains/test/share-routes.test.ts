@@ -87,10 +87,18 @@ const teamFile = async (path: string) => {
 };
 
 /** A personal brain, the projects Alfa (with a shared layer on the world's repository) and Beta (without), and a chat running in each. */
-async function started(options: { author?: boolean } = {}) {
+async function started(options: { author?: boolean; reconcileEveryMs?: number } = {}) {
   world = await createWorld();
   await world.seed({ "10 Projects/Alfa/Alfa.md": "# Alfa\n", "taken.md": "# Taken\n" });
-  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  // A git that cannot reach the team to send while `offline` exists, as without a network.
+  const bin = join(world.root, "bin");
+  await mkdir(bin, { recursive: true });
+  const real = Bun.which("git") ?? "git";
+  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  hooks = createBrainsServerHooks({
+    stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: world.root },
+    ...(options.reconcileEveryMs ? { reconcileEveryMs: options.reconcileEveryMs } : {}),
+  });
   const host = fakeHost();
   await hooks.start(host);
   if (options.author !== false) await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Anna Verzonnen", email: "anna@example.invalid" } });
@@ -382,4 +390,20 @@ test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar 
   const hidden = await tool(host, { titel: "Taak", notities: [{ pad: "taken.md", inhoud: "# Taken\n- [ ] collega ‮verborgen\n- [ ] van mij\n" }] }, "ses_alfa");
   expect(hidden.text).toContain("In taken.md van het team (regel 2) staat al een onzichtbaar teken");
   expect(await shares()).toEqual([]);
+});
+
+test("de werkmap verdwijnt buiten de route om terwijl een deling wacht: niet gedeeld (layer_gone), en de inhoud blijft bewaard (B4)", async () => {
+  const { host } = await started({ reconcileEveryMs: 50 });
+  await writeFile(join(world.root, "offline"), "");
+  await tool(host, OFFER, "ses_alfa");
+  const [share] = await shares();
+  const waiting = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
+  expect(waiting.body.share).toMatchObject({ state: "waiting" });
+  host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
+  await until(async () => (await shares())[0]?.state === "failed", "the waiting share ends");
+  const [gone] = await shares();
+  expect(gone).toMatchObject({ state: "failed", outcome: { problem: "layer_gone", later: true, keptIn: null } });
+  expect(gone.notes).toMatchObject([{ content: OFFER.notities[0].inhoud }, { content: OFFER.notities[1].inhoud }]);
+  expect(await readFile(join(world.root, "state-app", "shares.json"), "utf8")).toContain("Plan B.");
+  expect(await teamCount()).toBe(2);
 });

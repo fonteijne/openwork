@@ -796,8 +796,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function reconcile(): Promise<void> {
     if (!host) return;
     const workspaces = new Set(host.workspaces().map((workspace) => workspace.id));
-    for (const [id, sync] of syncs) {
-      if (!workspaces.has(id)) { sync.dispose(); syncs.delete(id); }
+    for (const [id, sync] of [...syncs]) {
+      if (workspaces.has(id)) continue;
+      // As when the layer is taken away (R15, B4): what runs in its queue finishes first, and what waits to be
+      // shared with it does not wait for ever; the user's version is kept (in the werkmap, or else in shares.json).
+      syncs.delete(id);
+      await sync.close();
+      await sharing.layerGone(id);
     }
     for (const record of registry.brains) {
       if (workspaces.has(record.id) && !syncs.has(record.id)) await activate(record);
