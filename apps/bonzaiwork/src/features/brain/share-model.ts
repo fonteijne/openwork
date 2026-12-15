@@ -124,6 +124,23 @@ export function diffRows(lines: readonly DiffLine[]): DiffRow[] {
   return rows;
 }
 
+/** How many rows a note takes on the card: the changed lines with their surroundings, or the whole text when it is shown whole (or has nothing to compare with). */
+export function noteRowCount(note: ShareNote, whole: boolean): number {
+  if (note.previous === null || whole) return splitLines(note.content).length;
+  return diffRows(diffLines(note.previous, note.content)).length;
+}
+
+/** Whether a note is long enough to be folded on the card, in the view it is shown in. */
+export const isFoldable = (note: ShareNote, whole: boolean) => noteRowCount(note, whole) > COLLAPSE_LINES;
+
+/**
+ * The notes still folded, in the order they stand on the card: long enough to fold, and not opened by
+ * the person. A proposal can only be shared once none is left: what goes is what was seen (U2).
+ */
+export function foldedNotes(notes: readonly ShareNote[], wholes: ReadonlySet<string>, opened: ReadonlySet<string>): string[] {
+  return notes.filter((note) => !opened.has(note.path) && isFoldable(note, wholes.has(note.path))).map((note) => note.path);
+}
+
 /** After a share card appeared or changed, this long passes before a click or ⏎ decides it (B3). */
 export const CHANGE_WAIT_MS = 1000;
 

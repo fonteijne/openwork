@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CircleAlert, GitMerge, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -315,20 +315,39 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
 
 /**
  * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
- * decision (a shared layer that stopped would make a share fail without saying why, B11), then this
- * chat's share proposal (it belongs to this chat only), then a preference proposal.
+ * decision (a shared layer that stopped would make a share fail without saying why, B11), then a
+ * preference proposal. The share proposal is not here: its card can be long and stands in the chat
+ * itself (`ChatShareCard`), where the page scrolls, not in a box with a scrollbar of its own (U2).
  */
-export function BrainCards(props: { projectId: string; projectName: string; chatId: string }) {
+export function BrainCards(props: { projectId: string }) {
+  const brain = useBrain(props.projectId);
+  const kind = brain ? attentionKind(brain.status) : null;
+  if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
+  return <ProposalCards />;
+}
+
+/**
+ * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
+ * the brain's own decision comes first (B11). `onShown` is told when a proposal appears, so the chat
+ * can bring its top into view.
+ */
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onShown?: (card: HTMLElement) => void }) {
   const brain = useBrain(props.projectId);
   const shares = useShares();
   const kind = brain ? attentionKind(brain.status) : null;
-  if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
-  const share = shareForChat(shares.data ?? [], props.chatId);
+  const share = kind === null ? shareForChat(shares.data ?? [], props.chatId) : null;
+  const holder = useRef<HTMLDivElement>(null);
+  const id = share?.id ?? null;
+  const onShown = useRef(props.onShown);
+  onShown.current = props.onShown;
+  useEffect(() => {
+    if (id !== null && holder.current) onShown.current?.(holder.current);
+  }, [id]);
+  if (!share) return null;
   // No key: a new proposal in the same place is a change on the same card, which says so (B3).
-  if (share) return <ShareCard share={share} projectName={props.projectName} />;
   return (
-    <>
-      <ProposalCards />
-    </>
+    <div ref={holder}>
+      <ShareCard share={share} projectName={props.projectName} />
+    </div>
   );
 }

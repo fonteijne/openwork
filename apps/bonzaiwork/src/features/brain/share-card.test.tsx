@@ -11,7 +11,7 @@ import { BackendError, type Backend, type HistoryAuthor, type ShareNote, type Sh
 import { copy } from "~/copy";
 import { AttentionCard } from "../home/attention-cards";
 
-import { BrainCards } from "./cards";
+import { BrainCards, ChatShareCard } from "./cards";
 import { ShareCard, ShareTurnLine } from "./share-card";
 import { CHANGE_WAIT_MS } from "./share-model";
 
@@ -30,8 +30,11 @@ const NOTES: ShareNote[] = [
   { path: "10 Projects/Alfa/Alfa.md", content: "# Alfa\n\nOude regel\nNieuwe regel\nStaat\nOok\nzo\nin\nde\nnotitie\nmaar\nver\nweg\nvan\nde\nwijziging\neind\n", previous: "# Alfa\n\nOude regel\nStaat\nOok\nzo\nin\nde\nnotitie\nmaar\nver\nweg\nvan\nde\nwijziging\neind\n", appends: false },
 ];
 
+/** Notes none of which is long enough to fold: a proposal that can be shared as it stands (U2). */
+const SHORT_NOTES: ShareNote[] = NOTES.filter((note) => note.path !== "10 Projects/Alfa/Resources/Lang.md");
+
 function share(patch: Partial<ShareProposal> = {}): ShareProposal {
-  return { id: "share_000000000001", projectId: "p-offertes", chatId: "c1", title: "Overleg over Alfa", notes: NOTES, version: "versie-1", author: AUTHOR, at: NOW, state: "open", outcome: null, ...patch };
+  return { id: "share_000000000001", projectId: "p-offertes", chatId: "c1", title: "Overleg over Alfa", notes: SHORT_NOTES, version: "versie-1", author: AUTHOR, at: NOW, state: "open", outcome: null, ...patch };
 }
 
 type Calls = { decide: Array<[string, "accept" | "reject", string]>; setAuthor: HistoryAuthor[] };
@@ -114,7 +117,7 @@ afterEach(() => {
 describe("de deelkaart: wat erop staat is wat er gaat", () => {
   it("toont van elke notitie het pad en de hele tekst, ook van een lange", async () => {
     const { backend } = stub([share()]);
-    await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
+    await mount(backend, <ShareCard share={share({ notes: NOTES })} projectName="Offertes 2026" />);
     expect(text()).toContain(copy.share.title("Offertes 2026"));
     expect(text()).toContain("Overleg over Alfa");
     for (const note of NOTES) expect(text()).toContain(note.path);
@@ -202,7 +205,7 @@ describe("het akkoord", () => {
       },
     });
     const live: Backend = { ...backend, brains: { ...backend.brains, shares: async () => structuredClone(list) } };
-    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(live, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     expect(text()).toContain("Overleg over Alfa");
     await ready();
     await click(button(copy.share.share));
@@ -244,7 +247,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
 
   it("een kaart die net verscheen, op de plek van iets anders, neemt een klik meteen erna niet aan", async () => {
     const { backend, calls } = stub([share()]);
-    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     await click(button(copy.share.share));
     expect(calls.decide).toEqual([]);
     await ready();
@@ -256,7 +259,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     let list = [share({ id: "share_a", version: "versie-A", title: "Eerste voorstel" })];
     const { backend, calls } = stub([]);
     const live: Backend = { ...backend, brains: { ...backend.brains, shares: async () => structuredClone(list) } };
-    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(live, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     await ready();
     expect(changedNotice()).toBeNull();
     list = [share({ id: "share_b", version: "versie-B", title: "Tweede voorstel", at: NOW + 1 })];
@@ -324,7 +327,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
         },
       },
     };
-    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(live, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     type(field(copy.share.authorName) as HTMLInputElement, author.name);
     type(field(copy.share.authorEmail) as HTMLInputElement, author.email);
     await ready();
@@ -346,7 +349,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
         },
       },
     };
-    await mount(live, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(live, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     type(field(copy.share.authorName) as HTMLInputElement, "De planner");
     type(field(copy.share.authorEmail) as HTMLInputElement, "planner@voorbeeld.nl");
     await ready();
@@ -396,6 +399,101 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     expect(text()).toContain("Tweede voorstel");
     expect(text()).not.toContain(copy.share.errors.decided);
     expect(changedNotice()).not.toBeNull();
+  });
+});
+
+/** U2: nothing goes that was not opened to the end, and nothing scrolls inside the card. */
+describe("lange notities: delen kan pas als alles open is (U2)", () => {
+  const long = (path: string) => ({ path, content: Array.from({ length: 30 }, (_, i) => `Regel ${i + 1}`).join("\n"), previous: null, appends: false });
+  const twoLong = [long("10 Projects/Alfa/Een.md"), long("10 Projects/Alfa/Twee.md")];
+  const showAll = () => [...document.querySelectorAll<HTMLButtonElement>("button")].filter((entry) => entry.textContent?.trim() === copy.share.showAll);
+  const card = () => document.querySelector<HTMLElement>('[data-testid="share-card"]');
+  const press = async (key: string) => {
+    await act(async () => {
+      card()?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    await settle();
+  };
+
+  it("laat niet delen zolang een notitie ingeklapt is, ook niet met Enter, en zegt wat er nog te bekijken is", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    expect(text()).toContain(copy.share.viewFirst(2));
+    await click(button(copy.share.share));
+    await press("Enter");
+    expect(calls.decide).toEqual([]);
+    // Eén uitgeklapt, één nog niet.
+    await click(showAll()[0] ?? null);
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    expect(text()).toContain(copy.share.viewFirst(1));
+    await press("Enter");
+    expect(calls.decide).toEqual([]);
+    // Alles uit: delen kan, de regel is weg.
+    await click(showAll()[0] ?? null);
+    expect(button(copy.share.share)?.disabled).toBe(false);
+    expect(text()).not.toContain("Bekijk eerst");
+    await press("Enter");
+    expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-1"]]);
+  });
+
+  it("Niet delen werkt altijd, ook met een ingeklapte notitie", async () => {
+    const { backend, calls } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
+    await ready();
+    await press("Escape");
+    expect(calls.decide).toEqual([["share_000000000001", "reject", "versie-1"]]);
+  });
+
+  it("de regel bij de knop brengt met één klik naar de eerste ingeklapte notitie", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
+    await ready();
+    await click(showAll()[0] ?? null);
+    await click(button(copy.share.viewFirst(1)));
+    expect(document.activeElement).toBe(showAll()[0]);
+    expect(document.activeElement?.closest("li")?.textContent).toContain("Twee.md");
+  });
+
+  it("een lange notitie staat in de pagina: geen vak met een eigen scrollbalk, ook niet uitgeklapt", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
+    const scrolling = () => [...(card()?.querySelectorAll<HTMLElement>("*") ?? [])].filter((entry) => /auto|scroll/.test(entry.className.toString()) && entry.className.toString().includes("overflow-y"));
+    expect(scrolling()).toEqual([]);
+    await click(showAll()[0] ?? null);
+    expect(scrolling()).toEqual([]);
+  });
+
+  it("een gewijzigde notitie met een kort verschil telt als gezien; een lang verschil moet uitgeklapt", async () => {
+    const lines = Array.from({ length: 40 }, (_, i) => `Regel ${i + 1}`);
+    const previous = lines.join("\n");
+    const changed = lines.map((line, i) => (i % 3 === 0 ? `${line} anders` : line)).join("\n");
+    const { backend } = stub([]);
+    // Eén wijziging van weinig regels: het verschil past, er is niets ingeklapt.
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "Klein.md", content: lines.map((line, i) => (i === 20 ? "Nieuw" : line)).join("\n"), previous, appends: false }] })} projectName="Offertes 2026" />);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(false);
+    // Veel wijzigingen: het verschil is lang en blijft ingeklapt tot het open is.
+    await mount(backend, <ShareCard share={share({ id: "share_groot", notes: [{ path: "Groot.md", content: changed, previous, appends: false }] })} projectName="Offertes 2026" />);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    await click(showAll()[0] ?? null);
+    expect(button(copy.share.share)?.disabled).toBe(false);
+  });
+
+  it("verandert het voorstel, dan is alles wat lang is weer ingeklapt", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: twoLong })} projectName="Offertes 2026" />);
+    await ready();
+    await click(showAll()[0] ?? null);
+    await click(showAll()[0] ?? null);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(false);
+    await mount(backend, <ShareCard share={share({ notes: twoLong, version: "versie-2", title: "Andere titel" })} projectName="Offertes 2026" />);
+    expect(showAll()).toHaveLength(2);
+    await ready();
+    expect(button(copy.share.share)?.disabled).toBe(true);
   });
 });
 
@@ -452,9 +550,9 @@ describe("naam en e-mail (R9)", () => {
 describe("de kaart staat alleen in de chat van het voorstel", () => {
   it("toont de kaart in chat c1 en niets in chat c2", async () => {
     const { backend } = stub([share({ chatId: "c1" })]);
-    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     expect(text()).toContain(copy.share.title("Offertes 2026"));
-    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c2" />);
+    await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c2" />);
     expect(text()).not.toContain(copy.share.title("Offertes 2026"));
     expect(document.querySelector('[data-testid="share-card"]')).toBeNull();
   });
@@ -465,14 +563,20 @@ describe("de kaart staat alleen in de chat van het voorstel", () => {
     const broken = brains.map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "error" as const, error: "Bijwerken is gestopt." } } : brain));
     expect(broken.some((brain) => brain.projectId === "p-offertes")).toBe(true);
     const failing: Backend = { ...backend, brains: { ...backend.brains, list: async () => structuredClone(broken) } };
-    await mount(failing, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(
+      failing,
+      <>
+        <BrainCards projectId="p-offertes" />
+        <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />
+      </>,
+    );
     expect(document.querySelector('[data-testid="brain-error"]')).not.toBeNull();
     expect(button(copy.share.share)).toBeNull();
   });
 
   it("toont tijdens het delen dezelfde kaart zonder knoppen, met 'Bezig met delen'", async () => {
     const { backend } = stub([share({ state: "sharing" })]);
-    await mount(backend, <BrainCards projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     expect(text()).toContain("We kiezen voor de tweede optie.");
     expect(text()).toContain(copy.share.sharing);
     expect(button(copy.share.share)).toBeNull();
@@ -485,7 +589,7 @@ describe("de melding na de beurt", () => {
   it("zegt dat het gedeeld is, met het aantal notities", async () => {
     const { backend } = stub([ended({})]);
     await mount(backend, <ShareTurnLine chatId="c1" />);
-    expect(text()).toContain(copy.share.done(3));
+    expect(text()).toContain(copy.share.done(2));
   });
 
   it("zegt niets in een andere chat", async () => {

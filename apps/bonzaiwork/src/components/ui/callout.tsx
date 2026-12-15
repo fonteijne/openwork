@@ -34,6 +34,11 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
    * sentence, the state line and the actions stay in view (T4).
    */
   children?: ReactNode;
+  /**
+   * The card stands in the page (the chat's own scroll), not in a capped dock: the extra content
+   * grows with the page and never gets a scrollbar of its own (S4).
+   */
+  inPage?: boolean;
   testId?: string;
 };
 
@@ -45,7 +50,7 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
  * element: pass `tabIndex` and `onKeyDown` and they apply here, never on `window` (brief §4).
  */
 export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout(
-  { icon, title, chip, state, actions, link, decision, tone = "neutral", radius = "window", label, keyShortcuts, children, testId, className, onPointerDown, ...rest },
+  { icon, title, chip, state, actions, link, decision, tone = "neutral", radius = "window", label, keyShortcuts, children, inPage, testId, className, onPointerDown, ...rest },
   ref,
 ) {
   const id = useId();
@@ -109,7 +114,7 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
             </p>
           ) : null}
           {/* -m-1 p-1 keeps the focus rings of the fields inside visible once the body scrolls (V7); the fade says more is hidden. */}
-          {children ? <div className="-mx-1 mt-2 -mb-1 min-h-0 overflow-y-auto overscroll-contain p-1 bw-scroll-fade">{children}</div> : null}
+          {children ? <div className={cn("-mx-1 mt-2 -mb-1 min-h-0 p-1", !inPage && "overflow-y-auto overscroll-contain bw-scroll-fade")}>{children}</div> : null}
           {actions || link ? (
             <div className="mt-3 flex shrink-0 flex-wrap items-center gap-2">
               {actions}

@@ -1348,6 +1348,8 @@ export const copy = {
     showChanges: "Alleen wijzigingen tonen",
     showAll: "Alles tonen",
     showLess: "Minder tonen",
+    /** Next to "Delen" while a note is still folded: the click goes to the first one (U2). */
+    viewFirst: (count: number) => `Bekijk eerst alle notities: nog ${count} ingeklapt`,
     share: "Delen",
     reject: "Niet delen",
     rejected: "Niet gedeeld",

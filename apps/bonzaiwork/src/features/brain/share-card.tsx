@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, CircleAlert, CloudOff, LoaderCircle, RefreshCw, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -16,7 +16,7 @@ import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 
-import { CHANGE_WAIT_MS, COLLAPSE_LINES, diffLines, diffRows, noteKind, sameSeen, shareChanged, shareForLine, shareNotice, shareSeen, splitLines } from "./share-model";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, shareChanged, shareForLine, shareNotice, shareSeen } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -28,19 +28,20 @@ import { CHANGE_WAIT_MS, COLLAPSE_LINES, diffLines, diffRows, noteKind, sameSeen
 
 const FOLDED_CLASS = "max-h-72 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]";
 
-/** A long note is folded, never cut: every line stays in the page, the button opens it. */
-function Folded(props: { lines: number; children: ReactNode; testId?: string }) {
-  const [open, setOpen] = useState(false);
-  const long = props.lines > COLLAPSE_LINES;
-  const folded = long && !open;
+/**
+ * A long note is folded, never cut: every line stays in the page (no box with a scrollbar of its own,
+ * S4), the button opens it. Whether it is open is the card's to know: sharing waits for every one (U2).
+ */
+function Folded(props: { foldable: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const folded = props.foldable && !props.open;
   return (
     <div>
-      <div data-testid={props.testId} data-collapsed={folded ? "true" : undefined} className={cn(folded && FOLDED_CLASS)}>
+      <div data-testid="share-note-body" data-collapsed={folded ? "true" : undefined} className={cn(folded && FOLDED_CLASS)}>
         {props.children}
       </div>
-      {long ? (
-        <Button variant="quiet" size="sm" className="mt-1 -ms-2" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? copy.share.showLess : copy.share.showAll}
+      {props.foldable ? (
+        <Button variant="quiet" size="sm" className="mt-1 -ms-2" aria-expanded={props.open} onClick={props.onToggle}>
+          {props.open ? copy.share.showLess : copy.share.showAll}
         </Button>
       ) : null}
     </div>
@@ -85,25 +86,23 @@ function Diff(props: { note: ShareNote }) {
   );
 }
 
-function NoteView(props: { note: ShareNote }) {
-  const { note } = props;
+function NoteView(props: { note: ShareNote; whole: boolean; open: boolean; onWhole: () => void; onOpen: () => void }) {
+  const { note, whole } = props;
   const kind = noteKind(note);
-  const [whole, setWhole] = useState(false);
   const comparable = note.previous !== null;
-  const rowCount = useMemo(() => (comparable && !whole ? diffRows(diffLines(note.previous ?? "", note.content)).length : splitLines(note.content).length), [comparable, whole, note.previous, note.content]);
+  const foldable = useMemo(() => isFoldable(note, whole), [note, whole]);
   return (
     <li className="py-3 first:pt-0 last:pb-0" data-testid="share-note">
       <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 break-all text-sm font-semibold text-foreground">{note.path}</span>
         <Chip size="sm">{copy.share.noteKind[kind]}</Chip>
         {comparable ? (
-          <Button variant="quiet" size="sm" className="ms-auto" onClick={() => setWhole(!whole)}>
+          <Button variant="quiet" size="sm" className="ms-auto" onClick={props.onWhole}>
             {whole ? copy.share.showChanges : copy.share.showWhole}
           </Button>
         ) : null}
       </div>
-      {/* The key resets the fold when the view changes between the difference and the whole note. */}
-      <Folded key={comparable && !whole ? "diff" : "whole"} lines={rowCount}>
+      <Folded foldable={foldable} open={props.open} onToggle={props.onOpen}>
         {comparable && !whole ? <Diff note={note} /> : <WholeText content={note.content} />}
       </Folded>
     </li>
@@ -141,6 +140,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const [email, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const hintId = useId();
 
   // B3: the card holds on to what it showed. When that changes (a new proposal in its place, other
   // content, another author) it says so, and a click or ⏎ only counts after a short wait; a card that
@@ -150,14 +150,26 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const [own, setOwn] = useState<HistoryAuthor | null>(null);
   const [changes, setChanges] = useState(0);
   const [settling, setSettling] = useState(true);
+  // U2: which notes the person opened, and which they chose to see whole. A change starts over: what
+  // was opened was opened for other content.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [wholes, setWholes] = useState<ReadonlySet<string>>(new Set());
   if (!sameSeen(seen, now)) {
     setSeen(now);
     if (shareChanged(seen, now, own)) {
       setChanges(changes + 1);
       setSettling(true);
       setProblem(null);
+      setOpened(new Set());
+      setWholes(new Set());
     }
   }
+  const toggle = (set: ReadonlySet<string>, path: string) => {
+    const next = new Set(set);
+    if (!next.delete(path)) next.add(path);
+    return next;
+  };
+  const folded = foldedNotes(share.notes, wholes, opened);
   useEffect(() => {
     if (!settling) return;
     const timer = setTimeout(() => setSettling(false), CHANGE_WAIT_MS);
@@ -177,7 +189,15 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const authorOk = !needsAuthor || (shownName.trim().length > 0 && /^\S+@\S+$/.test(shownEmail.trim()));
   const working = busy || share.state === "sharing";
   const canDecide = share.state === "open" && !working && !settling;
-  const canShare = canDecide && authorOk && share.notes.length > 0;
+  // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut, also for ⏎ (U2).
+  const canShare = canDecide && authorOk && share.notes.length > 0 && folded.length === 0;
+  const card = useRef<HTMLDivElement>(null);
+  const showFirstFolded = () => {
+    const body = card.current?.querySelector('[data-collapsed="true"]');
+    const note = body?.closest("li");
+    note?.scrollIntoView({ block: "start" });
+    note?.querySelector<HTMLElement>("button[aria-expanded]")?.focus({ preventScroll: true });
+  };
 
   const decide = async (decision: "accept" | "reject") => {
     if (deciding.current || !canDecide || (decision === "accept" && !canShare)) return;
@@ -213,7 +233,9 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
   const sharedWith = share.author ? copy.share.as(share.author.name, share.author.email) : null;
   return (
     <Callout
-      className={cn("min-h-0", props.className)}
+      ref={card}
+      inPage
+      className={props.className}
       testId="share-card"
       label={copy.share.label}
       decision={share.state === "open"}
@@ -241,7 +263,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
           </p>
         ) : (
           <>
-            <Button variant="primary" disabled={!canShare} onClick={() => void decide("accept")}>
+            <Button variant="primary" disabled={!canShare} aria-describedby={folded.length ? hintId : undefined} onClick={() => void decide("accept")}>
               {copy.share.share}
               <Kbd>⏎</Kbd>
             </Button>
@@ -249,6 +271,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
               {copy.share.reject}
               <Kbd>esc</Kbd>
             </Button>
+            {folded.length ? (
+              <Button id={hintId} variant="quiet" size="sm" onClick={showFirstFolded}>
+                {copy.share.viewFirst(folded.length)}
+              </Button>
+            ) : null}
           </>
         )
       }
@@ -267,7 +294,14 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
       {needsAuthor ? <AuthorFields name={shownName} email={shownEmail} onName={setName} onEmail={setEmail} disabled={working} /> : null}
       <ul className="flex flex-col divide-y divide-border">
         {share.notes.map((note) => (
-          <NoteView key={note.path} note={note} />
+          <NoteView
+            key={note.path}
+            note={note}
+            whole={wholes.has(note.path)}
+            open={opened.has(note.path)}
+            onWhole={() => setWholes(toggle(wholes, note.path))}
+            onOpen={() => setOpened(toggle(opened, note.path))}
+          />
         ))}
       </ul>
     </Callout>
