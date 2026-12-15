@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { lstat, mkdir, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
-import { freshFolder, plainFolder, writeNewFileIn } from "./plain-fs.ts";
+import { freshFolder, plainFolder, readKeptJson, writeNewFileIn } from "./plain-fs.ts";
 import {
   appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
   shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareOutcome, type ShareProblem, type ShareProposal,
@@ -54,6 +54,7 @@ const STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "
 const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown", "hidden_characters"];
 
 const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 function readNote(value: unknown): ShareNote | null {
@@ -184,22 +185,6 @@ export function createSharing(host: SharingHost) {
     };
     writing = writing.then(write);
     return writing;
-  }
-
-  /** What `shares.json` holds: empty when there is none; null when it cannot be read or is no list (X3). */
-  async function readKept(): Promise<unknown[] | null> {
-    let raw: string;
-    try {
-      raw = await readFile(host.file, "utf8");
-    } catch (error) {
-      return error instanceof Error && "code" in error && error.code === "ENOENT" ? [] : null;
-    }
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
   }
 
   function put(next: ShareProposal): ShareProposal {
@@ -335,21 +320,16 @@ export function createSharing(host: SharingHost) {
     async load(): Promise<void> {
       approvals.clear();
       sent.clear();
-      const kept = await readKept();
-      if (!kept) {
-        // Unreadable or cut off (X3): never written over. It goes aside, with what may be the only copy of a version.
-        shares = [];
-        const aside = `${host.file}.onleesbaar-${stampOf(now(), true)}`;
-        await rename(host.file, aside).then(
-          () => host.log("warn", "shares.json could not be read; it is kept aside", { file: aside }),
-          (error: unknown) => {
-            writable = false;
-            host.log("error", "shares.json could not be read nor put aside; it is not written in this run", { error: String(error) });
-          },
-        );
-        return;
+      // Unreadable or cut off (X3): never written over. It goes aside, with what may be the only copy of a version.
+      const kept = await readKeptJson(host.file, stampOf(now(), true), isList);
+      shares = [];
+      if (kept.kind === "aside") host.log("warn", "shares.json could not be read; it is kept aside", { file: kept.aside });
+      if (kept.kind === "stuck") {
+        writable = false;
+        host.log("error", "shares.json could not be read nor put aside; it is not written in this run", { error: kept.error });
       }
-      const read = kept.map(readShare).filter((share): share is ShareProposal => share !== null);
+      if (kept.kind !== "read") return;
+      const read = kept.value.map(readShare).filter((share): share is ShareProposal => share !== null);
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
       shares = read.map(reopened);
       // What can still go is checked again, as at the proposal; a decided one only keeps the user's version.

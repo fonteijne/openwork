@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import type { Author, BrainKind, BrainRecord } from "./sync.ts";
+import { readKeptJson, type KeptJson } from "./plain-fs.ts";
+import { stampOf, type Author, type BrainKind, type BrainRecord } from "./sync.ts";
 import { isRecord } from "./trust.ts";
 
 /**
@@ -55,21 +56,27 @@ function readAuthor(value: unknown): Author | null {
 export class BrainRegistry {
   private data: RegistryFile = { version: 1, author: null, brains: [], reads: {} };
   private writing: Promise<void> = Promise.resolve();
+  /** False when `brains.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
+  private writable = true;
 
   constructor(private readonly file: string) {}
 
-  async load(): Promise<void> {
-    const text = await readFile(this.file, "utf8").catch(() => null);
-    if (text === null) return;
-    let parsed: unknown;
-    try { parsed = JSON.parse(text); } catch { return; }
-    if (!isRecord(parsed)) return;
+  /**
+   * `brains.json` as it was kept; one that is there but cannot be read is put aside, never written over with an empty
+   * list (`readKeptJson`, as `shares.json`, X3). Says what it found, for the log.
+   */
+  async load(now = Date.now()): Promise<KeptJson<Record<string, unknown>>> {
+    const kept = await readKeptJson(this.file, stampOf(now, true), isRecord);
+    if (kept.kind === "stuck") this.writable = false;
+    if (kept.kind !== "read") return kept;
+    const parsed = kept.value;
     this.data = {
       version: 1,
       author: readAuthor(parsed.author),
       brains: Array.isArray(parsed.brains) ? parsed.brains.flatMap((entry) => readRecord(entry) ?? []) : [],
       reads: readReads(parsed.reads),
     };
+    return kept;
   }
 
   get author(): Author | null { return this.data.author; }
@@ -110,6 +117,7 @@ export class BrainRegistry {
    */
   private flush(): Promise<void> {
     const run = this.writing.then(async () => {
+      if (!this.writable) return;
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
       const snapshot = JSON.stringify(this.data, null, 2);
       const temporary = `${this.file}.tmp-${randomBytes(6).toString("hex")}`;

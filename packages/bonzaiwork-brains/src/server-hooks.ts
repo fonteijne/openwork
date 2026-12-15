@@ -23,7 +23,8 @@ import { parseRemote } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
-import { BrainCloneError, BrainSync, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { readKeptJson, type KeptJson } from "./plain-fs.ts";
+import { BrainCloneError, BrainSync, stampOf, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
 /**
@@ -550,34 +551,42 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return json({ ok: true, status: await own.status() });
   }
 
+  /** False when `proposals.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
+  let proposalsWritable = true;
+
   async function saveProposals(): Promise<void> {
+    if (!proposalsWritable) return;
     await mkdir(dirname(proposalsFile), { recursive: true });
     const temporary = `${proposalsFile}.tmp-${randomBytes(6).toString("hex")}`;
     await writeFile(temporary, `${JSON.stringify(proposals, null, 2)}\n`, { mode: 0o600 });
     await rename(temporary, proposalsFile);
   }
 
+  /** A kept file of the server that could not be read (`readKeptJson`): in the log, never written over. */
+  function keptProblem(name: string, kept: KeptJson<unknown>): void {
+    if (kept.kind === "aside") log("warn", `${name} could not be read; it is kept aside`, { file: kept.aside });
+    if (kept.kind === "stuck") log("error", `${name} could not be read nor put aside; it is not written in this run`, { error: kept.error });
+  }
+
+  /** `proposals.json` as it was kept; one that cannot be read is put aside, never written over with an empty list (R1). */
   async function loadProposals(): Promise<void> {
-    const raw = await readFile(proposalsFile, "utf8").catch(() => "[]");
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      proposals = Array.isArray(parsed) ? parsed.flatMap((item: unknown): PreferenceProposal[] => {
-        if (typeof item !== "object" || item === null) return [];
-        const id: unknown = Reflect.get(item, "id");
-        const preference: unknown = Reflect.get(item, "preference");
-        const reason: unknown = Reflect.get(item, "reason");
-        const at: unknown = Reflect.get(item, "at");
-        const file: unknown = Reflect.get(item, "file");
-        const replaces: unknown = Reflect.get(item, "replaces");
-        const identity = IDENTITY_FILES.find((name) => name === file) ?? null;
-        // A change to a file this version does not know is dropped, never applied to the preferences.
-        if (file !== undefined && file !== null && !identity) return [];
-        return typeof id === "string" && typeof preference === "string"
-          ? [{ id, preference, reason: typeof reason === "string" ? reason : null, at: typeof at === "number" ? at : Date.now(), file: identity, replaces: identity && typeof replaces === "string" ? replaces : null }] : [];
-      }) : [];
-    } catch {
-      proposals = [];
-    }
+    const kept = await readKeptJson(proposalsFile, stampOf(Date.now(), true), (value: unknown): value is unknown[] => Array.isArray(value));
+    keptProblem("proposals.json", kept);
+    if (kept.kind === "stuck") proposalsWritable = false;
+    proposals = kept.kind === "read" ? kept.value.flatMap((item: unknown): PreferenceProposal[] => {
+      if (typeof item !== "object" || item === null) return [];
+      const id: unknown = Reflect.get(item, "id");
+      const preference: unknown = Reflect.get(item, "preference");
+      const reason: unknown = Reflect.get(item, "reason");
+      const at: unknown = Reflect.get(item, "at");
+      const file: unknown = Reflect.get(item, "file");
+      const replaces: unknown = Reflect.get(item, "replaces");
+      const identity = IDENTITY_FILES.find((name) => name === file) ?? null;
+      // A change to a file this version does not know is dropped, never applied to the preferences.
+      if (file !== undefined && file !== null && !identity) return [];
+      return typeof id === "string" && typeof preference === "string"
+        ? [{ id, preference, reason: typeof reason === "string" ? reason : null, at: typeof at === "number" ? at : Date.now(), file: identity, replaces: identity && typeof replaces === "string" ? replaces : null }] : [];
+    }) : [];
   }
 
   /** The last part of a folder path. */
@@ -1409,7 +1418,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
           sshCommand: sshCommand(sshOptions), allowFileProtocol,
         });
         await ensureKnownHosts(sshOptions.knownHostsFile);
-        await registry.load();
+        keptProblem("brains.json", await registry.load());
         await loadProposals();
         await sharing.load();
         await dreaming.load();

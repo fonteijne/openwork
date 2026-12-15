@@ -56,3 +56,37 @@ test("Z8: bij een notitie van het team met CRLF is een onzichtbaar teken in een 
   expect(content).not.toContain("\r");
   expect(notesProblems([{ path: "taken.md", content, team, merged: false }])).toEqual([{ problem: "hidden_characters", path: "taken.md", line: 2, team: true }]);
 });
+
+test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het starten opzij gezet en niet overschreven", async () => {
+  const { mkdir, mkdtemp, readdir, readFile, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createBrainsServerHooks } = await import("../src/server-hooks.ts");
+  const root = await mkdtemp(join(tmpdir(), "bonzaiwork-r1-"));
+  const state = join(root, "state");
+  await mkdir(state, { recursive: true });
+  const brains = '{"version":1,"author":{"name":"Anna Verzonnen","email":"anna@example.invalid"},"brains":[{"id":"ws_mijn"';
+  const proposals = '[{"id":"pref_1","preference":"Samenvattingen in drie pun';
+  await writeFile(join(state, "brains.json"), brains);
+  await writeFile(join(state, "proposals.json"), proposals);
+  const logged: string[] = [];
+  const hooks = createBrainsServerHooks({ stateDirectory: state, environment: { PATH: process.env.PATH ?? "", HOME: root } });
+  try {
+    await hooks.start({
+      port: 4242, readOnly: false, workspaces: () => [], reloadEngineProviders: async () => {}, onSessionActivity: () => () => {},
+      runningSessions: async () => [], sessionInfo: async () => null, updateEngineMcp: async () => true, setEngineGlobalContext: async () => {},
+      log: (_level, message) => { logged.push(message); },
+    });
+    const names = await readdir(state);
+    const aside = async (name: string) => {
+      const found = names.find((candidate) => candidate.startsWith(`${name}.onleesbaar-`));
+      return found ? readFile(join(state, found), "utf8") : null;
+    };
+    expect(await aside("brains.json")).toBe(brains);
+    expect(await aside("proposals.json")).toBe(proposals);
+    expect(logged).toEqual(expect.arrayContaining(["brains.json could not be read; it is kept aside", "proposals.json could not be read; it is kept aside"]));
+  } finally {
+    hooks.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+});

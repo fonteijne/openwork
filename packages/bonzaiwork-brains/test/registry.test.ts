@@ -87,3 +87,30 @@ test("een record van vóór fase 4 met het veld trusted laadt gewoon; het veld v
   await registry.setReads("ws_alfa", ["ws_laag"]);
   expect(JSON.stringify(await written())).not.toContain("trusted");
 });
+
+test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met een lege lijst overschreven; een die er niet is, is een gewone lege start", async () => {
+  const { state, file, registry } = await setup();
+  await mkdir(state, { recursive: true });
+  const broken = '{"version":1,"author":null,"brains":[{"id":"ws_mijn","kind":"personal","path":"/brains/ws_mijn","bra';
+  await writeFile(file, broken);
+  expect(await registry.load(Date.UTC(2026, 11, 15, 9))).toEqual({ kind: "aside", aside: `${file}.onleesbaar-20261215-090000` });
+  expect(await readFile(`${file}.onleesbaar-20261215-090000`, "utf8")).toBe(broken);
+  await registry.upsert(record("ws_alfa", "project"));
+  expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_alfa" }] });
+  // Not there: nothing put aside.
+  const fresh = new BrainRegistry(join(state, "nieuw.json"));
+  expect(await fresh.load()).toEqual({ kind: "none" });
+});
+
+test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die looptijd niet geschreven", async () => {
+  const { state } = await setup();
+  await mkdir(state, { recursive: true });
+  // A name so long that the name aside cannot exist: putting it aside fails, reading it does not.
+  const file = join(state, `${"b".repeat(240)}.json`);
+  await writeFile(file, "{ kapot");
+  const registry = new BrainRegistry(file);
+  expect(await registry.load()).toMatchObject({ kind: "stuck" });
+  await registry.upsert(record("ws_alfa", "project"));
+  expect(await readFile(file, "utf8")).toBe("{ kapot");
+  expect(registry.find("ws_alfa")).toBeDefined();
+});
