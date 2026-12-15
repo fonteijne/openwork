@@ -150,6 +150,9 @@ export type TeamSend =
   | { state: "conflict"; path: string; by: string | null }
   | { state: "failed"; problem: ShareProblem; path: string | null; line: number | null };
 
+/** A note as it will be written: its path, its text, and the object git gives that text. */
+type Planned = { path: string; content: string; object: string };
+
 const failed = (problem: ShareProblem, path: string | null = null, line: number | null = null): TeamSend => ({ state: "failed", problem, path, line });
 
 /**
@@ -1246,8 +1249,13 @@ export class BrainSync {
   private async pushToTeam(commit: string): Promise<{ pushed: true } | { pushed: false; cause: RemoteProblem; output: string }> {
     const result = await this.run(["push", "--quiet", "--porcelain", "origin", `${commit}:refs/heads/${this.record.branch}`], { timeoutMs: 60_000 });
     if (result.exitCode === 0 && !result.timedOut) {
-      await this.ok(["update-ref", this.remoteRef(), commit]);
-      await this.persist({ lastSyncedRemote: commit, lastSyncAt: this.now() });
+      // It is the team's now, whatever happens to the bookkeeping here (B8): the next update puts that right.
+      try {
+        await this.ok(["update-ref", this.remoteRef(), commit]);
+        await this.persist({ lastSyncedRemote: commit, lastSyncAt: this.now() });
+      } catch (error) {
+        this.log("warn", "sent to the team, but the clone's own bookkeeping failed; the next update puts it right", { error: String(error) });
+      }
       return { pushed: true };
     }
     const output = `${result.stdout}\n${result.stderr}`;
@@ -1324,37 +1332,52 @@ export class BrainSync {
     return this.lock(async () => {
       if (this.disposed) return failed("layer_gone");
       if (!this.receives || !await this.guard()) return failed("not_clean");
-      for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt += 1) {
-        if (!await this.fetch()) return this.problem?.kind === "offline" ? { state: "waiting" } : failed(this.connectionProblem());
-        if (this.problem?.kind === "offline") this.problem = null;
-        await this.integrate();
-        if (this.problem) return failed("not_clean");
-        const before = await this.revParse("HEAD");
-        const { untracked } = await this.localChanges();
-        if (!before || before !== await this.revParse(this.remoteRef()) || untracked.length || (await this.changedSinceCheckout()).length) return failed("not_clean");
-        const plan = await this.planNotes(input.notes);
-        if (!Array.isArray(plan)) return plan;
-        if (!plan.length) return { state: "shared", commit: before };
-        const commit = await this.recordNotes(plan, before, input);
-        if (typeof commit !== "string") return commit;
-        const sent = await this.pushToTeam(commit);
-        if (sent.pushed) {
-          this.problem = null;
-          this.clearRetry();
-          this.log("info", "shared with the team", { files: plan.length });
-          return { state: "shared", commit };
+      // What is in the clone of ours while it is not the team's: put back on any error, also one nobody expected (B8).
+      let written: { before: string; plan: Planned[] } | null = null;
+      try {
+        for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt += 1) {
+          if (!await this.fetch()) return this.problem?.kind === "offline" ? { state: "waiting" } : failed(this.connectionProblem());
+          if (this.problem?.kind === "offline") this.problem = null;
+          await this.integrate();
+          if (this.problem) return failed("not_clean");
+          const before = await this.revParse("HEAD");
+          const { untracked } = await this.localChanges();
+          if (!before || before !== await this.revParse(this.remoteRef()) || untracked.length || (await this.changedSinceCheckout()).length) return failed("not_clean");
+          const plan = await this.planNotes(input.notes);
+          if (!Array.isArray(plan)) return plan;
+          if (!plan.length) return { state: "shared", commit: before };
+          written = { before, plan };
+          const commit = await this.recordNotes(plan, before, input);
+          if (typeof commit !== "string") {
+            written = null;
+            return commit;
+          }
+          const sent = await this.pushToTeam(commit);
+          if (sent.pushed) {
+            written = null;
+            this.problem = null;
+            this.clearRetry();
+            this.log("info", "shared with the team", { files: plan.length });
+            return { state: "shared", commit };
+          }
+          written = null;
+          if (!await this.backTo(before, plan)) return failed("not_clean");
+          if (sent.cause === "rejected") continue;
+          this.problem = this.fail(sent.cause, sent.output);
+          if (this.problem.kind === "offline") {
+            this.scheduleRetry();
+            return { state: "waiting" };
+          }
+          return failed(this.connectionProblem());
         }
-        await this.backTo(before, plan.map((note) => note.path));
-        if (sent.cause === "rejected") continue;
-        this.problem = this.fail(sent.cause, sent.output);
-        if (this.problem.kind === "offline") {
-          this.scheduleRetry();
-          return { state: "waiting" };
-        }
-        return failed(this.connectionProblem());
+        this.log("warn", "sharing gave up: someone else was first every time", { attempts: MAX_PUSH_ATTEMPTS });
+        return failed("unknown");
+      } catch (error) {
+        this.log("error", "sharing stopped by an unexpected error", { error: error instanceof Error ? error.message : String(error) });
+        const left = written;
+        if (left) await this.backTo(left.before, left.plan).catch((again: unknown) => this.log("error", "the clone could not be put back after an error", { error: String(again) }));
+        return failed("unknown");
       }
-      this.log("warn", "sharing gave up: someone else was first every time", { attempts: MAX_PUSH_ATTEMPTS });
-      return failed("unknown");
     });
   }
 
@@ -1368,9 +1391,9 @@ export class BrainSync {
    * What each note becomes against the team's version now (D8, D9), checked again (D4): the text to write, or the
    * conflict or problem that stops it all. A note that is there already as it would be written is left out.
    */
-  private async planNotes(notes: readonly TeamNote[]): Promise<Array<{ path: string; content: string; object: string }> | TeamSend> {
+  private async planNotes(notes: readonly TeamNote[]): Promise<Planned[] | TeamSend> {
     const team = await this.teamPaths(notes.map((note) => note.path));
-    const plan: Array<{ path: string; content: string; object: string }> = [];
+    const plan: Planned[] = [];
     for (const [at, note] of notes.entries()) {
       const { refusal, base: current } = team[at];
       if (refusal) return failed(refusal.kind === "too_large" ? "too_large" : "unsafe_path", note.path);
@@ -1396,12 +1419,11 @@ export class BrainSync {
    * and checks the index and the commit against the objects in memory (D11, steps 6 to 10). Anything else: the
    * clone goes back to `before`, and the problem.
    */
-  private async recordNotes(plan: ReadonlyArray<{ path: string; content: string; object: string }>, before: string, input: { message: string; author: Author }): Promise<string | TeamSend> {
+  private async recordNotes(plan: readonly Planned[], before: string, input: { message: string; author: Author }): Promise<string | TeamSend> {
     const paths = plan.map((note) => note.path);
     const stop = async (problem: ShareProblem, reason: string, path: string | null = null): Promise<TeamSend> => {
       this.log("error", "sharing stopped: what would be recorded is not what was approved", { reason, path });
-      await this.backTo(before, paths);
-      return failed(problem, path);
+      return await this.backTo(before, plan) ? failed(problem, path) : failed("not_clean");
     };
     for (const note of plan) {
       const parts = note.path.split("/");
@@ -1438,12 +1460,27 @@ export class BrainSync {
     return commit;
   }
 
-  /** Nothing of ours stays: the clone back to `before`, and what we wrote that the team does not have gone from it. */
-  private async backTo(before: string, paths: readonly string[]): Promise<void> {
-    await this.run(["reset", "-q", "--hard", before]);
+  /**
+   * Nothing of ours stays: the clone back to `before`, and what we wrote that the team does not have gone from it.
+   * What the user changed in the clone meanwhile (through `_gedeeld`, while it was sent: up to a minute) is kept
+   * first, as every update keeps it (`keepShared`, C3): everything that differs from `before` other than our own
+   * notes as we wrote them. False, and the clone as it is, when that copy could not be made.
+   */
+  private async backTo(before: string, plan: readonly Planned[]): Promise<boolean> {
+    const ours = new Map(plan.map((note) => [note.path, Buffer.from(note.content, "utf8")]));
+    const { untracked } = await this.localChanges();
+    const theirs: string[] = [];
+    for (const path of [...await this.changedSinceCheckout(), ...untracked]) {
+      const mine = ours.get(path);
+      if (mine && (await readPlainFile(this.record.path, path.split("/")))?.equals(mine)) continue;
+      theirs.push(path);
+    }
+    if (theirs.length && !await this.keepShared(theirs)) return false;
+    await this.ok(["reset", "-q", "--hard", before]);
     const team = new Set(await this.treePaths(before));
-    const ours = paths.filter((path) => !team.has(path));
-    if (ours.length) await this.run(["--literal-pathspecs", "clean", "-f", "-q", "--", ...ours]);
+    const gone = [...new Set([...ours.keys()].filter((path) => !team.has(path)).concat(untracked))];
+    if (gone.length) await this.ok(["--literal-pathspecs", "clean", "-f", "-q", "--", ...gone]);
+    return true;
   }
 
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */

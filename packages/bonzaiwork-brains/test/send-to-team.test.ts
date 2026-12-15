@@ -276,3 +276,52 @@ test("een lege repository inrichten gaat langs dezelfde weg naar het team: dezel
   expect(await teamFile("_system/Registry.md")).not.toBeNull();
   expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(await onTeam());
 });
+
+test("werk van de gebruiker in de kloon terwijl de verzending loopt, gaat niet verloren als die mislukt: het staat in de werkmap (C3)", async () => {
+  for (const failure of ["ssh: Could not resolve hostname example.invalid: Name or service not known", "remote: You are not allowed to push code to protected branches on this project."]) {
+    world = await createWorld();
+    await world.seed({ "notities/plan.md": "# Plan\n" });
+    let clone = "";
+    // As through `_gedeeld` in Obsidian while the push runs (up to 60 s): a team note, our own new note, and a new file.
+    const editing = failing(world.git, (args) => {
+      if (args[0] !== "push" || !clone) return null;
+      writeFileSync(join(clone, "notities/plan.md"), "# Plan\n\nMijn werk tijdens het versturen\n");
+      writeFileSync(join(clone, "notities/kaart.md"), "# Kaart, door mij bijgewerkt\n");
+      writeFileSync(join(clone, "notities/nieuw.md"), "# Nieuw tijdens het versturen\n");
+      return fail(failure);
+    });
+    const layer = await world.layer("alfa", { git: editing });
+    clone = layer.path;
+    const before = await onTeam();
+    const sent = await send(layer, [note("notities/kaart.md", "# Kaart\n")]);
+    expect(sent.state).not.toBe("shared");
+    expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(before);
+    expect(await clean(layer)).toBe(true);
+    const kept = await readdir(join(layer.werkmap, "_bewaard"));
+    expect(kept.length).toBe(1);
+    const copy = (path: string) => readFile(join(layer.werkmap, "_bewaard", kept[0], path), "utf8");
+    expect(await copy("notities/plan.md")).toBe("# Plan\n\nMijn werk tijdens het versturen\n");
+    expect(await copy("notities/kaart.md")).toBe("# Kaart, door mij bijgewerkt\n");
+    expect(await copy("notities/nieuw.md")).toBe("# Nieuw tijdens het versturen\n");
+    await world.dispose();
+  }
+});
+
+test("een onverwachte fout na het vastleggen: niets van ons blijft in de kloon, en een fout na een geslaagde verzending is geen mislukking (B8)", async () => {
+  world = await createWorld();
+  const throwing = failing(world.git, (args) => (args[0] === "rev-list" && args.includes("--parents") ? fail("fatal: kapot") : null));
+  const layer = await world.layer("alfa", { git: throwing });
+  const before = await onTeam();
+  expect(await send(layer, [note("notities/kaart.md", "# Kaart\n")])).toMatchObject({ state: "failed", problem: "unknown" });
+  expect(await onTeam()).toBe(before);
+  expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(before);
+  expect(await clean(layer)).toBe(true);
+  expect(existsSync(join(layer.werkmap, "_bewaard"))).toBe(false);
+  // Sent, and then the local bookkeeping fails: it is shared, and nothing is kept as if it was not.
+  const bookkeeping = failing(world.git, (args) => (args[0] === "update-ref" ? fail("fatal: kan de verwijzing niet bijwerken") : null));
+  const other = await world.layer("beta", { git: bookkeeping });
+  const sent = await send(other, [note("notities/kaart.md", "# Kaart\n")]);
+  expect(sent).toEqual({ state: "shared", commit: await onTeam() });
+  expect(await teamFile("notities/kaart.md")).toBe("# Kaart\n");
+  expect(await clean(other)).toBe(true);
+});
