@@ -91,7 +91,13 @@ export const SYNC_MESSAGES = {
   unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
   localChanges: (files: readonly string[]) => `Bijwerken wacht: ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` en ${files.length - 3} meer` : ""} ${files.length === 1 ? "is" : "zijn"} hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders.`,
   /** The personal brain did not take in what came from its own repository (ronde 3, M1). */
-  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren; haal het daar weg en probeer het opnieuw.`,
+  incomingRefused: (path: string, refusal: Refusal) => `Bijwerken gestopt: er kwam ${INCOMING[refusal].what} binnen in je agent (${path}). BonzaiWork neemt dat niet over, ${INCOMING[refusal].why}. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw.`,
+  /** Something of the repository would land on a file of this computer that is not shared, such as one in an excluded folder (W1). */
+  incomingOverLocal: (path: string) => `Bijwerken wacht: er komt een notitie binnen op een plek waar op deze computer al iets staat dat niet gedeeld wordt (${path}). Er is niets bijgewerkt en niets overschreven. Verplaats het hier naar een andere plek, of haal de notitie in je privérepo weg, en probeer het opnieuw.`,
+  /** "Zet deze notitie terug" for what the personal brain does not share (W1). */
+  notRestored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is.",
+  /** "Draai deze beurt terug" for a turn that also changed what the personal brain does not share (W1). */
+  notReverted: "Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug.",
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */

@@ -522,8 +522,10 @@ geen gewoon bestand is (een link), wat geen Markdown is (dus ook `opencode.json(
 wordt (`.obsidian`, `.trash`, `.logseq`, `_bewaard`, `_gedeeld` in een werkmap) en `_tools/` in de wortel; op elke
 diepte, zonder op hoofdletters te letten. Eigen skills en commando's blijven dus op het apparaat waar ze gemaakt zijn
 en werken daar gewoon; de app meldt dat niet, het is het ontwerp. Komt er iets van de lijst binnen, dan wordt er niets
-bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt, tot het daar weg is ("Opnieuw proberen";
-`repairable: false`). Er is geen kaart om het toe te staan.
+bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt ("Opnieuw proberen"; `repairable: false`).
+Dat geldt ook voor wat maar één commit lang in de privérepo stond: dan moet de privérepo terug naar een stand van
+ervoor. Er is geen kaart om het toe te staan. "Zet deze notitie terug" en "Draai deze beurt terug" zetten zoiets nooit
+op schijf: dan blijft alles zoals het is en staat er een zin in `warnings`.
 
 Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
 vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`): een commando of

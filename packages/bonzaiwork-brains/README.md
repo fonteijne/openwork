@@ -21,7 +21,16 @@ Twee soorten (`BrainKind`):
   gaat vanaf nu uit de geschiedenis en blijft op schijf zoals het is; een gedeelde notitie die hier een link wordt,
   houdt haar gedeelde versie. Komt er iets binnen wat de regel weigert (vóór elke vorm van samenvoegen, ook bij het
   eerste ophalen, `attachRemote`, "Laat de AI het samenvoegen" en "Bewaar mijn versie apart"), dan wordt er niets
-  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`), tot het daar weg is.
+  samengevoegd en zegt de fout welk pad het is (`SYNC_MESSAGES.incomingRefused`). De controle kijkt naar de stand
+  die binnenkomt én naar elke commit onderweg, tegen elk van zijn ouders (ook een samenvoeging aan de andere kant):
+  wat de regel weigert, komt ook niet voor één commit in de geschiedenis. Weghalen is dan niet genoeg; de privérepo
+  moet terug naar een stand van ervoor. Duizend commits kosten zo een paar honderd milliseconden. Er komt ook niets
+  binnen op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een notitie in een
+  uitgesloten map: git zou die zonder vragen overschrijven; `SYNC_MESSAGES.incomingOverLocal`). "Zet deze notitie
+  terug" en "Draai deze beurt terug" werken alleen op een beurt van de eigen geschiedenis, met een pad dat geen
+  patroon is, en zetten niets op schijf wat de regel weigert (een beurt die zoiets veranderde, wordt niet
+  teruggedraaid); wat de AI bij "Laat de AI het samenvoegen" maakt, gaat door dezelfde regel voor het wordt
+  vastgelegd.
   Eigen skills en commando's blijven zo op het apparaat waar ze gemaakt zijn, en werken daar gewoon.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team

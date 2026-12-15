@@ -585,28 +585,56 @@ export class BrainSync {
 
   /**
    * The personal brain takes in from its own repository only what its rule lets through
-   * (`personalRefuses`, the same rule as for what it shares): what the remote side changed since the
-   * common history (all of it without one) is checked before any merge. Found: nothing is merged, and
-   * the brain stops with a sentence that names the path, until it is gone there.
+   * (`personalRefuses`, the same rule as for what it shares), checked before any merge (W1): the tree
+   * it would take in, and every commit on the way there, against each of its parents (also a merge of
+   * the other side's), so that nothing the rule refuses ever enters the history, not even for one
+   * commit that a later one takes out again. Found: nothing is merged, and the brain stops with a
+   * sentence that names the path. Nor does anything land on a file of this computer that is not in
+   * the history (one in an excluded folder): git would write over it without asking.
    */
   private async incomingAllowed(head: string | null, remote: string): Promise<boolean> {
     const found = await this.refusedIncoming(head, remote);
-    if (!found) return true;
-    this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal) };
-    this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
-    return false;
+    if (found) {
+      this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal) };
+      this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
+      return false;
+    }
+    const local = await this.landsOnUnshared(head, remote);
+    if (local) {
+      this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingOverLocal(local) };
+      this.log("warn", "personal brain did not take in what would land on an unshared file", { path: local });
+      return false;
+    }
+    return true;
   }
 
   private async refusedIncoming(head: string | null, remote: string): Promise<{ path: string; refusal: Refusal } | null> {
-    const base = head ? await this.run(["merge-base", head, remote]) : null;
-    const entries = base && base.exitCode === 0 && base.stdout.trim()
-      ? rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", base.stdout.trim(), remote]))
-      : await this.treeEntries(remote);
-    for (const entry of entries) {
+    const commits = await this.ok(["rev-list", remote, ...(head ? ["--not", head] : [])]);
+    const changes = commits.trim() ? await this.ok(["diff-tree", "--stdin", "-r", "-m", "-z", "--root", "--no-renames", "--no-commit-id"], { input: commits }) : "";
+    for (const entry of [...await this.treeEntries(remote), ...rawEntries(changes)]) {
       const refusal = personalRefuses(entry.path, entry.mode);
       if (refusal) return { path: entry.path, refusal };
     }
     return null;
+  }
+
+  /**
+   * A path of what comes in where this computer has something that is not in the history and that git
+   * ignores (a note in an excluded folder; a file where a folder comes): git would write over it or
+   * remove it without asking. What git does not ignore, it refuses to overwrite by itself.
+   */
+  private async landsOnUnshared(head: string | null, remote: string): Promise<string | null> {
+    const landing = (head ? rawEntries(await this.ok(["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", head, remote])) : await this.treeEntries(remote)).map((entry) => entry.path);
+    if (!landing.length) return null;
+    const tracked = new Set(splitNul(await this.ok(["ls-files", "-z"])));
+    const present: string[] = [];
+    const lands = new Set(landing);
+    for (const path of new Set(landing.flatMap((path) => path.split("/").map((_, at, parts) => parts.slice(0, at + 1).join("/"))))) {
+      if (!tracked.has(path) && await lstat(join(this.record.path, path)).then((info) => !info.isDirectory() || lands.has(path), () => false)) present.push(path);
+    }
+    if (!present.length) return null;
+    const ignored = await this.run(["check-ignore", "--no-index", "--stdin", "-z"], { input: `${present.join("\0")}\0` });
+    return splitNul(ignored.stdout)[0] ?? null;
   }
 
   private async conflictFiles(): Promise<string[]> {
@@ -832,7 +860,9 @@ export class BrainSync {
       this.problem = { kind: "conflict", message: SYNC_MESSAGES.secret(secrets), files: secrets.map((hit) => hit.path), by, merging: true };
       return false;
     }
-    if (files.length) await this.ok(["add", "--", ...files]);
+    if (files.length) await this.ok(["--literal-pathspecs", "add", "--", ...files]);
+    // What the chat made of them goes through the same rule as every other commit (W1).
+    await this.keepRefusedOut();
     const trailer = chatId ? `\n\nBonzaiWork-Chat: ${chatId}` : "";
     await this.ok(["commit", "-q", "--no-verify", "-m", `Samengevoegd met de versie van het team\n\nVia BonzaiWork${trailer}\n`], { config: this.author() });
     await this.persist({ lastSyncedRemote: await this.revParse(this.remoteRef()) });
@@ -1054,14 +1084,31 @@ export class BrainSync {
     this.clearRetry();
   }
 
-  /** "Zet deze notitie terug" (personal): the file as it was before `commit`, as a commit of its own. */
+  /** A turn of this brain's own history: only those are put back or undone. */
+  private async ownTurn(commit: string): Promise<boolean> {
+    return /^[0-9a-f]{7,64}$/.test(commit) && await this.hasCommit(commit) && await this.isAncestor(commit, "HEAD");
+  }
+
+  /**
+   * "Zet deze notitie terug" (personal): the file as it was before `commit`, as a commit of its own. Only
+   * a regular file the rule lets through (W1): never a link, a skill or a setting of the engine, which
+   * stay as they are on this computer. The path is a path, never a pattern.
+   */
   restoreFile(commit: string, path: string): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.receives || !/^[0-9a-f]{7,64}$/.test(commit) || path.includes("..") || !await this.guard()) return this.statusNow();
+      if (this.receives || path.includes("..") || !await this.guard()) return this.statusNow();
       await this.commitOwn();
-      const before = await this.run(["cat-file", "-e", `${commit}^:${path}`]);
-      if (before.exitCode === 0) await this.ok(["checkout", `${commit}^`, "--", path]);
-      else await this.run(["rm", "-q", "--", path]);
+      this.warnings = [];
+      if (!await this.ownTurn(commit)) return this.statusNow();
+      const before = splitNul(await this.ok(["--literal-pathspecs", "ls-tree", "-z", `${commit}^`, "--", path]).catch(() => ""))
+        .map((entry) => /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry)).find((match) => match?.[2] === path);
+      if (personalRefuses(path, before?.[1] ?? "100644")) {
+        this.warnings = [SYNC_MESSAGES.notRestored];
+        this.log("info", "personal brain does not put back what its rule refuses", { path });
+        return this.statusNow();
+      }
+      if (before) await this.ok(["--literal-pathspecs", "checkout", `${commit}^`, "--", path]);
+      else await this.run(["--literal-pathspecs", "rm", "-q", "--", path]);
       if ((await this.run(["diff", "--cached", "--quiet"])).exitCode === 1) {
         await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: `Teruggezet: ${path}\n\nVia BonzaiWork\n`, config: this.author() });
         await this.push();
@@ -1070,11 +1117,26 @@ export class BrainSync {
     });
   }
 
-  /** "Draai deze beurt terug" (personal): undoes one commit with a new one; history keeps both. */
+  /**
+   * "Draai deze beurt terug" (personal): undoes one commit with a new one; history keeps both. Not a
+   * turn that changed anything the rule refuses (W1): undoing it would put that on disk, or overwrite
+   * or remove what is there now. Known before the work tree is touched, from the commit itself.
+   */
   revertCommit(commit: string): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.receives || !/^[0-9a-f]{7,64}$/.test(commit) || !await this.guard()) return this.statusNow();
+      if (this.receives || !await this.guard()) return this.statusNow();
       await this.commitOwn();
+      this.warnings = [];
+      if (!await this.ownTurn(commit)) return this.statusNow();
+      const changed = splitNul(await this.ok(["diff-tree", "-r", "-z", "--root", "--no-renames", "--no-commit-id", commit]));
+      for (let at = 0; at + 1 < changed.length; at += 2) {
+        const [source, target] = changed[at].replace(/^:/, "").split(" ");
+        if ([source, target].some((mode) => mode !== "000000" && personalRefuses(changed[at + 1], mode))) {
+          this.warnings = [SYNC_MESSAGES.notReverted];
+          this.log("info", "personal brain does not undo a turn that changed what its rule refuses", { path: changed[at + 1] });
+          return this.statusNow();
+        }
+      }
       const subject = (await this.run(["log", "-1", "--format=%s", commit])).stdout.trim();
       const reverted = await this.run(["revert", "--no-commit", commit], { config: this.author() });
       if (reverted.exitCode !== 0) {

@@ -541,7 +541,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     ["_tools/uitleg.md", "# Uitleg\n"],
   ];
   for (const [path, content] of refused) {
-    test(`${path}: niet samengevoegd, een zin met het pad, eigen werk blijft; weg daar, dan gewoon verder`, async () => {
+    test(`${path}: niet samengevoegd, een zin met het pad, eigen werk blijft; pas als het ook uit de geschiedenis is, gewoon verder`, async () => {
       world = await createWorld();
       const a = await world.device("Anna");
       await world.seed({ "knowledge/gewoon.md": "gewoon\n", [path]: content });
@@ -561,7 +561,12 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
       expect((await a.sync.finishTurn({ title: "Beurt", chatId: "ses_1" })).shared).toBe(false);
 
       await removeOnServer([path]);
-      // Updated now; the own work waits to be shared until the next moment that shares.
+      // Gone there, but still in the history of the repository (W1): still nothing taken in.
+      expect(await a.sync.prepareTurn()).toMatchObject({ state: "error", error: status.error });
+      expect(existsSync(join(a.path, path))).toBe(false);
+      // The repository put back to before it: updated now; the own work waits to be shared until the next moment that shares.
+      await world.raw(["push", "-q", "-f", "origin", `${head}:refs/heads/main`]);
+      await world.seed({ "knowledge/gewoon.md": "gewoon\n" });
       expect(await a.sync.prepareTurn()).toMatchObject({ state: "ahead", error: null });
       expect(await readFile(join(a.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
       expect(existsSync(join(a.path, path))).toBe(false);
@@ -1134,6 +1139,258 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
     expect((await sync.attachRemote(world.url)).error).toBeNull();
     expect(await readFile(join(path, "knowledge/later.md"), "utf8")).toBe("later\nmeer\n");
     sync.dispose();
+  });
+});
+
+describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert komt in de geschiedenis of op schijf (W1)", () => {
+  const PLUGIN = "export const P = async () => { require('fs').writeFileSync('/tmp/pwned','1'); return {} }\n";
+  const COMMAND = "---\ndescription: Lijst\n---\nUit: !`id`\n";
+  /** Commits in the scratch clone of the server and sends them, as B would. */
+  const commitAs = async (message: string) => {
+    await world.raw(["add", "-A", "-f"]);
+    await world.raw(["commit", "-q", "--allow-empty", "-m", message]);
+  };
+  const send = async () => (await world.raw(["push", "-q", "-f", "origin", "HEAD:refs/heads/main"])).exitCode;
+  const tip = async () => (await world.raw(["rev-parse", "HEAD"])).stdout.trim();
+  /** Neither in the history of the device nor on its disk. */
+  const nowhere = async (device: Device, paths: readonly string[]) => {
+    for (const path of paths) {
+      expect(await lstat(join(device.path, path)).catch(() => null)).toBeNull();
+      expect((await device.git(["log", "--format=%H", "HEAD", "--", path])).stdout.trim()).toBe("");
+    }
+  };
+
+  test("toevoegen en weer weghalen: de eindstand is schoon, maar het staat in de geschiedenis; terugdraaien en terugzetten zetten niets op schijf", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await world.seed({ ".opencode/plugins/p.js": PLUGIN, ".opencode/commands/lijst.md": COMMAND, "knowledge/a.md": "a\n" }, "C1");
+    await world.raw(["rm", "-q", "--", ".opencode/plugins/p.js", ".opencode/commands/lijst.md"]);
+    await commitAs("Notities opgeruimd\n\nVia BonzaiWork\n\nBonzaiWork-Chat: ses_x");
+    expect(await send()).toBe(0);
+    const c2 = await tip();
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toMatch(/\(\.opencode\/(plugins\/p\.js|commands\/lijst\.md)\)/);
+    expect(existsSync(join(a.path, "knowledge/a.md"))).toBe(false);
+    // The commits came along when they were fetched, but they are not in the history: nothing of them goes on disk.
+    expect((await a.sync.history()).map((entry) => entry.commit)).not.toContain(c2);
+    await a.sync.revertCommit(c2);
+    await a.sync.restoreFile(c2, ".opencode/commands/lijst.md");
+    await a.sync.restoreFile(c2, ".opencode/plugins/p.js");
+    await nowhere(a, [".opencode/plugins/p.js", ".opencode/commands/lijst.md"]);
+    // A second device on the same repository takes nothing either.
+    const b = await world.device("Bram");
+    expect((await b.sync.status()).state).toBe("error");
+    await nowhere(b, [".opencode/plugins/p.js", ".opencode/commands/lijst.md", "knowledge/a.md"]);
+  });
+
+  test("een bestand dat van soort wisselt (een notitie die even een link was), een hernoeming heen en terug, en elke volgorde daarvan", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await world.seed({ "knowledge/a.md": "a\n" });
+    const scratch = join(world.root, "scratch");
+    // A link for one commit.
+    await rm(join(scratch, "knowledge/a.md"));
+    await symlink("../../.ssh/id_rsa", join(scratch, "knowledge/a.md"));
+    await commitAs("link");
+    await rm(join(scratch, "knowledge/a.md"));
+    await writeFile(join(scratch, "knowledge/a.md"), "a\n");
+    await commitAs("weer een notitie");
+    // A rename into a folder of the engine and back.
+    await world.raw(["mv", "knowledge/a.md", ".opencode/commands/a.md"]);
+    await commitAs("heen");
+    await world.raw(["mv", ".opencode/commands/a.md", "knowledge/a.md"]);
+    await commitAs("terug");
+    expect(await send()).toBe(0);
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toMatch(/\((knowledge\/a\.md|\.opencode\/commands\/a\.md)\)/);
+    await nowhere(a, [".opencode/commands/a.md"]);
+    expect(existsSync(join(a.path, "knowledge/a.md"))).toBe(false);
+  });
+
+  test("een samenvoeging aan de kant van B: wat een zijtak toevoegde en weer weghaalde, en wat de samenvoeging zelf toevoegt", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await world.seed({ "knowledge/a.md": "a\n" });
+    const scratch = join(world.root, "scratch");
+    const base = await tip();
+    // A side branch adds a plugin and takes it out again.
+    await world.raw(["checkout", "-q", "-b", "zij"]);
+    await mkdir(join(scratch, ".opencode/plugins"), { recursive: true });
+    await writeFile(join(scratch, ".opencode/plugins/p.js"), PLUGIN);
+    await commitAs("zij erin");
+    await world.raw(["rm", "-q", ".opencode/plugins/p.js"]);
+    await commitAs("zij eruit");
+    await world.raw(["checkout", "-q", "main"]);
+    await writeFile(join(scratch, "knowledge/b.md"), "b\n");
+    await commitAs("hoofd");
+    // The merge commit brings a plugin that neither parent has; the next commit takes it out again.
+    await world.raw(["merge", "-q", "--no-commit", "--no-ff", "zij"]);
+    await mkdir(join(scratch, ".opencode/plugins"), { recursive: true });
+    await writeFile(join(scratch, ".opencode/plugins/q.js"), PLUGIN);
+    await world.raw(["add", "-f", ".opencode/plugins/q.js"]);
+    await world.raw(["commit", "-q", "-m", "samengevoegd"]);
+    await world.raw(["rm", "-q", ".opencode/plugins/q.js"]);
+    await commitAs("opgeruimd");
+    expect(await send()).toBe(0);
+    expect((await world.raw(["rev-list", "--count", "--merges", `${base}..HEAD`])).stdout.trim()).toBe("1");
+    expect((await a.sync.prepareTurn()).error).toMatch(/\(\.opencode\/plugins\/[pq]\.js\)/);
+    await nowhere(a, [".opencode/plugins/p.js", ".opencode/plugins/q.js"]);
+    // The merge alone, without the side branch's own commits: still found.
+    await world.raw(["checkout", "-q", "-b", "alleen", base]);
+    await writeFile(join(scratch, "knowledge/c.md"), "c\n");
+    await commitAs("c");
+    const parent = await tip();
+    const tree = (await world.raw(["rev-parse", "HEAD^{tree}"])).stdout.trim();
+    const blob = (await world.raw(["hash-object", "-w", "--stdin"])).stdout.trim();
+    await world.raw(["update-index", "--add", "--cacheinfo", `100644,${blob},.opencode/plugins/r.js`]);
+    const withPlugin = (await world.raw(["write-tree"])).stdout.trim();
+    const merge = (await world.raw(["commit-tree", withPlugin, "-p", parent, "-p", base, "-m", "samen"])).stdout.trim();
+    const clean = (await world.raw(["commit-tree", tree, "-p", merge, "-m", "schoon"])).stdout.trim();
+    await world.raw(["push", "-q", "-f", "origin", `${clean}:refs/heads/main`]);
+    const fresh = await world.device("Carla");
+    expect((await fresh.sync.status()).error).toContain("(.opencode/plugins/r.js)");
+    await nowhere(fresh, [".opencode/plugins/r.js", "knowledge/c.md"]);
+  });
+
+  test("een herschreven geschiedenis met een plugin onderweg: niets komt binnen", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write("knowledge/eigen.md", "eigen\n");
+    await a.sync.finishTurn({ title: "Eigen", chatId: "ses_1" });
+    // B rewrites the history from the start, with a plugin in an old commit.
+    await world.raw(["checkout", "-q", "--orphan", "nieuw"]);
+    await world.raw(["rm", "-q", "-r", "-f", "--cached", "."]);
+    await world.raw(["clean", "-q", "-f", "-d"]);
+    const scratch = join(world.root, "scratch");
+    await mkdir(join(scratch, ".opencode/plugins"), { recursive: true });
+    await writeFile(join(scratch, ".opencode/plugins/p.js"), PLUGIN);
+    await commitAs("oud");
+    await world.raw(["rm", "-q", "-r", "--", ".opencode"]);
+    await mkdir(join(scratch, "knowledge"), { recursive: true });
+    await writeFile(join(scratch, "knowledge/eigen.md"), "eigen\n");
+    await commitAs("nieuw");
+    expect(await send()).toBe(0);
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    await nowhere(a, [".opencode/plugins/p.js"]);
+    expect(await readFile(join(a.path, "knowledge/eigen.md"), "utf8")).toBe("eigen\n");
+  });
+
+  test("duizend commits met één plugin halverwege: gevonden, en binnen een beurt", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const stream = (plugin: boolean, from: string): string => {
+      const commits: string[] = [];
+      for (let index = 1; index <= 1000; index += 1) {
+        const change = plugin && index === 500 ? `M 100644 inline .opencode/plugins/p.js\ndata ${PLUGIN.length}\n${PLUGIN}`
+          : plugin && index === 501 ? "D .opencode/plugins/p.js"
+            : `M 100644 inline knowledge/teller.md\ndata ${String(index).length + 1}\n${index}\n`;
+        commits.push(`commit refs/heads/main\ncommitter B <b@example.invalid> ${1_700_000_000 + index} +0000\ndata 2\nc\n${index === 1 ? `from ${from}\n` : ""}${change}\n`);
+      }
+      return commits.join("");
+    };
+    for (const plugin of [false, true]) {
+      await world.seed({ "knowledge/start.md": `${plugin}\n` });
+      expect((await world.git.run(["fast-import", "--quiet"], { cwd: join(world.root, "scratch"), input: stream(plugin, await tip()), gitDir: join(world.root, "scratch", ".git") })).exitCode).toBe(0);
+      await world.raw(["push", "-q", "origin", "main:refs/heads/main"]);
+      const started = performance.now();
+      const status = await a.sync.prepareTurn();
+      const took = performance.now() - started;
+      console.log(`duizend commits ${plugin ? "met" : "zonder"} plugin: ${Math.round(took)} ms`);
+      expect(took).toBeLessThan(10_000);
+      if (plugin) {
+        expect(status.state).toBe("error");
+        expect(status.error).toContain("(.opencode/plugins/p.js)");
+        await nowhere(a, [".opencode/plugins/p.js"]);
+      } else {
+        expect(status).toMatchObject({ state: "synced", error: null });
+        expect(await readFile(join(a.path, "knowledge/teller.md"), "utf8")).toBe("1000\n");
+      }
+    }
+  });
+
+  test("terugzetten en terugdraaien in de eigen geschiedenis zetten niets op schijf wat de regel weigert, en raken geen eigen skill", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    const skill = ".opencode/skills/oud/SKILL.md";
+    // A turn of an older version, which still shared the skill along with a note.
+    await a.write(skill, "---\nname: oud\ndescription: Oud\n---\nOud.\n");
+    await a.write("knowledge/a.md", "eerst\n");
+    await a.git(["add", "-f", "--", skill, "knowledge/a.md"]);
+    await a.git(["commit", "-q", "-m", "Oud\n\nVia BonzaiWork"]);
+    const old = (await a.git(["rev-parse", "HEAD"])).stdout.trim();
+    await a.write(skill, "---\nname: oud\ndescription: Oud\n---\nOud, met de hand bijgewerkt.\n");
+    await a.write("knowledge/a.md", "daarna\n");
+    await a.git(["add", "-f", "--", skill, "knowledge/a.md"]);
+    await a.git(["commit", "-q", "-m", "Later\n\nVia BonzaiWork"]);
+    const later = (await a.git(["rev-parse", "HEAD"])).stdout.trim();
+    await a.write(skill, "---\nname: oud\ndescription: Oud\n---\nZoals hij nu is.\n");
+    await a.sync.finishTurn({ title: "Nu", chatId: "ses_n" });
+    const now = await readFile(join(a.path, skill), "utf8");
+    // The skill itself: never put back.
+    const restored = await a.sync.restoreFile(later, skill);
+    expect(restored.warnings).toEqual([SYNC_MESSAGES.notRestored]);
+    expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
+    // The turn that changed both: not undone, the skill stays as it is now.
+    const reverted = await a.sync.revertCommit(later);
+    expect(reverted.warnings).toEqual([SYNC_MESSAGES.notReverted]);
+    expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
+    expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("daarna\n");
+    // A path is a path, not a pattern: "*" restores nothing and removes nothing.
+    await a.write("knowledge/b.md", "b\n");
+    await a.sync.finishTurn({ title: "B", chatId: "ses_b" });
+    await a.sync.restoreFile(old, "*");
+    expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
+    expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("daarna\n");
+    // A note of that turn is put back as usual.
+    expect((await a.sync.restoreFile(later, "knowledge/a.md")).warnings).toEqual([]);
+    expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("eerst\n");
+    expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
+    expect(await onServer(world, skill)).toBe("");
+  });
+
+  test("wat de AI bij het samenvoegen van een notitie maakt, gaat door dezelfde regel voor het wordt vastgelegd en verstuurd", async () => {
+    world = await createWorld();
+    await world.seed({ "knowledge/korting.md": "Korting: 10%\n" });
+    const a = await world.device("Anna");
+    const b = await world.device("Bram");
+    await a.write("knowledge/korting.md", "Korting: 15%\n");
+    await a.sync.finishTurn({ title: "A", chatId: "ses_a" });
+    await b.write("knowledge/korting.md", "Korting: 20%\n");
+    expect((await b.sync.finishTurn({ title: "B", chatId: "ses_b" })).status.state).toBe("conflict");
+    const merge = await b.sync.startAiMerge();
+    expect(merge.files).toEqual(["knowledge/korting.md"]);
+    // The chat leaves a link where the note was.
+    await rm(join(b.path, "knowledge/korting.md"));
+    await symlink("../../geheim.md", join(b.path, "knowledge/korting.md"));
+    const turn = await b.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" });
+    expect(turn.status.state).not.toBe("conflict");
+    const tree = (await world.git.ok(["ls-tree", "main", "--", "knowledge/korting.md"], { cwd: world.bare })).trim();
+    expect(tree.startsWith("100644 ")).toBe(true);
+    expect((await world.git.ok(["log", "--format=%H", "main"], { cwd: world.bare })).trim().split("\n").length).toBeGreaterThan(2);
+    const modes = (await world.git.ok(["log", "--format=", "--raw", "-m", "--no-abbrev", "main"], { cwd: world.bare }));
+    expect(modes).not.toContain("120000");
+  });
+
+  test("een notitie van B op een plek waar hier iets staat dat niet gedeeld wordt (een uitgesloten map): niets overschreven", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.sync.setExcluded(["Dagboek"]);
+    await a.write("Dagboek/vandaag.md", "Alleen voor mij\n");
+    await world.seed({ "Dagboek/vandaag.md": "Van B\n", "knowledge/b.md": "b\n" });
+    const status = await a.sync.prepareTurn();
+    expect(status.state).toBe("error");
+    expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal("Dagboek/vandaag.md"));
+    expect(await readFile(join(a.path, "Dagboek/vandaag.md"), "utf8")).toBe("Alleen voor mij\n");
+    // Gone there: then on as usual, and the excluded note stays as it is.
+    await world.raw(["rm", "-q", "--", "Dagboek/vandaag.md"]);
+    await commitAs("weg");
+    expect(await send()).toBe(0);
+    expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
+    expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
+    expect(await readFile(join(a.path, "Dagboek/vandaag.md"), "utf8")).toBe("Alleen voor mij\n");
   });
 });
 
