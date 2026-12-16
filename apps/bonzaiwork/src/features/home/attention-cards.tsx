@@ -365,7 +365,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
         await backend.chats.revert(project.id, item.chatId, last.id);
         void backend.chats
           .send(project.id, item.chatId, { text: last.text, model, agent: null, attachments: [], command: null, skills: [] })
-          .catch((failure: unknown) => toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error" }));
+          .catch((failure: unknown) => toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" }));
       },
       { title: copy.home.retried, action: openChatAction(project.id, item.chatId) },
     );
@@ -567,12 +567,7 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
       title={proposal.file ? oneLine(proposal.preference) : proposal.preference}
       chip={proposal.file ?? undefined}
       state={
-        <>
-          {kind}
-          {proposal.reason ? ` · ${proposal.reason}` : null}
-          {" · "}
-          {relativeTime(proposal.at)}
-        </>
+copy.attention.proposalState(kind, proposal.reason, relativeTime(proposal.at))
       }
       actions={
         <>

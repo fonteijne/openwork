@@ -244,11 +244,15 @@ export const copy = {
     shortcutsTitle: "Sneltoetsen",
     feedback: "Feedback sturen",
     version: (app: string) => `Versie ${app}`,
+    /** The version with the server's and the engine's (B1.6): one line in the menu. */
+    versionLine: (app: string, detail: string) => (detail ? `Versie ${app} · ${detail}` : `Versie ${app}`),
     versions: (server: string | null, engine: string | null) => [server ? `server ${server}` : null, engine ? `engine ${engine}` : null].filter(Boolean).join(" · "),
     engine: {
       ready: "Engine klaar",
       starting: "Engine start op",
       failed: "Engine gestopt",
+      /** The menu item to start it again (B1.6). */
+      failedRetry: "Engine gestopt · Opnieuw proberen",
     },
     switchProject: "Project wisselen",
     notFoundTitle: "Deze pagina bestaat niet",
@@ -334,7 +338,9 @@ export const copy = {
 
   // Cards in "Voor jou", one per kind (brief §5, T4, P9).
   attention: {
-    openChat: "Sessie openen",
+    /** The state line of a preference card on Voor jou (B1.6): what kind, why, when. */
+    proposalState: (kind: string, reason: string | null, when: string) => [kind, reason, when].filter((part) => part !== null).join(" · "),
+    openChat: "Gesprek openen",
     more: (count: number) => `Nog ${count}`,
     permission: {
       allow: "Toestaan",
@@ -593,6 +599,8 @@ export const copy = {
     openSubtask: "Deeltaak openen",
     loadFailed: "Deze sessie kon niet worden geladen.",
     sendFailed: "Je bericht is niet verstuurd.",
+    /** The toast: that it did not go, and why (B1.6). */
+    sendFailedWith: (reason: string) => `Je bericht is niet verstuurd. ${reason}`,
     /** On the failed-send toast of a first message: the same text and attachments again (C2). */
     resend: "Opnieuw versturen",
     newChatFailed: "De sessie kon niet worden gestart.",

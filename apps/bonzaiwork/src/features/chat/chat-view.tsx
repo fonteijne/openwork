@@ -448,7 +448,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return true;
       } catch (failure) {
         runtime.removeLocalMessage(props.chatId, local);
-        toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error" });
+        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" });
         return false;
       }
     },
