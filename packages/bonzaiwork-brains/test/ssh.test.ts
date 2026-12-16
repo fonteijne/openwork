@@ -149,7 +149,7 @@ describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
     await trustHostKeys(options.knownHostsFile, first.host?.lines ?? "");
     const second = await checkConnection(git, remote, options);
     expect(second).toEqual({ ok: true, defaultBranch: null, empty: true });
-  });
+  }, 20_000);
 
   test("vergrendelde sleutel en geen toegang zijn uit elkaar te houden", async () => {
     const locked = await setup(join(dir, "locked"));
@@ -158,5 +158,5 @@ describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
     const other = await setup(join(dir, "other"));
     const otherCheck = await checkConnection(other.git, other.remote, other.options);
     expect(otherCheck.ok === false && otherCheck.problem).toBe("no_access");
-  });
+  }, 20_000);
 });

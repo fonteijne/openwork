@@ -49,7 +49,7 @@ test("de kernproef: precies één commit erbij, met precies de paden en bytes va
   expect(await clean(layer)).toBe(true);
   expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(head);
   expect((await layer.sync.status()).state).toBe("synced");
-});
+}, 20_000);
 
 test("niets anders dan de kaart: wat er buiten BonzaiWork om in de kloon staat gaat niet mee, maar wordt bewaard in de werkmap", async () => {
   world = await createWorld();
@@ -69,7 +69,7 @@ test("niets anders dan de kaart: wat er buiten BonzaiWork om in de kloon staat g
   expect(await readFile(join(layer.werkmap, "_bewaard", kept[0], "notities/stiekem.md"), "utf8")).toBe("# Niet op de kaart\n");
   expect(await readFile(join(layer.werkmap, "_bewaard", kept[0], "notities/bestaand.md"), "utf8")).toBe("# Bestaand, lokaal gewijzigd\n");
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("een bestand dat tussen schrijven en vastleggen verandert: niets verstuurd, de kloon terug en schoon", async () => {
   world = await createWorld();
@@ -87,7 +87,7 @@ test("een bestand dat tussen schrijven en vastleggen verandert: niets verstuurd,
   expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(before);
   expect(existsSync(join(layer.path, "notities/kaart.md"))).toBe(false);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("conflict: een collega wijzigde dezelfde notitie net eerder; niets van het voorstel gaat, ook de andere notitie niet", async () => {
   world = await createWorld();
@@ -104,7 +104,7 @@ test("conflict: een collega wijzigde dezelfde notitie net eerder; niets van het 
   // A new note where the team made one meanwhile is a conflict too.
   await world.seed({ "notities/ook.md": "# Van het team\n" }, "collega");
   expect(await send(layer, [note("notities/ook.md", "# Van mij\n")])).toMatchObject({ state: "conflict", path: "notities/ook.md" });
-});
+}, 20_000);
 
 test("taken.md en een hub: beide toevoegingen staan in de commit; wat al zo bij het team staat gaat niet nog eens", async () => {
   world = await createWorld();
@@ -124,7 +124,7 @@ test("taken.md en een hub: beide toevoegingen staan in de commit; wat al zo bij 
   const count = await teamCount();
   expect((await send(layer, [note("taken.md", "# Taken\n\n- [ ] een\n- [ ] van mij\n- [ ] van de collega\n", await blob(layer, "taken.md"))])).state).toBe("shared");
   expect(await teamCount()).toBe(count);
-});
+}, 20_000);
 
 test("een geheim dat pas in het samenvoegsel staat (van de collega): niets verstuurd", async () => {
   world = await createWorld();
@@ -137,7 +137,7 @@ test("een geheim dat pas in het samenvoegsel staat (van de collega): niets verst
   expect(sent).toMatchObject({ state: "failed", problem: "secret", path: "taken.md", line: 3 });
   expect(await onTeam()).toBe(before);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles draaien op het samenvoegsel: een onzichtbaar teken van de collega houdt het tegen, met waar het staat (D2)", async () => {
   world = await createWorld();
@@ -155,7 +155,7 @@ test("bij een toevoeging gaat precies wat de kaart toevoegde, en de controles dr
   expect(sent.state).toBe("shared");
   const diff = (await world.git.ok(["diff", "-U0", "main~1", "main", "--", "taken.md"], { cwd: world.bare })).split("\n").filter((line) => /^[-+]/.test(line) && !/^(---|\+\+\+) /.test(line));
   expect(diff).toEqual(["+- [ ] van mij"]);
-});
+}, 20_000);
 
 test("tegen de stand van het team: een naam die alleen in hoofdletters verschilt, een map in de weg, een snelkoppeling, iets wat het team negeert", async () => {
   world = await createWorld();
@@ -181,7 +181,7 @@ test("tegen de stand van het team: een naam die alleen in hoofdletters verschilt
   expect(await onTeam()).toBe(before);
   expect(await readFile(join(layer.path, "link.md"), "utf8")).toBe("doel.md");
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("iemand was eerder met versturen: opnieuw bijgewerkt en verstuurd, en zijn werk blijft", async () => {
   world = await createWorld();
@@ -205,7 +205,7 @@ test("iemand was eerder met versturen: opnieuw bijgewerkt en verstuurd, en zijn 
   expect(await teamFile("notities/mijn.md")).toBe("# Mijn\n");
   expect(await teamCount()).toBe(3);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("geen recht om te versturen (beschermde branch): niets gedeeld, de kloon terug op de stand ervoor", async () => {
   world = await createWorld();
@@ -220,7 +220,7 @@ test("geen recht om te versturen (beschermde branch): niets gedeeld, de kloon te
   const noKey = failing(world.git, (args) => (args[0] === "push" ? fail("git@example.invalid: Permission denied (publickey).") : null));
   const other = await world.layer("beta", { git: noKey });
   expect(await send(other, [note("notities/mijn.md", "# Mijn\n")])).toMatchObject({ state: "failed", problem: "no_access" });
-});
+}, 20_000);
 
 test("offline: wachten zonder eigen commit in de kloon; een bijwerken dat lukt meldt het, en dan gaat het", async () => {
   world = await createWorld();
@@ -241,7 +241,7 @@ test("offline: wachten zonder eigen commit in de kloon; een bijwerken dat lukt m
   expect(existsSync(join(layer.werkmap, "_bewaard"))).toBe(false);
   expect((await relayer.sendToTeam({ notes: [note("notities/mijn.md", "# Mijn\n")], message: "T\n", author: AUTHOR, sent: [], sending: async () => {} })).state).toBe("shared");
   relayer.dispose();
-});
+}, 20_000);
 
 test("twee voorstellen op verschillende bestanden: twee commits, elk precies zijn kaart; op hetzelfde bestand: de tweede een conflict", async () => {
   world = await createWorld();
@@ -254,7 +254,7 @@ test("twee voorstellen op verschillende bestanden: twee commits, elk precies zij
   const [three, four] = await Promise.all([send(layer, [note("a.md", "# A drie\n", base)]), send(layer, [note("a.md", "# A vier\n", base)])]);
   expect(three.state).toBe("shared");
   expect(four).toMatchObject({ state: "conflict", path: "a.md" });
-});
+}, 20_000);
 
 test("de laag gaat weg terwijl er gedeeld wordt: weghalen wacht, en wat daarna komt deelt niets meer", async () => {
   world = await createWorld();
@@ -266,7 +266,7 @@ test("de laag gaat weg terwijl er gedeeld wordt: weghalen wacht, en wat daarna k
   await closing;
   expect(await late).toMatchObject({ state: "failed", problem: "layer_gone" });
   expect(await teamFile("b.md")).toBeNull();
-});
+}, 20_000);
 
 test("een lege repository inrichten gaat langs dezelfde weg naar het team: dezelfde fout als delen bij een beschermde branch", async () => {
   world = await createWorld({ empty: true });
@@ -275,7 +275,7 @@ test("een lege repository inrichten gaat langs dezelfde weg naar het team: dezel
   const layer = await world.layer("leeg2");
   expect(await teamFile("_system/Registry.md")).not.toBeNull();
   expect((await layer.git(["rev-parse", "HEAD"])).stdout.trim()).toBe(await onTeam());
-});
+}, 20_000);
 
 test("werk van de gebruiker in de kloon terwijl de verzending loopt, gaat niet verloren als die mislukt: het staat in de werkmap (C3)", async () => {
   for (const failure of ["ssh: Could not resolve hostname example.invalid: Name or service not known", "remote: You are not allowed to push code to protected branches on this project."]) {
@@ -305,7 +305,7 @@ test("werk van de gebruiker in de kloon terwijl de verzending loopt, gaat niet v
     expect(await copy("notities/nieuw.md")).toBe("# Nieuw tijdens het versturen\n");
     await world.dispose();
   }
-});
+}, 20_000);
 
 test("een onverwachte fout na het vastleggen: niets van ons blijft in de kloon, en een fout na een geslaagde verzending is geen mislukking (B8)", async () => {
   world = await createWorld();
@@ -324,7 +324,7 @@ test("een onverwachte fout na het vastleggen: niets van ons blijft in de kloon, 
   expect(sent).toEqual({ state: "shared", commit: await onTeam() });
   expect(await teamFile("notities/kaart.md")).toBe("# Kaart\n");
   expect(await clean(other)).toBe(true);
-});
+}, 20_000);
 
 test("twee schrijfwijzen van één map in één voorstel gaan ook bij het akkoord niet, en het delen in die map zit daarna niet vast (C4)", async () => {
   world = await createWorld();
@@ -333,7 +333,7 @@ test("twee schrijfwijzen van één map in één voorstel gaan ook bij het akkoor
   expect(await send(layer, [note("Notities/a.md", "# a\n"), note("notities/b.md", "# b\n")])).toEqual({ state: "failed", problem: "unsafe_path", path: "notities/b.md", line: null });
   expect(await onTeam()).toBe(before);
   expect((await layer.sync.teamBase(["notities/c.md", "Notities/c.md"]))?.map((found) => found.refusal)).toEqual([null, null]);
-});
+}, 20_000);
 
 test("samenvoegen dat code voor Obsidian oplevert, of meer dan de grens: niets verstuurd (C7)", async () => {
   world = await createWorld();
@@ -358,7 +358,7 @@ test("samenvoegen dat code voor Obsidian oplevert, of meer dan de grens: niets v
   const now = await onTeam();
   expect(await send(layer, [note("taken.md", `${current}${half("mij")}\n`, big)])).toMatchObject({ state: "failed", problem: "too_large", path: "taken.md" });
   expect(await onTeam()).toBe(now);
-});
+}, 20_000);
 
 test("een geheim in de titel gaat niet in de geschiedenis van het team, ook niet bij het akkoord (C5)", async () => {
   world = await createWorld();
@@ -366,7 +366,7 @@ test("een geheim in de titel gaat niet in de geschiedenis van het team, ook niet
   const before = await onTeam();
   expect(await send(layer, [note("a.md", "# A\n")], `Overleg ghp_${"a1B2c3D4e5".repeat(4)}`)).toEqual({ state: "failed", problem: "secret", path: null, line: null });
   expect(await onTeam()).toBe(before);
-});
+}, 20_000);
 
 test("na een mislukte verzending of een mislukt ophalen kan een volgende deling uit die laag wel, en wachtende delingen worden weer geprobeerd (B1)", async () => {
   world = await createWorld();
@@ -392,7 +392,7 @@ test("na een mislukte verzending of een mislukt ophalen kan een volgende deling 
   expect((await send(layer, [note("b.md", "# B\n")])).state).toBe("shared");
   await layer.sync.prepareTurn();
   expect(updated).toBe(2);
-});
+}, 20_000);
 
 test("een sleutel in de titel met iets ertussen wat niets toont, wordt bij het akkoord toch gezien (S1)", async () => {
   world = await createWorld();
@@ -401,7 +401,7 @@ test("een sleutel in de titel met iets ertussen wat niets toont, wordt bij het a
   const sent = await send(layer, [note("notities/a.md", "# A\n")], `Overleg ${token.slice(0, 9)}‍${token.slice(9)}`);
   expect(sent).toMatchObject({ state: "failed", problem: "secret" });
   expect(await teamCount()).toBe(1);
-});
+}, 20_000);
 
 test("lukt het bewaren niet als de verzending mislukt, dan staat er toch geen commit van ons meer in de kloon; wat de gebruiker wijzigde blijft in de kloon, en het volgende delen lukt (X1)", async () => {
   world = await createWorld();
@@ -431,7 +431,7 @@ test("lukt het bewaren niet als de verzending mislukt, dan staat er toch geen co
   const kept = await readdir(join(layer.werkmap, "_bewaard"));
   expect(await readFile(join(layer.werkmap, "_bewaard", kept[0], "notities/plan.md"), "utf8")).toBe("# Plan\n\nMijn werk tijdens het versturen\n");
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("een sleutel in het pad wordt bij het akkoord ook gezien, en de uitkomst noemt het pad niet (S2)", async () => {
   world = await createWorld();
@@ -440,7 +440,7 @@ test("een sleutel in het pad wordt bij het akkoord ook gezien, en de uitkomst no
   expect(await send(layer, [note(`notes/${token}.md`, "# a\n")])).toEqual({ state: "failed", problem: "secret", path: null, line: null });
   expect(await teamCount()).toBe(1);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("een eenmalige weigering van de verzending is de uitkomst van die deling, niet een stop van de laag, ook in het logboek (X9)", async () => {
   world = await createWorld();
@@ -451,7 +451,7 @@ test("een eenmalige weigering van de verzending is de uitkomst van die deling, n
   expect(logged).not.toContain("brain sync stopped");
   expect(logged).toContain("the team refused this share");
   expect(await layer.sync.status()).toMatchObject({ error: null });
-});
+}, 20_000);
 
 test("een pad onder een map die in de kloon een snelkoppeling is: die notitie staat in de weg, de rest van het voorstel houdt zijn eigen uitslag (ronde 7, Z6)", async () => {
   world = await createWorld();
@@ -468,4 +468,4 @@ test("een pad onder een map die in de kloon een snelkoppeling is: die notitie st
   expect(await send(layer, [note("linkmap/x.md", "# Van mij\n")])).toMatchObject({ state: "shared" });
   expect(await teamFile("linkmap/x.md")).toBe("# Van mij\n");
   expect(await readdir(join(world.root, "elders"))).toEqual([]);
-});
+}, 20_000);

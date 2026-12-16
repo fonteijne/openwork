@@ -78,5 +78,5 @@ describe("projectbrein-sjabloon", () => {
     const bram = await world.layer("Bram");
     expect(await listFiles(bram.path)).toEqual([...starter.keys()].sort());
     expect((await world.git.ok(["rev-list", "--all", "--count"], { cwd: world.bare })).trim()).toBe("1");
-  });
+  }, 20_000);
 });

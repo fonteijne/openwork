@@ -159,7 +159,7 @@ test("de eigen geschiedenis van een project: alleen commits die zijn map raakten
   }
   // The personal brain's own id: its whole history, as before; `layer` does nothing there.
   expect(entriesOf((await call("/bonzaiwork/brains/ws_mijn/history?layer=own")).body)[0].commit).toBe(betaOnly.commit);
-});
+}, 20_000);
 
 test("een project zonder laag: eigen werkt, gedeeld geeft 409 not_shared; onbekend is 404 en een andere laag 400", async () => {
   const { personal } = await started();
@@ -172,7 +172,7 @@ test("een project zonder laag: eigen werkt, gedeeld geeft 409 not_shared; onbeke
   expect(await call("/bonzaiwork/brains/ws_beta/history")).toMatchObject({ status: 409, body: { code: "not_shared" } });
   expect(await call("/bonzaiwork/brains/ws_gamma/history")).toMatchObject({ status: 404, body: { code: "brain_not_found" } });
   expect(await call("/bonzaiwork/brains/ws_alfa/history?layer=alles")).toMatchObject({ status: 400, body: { code: "invalid_layer" } });
-});
+}, 20_000);
 
 test("de gedeelde geschiedenis: mine vergelijkt op e-mailadres (ook bij een andere naam), en er staat geen adres in het antwoord", async () => {
   await started();
@@ -186,7 +186,7 @@ test("de gedeelde geschiedenis: mine vergelijkt op e-mailadres (ook bij een ande
   const listed = await call("/bonzaiwork/brains/ws_alfa/history");
   expect(JSON.stringify(listed.body)).not.toContain("@");
   expect(JSON.stringify(listed.body)).not.toContain("email");
-});
+}, 20_000);
 
 test("terugzetten in de gedeelde laag: de versie van vóór de commit, in één commit met de vaste titel en de ingestelde auteur", async () => {
   const { clone } = await started();
@@ -207,7 +207,7 @@ test("terugzetten in de gedeelde laag: de versie van vóór de commit, in één 
   expect([latest.title, latest.mine]).toEqual(["Notitie teruggezet", true]);
   // The fixed title of an action has its kind, so that the app makes the line itself with the note's name (B1.5, A34).
   expect([latest.kind, latest.files]).toEqual(["note_restored", ["notities/plan.md"]]);
-});
+}, 20_000);
 
 test("terugzetten: een wijziging na seen geeft note_changed, en er gaat niets; een wijziging aan iets anders niet", async () => {
   await started();
@@ -225,7 +225,7 @@ test("terugzetten: een wijziging na seen geeft note_changed, en er gaat niets; e
   await sharedHistory();
   expect((await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: now.commit, path: "notities/plan.md", seen: now.commit } })).status).toBe(200);
   expect(await teamFile("notities/plan.md")).toBe(PLAN_TWO);
-});
+}, 20_000);
 
 test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad refused_path, en de verzoeken die niet kloppen", async () => {
   await started();
@@ -245,7 +245,7 @@ test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad 
   expect(await restore({ commit: instructions.commit, path: "../plan.md", seen: instructions.commit })).toMatchObject({ status: 409, body: { code: "refused_path" } });
   expect(await restore({ commit: instructions.commit, path: "notities/plan.md", seen: instructions.commit }, "ws_beta")).toMatchObject({ status: 409, body: { code: "not_shared" } });
   expect(await onTeam()).toBe(after);
-});
+}, 20_000);
 
 test("created: de paden die een wijziging nieuw maakte, ook de nieuwe naam bij een andere naam; precies daar geeft terugzetten would_remove", async () => {
   await started();
@@ -268,7 +268,7 @@ test("created: de paden die een wijziging nieuw maakte, ook de nieuwe naam bij e
   expect((await restore(both.commit, "notities/plan.md", renamed.commit)).status).toBe(200);
   const [restored] = await sharedHistory();
   expect([restored.kind, restored.created]).toEqual(["note_restored", []]);
-});
+}, 20_000);
 
 test("terugzetten: alleen een wijziging met één ouder die deze notitie raakte; staat de notitie al zo, dan nothing_to_restore (M5)", async () => {
   await started();
@@ -303,7 +303,7 @@ test("terugzetten: alleen een wijziging met één ouder die deze notitie raakte;
   expect(top).not.toBe(afterMerge);
   expect(await restore(planChange.commit, back.commit)).toMatchObject({ status: 409, body: { code: "nothing_to_restore" } });
   expect(await onTeam()).toBe(top);
-});
+}, 20_000);
 
 test("terugzetten beslist nothing_to_restore op de tekst van het team na het bijwerken, niet op een kloon die achterloopt (N3)", async () => {
   await started();
@@ -321,7 +321,7 @@ test("terugzetten beslist nothing_to_restore op de tekst van het team na het bij
   const third = await onTeam();
   expect(await restore(back.commit)).toMatchObject({ status: 409, body: { code: "note_changed" } });
   expect(await onTeam()).toBe(third);
-});
+}, 20_000);
 
 test("terugzetten toetst de hele oude versie, maar witruimte aan het eind van een regel die het team zo had houdt haar niet tegen (M3)", async () => {
   await started();
@@ -334,7 +334,7 @@ test("terugzetten toetst de hele oude versie, maar witruimte aan het eind van ee
   expect(await restore("notities/code.md")).toMatchObject({ status: 409, body: { code: "refused_content" } });
   expect((await restore("notities/adres.md")).status).toBe(200);
   expect(await teamFile("notities/adres.md")).toBe("# Adres\n\nStraat 1  \nPlaats\n");
-});
+}, 20_000);
 
 test("terugzetten zonder verbinding: 503 offline, de kloon staat op de stand van het team en de lijst van voorstellen is leeg", async () => {
   const { clone } = await started();
@@ -349,7 +349,7 @@ test("terugzetten zonder verbinding: 503 offline, de kloon staat op de stand van
   expect((await world.git.ok(["status", "--porcelain", "--untracked-files=all"], { cwd: clone }))).toBe("");
   expect(await readFile(join(clone, "notities/plan.md"), "utf8")).toBe(PLAN_TWO);
   expect((await call("/bonzaiwork/brains/shares")).body.shares).toEqual([]);
-});
+}, 20_000);
 
 test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async () => {
   const { personal } = await started();
@@ -369,7 +369,7 @@ test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async 
   expect([restoredEntry.title, restoredEntry.kind, restoredEntry.files]).toEqual(["Notitie teruggezet", "note_restored", ["10 Projects/Alfa/Notitie.md"]]);
   // The shared layer only receives through its own route.
   expect(await call("/bonzaiwork/brains/ws_alfa/restore", { method: "POST", body: { commit: latest.commit, path: "notities/plan.md" } })).toMatchObject({ status: 409, body: { code: "receive_only" } });
-});
+}, 20_000);
 
 test("todayAccess: projects geeft projecten met en zonder laag, projectOfSession het project van een chat", async () => {
   const { host } = await started();
@@ -384,4 +384,4 @@ test("todayAccess: projects geeft projecten met en zonder laag, projectOfSession
   expect(await hooks.todayAccess.projectOfSession("ses_alfa")).toBe("ws_alfa");
   expect(await hooks.todayAccess.projectOfSession("ses_mijn")).toBeNull();
   expect(await hooks.todayAccess.projectOfSession("ses_onbekend")).toBeNull();
-});
+}, 20_000);

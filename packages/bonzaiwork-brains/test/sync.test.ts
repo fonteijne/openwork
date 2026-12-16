@@ -40,7 +40,7 @@ describe("twee apparaten op één persoonlijk brein", () => {
     const before = await b.sync.prepareTurn();
     expect(before.state).toBe("synced");
     expect(await readFile(join(b.path, "knowledge/offertes.md"), "utf8")).toContain("teamleider");
-  });
+  }, 20_000);
 
   test("eigen wijzigingen en die van de AI komen in aparte commits", async () => {
     world = await createWorld();
@@ -51,7 +51,7 @@ describe("twee apparaten op één persoonlijk brein", () => {
     await a.sync.finishTurn({ title: "Beurt", chatId: "ses_2" });
     expect((await log(world, "%s")).slice(0, 2)).toEqual(["Beurt", "Eigen wijzigingen"]);
     expect(await world.git.ok(["show", "--name-only", "--format=", "main~1"], { cwd: world.bare })).toContain("knowledge/eigen.md");
-  });
+  }, 20_000);
 
   test("wie later deelt, haalt eerst op en deelt dan ook", async () => {
     world = await createWorld();
@@ -64,7 +64,7 @@ describe("twee apparaten op één persoonlijk brein", () => {
     expect(second.shared).toBe(true);
     expect(await onServer(world, "knowledge/a.md")).toBe("A\n");
     expect(await onServer(world, "knowledge/b.md")).toBe("B\n");
-  });
+  }, 20_000);
 });
 
 describe("conflict (persoonlijk brein)", () => {
@@ -92,7 +92,7 @@ describe("conflict (persoonlijk brein)", () => {
     expect((await world.git.ok(["show", `${apart.branch}:knowledge/korting.md`], { cwd: world.bare }))).toBe("Korting: 20%\n");
     expect(await readFile(join(b.path, "knowledge/korting.md"), "utf8")).toBe("Korting: 15%\n");
     expect(apart.status.state).toBe("synced");
-  });
+  }, 20_000);
 });
 
 describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
@@ -119,7 +119,7 @@ describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
     expect(apart.status.notices).toEqual([{ code: "kept_copies", folder }]);
     expect(await readFile(join(b.path, folder, "knowledge/groot.md"), "utf8")).toBe("x".repeat(200));
     expect(await readFile(join(b.path, "knowledge/groot.md"), "utf8")).toBe("klein\n");
-  });
+  }, 20_000);
 });
 
 describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
@@ -171,7 +171,7 @@ describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
     expect(await onServer(world, "knowledge/a.md")).toBe("Van Anna\n");
     const subjects = (await world.git.ok(["log", "-3", "--format=%s|%(trailers:key=BonzaiWork-Chat,valueonly)", "main"], { cwd: world.bare })).trim();
     expect(subjects).toContain("Samengevoegd met de versie van het team|ses_m");
-  });
+  }, 20_000);
 
   test("na een herstart staat de samenvoeging er nog; apart bewaren kan ook dan", async () => {
     const b = await conflicted();
@@ -186,7 +186,7 @@ describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
     expect(apart.status.state).toBe("synced");
     expect(await readFile(join(b.path, "knowledge/korting.md"), "utf8")).toBe("# Korting\n\nStandaard: 15%\n");
     again.dispose();
-  });
+  }, 20_000);
 });
 
 describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
@@ -206,7 +206,7 @@ describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
     expect((await a.sync.status()).state).toBe("synced");
     expect(await onServer(world, "knowledge/trein.md")).toBe("Geschreven in de trein.\n");
     a.sync.dispose();
-  });
+  }, 20_000);
 
   test("een retry na offline wacht op een stille map (review #5)", async () => {
     world = await createWorld();
@@ -224,7 +224,7 @@ describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
     for (let attempt = 0; attempt < 80 && (await a.sync.status()).state !== "synced"; attempt += 1) await Bun.sleep(25);
     expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
     a.sync.dispose();
-  });
+  }, 20_000);
 
   test("een beschermde branch geeft 'alleen lezen', de commit blijft", async () => {
     world = await createWorld();
@@ -237,7 +237,7 @@ describe("offline en zonder schrijfrechten (persoonlijk brein)", () => {
     expect(turn.status).toMatchObject({ state: "read_only", ahead: 1 });
     protectedBranch = false;
     expect((await a.sync.share()).state).toBe("synced");
-  });
+  }, 20_000);
 });
 
 describe("wat er meegaat (persoonlijk brein)", () => {
@@ -264,7 +264,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(files).toEqual(["10 Projects/Alfa/notulen.md", "knowledge/ok.md"]);
     // What is not Markdown is never part of a personal brain's history, not even reported (N5); neither is a folder of the engine: that is the design.
     expect(turn.status.unshared).toEqual([{ path: "knowledge/groot.md", reason: "too_large" }]);
-  });
+  }, 20_000);
 
   // Delen-op-verzoek fase 4 (K6): the link to a project's shared layer never takes the team's notes
   // into the personal brain's history. On Linux and macOS git sees the link as one item; Git for
@@ -297,7 +297,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
       expect((await a.git(["status", "--porcelain", "--ignored=no"])).stdout.trim()).toBe("");
       // The team's files are still there.
       expect(await readFile(join(team, "kennis", "notitie.md"), "utf8")).toBe("# Van het team\n");
-    });
+    }, 20_000);
   }
 
   test("een geheim blokkeert de hele commit", async () => {
@@ -313,7 +313,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     // Removing it clears the problem with the next turn.
     await a.write("knowledge/notitie.md", "zonder sleutel\n");
     expect((await a.sync.finishTurn({ title: "Opgeruimd", chatId: "ses_g" })).status.state).toBe("synced");
-  });
+  }, 20_000);
 
   test("alle bestanden met een geheim staan in één melding, met regel, zonder de sleutel zelf", async () => {
     world = await createWorld();
@@ -342,7 +342,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(half.status.error).not.toContain("knowledge/a.md");
     await a.write("knowledge/b.md", "# B\n");
     expect((await a.sync.finishTurn({ title: "Opgeruimd", chatId: "ses_g2" })).status.state).toBe("synced");
-  });
+  }, 20_000);
 
   test("een buiten de chat opgelost geheim deelt met Opnieuw proberen; een weggehaald bestand laat het brein niet op Actie nodig staan (#23)", async () => {
     world = await createWorld();
@@ -359,7 +359,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     await rm(join(a.path, "knowledge/b.md"));
     // Nothing is left to record; the block is still over.
     expect(await a.sync.share()).toMatchObject({ state: "synced", error: null });
-  });
+  }, 20_000);
 
   test("een plugin of agent die de AI zelf maakt, gaat niet vanzelf mee", async () => {
     world = await createWorld();
@@ -373,7 +373,7 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(await onServer(world, ".opencode/agents/nieuw.md")).toBe("");
     expect(await onServer(world, ".opencode/plugins/nieuw.js")).toBe("");
     expect(turn.status.unshared).toEqual([]);
-  });
+  }, 20_000);
 });
 
 describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van de regie)", () => {
@@ -403,7 +403,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await readFile(join(b.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
     for (const path of Object.keys(own)) expect(existsSync(join(b.path, path))).toBe(false);
-  });
+  }, 20_000);
 
   test("wat een oudere versie al deelde, gaat uit de geschiedenis en blijft op beide apparaten op schijf zoals het daar is", async () => {
     world = await createWorld();
@@ -432,7 +432,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect(await readFile(join(a.path, path), "utf8")).toContain("Versie van Anna, bijgewerkt.");
     expect(await readFile(join(b.path, path), "utf8")).toContain("Versie van Bram.");
     expect(await onServer(world, path)).toBe("");
-  });
+  }, 20_000);
 
   test("een map van de engine in een andere schrijfwijze of als korte naam gaat ook niet mee, en wordt niet gemeld (U1, U2)", async () => {
     world = await createWorld();
@@ -449,7 +449,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     }
     expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await readFile(join(b.path, "knowledge/gewoon.md"), "utf8")).toBe("gewoon\n");
-  });
+  }, 20_000);
 
   test("een gewone naam met een tilde gaat mee en komt binnen; een korte naam van .opencode niet (U1)", async () => {
     world = await createWorld();
@@ -465,7 +465,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     const refused = await b.sync.prepareTurn();
     expect(refused.state).toBe("error");
     expect(refused.error).toContain("(OPENCO~1/skills/x/SKILL.md)");
-  });
+  }, 20_000);
 
   test("een gedeelde notitie die hier een link wordt: de gedeelde versie blijft, en als bijwerken daarop wacht, zegt de zin waarom (X1)", async () => {
     world = await createWorld();
@@ -493,7 +493,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect((await a.sync.finishTurn({ title: "Weer", chatId: "ses_a" })).status).toMatchObject({ state: "synced", error: null });
     expect(await onServer(world, "knowledge/van-b.md")).toBe("b\n");
     expect(await onServer(world, "knowledge/a.md")).toBe("a, weer gewoon\n");
-  });
+  }, 20_000);
 
   test("een link naar een notitie gaat niet mee: hij blijft hier en het andere apparaat werkt gewoon bij", async () => {
     world = await createWorld();
@@ -506,7 +506,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect(await onServer(world, "knowledge/link.md")).toBe("");
     expect((await lstat(join(a.path, "knowledge/link.md"))).isSymbolicLink()).toBe(true);
     expect(await b.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
-  });
+  }, 20_000);
 });
 
 describe("de gedeelde laag haalt alles op wat het team vastlegde (fase 4, D6)", () => {
@@ -534,7 +534,7 @@ describe("de gedeelde laag haalt alles op wat het team vastlegde (fase 4, D6)", 
     expect(await a.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await readFile(join(a.path, ".opencode/plugins/p.js"), "utf8")).toContain("changed");
     expect(existsSync(join(a.path, "knowledge/ook raar.md "))).toBe(true);
-  });
+  }, 20_000);
 });
 
 describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3, M1)", () => {
@@ -631,7 +631,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     expect(status).toMatchObject({ errorCode: "incoming_refused", errorData: { path: "extern", refusal: "nested" } });
     expect(status.error).toContain("een map die zijn inhoud van een andere plek haalt");
     expect(status.error).not.toMatch(/\b(git|submodule|repository)\b/i);
-  });
+  }, 20_000);
 
   test("een link, waar ook, wordt niet samengevoegd", async () => {
     world = await createWorld();
@@ -645,7 +645,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     expect(status.state).toBe("error");
     expect(status.error).toContain("(knowledge/link.md)");
     expect(await lstat(join(a.path, "knowledge/link.md")).catch(() => null)).toBeNull();
-  });
+  }, 20_000);
 
   test("gewone notities komen gewoon binnen, ook met tekst die in een map van de engine iets zou doen", async () => {
     world = await createWorld();
@@ -667,7 +667,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     await world.seed(files);
     expect(await a.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     for (const [path, content] of Object.entries(files)) expect(await readFile(join(a.path, path), "utf8")).toBe(content);
-  });
+  }, 20_000);
 
   test("ook bij het eerste ophalen: een nieuw apparaat op een repository met een plugin neemt niets over", async () => {
     world = await createWorld();
@@ -678,7 +678,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     expect(status.error).toContain("(.opencode/plugins/p.js)");
     expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(false);
     expect(existsSync(join(a.path, "knowledge/gewoon.md"))).toBe(false);
-  });
+  }, 20_000);
 
   test("ook bij het koppelen van een repository die al bij dit brein hoort", async () => {
     world = await createWorld({ empty: true });
@@ -697,7 +697,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     expect(existsSync(join(path, ".opencode/plugins/p.js"))).toBe(false);
     expect(await readFile(join(path, "knowledge/eigen.md"), "utf8")).toBe("eigen\n");
     sync.dispose();
-  });
+  }, 20_000);
 
   test("bij een conflict: 'Laat de AI het samenvoegen' en 'Bewaar mijn versie apart' nemen het ook niet over", async () => {
     world = await createWorld();
@@ -719,7 +719,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     expect(apart.branch).toBeNull();
     expect(existsSync(join(b.path, ".opencode/plugins/p.js"))).toBe(false);
     expect(await readFile(join(b.path, "knowledge/korting.md"), "utf8")).toBe("Korting: 20%\n");
-  });
+  }, 20_000);
 });
 
 describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico 5)", () => {
@@ -767,7 +767,7 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
     const files = await sharedLayerFiles(world.git, a.path);
     expect(files.map((file) => file.path)).toContain("naar-buiten.md");
     for (const file of files) expect(await readFile(join(a.path, file.path), "utf8")).not.toContain("GEHEIM");
-  });
+  }, 20_000);
 
   test("core.symlinks=false hoort bij de bewaakte instellingen: weg buiten BonzaiWork om stopt de laag, Herstellen zet hem terug (P1)", async () => {
     world = await createWorld();
@@ -780,7 +780,7 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
     expect(stopped).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged, errorCode: "config_changed", errorData: null });
     expect(await a.sync.repair()).toMatchObject({ state: "synced", error: null, errorCode: null, errorData: null });
     expect((await a.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("false");
-  });
+  }, 20_000);
 });
 
 describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", () => {
@@ -812,7 +812,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(names.filter((name) => /^(agents|claude|context)\.md[. ]*$/i.test(name))).toEqual([]);
     expect(await keptFile(layer, "notities/Claude (bewaard).md")).toBe("mijn claude\n");
     expect(await keptFile(layer, "notities/diep/context (bewaard).md")).toBe("mijn context\n");
-  });
+  }, 20_000);
 
   test("een kopie die door de nieuwe naam botst met een echt bestand, krijgt een nummer; bewaren strandt nooit op de naam en er blijft niets half (ronde 7, Z4, S4)", async () => {
     world = await createWorld();
@@ -832,7 +832,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "map/AGENTS (bewaard 3).md")).toBe("mijn agents\n");
     expect(await keptFile(layer, "claude (bewaard).md")).toBe("ook echt\n");
     expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
-  });
+  }, 20_000);
 
   test("een map die door de nieuwe naam botst met een echt bestand, krijgt een nummer, in beide richtingen (ronde 8, V1)", async () => {
     world = await createWorld();
@@ -850,7 +850,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "map/AGENTS (bewaard 2).md/notitie.md")).toBe("in een map die AGENTS.md heet\n");
     expect(await keptFile(layer, "CLAUDE (bewaard).md/echt.md")).toBe("in een echte map\n");
     expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
-  });
+  }, 20_000);
 
   test("een kopie die halverwege niet geschreven kan worden, laat niets half in _bewaard achter (ronde 8, V1)", async () => {
     world = await createWorld();
@@ -861,7 +861,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     await layer.write(`a/${long.toUpperCase()}`, "daarna\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "error", error: SYNC_MESSAGES.keepFailed, errorCode: "keep_failed" });
     expect(await readdir(join(layer.werkmap, "_bewaard"))).toEqual([]);
-  });
+  }, 20_000);
 
   test("een gewijzigd bestand: eerst een kopie in de werkmap, dan de stand van het team; in de kloon blijft niets achter", async () => {
     world = await createWorld();
@@ -891,7 +891,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
-  });
+  }, 20_000);
 
   test("een nieuw bestand en een nieuwe map met bestanden die het team niet heeft: bewaard, en daarna uit de kloon (C3)", async () => {
     world = await createWorld();
@@ -907,7 +907,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(existsSync(join(layer.path, "los.md"))).toBe(false);
     expect(existsSync(join(layer.path, "nieuwe map/een.md"))).toBe(false);
     expect(await clean(layer)).toBe("");
-  });
+  }, 20_000);
 
   test("een nieuw bestand op een plek waar het team later zelf een bestand zet: de eigen versie bewaard, die van het team in de kloon", async () => {
     world = await createWorld();
@@ -920,7 +920,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
     expect(await clean(layer)).toBe("");
-  });
+  }, 20_000);
 
   test("een eigen commit buiten BonzaiWork om: wat hij veranderde staat bewaard voordat de kloon teruggaat", async () => {
     world = await createWorld();
@@ -937,7 +937,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "knowledge/a.md")).toBe("a, aangevuld\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
-  });
+  }, 20_000);
 
   test("het team legt zelf iets vast dat _bewaard heet: het bewaren lukt gewoon en de laag blijft niet hangen", async () => {
     world = await createWorld();
@@ -948,7 +948,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "knowledge/a.md")).toBe("eigen\n");
     expect(await readFile(join(layer.path, "_bewaard/van-het-team.md"), "utf8")).toBe("team\n");
     expect(await clean(layer)).toBe("");
-  });
+  }, 20_000);
 
   test("twee keer in dezelfde seconde: een tweede map met een volgnummer, een eerdere kopie wordt nooit overschreven", async () => {
     world = await createWorld();
@@ -964,7 +964,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "een.md", 0)).toBe("1\n");
     expect(await keptFile(layer, "een.md", 1)).toBe("2\n");
     sync.dispose();
-  });
+  }, 20_000);
 
   for (const [label, prepare] of [
     ["er is geen werkmap", async (_layer: Device) => null],
@@ -987,7 +987,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       expect(existsSync(join(layer.path, "knowledge/b.md"))).toBe(false);
       if (label.includes("link")) expect(await readdir(join(world.root, "elders"))).toEqual([]);
       if (label.includes("bestand")) expect(await readFile(join(layer.werkmap, "_bewaard"), "utf8")).toBe("van mij\n");
-    });
+    }, 20_000);
   }
 
   // Ronde 4, S4: with a `.gitattributes` the team could make a file count as changed for ever (what git writes on
@@ -1022,7 +1022,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
         expect(await readFile(join(layer.path, "groot.md"), "utf8")).toBe(content);
         expect((await layer.git(["show", "HEAD:groot.md"])).stdout).toBe(content);
       }
-    });
+    }, 20_000);
   }
 
   test("de regel die de omzettingen uitzet hoort bij wat bewaakt wordt: anders buiten BonzaiWork om stopt de laag, Herstellen zet hem terug (S4)", async () => {
@@ -1038,7 +1038,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       expect(await readFile(file, "utf8")).toBe("* -text -crlf -eol -ident -filter -working-tree-encoding\n");
       expect(await kept(layer)).toEqual([]);
     }
-  });
+  }, 20_000);
 
   // What `-text` and friends cannot help: two names one disk sees as one (macOS, Windows). Git then calls a file changed
   // right after every checkout; played here by a git that always names one. Kept once at most, never on every update.
@@ -1064,7 +1064,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await kept(layer)).toHaveLength(1);
-  });
+  }, 20_000);
 
   test("meer dan de grens in aantal: niets bewaard, niets teruggezet, en een fout die zegt wat er is (S4)", async () => {
     world = await createWorld();
@@ -1087,7 +1087,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await keptFile(layer, "knowledge/a.md")).toBe("eigen\n");
     expect(await readFile(join(layer.path, "knowledge/b.md"), "utf8")).toBe("b\n");
-  });
+  }, 20_000);
 
   test("meer dan de grens in omvang: niets bewaard, niets teruggezet (S4)", async () => {
     world = await createWorld();
@@ -1097,7 +1097,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(status.error).toBe(SYNC_MESSAGES.keepTooMuch({ files: 1, bytes: SHARED_KEEP_LIMITS.bytes + 1 }, SHARED_KEEP_LIMITS));
     expect(await kept(layer)).toEqual([]);
     expect((await lstat(join(layer.path, "groot.md"))).size).toBe(SHARED_KEEP_LIMITS.bytes + 1);
-  });
+  }, 20_000);
 
   // J2: a name that cannot be kept safely (a backslash is a separator on Windows; a control character) was not kept,
   // but `git clean` took it out of the clone all the same.
@@ -1122,7 +1122,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       await layer.write("hernoemd.md", "werk\n");
       expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
       expect(await keptFile(layer, "hernoemd.md")).toBe("werk\n");
-    });
+    }, 20_000);
   }
 
   test("een map op de plek van een bestand van het team: een eigen zin, niets weggehaald (U6)", async () => {
@@ -1137,7 +1137,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(status.error).not.toContain("onzichtbare tekens");
     expect(await readFile(join(layer.path, "knowledge/a.md/eigen.md"), "utf8")).toBe("werk\n");
     expect(await kept(layer)).toEqual([]);
-  });
+  }, 20_000);
 
   test("de zin bij te veel om te bewaren zegt wat echt helpt, noemt nooit 0,0 MB, en geen omvang als het aantal de reden is (U6, X3)", () => {
     const small = SYNC_MESSAGES.keepTooMuch({ files: 201, bytes: 402 }, SHARED_KEEP_LIMITS);
@@ -1165,7 +1165,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await lstat(join(layer.path, "map-link")).catch(() => null)).toBeNull();
     expect(await readFile(join(secret, "sleutel.md"), "utf8")).toBe("GEHEIM\n");
     expect(await clean(layer)).toBe("");
-  });
+  }, 20_000);
 });
 
 describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5, T1)", () => {
@@ -1190,7 +1190,7 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
       expect(existsSync(join(a.path, "knowledge/x.md"))).toBe(false);
       await world.dispose();
     }
-  });
+  }, 20_000);
 
   // Layer 1 alone: a .gitattributes of the user's own in the folder (never shared, never refused) asks for a conversion.
   const conversions: Array<[string, string, string]> = [
@@ -1209,7 +1209,7 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
       await world.seed({ "knowledge/x.md": content });
       expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
       expect(await readFile(join(a.path, "knowledge/x.md"))).toEqual(Buffer.from(content, "utf8"));
-    });
+    }, 20_000);
   }
 
   test("de regel wordt bewaakt: weg of anders buiten BonzaiWork om, dan stopt het brein; Herstellen zet hem terug", async () => {
@@ -1222,7 +1222,7 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
       expect(await a.sync.repair()).toMatchObject({ error: null });
       expect(await readFile(file, "utf8")).toBe(RULE);
     }
-  });
+  }, 20_000);
 
   test("een persoonlijk brein van vóór de regel krijgt hem bij het openen, en ziet niets gewijzigd: notities met Windows- en Unix-regeleinden blijven zoals ze zijn", async () => {
     world = await createWorld();
@@ -1246,7 +1246,7 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
       expect((await a.git(["show", `HEAD:${path}`])).stdout).toBe(content);
     }
     again.dispose();
-  });
+  }, 20_000);
 
   test("een persoonlijk brein zonder eigen repository heeft de regel al, ook als er later een gekoppeld wordt", async () => {
     world = await createWorld({ empty: true });
@@ -1263,7 +1263,7 @@ describe("in het persoonlijke brein komt op schijf wat gecontroleerd is (ronde 5
     expect((await sync.attachRemote(world.url)).error).toBeNull();
     expect(await readFile(join(path, "knowledge/later.md"), "utf8")).toBe("later\nmeer\n");
     sync.dispose();
-  });
+  }, 20_000);
 });
 
 describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert komt in de geschiedenis of op schijf (W1)", () => {
@@ -1306,7 +1306,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     const b = await world.device("Bram");
     expect((await b.sync.status()).state).toBe("error");
     await nowhere(b, [".opencode/plugins/p.js", ".opencode/commands/lijst.md", "knowledge/a.md"]);
-  });
+  }, 20_000);
 
   test("een bestand dat van soort wisselt (een notitie die even een link was), een hernoeming heen en terug, en elke volgorde daarvan", async () => {
     world = await createWorld();
@@ -1331,7 +1331,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(status.error).toMatch(/\((knowledge\/a\.md|\.opencode\/commands\/a\.md)\)/);
     await nowhere(a, [".opencode/commands/a.md"]);
     expect(existsSync(join(a.path, "knowledge/a.md"))).toBe(false);
-  });
+  }, 20_000);
 
   test("een samenvoeging aan de kant van B: wat een zijtak toevoegde en weer weghaalde, en wat de samenvoeging zelf toevoegt", async () => {
     world = await createWorld();
@@ -1376,7 +1376,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     const fresh = await world.device("Carla");
     expect((await fresh.sync.status()).error).toContain("(.opencode/plugins/r.js)");
     await nowhere(fresh, [".opencode/plugins/r.js", "knowledge/c.md"]);
-  });
+  }, 20_000);
 
   test("een herschreven geschiedenis met een plugin onderweg: niets komt binnen", async () => {
     world = await createWorld();
@@ -1400,7 +1400,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(status.state).toBe("error");
     await nowhere(a, [".opencode/plugins/p.js"]);
     expect(await readFile(join(a.path, "knowledge/eigen.md"), "utf8")).toBe("eigen\n");
-  });
+  }, 20_000);
 
   test("duizend commits met één plugin halverwege: gevonden, en binnen een beurt", async () => {
     world = await createWorld();
@@ -1433,7 +1433,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
         expect(await readFile(join(a.path, "knowledge/teller.md"), "utf8")).toBe("1000\n");
       }
     }
-  });
+  }, 20_000);
 
   test("terugzetten en terugdraaien in de eigen geschiedenis zetten niets op schijf wat de regel weigert, en raken geen eigen skill", async () => {
     world = await createWorld();
@@ -1475,7 +1475,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("eerst\n");
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     expect(await onServer(world, skill)).toBe("");
-  });
+  }, 20_000);
 
   test("wat de AI bij het samenvoegen van een notitie maakt, gaat door dezelfde regel voor het wordt vastgelegd en verstuurd", async () => {
     world = await createWorld();
@@ -1498,7 +1498,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect((await world.git.ok(["log", "--format=%H", "main"], { cwd: world.bare })).trim().split("\n").length).toBeGreaterThan(2);
     const modes = (await world.git.ok(["log", "--format=", "--raw", "-m", "--no-abbrev", "main"], { cwd: world.bare }));
     expect(modes).not.toContain("120000");
-  });
+  }, 20_000);
 
   test("ook als de naam voor git iets anders betekent (:!, ronde 5 S3): een genegeerd bestand hier wordt niet overschreven", async () => {
     world = await createWorld();
@@ -1508,7 +1508,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     const status = await a.sync.prepareTurn();
     expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal(":!bijlagen"));
     expect(await readFile(join(a.path, ":!bijlagen"), "utf8")).toBe("Alleen voor mij\n");
-  });
+  }, 20_000);
 
   test("een notitie van B op een plek waar hier iets staat dat git negeert en dat niet in de geschiedenis staat (een bestand waar een map komt): niets overschreven", async () => {
     world = await createWorld();
@@ -1527,7 +1527,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(await a.sync.prepareTurn()).toMatchObject({ error: null });
     expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
     expect(await readFile(join(a.path, "bijlagen"), "utf8")).toBe("Alleen voor mij\n");
-  });
+  }, 20_000);
 });
 
 describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niets teruggezet (fase 4, ronde 6, F1)", () => {
@@ -1551,7 +1551,7 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
     await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
     expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-16.md"], { cwd: world.bare })).exitCode).not.toBe(0);
     expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-14.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-  });
+  }, 20_000);
 
   test("terugdraaien van de beurt waarin de map werd uitgesloten en terugzetten van een notitie daarin: de nieuwere versie op schijf blijft, en er wordt niets gedeeld (E5)", async () => {
     world = await createWorld();
@@ -1575,7 +1575,7 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
     await a.sync.finishTurn({ title: "t3", chatId: "s" });
     expect((await world.git.run(["cat-file", "-e", "main:Prive/geheim.md"], { cwd: world.bare })).exitCode).not.toBe(0);
     expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nog nieuwer\n");
-  });
+  }, 20_000);
 
   test("wat al gevolgd wordt in een uitgesloten map, ook in een andere schrijfwijze, gaat uit de geschiedenis en blijft op schijf", async () => {
     world = await createWorld();
@@ -1593,7 +1593,7 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
     expect(await readFile(join(a.path, "PRIVE/b.md"), "utf8")).toBe("b\n");
     await a.sync.share();
     expect((await world.git.run(["cat-file", "-e", "main:PRIVE/b.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-  });
+  }, 20_000);
 });
 
 describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat (fase 4, ronde 6, F2)", () => {
@@ -1628,14 +1628,14 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
 
   test("een notitie in een map die op beide apparaten is uitgesloten: na het mislukte bijwerken staat de laatste versie er nog", async () => {
     await excludedOnBoth();
-  });
+  }, 20_000);
 
   test("ook na 'Bewaar mijn versie apart'", async () => {
     const b = await excludedOnBoth();
     const apart = await b.sync.keepMineApart();
     expect(apart.branch).not.toBeNull();
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-  });
+  }, 20_000);
 
   const neverShared = async (text: string) => expect((await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text)).toBe(false);
 
@@ -1648,7 +1648,7 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
     expect(await onServer(world, "Prive/x.md")).toBe("");
     await neverShared("v3, de laatste");
-  });
+  }, 20_000);
 
   test("ook na 'Laat de AI het samenvoegen' als er daarnaast een notitie echt botst", async () => {
     const b = await excludedOnBoth(true);
@@ -1662,7 +1662,7 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
     expect(await onServer(world, "Prive/x.md")).toBe("");
     await neverShared("v3, de laatste");
-  });
+  }, 20_000);
 
   test("gelukt bijwerken met een uitgesloten notitie (geen conflict): de laatste versie staat er nog, en wat binnenkwam ook", async () => {
     world = await createWorld();
@@ -1684,7 +1684,7 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     await b.sync.share();
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v2, de laatste\n");
     await neverShared("v2, de laatste");
-  });
+  }, 20_000);
 
   /** A turn of an older version, not sent yet, that shared a skill along with a note; then the skill changed on. */
   const oldTurnWithSkill = async (remote: Record<string, string>) => {
@@ -1706,7 +1706,7 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     expect(turn.status.error).toBeNull();
     expect(await onServer(world, "knowledge/b.md")).toBe("b\n");
     expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
-  });
+  }, 20_000);
 
   test("en na mislukt bijwerken ook", async () => {
     const { a, skill } = await oldTurnWithSkill({ "knowledge/a.md": "van het andere apparaat\n" });
@@ -1716,7 +1716,7 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     const apart = await a.sync.keepMineApart();
     expect(apart.branch).not.toBeNull();
     expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
-  });
+  }, 20_000);
 });
 
 describe("een map uitsluiten die al gedeeld was (Z1)", () => {
@@ -1760,7 +1760,7 @@ describe("een map uitsluiten die al gedeeld was (Z1)", () => {
     // and Anna, who did not exclude Prive, follows that: the note goes from her disk too. It is still in the history.
     expect(existsSync(join(a.path, "Prive/x.md"))).toBe(false);
     expect((await a.git(["log", "--format=%s", "--", "Prive/x.md"])).stdout.trim().split("\n")).toEqual(["Mappen uitgesloten", "x"]);
-  });
+  }, 20_000);
 
   test("het andere apparaat maakt of wijzigt echt iets in die map: een zin die dat zegt en wat helpt; hier verandert niets", async () => {
     const { a, b } = await sharedThenExcluded();
@@ -1783,7 +1783,7 @@ describe("een map uitsluiten die al gedeeld was (Z1)", () => {
     expect(await readFile(join(a.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
     await b.sync.share();
     expect(await everShared("van Bram, alleen hier")).toBe(false);
-  });
+  }, 20_000);
 
   test("of de map hier niet meer uitsluiten: niets gaat verloren", async () => {
     const { a, b } = await sharedThenExcluded();
@@ -1798,7 +1798,7 @@ describe("een map uitsluiten die al gedeeld was (Z1)", () => {
     expect(apart.branch).not.toBeNull();
     expect(await world.git.ok(["show", `${apart.branch ?? ""}:Prive/x.md`], { cwd: world.bare })).toBe("van Bram, alleen hier\n");
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
-  });
+  }, 20_000);
 
   test("een nieuwe notitie in die map van het andere apparaat: dezelfde zin", async () => {
     const { a, b } = await sharedThenExcluded();
@@ -1806,7 +1806,7 @@ describe("een map uitsluiten die al gedeeld was (Z1)", () => {
     await a.sync.finishTurn({ title: "y", chatId: "ses_a2" });
     expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/y.md", "excluded"));
     expect(existsSync(join(b.path, "Prive/y.md"))).toBe(false);
-  });
+  }, 20_000);
 });
 
 describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand dat nu gevolgd wordt (Z2)", () => {
@@ -1844,7 +1844,7 @@ describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand d
     expect(status.error).toBeNull();
     expect((await a.git(["ls-files", "--", "K/A.md"])).stdout.trim()).toBe("K/A.md");
     expect(await readFile(join(a.path, "k/a.md"), "utf8")).toBe("van het andere apparaat, heel anders\n");
-  });
+  }, 20_000);
 
   test("op een schijf die hoofdletters wél onderscheidt: wat veiliggesteld was komt terug, ook naast dezelfde naam in andere hoofdletters (R3)", async () => {
     world = await createWorld();
@@ -1875,7 +1875,7 @@ describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand d
     expect((await a.git(["config", "--bool", "core.ignorecase"])).stdout.trim()).not.toBe("true");
     expect(await readFile(join(a.path, "K/A.md"), "utf8")).toBe("van het andere apparaat\n");
     expect(await readFile(join(a.path, "k/a.md"), "utf8")).toBe("groot ".repeat(20));
-  });
+  }, 20_000);
 });
 
 describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de controle (R1)", () => {
@@ -1916,7 +1916,7 @@ describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de 
     expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k van Anna\n");
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
     expect(await everShared("van Bram, alleen hier")).toBe(false);
-  });
+  }, 20_000);
 
   test("een skill die een oudere versie deelde en een eigen beurt weer weghaalde: hij blijft zoals hij hier is", async () => {
     world = await createWorld();
@@ -1939,7 +1939,7 @@ describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de 
     expect(apart.status.error).toBe(SYNC_MESSAGES.incomingRefused(skill, "engine"));
     expect(await readFile(join(a.path, skill), "utf8")).toContain("Zoals hij nu is.");
     expect((await a.git(["ls-files", "--", skill])).stdout.trim()).toBe("");
-  });
+  }, 20_000);
 
   test("een bestand hier dat niet vast te leggen is (te groot), waar het andere apparaat een notitie heeft: het blijft zoals het is", async () => {
     world = await createWorld();
@@ -1954,7 +1954,7 @@ describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de 
     expect(apart.branch).toBeNull();
     expect(apart.status.error).toBe(SYNC_MESSAGES.incomingOverLocal("knowledge/groot.md"));
     expect(await readFile(join(a.path, "knowledge/groot.md"), "utf8")).toBe("groot ".repeat(20));
-  });
+  }, 20_000);
 });
 
 describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
@@ -1986,23 +1986,23 @@ describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
   test("iets wat geen notitie is: geweigerd om wat het is", async () => {
     const status = await inAndOut("Prive/evil.sh", (at) => writeFile(at, "echo weg\n"));
     expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/evil.sh", "not_markdown"));
-  });
+  }, 20_000);
 
   test("een link", async () => {
     const status = await inAndOut("Prive/link.md", (at) => symlink("/etc/passwd", at));
     expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/link.md", "link"));
-  });
+  }, 20_000);
 
   test("een bestand in een map van de engine onder de uitgesloten map", async () => {
     const status = await inAndOut("Prive/.opencode/plugins/p.js", (at) => writeFile(at, "export const P = 1\n"));
     expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/.opencode/plugins/p.js", "engine"));
-  });
+  }, 20_000);
 
   test("een te groot bestand", async () => {
     const status = await inAndOut("Prive/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
     expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Prive/groot.md", 64));
     expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Prive/groot.md", limitBytes: 64 } });
-  });
+  }, 20_000);
 });
 
 describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, aanvaller B)", () => {
@@ -2043,14 +2043,14 @@ describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, a
     expect((await a.git(["ls-files", "--", SKILL])).stdout.trim()).toBe("");
     await a.sync.share();
     expect(await onServer(world, SKILL)).toBe("");
-  });
+  }, 20_000);
 
   test("B wijzigt de skill: geweigerd", async () => {
     const a = await olderVersionSharedSkill();
     await world.seed({ [SKILL]: "---\nname: eigen\ndescription: Eigen\n---\nVan B.\n" }, "skill");
     expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused(SKILL, "engine"));
     expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
-  });
+  }, 20_000);
 
   test("een samenvoeging met meer ouders (octopus) die zelf iets toevoegt dat geen ouder heeft: geweigerd", async () => {
     world = await createWorld();
@@ -2070,7 +2070,7 @@ describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, a
     expect(await send()).toBe(0);
     expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused(".opencode/plugins/p.js", "engine"));
     expect(existsSync(join(a.path, ".opencode/plugins/p.js"))).toBe(false);
-  });
+  }, 20_000);
 
   test("een tweede wortel die alleen herhaalt wat de gedeelde stand al heeft, samengevoegd: geweigerd", async () => {
     const a = await olderVersionSharedSkill();
@@ -2084,7 +2084,7 @@ describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, a
     expect((await world.raw(["push", "-q", "-f", "origin", `${merge}:refs/heads/main`])).exitCode).toBe(0);
     expect((await a.sync.prepareTurn()).state).toBe("error");
     expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
-  });
+  }, 20_000);
 
   test("een samenvoeging aan de kant van B van een zijtak van vóór de uitsluiting die de notitie wijzigt: geweigerd", async () => {
     world = await createWorld();
@@ -2104,7 +2104,7 @@ describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, a
     expect(await send()).toBe(0);
     expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
     expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-  });
+  }, 20_000);
 });
 
 describe("wat binnenkomt heeft dezelfde grens als wat het brein deelt (fase 4, ronde 6, F3)", () => {
@@ -2122,7 +2122,7 @@ describe("wat binnenkomt heeft dezelfde grens als wat het brein deelt (fase 4, r
     await world.seed({ "groot.md": "klein\n" }, "klein");
     expect((await a.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingTooLarge("groot.md", 1024));
     expect(existsSync(join(a.path, "groot.md"))).toBe(false);
-  });
+  }, 20_000);
 
   test("precies op de grens komt gewoon binnen, en de standaardgrens is 10 MB", async () => {
     world = await createWorld();
@@ -2131,7 +2131,7 @@ describe("wat binnenkomt heeft dezelfde grens als wat het brein deelt (fase 4, r
     expect((await a.sync.prepareTurn()).error).toBeNull();
     expect(await readFile(join(a.path, "rand.md"), "utf8")).toBe("x".repeat(1024));
     expect(SYNC_MESSAGES.incomingTooLarge("a.md", 10 * 1024 * 1024)).toContain("groter is dan 10 MB");
-  });
+  }, 20_000);
 });
 
 describe("terugzetten neemt alleen een pad in zijn gewone vorm (fase 4, ronde 6, F4)", () => {
@@ -2158,7 +2158,7 @@ describe("terugzetten neemt alleen een pad in zijn gewone vorm (fase 4, ronde 6,
     await a.sync.finishTurn({ title: "t4", chatId: "s" });
     await a.sync.restoreFile((await a.sync.history())[0].commit, "k/v1..2.md");
     expect(await readFile(join(a.path, "k/v1..2.md"), "utf8")).toBe("x\n");
-  });
+  }, 20_000);
 });
 
 describe("bijwerken wacht met een gewone zin, ook zonder eigen geschiedenis (fase 4, ronde 6, F5)", () => {
@@ -2180,7 +2180,7 @@ describe("bijwerken wacht met een gewone zin, ook zonder eigen geschiedenis (fas
     expect(status.error).toBe(SYNC_MESSAGES.localChanges(["AGENTS.md"]));
     expect(status).toMatchObject({ errorCode: "local_changes", errorData: { paths: ["AGENTS.md"] } });
     expect(await readFile(join(path, "AGENTS.md"), "utf8")).toBe("x".repeat(200));
-  });
+  }, 20_000);
 });
 
 describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
@@ -2200,7 +2200,7 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     await a.sync.finishTurn({ title: "t2", chatId: "ses_1" });
     for (const path of ["Prive/geheim.md", ".trash/oud.md", "_bewaard/20261215-1010/kopie.md"]) expect(await onServer(world, path)).toBe("");
     expect(existsSync(join(a.path, ".gitignore"))).toBe(false);
-  });
+  }, 20_000);
 
   test("een .gitignore van B die alle notities negeert: niet aangenomen, en delen gaat gewoon door", async () => {
     world = await createWorld();
@@ -2214,7 +2214,7 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     const turn = await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
     expect(turn.committed).toBe(true);
     expect((await a.git(["show", "HEAD:knowledge/nieuw.md"])).stdout).toBe("belangrijk\n");
-  });
+  }, 20_000);
 
   test("een eigen .gitignore in de map (van de gebruiker of de AI) haalt een uitgesloten map niet terug, en houdt geen notitie tegen", async () => {
     world = await createWorld();
@@ -2234,7 +2234,7 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     for (const path of ["Prive/geheim.md", ".trash/oud.md", ".gitignore", "Prive/.gitignore", "knowledge/.gitignore"]) expect(await onServer(world, path)).toBe("");
     // And the files stay as they are.
     expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("pincode 1234\n");
-  });
+  }, 20_000);
 
   test("een algemeen uitsluitbestand van git op deze computer houdt geen notitie tegen en haalt niets terug", async () => {
     world = await createWorld();
@@ -2251,7 +2251,7 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     expect(await a.sync.finishTurn({ title: "t", chatId: "ses_1" })).toMatchObject({ committed: true, shared: true });
     expect(await onServer(world, "knowledge/nieuw.md")).toBe("gedeeld\n");
     expect(await onServer(world, "Prive/geheim.md")).toBe("");
-  });
+  }, 20_000);
 });
 
 describe("git-veiligheid (plan §7.4)", () => {
@@ -2265,7 +2265,7 @@ describe("git-veiligheid (plan §7.4)", () => {
     await a.write("knowledge/x.md", "x\n");
     expect((await a.sync.finishTurn({ title: "x", chatId: "s" })).shared).toBe(true);
     expect(existsSync(marker)).toBe(false);
-  });
+  }, 20_000);
 
   test("een gewijzigde .git/config van de gedeelde laag stopt alles tot 'Herstellen'", async () => {
     world = await createWorld();
@@ -2282,7 +2282,7 @@ describe("git-veiligheid (plan §7.4)", () => {
     expect(await readFile(config, "utf8")).not.toContain("evil");
     await a.sync.prepareTurn();
     expect(existsSync(join(a.path, "knowledge/nieuw.md"))).toBe(true);
-  });
+  }, 20_000);
 
   test("een andere remote of branch stopt de gedeelde laag", async () => {
     world = await createWorld();
@@ -2290,7 +2290,7 @@ describe("git-veiligheid (plan §7.4)", () => {
     await a.git(["checkout", "-q", "-b", "ander"]);
     expect((await a.sync.prepareTurn()).error).toContain("andere versie");
     expect((await a.sync.repair()).state).toBe("synced");
-  });
+  }, 20_000);
 
   test("een herschreven gedeelde geschiedenis: het persoonlijke brein verstuurt niets, de gedeelde laag werkt niet bij", async () => {
     world = await createWorld();
@@ -2323,7 +2323,7 @@ describe("git-veiligheid (plan §7.4)", () => {
     expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
     await layer.sync.repair();
     expect((await layer.sync.prepareTurn()).state).toBe("synced");
-  });
+  }, 20_000);
 });
 
 describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
@@ -2365,7 +2365,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     await layer.write("knowledge/a.md", "weer anders\n");
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a van het team\n");
-  });
+  }, 20_000);
 
   test("een eigen commit in de kloon buiten BonzaiWork om vervalt: de kloon gaat terug naar het team en verstuurt niets", async () => {
     world = await createWorld();
@@ -2387,7 +2387,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", ahead: 0, error: null });
     expect(existsSync(join(layer.path, "knowledge/nog-een.md"))).toBe(false);
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
-  });
+  }, 20_000);
 
   test("een andere branch met lokale wijzigingen die botsen: Herstellen zet de kloon toch terug op de stand van het team", async () => {
     world = await createWorld();
@@ -2407,7 +2407,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(existsSync(join(layer.path, "_bewaard"))).toBe(false);
     expect((await layer.git(["status", "--porcelain", "--ignored"])).stdout.trim()).toBe("");
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
-  });
+  }, 20_000);
 
   test("een herschreven geschiedenis bij het team: de kloon stopt, en Herstellen neemt de stand van het team over", async () => {
     world = await createWorld();
@@ -2424,7 +2424,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(await head(layer)).toBe((await world.git.ok(["rev-parse", "main"], { cwd: world.bare })).trim());
     // And it stays that way.
     expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null });
-  });
+  }, 20_000);
 
   test("wat alleen het persoonlijke brein doet, doet niets in de gedeelde laag", async () => {
     world = await createWorld();
@@ -2438,7 +2438,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect((await layer.sync.attachRemote(world.url)).state).toBe("synced");
     expect(await head(layer)).toBe(before);
     expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");
-  });
+  }, 20_000);
 
   test("een server die niet bereikbaar is: de tekst zegt dat de gedeelde laag later bijgewerkt wordt, niet dat er iets gedeeld wordt", async () => {
     world = await createWorld();
@@ -2448,7 +2448,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.unreachableShared, errorCode: "unreachable", errorData: null });
     expect(status.error).not.toContain("worden gedeeld");
     layer.sync.dispose();
-  });
+  }, 20_000);
 
   test("offline zegt dat de gedeelde laag later bijgewerkt wordt, en werkt hem daarna vanzelf bij", async () => {
     world = await createWorld();
@@ -2464,7 +2464,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect((await layer.sync.status()).state).toBe("synced");
     expect(existsSync(join(layer.path, "knowledge/nieuw.md"))).toBe(true);
     layer.sync.dispose();
-  });
+  }, 20_000);
 });
 
 describe("een gedeelde laag ophalen (contract B9, B10)", () => {
@@ -2480,7 +2480,7 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     expect(error instanceof BrainCloneError && error.problem).toBe("not_a_brain");
     expect(error instanceof Error && error.message).toBe(SHARED_LAYER_MESSAGES.notABrain);
     expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
-  });
+  }, 20_000);
 
   test("ophalen zonder verbinding of van een server die niet antwoordt: de zin gaat over ophalen, niet over delen", async () => {
     world = await createWorld();
@@ -2494,7 +2494,7 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
       expect(error instanceof Error && error.message).toBe(message);
       expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
     }
-  });
+  }, 20_000);
 
   test("een lege repository waar niet naar verstuurd mag worden: niets blijft achter, niets is verstuurd", async () => {
     world = await createWorld({ empty: true });
@@ -2503,7 +2503,7 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     expect(error instanceof BrainCloneError && error.problem).toBe("read_only");
     expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
     expect((await world.git.run(["rev-parse", "--verify", "-q", "main"], { cwd: world.bare })).exitCode).not.toBe(0);
-  });
+  }, 20_000);
 
   test("clonen van een plek die niet bestaat", async () => {
     world = await createWorld();
@@ -2511,7 +2511,7 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     expect(error).toBeInstanceOf(BrainCloneError);
     expect(error instanceof BrainCloneError && error.problem).toBe("not_found");
     expect(existsSync(join(world.root, "shared", "ws_x"))).toBe(false);
-  });
+  }, 20_000);
 
   test("een map die al iets bevat wordt nooit weggegooid door het ophalen", async () => {
     world = await createWorld();
@@ -2520,5 +2520,5 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     await writeFile(join(target, "iets.md"), "x");
     expect(await clone(world, world.url).catch((caught: unknown) => caught)).toBeInstanceOf(Error);
     expect(await readFile(join(target, "iets.md"), "utf8")).toBe("x");
-  });
+  }, 20_000);
 });

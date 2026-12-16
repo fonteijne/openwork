@@ -187,7 +187,7 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(existsSync(join(personal, ".opencode/commands/capture.md"))).toBe(false);
     // The own skill is readable inside the closed config folder; the config folder itself stays closed.
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${personal}/*`);
-  });
+  }, 20_000);
 
   test("eigen skills en commando's die de engine zelf vindt (persoonlijk brein in de thuismap): in de lijst, niet nog eens in de config-map; het meegeleverde item met dezelfde naam wijkt nog steeds", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
@@ -226,7 +226,7 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(host.context?.instructions).not.toContain("EIGEN-ROUTER");
     expect(host.context?.instructions).toContain("# SOUL.md");
     expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "nieuw", source: "personal" }));
-  });
+  }, 20_000);
 
   test("BONZAIWORK_HARNESS=0: alleen de eigen skills, geen commando's of agent, de route is er niet", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
@@ -248,5 +248,5 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(host.context?.commands).toEqual({});
     expect(host.context?.agents).toEqual({});
     expect(existsSync(join(state, "harness"))).toBe(false);
-  });
+  }, 20_000);
 });

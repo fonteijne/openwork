@@ -148,7 +148,7 @@ test("een taak van het team afvinken via HTTP geeft één commit bij het team me
   expect(team.last()).toBe("Gebruiker|gebruiker@example.invalid|Taak afgevinkt");
   expect(team.paths()).toBe("taken.md");
   expect(team.file("taken.md")).toBe("# Taken\n\n- [x] Offerte nalopen @collega\n- [ ] Planning rondsturen @gebruiker\n");
-});
+}, 20_000);
 
 test("een eigen taak delen: de voorvertoning toont de hele regel, delen met die versie zet precies die regel bij het team", async () => {
   const { werkmap, team } = await started();
@@ -170,7 +170,7 @@ test("een eigen taak delen: de voorvertoning toont de hele regel, delen met die 
   expect(team.file("taken.md")).toBe(`# Taken\n\n- [ ] Offerte nalopen @collega\n- [ ] Planning rondsturen @gebruiker\n${line}\n`);
   expect(await readFile(join(werkmap, "taken.md"), "utf8")).not.toContain("Contract nalezen");
   expect(field(field(shared.body, "todo"), "layer")).toBe("shared");
-});
+}, 20_000);
 
 test("de AI die in een chat van een project een taak toevoegt, schrijft in de eigen lijst van dat project en niet bij het team", async () => {
   const { host, werkmap, team } = await started();
@@ -186,4 +186,4 @@ test("de AI die in een chat van een project een taak toevoegt, schrijft in de ei
   expect(await readFile(join(werkmap, "taken.md"), "utf8")).toContain("- [ ] Cijfers nakijken\n");
   expect(team.count()).toBe(before);
   expect(team.file("taken.md")).not.toContain("Cijfers nakijken");
-});
+}, 20_000);

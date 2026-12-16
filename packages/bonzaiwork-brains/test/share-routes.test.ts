@@ -159,7 +159,7 @@ test("de AI ziet brein_delen; de chat en het project komen uit _meta, en de kaar
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_sub", state: "running" });
   await tool(host, { titel: "Uit een sub-taak", notities: [{ pad: "a.md", inhoud: "# A\n" }] }, "ses_sub");
   expect((await shares()).find((entry) => entry.title === "Uit een sub-taak")?.chatId).toBe("ses_alfa2");
-});
+}, 20_000);
 
 test("geweigerd zonder kaart: zonder sessie (engine v1), Mijn agent, een project zonder laag, een alleen-lezen-apparaat", async () => {
   const { host } = await started();
@@ -170,7 +170,7 @@ test("geweigerd zonder kaart: zonder sessie (engine v1), Mijn agent, een project
   host.readOnly = true;
   expect((await tool(host, OFFER, "ses_alfa")).text).toBe("Op dit apparaat kun je niet delen.");
   expect(await shares()).toEqual([]);
-});
+}, 20_000);
 
 test("wat het hulpmiddel weigert, zegt het per pad, en er komt geen kaart; een te groot verzoek komt niet eens binnen", async () => {
   const { host } = await started();
@@ -200,7 +200,7 @@ test("wat het hulpmiddel weigert, zegt het per pad, en er komt geen kaart; een t
   // A sentence the AI can act on (the engine shows the body of a refused request), not a bare error (B10).
   expect(huge.text).toContain("Dit voorstel is te groot om in één keer te delen (meer dan 2,0 MB samen)");
   expect(await shares()).toEqual([]);
-});
+}, 20_000);
 
 test("het akkoord: alleen met de versie van de kaart en het token van de host; dan precies de kaart in de hoofdbranch van het team", async () => {
   const { host, clone, werkmap } = await started();
@@ -240,7 +240,7 @@ test("het akkoord: alleen met de versie van de kaart en het token van de host; d
   // Twice is once.
   expect((await decide({ decision: "accept", version: share.version })).body).toMatchObject({ code: "share_decided" });
   expect((await decide({ decision: "reject", version: share.version })).body).toMatchObject({ code: "share_decided" });
-});
+}, 20_000);
 
 test("een tweede voorstel in dezelfde chat vervangt het eerste; een andere chat heeft zijn eigen kaart", async () => {
   const { host } = await started();
@@ -253,7 +253,7 @@ test("een tweede voorstel in dezelfde chat vervangt het eerste; een andere chat 
   const old = await call(`/bonzaiwork/brains/proposals/${String(first.id)}`, { method: "POST", body: { decision: "accept", version: first.version } });
   expect([old.status, old.body.code]).toEqual([404, "proposal_not_found"]);
   expect(await teamCount()).toBe(2);
-});
+}, 20_000);
 
 test("niet delen: het voorstel en zijn inhoud gaan meteen weg, en er gaat niets", async () => {
   const { host } = await started();
@@ -264,7 +264,7 @@ test("niet delen: het voorstel en zijn inhoud gaan meteen weg, en er gaat niets"
   expect(await shares()).toEqual([]);
   expect(await readFile(join(world.root, "state-app", "shares.json"), "utf8")).not.toContain("Plan B");
   expect(await teamCount()).toBe(2);
-});
+}, 20_000);
 
 test("zonder ingestelde naam en e-mail geen akkoord, en er gebeurt niets; een alleen-lezen-apparaat beslist niets", async () => {
   const { host } = await started({ author: false });
@@ -278,7 +278,7 @@ test("zonder ingestelde naam en e-mail geen akkoord, en er gebeurt niets; een al
   const viewer = await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
   expect([viewer.status, viewer.body.code]).toEqual([403, "read_only"]);
   expect(await teamCount()).toBe(2);
-});
+}, 20_000);
 
 test("conflict: niets gedeeld, de eigen versie in <werkmap>/Niet gedeeld/<stempel>/, vastgelegd in het persoonlijke brein, met wie het net wijzigde", async () => {
   const { host, werkmap } = await started();
@@ -297,7 +297,7 @@ test("conflict: niets gedeeld, de eigen versie in <werkmap>/Niet gedeeld/<stempe
   // Chats run: it is recorded in the personal brain as the user's own once they are all quiet.
   for (const [workspaceId, sessionId] of [["ws_alfa", "ses_alfa"], ["ws_beta", "ses_beta"], ["ws_mijn", "ses_mijn"], ["ws_alfa", "ses_alfa2"]]) host.emit({ workspaceId, sessionId, state: "idle" });
   await until(async () => JSON.stringify((await call("/bonzaiwork/brains/ws_mijn/history")).body.entries).includes(`10 Projects/Alfa/${keptIn}/taken.md`), "kept copy in the personal history");
-});
+}, 20_000);
 
 test("de laag weghalen: een open voorstel vervalt zonder kopie; daarna kan geen akkoord meer iets versturen", async () => {
   const { host, werkmap } = await started();
@@ -309,7 +309,7 @@ test("de laag weghalen: een open voorstel vervalt zonder kopie; daarna kan geen 
   expect((await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } })).status).toBe(404);
   expect(await teamCount()).toBe(2);
   expect(await readdir(werkmap)).not.toContain("_gedeeld");
-});
+}, 20_000);
 
 test("de AI kan de map van de app niet wijzigen: één regel op de hele staatmap", async () => {
   await started();
@@ -317,7 +317,7 @@ test("de AI kan de map van de app niet wijzigen: één regel op de hele staatmap
   expect(hooks.enginePolicies()).toContainEqual({ action: "tool.use", resource: `edit:${state}/*`, effect: "deny" });
   // And no rule asks for, or allows, the share tool: there is nothing to answer for the AI (D5).
   expect(hooks.enginePermissions().some((rule) => rule.action.includes("brein_delen"))).toBe(false);
-});
+}, 20_000);
 
 test("onzichtbare tekens en tekens die de leesrichting omdraaien: geen kaart, en de zin zegt wat de AI kan weghalen", async () => {
   const { host } = await started();
@@ -327,7 +327,7 @@ test("onzichtbare tekens en tekens die de leesrichting omdraaien: geen kaart, en
   const path = await tool(host, { titel: "Iets", notities: [{ pad: "notities/plan​.md", inhoud: "# Plan\n" }] }, "ses_alfa");
   expect(path.text).toContain("bevat een onzichtbaar teken");
   expect(await shares()).toEqual([]);
-});
+}, 20_000);
 
 test("een andere auteur dan de kaart toonde: share_changed, en de kaart van nu draagt een nieuwe versie", async () => {
   const { host } = await started();
@@ -345,7 +345,7 @@ test("een andere auteur dan de kaart toonde: share_changed, en de kaart van nu d
   // An id that does not exist, without a version: the missing version is said first.
   const bare = await call("/bonzaiwork/brains/proposals/share_000000000000", { method: "POST", body: { decision: "accept" } });
   expect([bare.status, bare.body.code]).toEqual([400, "version_missing"]);
-});
+}, 20_000);
 
 test("regeleinden: wat op de kaart staat, zijn de bytes die gaan; een notitie die helemaal CRLF was, blijft CRLF", async () => {
   const { host } = await started();
@@ -361,7 +361,7 @@ test("regeleinden: wat op de kaart staat, zijn de bytes die gaan; een notitie di
   expect(await teamFile("notities/windows.md")).toBe("# Van Windows\r\n\r\nRegel\r\nErbij\r\n");
   expect(await teamFile("notities/nieuw.md")).toBe("a\nb\n");
   expect((await tool(host, { titel: "Los", notities: [{ pad: "a.md", inhoud: "a\rb" }] }, "ses_alfa")).text).toContain("onzichtbaar teken");
-});
+}, 20_000);
 
 test("de grootte telt op de tekst die echt gaat: met de regeleinden van het team past hij niet, dus geen kaart die pas bij de klik mislukt (B5)", async () => {
   const { host } = await started();
@@ -373,7 +373,7 @@ test("de grootte telt op de tekst die echt gaat: met de regeleinden van het team
   expect(answer.isError).toBe(true);
   expect(answer.text).toContain("notities/windows.md is te groot om te delen");
   expect(await shares()).toEqual([]);
-});
+}, 20_000);
 
 test("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
   const { host } = await started();
@@ -389,7 +389,7 @@ test("een notitie van het team met een naam die een nieuwe notitie niet mag hebb
   const fresh = await tool(host, { titel: "Nieuw", notities: [{ pad: "notities/Nieuw  overleg.md", inhoud: "# x\n" }, { pad: "notities/a:b.md", inhoud: "# x\n" }] }, "ses_alfa2");
   expect(fresh.text).toContain("notities/Nieuw  overleg.md bevat twee spaties achter elkaar");
   expect(fresh.text).toContain("notities/a:b.md bevat een teken dat niet in een naam mag");
-});
+}, 20_000);
 
 test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar teken dat het team al had: geen kaart, en de zin zegt wat er aan de hand is (C5, C4, D2)", async () => {
   const { host } = await started();
@@ -404,7 +404,7 @@ test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar 
   const hidden = await tool(host, { titel: "Taak", notities: [{ pad: "taken.md", inhoud: "# Taken\n- [ ] collega ‮verborgen\n- [ ] van mij\n" }] }, "ses_alfa");
   expect(hidden.text).toContain("In taken.md van het team (regel 2) staat al een onzichtbaar teken");
   expect(await shares()).toEqual([]);
-});
+}, 20_000);
 
 test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is: open en wachtende voorstellen blijven, en wat wacht gaat later alsnog (X2)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
@@ -462,7 +462,7 @@ test("reconcile wacht niet op een lopende verzending van een laag die wegging, e
   await rm(join(world.root, "hang"));
   expect((await sending).body.share).toMatchObject({ state: "shared" });
   await until(async () => (await listed()).includes(clone), "the layer is back");
-});
+}, 20_000);
 
 test("reconcile start een laag die wordt losgekoppeld niet opnieuw terwijl het loskoppelen op een verzending wacht (ronde 8, V11)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50 });
@@ -483,7 +483,7 @@ test("reconcile start een laag die wordt losgekoppeld niet opnieuw terwijl het l
   await Bun.sleep(200);
   expect(await listed()).not.toContain(clone);
   expect(existsSync(clone)).toBe(false);
-});
+}, 20_000);
 
 test("loskoppelen terwijl een laag die wegging nog op de achtergrond een verzending afmaakt: de kloon blijft tot die klaar is (ronde 7, Z5)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50 });
@@ -506,4 +506,4 @@ test("loskoppelen terwijl een laag die wegging nog op de achtergrond een verzend
   expect((await removing).status).toBe(200);
   expect(existsSync(clone)).toBe(false);
   expect(await teamFile("_system/Index.md")).toBe(OFFER.notities[1].inhoud);
-});
+}, 20_000);

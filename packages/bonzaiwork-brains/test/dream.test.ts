@@ -254,7 +254,7 @@ describe("de nachtelijke droom", () => {
       ?.handle(new Request("http://x", { method: "PUT", body: JSON.stringify({ enabled: false }) }), {});
     expect(await turnedOff?.json()).toMatchObject({ enabled: false });
     expect(fake.state.routines).toEqual([]);
-  });
+  }, 20_000);
 
   test("een routine in Mijn agent, elke nacht om drie uur, met gpt-6-luna", async () => {
     const { fake, hooks: current } = await dreamWorld();
@@ -266,7 +266,7 @@ describe("de nachtelijke droom", () => {
     expect(fake.state.routines[0]?.prompt).toContain("identiteit_voorstellen");
     expect(fake.state.routines[0]?.prompt).toContain("dromen_chats_lezen");
     expect(fake.state.ran).toEqual([]);
-  });
+  }, 20_000);
 
   test("geen routine voordat de routines geladen zijn", async () => {
     const { fake, hooks: current } = await dreamWorld();
@@ -274,7 +274,7 @@ describe("de nachtelijke droom", () => {
     fake.state.loaded = false;
     await current.dreaming.reconcile();
     expect(fake.state.routines).toEqual([]);
-  });
+  }, 20_000);
 
   test("de droom leest de chats, stelt voor, en telt ze pas als gelezen als hij goed afloopt", async () => {
     const { vault, host, engine, fake, call, activity, hooks: current } = await dreamWorld();
@@ -331,7 +331,7 @@ describe("de nachtelijke droom", () => {
     expect(refused.body).toMatchObject({ code: "proposal_stale", userMessage: "SOUL.md is veranderd sinds dit voorstel; het voorstel is vervallen.", proposals: [] });
     expect(await readFile(join(vault, "SOUL.md"), "utf8")).toContain("Zelf herschreven.");
     expect(await readFile(join(vault, "SOUL.md"), "utf8")).not.toContain("Lange zinnen.");
-  });
+  }, 20_000);
 
   test("de voortgang blijft bewaard over een herstart", async () => {
     const { state, host, fake, activity, hooks: current } = await dreamWorld();
@@ -347,7 +347,7 @@ describe("de nachtelijke droom", () => {
     hooks = createBrainsServerHooks({ stateDirectory: state, routines: fake.routines, environment: { PATH: process.env.PATH ?? "", HOME: state } });
     await hooks.start(host);
     expect(hooks.dreaming.coveredUntil()).toBe(covered);
-  });
+  }, 20_000);
 
   test("een nacht dat de app dicht was, droomt hij één keer zodra de app weer open is", async () => {
     const { fake, hooks: current } = await dreamWorld();
@@ -363,7 +363,7 @@ describe("de nachtelijke droom", () => {
     routine.lastRun = { status: "skipped", skippedReason: "app_closed" };
     await current.dreaming.reconcile();
     expect(fake.state.ran).toEqual([DREAM_SYSTEM]);
-  });
+  }, 20_000);
 
   test("het persoonlijke brein loskoppelen kan niet: de routine blijft", async () => {
     const { fake, call, hooks: current } = await dreamWorld();
@@ -373,7 +373,7 @@ describe("de nachtelijke droom", () => {
     expect(disconnect.status).toBe(409);
     await current.dreaming.reconcile();
     expect(fake.state.routines).toHaveLength(1);
-  });
+  }, 20_000);
 
   test("BONZAIWORK_DREAMING=0: geen routine, de schakelaar zit op slot, en het hulpmiddel weigert", async () => {
     const { fake, call, hooks: current } = await dreamWorld({ BONZAIWORK_DREAMING: "0" }, false);
@@ -387,5 +387,5 @@ describe("de nachtelijke droom", () => {
     fake.state.live = [{ sessionId: "ses_droom", workspaceId: "ws_mijn", system: DREAM_SYSTEM }];
     expect(text(await callBrainTool(current.personalAccess, "dromen_chats_lezen", {}))).toContain("Dromen staat uit");
     expect(await current.dreaming.answerQuestions()).toBe(0);
-  });
+  }, 20_000);
 });

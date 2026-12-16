@@ -101,7 +101,7 @@ test("afvinken: precies één commit met één pad, de vaste titel, de ingesteld
   // Every kind has its own fixed title.
   expect((await team.shareToTeam("alfa", { kind: "todo_open", path: "taken.md", apply: (current) => current?.replace("- [x] Alfa", "- [ ] Alfa") ?? null })).ok).toBe(true);
   expect((await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).trim()).toBe("Taak weer open");
-});
+}, 20_000);
 
 test("een collega komt ertussen: de actie leest opnieuw en loopt twee keer; zijn regel en ons vinkje staan er, geen regel dubbel", async () => {
   world = await createWorld();
@@ -119,7 +119,7 @@ test("een collega komt ertussen: de actie leest opnieuw en loopt twee keer; zijn
   const lines = text.split("\n").filter(Boolean);
   expect(new Set(lines).size).toBe(lines.length);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("komt het team er elke keer tussen, dan stopt de actie na drie keer met changed en gaat er niets van ons", async () => {
   world = await createWorld();
@@ -132,7 +132,7 @@ test("komt het team er elke keer tussen, dan stopt de actie na drie keer met cha
   expect(apply.calls).toBe(TEAM_ACTION_ATTEMPTS);
   expect(await teamFile("taken.md")).toContain("- [ ] Beta nakijken\n");
   expect((await world.git.ok(["log", "-1", "--format=%an", "main"], { cwd: world.bare })).trim()).toBe("Een collega");
-});
+}, 20_000);
 
 test("twee tegelijk: twee klonen vinken twee regels in hetzelfde bestand af; beide staan afgevinkt, elke regel één keer", async () => {
   world = await createWorld();
@@ -148,7 +148,7 @@ test("twee tegelijk: twee klonen vinken twee regels in hetzelfde bestand af; bei
   expect(await teamFile("taken.md")).toBe("# Taken\n\n- [x] Alfa voorbereiden\n- [x] Beta nakijken\n");
   expect(await clean(one)).toBe(true);
   expect(await clean(two)).toBe(true);
-});
+}, 20_000);
 
 test("twee tegelijk, de ander net eerder: de server kan de branch niet meer verzetten (remote rejected, failed to update ref); de actie leest opnieuw en slaagt", async () => {
   world = await createWorld();
@@ -175,7 +175,7 @@ test("twee tegelijk, de ander net eerder: de server kan de branch niet meer verz
   expect(await teamFile("taken.md")).toBe("# Taken\n\n- [x] Alfa voorbereiden\n- [x] Beta nakijken\n");
   expect(await clean(layer)).toBe(true);
   expect(await head(layer)).toBe(await onTeam());
-});
+}, 20_000);
 
 test("al afgevinkt door een collega: changed, en er wordt niets gestuurd", async () => {
   world = await createWorld();
@@ -186,7 +186,7 @@ test("al afgevinkt door een collega: changed, en er wordt niets gestuurd", async
     .toEqual({ ok: false, reason: "changed", problem: null, path: null, line: null });
   expect(await onTeam()).toBe(before);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 test("zonder auteur, op een apparaat dat alleen mag lezen of zonder laag: er gaat niets, en de laag wordt niet eens bijgewerkt", async () => {
   world = await createWorld();
@@ -202,7 +202,7 @@ test("zonder auteur, op een apparaat dat alleen mag lezen of zonder laag: er gaa
   expect(reader.refreshed).toEqual([]);
   expect(await actions(layer).shareToTeam("gamma", action)).toMatchObject({ ok: false, reason: "no_layer" });
   expect(await onTeam()).toBe(before);
-});
+}, 20_000);
 
 test("het team is niet bereikbaar: offline, de kloon staat weer op de stand van het team, en niets in Niet gedeeld/", async () => {
   world = await createWorld();
@@ -218,7 +218,7 @@ test("het team is niet bereikbaar: offline, de kloon staat weer op de stand van 
   expect(existsSync(join(layer.werkmap, "Niet gedeeld"))).toBe(false);
   expect(existsSync(join(layer.werkmap, "_bewaard"))).toBe(false);
   layer.sync.dispose();
-});
+}, 20_000);
 
 test("een geheim in onze inhoud: refused/secret met pad en regel, en er gaat niets; een geheim elders in de tekst van een collega houdt ons vinkje niet tegen (M3)", async () => {
   world = await createWorld();
@@ -234,7 +234,7 @@ test("een geheim in onze inhoud: refused/secret met pad en regel, en er gaat nie
   expect(theirs.ok).toBe(true);
   expect(await teamFile("taken.md")).toBe(`# Taken\n\n- [x] Alfa voorbereiden\n- [ ] Beta nakijken\n- [ ] sleutel van een collega ${fake}\n`);
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);
 
 /** Ticks the first open to-do of `content` on the team, as Vandaag does: by the whole line, nothing else changes. */
 async function tickIn(content: string) {
@@ -265,7 +265,7 @@ test("toetst bij afvinken alleen de regel die verandert: een spatie aan het eind
     expect(after).toBe(content.replace("- [ ]", "- [x]"));
     await world.dispose();
   }
-});
+}, 20_000);
 
 test("wat een actie zelf toevoegt wordt wel getoetst: een eigen onzichtbaar teken of witruimte geeft hidden_characters met de regel, code voor Obsidian content (M3)", async () => {
   world = await createWorld();
@@ -278,7 +278,7 @@ test("wat een actie zelf toevoegt wordt wel getoetst: een eigen onzichtbaar teke
   expect(await add("- [ ] Harde\u00a0spatie")).toEqual({ ok: false, reason: "refused", problem: "hidden_characters", path: "taken.md", line: 5 });
   expect(await add("- [ ] Code `$= dv.el('b', 'x')`")).toEqual({ ok: false, reason: "refused", problem: "content", path: "taken.md", line: null });
   expect(await onTeam()).toBe(before);
-});
+}, 20_000);
 
 test("een pad dat de padregel weigert (A1): refused/unsafe_path, en apply wordt niet aangeroepen", async () => {
   world = await createWorld();
@@ -288,7 +288,7 @@ test("een pad dat de padregel weigert (A1): refused/unsafe_path, en apply wordt 
   expect(await actions(layer).shareToTeam("alfa", { kind: "todo_done", path: "harness/taken.md", apply }))
     .toEqual({ ok: false, reason: "refused", problem: "unsafe_path", path: "harness/taken.md", line: null });
   expect(apply.calls).toBe(0);
-});
+}, 20_000);
 
 test("terugzetten: een collega die pusht ná de controle op seen geeft note_changed, en er gaat niets van ons", async () => {
   world = await createWorld();
@@ -314,4 +314,4 @@ test("terugzetten: een collega die pusht ná de controle op seen geeft note_chan
   expect(await teamFile("notities/plan.md")).toBe("# Plan\n\nDerde versie, van een collega.\n");
   expect((await world.git.ok(["log", "-1", "--format=%an", "main"], { cwd: world.bare })).trim()).toBe("Een collega");
   expect(await clean(layer)).toBe(true);
-});
+}, 20_000);

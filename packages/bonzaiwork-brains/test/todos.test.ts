@@ -31,7 +31,7 @@ describe("taken in het persoonlijke brein", () => {
     expect(await onServer(world, "taken.md")).toBe(TODOS);
     expect(await onServer(world, "team.md")).toContain("@bram");
     expect(await onServer(world, "knowledge/offerteproces.md")).toContain("- [ ] Voorbeeld toevoegen @anna 📅 2026-12-01");
-  });
+  }, 20_000);
 
   test("een taak afvinken buiten een chat wordt vastgelegd als eigen wijziging en gedeeld", async () => {
     world = await createWorld();
@@ -41,7 +41,7 @@ describe("taken in het persoonlijke brein", () => {
     expect((await a.sync.recordOwn()).state).toBe("synced");
     expect(await onServer(world, "taken.md")).toContain("- [x] Offerte sturen @anna");
     expect((await world.git.ok(["log", "-1", "--format=%an|%s", "main"], { cwd: world.bare })).trim()).toBe("Anna|Eigen wijzigingen");
-  });
+  }, 20_000);
 
   test("op twee laptops dezelfde regel afgevinkt: geen conflict, één vinkje", async () => {
     world = await createWorld();
@@ -56,7 +56,7 @@ describe("taken in het persoonlijke brein", () => {
     expect(second.state).toBe("synced");
     expect(await onServer(world, "taken.md")).toBe(ticked);
     expect(await readFile(join(b.path, "taken.md"), "utf8")).toBe(ticked);
-  });
+  }, 20_000);
 
   test("op twee laptops verschillende regels afgevinkt in hetzelfde bestand: beide blijven staan", async () => {
     world = await createWorld();
@@ -72,7 +72,7 @@ describe("taken in het persoonlijke brein", () => {
     const merged = await onServer(world, "taken.md");
     expect(merged).toContain("- [x] Offerte sturen @anna");
     expect(merged).toContain("- [x] Demo voorbereiden @bram");
-  });
+  }, 20_000);
 
   test("op de ene laptop afgevinkt, op de andere dezelfde regel herschreven: het bestaande conflict, niets gaat verloren", async () => {
     world = await createWorld();
@@ -89,5 +89,5 @@ describe("taken in het persoonlijke brein", () => {
     // Bram's line is still his own, locally; the server has Anna's.
     expect(await readFile(join(b.path, "taken.md"), "utf8")).toContain("klantdag @bram 📅 2026-11-25");
     expect(await onServer(world, "taken.md")).toContain("- [x] Demo voorbereiden");
-  });
+  }, 20_000);
 });

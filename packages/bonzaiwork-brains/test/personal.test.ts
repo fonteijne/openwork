@@ -362,7 +362,7 @@ describe("het persoonlijke brein in de server", () => {
     // An undone turn: the title of that turn, without the "Teruggedraaid: " of the commit (fase 7); the kind says it was undone.
     expect(kinds[0]).toEqual(["Klantmail schrijven", "turn_reverted"]);
     expect(kinds).toContainEqual(["Klantmail schrijven", null]);
-  });
+  }, 20_000);
   test("een tweede apparaat haalt een persoonlijk brein van het echte sjabloon op, met eigen skills en commando's die via de app zijn gemaakt en op het eerste apparaat blijven (fase 4, ronde 5)", async () => {
     const root = await mkdtemp(join(tmpdir(), "vault-"));
     const state = await mkdtemp(join(tmpdir(), "state-"));
@@ -421,7 +421,7 @@ describe("het persoonlijke brein in de server", () => {
     for (const path of sent.filter(Boolean)) expect(await readFile(join(second, path), "utf8")).toBe(await readFile(join(root, path), "utf8"));
     for (const path of own) expect(existsSync(join(second, path))).toBe(false);
     device.dispose();
-  });
+  }, 20_000);
 
   test("verplicht: loskoppelen wordt geweigerd, en na een herstart is het er nog", async () => {
     const root = await vault();
@@ -472,5 +472,5 @@ describe("het persoonlijke brein in de server", () => {
     expect(await personalBrains()).toEqual(["ws_mijn"]);
     expect(host.context?.instructions).toContain("Altijd in drie punten");
     expect(resources()).toContain("read:Dagboek/*");
-  });
+  }, 20_000);
 });

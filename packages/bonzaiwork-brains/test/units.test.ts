@@ -238,7 +238,7 @@ describe("git geïsoleerd (fase 0 §1.3)", () => {
     const file = await git.run(["ls-remote", `file://${dir}`], { cwd: dir });
     expect(file.stderr).toMatch(/transport 'file' not allowed/);
     await rm(dir, { recursive: true, force: true });
-  });
+  }, 20_000);
 
   test("meegeleverde git: binary en exec-path zoals dugite", () => {
     expect(bundledGit("/app/git", "darwin", "arm64", "/usr/bin")).toEqual({

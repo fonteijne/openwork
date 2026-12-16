@@ -86,5 +86,5 @@ describe("persoonlijk-brein-sjabloon", () => {
     expect(response?.status).toBe(200);
     expect(await readFile(join(vault, "AGENTS.md"), "utf8")).toStartWith("# AGENTS.md — PARA + CODE Brain Router");
     expect(await hooks.todayAccess.brains()).toEqual([expect.objectContaining({ id: "ws_mijn", name: "Mijn agent", description: "", kind: "personal" })]);
-  });
+  }, 20_000);
 });

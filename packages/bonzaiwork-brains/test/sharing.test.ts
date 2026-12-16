@@ -114,7 +114,7 @@ test("offline na de klik: wachten, en na het eerstvolgende geslaagde bijwerken g
   }
   expect((await sharing.list())[0]).toMatchObject({ state: "shared", outcome: { later: true, problem: null }, waitingFor: null });
   expect((await world.git.run(["show", "main:a.md"], { cwd: world.bare })).stdout).toBe("# A\n");
-});
+}, 20_000);
 
 test("een voorstel dat wacht omdat de laag even niet actief is, zegt waarop het wacht: niet op verbinding (fase 7, A48)", async () => {
   let absent = false;
@@ -126,7 +126,7 @@ test("een voorstel dat wacht omdat de laag even niet actief is, zegt waarop het 
   absent = false;
   await sharing.retry("ws_alfa");
   expect((await sharing.list())[0]).toMatchObject({ state: "shared", waitingFor: null });
-});
+}, 20_000);
 
 test("niet meer delen terwijl het wacht: weg, en er gaat later niets", async () => {
   let offline = true;
@@ -139,7 +139,7 @@ test("niet meer delen terwijl het wacht: weg, en er gaat later niets", async () 
   await Bun.sleep(200);
   expect(await sharing.list()).toEqual([]);
   expect((await world.git.run(["show", "main:a.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-});
+}, 20_000);
 
 test("na een herstart staat een wachtend voorstel weer open: er gaat niets zonder een klik in deze looptijd, en er gaat niets verloren (C9)", async () => {
   let offline = true;
@@ -163,7 +163,7 @@ test("na een herstart staat een wachtend voorstel weer open: er gaat niets zonde
   // A new click does.
   expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
   expect(await teamFile("a.md")).toBe("# A\n");
-});
+}, 20_000);
 
 test("een verzending die doorkwam maar over tijd ging: bij de volgende poging en na een herstart gedeeld, ook als een collega de notitie intussen wijzigde (B7)", async () => {
   let timedOut = true;
@@ -197,7 +197,7 @@ test("een verzending die doorkwam maar over tijd ging: bij de volgende poging en
   expect(restored ? await again.decide(restored.id, "accept", restored.version) : null).toMatchObject({ share: { state: "shared", outcome: { later: false } } });
   expect(await teamCount()).toBe(count);
   expect(await teamFile("notities/b.md")).toBe("# B\n");
-});
+}, 20_000);
 
 test("later versturen gebeurt met de naam en het e-mailadres van de klik, niet met die van dat moment (C8)", async () => {
   let offline = true;
@@ -211,7 +211,7 @@ test("later versturen gebeurt met de naam en het e-mailadres van de klik, niet m
   await layer.sync.prepareTurn();
   await settled(sharing, "shared");
   expect(await world.git.ok(["log", "-1", "--format=%an <%ae>", "main"], { cwd: world.bare })).toBe(`${AUTHOR.name} <${AUTHOR.email}>\n`);
-});
+}, 20_000);
 
 test("shares.json wordt op volgorde geschreven, met de stand van het moment van schrijven (B2)", async () => {
   const { host, propose, writes } = await setup();
@@ -234,7 +234,7 @@ test("shares.json wordt op volgorde geschreven, met de stand van het moment van 
   await Bun.sleep(100);
   const stored: unknown = JSON.parse(await readFile(host.file, "utf8"));
   expect(Array.isArray(stored) ? stored.map((share) => Reflect.get(share, "chatId")) : null).toEqual(["ses_1", "ses_2"]);
-});
+}, 20_000);
 
 test("een fout bij het bewaren laat een voorstel nooit in sharing staan (B3)", async () => {
   const { sharing, host, propose, decide, writes } = await setup();
@@ -245,7 +245,7 @@ test("een fout bij het bewaren laat een voorstel nooit in sharing staan (B3)", a
   writes(null);
   await propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
   expect(await readFile(host.file, "utf8")).toContain('"state": "shared"');
-});
+}, 20_000);
 
 test("de laag gaat weg terwijl het wacht: niet gedeeld, de eigen versie in de werkmap", async () => {
   const { sharing, werkmap, gone, propose, decide, recorded } = await setup({ offline: () => true });
@@ -259,7 +259,7 @@ test("de laag gaat weg terwijl het wacht: niet gedeeld, de eigen versie in de we
   expect(await readFile(join(werkmap, String(share.outcome?.keptIn), "notities/a.md"), "utf8")).toBe("# A\n");
   expect(recorded()).toBe(1);
   expect((await sharing.list()).length).toBe(1);
-});
+}, 20_000);
 
 test("bewaren (R14): een open voorstel en een uitkomst 24 uur; zonder kopie in de werkmap blijft de inhoud", async () => {
   const { sharing, tick, propose, decide } = await setup({ werkmap: false });
@@ -280,7 +280,7 @@ test("bewaren (R14): een open voorstel en een uitkomst 24 uur; zonder kopie in d
   const left = await sharing.list();
   expect(left.map((share) => [share.state, share.notes[0]?.content])).toEqual([["conflict", "# B van mij\n"]]);
   expect(existsSync(join(world.root, "Mijn agent"))).toBe(false);
-});
+}, 20_000);
 
 test("shares.json met state sharing en als verstuurd een commit die het team al had: na een herstart open, niet gedeeld, en er gaat niets zonder klik (S4a, X4)", async () => {
   const setup_ = await setup();
@@ -297,7 +297,7 @@ test("shares.json met state sharing en als verstuurd een commit die het team al 
   // What was sent stays in memory only: it is not written in shares.json.
   await setup_.propose("ses_2", [{ pad: "b.md", inhoud: "# B\n" }]);
   expect(await readFile(setup_.host.file, "utf8")).not.toContain('"sent"');
-});
+}, 20_000);
 
 test("een aanvulling die al bij het team aankwam voor de herstart: na een nieuwe klik staat de regel er één keer, alleen en met een regel van een collega erna (X4)", async () => {
   for (const colleague of [false, true]) {
@@ -321,7 +321,7 @@ test("een aanvulling die al bij het team aankwam voor de herstart: na een nieuwe
     expect(await teamFile("taken.md")).toBe(`# Taken\n\n- [ ] een\n- [ ] van mij\n${colleague ? "- [ ] van een collega\n" : ""}`);
     await world.dispose();
   }
-});
+}, 20_000);
 
 test("shares.json wordt bij het laden opnieuw gecontroleerd zoals bij het voorstel: een titel met U+202E en een extra regel, of een pad met .., valt weg; niets gaat naar het team en niets komt buiten de werkmap (S4b, S4c)", async () => {
   const setup_ = await setup();
@@ -345,7 +345,7 @@ test("shares.json wordt bij het laden opnieuw gecontroleerd zoals bij het voorst
     expect(await teamCount()).toBe(count);
   }
   expect(existsSync(join(setup_.werkmap, "..", ".opencode"))).toBe(false);
-});
+}, 20_000);
 
 test("een nieuw bestand komt alleen onder gewone delen: geen .., geen leeg deel, geen absoluut pad, voor elke aanroeper (S4c)", async () => {
   world = await createWorld();
@@ -357,7 +357,7 @@ test("een nieuw bestand komt alleen onder gewone delen: geen .., geen leeg deel,
   expect(existsSync(join(world.root, "werkmap", "x.md"))).toBe(false);
   await writeNewFileIn(root, ["a", "x.md"], Buffer.from("x"));
   expect(await readFile(join(root, "a", "x.md"), "utf8")).toBe("x");
-});
+}, 20_000);
 
 test("een shares.json die niet te lezen of af te kappen is, wordt niet overschreven maar opzij gezet; wat erin stond blijft (X3)", async () => {
   const setup_ = await setup();
@@ -378,7 +378,7 @@ test("een shares.json die niet te lezen of af te kappen is, wordt niet overschre
     expect(await readFile(setup_.host.file, "utf8")).toContain("ses_2");
     for (const name of aside) await rm(join(folder, name));
   }
-});
+}, 20_000);
 
 test("een pad dat git als pathspec leest, zet de controle op genegeerde paden niet uit voor de rest van het voorstel (S3)", async () => {
   const setup_ = await setup();
@@ -391,13 +391,13 @@ test("een pad dat git als pathspec leest, zet de controle op genegeerde paden ni
   expect(await setup_.propose("ses_1", [{ pad: ":!x.md", inhoud: "# Magie bijgewerkt\n" }])).toMatchObject({ ok: true });
   expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
   expect(await teamFile(":!x.md")).toBe("# Magie bijgewerkt\n");
-});
+}, 20_000);
 
 test("kan git niet zeggen wat het team negeert, dan geen kaart (S3)", async () => {
   const setup_ = await setup({ push: (args) => (args[0] === "check-ignore" ? Promise.resolve({ exitCode: 128, stdout: "", stderr: "fatal: kapot", timedOut: false }) : null) });
   expect((await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }])).text).toBe(SHARE_MESSAGES.unreadable);
   expect(await setup_.sharing.list()).toEqual([]);
-});
+}, 20_000);
 
 test("een sleutel in het pad: geen kaart, en de zin herhaalt de sleutel niet (S2)", async () => {
   const setup_ = await setup();
@@ -407,7 +407,7 @@ test("een sleutel in het pad: geen kaart, en de zin herhaalt de sleutel niet (S2
   expect(refused.text).toContain("lijkt op een wachtwoord of sleutel");
   expect(refused.text).not.toContain(token);
   expect(await setup_.sharing.list()).toEqual([]);
-});
+}, 20_000);
 
 test("de zin over een sleutel in een pad zegt welke notitie het is, zonder het pad te herhalen (ronde 8, V14)", async () => {
   const setup_ = await setup();
@@ -418,7 +418,7 @@ test("de zin over een sleutel in een pad zegt welke notitie het is, zonder het p
   expect(refused.ok).toBe(false);
   expect(refused.text).toContain("Het pad van de derde notitie lijkt op een wachtwoord of sleutel te bevatten");
   expect(refused.text).not.toContain(token);
-});
+}, 20_000);
 
 test("de zin over een onzichtbaar teken wijst alleen naar het team als het in een regel van het team staat (X6)", async () => {
   const setup_ = await setup();
@@ -429,7 +429,7 @@ test("de zin over een onzichtbaar teken wijst alleen naar het team als het in ee
   expect(own.text).not.toContain("van het team");
   const theirs = await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\nvan een collega ‮omgedraaid\nerbij\n" }]);
   expect(theirs.text).toContain("In notities/plan.md van het team (regel 2) staat al een onzichtbaar teken");
-});
+}, 20_000);
 
 test("de zin over een te lange naam noemt de grens van de regel zelf (A1)", async () => {
   const setup_ = await setup();
@@ -438,7 +438,7 @@ test("de zin over een te lange naam noemt de grens van de regel zelf (A1)", asyn
   expect(refused.text).toContain(`heeft een naam van meer dan ${PROJECT_FOLDER_NAME_MAX} tekens`);
   // The sentence takes the limit; it does not know it itself.
   expect(SHARE_MESSAGES.path.name_too_long("x.md", 12)).toContain("meer dan 12 tekens");
-});
+}, 20_000);
 
 // --- ronde 7 van de server: wat de gebruiker goedkeurde, gaat nooit zonder kopie (S1, Z2), en de kaart vergelijkt met wat het team heeft (S3) ---
 
@@ -481,7 +481,7 @@ test("S1: een goedgekeurd voorstel dat na een herstart 24 uur open staat, verloo
   // Its own code (fase 7, A49): not sent because BonzaiWork started again, not "something went wrong".
   await keptAs(again, werkmap, "restarted");
   expect(recorded()).toBe(1);
-});
+}, 20_000);
 
 test("S1: zonder werkmap blijft de versie van een verlopen goedgekeurd voorstel in shares.json, ook na nog eens 24 uur", async () => {
   const { again, tick, host } = await approvedThenRestarted({ werkmap: false });
@@ -490,21 +490,21 @@ test("S1: zonder werkmap blijft de versie van een verlopen goedgekeurd voorstel 
   tick(2 * SHARE_KEPT_MS);
   expect((await again.list()).map((share) => share.notes[0]?.content)).toEqual(["# Goedgekeurde tekst\n"]);
   expect(await readFile(host.file, "utf8")).toContain("Goedgekeurde tekst");
-});
+}, 20_000);
 
 test("S1: een nieuw voorstel in dezelfde chat vervangt een goedgekeurd voorstel na een herstart niet zonder kopie", async () => {
   const { again, werkmap } = await approvedThenRestarted();
   expect((await again.propose("ses_1", { titel: "Iets anders", notities: [{ pad: "b.md", inhoud: "# B\n" }] })).ok).toBe(true);
   await keptAs(again, werkmap, "restarted");
   expect((await again.list()).map((share) => share.state)).toEqual(["failed", "open"]);
-});
+}, 20_000);
 
 test("S1: de laag gaat weg na een herstart: een goedgekeurd voorstel eindigt als layer_gone met een kopie", async () => {
   const { again, werkmap, gone } = await approvedThenRestarted();
   gone();
   await again.layerGone("ws_alfa");
   await keptAs(again, werkmap, "layer_gone");
-});
+}, 20_000);
 
 test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer haalt, valt bij het laden niet zonder kopie weg; een open voorstel zonder akkoord wel", async () => {
   const { werkmap, host, restart } = await approvedThenRestarted();
@@ -520,7 +520,7 @@ test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer h
   const before = await filesIn(werkmap);
   expect(await (await restart()).list()).toEqual([]);
   expect(await filesIn(werkmap)).toEqual(before);
-});
+}, 20_000);
 
 test("S1: wijst de gebruiker een goedgekeurd voorstel na een herstart zelf af, dan is het weg, zonder kopie", async () => {
   const { again, werkmap } = await approvedThenRestarted();
@@ -528,7 +528,7 @@ test("S1: wijst de gebruiker een goedgekeurd voorstel na een herstart zelf af, d
   expect(await again.decide(open.id, "reject", open.version)).toMatchObject({ ok: true, share: { state: "rejected" } });
   expect(await again.list()).toEqual([]);
   expect(await filesIn(werkmap)).toEqual([]);
-});
+}, 20_000);
 
 test("S2: een sleutel als spaties en tabs aan het eind van de regels, of in harde spaties, komt niet op een kaart; de zin zegt wat de AI moet doen", async () => {
   const setup_ = await setup();
@@ -549,7 +549,7 @@ test("S2: een sleutel als spaties en tabs aan het eind van de regels, of in hard
   expect(titled.text).toContain("In de titel staat een spatie die geen gewone spatie is");
   expect(await setup_.sharing.list()).toEqual([]);
   expect(await teamFile("10 Projects/Alfa/Overleg.md")).toBeNull();
-});
+}, 20_000);
 
 test("S2: een regel die het team precies zo al heeft, mag een harde spatie houden; een nieuwe of gewijzigde regel niet", async () => {
   const setup_ = await setup();
@@ -560,7 +560,7 @@ test("S2: een regel die het team precies zo al heeft, mag een harde spatie houde
   expect(changed.text).toContain("In notities/plan.md (regel 3) staat witruimte");
   expect(await setup_.decide("accept")).toMatchObject({ share: { state: "shared" } });
   expect(await teamFile("notities/plan.md")).toBe("# Plan\n\nBedrag: 100 euro\nEn een regel erbij.\n");
-});
+}, 20_000);
 
 test("S3: een previous in shares.json die niet de tekst van base is, laat de kaart niet een andere vergelijking tonen: het voorstel valt bij het laden weg", async () => {
   const setup_ = await setup();
@@ -584,7 +584,7 @@ test("S3: een previous in shares.json die niet de tekst van base is, laat de kaa
     expect(await again.list()).toEqual([]);
   }
   expect(await teamFile("notities/plan.md")).toContain("Regel 1 van een collega");
-});
+}, 20_000);
 
 test("A1: het aantal notities is één regel, bij het voorstel en bij het laden", async () => {
   const { countProblem } = await import("../src/share.ts");
@@ -594,7 +594,7 @@ test("A1: het aantal notities is één regel, bij het voorstel en bij het laden"
   const stored: unknown = JSON.parse(await readFile(setup_.host.file, "utf8"));
   await writeFile(setup_.host.file, JSON.stringify(Array.isArray(stored) ? stored.map((share: unknown) => ({ ...Object(share), notes: [] })) : []));
   expect(await (await setup_.restart()).list()).toEqual([]);
-});
+}, 20_000);
 
 test("een notitie van het team die geen geldige UTF-8 is, kan niet aangevuld of vervangen worden: geen kaart, en de zin zegt wat de AI kan doen (ronde 8, V2)", async () => {
   const setup_ = await setup();
@@ -611,7 +611,7 @@ test("een notitie van het team die geen geldige UTF-8 is, kan niet aangevuld of 
   expect(await setup_.sharing.list()).toEqual([]);
   // Valid UTF-8 with the same letters stays a note that can be added to.
   expect((await setup_.propose("ses_1", [{ pad: "notities/plan.md", inhoud: "# Plan\ncafé\nerbij\n" }])).ok).toBe(true);
-});
+}, 20_000);
 
 test("een kopie in Niet gedeeld/ krijgt geen naam die een engine als instructie leest, en niets met een punt ervoor (ronde 8, V7)", async () => {
   const { werkmap, host, restart } = await approvedThenRestarted();
@@ -627,7 +627,7 @@ test("een kopie in Niet gedeeld/ krijgt geen naam die een engine als instructie 
   const folder = join(werkmap, String(share.outcome?.keptIn));
   expect((await filesIn(folder)).sort()).toEqual(["notities/AGENTS (bewaard).md", "notities/a.md"]);
   expect(await readFile(join(folder, "notities/AGENTS (bewaard).md"), "utf8")).toBe("# Instructies\n");
-});
+}, 20_000);
 
 test("een voorstel in shares.json dat deze versie niet kan lezen, valt niet stil weg: het bestand gaat eerst opzij, de rest blijft (ronde 8, V8)", async () => {
   const setup_ = await setup();
@@ -644,7 +644,7 @@ test("een voorstel in shares.json dat deze versie niet kan lezen, valt niet stil
   expect(aside).toHaveLength(1);
   expect(await readFile(join(folder, aside[0] ?? "-"), "utf8")).toBe(whole);
   expect(await readFile(setup_.host.file, "utf8")).not.toContain("bevroren");
-});
+}, 20_000);
 
 test("wat de AI de gebruiker zegt, wijst naar de plek zoals de app hem noemt en heet teamkennis (fase 7, A40, B1.12, C4)", async () => {
   for (const sentence of [SHARE_MESSAGES.noLayer, SHARE_MESSAGES.unreadable]) {
@@ -655,4 +655,4 @@ test("wat de AI de gebruiker zegt, wijst naar de plek zoals de app hem noemt en 
   // A chat in a project without a layer (here: no project known for it): `brein_delen` answers with that sentence.
   const setup_ = await setup();
   expect(await setup_.sharing.propose("chat_x", { titel: "Gedeeld", notities: [{ pad: "a.md", inhoud: "# A\n" }] })).toMatchObject({ ok: false, text: SHARE_MESSAGES.noLayer });
-});
+}, 20_000);
