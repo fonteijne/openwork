@@ -70,8 +70,8 @@ export type DemoShareOffer = {
 type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number | null };
 
 type DemoBrains = {
-  /** 6: the codes as the server names them (fase 7). */
-  version: 7;
+  /** 8: the shared layer is of kind `shared` (G37); an older demo state starts over. */
+  version: 8;
   brains: Record<string, BrainStatus & { path: string }>;
   /** Newest first; `mine` is the user's own change, as the server says it (fase 6). */
   history: Record<string, BrainHistoryEntry[]>;
@@ -216,7 +216,7 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "shared", remote), ...patch });
   return {
-    version: 7,
+    version: 8,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
@@ -325,7 +325,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const lost = storage.some((notice) => notice.code === "lost");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}${noAuthor ? ".geen-auteur" : ""}${storageSwitch ? `.opslag-${storageSwitch}` : ""}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 7;
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 8;
   const fresh = () => {
     const seeded = seed(input.now, switchState, input.empty, shareSwitch, noAuthor);
     return lost ? { ...seeded, brains: {} } : seeded;
