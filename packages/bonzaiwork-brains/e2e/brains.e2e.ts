@@ -27,6 +27,15 @@
  *     and only the host's yes sends exactly those notes to the team's branch,
  *     in one commit, as the user set. A path in `.opencode/` is refused,
  *     without a card. The werkmap lists `/delen` and `/share`.
+ *  6. a conflict (plan §9a, O): the user offers a new version of a shared
+ *     note, a colleague changes that same note before the yes; on the yes
+ *     nothing goes, the colleague's version stays the team's, and the user's
+ *     own version is kept in the werkmap (`Niet gedeeld/`) and its history.
+ *
+ * The whole road of plan §3 in this order: first start (the personal brain
+ * "Mijn agent"), a project (its werkmap), the shared layer (a clone that only
+ * receives, linked as `_gedeeld`), a turn (recorded privately, nothing to the
+ * team), delen, a colleague who updates, and a conflict.
  *
  * Its temporary folder (`/tmp/bonzaiwork-brains-e2e-*`, hundreds of MB with
  * the engine) is removed when the run ends, also when it fails. Set
@@ -34,7 +43,7 @@
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -46,10 +55,14 @@ const SHARED_NOTES = [
   { pad: "_gedeeld/_system/Index.md", inhoud: "# Index\n\n- [[2026-12-15 Overleg]]\n" },
 ];
 const SHARE_TITLE = "Overleg 15 december";
+/** The conflict (plan §9a, O): the user's new version of the note shared above, and the colleague's. */
+const OWN_VERSION = { pad: SHARED_NOTES[0].pad, inhoud: "---\ntype: Meeting\n---\n# Overleg 15 december\n\nWe kiezen toch voor plan C.\n" };
+const COLLEAGUE_VERSION = "---\ntype: Meeting\n---\n# Overleg 15 december\n\nWe kiezen voor plan B, met een voorbehoud.\n";
+const CONFLICT_TITLE = "Besluit bijgesteld";
 /** Keeps the temporary folder after the run (G104): for whoever looks into a failure. */
 const KEEP = process.env.BONZAIWORK_E2E_KEEP === "1";
 
-import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS, SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS, SHARE_QUESTION_HEADER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const OWNER = "e2e-owner-token";
@@ -106,6 +119,7 @@ async function startLiteLLM(): Promise<{ server: Server; url: string }> {
     const answered = last.role === "tool" && JSON.stringify(last.content).includes("KEUZE-E2E");
     if (userText.includes("DELEN-E2E") && tools.includes("question")) call("question", { questions: [{ question: "Wat gaat er naar het team?", header: SHARE_QUESTION_HEADER, options: [{ label: "Het besluit", description: "Plan B" }, { label: "Niets", description: "Niets delen" }] }] });
     else if (answered && shareTool) call(shareTool, { titel: SHARE_TITLE, notities: SHARED_NOTES });
+    else if (userText.includes("CONFLICT-E2E") && shareTool) call(shareTool, { titel: CONFLICT_TITLE, notities: [OWN_VERSION] });
     else if (userText.includes("DELENFOUT-E2E") && shareTool) call(shareTool, { titel: "Commando", notities: [{ pad: ".opencode/commands/x.md", inhoud: "# X\n" }] });
     else if ((userText.includes("droomronde") || userText.includes("DROOMLEES")) && dreamTool) call(dreamTool, {});
     else if (userText.includes("VANDAAGTAAK") && todoTool) call(todoTool, { tekst: "E2E-taak nalopen", datum: "2026-12-01" });
@@ -253,6 +267,11 @@ async function main() {
     check("brain registered, in the app's own folder", text(listed?.path) === clone && existsSync(join(clone, "AGENTS.md")), JSON.stringify(listed).slice(0, 200));
     const clean = git(clone, "status", "--porcelain").stdout.trim();
     check("registering wrote nothing into the clone", clean === "", clean);
+    const linked = await waitFor("the link _gedeeld", async () => {
+      const link = join(brain, SHARED_FOLDER);
+      return (await lstat(link)).isSymbolicLink() && await realpath(link) === await realpath(clone) ? true : null;
+    }, 30_000).catch(() => false);
+    check("the werkmap reaches the clone through the link _gedeeld", linked && (await readFile(join(brain, SHARED_FOLDER, "AGENTS.md"), "utf8").catch(() => "")).includes("TEAM-AGENTS-E2E"));
 
     const engine = `${base}/workspace/${workspaceId}/opencode2`;
     await waitFor("engine catalog with litellm", async () => {
@@ -359,6 +378,33 @@ async function main() {
     // Step 5 of D18: `/delen` and `/share` are in the harness (5C).
     const werkmapCommands = await inWerkmap("/api/command");
     check("delen: the werkmap offers /delen and /share", werkmapCommands.includes("delen") && werkmapCommands.includes("share"), werkmapCommands.join(","));
+
+    // 5b. A conflict (plan §9a, O): the user offers a new version of the note shared above; before the yes a
+    //     colleague changes that same note. Nothing goes, nothing is lost: the team keeps the colleague's version,
+    //     the user gets theirs back in the werkmap, and it is in the personal brain's history.
+    await turn("CONFLICT-E2E stel het besluit bij");
+    const conflictCard = (await sharesNow()).find((share) => text(share.title) === CONFLICT_TITLE && text(share.state) === "open");
+    check("conflict: the new version is on a card", conflictCard !== undefined, JSON.stringify(await sharesNow()).slice(0, 300));
+    const colleague = join(root, "collega");
+    git(root, "clone", "-q", bare, colleague);
+    await writeFile(join(colleague, OWN_VERSION.pad), COLLEAGUE_VERSION);
+    const byColleague = (...args: string[]) => spawnSync("git", ["-c", "user.name=Collega", "-c", "user.email=collega@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: colleague, encoding: "utf8" });
+    byColleague("commit", "-q", "-am", "Besluit aangevuld");
+    byColleague("push", "-q", "origin", "HEAD:main");
+    const commitsWithColleague = teamCommits();
+    const conflicted = conflictCard ? await api(`/bonzaiwork/brains/proposals/${text(conflictCard.id)}`, { method: "POST", headers: host, body: { decision: "accept", version: conflictCard.version } }) : null;
+    const conflictShare = record(conflicted?.body.share);
+    const conflictOutcome = record(conflictShare.outcome);
+    check("conflict: the yes is answered with a conflict, by the colleague, about that note", conflicted?.status === 200 && text(conflictShare.state) === "conflict" && text(conflictOutcome.problem) === "conflict"
+      && text(conflictOutcome.by) === "Collega" && text(conflictOutcome.path) === OWN_VERSION.pad, JSON.stringify(conflictShare).slice(0, 300));
+    check("conflict: nothing went to the team, and the colleague's version is the team's", teamCommits() === commitsWithColleague && git(bare, "show", `main:${OWN_VERSION.pad}`).stdout === COLLEAGUE_VERSION, teamCommits());
+    check("conflict: the clone has the colleague's version and stays clean", git(clone, "status", "--porcelain").stdout.trim() === "" && git(clone, "rev-parse", "HEAD").stdout.trim() === git(bare, "rev-parse", "main").stdout.trim()
+      && (await readFile(join(clone, OWN_VERSION.pad), "utf8").catch(() => "")) === COLLEAGUE_VERSION);
+    const keptIn = text(conflictOutcome.keptIn);
+    const keptCopy = keptIn ? await readFile(join(brain, keptIn, OWN_VERSION.pad), "utf8").catch(() => "") : "";
+    check("conflict: the user gets their own version back in the werkmap", keptIn.startsWith("Niet gedeeld/") && keptCopy === OWN_VERSION.inhoud, keptIn);
+    const keptRecorded = keptIn ? await waitFor("the kept version in the personal history", async () => titleOf(`${PROJECTS_FOLDER}/Sales/${keptIn}/${OWN_VERSION.pad}`), 30_000).catch(() => null) : null;
+    check("conflict: … and in the personal brain's history", keptRecorded !== null, String(keptRecorded));
 
     const noTrust = await api(`/bonzaiwork/brains/${workspaceId}/trust`, { method: "POST", headers: host, body: { paths: ["opencode.json"] } });
     check("there is no route for trust any more", noTrust.status === 404, String(noTrust.status));
