@@ -12,13 +12,20 @@ van het brein zelf (PARACODE: `fonteijne/project-brain-template`, `fonteijne/bon
 | `harness/agents/agent.md` | de agent "Agent", standaard op Mijn agent en kiesbaar in elk project; zijn prompt verwijst naar `SOUL.md` en `USER.md` van het brein |
 | `harness.json` | versie en per onderdeel de vingerafdruk van elke ooit meegeleverde versie |
 | `src/files.ts` | gegenereerd: elk bestand als tekst, een tweede naam met de tekst van zijn bron (`pnpm --filter @bonzaiwork/harness manifest`) |
-| `src/index.ts` | `HARNESS_VERSION`, `HARNESS_ALIASES`, `harnessItems()`, `itemFingerprint()`, `stampedFiles()`, `readManifest()` |
+| `src/index.ts` | De ingang `@bonzaiwork/harness` voor de server (gebruikt Node): `HARNESS_VERSION`, `harnessItems()`, `itemFingerprint()`, `stampedFiles()`, `readManifest()`; geeft ook `HARNESS_ALIASES` en `harnessItemsFrom()` door |
+| `src/items.ts` | De ingang `@bonzaiwork/harness/items`, zonder Node: `HARNESS_ALIASES`, `headDescription()`, `harnessItemsFrom()` en de typen `HarnessItem` en `HarnessItemKind`. De server, `scripts/manifest.mjs` en de demo van de app gebruiken dezelfde module, zodat ze niet uit elkaar lopen. De app importeert alleen deze ingang: de hoofdingang haalt Node binnen |
+
+De versie is nu **1.1.0**. Die is bij de bouw van delen op verzoek gebleven, terwijl de teksten veranderden (onder meer
+`/delen` en de verwijzingen naar `_gedeeld/`); een brein dat al een kopie van 1.1.0 kreeg, houdt de oude beschrijvingen,
+want niets in de app biedt een nieuwere versie aan (afwijking G105). Bij de eerste wijziging na de livegang: de versie
+ophogen en een manier bouwen om de nieuwe teksten aan te bieden.
 
 Een onderdeel wijzigen: pas het bestand aan, verhoog `version` in `harness.json` en draai `pnpm --filter
 @bonzaiwork/harness manifest`. De test bewaakt dat `src/files.ts` en de vingerafdruk van de huidige versie
 kloppen. Oude vingerafdrukken blijven staan: zo herkent de sync een ongewijzigde kopie van een eerdere versie
-(plan H3). Een teamrepo met eigen skills, commando's en agents gebruikt dezelfde indeling en
-`node scripts/manifest.mjs --root <map>` voor zijn `harness.json` (`docs/bonzaiwork/brein-beheer.md`).
+(plan H3). Skills en commando's van een team staan niet in dit pakket en hebben geen eigen versie: de app koppelt ze
+uit de gedeelde laag van een project, alleen als ze uit tekst bestaan (zie
+[`docs/bonzaiwork/brein-beheer.md`](../../docs/bonzaiwork/brein-beheer.md)).
 
 ## De lektoets
 
