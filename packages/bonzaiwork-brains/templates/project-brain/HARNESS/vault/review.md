@@ -2,7 +2,7 @@
 
 **CODE stage:** Distill. **Cadence:** weekly. **Approval gate:** every promotion, archive and ADR acceptance.
 
-The review proposes; the project owner or authorized maintainer decides. Produce tables, then act only on approved rows. Check that source evidence and proposed output are shareable with every repository member. Commit approved changes on a topic branch and merge through the repository's review process.
+The review proposes; the project owner or authorized maintainer decides. Produce tables, then act only on approved rows. Check that source evidence and proposed output are shareable with every repository member. Prepare approved changes as notes; they reach the shared brain only when a member shares them (in BonzaiWork: `/delen`, confirmed on a card). Do not run git.
 
 ## Steps
 

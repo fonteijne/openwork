@@ -1,3 +1,5 @@
+<!-- BonzaiWork sends shared notes straight to the default branch and opens no merge requests. Use this checklist only when someone proposes a change with a merge request of their own. -->
+
 ## Change summary
 
 What shared project knowledge is being added or changed, and why?
@@ -19,7 +21,7 @@ What shared project knowledge is being added or changed, and why?
 - [ ] `python3 HARNESS/harness/validate.py` passes.
 - [ ] `python3 -m unittest discover -s HARNESS/harness/tests -v` passes.
 - [ ] Conflicts were reconciled explicitly; no last-write-wins assumption was used.
-- [ ] A maintainer has reviewed this change and its sharing scope.
+- [ ] The sharing scope has been checked by someone other than the author.
 
 ## OKF / external policy
 

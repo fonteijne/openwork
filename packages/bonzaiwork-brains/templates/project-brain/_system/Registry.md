@@ -92,7 +92,7 @@ Required on every note: `type`, `status`, `code_stage`, `created`, `updated`, `s
 | `decision_status`, `decided_on`, `deciders` | Decision lifecycle, acceptance date, and human decision makers |
 | `role`, `organisation`, `email` | Evidence-based stable person-profile details; avoid unnecessary personal data |
 
-Decision mapping: proposed → draft; accepted → active; deprecated → archived; superseded → superseded. Acceptance is a human decision; GitLab review is a separate collaboration control.
+Decision mapping: proposed → draft; accepted → active; deprecated → archived; superseded → superseded. Acceptance is a human decision; A review after sharing is a separate control.
 
 ## Tags and filenames
 
