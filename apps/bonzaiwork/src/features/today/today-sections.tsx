@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -58,15 +58,23 @@ function useStartChat() {
 
 /**
  * The project a to-do belongs to (`projectId`), else Mijn agent; the same for an own to-do and one of
- * the team. `inherit` takes the surrounding colour (a quiet second line).
+ * the team. One for the to-do's line and the card Start hier.
  */
+function brainOf(todo: Todo, projects: ReadonlyMap<string, Project>): { icon: ReactNode; name: string } {
+  const project = todo.projectId === null ? undefined : projects.get(todo.projectId);
+  return {
+    icon: project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null,
+    name: project?.name ?? (todo.projectId === null ? copy.today.add.personalBrain : todo.brainName),
+  };
+}
+
+/** The brain's name with its icon; `inherit` takes the surrounding colour (a quiet second line). */
 export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project>; tone?: "inherit" }) {
-  const { projectId } = props.todo;
-  const project = projectId === null ? undefined : props.projects.get(projectId);
+  const brain = brainOf(props.todo, props.projects);
   return (
     <span className={props.tone === "inherit" ? undefined : "text-foreground"}>
-      {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
-      {project?.name ?? (projectId === null ? copy.today.add.personalBrain : props.todo.brainName)}
+      {brain.icon}
+      {brain.name}
     </span>
   );
 }
@@ -278,8 +286,7 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       navigate({ name: "project", projectId: started.project.id, chatId: started.chatId });
     });
   const { busy, act, tick, failure, done, undo, dismiss } = useDone({ todoId: todo.id, text: todo.text, layer: todo.layer });
-  const project = todo.projectId === null ? undefined : props.projects.get(todo.projectId);
-  const where = project?.name ?? (todo.projectId === null ? copy.today.add.personalBrain : todo.brainName);
+  const brain = brainOf(todo, props.projects);
   const due = todo.due ? (todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(todo.due)) : copy.today.due(formatDay(todo.due))) : null;
   const skip = props.start.skipsLeft > 0 && !tick ? () => void act(() => backend.today.skip(todo.id)) : undefined;
 
@@ -297,8 +304,8 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       state={
         <>
           {/* One line from the copy (B1.6); a to-do of the team says so, as ticking it goes to the team (A56). */}
-          {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
-          {copy.today.startState(where, todo.layer === "shared", props.start.why ?? copy.today.reasons[props.start.reason], due)}
+          {brain.icon}
+          {copy.today.startState(brain.name, todo.layer === "shared", props.start.why ?? copy.today.reasons[props.start.reason], due)}
           {props.start.firstStep ? <span className="mt-1 block text-foreground">{copy.today.firstStep(props.start.firstStep)}</span> : null}
         </>
       }
