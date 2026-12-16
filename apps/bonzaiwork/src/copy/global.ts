@@ -51,7 +51,8 @@ export const globalCopy = {
     startSessionBlocked: "Dit project kan nog geen gesprekken starten: koppel eerst een toegangscode in Instellingen → Toegang",
     startSessionNeedsModel: "Dit project heeft nog geen model: kies er een in de projectinstellingen onder Agent",
     startSessionArchived: "Het gekoppelde project is gearchiveerd: zet het terug of koppel de opname aan een ander project",
-    startFailed: "Het gesprek starten lukte niet.",
+    /** A chat about a recording that did not start, with why (review-a 9). */
+    startFailed: (reason: string) => `Het gesprek starten lukte niet. ${reason}`,
     /** The title of a chat about a recording: "Opname: …" unless the recording's own title already says so. */
     sessionTitle: (title: string) => (/^opname\b/i.test(title.trim()) ? title.trim() : `Opname: ${title.trim()}`),
     /** The first message of a session started from a recording; the report goes along as a Markdown file. */

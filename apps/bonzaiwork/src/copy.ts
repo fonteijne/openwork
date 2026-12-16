@@ -55,6 +55,8 @@ export const copy = {
   home: {
     more: (count: number) => `Nog ${count}`,
     stop: "Stoppen",
+    /** The name of "Stoppen" for assistive tech: which chat it stops (review-d 1). */
+    stopLabel: (title: string) => `Stoppen: ${title}`,
     since: (time: string) => `sinds ${time}`,
     allSeen: "Alles gezien",
     nextRoutine: (when: string) => `Volgende routine ${when}`,
@@ -602,12 +604,12 @@ export const copy = {
     jumpToLatest: "Naar nieuwste bericht",
     openSubtask: "Deeltaak openen",
     loadFailed: "Dit gesprek kon niet worden geladen.",
-    sendFailed: "Je bericht is niet verstuurd.",
     /** The toast: that it did not go, and why (B1.6). */
     sendFailedWith: (reason: string) => `Je bericht is niet verstuurd. ${reason}`,
+    /** A new chat that did not start, with why (review-a 9). */
+    newChatFailedWith: (reason: string) => `Het gesprek kon niet worden gestart. ${reason}`,
     /** On the failed-send toast of a first message: the same text and attachments again (C2). */
     resend: "Opnieuw versturen",
-    newChatFailed: "Het gesprek kon niet worden gestart.",
     retry: "Opnieuw proberen",
     reconnecting: "Verbinding herstellen…",
     /** One spoken sentence per turn change (a hidden live region; WCAG 4.1.3). */
@@ -1331,6 +1333,8 @@ export const copy = {
       label: `${TEAM_KNOWLEDGE_TITLE} van dit project`,
       /** "gedeeld met Sanne en Ahmed" after the state word; names come from the history. */
       sharedWith: (names: string[]) => `gedeeld met ${listNames(names)}`,
+      /** The state line as one whole: the state, then who it comes from or goes to (review-b 1). */
+      stateLine: (state: string, who: string) => `${state} · ${who}`,
       sharedAlone: "nog alleen van jou",
       localOnly: "alleen op deze computer",
       updateNow: "Nu bijwerken",

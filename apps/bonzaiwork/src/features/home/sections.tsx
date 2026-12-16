@@ -68,7 +68,7 @@ function BusyRow(props: { chat: Chat; project: Project }) {
         {/* The running step shimmers (V6); without the chat's messages the word carries the state. */}
         <MetaLine parts={[project.name, <span key="now" className="bw-shimmer font-medium">{copy.home.busyNow}</span>, relativeTime(chat.updatedAt)]} />
       </span>
-      <Button variant="outline" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={`${copy.home.stop}: ${title}`}>
+      <Button variant="outline" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={copy.home.stopLabel(title)}>
         <Square className="size-3! fill-current" />
         {copy.home.stop}
       </Button>

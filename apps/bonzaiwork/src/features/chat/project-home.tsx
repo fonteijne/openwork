@@ -322,7 +322,7 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
       <ProjectSwitcher
         project={project}
         trigger={
-          <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={`${text.band.switcher} · ${chord("switchProject")}`} data-testid="project-pill">
+          <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={text.band.switcherTitle(chord("switchProject"))} data-testid="project-pill">
             <Folder strokeWidth={1.5} aria-hidden="true" />
             <span className="truncate">{project.name}</span>
           </button>

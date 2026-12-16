@@ -48,7 +48,7 @@ export function sendFirstMessage(backend: Backend, chat: Chat, input: SendInput)
           restore(shown);
           restored = true;
         }
-        toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error", action: { label: copy.chat.resend, onClick: attempt } });
+        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error", action: { label: copy.chat.resend, onClick: attempt } });
       },
     );
   };
@@ -76,7 +76,7 @@ export async function startSession(backend: Backend, project: Project, input: Se
     deps.open({ name: "project", projectId: project.id, chatId: chat.id });
     return true;
   } catch (failure) {
-    toast(`${copy.chat.newChatFailed} ${errorText(failure)}`, { tone: "error" });
+    toast(copy.chat.newChatFailedWith(errorText(failure)), { tone: "error" });
     return false;
   }
 }

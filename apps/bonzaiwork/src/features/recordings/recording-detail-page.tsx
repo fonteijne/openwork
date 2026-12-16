@@ -265,7 +265,7 @@ function RecordingDetail(props: { recordingId: string }) {
       rememberProject(project.id);
       navigate({ name: "project", projectId: project.id, chatId: chat.id });
     } catch (failure) {
-      toast(`${t.startFailed} ${errorText(failure)}`, { tone: "error" });
+      toast(t.startFailed(errorText(failure)), { tone: "error" });
     } finally {
       setBusy(null);
     }

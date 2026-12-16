@@ -120,10 +120,8 @@ function StateLine(props: { brain: Brain }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="brain-state" data-state={status.state}>
       <BookOpen className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
-      <StatusChip status={chip.status} label={chip.label} className="text-sm" />
-      {/* An idle chip has no glyph after the word, so the two facts need their own separator (P9). */}
-      <span aria-hidden="true" className="text-subtle-foreground">·</span>
-      <span className="text-muted-foreground">{sharing}</span>
+      {/* One line from the copy (review-b 1): the state and who, in the chip after its glyph. */}
+      <StatusChip status={chip.status} label={copy.brain.tab.stateLine(chip.label, sharing)} className="text-sm" />
     </div>
   );
 }

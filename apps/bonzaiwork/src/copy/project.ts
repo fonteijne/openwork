@@ -9,7 +9,9 @@ export const projectCopy = {
   /** The sand band at the top of every project tab (sketch 01). */
   band: {
     newProject: "Nieuw project",
-    switcher: "Project wisselen",
+    /** The switcher's name for assistive tech, and its tooltip with the keys (whole sentences, review-a). */
+    switcherLabel: (project: string) => `${project}: project wisselen`,
+    switcherTitle: (keys: string) => `Project wisselen · ${keys}`,
   },
 
   /**

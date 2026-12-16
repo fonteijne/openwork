@@ -55,7 +55,7 @@ export function ProjectBand(props: { project: Project; compact?: boolean; /** Mi
           <ProjectSwitcher
             project={project}
             trigger={
-              <Button variant="quiet" size="icon" className="shrink-0 text-foreground hover:bg-stone-2/60 data-[popup-open]:bg-stone-2/60" aria-label={`${project.name}: ${text.band.switcher}`} title={`${text.band.switcher} · ${chord("switchProject")}`}>
+              <Button variant="quiet" size="icon" className="shrink-0 text-foreground hover:bg-stone-2/60 data-[popup-open]:bg-stone-2/60" aria-label={text.band.switcherLabel(project.name)} title={text.band.switcherTitle(chord("switchProject"))}>
                 <ChevronDown />
               </Button>
             }
