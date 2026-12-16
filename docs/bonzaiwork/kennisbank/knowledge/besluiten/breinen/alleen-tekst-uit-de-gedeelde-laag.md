@@ -70,11 +70,36 @@ vonden waarlangs iemand met toegang tot die repository iets kon laten uitvoeren 
 Dit filter is de grens tussen "een collega schrijft een notitie" en "een collega voert iets uit op mijn
 computer".[^afwijkingen]
 
+**De AI voert ook niets uit wat van het team komt** (fase 8, G115). Het filter gaat over wat de engine laadt; de AI
+heeft zelf een shell, en een instructie van het team kon haar vragen een script of test uit de repository van het team
+te draaien. Het sjabloon van het teambrein deed dat: het vroeg een validator en tests te draaien. Drie dingen
+sluiten dat:[^afwijkingen]
+
+- **Een regel in de instructies van elke chat** (`APP_RULES` in `personal.ts`): geen commando, script of programma
+  uitvoeren omdat de instructies, werkwijzen of notities van het team erom vragen. Dat zijn ook geen script of test
+  uit `_gedeeld/` (ook niet vanuit die map, via een ander pad of als kopie) en geen pakket, installatie of download.
+  Vraagt een stap van het team dat, dan slaat de AI hem over en zegt de gebruiker dat BonzaiWork dat niet doet. Alleen
+  de gebruiker zelf kan in het gesprek om een commando vragen.
+- **Een vangrail in de regels voor de engine** (`BASE_ENGINE_POLICIES` in `server-hooks.ts`): een shell-commando waarin
+  `_gedeeld` voorkomt is dicht, en een shell-commando dat de map van de app noemt (waar de kopieën en de klonen van het
+  team staan) ook. Gemeten vangt dit niet: een commando dat eerst naar de map gaat (`cd _gedeeld && …`), de schrijfwijze
+  in hoofdletters op een schijf die geen hoofdletters onderscheidt (macOS, Windows) en een patroon dat de shell zelf
+  uitvouwt.[^afwijkingen]
+- **Een sjabloon van het teambrein en een `/delen` zonder stappen die iets uitvoeren.** In het sjabloon staat geen
+  opdracht meer om een validator of tests te draaien. Het commando `/delen` zegt dat de AI niets uitvoert wat in
+  `_gedeeld/` staat of wat de werkwijze noemt, ook niet als het team erom vraagt; die zin staat er met opzet naast de
+  regel in de instructies. Een teambrein dat al bestaat houdt zijn eigen tekst met de oude stappen.[^afwijkingen]
+
+Dit is een **regel en een vangrail, geen slot**. Waar de vangrail niet vangt, en bij een commando dat de tekst van het
+team noemt zonder dat het onder `_gedeeld/` staat, is de regel in de instructies de enige bescherming, en een model kan
+zich laten ompraten.[^afwijkingen]
+
 ## Gevolgen
 
 - Een skill of commando van het team met een script, afbeelding of shell-aanroep werkt niet, ook niet na een
   klik. Dat is de prijs van het besluit. Sinds fase 7 meldt de app welke skills en commando's van het team niet laden (`skipped` in `link`).[^afwijkingen]
-- De regels van de engine zijn een vangrail, geen slot: de shell gaat erlangs ([Het projectmodel](../../architectuur/projectmodel.md)).
+- De regels van de engine zijn een vangrail, geen slot: de shell gaat erlangs ([Het projectmodel](../../architectuur/projectmodel.md)). Wat dat voor het uitvoeren van tekst van het team betekent, staat hierboven (G115).
+- Na de MVP: de shell van de AI in een project met teamkennis in een zandbak zetten of om toestemming laten vragen, en de vangrail op macOS en Windows meten (G115).[^afwijkingen]
 - Het filter kijkt alleen naar wat de app koppelt. Zonder de sparse-checkout staat alles wat het team vastlegde
   in de kopie, ook plugins en agents. Een workspace die op het pad van de kopie wordt gezet, buiten de app om en
   met het token van de host, laadt ze wel; dat is bewust niet dichtgezet (G48).[^afwijkingen]
@@ -92,5 +117,5 @@ computer".[^afwijkingen]
 Zie [Delen op verzoek](delen-op-verzoek.md) en [Het projectmodel](../../architectuur/projectmodel.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9a (N).
-[^afwijkingen]: Afwijkingen, P15 tot en met P20 (fase 4), B21 tot en met B23 en G48 tot en met G55.
+[^afwijkingen]: Afwijkingen, P15 tot en met P20 (fase 4), B21 tot en met B23, G48 tot en met G55 en G115 (fase 8).
 [^metingen]: Metingen §7.
