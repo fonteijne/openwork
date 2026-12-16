@@ -1,6 +1,9 @@
 # Logboek
 
 ## 2026-12-16
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De vijf seconden bij een taak van het team lopen in de app](besluiten/breinen/vijf-seconden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Teamkennis](begrippen/teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -35,10 +38,8 @@
 * **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Een project staat in het persoonlijke brein, in precies één map](besluiten/breinen/project-staat-in-het-persoonlijke-brein.md) - sessie op worktree-agent-a4db95726ef2bdd90
-* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Chat](begrippen/chat.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Gesprek](begrippen/gesprek.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -92,7 +93,6 @@
 * **Creation**: [Een eigen taak delen toont eerst de hele regel, en de klik geldt voor precies die regel](besluiten/breinen/eigen-taak-delen-met-voorvertoning.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Updates toont van het brein alleen wat het team heeft, en "van jou" volgt uit het e-mailadres](besluiten/breinen/updates-toont-wat-gedeeld-is.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [De vijf seconden bij een taak van het team lopen in de app](besluiten/breinen/vijf-seconden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Taken als Markdown-checkbox in de breinen](besluiten/functies/taken-als-checkbox.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](besluiten/breinen/actie-zonder-kaart-wacht-niet.md) - sessie op worktree-agent-a15c836fd2faaa997
 * **Creation**: [De AI deelt niets zonder kaart](besluiten/breinen/ai-deelt-niets-zonder-kaart.md) - sessie op worktree-agent-a15c836fd2faaa997

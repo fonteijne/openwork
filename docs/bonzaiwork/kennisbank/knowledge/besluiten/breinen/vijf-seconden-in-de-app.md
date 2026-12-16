@@ -15,7 +15,7 @@ sources:
   - id: tick
     resource: ../../../../../../apps/bonzaiwork/src/features/tasks/tick.ts
     title: "De vijf seconden in de app"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:15:53.320Z}
 status: draft
 ---
 # De vijf seconden bij een taak van het team lopen in de app
