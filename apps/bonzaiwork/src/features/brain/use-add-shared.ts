@@ -6,38 +6,40 @@ import { keys } from "~/backend/queries";
 import { BackendError, type CloneJob } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { pick } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
 
 /**
- * Why a fetch failed: the sentence the server (or the demo) gives in `error` (B12). Only a fetch that
- * was cancelled, because the layer or the project went meanwhile, the app says itself.
+ * Why a fetch failed, in the app's own sentence for its code (B1.3, B1.4). `detail` is what the server (or
+ * the demo) said, for behind "Technische details" only.
  */
-export function jobReason(job: Pick<CloneJob, "problem" | "error">): string {
-  if (job.problem === "cancelled") return copy.brain.shared.cancelled;
-  return job.error ?? copy.errors.generic;
+export type AddSharedError = { sentence: string; detail: string | null };
+
+export function fetchProblem(job: Pick<CloneJob, "problem" | "error">): AddSharedError {
+  const table = copy.brain.shared.problems;
+  return { sentence: pick(table.sentences, job.problem) ?? table.general, detail: job.problem === "cancelled" ? null : job.error };
 }
 
 /** "done": the layer is linked (also when it was already). "closed": the wait was stopped; the fetch goes on. */
 export type AddSharedOutcome = "done" | "failed" | "closed" | "busy";
 
 /**
- * "Gedeelde laag toevoegen" (delen-op-verzoek fase 3, weg c): the server fetches the team's brain
- * into its own folder and links it to the project when it is done. One hook for the window
- * "Nieuw project" and the project's Brein tab, so both say and do the same.
+ * "Teamkennis toevoegen" (delen-op-verzoek fase 3, weg c): the server fetches the team knowledge into its
+ * own folder and links it to the project when it is done. One hook for the window "Nieuw project" and the
+ * project's Teamkennis group, so both say and do the same.
  *
- * `add` starts the fetch (a second call while one runs for the project joins it, on the server) and
- * waits for it. A failed fetch leaves the project without a layer and a sentence in `error`; the
- * next `add` fetches again from scratch. Stopping the wait (the window closed, the page left) does
- * not stop the fetch: the server links the layer by itself when it is done. `projectIsNew`: the
- * project was made a moment ago by the same action, which the sentence then says.
+ * `add` starts the fetch (a second call while one runs for the project joins it, on the server) and waits
+ * for it. A failed fetch leaves the project without team knowledge and its reason in `error`; the next
+ * `add` fetches again from scratch. Stopping the wait (the window closed, the page left) does not stop the
+ * fetch: the server links it by itself when it is done, and the list of brains is asked again right then,
+ * so the team knowledge shows at once and not at the next poll (A13).
  */
-export function useAddShared(projectId: string | null, options: { projectIsNew?: boolean } = {}) {
+export function useAddShared(projectId: string | null) {
   const backend = useBackend();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AddSharedError | null>(null);
   const pending = useRef<AbortController | null>(null);
-  const { projectIsNew = false } = options;
 
   const stopWaiting = useCallback(() => {
     pending.current?.abort();
@@ -57,42 +59,50 @@ export function useAddShared(projectId: string | null, options: { projectIsNew?:
   );
 
   const add = useCallback(
-    async (url: string, target: string | null = projectId): Promise<AddSharedOutcome> => {
+    async (url: string, options: { target?: string | null; empty?: boolean; toast?: boolean } = {}): Promise<AddSharedOutcome> => {
+      const target = options.target ?? projectId;
       if (!target) return "failed";
       if (pending.current) return "busy";
       const controller = new AbortController();
       pending.current = controller;
       setBusy(true);
       setError(null);
-      const sentence = (reason: string) => (projectIsNew ? copy.brain.shared.failed(reason) : copy.brain.shared.failedHere(reason));
+      let jobId: string | null = null;
       try {
-        const { jobId } = await backend.brains.addShared(target, url);
+        ({ jobId } = await backend.brains.addShared(target, url));
         const job = await backend.brains.job(jobId, controller.signal);
-        if (controller.signal.aborted) return "closed";
+        if (controller.signal.aborted) {
+          void refresh(target);
+          return "closed";
+        }
         if (job.state !== "done") {
-          setError(sentence(jobReason(job)));
+          setError(fetchProblem(job));
           return "failed";
         }
         await refresh(target);
-        toast(copy.brain.shared.added);
+        if (options.toast !== false) toast(options.empty ? copy.brain.shared.setUpDone : copy.brain.shared.added);
         return "done";
       } catch (failure) {
-        if (controller.signal.aborted) return "closed";
+        if (controller.signal.aborted) {
+          // Nobody waits any more, but the fetch goes on: once it ends, the list shows it (A13).
+          if (jobId) void backend.brains.job(jobId).then(() => refresh(target), () => undefined);
+          return "closed";
+        }
         // The server has it already: that is what was asked for.
         if (failure instanceof BackendError && failure.code === "already_shared") {
           await refresh(target);
           return "done";
         }
         // The server restarted halfway: its job is gone, and so is the half-made fetch.
-        if (failure instanceof BackendError && failure.code === "job_not_found") setError(copy.brain.shared.interrupted);
-        else setError(projectIsNew ? sentence(errorText(failure)) : errorText(failure));
+        if (failure instanceof BackendError && failure.code === "job_not_found") setError({ sentence: copy.brain.shared.problems.sentences.interrupted, detail: null });
+        else setError({ sentence: errorText(failure), detail: null });
         return "failed";
       } finally {
         setBusy(false);
         if (pending.current === controller) pending.current = null;
       }
     },
-    [backend, projectId, projectIsNew, refresh],
+    [backend, projectId, refresh],
   );
 
   return { busy, error, clearError: useCallback(() => setError(null), []), add, stopWaiting };

@@ -51,6 +51,10 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     conflictBy: str(value, "conflictBy") ?? null,
     merging: field(value, "merging") === true,
     error: str(value, "error") ?? null,
+    problem: str(value, "problem") ?? null,
+    link: str(value, "link") ?? null,
+    skipped: strings(field(value, "skipped")),
+    kept: str(value, "kept") ?? null,
     repairable: field(value, "repairable") === true,
     fixInNotes: field(value, "fixInNotes") === true,
     unshared: list(value, "unshared").flatMap((item) => {
@@ -93,6 +97,7 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
       files: strings(field(entry, "files")),
       // A server from before fase 6 does not say it: not the user's own.
       mine: bool(entry, "mine") ?? false,
+      kind: str(entry, "kind") ?? null,
     }] : [];
   });
 }

@@ -2,6 +2,7 @@ import { useBackend } from "~/backend/context";
 import { useStatus } from "~/backend/queries";
 import { BrandMark } from "~/components/brand";
 import { Chip } from "~/components/ui/chip";
+import { Disclosure } from "~/components/ui/disclosure";
 import { Button } from "~/components/ui/button";
 import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
@@ -13,7 +14,7 @@ import { useFirstStart } from "./first-start";
 
 /**
  * First start, one screen (brief §3, concept §10; assessment I-1): "Waar werk je aan?" with the
- * name, the key, starter chips and "Begin". "Begin" makes the person's agent first (the personal
+ * name, the key (toegangscode), starter chips and "Project maken". It makes the person's agent first (the personal
  * brain, which is never optional: delen-op-verzoek §3a) and then the first project, behind one busy
  * label (P11: the steps are not states). The key is required and checked before the first project opens (a
  * refused key keeps the person here with the error under the field, C6); a step that failed is
@@ -72,12 +73,15 @@ export function Onboarding() {
         <StarterField draft={draft} />
         <KeyField draft={draft} required hint testId="litellm-key-input" size="lg" />
         {draft.asksKey && status.data?.litellmBaseUrl ? (
-          <div className="flex min-w-0 items-baseline gap-3 text-sm">
-            <span className="shrink-0 text-muted-foreground">{copy.newProject.server}</span>
-            <span className="min-w-0 truncate font-mono text-subtle-foreground" data-testid="litellm-server" title={status.data.litellmBaseUrl}>
-              {status.data.litellmBaseUrl}
-            </span>
-          </div>
+          // The address of the AI server is a technical fact: out of the default view (P3), kept for the smoke test.
+          <Disclosure label={copy.newProject.technical} size="sm" keepMounted panelClassName="ps-6">
+            <div className="flex min-w-0 items-baseline gap-3 text-sm">
+              <span className="shrink-0 text-muted-foreground">{copy.newProject.server}</span>
+              <span className="min-w-0 truncate font-mono text-subtle-foreground" data-testid="litellm-server" title={status.data.litellmBaseUrl}>
+                {status.data.litellmBaseUrl}
+              </span>
+            </div>
+          </Disclosure>
         ) : null}
 
         {draft.error?.field === "form" ? (

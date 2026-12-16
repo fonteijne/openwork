@@ -79,6 +79,14 @@ async function resolveConnection(): Promise<Connection> {
 
 type Workspace = { id: string; name: string; path: string };
 
+/** The name and folder OpenWork's desktop shell gives the workspace it makes on a first launch (apps/desktop/electron/workspace-store.mjs). */
+const UPSTREAM_STARTER = "OpenWork Chat";
+
+/** Whether a workspace is the one OpenWork's desktop shell makes by itself: hidden, it is not the user's (A18). */
+export function isUpstreamStarter(name: string, path: string): boolean {
+  return name === UPSTREAM_STARTER && path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) === UPSTREAM_STARTER;
+}
+
 type ServerStatus = { app: AppStatus; workspaceKeys: Map<string, KeyState> };
 
 function readKey(value: unknown): KeyState {
@@ -385,7 +393,10 @@ export async function createLiveBackend(): Promise<Backend> {
       const path = str(entry, "path");
       const type = str(entry, "workspaceType");
       if (!id || !path || (type && type !== "local")) return [];
-      return [{ id, name: str(entry, "displayName") || str(entry, "name") || path, path }];
+      const name = str(entry, "displayName") || str(entry, "name") || path;
+      // The desktop shell of OpenWork makes its own first workspace on a first launch; it is no project of BonzaiWork (A18, G41).
+      if (isUpstreamStarter(name, path)) return [];
+      return [{ id, name, path }];
     });
     workspaces.clear();
     for (const workspace of result) workspaces.set(workspace.id, workspace);

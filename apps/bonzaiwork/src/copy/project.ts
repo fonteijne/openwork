@@ -3,6 +3,8 @@
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.project`.
  */
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
+
 export const projectCopy = {
   /** The sand band at the top of every project tab (sketch 01). */
   band: {
@@ -20,17 +22,34 @@ export const projectCopy = {
     visibility: (label: string) => `Zichtbaarheid: ${label}. Open Leden`,
   },
 
-  /** Who sees a project or session: "Alleen jij" / "Projectteam" (row meta), "Delen met team" (the choice). */
+  /**
+   * Who sees a project's gesprekken and bestanden (besluit C3): one of two things, each with its own name and
+   * one line. The other is the team knowledge (`teamKnowledge`). "Alleen jij" / "Projectteam" (row meta),
+   * "Met je team" (the choice; never "delen", which is for what goes to the team: W10).
+   */
   visibility: {
     private: "Alleen jij",
     team: "Projectteam",
-    share: "Delen met team",
-    label: "Zichtbaarheid",
-    changed: "Zichtbaarheid aangepast",
-    restored: "Zichtbaarheid teruggezet",
-    sharingLocked: "Delen met je team kan nog niet in deze versie van de app. Je project blijft privé.",
-    privateBody: "Alleen jij ziet dit project, de sessies en de bestanden.",
-    teamBody: "Iedereen in het projectteam ziet dit project, de sessies en de bestanden.",
+    share: "Met je team",
+    label: "Wie ziet dit project",
+    changed: "Aangepast wie dit project ziet",
+    restored: "Teruggezet wie dit project ziet",
+    sharingLocked: "Een project met je team kan nog niet in deze versie van de app. Je project blijft van jou alleen.",
+    privateBody: "Je gesprekken en bestanden ziet alleen jij.",
+    teamBody: "Je gesprekken en bestanden ziet iedereen in het projectteam.",
+  },
+
+  /** The other of the two things (besluit C3): where shared notes go, and what comes in from the team. */
+  teamKnowledge: {
+    label: TEAM_KNOWLEDGE_TITLE,
+    /** The pill in the project's head, next to who sees it. */
+    pill: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE} van je team` : `Geen ${TEAM_KNOWLEDGE}`),
+    pillLabel: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met je team. Open ${TEAM_KNOWLEDGE_TITLE}` : `Geen ${TEAM_KNOWLEDGE}. ${TEAM_KNOWLEDGE_TITLE} toevoegen`),
+    on: (project: string) => `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met het team van ${project}.`,
+    off: `Geen ${TEAM_KNOWLEDGE}: dit project ontvangt niets van een team en deelt niets.`,
+    /** In "Nieuw project", under the choice where it starts from. */
+    newLine: `Van je team: dit project ontvangt de ${TEAM_KNOWLEDGE} van je team en deelt er op jouw verzoek mee.`,
+    newLineEmpty: `Leeg project: zonder ${TEAM_KNOWLEDGE}. Je kunt die later toevoegen.`,
   },
 
   /** The question the newest session left open, as a link under the pills. */

@@ -7,11 +7,12 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Row, Skeleton } from "~/components/ui/misc";
 import { copy, listNames } from "~/copy";
+import { pick } from "~/copy/problems";
 import { relativeTime } from "~/lib/format";
 import { navigate } from "~/lib/router";
 
 import { useBrainAction } from "./actions";
-import { entryNotes, noteTitle } from "./model";
+import { entryNoteFiles, entryNotes, noteTitle } from "./model";
 import { BrainSection } from "./section";
 
 const RECENT = 6;
@@ -40,7 +41,10 @@ function HistoryRow(props: RowProps) {
   const { entry } = props;
   const { busy, run, brains } = useBrainAction(props.projectId);
   const notes = entryNotes(entry);
-  const restorable = entry.files.filter((file) => file.endsWith(".md")).slice(0, 6);
+  // Only notes go back one by one; the files BonzaiWork keeps for itself do not show (A10).
+  const restorable = entryNoteFiles(entry).slice(0, 6);
+  // A change BonzaiWork made (the project's werkmap, the start of the history) is named in the app's words and is no hand edit (A9).
+  const kind = pick(copy.brain.history.kinds, entry.kind);
   // A chat exists only on the laptop of whoever had it; a hand-made commit has no turn to revert.
   const canOpenChat = entry.chatId !== null && entry.mine;
   const canRevert = entry.chatId !== null && props.layer === undefined;
@@ -52,12 +56,12 @@ function HistoryRow(props: RowProps) {
   return (
     <Row
       className="flex-nowrap min-h-11 py-2"
-      label={<span className="block truncate">{entry.title}</span>}
+      label={<span className="block truncate">{kind ?? entry.title}</span>}
       hint={
         <span className="block truncate">
           {[
             `${entry.mine ? copy.team.history.you : entry.author} · ${relativeTime(entry.at)}`,
-            entry.chatId === null && entry.mine && props.restorable && props.layer !== "shared" ? copy.brain.history.byHand : null,
+            kind === null && entry.chatId === null && entry.mine && props.restorable && props.layer !== "shared" ? copy.brain.history.byHand : null,
             notes.length ? listNames(notes.slice(0, 3)) : null,
           ]
             .filter((part) => part !== null)
@@ -141,7 +145,7 @@ export function HistorySection(props: {
             <Skeleton className="h-9 w-3/4" />
           </div>
         ) : !entries.length ? (
-          <Row label={<span className="font-normal text-muted-foreground">{copy.brain.historyEmpty}</span>} />
+          <Row label={<span className="font-normal text-muted-foreground">{props.layer ? copy.brain.historyEmptyProject : copy.brain.historyEmpty}</span>} />
         ) : (
           <>
             {recent.map(row)}

@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
+import { keys } from "~/backend/queries";
 import { createDemoBackend } from "~/backend/demo";
 import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
@@ -40,7 +40,7 @@ async function render(backend: Backend, open = true) {
     });
   await show(open);
   await settle();
-  return { show };
+  return { show, client };
 }
 
 /** Types into a React-controlled input the way a person does. */
@@ -75,7 +75,7 @@ describe("een fout bij het maken van een project", () => {
 });
 
 describe("Nieuw project", () => {
-  it("keeps Project aanmaken off until there is a name, then creates with client and visibility", async () => {
+  it("keeps Project maken off until there is a name, then creates with client and visibility", async () => {
     const backend = demo();
     await render(backend);
     const create = document.querySelector<HTMLButtonElement>('[data-testid="project-create"]');
@@ -89,7 +89,8 @@ describe("Nieuw project", () => {
     type(client, "Bakkerij Van Dijk");
     const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.global.newProject.team));
     act(() => team?.click());
-    expect(document.body.textContent).toContain(copy.ui2.global.newProject.teamTitle);
+    // Who sees it: one line for the choice (besluit C3).
+    expect(document.body.textContent).toContain(copy.ui2.project.visibility.teamBody);
     expect(create.disabled).toBe(false);
 
     act(() => create.click());
@@ -99,13 +100,13 @@ describe("Nieuw project", () => {
     expect(made?.visibility).toBe("team");
   });
 
-  it("locks Delen met team with the reason where the server cannot share (P4)", async () => {
+  it("locks Met je team with the reason where the server cannot share (P4)", async () => {
     const backend = demo();
     await render({ ...backend, capabilities: { ...backend.capabilities, sharing: false } });
     const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.global.newProject.team));
     expect(team?.hasAttribute("data-disabled")).toBe(true);
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.teamLocked);
-    expect(document.body.textContent).toContain(copy.ui2.global.newProject.privateTitle);
+    expect(document.body.textContent).toContain(copy.ui2.project.visibility.privateBody);
   });
 
   it("maakt het project met Enter in het keyveld, en maar één keer bij een tweede Enter", async () => {
@@ -155,10 +156,8 @@ async function until(check: () => boolean | Promise<boolean>, timeoutMs = 8000) 
   }
 }
 
-/** Opens Meer opties, picks "Van je team", and tests the link the way a person does: paste, Enter. */
+/** Picks "Van je team" (in view, not under Meer opties: G31), and tests the link the way a person does: paste, Enter. */
 async function fromTeam(link: string) {
-  act(() => document.querySelector<HTMLElement>('[data-testid="new-project-more"]')?.click());
-  await settle(200);
   const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.newProject.sourceTeam));
   act(() => team?.click());
   await settle(100);
@@ -187,15 +186,15 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     vi.useRealTimers();
   });
 
-  it("maakt het project en haalt daarna de gedeelde laag op, met één bezig-label, en opent het tabblad Brein", async () => {
+  it("maakt het project en haalt daarna de teamkennis op, met één werkwoord in knop, bezig en melding, en opent Teamkennis", async () => {
     const backend = demo();
     await render(backend);
     await fromTeam(SSH("offertes-team"));
-    // De naam komt uit de link; de knop zegt wat er gebeurt.
+    // De naam komt uit de link; de knop zegt wat er gebeurt: één werkwoord voor de hele handeling (A5).
     expect(document.querySelector<HTMLInputElement>('[data-testid="project-name"]')?.value).toBe("offertes-team");
-    expect(create()?.textContent).toBe(copy.newProject.team.create);
+    expect(create()?.textContent).toBe(copy.ui2.global.newProject.create);
     act(() => create()?.click());
-    await until(() => create()?.textContent === copy.brain.fetching);
+    await until(() => create()?.textContent === copy.ui2.global.newProject.creating);
     expect(create()?.disabled).toBe(true);
     await until(async () => window.location.hash.includes("/brein") || window.location.hash.includes("brein"));
     const made = await projectsNamed(backend, "offertes-team");
@@ -216,9 +215,10 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await render(backend);
     await fromTeam(SSH("geen-brein"));
     act(() => create()?.click());
-    await until(() => alertText().includes("Op deze plek staat geen teambrein."));
-    expect(alertText()).toContain("Het project staat klaar, maar de gedeelde laag is niet opgehaald:");
-    expect(alertText()).toContain("Probeer het opnieuw, of voeg hem later toe bij het project.");
+    // Eén zin voor deze oorzaak, met de volgende stap: een andere link, niet "Probeer het opnieuw" (A3, B1.4).
+    await until(() => alertText().includes(copy.brain.shared.problems.sentences.not_a_brain));
+    expect(alertText()).not.toContain("Probeer het opnieuw");
+    expect(textOf()).toContain(copy.brain.shared.standsWithout("geen-brein"));
     // Het project staat; er is geen laag; het venster is nog open en de knop werkt weer.
     const made = await projectsNamed(backend, "geen-brein");
     expect(made).toHaveLength(1);
@@ -243,7 +243,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await render(backend);
     await fromTeam(SSH("onderbroken"));
     act(() => create()?.click());
-    await until(() => alertText().includes(copy.brain.shared.interrupted));
+    await until(() => alertText().includes(copy.brain.shared.problems.sentences.interrupted));
     expect(await projectsNamed(backend, "onderbroken")).toHaveLength(1);
     act(() => create()?.click());
     await until(() => window.location.hash.includes("brein"));
@@ -267,21 +267,38 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect(window.location.hash).not.toContain("brein");
   });
 
-  it("na een mislukte poging staat het project: alles van het project ligt vast in dit venster, de link niet, en er komt geen tweede project", async () => {
+  it("vraagt de lijst van breinen meteen opnieuw als het ophalen klaar is nadat het venster dichtging (A13)", async () => {
+    const backend = demo();
+    const { show, client } = await render(backend);
+    await fromTeam(SSH("na-sluiten"));
+    act(() => create()?.click());
+    await until(async () => (await projectsNamed(backend, "na-sluiten")).length === 1);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    await show(false);
+    const asked = () => invalidate.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(keys.brains));
+    expect(asked()).toBe(false);
+    await until(asked);
+  });
+
+  it("na een mislukte poging wordt het venster 'Teamkennis ophalen voor <naam>': het project staat als tekst, de link kan nog, en er komt geen tweede project", async () => {
     const backend = demo();
     await render(backend);
     await fromTeam(SSH("mislukt"));
     act(() => create()?.click());
-    await until(() => alertText().includes(copy.brain.shared.failed(SHARED_LAYER_MESSAGES.fetchOffline)));
-    const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
-    expect(name?.disabled).toBe(true);
-    expect(textOf()).toContain(copy.newProject.projectFixed);
-    // The next try only fetches: what the project is (client, who sees it, model, instructions) is not asked again.
-    expect(document.querySelector<HTMLInputElement>('[data-testid="project-client"]')?.disabled).toBe(true);
-    expect(document.querySelector("textarea")?.disabled).toBe(true);
-    const choices = [...document.querySelectorAll('[role="radio"]')];
-    expect(choices.length).toBeGreaterThan(0);
-    expect(choices.filter((choice) => !choice.hasAttribute("data-disabled"))).toEqual([]);
+    await until(() => alertText().includes(copy.brain.shared.problems.sentences.offline));
+    // A1: title, main button and close name what is left to do; one line with where the project stands.
+    expect(textOf()).toContain(copy.brain.shared.fetchTitle("mislukt"));
+    expect(document.querySelector('[data-testid="new-project-stands"]')?.textContent).toBe(copy.brain.shared.standsWithout("mislukt"));
+    expect(create()?.textContent).toBe(copy.brain.shared.fetchAgain);
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === copy.ui2.global.newProject.close)).toBe(true);
+    // What the project is, is plain text now: no fields that cannot change, no sentence about the form.
+    expect(document.querySelector('[data-testid="project-name"]')).toBeNull();
+    expect(document.querySelector('[data-testid="project-client"]')).toBeNull();
+    expect(document.querySelector("textarea")).toBeNull();
+    expect(document.querySelectorAll('[role="radio"]')).toHaveLength(0);
+    expect(document.querySelector('[data-testid="new-project-fixed"]')?.textContent).toContain("mislukt");
+    // A2: the link worked at the test, not at the fetch: "Verbinding werkt" no longer stands above the failure.
+    expect(document.querySelector('[data-testid="brain-link-ok"]')).toBeNull();
     expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.disabled).toBe(false);
     act(() => create()?.click());
     await until(() => window.location.hash.includes("brein"));
@@ -289,14 +306,63 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect((await backend.projects.list()).filter((project) => project.name !== "mislukt" && project.path.endsWith("/mislukt"))).toEqual([]);
   });
 
-  it("zegt de reden van een mislukt ophalen met de zin van de server", async () => {
+  it("zegt de reden van een mislukt ophalen met de eigen zin voor de code, en de zin van de server alleen achter Technische details", async () => {
     const backend = demo();
     const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "unreachable", error: "De zin van de server.", status: null });
     await render({ ...backend, brains: { ...backend.brains, job } });
     await fromTeam(SSH("ergens"));
     act(() => create()?.click());
     await until(() => alertText() !== "");
-    expect(alertText()).toContain(copy.brain.shared.failed("De zin van de server."));
+    expect(alertText()).toBe(copy.brain.shared.problems.sentences.unreachable);
+    expect(alertText()).not.toContain("De zin van de server.");
+    expect(textOf()).toContain(copy.brain.technical.title);
+  });
+
+  it("geeft een code die de app nog niet kent de algemene zin", async () => {
+    const backend = demo();
+    const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "iets_nieuws", error: "Een zin.", status: null });
+    await render({ ...backend, brains: { ...backend.brains, job } });
+    await fromTeam(SSH("ergens"));
+    act(() => create()?.click());
+    await until(() => alertText() !== "");
+    expect(alertText()).toBe(copy.brain.shared.problems.general);
+  });
+
+  it("zegt naast de uitgezette knop waarom die wacht op de link (A7)", async () => {
+    await render(demo());
+    const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.newProject.sourceTeam));
+    act(() => team?.click());
+    await settle(100);
+    const wait = () => document.querySelector('[data-testid="new-project-wait"]')?.textContent ?? null;
+    expect(wait()).toBe(copy.brain.linkWaits.empty);
+    const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+    if (!input) throw new Error("link field missing");
+    type(input, SSH("offertes"));
+    await settle(50);
+    expect(wait()).toBe(copy.brain.linkWaits.untested);
+    act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    await until(() => wait() === copy.brain.linkWaits.testing);
+    await until(() => document.querySelector('[data-testid="brain-link-ok"]') !== null);
+    expect(wait()).toBeNull();
+  });
+
+  it("toont de keuze Leeg project / Van je team in het venster, niet onder Meer opties (A6)", async () => {
+    await render(demo());
+    const more = document.querySelector('[data-testid="new-project-more"]');
+    const choice = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.newProject.sourceTeam));
+    expect(choice).toBeDefined();
+    expect(more?.parentElement?.contains(choice ?? null)).toBe(false);
+  });
+
+  it("noemt een lege plek inrichten, niet ophalen, bij een tweede poging (A4)", async () => {
+    const backend = demo();
+    const job: Backend["brains"]["job"] = async () => ({ state: "failed", problem: "read_only", error: null, status: null });
+    await render({ ...backend, brains: { ...backend.brains, job } });
+    await fromTeam(SSH("leeg"));
+    act(() => create()?.click());
+    // A14: an empty place that refuses what BonzaiWork sets up there says so in its own sentence.
+    await until(() => alertText() === copy.brain.shared.problems.sentences.read_only);
+    expect(create()?.textContent).toBe(copy.brain.shared.setUpAgain);
   });
 
   it("zet een naam die geen map kan zijn, of al bestaat, onder de naam en laat de rest staan", async () => {

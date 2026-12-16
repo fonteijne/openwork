@@ -103,7 +103,7 @@ const SERVER_MESSAGES: Record<string, string> = {
   chat_running: "Er loopt nog een chat. Wacht tot die klaar is en probeer het opnieuw.",
   cloud_folder: "Deze map wordt al door een clouddienst gesynchroniseerd. Kies een map buiten iCloud, OneDrive of Dropbox.",
   brain_not_found: "Dit project is geen brein.",
-  job_not_found: copy.brain.shared.interrupted,
+  job_not_found: copy.brain.shared.problems.sentences.interrupted,
   proposal_not_found: copy.brain.proposal.gone,
   invalid_decision: "Kies overnemen of afwijzen.",
   version_missing: copy.share.errors.changed,

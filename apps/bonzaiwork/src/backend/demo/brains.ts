@@ -105,11 +105,13 @@ const DEMO_HARNESS: HarnessInfo["items"] = [
 const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus> }> = {
   conflict: {
     on: "personal",
-    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], conflictBy: "Een collega", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
+    // Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31).
+    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], conflictBy: null, problem: "conflict", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
   },
-  offline: { on: "shared", patch: { state: "offline", error: SHARED_LAYER_MESSAGES.offline } },
-  fout: { on: "shared", patch: { state: "error", error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." } },
-  instellingen: { on: "shared", patch: { state: "error", repairable: true, error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
+  // The same codes as the server (B1.3); `error` is the server's sentence, which the app only shows behind "Technische details".
+  offline: { on: "shared", patch: { state: "offline", problem: "offline", error: SHARED_LAYER_MESSAGES.offline } },
+  fout: { on: "shared", patch: { state: "error", problem: "host_changed", error: "De server van dit brein meldt zich anders dan eerst. Synchroniseren is gestopt; vraag je beheerder of dit klopt." } },
+  instellingen: { on: "shared", patch: { state: "error", repairable: true, problem: "config_changed", error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Synchroniseren is gestopt; kies Herstellen." } },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
 };
@@ -154,7 +156,8 @@ function emptyLayerFiles(now: number): LayerFile[] {
 function base(now: number, path: string, kind: BrainStatus["kind"], remote: string | null): BrainStatus & { path: string } {
   return {
     path, kind, state: remote ? "synced" : "local_only", remote, branch: "main", ahead: 0, behind: 0,
-    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [],
+    lastSyncAt: now - 2 * MIN, conflictFiles: [], conflictBy: null, merging: false, error: null, problem: null, link: null, skipped: [], kept: null,
+    repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [],
   };
 }
 
@@ -193,7 +196,7 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
         { commit: "e5f6a7b", author: "Jij", at: now - 15 * MIN, title: "Klantmail schrijven", chatId: null, files: ["30 Resources/Klantmails.md"], mine: true },
         { commit: "e6f7a8b", author: "Jij", at: now - 25 * MIN, title: "Prijsindexatie doorgerekend", chatId: "c-index", files: ["10 Projects/Offertes 2026/prijslijst-2027.md", "_system/Index.md"], mine: true },
         { commit: "e7a8b9c", author: "Jij", at: now - 6 * 24 * 60 * MIN, title: "Antwoorden op veelgestelde vragen", chatId: "c-faq", files: ["10 Projects/Klantenservice/faq/antwoorden-oktober.md", "10 Projects/Klantenservice/Klantenservice.md"], mine: true },
-        { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], mine: true },
+        { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], mine: true, kind: "history_started" },
       ],
     },
     author: delen === "naam" ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
@@ -338,12 +341,15 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     }
     const empty = /leeg|nieuw/i.test(url);
     const at = Date.now();
+    // Just fetched or set up: updated now, not some minutes ago (A8). The link as it was pasted (A21).
     state.brains[projectId] = {
       ...base(at, sharedPath(projectId), "project", sshUrl(url)),
+      lastSyncAt: at,
+      link: url,
     };
     state.layerFiles = { ...state.layerFiles, [projectId]: empty ? emptyLayerFiles(at) : teamLayerFiles(at) };
     state.history[projectId] = empty
-      ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Brein ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"], mine: true }]
+      ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Brein ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"], mine: true, kind: "layer_set_up" }]
       : [
         { commit: "2b3c4d5", author: "De boekhouder", at: at - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false },
         { commit: "3c4d5e6", author: "Een collega", at: at - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false },
@@ -360,7 +366,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const settled = (projectId: string): Partial<BrainStatus> => {
     const current = brain(projectId);
     const state: BrainState = current.remote ? "synced" : "local_only";
-    return { state, ahead: 0, behind: 0, error: null, repairable: false, fixInNotes: false, conflictFiles: [], conflictBy: null, merging: false, lastSyncAt: Date.now() };
+    return { state, ahead: 0, behind: 0, error: null, problem: null, repairable: false, fixInNotes: false, conflictFiles: [], conflictBy: null, merging: false, lastSyncAt: Date.now() };
   };
 
   // -------------------------------------------------------------------------
@@ -468,7 +474,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       for (;;) {
         signal?.throwIfAborted();
         const job = jobs.get(jobId);
-        if (!job) throw new BackendError("job_not_found", copy.brain.shared.interrupted, 404);
+        if (!job) throw new BackendError("job_not_found", copy.brain.shared.problems.sentences.interrupted, 404);
         if (job.state !== "running") return { state: job.state, problem: job.problem, error: job.error, status: job.status ? structuredClone(job.status) : null };
         await later(200);
       }
@@ -481,7 +487,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const path = input.projectPath(projectId);
       if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
       state.brains[projectId] = { ...base(Date.now(), path, "personal", null), excluded: registration.excluded ?? [] };
-      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], mine: true }];
+      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], mine: true, kind: "history_started" }];
       save();
       return view(projectId);
     },
@@ -515,8 +521,13 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(150);
       const current = state.brains[projectId];
       // A shared layer only receives: whatever stopped it (no connection, an error to try again) is tried again here.
-      const again = current?.kind === "project" ? ["behind", "offline"].includes(current.state) || (current.state === "error" && !current.repairable) : current?.state === "behind";
+      // Like the server, a server that presents itself differently stays stopped (A24).
+      const again = current?.kind === "project"
+        ? ["behind", "offline"].includes(current.state) || (current.state === "error" && !current.repairable && current.problem !== "host_changed")
+        : current?.state === "behind";
       if (again) set(projectId, settled(projectId));
+      // Brought up to date: "Bijgewerkt zojuist" (A25).
+      else if (current?.kind === "project" && current.state === "synced") set(projectId, { lastSyncAt: Date.now() });
       return { waited: "updated", status: current ? view(projectId) : null };
     },
     async share(projectId) {
@@ -558,7 +569,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     repair: async (projectId) => { await later(); return set(projectId, settled(projectId)); },
     setExcluded: async (projectId, folders) => { await later(); personalOnly(projectId); return set(projectId, { excluded: folders }); },
-    attachRemote: async (projectId, url) => { await later(1200); personalOnly(projectId); return set(projectId, { remote: url, ...settled(projectId), state: "synced" }); },
+    attachRemote: async (projectId, url) => { await later(1200); personalOnly(projectId); return set(projectId, { remote: sshUrl(url), link: url, ...settled(projectId), state: "synced" }); },
     async restore(projectId, commit, path) {
       await later();
       personalOnly(projectId);
@@ -657,6 +668,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         }
         state.layerFiles = { ...state.layerFiles, [found.projectId]: files };
         state.history[found.projectId] = [{ commit, author: state.author.name, at, title: found.title, chatId: null, files: found.notes.map((note) => note.path), mine: true }, ...(state.history[found.projectId] ?? [])];
+        // A share updates the team knowledge too: "Bijgewerkt zojuist" (A8).
+        const layer = state.brains[found.projectId];
+        if (layer) layer.lastSyncAt = at;
         Object.assign(found, { state: "shared", outcome: { at, commit, problem: null, path: null, line: null, by: null, keptIn: null, later: false }, waitUntil: null });
       }
       save();
@@ -712,6 +726,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         chatId: null,
         files: [`${DEMO_PROJECTS_RELATIVE}/${folderName}/${folderName}.md`, "_system/Index.md"],
         mine: true,
+        // Made by BonzaiWork when the project's werkmap was made, not by hand (A9): the app names it.
+        kind: "project_created",
       };
       state.history[personal] = [entry, ...(state.history[personal] ?? [])];
       save();

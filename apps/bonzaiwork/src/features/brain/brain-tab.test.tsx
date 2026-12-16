@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -9,9 +8,10 @@ import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
 import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
+import { problemCopy } from "~/copy/problems";
 
 import { BrainTab } from "./brain-tab";
-import { jobReason } from "./use-add-shared";
+import { fetchProblem } from "./use-add-shared";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -96,12 +96,13 @@ afterEach(() => {
 });
 
 describe("waarom het ophalen mislukte", () => {
-  it("is de zin van de server, ook bij geen verbinding of geen teambrein; alleen een afgezegd ophalen zegt de app zelf", () => {
-    for (const problem of ["offline", "unreachable", "not_a_brain", "no_access"]) {
-      expect(jobReason({ problem, error: "De zin van de server." })).toBe("De zin van de server.");
+  it("is een eigen zin per code; de zin van de server gaat alleen mee voor achter Technische details (B1.3)", () => {
+    const sentences = copy.brain.shared.problems.sentences;
+    for (const problem of ["offline", "unreachable", "not_a_brain", "no_access"] as const) {
+      expect(fetchProblem({ problem, error: "De zin van de server." })).toEqual({ sentence: sentences[problem], detail: "De zin van de server." });
     }
-    expect(jobReason({ problem: "cancelled", error: null })).toBe(copy.brain.shared.cancelled);
-    expect(jobReason({ problem: "unknown", error: null })).toBe(copy.errors.generic);
+    expect(fetchProblem({ problem: "cancelled", error: null })).toEqual({ sentence: sentences.cancelled, detail: null });
+    expect(fetchProblem({ problem: "iets_nieuws", error: null }).sentence).toBe(copy.brain.shared.problems.general);
   });
 });
 
@@ -114,21 +115,75 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     expect(textOf()).not.toMatch(/Als brein synchroniseren|Delen als brein|Dit project delen|Synchronisatie uitzetten|Alleen lezen/);
   });
 
-  it("voegt een gedeelde laag toe: de knop blijft één woord bezig, en daarna staat het overzicht er", async () => {
+  it("voegt teamkennis toe: de knop blijft één woord bezig, en daarna staat het overzicht er", async () => {
     const backend = demo();
     await render(backend, "p-website");
     await giveLink(SSH("website"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => button(copy.brain.fetching)?.disabled === true);
+    await until(() => button(copy.brain.shared.adding)?.disabled === true);
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect(button(copy.brain.tab.updateNow)).not.toBeNull();
     expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")?.status.kind).toBe("project");
   });
 
-  it("zegt bij een lege plek vooraf dat BonzaiWork de basis van een teambrein erin zet", async () => {
+  it("zegt bij een lege plek vooraf dat BonzaiWork de teamkennis inricht, en noemt de handeling inrichten (A4)", async () => {
     await render(demo(), "p-website");
     await giveLink(SSH("leeg"));
     expect(textOf()).toContain(copy.newProject.team.empty);
+    expect(button(copy.brain.shared.setUp)?.disabled).toBe(false);
+    act(() => button(copy.brain.shared.setUp)?.click());
+    await until(() => button(copy.brain.shared.settingUp)?.disabled === true);
+    await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+  });
+
+  it("zegt naast de uitgezette knop waarom die uit staat (A7)", async () => {
+    await render(demo(), "p-website");
+    const wait = () => document.querySelector('[data-testid="brain-add-shared-wait"]')?.textContent ?? null;
+    expect(wait()).toBe(copy.brain.linkWaits.empty);
+    const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+    if (!input) throw new Error("link field missing");
+    type(input, "dit is geen link");
+    await settle(50);
+    expect(wait()).toBe(copy.brain.linkWaits.untested);
+    await giveLink("dit is geen link");
+    expect(wait()).toBe(copy.brain.linkWaits.failed);
+    // Geen git-woorden: de zin voor iets wat geen link is (B2).
+    expect(alertText()).toBe(problemCopy.link.sentences.link);
+    expect(alertText()).not.toMatch(/repo|git@/);
+  });
+
+  it("toont geen toegang en een vergrendelde toegang als slot in neutrale inkt, niet als rode fout (A11)", async () => {
+    for (const link of ["https://gitlab.com/team/geen-toegang", "https://gitlab.com/team/vergrendeld"]) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      await render(demo(), "p-website");
+      const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+      if (!input) throw new Error("link field missing");
+      type(input, link);
+      act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+      await until(() => document.querySelector('[data-testid="brain-link-blocked"]') !== null);
+      expect(alertText()).toBe("");
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+      expect(textOf()).toMatch(/beheerder/);
+      expect(textOf()).not.toMatch(/SSH|ssh-add|sleutelhanger/);
+    }
+  });
+
+  it("vraagt bij een onbekende server in één zin of je hem vertrouwt; de code staat achter Technische details (A12)", async () => {
+    await render(demo(), "p-website");
+    const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+    if (!input) throw new Error("link field missing");
+    type(input, "https://git.voorbeeld.nl/team/kennis");
+    act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    await until(() => document.querySelector('[data-testid="brain-host"]') !== null);
+    expect(textOf()).toContain(copy.brain.host("git.voorbeeld.nl"));
+    expect(textOf()).not.toContain("SHA256");
+    expect(document.querySelector('[data-testid="brain-add-shared-wait"]')?.textContent).toBe(copy.brain.linkWaits.host);
+    act(() => document.querySelector<HTMLElement>('[data-testid="brain-host-details"]')?.click());
+    await settle(300);
+    expect(textOf()).toContain("SHA256");
+    act(() => button(copy.brain.hostConfirm)?.click());
+    await until(() => document.querySelector('[data-testid="brain-link-ok"]') !== null);
   });
 
   it("zegt waarom het ophalen mislukte, uit de code van de server, en probeert de tweede keer opnieuw op te halen", async () => {
@@ -136,13 +191,15 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await render(backend, "p-website");
     await giveLink(SSH("geen-brein"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes("Op deze plek staat geen teambrein."));
-    expect(alertText()).toContain(copy.brain.shared.failedHere(SHARED_LAYER_MESSAGES.notABrain));
+    // Bij deze oorzaak is de volgende stap een andere link (A3).
+    await until(() => alertText() === copy.brain.shared.problems.sentences.not_a_brain);
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    // De verbinding werkte bij de test, niet bij het ophalen: "Verbinding werkt" staat er niet meer boven (A2).
+    expect(document.querySelector('[data-testid="brain-link-ok"]')).toBeNull();
 
     await giveLink(SSH("mislukt"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes(copy.brain.shared.failedHere(SHARED_LAYER_MESSAGES.fetchOffline)));
+    await until(() => alertText() === copy.brain.shared.problems.sentences.offline);
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);
@@ -152,7 +209,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await render(demo(), "p-website");
     await giveLink(SSH("onderbroken"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes(copy.brain.shared.interrupted));
+    await until(() => alertText().includes(copy.brain.shared.problems.sentences.interrupted));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
   });
@@ -183,10 +240,12 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(button(copy.brain.tab.updateNow)).not.toBeNull();
     await until(() => textOf().includes("Kortingsbeleid bijgewerkt"));
     expect(textOf()).not.toMatch(/Wijzigingen delen|Draai deze beurt terug|zelf aangepast/);
-    // Het technische blok is dicht; daarin: de link en het weghalen, nooit de map van de kloon.
+    // Het technische blok is dicht; daarin: de link zoals je hem plakt en het weghalen, nooit de map van de kloon of een branch (A21).
     act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
     await settle(300);
-    expect(textOf()).toContain("git@gitlab.com:bonzai-demo/offertes.git");
+    expect(textOf()).toContain("https://gitlab.com/bonzai-demo/offertes");
+    expect(textOf()).not.toContain("git@");
+    expect(textOf()).not.toMatch(/Branch|\bmain\b/);
     expect(textOf()).toContain(copy.brain.shared.remove);
     expect(textOf()).not.toContain(".bonzaiwork");
     expect(textOf()).not.toMatch(/Synchronisatie uitzetten|Delen\b.*Na elke beurt|Na elke beurt|Met de knop|Als voorstel/);
@@ -207,15 +266,84 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect((await backend.projects.list()).some((project) => project.id === "p-offertes")).toBe(true);
   });
 
-  it("probeert een laag die stopte opnieuw met Opnieuw proberen, dat bijwerkt in plaats van deelt", async () => {
+  it("biedt bij een server die zich anders meldt geen Opnieuw proberen: dat lost niets op; de zin zegt wie beslist (A24)", async () => {
     window.history.replaceState({}, "", "/?brein=fout");
     const backend = demo();
     await render(backend, "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
-    expect(textOf()).toContain("De server van dit brein meldt zich anders dan eerst.");
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(problemCopy.status.sentences.host_changed);
+    // De zin van de server alleen achter Technische details (B1.3).
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).not.toContain("Synchroniseren");
+    expect(button(copy.brain.retry)).toBeNull();
+  });
+
+  it("probeert een laag die op een andere fout stopte opnieuw met Opnieuw proberen, dat bijwerkt in plaats van deelt", async () => {
+    const backend = demo();
+    const list: Backend["brains"]["list"] = async () =>
+      (await backend.brains.list()).map((brain) => (brain.projectId === "p-offertes" && !retried ? { ...brain, status: { ...brain.status, state: "error", problem: "unreachable", error: "x" } } : brain));
+    let retried = false;
+    const prepare: Backend["brains"]["prepare"] = async (projectId, chatId) => {
+      retried = true;
+      return backend.brains.prepare(projectId, chatId);
+    };
+    await render({ ...backend, brains: { ...backend.brains, list, prepare } }, "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(problemCopy.status.sentences.unreachable);
     act(() => button(copy.brain.retry)?.click());
     await until(() => document.querySelector('[data-testid="brain-error"]') === null);
-    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-offertes")?.status.state).toBe("synced");
+  });
+
+  it("zegt bij instellingen die buiten BonzaiWork veranderden wat Herstellen terugzet, en dat de notities blijven (A24)", async () => {
+    window.history.replaceState({}, "", "/?brein=instellingen");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(problemCopy.status.sentences.config_changed);
+    expect(button(copy.attention.brain.repair)).not.toBeNull();
+  });
+
+  it("zegt zonder verbinding wanneer de teamkennis voor het laatst bijgewerkt is en dat het vanzelf verdergaat (A23)", async () => {
+    window.history.replaceState({}, "", "/?brein=offline");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-state"]')?.getAttribute("data-state") === "offline");
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toBe(copy.brain.shared.offline("2 minuten geleden"));
+  });
+
+  it("zet Nu bijwerken uit terwijl het bijwerkt, en zegt daarna Bijgewerkt zojuist (A25)", async () => {
+    window.history.replaceState({}, "", "/?brein=bezig");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]')?.disabled).toBe(true);
+    act(() => root.unmount());
+    root = createRoot(host);
+    window.history.replaceState({}, "", "/");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toContain(copy.brain.states.synced("2 minuten geleden"));
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]')?.click());
+    await until(() => document.querySelector('[data-testid="brain-state"]')?.textContent?.includes(copy.brain.states.synced("zojuist")) === true);
+  });
+
+  it("noemt wat het team niet laadt, wat bewaard is, en een map die in de weg staat, in eigen zinnen (A27, A28, A29)", async () => {
+    const backend = demo();
+    const list: Backend["brains"]["list"] = async () =>
+      (await backend.brains.list()).map((brain) =>
+        brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, skipped: ["deploy", "opschonen"], kept: "_bewaard/2026-12-16", warnings: ["shared_folder_taken"] } } : brain,
+      );
+    await render({ ...backend, brains: { ...backend.brains, list } }, "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-state-rows"]') !== null);
+    const rows = document.querySelector('[data-testid="brain-state-rows"]')?.textContent ?? "";
+    expect(rows).toContain(copy.brain.shared.skipped(2));
+    expect(rows).toContain(copy.brain.shared.kept);
+    expect(rows).toContain(problemCopy.warnings.shared_folder_taken);
+    // De namen staan achter Technische details (P3).
+    expect(rows).not.toContain("deploy");
+  });
+
+  it("zegt bij weghalen wat verdwijnt, wat blijft, of het team iets merkt en hoe het terug kan (A22)", () => {
+    expect(copy.brain.shared.removeBody).toMatch(/verdwijnt uit dit project/);
+    expect(copy.brain.shared.removeBody).toMatch(/je eigen werk blijft/);
+    expect(copy.brain.shared.removeBody).toMatch(/Je team merkt niets/);
+    expect(copy.brain.shared.removeBody).toMatch(/Terugzetten kan/);
   });
 
   it("vraagt om niets te vertrouwen: de laag van het team staat er gewoon, zonder kaart Toestaan", async () => {
@@ -256,6 +384,10 @@ describe("Project · Brein van Mijn agent", { timeout: 30_000 }, () => {
     await until(() => document.querySelector('[data-testid="brain-conflict"]') !== null);
     expect(textOf()).toContain(copy.brain.mergeWithAi);
     expect(textOf()).toContain(copy.brain.keepMineApart);
+    // De ander is de gebruiker zelf op een ander apparaat: geen collega, en de notitie bij haar naam (A31).
+    expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).toContain(copy.attention.brain.conflict);
+    expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).not.toMatch(/collega|\.md/);
+    expect(copy.brain.keptApart("Klantmails")).toBe("Je versie staat apart als 'Klantmails (jouw versie)'. Je agent gebruikt weer de andere versie.");
   });
 });
 

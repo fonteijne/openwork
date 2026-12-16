@@ -489,8 +489,19 @@ export type BrainStatus = {
   conflictBy: string | null;
   /** Both versions stand in the conflicting notes, for a chat to merge. */
   merging: boolean;
-  /** Dutch, from the server. */
+  /** Dutch, from the server: only for behind "Technische details", and as the instruction of a chat that fixes the notes. */
   error: string | null;
+  /**
+   * Why it stopped, as a code (fase 7, B1.3): the app picks its own sentence for it (copy/problems.ts). Null
+   * when nothing stopped it, or for a server that does not send one yet.
+   */
+  problem?: string | null;
+  /** The link as the user pasted it (A21); null when the server does not keep it: the app then shows `remote` in https form. */
+  link?: string | null;
+  /** Werkwijzen of the team that BonzaiWork does not load because they run something (A27, P16): their names. */
+  skipped?: string[];
+  /** Where what was changed by hand in the team's copy is kept, in the own files (A28, P18); null when nothing is. */
+  kept?: string | null;
   /** The error is about the folder's git setup: "Herstellen" puts it back; any other error takes "Opnieuw proberen". */
   repairable: boolean;
   /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
@@ -519,7 +530,11 @@ export type HarnessInfo = {
 export type Brain = { projectId: string; path: string; status: BrainStatus };
 
 /** `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to the app). */
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean };
+/**
+ * `kind`: what made the change when the user did not (fase 7, A9, B1.5), such as `project_created`; the app then
+ * names it in its own words. Null for a change by the user or a chat, or a server that does not send it.
+ */
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean; kind?: string | null };
 
 /** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
 export type BrainHistoryLayer = "own" | "shared";

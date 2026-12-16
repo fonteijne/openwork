@@ -1,0 +1,95 @@
+/**
+ * One whole sentence per code of the server (fase 7, B1.3): the server says what went wrong with a code, and
+ * the app picks its own sentence here. The server's own sentence only shows behind "Technische details". Same
+ * rules as src/copy.ts: Dutch, plain words and never git (C3), what happened plus what to do next (C6).
+ *
+ * `TEAM_KNOWLEDGE` is the one word for the knowledge of a team that a project receives (besluit C4): change it
+ * here and every sentence follows.
+ */
+export const TEAM_KNOWLEDGE = "teamkennis";
+/** The word at the start of a sentence or as a title. */
+export const TEAM_KNOWLEDGE_TITLE = `${TEAM_KNOWLEDGE.charAt(0).toUpperCase()}${TEAM_KNOWLEDGE.slice(1)}`;
+
+/** Whether a table has a sentence for this code; a code the app does not know yet gets the general sentence. */
+export function pick<T>(table: Readonly<Record<string, T>>, code: string | null | undefined): T | null {
+  return code !== null && code !== undefined && Object.hasOwn(table, code) ? (table[code] ?? null) : null;
+}
+
+const ACCESS_LOCKED = "Je toegang tot de server van je team staat op slot op deze computer. Ontgrendel hem, of vraag je beheerder om hulp.";
+const MISSING_PART = "Op deze computer ontbreekt een onderdeel waarmee BonzaiWork de server van je team bereikt. Vraag je beheerder om hulp.";
+
+export const problemCopy = {
+  /**
+   * Testing a link (`check-remote`): `problem` of the answer, or `link` when it is no link at all. `blocked`
+   * says who can change it; those show in neutral ink with a lock, not in red (DESIGN.md C5, P4).
+   */
+  link: {
+    sentences: {
+      link: "Plak de link die je van je beheerder kreeg; hij begint met https://",
+      no_access: "Je hebt geen toegang tot deze plek. Je beheerder kan je toegang geven.",
+      key_locked: ACCESS_LOCKED,
+      read_only: "Je kunt deze plek lezen maar niet wijzigen. Je beheerder kan je schrijfrechten geven.",
+      not_found: "Op deze link staat niets. Controleer de link, of vraag je beheerder om de goede.",
+      unreachable: "De server van deze link is niet bereikbaar. Probeer het later opnieuw.",
+      offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
+      host_changed: "De server van deze link meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
+      ssh_missing: MISSING_PART,
+      rejected: "De link testen lukte niet. Probeer het opnieuw.",
+      unknown: "De link testen lukte niet. Probeer het opnieuw.",
+    } satisfies Record<string, string>,
+    /** Problems that are a lock, not a failure. */
+    blocked: ["no_access", "key_locked", "read_only"] as readonly string[],
+    general: "De link testen lukte niet. Probeer het opnieuw.",
+  },
+
+  /** Why fetching or setting up the team knowledge failed (a job's `problem`). */
+  fetch: {
+    sentences: {
+      offline: "Er is geen verbinding. Controleer of je online bent en probeer het opnieuw.",
+      unreachable: "De server van je team is niet bereikbaar. Probeer het later opnieuw.",
+      not_a_brain: `Op deze plek staat geen ${TEAM_KNOWLEDGE}. Kies een andere link: die van de ${TEAM_KNOWLEDGE} van je team, of een lege plek.`,
+      not_found: "Op deze link staat niets (meer). Kies een andere link.",
+      no_access: "Je hebt geen toegang tot deze plek. Vraag je beheerder je toegang te geven.",
+      key_locked: ACCESS_LOCKED,
+      /** An empty place that refuses what BonzaiWork sets up there (A14). */
+      read_only: "De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.",
+      host_unknown: "BonzaiWork kent de server van deze link nog niet. Test de link opnieuw, en vertrouw de server alleen als je beheerder zegt dat het de goede is.",
+      host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
+      rejected: "Iemand anders wijzigde net iets op deze plek. Probeer het zo opnieuw.",
+      ssh_missing: MISSING_PART,
+      unknown: "Ophalen lukte niet. Probeer het opnieuw.",
+      cancelled: `Het ophalen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
+      /** The server restarted halfway (`job_not_found`): its job is gone. */
+      interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
+    } satisfies Record<string, string>,
+    general: "Ophalen lukte niet. Probeer het opnieuw.",
+  },
+
+  /**
+   * What stops the team knowledge of a project, or Mijn agent (a status's `problem`). The card's title says that
+   * it stopped; these say why and what to do.
+   */
+  status: {
+    sentences: {
+      host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
+      config_changed: "De instellingen van deze map zijn buiten BonzaiWork om veranderd. Herstellen zet ze terug zoals BonzaiWork ze maakte; je notities blijven staan.",
+      remote_changed: "Deze map wijst naar een andere plek dan waar hij vandaan kwam. Herstellen zet de plek terug; je notities blijven staan.",
+      branch_changed: "Deze map staat op een andere versie dan die van je team. Herstellen zet hem terug; je notities blijven staan.",
+      history_rewritten: "De geschiedenis van je team is buiten BonzaiWork om veranderd. Er is niets verstuurd; vraag je beheerder wat er gebeurde.",
+      no_access: "Je hebt geen toegang meer tot deze plek. Vraag je beheerder je toegang te geven.",
+      key_locked: ACCESS_LOCKED,
+      not_found: "Op deze plek staat niets meer. Vraag je beheerder waar het naartoe is.",
+      read_only: "Je kunt deze plek lezen maar niet wijzigen. Vraag je beheerder om schrijfrechten.",
+      unreachable: "De server is niet bereikbaar. Bijwerken gaat vanzelf verder zodra hij terug is.",
+      offline: "Geen verbinding. Bijwerken gaat vanzelf verder als je weer online bent.",
+      ssh_missing: MISSING_PART,
+      unknown: "Bijwerken lukte niet. Probeer het opnieuw.",
+    } satisfies Record<string, string>,
+    general: "Bijwerken lukte niet. Probeer het opnieuw.",
+  },
+
+  /** Warnings beside the team knowledge (a status's `warnings`, as codes). */
+  warnings: {
+    shared_folder_taken: "Er staat al een eigen map met de naam _gedeeld in dit project. Geef die map een andere naam; daarna komt de teamkennis erbij.",
+  } satisfies Record<string, string>,
+} as const;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useBrainHistory, useBrains, useStatus } from "~/backend/queries";
@@ -12,14 +12,17 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
-import { formatDateTime } from "~/lib/format";
+import { pick, problemCopy } from "~/copy/problems";
+import { formatDateTime, relativeTime } from "~/lib/format";
 import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
-import { BrainLinkField } from "./link-field";
-import { brainChip, teamOf } from "./model";
+import { absoluteFilePath } from "../chat/sidecar";
+import { BrainLinkField, linkWaitReason, type LinkState } from "./link-field";
+import { brainChip, linkOf, teamOf } from "./model";
+import { ProblemLine } from "./problem-line";
 import { ProjectHistories } from "./project-history";
 import { useAddShared } from "./use-add-shared";
 
@@ -38,8 +41,12 @@ function Shell(props: { children: React.ReactNode }) {
 
 function AddShared(props: { project: Project; readOnly: boolean }) {
   const [check, setCheck] = useState<RemoteCheck | null>(null);
+  const [linkState, setLinkState] = useState<LinkState>("empty");
   const added = useAddShared(props.project.id);
   const ok = check?.ok ? check : null;
+  // An empty place is set up, not fetched (A4): the button, its busy word and the toast say so.
+  const empty = ok?.empty ?? false;
+  const waitReason = props.readOnly || added.busy ? null : linkWaitReason(linkState);
   return (
     <Section title={copy.brain.shared.title}>
       <form
@@ -47,7 +54,7 @@ function AddShared(props: { project: Project; readOnly: boolean }) {
         data-testid="brain-add-shared"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ok && !props.readOnly) void added.add(ok.sshUrl);
+          if (ok && !props.readOnly) void added.add(ok.sshUrl, { empty: ok.empty });
         }}
       >
         <BrainLinkField
@@ -56,18 +63,22 @@ function AddShared(props: { project: Project; readOnly: boolean }) {
             setCheck(next);
             added.clearError();
           }}
+          onStateChange={setLinkState}
+          stale={added.error !== null}
           disabled={props.readOnly || added.busy}
           emptyText={copy.newProject.team.empty}
         />
-        {added.error ? (
-          <p className="text-sm text-destructive-foreground" role="alert" data-testid="brain-add-shared-error">
-            {added.error}
-          </p>
-        ) : null}
-        <div>
+        {added.error ? <ProblemLine sentence={added.error.sentence} detail={added.error.detail} testId="brain-add-shared-error" /> : null}
+        <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" disabled={props.readOnly || added.busy || !ok} data-testid="brain-add-shared-submit">
-            {added.busy ? copy.brain.fetching : copy.brain.shared.add}
+            {empty ? (added.busy ? copy.brain.shared.settingUp : copy.brain.shared.setUp) : added.busy ? copy.brain.shared.adding : copy.brain.shared.add}
           </Button>
+          {/* Why the button is off, next to it (A7). */}
+          {waitReason ? (
+            <span className="text-sm text-muted-foreground" data-testid="brain-add-shared-wait">
+              {waitReason}
+            </span>
+          ) : null}
         </div>
       </form>
     </Section>
@@ -84,7 +95,16 @@ function StateLine(props: { brain: Brain }) {
   const team = useMemo(() => teamOf(history.data ?? []), [history.data]);
   const chip = brainChip(props.brain.status);
   const { status } = props.brain;
-  // A shared layer comes from the team; Mijn agent is shared with whoever its private repository has.
+  // Without a connection the team knowledge says when it was last updated and that it goes on by itself (A23).
+  if (status.kind === "project" && status.state === "offline") {
+    return (
+      <p className="flex min-w-0 items-start gap-2 text-sm text-foreground" data-testid="brain-state" data-state={status.state}>
+        <WifiOff className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
+        {copy.brain.shared.offline(status.lastSyncAt ? relativeTime(status.lastSyncAt) : null)}
+      </p>
+    );
+  }
+  // The team knowledge comes from the team; Mijn agent is shared with whoever its own place online has.
   const sharing =
     status.kind === "project"
       ? team.length ? copy.brain.shared.from(team) : copy.brain.shared.fromTeam
@@ -100,8 +120,12 @@ function StateLine(props: { brain: Brain }) {
   );
 }
 
-/** Rows the state carries beyond its word: files that do not share, warnings. */
-function StateRows(props: { brain: Brain; readOnly: boolean }) {
+/**
+ * Rows the state carries beyond its word: files that do not share, werkwijzen of the team that are not loaded
+ * (A27), what was kept from the team's folder (A28), and warnings, each in the app's own sentence when the
+ * server names it with a code (A29, B1.3).
+ */
+function StateRows(props: { brain: Brain; project: Project; readOnly: boolean }) {
   const { status } = props.brain;
   const rows: React.ReactNode[] = [];
   if (status.unshared.length) {
@@ -113,9 +137,32 @@ function StateRows(props: { brain: Brain; readOnly: boolean }) {
       />,
     );
   }
-  for (const warning of status.warnings) rows.push(<Row key={warning} label={<span className="font-normal text-muted-foreground">{warning}</span>} />);
+  const skipped = status.skipped ?? [];
+  if (skipped.length) {
+    rows.push(
+      <div key="skipped" className="border-b border-border py-2.5 last:border-b-0" data-testid="brain-skipped">
+        <p className="text-sm text-foreground">{copy.brain.shared.skipped(skipped.length)}</p>
+        <Disclosure label={copy.brain.technical.title} size="sm" panelClassName="ps-1">
+          <ul className="flex flex-col gap-0.5">
+            {skipped.map((name) => (
+              <li key={name}>
+                <code className="font-mono text-xs">{name}</code>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      </div>,
+    );
+  }
+  if (status.kept) {
+    const folder = absoluteFilePath(props.project, status.kept);
+    rows.push(<Row key="kept" label={<span className="font-normal text-foreground">{copy.brain.shared.kept}</span>} action={<OpenFolderButton path={folder} />} />);
+  }
+  for (const warning of status.warnings) {
+    rows.push(<Row key={warning} label={<span className="font-normal text-muted-foreground">{pick(problemCopy.warnings, warning) ?? warning}</span>} />);
+  }
   if (!rows.length) return null;
-  return <div className="border-t border-border">{rows}</div>;
+  return <div className="border-t border-border" data-testid="brain-state-rows">{rows}</div>;
 }
 
 /**
@@ -128,11 +175,12 @@ function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
   const { busy, run, brains } = useBrainAction(props.brain.projectId);
   const [removing, setRemoving] = useState(false);
   const shared = status.kind === "project";
+  const link = linkOf(status);
   return (
     <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
       <div className="border-t border-border">
-        {status.remote ? <Row label={copy.brain.technical.link} value={<code className="font-mono text-xs">{status.remote}</code>} /> : null}
-        {status.remote ? <Row label={copy.brain.technical.branch} value={<code className="font-mono text-xs">{status.branch}</code>} /> : null}
+        {/* The link as the user pasted it; no branch (A21). */}
+        {link ? <Row label={copy.brain.technical.link} value={<code className="font-mono text-xs">{link}</code>} /> : null}
         {shared ? null : <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{props.brain.path}</code>} action={<OpenFolderButton path={props.brain.path} />} />}
         <Row label={shared ? copy.brain.technical.lastUpdate : copy.brain.technical.lastSync} value={status.lastSyncAt ? formatDateTime(status.lastSyncAt) : copy.brain.never} />
         {/* The personal brain is not optional: the way to remove it is not offered. */}
@@ -174,7 +222,8 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         actions={
           status.remote ? (
             <>
-              <Button variant="quiet" size="sm" disabled={busy !== null || status.state === "conflict"} onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)}>
+              {/* Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist". */}
+              <Button variant="quiet" size="sm" disabled={busy !== null || status.state === "conflict" || status.state === "syncing"} onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)} data-testid="brain-update-now">
                 <ArrowDownToLine />
                 {copy.brain.tab.updateNow}
               </Button>
@@ -191,7 +240,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
       <div className="flex flex-col gap-4">
         <StateLine brain={brain} />
         <BrainAttentionCard projectId={project.id} link={false} />
-        <StateRows brain={brain} readOnly={props.readOnly} />
+        <StateRows brain={brain} project={project} readOnly={props.readOnly} />
       </div>
       {shared ? <ProjectHistories projectId={project.id} readOnly={props.readOnly} shared /> : <HistorySection projectId={project.id} readOnly={props.readOnly} restorable />}
       <TechnicalDetails brain={brain} readOnly={props.readOnly} />

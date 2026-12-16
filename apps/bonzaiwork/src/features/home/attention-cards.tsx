@@ -505,7 +505,7 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
   const { item, project } = props;
   const status = props.brain?.status ?? null;
   const target = href({ name: "project-brain", projectId: project.id });
-  const title = item.state === "conflict" ? copy.attention.brain.conflict(status?.conflictBy ?? null) : copy.attention.brain.error;
+  const title = item.state === "conflict" ? copy.attention.brain.conflict : copy.attention.brain.error;
   const sentence = item.state === "conflict" ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0) : (status?.error ?? copy.brain.states.error);
   const icon = item.state === "conflict" ? <GitMerge /> : <CircleAlert />;
   return (

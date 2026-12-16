@@ -1,6 +1,7 @@
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
+import { pick, problemCopy } from "~/copy/problems";
 import { relativeTime } from "~/lib/format";
 import { fileName } from "~/lib/tools";
 
@@ -42,6 +43,8 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
  */
 export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   if (status.state === "error" && status.repairable) return "repair";
+  // A server that presents itself differently stays stopped whatever is tried again: the administrator decides (A24).
+  if (status.problem === "host_changed") return null;
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 
@@ -89,7 +92,46 @@ export function noteTitle(path: string): string {
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : path;
 }
 
+/**
+ * Files BonzaiWork and the AI keep for themselves, never notes of the user: the system folder, the instructions
+ * for the AI, the agent's own files and the team's werkwijzen (A10). Paths as a brain lays them out, also under a
+ * project's werkmap.
+ */
+const SYSTEM_PARTS = new Set(["_system", "HARNESS", "_meta"]);
+const SYSTEM_FILES = new Set(["AGENTS.md", "USER.md", "SOUL.md"]);
+
+export function isSystemFile(path: string): boolean {
+  const parts = path.split("/");
+  return parts.some((part) => SYSTEM_PARTS.has(part)) || SYSTEM_FILES.has(parts.at(-1) ?? "");
+}
+
+/** The notes of a history entry: what the user or the agent wrote, not the files BonzaiWork keeps (A10). */
+export function entryNoteFiles(entry: BrainHistoryEntry): string[] {
+  return entry.files.filter((file) => file.endsWith(".md") && !isSystemFile(file));
+}
+
 /** The notes a history entry touched, by title. */
 export function entryNotes(entry: BrainHistoryEntry): string[] {
-  return entry.files.filter((file) => file.endsWith(".md")).map(noteTitle);
+  return entryNoteFiles(entry).map(noteTitle);
+}
+
+/**
+ * The link to show for a place online, as the user pasted it (A21): the server's copy of it when it keeps one,
+ * else the stored address in the https form people paste from their browser. The stored form (git@…) only
+ * shows behind "Technische details".
+ */
+export function linkOf(status: Pick<BrainStatus, "link" | "remote">): string | null {
+  if (status.link) return status.link;
+  if (!status.remote) return null;
+  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/.exec(status.remote);
+  return ssh ? `https://${ssh[1]}/${ssh[2]}` : status.remote;
+}
+
+/**
+ * Why a brain stopped, in the app's own sentence for the status's code (B1.3); `detail` is the server's
+ * sentence, for behind "Technische details" only. A status without a known code gets the general sentence.
+ */
+export function stoppedSentence(status: Pick<BrainStatus, "problem" | "error">): { sentence: string; detail: string | null } {
+  const known = pick(problemCopy.status.sentences, status.problem);
+  return { sentence: known ?? problemCopy.status.general, detail: status.error };
 }

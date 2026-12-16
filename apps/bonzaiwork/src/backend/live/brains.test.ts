@@ -32,12 +32,24 @@ describe("brain status", () => {
       conflictBy: null,
       merging: false,
       error: null,
+      problem: null,
+      link: null,
+      skipped: [],
+      kept: null,
       repairable: false,
       fixInNotes: false,
       unshared: [],
       warnings: [],
       excluded: ["Dagboek"],
     });
+  });
+
+  it("reads the codes and facts the server sends beside its sentence (fase 7: B1.3, A21, A27, A28)", () => {
+    const status = readBrainStatus({
+      state: "error", kind: "project", problem: "host_changed", error: "De zin van de server.",
+      link: "https://gitlab.com/team/kennis", skipped: ["deploy"], kept: "_bewaard/2026-12-16",
+    });
+    expect(status).toMatchObject({ problem: "host_changed", error: "De zin van de server.", link: "https://gitlab.com/team/kennis", skipped: ["deploy"], kept: "_bewaard/2026-12-16" });
   });
 
   it("refuses an unknown state", () => {

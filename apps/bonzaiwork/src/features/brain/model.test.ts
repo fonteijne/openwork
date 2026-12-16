@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
-import { attentionKind, brainChip, brainRecovery, entryNotes, noteTitle, teamOf } from "./model";
+import { problemCopy } from "~/copy/problems";
+
+import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
@@ -66,5 +68,30 @@ describe("note titles", () => {
   it("lists the Markdown notes a history entry touched, by title", () => {
     const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], mine: false };
     expect(entryNotes(entry)).toEqual(["Kortingsbeleid", "Pakketten 2026"]);
+  });
+});
+
+describe("fase 7: what a history row and a status show", () => {
+  it("leaves the files BonzaiWork keeps for itself out of a row's notes (A10)", () => {
+    const row = entry("Jij", 1, ["_system/Registry.md", "AGENTS.md", "USER.md", "SOUL.md", "HARNESS/x.md", "_meta/voorkeuren.md", "10 Projects/Offertes/AGENTS.md", "30 Resources/Pakketten.md"]);
+    expect(entryNotes(row)).toEqual(["Pakketten"]);
+    expect(entryNoteFiles(row)).toEqual(["30 Resources/Pakketten.md"]);
+    expect(isSystemFile("_system/Index.md")).toBe(true);
+    expect(isSystemFile("30 Resources/Index.md")).toBe(false);
+  });
+
+  it("shows a place online as the user pasted it, never the stored git@ form (A21)", () => {
+    expect(linkOf({ link: "https://gitlab.com/team/kennis/", remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis/");
+    expect(linkOf({ link: null, remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
+    expect(linkOf({ remote: null })).toBeNull();
+  });
+
+  it("offers no Opnieuw proberen to a server that presents itself differently (A24)", () => {
+    expect(brainRecovery(status({ state: "error", problem: "host_changed" }))).toBeNull();
+  });
+
+  it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
+    expect(stoppedSentence({ problem: "offline", error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
+    expect(stoppedSentence({ problem: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
   });
 });

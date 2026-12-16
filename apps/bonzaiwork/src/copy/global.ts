@@ -81,20 +81,21 @@ export const globalCopy = {
     client: "Klant",
     clientPlaceholder: "Zoek een klant",
     clientsLabel: "Bekende klanten",
-    visibility: "Zichtbaarheid",
+    // Who sees it and where it starts from: two things, each with its own name and one line (besluit C3).
+    visibility: "Wie ziet dit project",
     private: "Alleen jij",
-    team: "Delen met team",
-    teamLocked: "Delen met je team kan nog niet in deze versie. Je project blijft privé; je beheerder zet delen aan zodra de server het ondersteunt.",
-    privateTitle: "Je project is privé",
-    privateBody: "Voeg teamleden toe wanneer je klaar bent om het project te delen.",
-    teamTitle: "Je project is zichtbaar voor je team",
-    teamBody: "Iedereen in je team ziet de sessies, gesprekken en bestanden van dit project.",
+    team: "Met je team",
+    teamLocked: "Een project met je team kan nog niet in deze versie. Je beheerder zet dit aan zodra de server het ondersteunt.",
     more: "Meer opties",
     source: "Begin vanuit",
     cancel: "Annuleren",
-    create: "Project aanmaken",
-    creating: "Project aanmaken…",
-    created: "Project aangemaakt",
+    /** Once the project stands (A1): closing leaves it as it is. */
+    close: "Sluiten",
+    create: "Project maken",
+    creating: "Project maken…",
+    created: "Project gemaakt",
+    /** What is fixed once the project stands, as plain text (A1). */
+    fixed: { name: "Naam", client: "Klant" },
   },
 
   /** App-instellingen (#/instellingen). */

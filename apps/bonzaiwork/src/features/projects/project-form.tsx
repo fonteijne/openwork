@@ -275,13 +275,11 @@ export function NameField(props: {
   size?: "md" | "lg";
   /** The color/icon tile in front of the field; off in the new-project dialog (the look is automatic there, editable later). */
   look?: boolean;
-  /** The project exists already (an earlier try in the same window): the name is locked, with the reason for the whole form (P4). */
-  fixed?: boolean;
 }) {
   const { draft } = props;
   const invalid = draft.error?.field === "name";
   return (
-    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} hint={props.fixed ? copy.newProject.projectFixed : undefined} size={props.size}>
+    <Field label={props.label ?? copy.newProject.name} error={invalid ? draft.error?.message : null} size={props.size}>
       {(id, describedBy) => (
         <div className="flex items-center gap-2.5">
           {props.look === false ? null : <LookTile look={draft.look} name={draft.name} onChange={draft.setLook} disabled={draft.busy} size={props.size} />}
@@ -296,7 +294,7 @@ export function NameField(props: {
             placeholder={props.placeholder ?? copy.newProject.namePlaceholder}
             maxLength={PROJECT_FOLDER_NAME_MAX}
             autoFocus={props.autoFocus}
-            disabled={draft.busy || props.fixed}
+            disabled={draft.busy}
             autoComplete="off"
             data-testid="project-name"
           />

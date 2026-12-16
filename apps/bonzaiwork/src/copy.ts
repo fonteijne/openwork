@@ -12,6 +12,7 @@ import { homeCopy } from "./copy/home";
 import { projectCopy } from "./copy/project";
 import { sessionCopy } from "./copy/session";
 import { shellCopy } from "./copy/shell";
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE, problemCopy } from "./copy/problems";
 import { teamCopy } from "./copy/team";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
@@ -362,7 +363,8 @@ export const copy = {
       linkKey: "Key koppelen",
     },
     brain: {
-      conflict: (who: string | null) => (who ? `Jij en ${who} wijzigden hetzelfde` : "Jij en een ander wijzigden hetzelfde"),
+      /** Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31). */
+      conflict: "Op een ander apparaat is dezelfde notitie gewijzigd",
       error: "Bijwerken is gestopt",
       repair: "Herstellen",
       askAgent: "Vraag de agent",
@@ -385,10 +387,11 @@ export const copy = {
 
   onboarding: {
     linking: "Koppelen…",
-    notPersistent: "Keys blijven alleen in het geheugen tot de app stopt.",
+    notPersistent: "Toegangscodes blijven alleen in het geheugen tot de app stopt.",
     title: "Waar werk je aan?",
-    begin: "Begin",
-    beginning: "Beginnen…",
+    /** The first start makes the agent and the first project: one action, the name of making a project (A5, W15). */
+    begin: "Project maken",
+    beginning: "Project maken…",
     /** Where the first start finds no folder to put the agent and the project in (a server reached from a browser). */
     noFolder: "BonzaiWork weet nog niet waar op deze computer je agent en je projecten mogen komen. Open BonzaiWork op je eigen computer, of vraag je beheerder een map in te stellen.",
     /** A server without the brains: every project is a folder in Mijn agent, so the first start cannot run there. */
@@ -456,14 +459,11 @@ export const copy = {
     nameInvalid: "Van deze naam kan geen map gemaakt worden. Gebruik letters of cijfers.",
     nameTooLong: `Deze naam is te lang. Houd hem op ${PROJECT_FOLDER_NAME_MAX} tekens of minder.`,
     nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
-    /** The project was made by an earlier try in this window: all of it is fixed here now, only the link is not (P4). */
-    projectFixed: "Het project is al gemaakt. Hier wijzig je alleen de link nog; de rest wijzig je later bij Instellingen.",
-    // Where a new project starts from (Meer opties).
+    // Where a new project starts from: in view, above the link (G31).
     sourceNew: "Leeg project",
     sourceTeam: "Van je team",
     team: {
-      empty: "Deze plek is nog leeg. BonzaiWork zet er de basis van een teambrein in.",
-      create: "Project maken en brein ophalen",
+      empty: `Deze plek is nog leeg. BonzaiWork richt er de ${TEAM_KNOWLEDGE} in.`,
     },
     /** Opens the look popover; the tile next to the name is the trigger. */
     look: "Kleur en icoon",
@@ -471,16 +471,17 @@ export const copy = {
     color: "Kleur",
     icon: "Icoon",
     starters: "Begin met",
-    key: "Key",
+    key: "Toegangscode",
     keyHint: "Je kreeg deze van je beheerder.",
     keyPlaceholder: "sk-…",
-    keyRequired: "Plak de key die je van je beheerder kreeg.",
-    keyRejected: "Deze key wordt geweigerd. Vraag je beheerder om een nieuwe.",
+    keyRequired: "Plak de toegangscode die je van je beheerder kreeg.",
+    keyRejected: "Deze toegangscode wordt geweigerd. Vraag je beheerder om een nieuwe.",
     keyUnreachable: "De AI-dienst is niet bereikbaar. Probeer het zo opnieuw.",
-    keyNotPersistent: "Keys blijven alleen in het geheugen tot de app stopt.",
-    /** The data-testid'd server row on the first run: the URL stays, the vendor name goes (C3). */
+    keyNotPersistent: "Toegangscodes blijven alleen in het geheugen tot de app stopt.",
+    /** The server row on the first run, behind "Technische details": the URL stays for the smoke test, out of the default view. */
     server: "Server",
-    model: "Standaardmodel",
+    technical: "Technische details",
+    model: "AI voor dit project",
     instructions: "Vaste instructies",
     instructionsPlaceholder: "Bijv. Schrijf in de u-vorm. Gebruik onze huisstijl.",
   },
@@ -676,7 +677,7 @@ export const copy = {
     delete: "Verwijderen",
     add: "Toevoegen",
     name: "Naam",
-    defaultModelNone: "Eerste beschikbare model",
+    defaultModelNone: "Automatisch kiezen",
     runModes: {
       default: { label: "Vragen bij gevoelige acties", hint: "Wijzigingen buiten de projectmap en opdrachten op je computer vragen eerst toestemming." },
       approve: { label: "Altijd eerst vragen", hint: "Elke wijziging en elke opdracht wacht op jouw akkoord." },
@@ -1145,64 +1146,96 @@ export const copy = {
     updateSlow: "Bijwerken duurt even; het gaat op de achtergrond door.",
     updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als de andere sessie klaar is.",
     sharedDone: "Gedeeld",
-    historyEmpty: "Nog niets vastgelegd.",
+    historyEmpty: "Nog geen wijzigingen.",
+    historyEmptyProject: "Nog geen wijzigingen in dit project.",
     unsharedReason: { not_markdown: "geen Markdown", too_large: "groter dan 10 MB" },
     // Conflict card (§4.5).
     keepMineApart: "Bewaar mijn versie apart",
-    mergeWithAi: "Laat de AI het samenvoegen",
-    mergeAgain: "Opnieuw met de AI",
+    mergeWithAi: "Laat de agent het samenvoegen",
+    mergeAgain: "Opnieuw met de agent",
     mergeChatTitle: "Versies samenvoegen",
     mergingTitle: "Beide versies staan in de notities",
-    keptApart: "Je versie staat apart; de map volgt weer het team",
+    /** After "Bewaar mijn versie apart": where the own version is, and which one the agent uses (A31). */
+    keptApart: (note: string) => `Je versie staat apart als '${note} (jouw versie)'. Je agent gebruikt weer de andere versie.`,
+    keptApartAll: "Je versie staat apart, met '(jouw versie)' achter de naam. Je agent gebruikt weer de andere versie.",
     // Preference card (§7.3).
     proposalTitle: "Toevoegen aan je voorkeuren",
     proposalAdd: "Toevoegen",
     proposalEdit: "Aanpassen",
     proposalReject: "Weigeren",
     proposalAdded: "Toegevoegd aan je voorkeuren",
-    // The link to a team's brain (new project from a team, "Gedeelde laag toevoegen").
-    link: "Link naar het brein",
-    linkPlaceholder: "https://gitlab.com/team/brein",
-    linkInvalid: "Plak de link van de repo uit je browser, of een git@-adres.",
+    // The link to the team knowledge (new project from a team, "Teamkennis toevoegen"). Why a test failed: copy/problems.ts.
+    link: `Link naar de ${TEAM_KNOWLEDGE}`,
+    linkPlaceholder: "https://gitlab.com/team/kennis",
     testing: "Testen",
     connectionOk: "Verbinding werkt",
-    connectionEmpty: "Verbinding werkt. Dit brein is nog leeg.",
-    hostTitle: (host: string) => `Eerste keer bij ${host}`,
-    hostBody: "Vraag je beheerder of deze vingerafdruk klopt.",
-    hostConfirm: "Vingerafdruk klopt",
-    fetching: "Ophalen",
-    testFirst: "Test eerst de verbinding met het brein.",
+    connectionEmpty: "Verbinding werkt. Deze plek is nog leeg.",
+    /** An unknown server (A12): one line with the risk; the code itself behind "Technische details" (P3, P9). */
+    host: (host: string) => `BonzaiWork kent de server ${host} nog niet. Vertrouw hem alleen als je beheerder zegt dat het de goede is.`,
+    hostConfirm: "Server vertrouwen",
+    hostCode: "Code van de server",
+    /** Next to a button that waits for the link (A7): why it is off. */
+    linkWaits: {
+      empty: "Plak eerst de link van je team",
+      untested: "Test eerst de link: druk op Enter",
+      testing: "Bezig met testen…",
+      failed: "De link werkt nog niet",
+      host: "Vertrouw eerst de server",
+    },
     // Settings (§8.2).
     sectionTitle: "Brein",
     never: "Nog niet",
-    // The shared layer of a project: the team's brain a project receives and never sends to (fase 3).
+    // The team knowledge of a project (W1, besluit C4): what a project receives from its team (fase 3).
+    // One verb per flow, in the button, while busy and in the toast (A5, DESIGN.md C2).
     shared: {
-      title: "Gedeelde laag",
-      add: "Gedeelde laag toevoegen",
-      added: "Gedeelde laag toegevoegd",
-      /** In the new-project window: the project exists, the layer did not come. `reason` is a sentence. */
-      failed: (reason: string) => `Het project staat klaar, maar de gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw, of voeg hem later toe bij het project.`,
-      /** In the project's Brein tab: the project was there already. */
-      failedHere: (reason: string) => `De gedeelde laag is niet opgehaald: ${reason} Probeer het opnieuw.`,
-      interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
-      // Why a fetch failed is the server's sentence (the job's `error`, B12); only this one is the app's.
-      cancelled: "Het ophalen is gestopt: de gedeelde laag of het project werd intussen weggehaald.",
-      // What the server refuses about a shared layer (also SERVER_MESSAGES in live/http.ts).
-      already: "Dit project heeft al een gedeelde laag.",
-      notAProjectFolder: "Alleen een project in Mijn agent kan een gedeelde laag krijgen.",
-      receiveOnly: "Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.",
-      remove: "Gedeelde laag weghalen",
-      removeBody: "Je project en alles wat je erin maakte blijven staan. BonzaiWork haalt niets meer van je team op.",
-      removed: "Gedeelde laag weggehaald",
-      /** The state line: who the layer comes from. */
+      title: TEAM_KNOWLEDGE_TITLE,
+      add: `${TEAM_KNOWLEDGE_TITLE} toevoegen`,
+      adding: "Toevoegen…",
+      added: `${TEAM_KNOWLEDGE_TITLE} toegevoegd`,
+      /** An empty place: BonzaiWork sets it up (A4). */
+      setUp: `${TEAM_KNOWLEDGE_TITLE} inrichten`,
+      settingUp: "Inrichten…",
+      setUpDone: `${TEAM_KNOWLEDGE_TITLE} ingericht`,
+      /** The new-project window once the project stands and only the fetch is left (A1). */
+      fetchTitle: (project: string) => `${TEAM_KNOWLEDGE_TITLE} ophalen voor ${project}`,
+      fetchAgain: "Opnieuw ophalen",
+      setUpAgain: "Opnieuw inrichten",
+      fetchingAgain: "Ophalen…",
+      standsWithout: (project: string) => `${project} staat klaar, zonder ${TEAM_KNOWLEDGE}. Je kunt die later toevoegen.`,
+      // Why a fetch failed: per code in copy/problems.ts (B1.3, B1.4).
+      problems: problemCopy.fetch,
+      // What the server refuses about the team knowledge (also SERVER_MESSAGES in live/http.ts).
+      already: `Dit project heeft al ${TEAM_KNOWLEDGE}.`,
+      notAProjectFolder: `Alleen een project in Mijn agent kan ${TEAM_KNOWLEDGE} krijgen.`,
+      receiveOnly: `De ${TEAM_KNOWLEDGE} ontvangt alleen; hier kun je niets naartoe sturen.`,
+      remove: `${TEAM_KNOWLEDGE_TITLE} weghalen`,
+      /** What goes, what stays, whether the team notices, and the way back (A22, P9). */
+      removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Terugzetten kan met de link van je team.`,
+      removed: `${TEAM_KNOWLEDGE_TITLE} weggehaald`,
+      /** The state line: who the team knowledge comes from. */
       from: (names: string[]) => `van ${listNames(names)}`,
       fromTeam: "van je team",
+      /** No connection (A23): the last update, and that it goes on by itself. */
+      offline: (when: string | null) =>
+        when ? `Geen verbinding. Laatst bijgewerkt ${when}. Bijwerken gaat vanzelf verder als je weer online bent.` : "Geen verbinding. Bijwerken gaat vanzelf verder als je weer online bent.",
+      /** What the team's filter does not load, because it runs something (A27, P16). */
+      skipped: (count: number) => (count === 1 ? "1 werkwijze van je team laadt BonzaiWork niet, omdat ze iets uitvoert" : `${count} werkwijzen van je team laadt BonzaiWork niet, omdat ze iets uitvoeren`),
+      /** What was changed by hand in the team's folder is kept with the own files (A28, P18). */
+      kept: "Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden.",
+      keptOpen: "Openen",
     },
     personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
     excluded: "Uitgesloten mappen",
     excludedPlaceholder: "Dagboek, Gezondheid",
-    privateRepo: "Privérepo",
-    privateRepoNone: "Geen; alles blijft op deze laptop",
+    // Mijn agent's own place online (W25), with what goes there and who sees it (A32, P9).
+    privateRepo: "Eigen opslag",
+    privateRepoLabel: "Link naar je eigen opslag",
+    privateRepoNone: "Geen; alles blijft op deze computer",
+    privateRepoState: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze.",
+    privateRepoLinked: "Gekoppeld",
+    privateRepoActions: "Acties voor je eigen opslag",
+    privateRepoUnlink: "Ontkoppelen",
+    privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     restoreNote: "Zet deze notitie terug",
     openChat: "Open de sessie",
@@ -1270,11 +1303,18 @@ export const copy = {
       older: (count: number) => `Oudere wijzigingen (${count})`,
       byHand: "zelf aangepast",
       actions: "Acties voor deze wijziging",
+      /** The kind of a change the server or BonzaiWork made, not the user (A9, B1.5): its title in the app's words. */
+      kinds: {
+        project_created: "Project gemaakt",
+        history_started: "Begin geschiedenis",
+        layer_set_up: `${TEAM_KNOWLEDGE_TITLE} ingericht`,
+      } satisfies Record<string, string>,
     },
     technical: {
       title: "Technische details",
       link: "Link",
-      branch: "Branch",
+      /** Mijn agent's own place as the server stores it: only here, behind Technische details (A21). */
+      address: "Adres",
       folder: "Map",
       lastSync: "Laatst gedeeld",
       /** The shared layer receives only: its last moment is an update, not a share. */

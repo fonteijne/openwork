@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendError } from "../types";
-import { createLiveBackend } from "./index";
+import { createLiveBackend, isUpstreamStarter } from "./index";
 
 type Call = { method: string; path: string; body: unknown; host: boolean };
 
@@ -139,6 +139,18 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     // A layer that is still being fetched is not in the list: the server cancels that job.
     await backend.projects.remove(other.id);
     expect(fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/bonzaiwork/brains/${other.id}`, `/workspaces/${other.id}`]);
+  });
+});
+
+describe("live: de eerste workspace van de bureaubladschil van OpenWork (A18)", () => {
+  it("toont die niet als project; een eigen project met die naam elders wel", async () => {
+    const fake = server();
+    const backend = await createLiveBackend();
+    fake.workspaces.push({ id: "ws_upstream", displayName: "OpenWork Chat", path: "/Users/jij/OpenWork Chat", workspaceType: "local" });
+    const made = await backend.projects.create(input("Offertes"));
+    expect((await backend.projects.list()).map((project) => project.id)).toEqual([made.id]);
+    expect(isUpstreamStarter("OpenWork Chat", "/Users/jij/OpenWork Chat/")).toBe(true);
+    expect(isUpstreamStarter("OpenWork Chat", `${AGENT}/10 Projects/Chat`)).toBe(false);
   });
 });
 

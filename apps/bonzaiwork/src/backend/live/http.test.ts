@@ -41,13 +41,13 @@ describe("server errors", () => {
 
   it("says brain codes in Dutch, and uses a sentence written for the user when the route sends one", async () => {
     serverReplies(409, { code: "already_shared", message: "This project has a shared layer already." });
-    expect((await failure("/bonzaiwork/brains/w/shared")).message).toBe("Dit project heeft al een gedeelde laag.");
+    expect((await failure("/bonzaiwork/brains/w/shared")).message).toBe(copy.brain.shared.already);
     serverReplies(409, { code: "project_exists", message: "A project with this folder exists." });
     expect((await failure("/bonzaiwork/brains/project-folder")).message).toBe(copy.newProject.nameTaken);
     serverReplies(400, { code: "name_too_long", message: "Too long." });
     expect((await failure("/bonzaiwork/brains/project-folder")).message).toBe(copy.newProject.nameTooLong);
     serverReplies(409, { code: "receive_only", message: "x" });
-    expect((await failure("/bonzaiwork/brains/w/sync")).message).toBe("Een gedeelde laag ontvangt alleen; hier kun je niets naartoe sturen.");
+    expect((await failure("/bonzaiwork/brains/w/sync")).message).toBe(copy.brain.shared.receiveOnly);
     serverReplies(409, { code: "not_found", message: "Dit brein bestaat niet (meer) op deze plek.", userMessage: "Dit brein bestaat niet (meer) op deze plek." });
     expect((await failure("/bonzaiwork/brains/w/remote")).message).toBe("Dit brein bestaat niet (meer) op deze plek.");
   });
