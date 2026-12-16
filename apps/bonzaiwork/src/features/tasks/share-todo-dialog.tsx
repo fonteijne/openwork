@@ -12,7 +12,7 @@ import { navigate } from "~/lib/router";
 import { VERBATIM_TEXT } from "../brain/share-card";
 import { useStartChat } from "../brain/start-chat";
 import { useSharePreview, useShareTodo } from "./share-todo";
-import { teamErrorText, useAuthorMissing } from "./team-errors";
+import { isLineRefusal, teamErrorText, useAuthorMissing } from "./team-errors";
 
 const isNoLayer = (error: unknown) => error instanceof BackendError && error.code === "no_layer";
 
@@ -44,7 +44,8 @@ function ChangeTodo(props: { todo: Todo; projectId: string; onDone: () => void }
  * never cut off (the list cuts the text and leaves the owner out), with where it goes, how the team sees the
  * owner (C1) and that it does not come back (C2), in the state line (P9). Only its button sends, with the
  * version of what it showed. Without a name for the team the button asks for it first (A37). A line that cannot
- * go says so in title and text, with the way to change it (A60).
+ * go says so in title and text, with the way to change it (A60), whether the preview refused it or the share did
+ * (G94: the same rules and the same sentences).
  */
 export function ShareTodoDialog(props: { todo: Todo | null; project: string; onClose: () => void }) {
   const preview = useSharePreview(props.todo?.id ?? null);
@@ -99,7 +100,8 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
             <Button variant="primary" size="lg" onClick={() => todo.projectId && navigate({ name: "project-settings", projectId: todo.projectId, group: "brein" })} data-testid="share-todo-layer">
               {copy.brain.shared.add}
             </Button>
-          ) : refusal && todo?.projectId ? (
+          ) : refusal && todo?.projectId && isLineRefusal(refusal) ? (
+            // What the agent can change in the to-do; a file or size the team does not take is no matter of its text.
             <ChangeTodo todo={todo} projectId={todo.projectId} onDone={close} />
           ) : null}
         </>

@@ -215,7 +215,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
   };
   /**
    * Sharing an own to-do, in two steps like the server (T5): the line exactly as the team's `taken.md` gets it,
-   * and its checks. `?taak=geweigerd` refuses the preview; the other switches fail the share itself.
+   * and its checks. `?taak=geweigerd` refuses the preview already; the other switches fail the share itself.
    */
   const sharePlan = (todoId: string, step: "preview" | "share") => {
     const own = todoOf(todoId);
@@ -227,7 +227,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     // Only a line of the project's own list goes this way, not a box in another note.
     if (own.path !== ownPath(project)) throw teamError("not_in_list");
     // The same checks, in the same order, as the server's preview (A60, A66): the text's length, and the line read back
-    // saying what it says here (a second name or date would move). A secret is only refused when it is shared.
+    // saying what it says here (a second name or date would move).
     if (own.text.length > TODO_TEXT_MAX) throw teamError("refused_too_long");
     // Like the server: an owner the to-do has stays; else your handle in the team (the demo's team knows you as @ik).
     // The kind of date stays as it is, and is read back too.
@@ -237,8 +237,9 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamError("refused_content");
     if (NOT_A_PLAIN_LINE.test(line)) throw teamError("refused_content");
     const switched = todoSwitchError(input.search);
-    // The layer is checked above; what is left of the server's first checks is what `?taak=` asks for.
-    if (step === "share" && switched) throw switched;
+    // A refusal of the line comes already in the preview, as on the server (G94: one set of rules for both). The other
+    // switches (`?taak=offline` and the like) fail the share itself.
+    if (switched && (step === "share" || switched.code.startsWith("refused"))) throw switched;
     return { own, project, line };
   };
   /** A team action without a card: what `?taak=` asks for, else what the server checks first. */

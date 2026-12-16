@@ -439,20 +439,26 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await render(backend);
     await brainsLoaded();
     await openShare("Prijslijst 2027");
-    // Like the server: the preview shows the line; the secret is refused when it is shared.
-    const confirm = document.querySelector<HTMLButtonElement>('[data-testid="share-todo-confirm"]');
-    expect(confirm).not.toBeNull();
-    await act(async () => {
-      confirm?.click();
-      await new Promise((resolve) => setTimeout(resolve, 80));
-    });
-    expect(share).toHaveBeenCalledTimes(1);
+    // Like the server, the preview already refuses the secret (G94): no line and no button to share.
+    expect(document.querySelector('[data-testid="share-todo-line"]')).toBeNull();
+    expect(share).not.toHaveBeenCalled();
     // In the words of sharing, with the same button as when ticking (review-d 5).
     // The sentence is the title, once (slotronde, review-2 rij 11).
     expect(document.body.textContent).toContain(copy.team.refused.share.refused_secret);
     expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
     expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.askAgent);
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
+  });
+
+  it.each(["refused_path", "refused_too_large"] as const)("zegt bij %s in de voorvertoning waarom, zonder knop om te delen of de agent te vragen (G94)", async (code) => {
+    const backend = demo();
+    vi.spyOn(backend.today, "shareTodoPreview").mockRejectedValue(new BackendError(code, "server", 409));
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    expect(document.body.textContent).toContain(copy.team.errors[code]);
+    expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
+    expect(document.querySelector('[data-testid="share-todo-change"]')).toBeNull();
   });
 
   it("zegt in de bevestiging hoe het team de eigenaar ziet en dat terughalen niet kan (C1, C2)", async () => {

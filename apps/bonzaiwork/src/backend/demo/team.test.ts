@@ -139,7 +139,6 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     ["veranderd", "todo_changed", 409],
     ["offline", "offline", 503],
     ["geen-auteur", "author_missing", 409],
-    ["geweigerd", "refused_secret", 409],
     ["geen-laag", "no_layer", 409],
   ])("?taak=%s laat afvinken en delen mislukken met %s, en verandert niets", async (value, code, status) => {
     const backend = demo(`?taak=${value}`);
@@ -148,9 +147,21 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     if (!team || !own) throw new Error("seed changed");
     const before = await backend.brains.history("p-offertes", "shared");
     await expect(backend.today.setDone(team.id, true)).rejects.toMatchObject({ code, status, message: code === "author_missing" ? copy.errors.server.author_missing : copy.team.errors[code as keyof typeof copy.team.errors] });
-    // Like the server, the preview lets a secret through: it is refused when it is shared (A60). Every switch fails the share.
+    // These switches fail the share itself, after a preview that showed the line.
     await expect(backend.today.shareTodo(own.id, (await backend.today.shareTodoPreview(own.id)).version)).rejects.toMatchObject({ code, status });
     expect((await teamTodo(backend))?.id).toBe(team.id);
+    expect((await ownTodoOf(backend, "p-offertes"))?.id).toBe(own.id);
+    expect(await backend.brains.history("p-offertes", "shared")).toEqual(before);
+  });
+
+  it("?taak=geweigerd weigert afvinken, en het delen al in de voorvertoning, zoals de server (G94)", async () => {
+    const backend = demo("?taak=geweigerd");
+    const team = await teamTodo(backend);
+    const own = await ownTodoOf(backend, "p-offertes");
+    if (!team || !own) throw new Error("seed changed");
+    const before = await backend.brains.history("p-offertes", "shared");
+    await expect(backend.today.setDone(team.id, true)).rejects.toMatchObject({ code: "refused_secret", status: 409, message: copy.team.errors.refused_secret });
+    await expect(backend.today.shareTodoPreview(own.id)).rejects.toMatchObject({ code: "refused_secret", status: 409 });
     expect((await ownTodoOf(backend, "p-offertes"))?.id).toBe(own.id);
     expect(await backend.brains.history("p-offertes", "shared")).toEqual(before);
   });
