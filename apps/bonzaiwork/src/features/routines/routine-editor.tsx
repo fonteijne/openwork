@@ -139,7 +139,7 @@ export function ScheduleEditor(props: { value: RoutineSchedule; onChange: (value
                   label={copy.routines.every}
                   value={String(value.everyHours)}
                   onValueChange={(next) => props.onChange({ ...value, everyHours: Number.parseInt(next, 10) || 1 })}
-                  items={[1, 2, 3, 4, 6, 8].map((hours) => ({ value: String(hours), label: hours === 1 ? "Elk uur" : `${hours} uur` }))}
+                  items={[1, 2, 3, 4, 6, 8].map((hours) => ({ value: String(hours), label: copy.routines.hoursOption(hours) }))}
                 />
               )}
             </Field>

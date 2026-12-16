@@ -232,7 +232,7 @@ function EnvSection() {
         }
       >
         <div className="flex flex-col gap-4">
-          <Field label={copy.settings.envKey}>{(id) => <Input id={id} value={name} onChange={(event) => setName(event.target.value.toUpperCase())} className="font-mono" placeholder="BIJV_API_TOKEN" />}</Field>
+          <Field label={copy.settings.envKey}>{(id) => <Input id={id} value={name} onChange={(event) => setName(event.target.value.toUpperCase())} className="font-mono" placeholder={copy.settings.envKeyPlaceholder} />}</Field>
           <Field label={copy.settings.envValue} error={error}>
             {(id, describedBy) => <SecretInput ref={setField} id={id} describedBy={describedBy} onSubmit={() => void save()} />}
           </Field>

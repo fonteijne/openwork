@@ -15,6 +15,7 @@ import { shellCopy } from "./copy/shell";
 import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE, problemCopy } from "./copy/problems";
 import { teamCopy } from "./copy/team";
 import { serverErrorCopy } from "./copy/server";
+import { startersCopy } from "./copy/starters";
 import { toolsCopy } from "./copy/tools";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
@@ -721,6 +722,8 @@ export const copy = {
     envHint: "Bijvoorbeeld tokens voor connecties. Waarden blijven op deze computer en zijn hier niet zichtbaar.",
     envEmpty: "Nog geen variabelen",
     envKey: "Naam",
+    /** An example name for a variable (B1.9). */
+    envKeyPlaceholder: "BIJV_API_TOKEN",
     envValue: "Waarde",
     envSet: "Bewaard",
     envRemoved: "Variabele verwijderd",
@@ -970,10 +973,13 @@ export const copy = {
     date: "Datum",
     days: "Dagen",
     every: "Elke",
+    /** How often in a day (B1.8): the option in the editor, and the start of the schedule in words. */
+    hoursOption: (hours: number) => (hours === 1 ? "Elk uur" : `${hours} uur`),
+    everyHours: (hours: number) => (hours === 1 ? "Elk uur" : `Elke ${hours} uur`),
     between: "Tussen",
     and: "en",
     timezone: "Tijdzone",
-    brains: "Breinen die deze routine zonder vragen mag lezen",
+    brains: "Projecten die deze routine zonder vragen mag lezen",
     brainsHint: "Alleen lezen. Andere breinen vraagt de routine eerst aan jou, en dan wacht hij.",
     never: "Nog niet gedraaid",
     paused: "Gepauzeerd",
@@ -1586,6 +1592,9 @@ export const copy = {
 
   /** The steps of a turn (B1.7). */
   tools: toolsCopy,
+
+  /** The starters of a project and of a routine (B1.10). */
+  starters: startersCopy,
 
   /** The new UI (docs/bonzaiwork/ui-v2.md): one file per area so parallel work does not collide. */
   ui2: {
