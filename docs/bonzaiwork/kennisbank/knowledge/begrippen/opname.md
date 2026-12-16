@@ -16,7 +16,7 @@ sources:
   - id: router
     resource: ../../../../../apps/bonzaiwork/src/lib/router.ts
     title: "router.ts"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # Opname

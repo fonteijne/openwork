@@ -18,7 +18,7 @@ sources:
   - id: copy
     resource: ../../../../../../apps/bonzaiwork/src/copy.ts
     title: "copy.ts, share.noteWhat"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven

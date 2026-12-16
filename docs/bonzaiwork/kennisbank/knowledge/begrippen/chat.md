@@ -10,7 +10,7 @@ sources:
   - id: uiv2
     resource: ../references/ui-v2.md
     title: "De nieuwe UI (v2)"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: deprecated
 ---
 # Chat

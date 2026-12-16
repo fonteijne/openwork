@@ -21,7 +21,7 @@ sources:
   - id: policy
     resource: ../../../../../../packages/bonzaiwork-policy/src/index.ts
     title: "@bonzaiwork/policy"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # De naam en het e-mailadres staan op de kaart, zonder stille terugval

@@ -10,7 +10,7 @@ sources:
   - id: harness
     resource: ../../../../../packages/bonzaiwork-harness/harness.json
     title: "harness.json"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # Werkwijze

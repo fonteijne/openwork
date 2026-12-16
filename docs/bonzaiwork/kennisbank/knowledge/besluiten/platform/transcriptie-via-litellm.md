@@ -18,7 +18,7 @@ sources:
   - id: routes
     resource: ../../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
-generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # Transcriptie via Whisper in LiteLLM
