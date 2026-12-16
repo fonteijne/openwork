@@ -12,15 +12,6 @@ export const TEAM_KNOWLEDGE = "teamkennis";
 /** The word at the start of a sentence or as a title. */
 export const TEAM_KNOWLEDGE_TITLE = `${TEAM_KNOWLEDGE.charAt(0).toUpperCase()}${TEAM_KNOWLEDGE.slice(1)}`;
 
-
-/**
- * Whether a table has a sentence for this code; a code the app does not know yet gets the general sentence. A code
- * whose sentence is the general one (`unknown`, `rejected` for a link) has no entry of its own.
- */
-export function pick<T>(table: Readonly<Record<string, T>>, code: string | null | undefined): T | null {
-  return code !== null && code !== undefined && Object.hasOwn(table, code) ? (table[code] ?? null) : null;
-}
-
 const ACCESS_LOCKED = "Je toegang tot de server van je team staat op slot op deze computer. Vraag je beheerder om je toegang te ontgrendelen.";
 const MISSING_PART = "Op deze computer ontbreekt een onderdeel waarmee BonzaiWork de server van je team bereikt. Vraag je beheerder om hulp.";
 

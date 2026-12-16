@@ -1,5 +1,5 @@
 import { copy } from "~/copy";
-import { pick } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 
 import { BackendError } from "../types";
 

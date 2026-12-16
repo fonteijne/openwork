@@ -8,7 +8,8 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Field, Input } from "~/components/ui/field";
 import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
-import { pick, problemCopy } from "~/copy/problems";
+import { problemCopy } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 import { errorText } from "~/lib/errors";
 
 /** Where the link stands, for the button that waits on it (A7): it says why it is off. */

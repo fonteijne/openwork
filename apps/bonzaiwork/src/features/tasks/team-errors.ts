@@ -2,7 +2,7 @@ import { useBrainAuthor } from "~/backend/queries";
 import { BackendError } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { pick } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 import { errorText } from "~/lib/errors";
 import { navigate } from "~/lib/router";
 

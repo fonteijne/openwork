@@ -3,7 +3,8 @@ import { isAuthorEmail } from "@bonzaiwork/policy";
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
-import { pick, problemCopy } from "~/copy/problems";
+import { problemCopy } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 import { formatBytes, relativeTime } from "~/lib/format";
 import { fileName, isSystemFile } from "~/lib/tools";
 

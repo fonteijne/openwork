@@ -6,7 +6,7 @@ import { keys } from "~/backend/queries";
 import { BackendError, type CloneJob } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { pick } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 import { errorText } from "~/lib/errors";
 
 /**

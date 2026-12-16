@@ -2,7 +2,7 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import type { Message, MessagePart, ToolPart } from "~/backend/types";
 import { copy } from "~/copy";
-import { pick } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 
 /**
  * Tool activity in plain Dutch (DESIGN.md C3, C4): sentence first, past tense

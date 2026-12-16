@@ -1,6 +1,6 @@
 import type { HarnessItem } from "~/backend/types";
 import { copy } from "~/copy";
-import { pick } from "~/copy/problems";
+import { pick } from "~/lib/pick";
 
 import { humanize } from "../settings/shared";
 
