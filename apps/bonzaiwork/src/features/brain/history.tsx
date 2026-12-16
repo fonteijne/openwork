@@ -6,7 +6,7 @@ import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Row, Skeleton } from "~/components/ui/misc";
-import { copy, listNames } from "~/copy";
+import { copy } from "~/copy";
 import { pick } from "~/copy/problems";
 import { relativeTime } from "~/lib/format";
 import { navigate } from "~/lib/router";
@@ -59,13 +59,12 @@ function HistoryRow(props: RowProps) {
       label={<span className="block truncate">{kind ?? entry.title}</span>}
       hint={
         <span className="block truncate">
-          {[
-            `${entry.mine ? copy.team.history.you : entry.author} · ${relativeTime(entry.at)}`,
-            kind === null && entry.chatId === null && entry.mine && props.restorable && props.layer !== "shared" ? copy.brain.history.byHand : null,
-            notes.length ? listNames(notes.slice(0, 3)) : null,
-          ]
-            .filter((part) => part !== null)
-            .join(" · ")}
+          {copy.brain.history.meta(
+            entry.mine ? copy.team.history.you : entry.author,
+            relativeTime(entry.at),
+            kind === null && entry.chatId === null && entry.mine && props.restorable && props.layer !== "shared",
+            notes.slice(0, 3),
+          )}
         </span>
       }
       action={
@@ -87,7 +86,7 @@ function HistoryRow(props: RowProps) {
               ? null
               : restorable.map((file) => (
                   <MenuItem key={file} icon={<RotateCcw />} onClick={() => restore(file)}>
-                    {copy.brain.restoreNote}: {noteTitle(file)}
+                    {copy.brain.restoreNoteNamed(noteTitle(file))}
                   </MenuItem>
                 ))}
             {canRestore && canRevert ? (

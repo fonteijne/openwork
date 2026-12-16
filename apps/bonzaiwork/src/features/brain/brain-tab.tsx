@@ -142,7 +142,7 @@ export function StateRows(props: { brain: Brain; project: Project; readOnly: boo
       <Row
         key="unshared"
         label={copy.brain.tab.unsharedRow(files.length)}
-        hint={files.slice(0, 3).map((item) => `${fileName(item.path)} (${copy.brain.unsharedReason[item.reason]})`).join(", ")}
+        hint={files.slice(0, 3).map((item) => copy.brain.unsharedFile(fileName(item.path), copy.brain.unsharedReason[item.reason])).join(", ")}
       />,
     );
   }

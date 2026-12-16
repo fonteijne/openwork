@@ -197,7 +197,7 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
       icon={<UserRoundPen />}
       title={copy.brain.identity.title[proposal.file]}
       chip={proposal.file}
-      state={proposal.reason ? `${proposal.reason} · ${copy.brain.identity.state}` : copy.brain.identity.state}
+      state={proposal.reason ? copy.brain.identity.stateWith(proposal.reason) : copy.brain.identity.state}
       actions={
         <>
           <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>

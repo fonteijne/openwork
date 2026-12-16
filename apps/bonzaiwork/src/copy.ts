@@ -1151,6 +1151,8 @@ export const copy = {
     historyEmpty: "Nog geen wijzigingen.",
     historyEmptyProject: "Nog geen wijzigingen in dit project.",
     unsharedReason: { not_markdown: "geen notitie", too_large: "groter dan 10 MB" },
+    /** One file that does not share, with why (B1.6): "prijslijst.xlsx (geen notitie)". */
+    unsharedFile: (name: string, reason: string) => `${name} (${reason})`,
     /** A werkwijze of Mijn agent that does not go along, with the reason (A30). */
     methodNotShared: {
       unreadable_header: (name: string) => `${name} gaat niet mee naar je andere apparaten, want BonzaiWork kan het begin van deze werkwijze niet lezen. Laat de agent de werkwijze opnieuw opslaan.`,
@@ -1244,6 +1246,8 @@ export const copy = {
     privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     restoreNote: "Zet deze notitie terug",
+    /** The menu item for one note (B1.6): one sentence with a place for its name. */
+    restoreNoteNamed: (note: string) => `Zet deze notitie terug: ${note}`,
     openChat: "Open de sessie",
     revertTurn: "Draai deze beurt terug",
     restored: "Teruggezet",
@@ -1297,7 +1301,9 @@ export const copy = {
     identity: {
       label: { "USER.md": "Voorstel voor wie je bent", "SOUL.md": "Voorstel voor hoe je agent werkt" },
       title: { "USER.md": "Bijwerken wie je bent", "SOUL.md": "Bijwerken hoe je agent werkt" },
-      state: "Telt daarna mee in elke chat · later aan te passen bij je agent",
+      state: "Telt daarna mee in elk gesprek · later aan te passen bij je agent",
+      /** With the reason the dream gave (B1.6). */
+      stateWith: (reason: string) => `${reason} · Telt daarna mee in elk gesprek · later aan te passen bij je agent`,
       now: "Nu",
       becomes: "Wordt",
       added: "Komt erbij",
@@ -1309,6 +1315,12 @@ export const copy = {
       older: (count: number) => `Oudere wijzigingen (${count})`,
       byHand: "zelf aangepast",
       actions: "Acties voor deze wijziging",
+      /**
+       * The quiet line under a change (B1.6): who, when, whether by hand, and the notes. Loose facts, so dots
+       * between them (DESIGN.md C7); order and words stand here.
+       */
+      meta: (who: string, when: string, byHand: boolean, notes: readonly string[]) =>
+        [`${who} · ${when}`, byHand ? "zelf aangepast" : null, notes.length ? listNames([...notes]) : null].filter((part) => part !== null).join(" · "),
       /** The kind of a change the server or BonzaiWork made, not the user (A9, B1.5): its title in the app's words. */
       kinds: {
         project_created: "Project gemaakt",
