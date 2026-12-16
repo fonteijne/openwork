@@ -79,6 +79,10 @@ async function resolveConnection(): Promise<Connection> {
 
 type Workspace = { id: string; name: string; path: string };
 
+/** The files of a project come in pages of this many (the server's most), up to this many pages. */
+const FILE_PAGE = 1000;
+const FILE_PAGES = 20;
+
 /** The name and folder OpenWork's desktop shell gives the workspace it makes on a first launch (apps/desktop/electron/workspace-store.mjs). */
 const UPSTREAM_STARTER = "OpenWork Chat";
 
@@ -1145,9 +1149,19 @@ export async function createLiveBackend(): Promise<Backend> {
         const sessionId = str(field(session, "session"), "id");
         if (!sessionId) return [];
         try {
-          const snapshot = await req(`/files/sessions/${enc(sessionId)}/catalog/snapshot?includeDirs=false&excludeHeavyDirectories=true&limit=1000`);
+          // The server sends at most 1000 at once and says when there are more: ask on from the last one (A17, G40).
+          const entries: unknown[] = [];
+          let after: string | null = null;
+          for (let page = 0; page < FILE_PAGES; page += 1) {
+            const query = new URLSearchParams({ includeDirs: "false", excludeHeavyDirectories: "true", limit: String(FILE_PAGE) });
+            if (after) query.set("after", after);
+            const snapshot = await req(`/files/sessions/${enc(sessionId)}/catalog/snapshot?${query.toString()}`);
+            entries.push(...items(snapshot));
+            after = field(snapshot, "truncated") === true ? (str(snapshot, "nextAfter") ?? null) : null;
+            if (!after) break;
+          }
           // A platform that follows the link would list the shared layer here too; it is added below, once.
-          const own = items(snapshot).flatMap((entry): ProjectFile[] => {
+          const own = entries.flatMap((entry): ProjectFile[] => {
             const path = str(entry, "path");
             if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith(`${SHARED_FOLDER}/`)) return [];
             return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0, layer: "own" }];

@@ -76,7 +76,9 @@ describe("een fout bij het maken van een project", () => {
 
 describe("Nieuw project", () => {
   it("keeps Project maken off until there is a name, then creates with client and visibility", async () => {
-    const backend = demo();
+    // A server that can share (the demo cannot, like the real app: besluit C3).
+    const base = demo();
+    const backend = { ...base, capabilities: { ...base.capabilities, sharing: true } };
     await render(backend);
     const create = document.querySelector<HTMLButtonElement>('[data-testid="project-create"]');
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.title);
@@ -100,9 +102,8 @@ describe("Nieuw project", () => {
     expect(made?.visibility).toBe("team");
   });
 
-  it("locks Met je team with the reason where the server cannot share (P4)", async () => {
-    const backend = demo();
-    await render({ ...backend, capabilities: { ...backend.capabilities, sharing: false } });
+  it("locks Met je team with the reason where the server cannot share, in the demo too (P4, besluit C3)", async () => {
+    await render(demo());
     const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.global.newProject.team));
     expect(team?.hasAttribute("data-disabled")).toBe(true);
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.teamLocked);

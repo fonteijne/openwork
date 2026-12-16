@@ -32,11 +32,18 @@ export function isMarkdownPath(path: string): boolean {
 }
 
 const LEADING_H1 = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/;
+/** A block of fields at the very top of a note ("---", "type: meeting", "---"): data for tools, not text to read. */
+const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+
+/** The Markdown without its block of fields at the top; the reading view never shows those (A16). */
+export function withoutFrontmatter(content: string): string {
+  return content.replace(FRONTMATTER, "");
+}
 
 /** The text of a Markdown document's first line when that line is an `# h1`; null otherwise. */
 export function leadingHeading(content: string | null | undefined): string | null {
   if (!content) return null;
-  const match = LEADING_H1.exec(content);
+  const match = LEADING_H1.exec(withoutFrontmatter(content));
   const title = match?.[1]?.replace(/[*_`]/g, "").trim();
   return title ? title : null;
 }
@@ -48,7 +55,8 @@ export function documentTitle(path: string, content: string | null | undefined):
 
 /** The Markdown without its leading `# h1` (the panel shows that line as its own big title). */
 export function withoutLeadingHeading(content: string): string {
-  return LEADING_H1.test(content) ? content.replace(LEADING_H1, "").replace(/^\s+/, "") : content;
+  const body = withoutFrontmatter(content);
+  return LEADING_H1.test(body) ? body.replace(LEADING_H1, "").replace(/^\s+/, "") : body;
 }
 
 /**

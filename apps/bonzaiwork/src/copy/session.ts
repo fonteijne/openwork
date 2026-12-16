@@ -76,6 +76,8 @@ export const sessionCopy = {
     close: "Sluit",
     /** Footer of the panel: where the document lives in the project. */
     source: (path: string) => `Bron: ${path}`,
+    /** A file of the team: read only, never its folder in the project (A15). */
+    sourceTeam: "Van je team · alleen lezen",
     draft: "Concept",
     openBeside: "Open naast antwoord",
     opened: "Geopend",

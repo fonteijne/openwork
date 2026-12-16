@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
@@ -307,10 +307,16 @@ function ContinueLink(props: { project: Project; chat: Chat; question: string })
 
 const PILL = "inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full px-4 text-base font-medium text-foreground ring-1 ring-inset ring-border transition-colors duration-100 hover:bg-hover data-[popup-open]:bg-active [&_svg]:size-4 [&_svg]:shrink-0 pointer-coarse:h-11";
 
-/** The project pill (switches project, ⌘⇧P) and the visibility pill (opens Leden), as sketched under the composer. */
-function ProjectPills(props: { project: Project; extra?: ReactNode }) {
+/**
+ * The project pill (switches project, ⌘⇧P), and the two things besluit C3 keeps apart, each with its own name:
+ * who sees the project (opens Leden) and its team knowledge (opens its group). Mijn agent has neither.
+ */
+function ProjectPills(props: { project: Project; personal: boolean; extra?: ReactNode }) {
   const { project } = props;
+  const backend = useBackend();
+  const brains = useBrains();
   const label = visibilityLabel(project.visibility);
+  const layer = (brains.data ?? []).some((brain) => brain.projectId === project.id && brain.status.kind === "project");
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
       <ProjectSwitcher
@@ -322,10 +328,24 @@ function ProjectPills(props: { project: Project; extra?: ReactNode }) {
           </button>
         }
       />
-      <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
-        {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <Lock strokeWidth={1.5} aria-hidden="true" />}
-        <span className="truncate">{label}</span>
-      </a>
+      {props.personal ? null : (
+        <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
+          {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <Lock strokeWidth={1.5} aria-hidden="true" />}
+          <span className="truncate">{label}</span>
+        </a>
+      )}
+      {props.personal || !backend.capabilities.brains || brains.isLoading ? null : (
+        <a
+          href={href({ name: "project-settings", projectId: project.id, group: "brein" })}
+          className={PILL}
+          aria-label={text.teamKnowledge.pillLabel(layer)}
+          data-testid="project-team-knowledge"
+          data-on={layer}
+        >
+          <BookOpen strokeWidth={1.5} aria-hidden="true" />
+          <span className="truncate">{text.teamKnowledge.pill(layer)}</span>
+        </a>
+      )}
       {props.extra}
     </div>
   );
@@ -421,7 +441,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
               {composerNode}
             </div>
           ) : null}
-          <ProjectPills project={project} extra={smallUp ? suggestions : null} />
+          <ProjectPills project={project} personal={brainAgent || personal?.projectId === project.id} extra={smallUp ? suggestions : null} />
           {continueLink}
           <RecentDocuments project={project} />
           <div className="mt-10">{props.tabs}</div>

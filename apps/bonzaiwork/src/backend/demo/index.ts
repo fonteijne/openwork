@@ -60,7 +60,8 @@ const CAPABILITIES: Capabilities = {
   today: true,
   recordings: true,
   members: true,
-  sharing: true,
+  // Like the real app: who sees a project stays locked to "Alleen jij" until the server can share (besluit C3).
+  sharing: false,
   links: "server",
   harness: true,
 };

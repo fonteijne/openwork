@@ -74,7 +74,7 @@ export const projectCopy = {
     filter: "Sessies filteren op groep",
     loadMore: "Meer laden",
     loadFailed: "Sessies laden lukt nu niet.",
-    retry: "Opnieuw",
+    retry: "Opnieuw proberen",
     archived: (count: number) => `Gearchiveerd (${count})`,
     today: "Vandaag",
     yesterday: "Gisteren",
@@ -87,11 +87,18 @@ export const projectCopy = {
   files: {
     count: (count: number) => (count === 1 ? "1 bestand" : `${count} bestanden`),
     changedIn: (chat: string) => `in ${chat}`,
-    /** The heading of the files that come from the project's shared layer. */
+    /** The heading of the files that come from the project's team knowledge. */
     fromTeam: "Van je team",
+    /** The heading of the project's own files (A15). */
+    own: "Eigen bestanden",
+    /** Where a file of the team comes from, instead of its folder (A15). */
+    fromTeamReadOnly: "Van je team · alleen lezen",
+    /** After a name that is in both groups, so the two can be told apart (A15). */
+    ownOrigin: "eigen bestand",
+    teamOrigin: "van je team",
     more: (count: number) => (count === 1 ? "Nog 1 bestand tonen" : `Nog ${count} bestanden tonen`),
     loadFailed: "Bestanden laden lukt nu niet.",
-    retry: "Opnieuw",
+    retry: "Opnieuw proberen",
   },
 
   /** Updates (spec §10.2): what happened in the project, newest first, grouped per day. */
@@ -138,22 +145,20 @@ export const projectCopy = {
   /** Leden (spec §10.2). */
   members: {
     title: "Leden",
-    visibilityTitle: "Wie dit project ziet",
+    visibilityTitle: "Wie ziet dit project",
     listTitle: "Leden",
     you: "Jij",
     youMarker: "jij",
     roles: { owner: "Eigenaar", member: "Lid" },
-    add: "Teamleden toevoegen",
+    add: "Teamleden uitnodigen",
     addLocked: "Teamleden uitnodigen kan nog niet in deze versie van de app.",
     lockedMark: "Vergrendeld",
     loadFailed: "Leden laden lukt nu niet.",
-    retry: "Opnieuw",
-    brainTitle: "Samenwerken via een brein",
-    brainShare: "Delen als brein",
-    brainShareBody: "Zet de kennis van dit project in een gedeelde map, zodat je team ermee werkt.",
-    brainJoin: "Haal brein van je team op",
-    brainJoinBody: "Werk mee in het brein dat een collega al deelt.",
-    brainOpen: "Open Brein",
+    retry: "Opnieuw proberen",
+    /** The team knowledge on Leden: the same button as in its own group, without a description (A5, P2). */
+    brainTitle: TEAM_KNOWLEDGE_TITLE,
+    brainAdd: `${TEAM_KNOWLEDGE_TITLE} toevoegen`,
+    brainOpen: `${TEAM_KNOWLEDGE_TITLE} openen`,
   },
 
   /** Links (spec §10.2). */
@@ -178,7 +183,7 @@ export const projectCopy = {
     empty: "Nog geen links",
     emptyBody: "Bewaar hier de plekken die bij dit project horen, zodat jij en de agent ze terugvinden.",
     loadFailed: "Links laden lukt nu niet.",
-    retry: "Opnieuw",
+    retry: "Opnieuw proberen",
   },
 
   /** Gesprekken in a project (spec §10.2); the list and its locked state come from the global area. */

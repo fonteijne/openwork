@@ -49,7 +49,15 @@ function server(
       return json({ ok: true });
     }
     if (path.endsWith("/files/sessions") && method === "POST") return json({ session: { id: "s1" } });
-    if (path === "/files/sessions/s1/catalog/snapshot") return json({ items: options.files?.own ?? [] });
+    if (path === "/files/sessions/s1/catalog/snapshot") {
+      // As the server: at most `limit`, from after `after`, with `truncated` and `nextAfter` when there are more.
+      const all = [...(options.files?.own ?? [])].sort((a, b) => a.path.localeCompare(b.path));
+      const after = url.searchParams.get("after");
+      const limit = Number(url.searchParams.get("limit") ?? "1000");
+      const rest = after ? all.filter((entry) => entry.path > after) : all;
+      const page = rest.slice(0, limit);
+      return json({ items: page, truncated: rest.length > page.length, nextAfter: rest.length > page.length ? page.at(-1)?.path : undefined });
+    }
     if (path === "/files/sessions/s1" && method === "DELETE") return json({ ok: true });
     if (/^\/bonzaiwork\/brains\/[^/]+\/files$/.test(path) && method === "GET") {
       // As the server: no layer is 404 brain_not_found.
@@ -185,6 +193,15 @@ describe("live: de bestanden van een project", () => {
     fake.calls.length = 0;
     expect(await backend.config.files(made.id)).toHaveLength(2);
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains")).toBe(false);
+  });
+
+  it("vraagt verder als de server meldt dat er meer dan 1000 bestanden zijn (A17, G40)", async () => {
+    const many = Array.from({ length: 2500 }, (_, index) => ({ path: `map/notitie-${String(index).padStart(4, "0")}.md`, size: 1, mtimeMs: index }));
+    const fake = server({ files: { own: many, shared: [] } });
+    const backend = await createLiveBackend();
+    const made = await backend.projects.create(input("Groot"));
+    expect(await backend.config.files(made.id)).toHaveLength(2500);
+    expect(fake.calls.filter((call) => call.path === "/files/sessions/s1/catalog/snapshot")).toHaveLength(3);
   });
 
   it("toont de eigen bestanden als de route een fout geeft (een server die hem nog niet heeft)", async () => {

@@ -17,6 +17,7 @@ import { chordLabel } from "~/lib/platform";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName } from "~/lib/tools";
 
+import { isSystemFile } from "../brain/model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
 
@@ -161,7 +162,7 @@ export const Composer = forwardRef<
       const needle = slashQuery.toLowerCase();
       return { kind: "slash", id: "slash", entries: (entries.data ?? []).filter((entry) => entry.name.toLowerCase().includes(needle)).slice(0, 8) };
     }
-    if (token) return { kind: "mention", id: `mention:${token.start}`, token, files: mentionFiles(files.data ?? [], token.query) };
+    if (token) return { kind: "mention", id: `mention:${token.start}`, token, files: mentionFiles((files.data ?? []).filter((file) => !isSystemFile(file.path)), token.query) };
     return null;
   }, [slashQuery, token?.start, token?.query, entries.data, files.data]);
   const count = suggestions ? (suggestions.kind === "slash" ? suggestions.entries.length : suggestions.files.length) : 0;
@@ -519,7 +520,12 @@ export const Composer = forwardRef<
                           <FileText className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{fileName(file.path)}</span>
-                            {folderOf(file.path) ? <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span> : null}
+                            {/* A file of the team says so instead of its folder in the project (A15). */}
+                            {file.layer === "shared" ? (
+                              <span className="block truncate text-xs text-muted-foreground">{copy.ui2.session.document.sourceTeam}</span>
+                            ) : folderOf(file.path) ? (
+                              <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span>
+                            ) : null}
                           </span>
                         </li>
                       ))}

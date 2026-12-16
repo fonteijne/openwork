@@ -276,7 +276,7 @@ export const copy = {
       // The v1 tab names, still used by rows that point at the old tabs.
       work: "Werk",
       routines: "Routines",
-      brain: "Brein",
+      brain: TEAM_KNOWLEDGE_TITLE,
     },
     tabsLabel: "Projectonderdelen",
     forYou: "Voor jou",
@@ -290,7 +290,7 @@ export const copy = {
       project: "Project",
       agent: "Agent",
       toegang: "Toegang",
-      brein: "Brein",
+      brein: TEAM_KNOWLEDGE_TITLE,
       technisch: "Technisch",
     },
     work: {
@@ -706,7 +706,7 @@ export const copy = {
     demoResetBody: "Alle voorbeeldprojecten, sessies en routines gaan terug naar de beginstand.",
     readOnly: "Dit apparaat is alleen-lezen. Vraag de beheerder van deze computer om toegang.",
     /** The four groups of the project settings and the six of the app settings (brief §3). */
-    groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: "Brein", technisch: "Technisch" },
+    groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: TEAM_KNOWLEDGE_TITLE, technisch: "Technisch" },
     groupsLabel: "Instellingen van dit project",
     appGroups: { toegang: "Toegang", weergave: "Weergave", agent: "Agent (Voor jou en Taken)", breinen: "Breinen", alle: "Voor alle projecten", technisch: "Technisch" },
     appGroupsLabel: "App-instellingen",
@@ -1260,7 +1260,7 @@ export const copy = {
     locked: "Breinen hebben een nieuwere versie van de app nodig.",
     tab: {
       /** The accessible name of the tab's content. */
-      label: "Brein van dit project",
+      label: `${TEAM_KNOWLEDGE_TITLE} van dit project`,
       /** "gedeeld met Sanne en Ahmed" after the state word; names come from the history. */
       sharedWith: (names: string[]) => `gedeeld met ${listNames(names)}`,
       sharedAlone: "nog alleen van jou",

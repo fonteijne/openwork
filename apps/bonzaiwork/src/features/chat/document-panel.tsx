@@ -31,12 +31,13 @@ export function documentTypeLabel(path: string): string {
 }
 
 /**
- * The quiet line above a document's title: "Concept · Markdown" for a document this session wrote
- * (a draft by the agent), otherwise its folder and type.
+ * The quiet line above a document's title: "Concept" for a document this session wrote (a draft by the
+ * agent), "Van je team · alleen lezen" for a file of the team, otherwise its folder; then its type, except
+ * for a note ("Markdown" is a word of the trade: B2). Never a folder of the team's copy (A15).
  */
 export function documentMetaParts(path: string, draft: boolean): string[] {
-  const where = draft ? text.draft : folderOf(path);
-  return [where, documentTypeLabel(path)].filter((part) => part.length > 0);
+  const where = draft ? text.draft : path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : folderOf(path);
+  return [where, isMarkdownPath(path) ? "" : documentTypeLabel(path)].filter((part) => part.length > 0);
 }
 
 /** The document's title ("Scherm-PRD nieuwe werkplek"), from its first `# h1` once the file is read. */
@@ -145,8 +146,9 @@ export function DocumentPanel(props: {
         <h2 className="mt-2 text-4xl font-semibold break-words text-foreground">{title}</h2>
         <div className="mt-6">{body}</div>
         <div className="mt-8 flex items-center gap-2 border-t border-border pt-4">
-          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={path}>
-            {text.source(path)}
+          {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
+          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : path} data-testid="document-source">
+            {path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : text.source(path)}
           </p>
           {backend.capabilities.revealPath && !path.startsWith(`${SHARED_FOLDER}/`) ? (
             <Tooltip label={text.reveal}>
