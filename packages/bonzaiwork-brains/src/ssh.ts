@@ -140,7 +140,8 @@ export function classifyGitError(stderr: string, timedOut = false): RemoteProble
   if (/\[rejected\]|non-fast-forward|fetch first|Updates were rejected/i.test(stderr)) return "rejected";
   // Two pushes to the same branch at once: the server took the other one first and could not move the branch for this
   // one (`cannot lock ref`: it is at another commit now, or the other push still holds it). Someone was first, as above.
-  if (/\[remote rejected\][^\n]*\(failed to (?:update ref|lock)\)/i.test(stderr)) return "rejected";
+  // A hosted server may give git's own reason in the brackets: `(cannot lock ref 'refs/heads/main': is at … but expected …)`.
+  if (/\[remote rejected\][^\n]*\((?:failed to (?:update ref|lock)\)|cannot lock ref\b)/i.test(stderr)) return "rejected";
   if (/Could not resolve hostname|Name or service not known|nodename nor servname|Temporary failure in name resolution|Network is unreachable/i.test(stderr)) return "offline";
   if (timedOut || /Connection refused|Connection timed out|Operation timed out|No route to host|Connection reset|Connection closed by/i.test(stderr)) return "unreachable";
   return "unknown";

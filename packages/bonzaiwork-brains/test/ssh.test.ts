@@ -69,6 +69,8 @@ describe("foutmeldingen herkennen (fase 0 §2.1)", () => {
     ["remote: error: cannot lock ref 'refs/heads/main': is at 1111111111111111111111111111111111111111 but expected 2222222222222222222222222222222222222222\nTo /team.git\n!\tHEAD:refs/heads/main\t[remote rejected] (failed to update ref)\nDone\nerror: failed to push some refs to '/team.git'", "rejected"],
     ["remote: error: cannot lock ref 'refs/heads/main': Unable to create '/team.git/./refs/heads/main.lock': File exists.\n ! [remote rejected] HEAD -> main (failed to update ref)\nerror: failed to push some refs", "rejected"],
     ["To /team.git\n!\tHEAD:refs/heads/main\t[remote rejected] (failed to lock)\nDone", "rejected"],
+    // A hosted server that puts git's own reason in the brackets.
+    [" ! [remote rejected] main -> main (cannot lock ref 'refs/heads/main': is at 1111111111111111111111111111111111111111 but expected 2222222222222222222222222222222222222222)\nerror: failed to push some refs", "rejected"],
     // A refusal of the server stays what it is.
     [" ! [remote rejected] HEAD -> main (shallow update not allowed)\nerror: failed to push some refs", "unknown"],
     ["ssh: Could not resolve hostname gitlab.com: Name or service not known", "offline"],
