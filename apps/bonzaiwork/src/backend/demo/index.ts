@@ -445,6 +445,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
         today: new Date().toISOString().slice(0, 10),
         sharedLayer: brains.hasSharedLayer(chat.projectId),
+        personal: brains.isPersonal(chat.projectId),
         takenPath: (path) => brains.takenPath(chat.projectId, chat.id, path),
         chatTitle: chat.untitled ? null : chat.title,
         earlier: turnsOf(messagesOf(chat.id)),

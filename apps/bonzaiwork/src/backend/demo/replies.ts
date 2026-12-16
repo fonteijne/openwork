@@ -41,6 +41,8 @@ export type PlanContext = {
   today: string;
   /** The project has a shared layer to share into (`/delen` stops without one). */
   sharedLayer: boolean;
+  /** The project is Mijn agent, which shares with nobody: `/delen` says so, without a tab it does not have. */
+  personal: boolean;
   /** The chat's title, null while it is still untitled (`/delen` names the notes after it). */
   chatTitle: string | null;
   /** What the person asked earlier in this chat and what the agent answered, oldest first (`/delen` offers its subjects). */
@@ -306,6 +308,7 @@ function otherBrain(prompt: string): Plan {
 }
 
 /** What the demo agent says when the project has no team knowledge: the real command stops here, before any question (A40). */
+export const PERSONAL_SHARE_TEXT = `Mijn agent deelt met niemand, dus hier is geen team om mee te delen. Delen met een team doe je in een gesprek van een project met ${TEAM_KNOWLEDGE}.`;
 export const NO_SHARED_LAYER_TEXT = `Dit project heeft nog geen ${TEAM_KNOWLEDGE}, dus er is niemand om mee te delen. Je kunt die toevoegen bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`;
 
 /** A subject of the chat from one of the person's earlier messages: its first sentence, without a "Ja," or a command verb in front. */
@@ -358,6 +361,7 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  * The demo agent says nothing after offering, as the command tells the AI (A44); nothing is shared until the person clicks.
  */
 function share(prompt: string, context: PlanContext): Plan {
+  if (context.personal) return { title: "Delen met het team", steps: [{ kind: "text", text: PERSONAL_SHARE_TEXT }] };
   if (!context.sharedLayer) return { title: "Delen met het team", steps: [{ kind: "text", text: NO_SHARED_LAYER_TEXT }] };
   const title = fileSafe(context.chatTitle ?? "") || "Gesprek";
   // A note of another chat with the same title on the same day keeps its own: this one gets a number.

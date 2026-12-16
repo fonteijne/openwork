@@ -2,8 +2,7 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 import { Popover } from "@base-ui/react/popover";
 import { ArrowUp, AtSign, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
-import { useBackend } from "~/backend/context";
-import { useBrains, useComposerEntries, useProjectFiles } from "~/backend/queries";
+import { useComposerEntries, useProjectFiles } from "~/backend/queries";
 import type { Attachment, ComposerEntry, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem } from "~/components/ui/menu";
@@ -22,6 +21,7 @@ import { fileName, isSystemFile } from "~/lib/tools";
 import { isShareCommand, methodName } from "../brain/harness-model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
+import { useShareCommand } from "./share-command";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const text2 = copy.ui2.session.composer;
@@ -77,12 +77,13 @@ export const Composer = forwardRef<
     onPark?: (text: string) => Promise<boolean>;
   }
 >(function Composer(props, ref) {
-  const entries = useComposerEntries(props.project.id);
   const files = useProjectFiles(props.project.id);
-  // `/delen` needs team knowledge: without it the command shows with a lock and the way to add it (A40, P4).
-  const backend = useBackend();
-  const brains = useBrains();
-  const shareLocked = backend.capabilities.brains && brains.data !== undefined && !brains.data.some((brain) => brain.projectId === props.project.id && brain.status.kind === "project");
+  // `/delen` needs team knowledge: without it the command shows with a lock and the way to add it (A40, P4); on
+  // Mijn agent, which shares with nobody, it is not offered at all.
+  const shareCommand = useShareCommand(props.project.id);
+  const shareLocked = shareCommand === "locked";
+  const allEntries = useComposerEntries(props.project.id);
+  const entries = { data: allEntries.data?.filter((entry) => !(shareCommand === "hidden" && entry.kind === "command" && isShareCommand(entry.name))) };
   const lockedEntry = (entry: ComposerEntry) => entry.kind === "command" && isShareCommand(entry.name) && shareLocked;
   const container = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);

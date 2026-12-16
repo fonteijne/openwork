@@ -4,7 +4,7 @@ import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 import type { Backend, Message, QuestionRequest } from "../types";
 import { createDemoBackend } from "./index";
 
-import { NO_SHARED_LAYER_TEXT, planReply, titleFrom, type PlanContext, type Step } from "./replies";
+import { NO_SHARED_LAYER_TEXT, PERSONAL_SHARE_TEXT, planReply, titleFrom, type PlanContext, type Step } from "./replies";
 import { chatWithTwoQuestions, seededChats } from "./seeded-chats";
 
 // The demo agent takes seconds per step, like the real one. Time runs on a ticker.
@@ -128,6 +128,18 @@ describe("demo: /delen en /share", () => {
     expect(team.some((path) => path.includes("Overleg lancering"))).toBe(true);
   });
 
+  it("zegt op Mijn agent dat die met niemand deelt, zonder een tabblad dat daar niet is (laatste ronde, review-2 rij 2)", async () => {
+    const backend = demo();
+    const chat = await backend.chats.create("p-mijn-brein", { model: "gpt-6-luna", title: "Overleg" });
+    await backend.chats.send("p-mijn-brein", chat.id, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+    const text = await until(async () => {
+      const value = textOf(await backend.chats.messages("p-mijn-brein", chat.id));
+      return value.includes(PERSONAL_SHARE_TEXT) ? value : null;
+    }, "de uitleg");
+    expect(text).not.toContain("Instellingen");
+    expect(await backend.brains.shares()).toEqual([]);
+  });
+
   it("zegt in een project zonder gedeelde laag meteen dat er niets is om mee te delen: geen vraag, geen kaart (U6)", async () => {
     const backend = demo();
     const chat = await backend.chats.create("p-werkplek", { model: "gpt-6-luna", title: "Overleg" });
@@ -193,6 +205,7 @@ describe("demo: /delen kiest precies wat gekozen is (V8)", () => {
     projectName: "Alfa",
     today: "2026-12-15",
     sharedLayer: true,
+    personal: false,
     chatTitle: "Overleg",
     earlier: [],
     takenPath: () => false,

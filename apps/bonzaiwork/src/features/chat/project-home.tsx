@@ -17,7 +17,7 @@ import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
-import { methodName } from "../brain/harness-model";
+import { isShareCommand, methodName } from "../brain/harness-model";
 import { AttentionCard } from "../home/attention-cards";
 import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
@@ -32,6 +32,7 @@ import { useOpenProjectFile } from "./file-link";
 import { useStartSession } from "./first-message";
 import { documentTitle, isMarkdownPath } from "./session-model";
 import { useFileContent } from "./sidecar";
+import { useShareCommand } from "./share-command";
 
 const text = copy.ui2.project;
 const EMPTY: Message[] = [];
@@ -271,7 +272,9 @@ function useOpenQuestion(newest: Chat | null): string | null {
 /** Quiet pills after the project and visibility pills: the project's commands; a pick puts it in the composer. */
 function Suggestions(props: { project: Project; onPick: (text: string) => void }) {
   const entries = useComposerEntries(props.project.id);
-  const commands = (entries.data ?? []).filter((entry) => entry.kind === "command").slice(0, 3);
+  // `/delen` only where sharing can go (laatste ronde, review-2 rij 1 en 2): not on Mijn agent, not without team knowledge.
+  const share = useShareCommand(props.project.id);
+  const commands = (entries.data ?? []).filter((entry) => entry.kind === "command" && (share === "open" || !isShareCommand(entry.name))).slice(0, 3);
   if (!commands.length) return null;
   return (
     <>

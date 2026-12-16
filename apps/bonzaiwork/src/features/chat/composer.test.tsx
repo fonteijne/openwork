@@ -90,6 +90,14 @@ describe("/delen in het invoerveld", () => {
     expect(window.location.hash).toContain("p-werkplek");
   });
 
+  it("biedt /delen op Mijn agent niet aan: die deelt met niemand (laatste ronde, review-2 rij 2)", async () => {
+    await mount("p-mijn-brein", vi.fn(async () => true));
+    type("/");
+    await until(() => option("capture") !== undefined);
+    expect(option("delen")).toBeUndefined();
+    expect(option("share")).toBeUndefined();
+  });
+
   it("verstuurt /delen met één keer kiezen, zonder tweede Enter (A51)", async () => {
     const onSubmit = vi.fn(async () => true);
     await mount("p-offertes", onSubmit);

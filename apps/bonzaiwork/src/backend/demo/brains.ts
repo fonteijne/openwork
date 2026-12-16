@@ -235,6 +235,8 @@ export type DemoBrainsApi = Backend["brains"] & {
   sharedFiles(projectId: string): ProjectFile[];
   /** The project has a shared layer (a fetched team repository) that a share can go into. */
   hasSharedLayer(projectId: string): boolean;
+  /** The project is Mijn agent, which shares with nobody. */
+  isPersonal(projectId: string): boolean;
   /**
    * "10 Projects/<map>" for a project whose folder sits directly in Mijn agent's `10 Projects/` (its werkmap,
    * where its own list and own history live); null otherwise, Mijn agent itself too. The one place the demo
@@ -745,6 +747,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
     },
     hasSharedLayer: hasLayer,
+    isPersonal: (projectId) => state.brains[projectId]?.kind === "personal",
     projectFolder,
     takenPath(projectId, chatId, path) {
       const offered = (mine: boolean) => state.shares.some((share) => share.projectId === projectId && (share.chatId === chatId) === mine && share.notes.some((note) => note.path === path));
