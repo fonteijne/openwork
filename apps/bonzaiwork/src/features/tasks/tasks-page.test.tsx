@@ -373,7 +373,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.refused_secret);
     expect(document.body.textContent).toContain(copy.team.share.refusedTitle);
     expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
-    expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.share.change);
+    expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.changeTodo);
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
   });
 

@@ -28,7 +28,7 @@ export function TeamTickState(props: { tick: TeamTick; onUndo: () => void }) {
 function AskAgent(props: { projectId: string; text: string }) {
   const start = useStartChat(props.projectId);
   return (
-    <Button variant="link" size="sm" onClick={() => void start({ title: copy.team.askAgentTitle, prompt: copy.team.askAgentPrompt(props.text) })} data-testid="team-tick-ask">
+    <Button variant="link" size="sm" onClick={() => void start({ title: copy.team.changeTodo, prompt: copy.team.changeTodoPrompt(props.text, "tick") })} data-testid="team-tick-ask">
       {copy.team.askAgent}
     </Button>
   );

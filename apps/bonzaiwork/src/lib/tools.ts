@@ -27,7 +27,7 @@ export type ToolLabel = {
 const HIDDEN_TOOLS = new Set(["todowrite", "todoread", "invalid", "openwork_context", "openwork_query", "question"]);
 
 /** OpenWork's built-in v2 tools: their kind and service; the words are in `copy.tools.builtIn`. */
-const BUILT_IN: Record<string, { kind: ToolKind; service?: string }> = {
+const BUILT_IN = {
   browser_open: { kind: "web" },
   browser_act: { kind: "web" },
   browser_observe: { kind: "web" },
@@ -39,7 +39,7 @@ const BUILT_IN: Record<string, { kind: ToolKind; service?: string }> = {
   openwork_drive_upload: { kind: "connection", service: "Google Drive" },
   openwork_execute: { kind: "connection" },
   execute: { kind: "connection" },
-};
+} satisfies Record<keyof typeof copy.tools.builtIn, { kind: ToolKind; service?: string }>;
 
 /**
  * Files BonzaiWork and the AI keep for themselves, never notes of the user: the system folder, the instructions
@@ -196,7 +196,7 @@ export function describeTool(part: ToolPart): ToolLabel {
   const t = copy.tools;
   const input = part.input;
   const path = str(input, "filePath", "file_path", "path", "filename");
-  const builtIn = BUILT_IN[part.tool];
+  const builtIn = pick<{ kind: ToolKind; service?: string }>(BUILT_IN, part.tool);
   if (builtIn?.kind === "connection" && !builtIn.service) {
     const code = str(input, "code");
     const fromCode = code ? describeConnectionCode(code, tense) : null;

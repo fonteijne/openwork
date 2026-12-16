@@ -3,7 +3,7 @@
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.project`.
  */
-import { FROM_TEAM_READ_ONLY, TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
 
 export const projectCopy = {
   /** The sand band at the top of every project tab (sketch 01). */
@@ -100,8 +100,8 @@ export const projectCopy = {
     fromTeam: "Van je team",
     /** The heading of the project's own files (A15). */
     own: "Eigen bestanden",
-    /** Where a file of the team comes from, instead of its folder (A15). */
-    fromTeamReadOnly: FROM_TEAM_READ_ONLY,
+    /** Where a file of the team comes from, instead of its folder (A15): one sentence everywhere, also in a chat. */
+    fromTeamReadOnly: "Van je team · alleen lezen",
     /** After a name that is in both groups, so the two can be told apart (A15). */
     ownOrigin: "eigen bestand",
     teamOrigin: "van je team",

@@ -30,11 +30,11 @@ function ChangeTodo(props: { todo: Todo; projectId: string; onDone: () => void }
       size="lg"
       onClick={() => {
         props.onDone();
-        void start({ title: copy.team.share.changeTitle, prompt: copy.team.share.changePrompt(props.todo.text) });
+        void start({ title: copy.team.changeTodo, prompt: copy.team.changeTodoPrompt(props.todo.text, "share") });
       }}
       data-testid="share-todo-change"
     >
-      {copy.team.share.change}
+      {copy.team.changeTodo}
     </Button>
   );
 }

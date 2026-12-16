@@ -42,13 +42,19 @@ export const teamCopy = {
     ownerOther: (handle: string) => `Bij het team blijft ${handle} de eigenaar van deze taak.`,
     /** That it does not come back, and what can (besluit C2). */
     lasting: "Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.",
-    /** A line that cannot go as it is (A60): title, and the way to change the to-do. */
+    /** A line that cannot go as it is (A60): the title; the way to change it is `changeTodo`. */
     refusedTitle: "Deze taak kan zo niet gedeeld worden",
-    change: "Taak aanpassen",
-    changeTitle: "Taak aanpassen",
-    changePrompt: (text: string) =>
-      `Deze taak kan BonzaiWork zo niet met het team delen:\n\n${text}\n\nPas de taak in de eigen takenlijst van dit project aan, zodat ze wel gedeeld kan worden.`,
   },
+
+  /**
+   * A to-do the team's filter refuses, when sharing it (A60) or ticking it for the team (A59): the button, the title
+   * of the chat with the agent that changes it, and what the chat asks.
+   */
+  changeTodo: "Taak aanpassen",
+  changeTodoPrompt: (text: string, action: "share" | "tick") =>
+    action === "share"
+      ? `Deze taak kan BonzaiWork zo niet met het team delen:\n\n${text}\n\nPas de taak in de eigen takenlijst van dit project aan, zodat ze wel gedeeld kan worden.`
+      : `Deze taak van het team kan BonzaiWork niet afvinken, omdat er iets in staat wat zo niet naar het team gaat:\n\n${text}\n\nPas de taak in de takenlijst van het team aan, zodat ze het daarna wel kan.`,
 
   /**
    * One sentence per answer of the server that did not go ahead (uitwerking §2 and §3). The sentences that
@@ -112,9 +118,6 @@ export const teamCopy = {
   authorAction: "Naam invullen",
   /** A team to-do that the team's filter refuses: a chat with the agent to change it (A59). */
   askAgent: "Vraag de agent",
-  askAgentTitle: "Taak aanpassen",
-  askAgentPrompt: (text: string) =>
-    `Deze taak van het team kan BonzaiWork niet afvinken, omdat er iets in staat wat zo niet naar het team gaat:\n\n${text}\n\nPas de taak in de takenlijst van het team aan, zodat ze het daarna wel kan.`,
 
   /** The Brein tab of a project (H1): the own work in this project, and what the team has. */
   history: {

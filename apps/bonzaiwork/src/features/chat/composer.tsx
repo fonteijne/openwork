@@ -552,7 +552,7 @@ export const Composer = forwardRef<
                             <span className="block truncate text-sm font-medium">{fileName(file.path)}</span>
                             {/* A file of the team says so instead of its folder in the project (A15). */}
                             {file.layer === "shared" ? (
-                              <span className="block truncate text-xs text-muted-foreground">{copy.ui2.session.document.sourceTeam}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{copy.ui2.project.files.fromTeamReadOnly}</span>
                             ) : folderOf(file.path) ? (
                               <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span>
                             ) : null}

@@ -12,8 +12,6 @@ export const TEAM_KNOWLEDGE = "teamkennis";
 /** The word at the start of a sentence or as a title. */
 export const TEAM_KNOWLEDGE_TITLE = `${TEAM_KNOWLEDGE.charAt(0).toUpperCase()}${TEAM_KNOWLEDGE.slice(1)}`;
 
-/** Where a file of the team comes from, said instead of its folder in the project (A15): one sentence everywhere. */
-export const FROM_TEAM_READ_ONLY = "Van je team · alleen lezen";
 
 /**
  * Whether a table has a sentence for this code; a code the app does not know yet gets the general sentence. A code

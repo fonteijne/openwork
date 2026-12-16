@@ -39,7 +39,7 @@ export function documentTypeLabel(path: string): string {
 const isTeamFile = (path: string) => path.startsWith(`${SHARED_FOLDER}/`);
 
 export function documentMetaParts(path: string, draft: boolean): string[] {
-  const where = draft ? text.draft : isTeamFile(path) ? text.sourceTeam : folderOf(path);
+  const where = draft ? text.draft : isTeamFile(path) ? copy.ui2.project.files.fromTeamReadOnly : folderOf(path);
   return [where, isMarkdownPath(path) ? "" : documentTypeLabel(path)].filter((part) => part.length > 0);
 }
 
@@ -151,8 +151,8 @@ export function DocumentPanel(props: {
         <div className="mt-6">{body}</div>
         <div className="mt-8 flex items-center gap-2 border-t border-border pt-4">
           {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
-          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={teamFile ? text.sourceTeam : path} data-testid="document-source">
-            {teamFile ? text.sourceTeam : text.source(path)}
+          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
+            {teamFile ? copy.ui2.project.files.fromTeamReadOnly : text.source(path)}
           </p>
           {backend.capabilities.revealPath && !teamFile ? (
             <Tooltip label={text.reveal}>
