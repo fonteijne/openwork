@@ -134,10 +134,11 @@ export function noteWhat(note: ShareNote): string {
   if (kind === "changed") return what.changed(cardNoteName(note.path));
   const { folder } = splitPath(note.path);
   // The folder as a place in plain words where a team brain has it from the start ("30 Resources" → "de naslag"),
-  // else by its own last name, without the number a folder of a brain starts with (K6).
+  // else by its own last name, without the number a folder of a brain starts with (K6), or the plain name of such a
+  // folder deeper down (a `Meetings` in a project, G107).
   const path = folder.replace(/\/$/, "");
   const own = path.split("/").at(-1)?.replace(/^\d+\s+/, "") ?? "";
-  return what.new(cardNoteName(note.path), pick(copy.share.folders, path) ?? (own || null));
+  return what.new(cardNoteName(note.path), pick(copy.share.folders, path) ?? pick(copy.share.deepFolders, own) ?? (own || null));
 }
 
 const lineCount = (text: string) => text.split("\n").filter((line, index, lines) => line !== "" || index < lines.length - 1).length;

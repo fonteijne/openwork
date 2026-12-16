@@ -1509,8 +1509,8 @@ export const copy = {
     notes: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
     /**
      * The folders a team brain has from the start, by their place in it (the project-brain template), said as a place
-     * in plain Dutch (slotronde, review-2 rij 4): "bij <plek> van het team". Only there: a folder with the same name
-     * deeper down, or any other folder, is named by its own name (juistheid K6).
+     * in plain Dutch (slotronde, review-2 rij 4): "bij <plek> van het team". Only there (juistheid K6); deeper down see
+     * `deepFolders`.
      */
     folders: {
       "00 Inbox": "de inbox",
@@ -1526,6 +1526,13 @@ export const copy = {
       "30 Resources/Outputs": "de resultaten",
       "30 Resources/Prompts": "de opdrachten",
       "31 People": "de mensen",
+    } satisfies Record<string, string>,
+    /**
+     * A folder with one of these names deeper down (a `Meetings` in a project of the team) is called what the other
+     * places call it, not by its English name (G107). Any other folder deeper down keeps its own name.
+     */
+    deepFolders: {
+      Meetings: "de vergaderingen",
     } satisfies Record<string, string>,
     /**
      * One line above each note in plain words (besluit C1): what it is and where it lands at the team. The path
