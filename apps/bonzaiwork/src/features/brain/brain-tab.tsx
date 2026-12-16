@@ -105,7 +105,7 @@ function StateLine(props: { brain: Brain }) {
   const chip = brainChip(props.brain.status);
   const { status } = props.brain;
   // Without a connection the team knowledge says when it was last updated and that it goes on by itself (A23).
-  if (status.kind === "project" && status.state === "offline") {
+  if (status.kind === "shared" && status.state === "offline") {
     return (
       <p className="flex min-w-0 items-start gap-2 text-sm text-foreground" data-testid="brain-state" data-state={status.state}>
         <WifiOff className="mt-0.5 size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
@@ -115,7 +115,7 @@ function StateLine(props: { brain: Brain }) {
   }
   // The team knowledge comes from the team; Mijn agent is shared with whoever its own place online has.
   const sharing =
-    status.kind === "project"
+    status.kind === "shared"
       ? team.length ? copy.brain.shared.from(team) : copy.brain.shared.fromTeam
       : status.remote === null ? copy.brain.tab.localOnly : team.length ? copy.brain.tab.sharedWith(team) : copy.brain.tab.sharedAlone;
   return (
@@ -197,7 +197,7 @@ function TechnicalDetails(props: { project: Project; brain: Brain; readOnly: boo
   const { status } = props.brain;
   const { busy, run, brains } = useBrainAction(props.brain.projectId);
   const [removing, setRemoving] = useState(false);
-  const shared = status.kind === "project";
+  const shared = status.kind === "shared";
   const link = linkOf(status);
   return (
     <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
@@ -236,7 +236,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   const { status } = brain;
   const { busy, run, brains } = useBrainAction(project.id);
   // A shared layer only receives: "Nu bijwerken" is all it has. Mijn agent with a private repository shares too.
-  const shared = status.kind === "project";
+  const shared = status.kind === "shared";
   const canShare = !shared && status.remote !== null && status.state !== "conflict" && status.state !== "error";
   const pendingShare = status.ahead > 0 || status.state === "offline";
   // "Nu bijwerken" cannot help while bijwerken stopped on something someone must solve first: off, with why

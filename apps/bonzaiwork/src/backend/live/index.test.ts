@@ -33,7 +33,7 @@ function server(
     const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
     const path = url.pathname;
     if (options.brains === false && path.startsWith("/bonzaiwork/brains")) return json({}, 404);
-    if (path === "/bonzaiwork/brains" && method === "GET") return json({ brains: layers.map((workspaceId) => ({ workspaceId, path: `/state/shared/${workspaceId}`, status: { state: "synced", kind: "project", remote: "git@gitlab.com:team/brein.git" } })) });
+    if (path === "/bonzaiwork/brains" && method === "GET") return json({ brains: layers.map((workspaceId) => ({ workspaceId, path: `/state/shared/${workspaceId}`, status: { state: "synced", kind: "shared", remote: "git@gitlab.com:team/brein.git" } })) });
     if (path === "/bonzaiwork/brains/project-folder") {
       if (options.refuse) return json({ code: options.refuse.code, message: options.refuse.message, userMessage: options.refuse.message }, options.refuse.status);
       return json({ folderPath: `${AGENT}/10 Projects/${body?.name}` });

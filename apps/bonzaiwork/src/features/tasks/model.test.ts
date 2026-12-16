@@ -5,7 +5,7 @@ import type { DayItem, Meeting, Todo, TodayView, UpcomingBucket, UpcomingRow } f
 import { activeView, bucketTasks, canShareTodo, layerTasks, meetingsToday, taskCount, taskCounts, taskRows, unlistedRows } from "./model";
 
 const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({
-  id, brainId: "p1", brainName: "Offertes", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "ik", due: "2026-12-01", dueKind: "deadline", mine: true, layer: "shared", projectId: "p1", ...extra,
+  id, brainId: "p1", brainName: "Offertes", brainKind: "shared", path: "taken.md", line: 1, text: id, done: false, owner: "ik", due: "2026-12-01", dueKind: "deadline", mine: true, layer: "shared", projectId: "p1", ...extra,
 });
 const row = (id: string, bucket: UpcomingBucket, extra: Partial<Todo> = {}): UpcomingRow => ({ kind: "todo", key: `todo:${id}`, bucket, date: "2026-12-01", todo: todo(id, extra) });
 const meeting: Meeting = { id: "m", title: "Overleg", start: 1, end: 2, allDay: false, location: null, organizer: null, link: null };

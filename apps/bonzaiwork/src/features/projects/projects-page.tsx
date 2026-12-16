@@ -65,7 +65,7 @@ function ProjectActions(props: { project: Project }) {
   const [busy, setBusy] = useState(false);
   const { project } = props;
   // A shared layer leaves this computer with the project: the confirmation says so.
-  const sharedLayer = useBrain(project.id)?.status.kind === "project";
+  const sharedLayer = useBrain(project.id)?.status.kind === "shared";
   const readOnly = status.data?.readOnly ?? false;
 
   const update = async (patch: Parameters<typeof backend.projects.update>[1], message?: string, undo?: Parameters<typeof backend.projects.update>[1]) => {

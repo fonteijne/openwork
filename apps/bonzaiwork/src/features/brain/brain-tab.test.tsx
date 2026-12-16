@@ -130,7 +130,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => button(copy.brain.shared.adding)?.disabled === true);
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect(button(copy.brain.tab.updateNow)).not.toBeNull();
-    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")?.status.kind).toBe("project");
+    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")?.status.kind).toBe("shared");
   });
 
   it("zegt bij een lege plek vooraf dat BonzaiWork de teamkennis inricht, en noemt de handeling inrichten (A4)", async () => {

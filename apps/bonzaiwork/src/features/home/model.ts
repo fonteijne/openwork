@@ -68,7 +68,7 @@ export function awayRows(input: { chats: readonly Chat[]; history: readonly { br
     rows.push({ kind: "chat", key: `chat:${chat.id}`, projectId: chat.projectId, chat, at: chat.updatedAt });
   }
   for (const { brain, entries } of input.history) {
-    if (brain.status.kind !== "project") continue;
+    if (brain.status.kind !== "shared") continue;
     for (const entry of entries) {
       if (entry.at <= input.lastSeenAt) continue;
       if (entry.mine) continue;

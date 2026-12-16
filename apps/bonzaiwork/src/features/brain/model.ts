@@ -21,7 +21,7 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
       return states.synced(status.lastSyncAt ? relativeTime(status.lastSyncAt, now) : null);
     case "syncing":
       // A shared layer only receives: it is brought up to date, never shared.
-      return status.kind === "project" ? states.syncingShared : states.syncing;
+      return status.kind === "shared" ? states.syncingShared : states.syncing;
     case "behind":
       return states.behind(status.behind);
     case "ahead":

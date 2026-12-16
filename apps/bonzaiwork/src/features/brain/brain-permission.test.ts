@@ -51,7 +51,7 @@ describe("which brain the AI meant", () => {
   it("matches the project name or folder, like the brains MCP", async () => {
     const { brainIdByName } = await import("./brain-picker");
     // The clone of a shared layer sits in BonzaiWork's own folder: only the project's name and werkmap count.
-    const brain = (projectId: string): { projectId: string; status: { kind: "project" } } => ({ projectId, status: { kind: "project" } });
+    const brain = (projectId: string): { projectId: string; status: { kind: "shared" } } => ({ projectId, status: { kind: "shared" } });
     const brains = [brain("p-sales"), brain("p-service")];
     const projects = [
       { id: "p-sales", name: "Offertes 2026", path: "/x/Mijn agent/10 Projects/Sales" },

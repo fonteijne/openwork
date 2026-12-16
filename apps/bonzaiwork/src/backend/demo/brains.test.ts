@@ -173,7 +173,7 @@ describe("demo: een project is een werkmap in Mijn agent", () => {
 describe("demo: de gedeelde laag", () => {
   it("is een kloon in BonzaiWorks eigen map die alleen ontvangt; de gezaaide staan buiten Mijn agent", async () => {
     const backend = demo(false);
-    const layers = (await backend.brains.list()).filter((brain) => brain.status.kind === "project");
+    const layers = (await backend.brains.list()).filter((brain) => brain.status.kind === "shared");
     expect(layers.map((brain) => [brain.projectId, brain.path])).toEqual([
       ["p-service", "/Users/demo/.bonzaiwork/shared/p-service"],
       ["p-offertes", "/Users/demo/.bonzaiwork/shared/p-offertes"],
@@ -189,9 +189,9 @@ describe("demo: de gedeelde laag", () => {
   it("weg c: een gedeelde laag toevoegen haalt hem op en koppelt hem aan het project", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("website"));
-    expect(job).toMatchObject({ state: "done", error: null, status: { kind: "project", remote: SSH("website") } });
+    expect(job).toMatchObject({ state: "done", error: null, status: { kind: "shared", remote: SSH("website") } });
     const layer = (await backend.brains.list()).find((brain) => brain.projectId === "p-website");
-    expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "project", state: "synced" } });
+    expect(layer).toMatchObject({ path: "/Users/demo/.bonzaiwork/shared/p-website", status: { kind: "shared", state: "synced" } });
     expect((await backend.brains.history("p-website")).map((entry) => entry.author)).toContain("De boekhouder");
   }, 15_000);
 
@@ -244,7 +244,7 @@ describe("demo: de gedeelde laag", () => {
   it("een lege plek wordt ingericht: de geschiedenis begint met 'Teamkennis ingericht', ", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("leeg"));
-    expect(job.status).toMatchObject({ kind: "project", state: "synced" });
+    expect(job.status).toMatchObject({ kind: "shared", state: "synced" });
     expect(job.status).not.toHaveProperty("pendingTrust");
     expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Teamkennis ingericht"]);
   }, 15_000);
@@ -293,7 +293,7 @@ describe("demo: de gedeelde laag", () => {
     expect(await waiting).toBeInstanceOf(DOMException);
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 2_300));
-    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")).toMatchObject({ status: { kind: "project" } });
+    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")).toMatchObject({ status: { kind: "shared" } });
   }, 15_000);
 
   it("kent de vangrails van de server: onbekend project, Mijn agent zelf, een project buiten Mijn agent, en Mijn agent ontbreekt", async () => {
@@ -321,8 +321,8 @@ describe("demo: de gedeelde laag", () => {
     ]) {
       expect(await refused(attempt)).toMatchObject({ code: "receive_only", status: 409 });
     }
-    expect(await backend.brains.prepare("p-service", "")).toMatchObject({ waited: "updated", status: { kind: "project", state: "synced" } });
-    expect(await backend.brains.repair("p-service")).toMatchObject({ kind: "project" });
+    expect(await backend.brains.prepare("p-service", "")).toMatchObject({ waited: "updated", status: { kind: "shared", state: "synced" } });
+    expect(await backend.brains.repair("p-service")).toMatchObject({ kind: "shared" });
   });
 
   it("de laag weghalen of het project verwijderen tijdens het ophalen: de job koppelt niets meer", async () => {

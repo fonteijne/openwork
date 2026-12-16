@@ -186,7 +186,7 @@ function Feed(props: { project: Project }) {
   const chats = useProjectState((state) => state.chats);
   const chatsState = useProjectState((state) => state.chatsState);
   // Of the brain only what the team has (U1): a project without a shared layer has nothing of it here.
-  const history = useBrainHistory(props.project.id, brain?.status.kind === "project", "shared");
+  const history = useBrainHistory(props.project.id, brain?.status.kind === "shared", "shared");
   const audit = useQuery({ queryKey: keys.audit(props.project.id), queryFn: () => backend.config.audit(props.project.id), staleTime: 30_000 });
   const routines = useRoutines(props.project.id);
   const [shown, setShown] = useState(PAGE);
@@ -196,7 +196,7 @@ function Feed(props: { project: Project }) {
     () =>
       buildUpdates({
         chats: Object.values(chats),
-        brainHistory: brain?.status.kind === "project" ? (history.data ?? []) : [],
+        brainHistory: brain?.status.kind === "shared" ? (history.data ?? []) : [],
         audit: audit.data ?? [],
         routines: routines.data ?? [],
       }),

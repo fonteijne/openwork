@@ -24,7 +24,7 @@ const chat = (id: string, projectId: string, updatedAt: number, extra: Partial<C
   ...extra,
 });
 
-const brain = (projectId: string, kind: "project" | "personal" = "project"): Brain => ({
+const brain = (projectId: string, kind: "shared" | "personal" = "shared"): Brain => ({
   projectId,
   path: `/b/${projectId}`,
   status: {

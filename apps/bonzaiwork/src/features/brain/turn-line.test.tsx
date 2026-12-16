@@ -61,7 +61,7 @@ const line = () => host.querySelector('[data-testid="brain-turn-line"]');
 describe("de regel onder een beurt (C1)", () => {
   it("staat niet in een chat in een project, ook niet als het brein van het project bezig is", async () => {
     for (const state of ["synced", "syncing", "offline"] as const) {
-      await render(backendWith("p-offertes", { kind: "project", remote: "git@gitlab.com:team/brein.git", state, ahead: 1 }), "p-offertes");
+      await render(backendWith("p-offertes", { kind: "shared", remote: "git@gitlab.com:team/brein.git", state, ahead: 1 }), "p-offertes");
       expect(line()).toBeNull();
     }
   });

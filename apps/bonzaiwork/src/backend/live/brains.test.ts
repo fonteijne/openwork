@@ -20,8 +20,8 @@ function client(replies: Record<string, unknown>) {
 
 describe("brain status", () => {
   it("reads every field and fills the gaps", () => {
-    expect(readBrainStatus({ state: "behind", kind: "project", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"] })).toEqual({
-      kind: "project",
+    expect(readBrainStatus({ state: "behind", kind: "shared", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"] })).toEqual({
+      kind: "shared",
       state: "behind",
       remote: "git@gitlab.com:team/brein.git",
       branch: "main",
@@ -43,7 +43,7 @@ describe("brain status", () => {
 
   it("reads the codes and data the server sends beside its sentence, as the server names them (fase 7: B1.3, A28)", () => {
     const status = readBrainStatus({
-      state: "error", kind: "project", errorCode: "keep_too_much", error: "De zin van de server.",
+      state: "error", kind: "shared", errorCode: "keep_too_much", error: "De zin van de server.",
       errorData: { found: { files: 900, bytes: 10 }, limit: { files: 500, bytes: 20 }, unknown: 1 },
       notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }, { code: "not_restored" }, { code: "nonsense" }, { code: "kept_copies" }],
     });
@@ -58,7 +58,7 @@ describe("brain status", () => {
     const { brains } = client({
       "/bonzaiwork/brains": {
         brains: [
-          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }, { kind: "x", name: "y" }] } },
+          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "shared" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }, { kind: "x", name: "y" }] } },
           { workspaceId: "w2", path: "/b", status: { state: "synced", kind: "personal" }, link: null },
         ],
       },
@@ -77,7 +77,7 @@ describe("brain status", () => {
   it("refuses an unknown state", () => {
     expect(readBrainStatus({ state: "exploded" })).toBeNull();
     // A server that still asks for trust (before its own cleanup) must not break a screen: the state is simply unknown.
-    expect(readBrainStatus({ state: "needs_trust", kind: "project" })).toBeNull();
+    expect(readBrainStatus({ state: "needs_trust", kind: "shared" })).toBeNull();
     expect(readBrainStatus(null)).toBeNull();
   });
 });
@@ -138,8 +138,8 @@ describe("brains client", () => {
     const { brains, calls } = client({ "/bonzaiwork/brains/w1": {} });
     await brains.unregister("w1");
     expect(calls[0]).toMatchObject({ path: "/bonzaiwork/brains/w1", options: { method: "DELETE", host: true } });
-    expect(readBrainStatus({ state: "synced", kind: "project", mode: "proposal", proposal: { branch: "x" } })).not.toHaveProperty("mode");
-    expect(readBrainStatus({ state: "synced", kind: "project", proposal: { branch: "x" } })).not.toHaveProperty("proposal");
+    expect(readBrainStatus({ state: "synced", kind: "shared", mode: "proposal", proposal: { branch: "x" } })).not.toHaveProperty("mode");
+    expect(readBrainStatus({ state: "synced", kind: "shared", proposal: { branch: "x" } })).not.toHaveProperty("proposal");
   });
 
   it("waits for a fetch to finish", async () => {
@@ -149,8 +149,8 @@ describe("brains client", () => {
   });
 
   it("reads the status of a finished fetch: the shared layer, linked", async () => {
-    const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "done", error: null, problem: null, status: { state: "synced", kind: "project", remote: "git@gitlab.com:team/brein.git" } } });
-    expect(await brains.job("job_1")).toMatchObject({ state: "done", error: null, status: { kind: "project", state: "synced" } });
+    const { brains } = client({ "/bonzaiwork/brains/jobs/": { state: "done", error: null, problem: null, status: { state: "synced", kind: "shared", remote: "git@gitlab.com:team/brein.git" } } });
+    expect(await brains.job("job_1")).toMatchObject({ state: "done", error: null, status: { kind: "shared", state: "synced" } });
   });
 
   it("keeps the status of a pull, so a failed update is not called updated", async () => {

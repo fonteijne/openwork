@@ -31,7 +31,7 @@ export function ProjectGroup(props: { project: Project }) {
   const { project } = props;
   const personal = usePersonalBrain()?.projectId === project.id;
   // A shared layer leaves this computer with the project: the confirmation says so.
-  const sharedLayer = useBrain(project.id)?.status.kind === "project";
+  const sharedLayer = useBrain(project.id)?.status.kind === "shared";
   const [removing, setRemoving] = useState(false);
   const readOnly = status.data?.readOnly ?? false;
   const update = async (patch: ProjectPatch) => {

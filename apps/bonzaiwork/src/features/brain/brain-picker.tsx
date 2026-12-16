@@ -28,7 +28,7 @@ export function brainIdByName(name: string, brains: readonly BrainRef[], project
   const key = name.trim().toLowerCase().replace(/[-_ ]?brein$/, "").trim();
   if (!key) return null;
   const names = (brain: BrainRef) => brainNames(brain, projects).map((entry) => entry.toLowerCase());
-  const team = brains.filter((brain) => brain.status.kind === "project");
+  const team = brains.filter((brain) => brain.status.kind === "shared");
   const exact = team.filter((brain) => names(brain).some((entry) => entry === key || entry.replace(/[-_ ]?brein$/, "").trim() === key));
   if (exact.length === 1) return exact[0]?.projectId ?? null;
   const partial = team.filter((brain) => names(brain).some((entry) => entry.includes(key)));
@@ -40,7 +40,7 @@ export function BrainPicker(props: { label: string; hint: string; exclude: strin
   const brains = useBrains();
   const projects = useProjects();
   const choices = (brains.data ?? [])
-    .filter((brain) => brain.status.kind === "project" && brain.projectId !== props.exclude)
+    .filter((brain) => brain.status.kind === "shared" && brain.projectId !== props.exclude)
     .map((brain) => ({ id: brain.projectId, name: brainName(brain, projects.data) }));
   if (!choices.length) return null;
   const toggle = (id: string) => props.onChange(props.value.includes(id) ? props.value.filter((entry) => entry !== id) : [...props.value, id]);

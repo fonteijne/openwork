@@ -68,7 +68,7 @@ function ownTodo(team: DemoTodayTeam, id: string, project: DemoProject | null, p
 }
 
 function teamTodo(id: string, project: DemoProject, parsed: NonNullable<ReturnType<typeof parseTodoLine>>): Todo {
-  return { ...parsed, id, brainId: project.id, brainName: project.name, brainKind: "project", path: TODO_FILE, line: 1, mine: parsed.owner === "ik", layer: "shared", projectId: project.id };
+  return { ...parsed, id, brainId: project.id, brainName: project.name, brainKind: "shared", path: TODO_FILE, line: 1, mine: parsed.owner === "ik", layer: "shared", projectId: project.id };
 }
 
 function seed(now: number, projects: readonly DemoProject[], team: DemoTodayTeam, mode: string | null): DemoToday {
@@ -180,7 +180,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
       unlisted: unlistedTodos(state.todos, at),
       items: visibleItems(current, at).filter((item) => item.kind !== "meeting" || meetingIsNear(item.meeting, at)),
       plan, focus: state.focus,
-      cleanup: mode === "leeg" || !first ? [] : [{ brainId: first.id, brainName: first.name, brainKind: "project", lines: 6 }],
+      cleanup: mode === "leeg" || !first ? [] : [{ brainId: first.id, brainName: first.name, brainKind: "shared", lines: 6 }],
       counts: { mine: open.filter((todo) => todo.mine).length, backlog: open.filter((todo) => !todo.mine && !todo.owner).length, inbox: state.inbox.length },
       done: state.done.filter((entry) => localDate(entry.at) === today).reverse(),
       sent: state.sent.filter((entry) => localDate(entry.at) === today).reverse(),

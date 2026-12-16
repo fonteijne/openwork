@@ -209,7 +209,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     const made = await projectsNamed(backend, "offertes-team");
     expect(made).toHaveLength(1);
     expect(made[0]?.path).toBe("/Users/demo/BonzaiWork/Mijn agent/10 Projects/offertes-team");
-    expect((await backend.brains.list()).find((brain) => brain.projectId === made[0]?.id)).toMatchObject({ status: { kind: "project" }, path: `/Users/demo/.bonzaiwork/shared/${made[0]?.id}` });
+    expect((await backend.brains.list()).find((brain) => brain.projectId === made[0]?.id)).toMatchObject({ status: { kind: "shared" }, path: `/Users/demo/.bonzaiwork/shared/${made[0]?.id}` });
   });
 
   it("zegt bij een lege plek vooraf dat BonzaiWork er de basis van een teambrein in zet", async () => {

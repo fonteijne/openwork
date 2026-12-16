@@ -12,5 +12,5 @@ export function useShareCommand(projectId: string): "open" | "locked" | "hidden"
   if (!backend.capabilities.brains || brains.data === undefined) return "open";
   const own = brains.data.filter((brain) => brain.projectId === projectId);
   if (own.some((brain) => brain.status.kind === "personal")) return "hidden";
-  return own.some((brain) => brain.status.kind === "project") ? "open" : "locked";
+  return own.some((brain) => brain.status.kind === "shared") ? "open" : "locked";
 }

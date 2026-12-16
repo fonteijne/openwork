@@ -327,7 +327,7 @@ async function main() {
     };
     const teamCommits = () => git(bare, "rev-list", "--count", "main").stdout.trim();
     const pulled = await turn("SCHRIJF het offerteproces op");
-    check("pull before the turn: the shared layer and the personal brain", text(pulled.body.waited) === "updated" && text(record(pulled.body.status).kind) === "project" && text(record(pulled.body.personal).kind) === "personal", JSON.stringify(pulled.body).slice(0, 300));
+    check("pull before the turn: the shared layer and the personal brain", text(pulled.body.waited) === "updated" && text(record(pulled.body.status).kind) === "shared" && text(record(pulled.body.personal).kind) === "personal", JSON.stringify(pulled.body).slice(0, 300));
     const recordedTurn = await waitFor("the turn in the personal history", async () => titleOf("10 Projects/Sales/knowledge/e2e.md"), 30_000).catch(() => null);
     check("the turn is in the personal brain's history under the chat title", recordedTurn === "Offerte vastleggen", String(recordedTurn));
     check("… and nothing went to the team or into the clone", teamCommits() === "1" && !existsSync(join(clone, "knowledge", "e2e.md")), teamCommits());

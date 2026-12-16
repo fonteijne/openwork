@@ -26,7 +26,7 @@ const toHistory = (results: { data: BrainHistoryEntry[] | undefined }[]): (Brain
 /** The history of every shared brain, for colleagues' changes in "Terwijl je weg was". */
 function useBrainHistories(brains: readonly Brain[]): { brain: Brain; entries: BrainHistoryEntry[] }[] {
   const backend = useBackend();
-  const shared = useMemo(() => brains.filter((brain) => brain.status.kind === "project"), [brains]);
+  const shared = useMemo(() => brains.filter((brain) => brain.status.kind === "shared"), [brains]);
   const data = useQueries({
     queries: shared.map((brain) => ({
       queryKey: keys.brainHistory(brain.projectId),

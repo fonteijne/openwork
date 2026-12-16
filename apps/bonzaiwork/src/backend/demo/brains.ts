@@ -169,7 +169,7 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
  */
 function seed(now: number, state: string | null, empty: boolean, delen: string | null, noAuthor: boolean): DemoBrains {
   const change = state ? SWITCHES[state] : undefined;
-  const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
+  const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "shared", remote), ...patch });
   return {
     version: 7,
     brains: empty ? {} : {
@@ -307,7 +307,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   /** Sharing, resolving, restoring and linking are for the personal brain; a shared layer only receives (409, like the server). */
   const personalOnly = (projectId: string) => {
     const found = brain(projectId);
-    if (found.kind === "project") throw new BackendError("receive_only", copy.brain.shared.receiveOnly, 409);
+    if (found.kind === "shared") throw new BackendError("receive_only", copy.brain.shared.receiveOnly, 409);
     return found;
   };
   const sshUrl = (url: string) => url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git");
@@ -352,7 +352,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     const at = Date.now();
     // Just fetched or set up: updated now, not some minutes ago (A8). The link as it was pasted (A21).
     state.brains[projectId] = {
-      ...base(at, sharedPath(projectId), "project", sshUrl(url)),
+      ...base(at, sharedPath(projectId), "shared", sshUrl(url)),
       lastSyncAt: at,
     };
     state.layerFiles = { ...state.layerFiles, [projectId]: empty ? emptyLayerFiles(at) : teamLayerFiles(at) };
@@ -383,7 +383,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   // -------------------------------------------------------------------------
 
   /** The project has a shared layer: one comparison, for every place that asks (W8). */
-  const hasLayer = (projectId: string) => state.brains[projectId]?.kind === "project";
+  const hasLayer = (projectId: string) => state.brains[projectId]?.kind === "shared";
   /** "10 Projects/<map>" for a project whose folder sits directly in Mijn agent's `10 Projects/`; null otherwise (Mijn agent itself too). */
   const projectFolder = (projectId: string): string | null => {
     const path = input.projectPath(projectId);
@@ -462,7 +462,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     async list(): Promise<Brain[]> {
       await later(120);
       // A brain without its project (the empty demo, a removed project) is not listed.
-      return Object.entries(state.brains).flatMap(([projectId, entry]) => (input.projectPath(projectId) === null ? [] : [{ projectId, path: entry.path, status: view(projectId), link: entry.kind === "project" ? { state: "linked" as const, blockedBy: null, skipped: [] } : null }]));
+      return Object.entries(state.brains).flatMap(([projectId, entry]) => (input.projectPath(projectId) === null ? [] : [{ projectId, path: entry.path, status: view(projectId), link: entry.kind === "shared" ? { state: "linked" as const, blockedBy: null, skipped: [] } : null }]));
     },
     async checkRemote(url) {
       await later(700);
@@ -552,12 +552,12 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const current = state.brains[projectId];
       // A shared layer only receives: whatever stopped it (no connection, an error to try again) is tried again here.
       // Like the server, a server that presents itself differently stays stopped (A24).
-      const again = current?.kind === "project"
+      const again = current?.kind === "shared"
         ? ["behind", "offline"].includes(current.state) || (current.state === "error" && !current.repairable && current.errorCode !== "host_changed")
         : current?.state === "behind";
       if (again) set(projectId, settled(projectId));
       // Brought up to date: "Bijgewerkt zojuist" (A25).
-      else if (current?.kind === "project" && current.state === "synced") set(projectId, { lastSyncAt: Date.now() });
+      else if (current?.kind === "shared" && current.state === "synced") set(projectId, { lastSyncAt: Date.now() });
       return { waited: "updated", status: current ? view(projectId) : null };
     },
     async share(projectId) {

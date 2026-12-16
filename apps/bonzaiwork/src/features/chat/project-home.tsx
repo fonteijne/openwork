@@ -319,7 +319,7 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
   const backend = useBackend();
   const brains = useBrains();
   const label = visibilityLabel(project.visibility);
-  const layer = (brains.data ?? []).some((brain) => brain.projectId === project.id && brain.status.kind === "project");
+  const layer = (brains.data ?? []).some((brain) => brain.projectId === project.id && brain.status.kind === "shared");
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
       <ProjectSwitcher

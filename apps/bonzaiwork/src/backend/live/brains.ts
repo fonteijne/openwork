@@ -44,7 +44,7 @@ const PROBLEMS: readonly RemoteProblem[] = ["host_unknown", "host_changed", "no_
 export function readBrainStatus(value: unknown): BrainStatus | null {
   const state = STATES.find((entry) => entry === str(value, "state"));
   if (!rec(value) || !state) return null;
-  const kind: BrainKind = str(value, "kind") === "personal" ? "personal" : "project";
+  const kind: BrainKind = str(value, "kind") === "personal" ? "personal" : "shared";
   return {
     kind,
     state,

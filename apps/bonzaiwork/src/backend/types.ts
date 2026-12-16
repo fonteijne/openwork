@@ -473,7 +473,7 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // Brains (docs/bonzaiwork/project-breinen-plan.md §8; frontend-contract §7.5)
 // ---------------------------------------------------------------------------
 
-export type BrainKind = "project" | "personal";
+export type BrainKind = "shared" | "personal";
 export type UnsharedReason = "not_markdown" | "too_large" | "unreadable_header" | "runs_code";
 export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 

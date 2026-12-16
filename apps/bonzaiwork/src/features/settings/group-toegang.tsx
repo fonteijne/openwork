@@ -269,7 +269,7 @@ function ReadsSection(props: { projectId: string }) {
   const reads = useReads(props.projectId);
   const brains = useBrains();
   const [busy, setBusy] = useState(false);
-  const others = (brains.data ?? []).some((brain) => brain.status.kind === "project" && brain.projectId !== props.projectId);
+  const others = (brains.data ?? []).some((brain) => brain.status.kind === "shared" && brain.projectId !== props.projectId);
   const change = async (next: string[]) => {
     setBusy(true);
     client.setQueryData(keys.reads(props.projectId), next);

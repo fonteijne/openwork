@@ -108,7 +108,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       ? () => void run("repair", () => brains.repair(props.projectId), copy.brain.attention.repairing)
       : recovery === "retry"
         ? // A shared layer only receives: trying again updates it; Mijn agent checks the notes again and shares.
-          status.kind === "project"
+          status.kind === "shared"
           ? () => void run("update", () => brains.prepare(props.projectId, ""), copy.brain.updated)
           : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.keptOwn : undefined)
         : null;
