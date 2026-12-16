@@ -138,8 +138,8 @@ export const problemCopy = {
     kept_copies: "Wat niet gedeeld kon worden, staat bewaard bij je eigen bestanden, alleen op deze computer.",
     kept_shared: `Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden. De ${TEAM_KNOWLEDGE} is weer zoals het team die deelt.`,
     not_restored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, of het hoort bij je agent zelf. Het blijft zoals het is.",
-    not_reverted: "Deze beurt maakt BonzaiWork niet ongedaan: hij veranderde ook iets wat geen gewone notitie is. Zet de notities een voor een terug.",
-    revert_conflict: "Deze beurt is niet zomaar ongedaan te maken: daarna is nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
+    not_reverted: "Deze wijziging maakt BonzaiWork niet ongedaan: ze raakte ook iets wat geen gewone notitie is. Zet de notities een voor een terug.",
+    revert_conflict: "Deze wijziging is niet zomaar ongedaan te maken: daarna is nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
   },
 
   /** Why the team knowledge is not (wholly) in the project (a brain's `link.blockedBy`, A29). */

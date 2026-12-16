@@ -139,7 +139,7 @@ export const teamCopy = {
   /** Putting a note of the team back (H3): asked first, because the team gets it (P8, P9). */
   restore: {
     title: (note: string) => `${note} terugzetten voor het team?`,
-    body: "Het team krijgt de versie van vóór deze wijziging. Iedereen in het team ziet dat jij dit deed.",
+    body: "Het team krijgt de versie van vóór deze wijziging. Iedereen in het team ziet dat jij dit deed. Je kunt het later weer terugzetten.",
     /** The team's to-do list by its own name (A38, W7), and what happens to the own list (besluit C2). */
     todosTitle: "Takenlijst van het team terugzetten?",
     todosBody:
@@ -147,7 +147,9 @@ export const teamCopy = {
     confirm: "Terugzetten voor het team",
     done: "Teruggezet voor het team",
     /** A change that made the note: going back would remove it (A36). Shown on the item itself, with a lock. */
-    madeIt: "Deze wijziging maakte de notitie; terugzetten zou haar weghalen",
+    madeIt: "Deze wijziging maakte de notitie; terugzetten zou haar weghalen. Pas de notitie aan als je iets wilt weghalen.",
+    /** The server refused for that reason (A36, review-c 9): a lock, not a failure, with what helps. */
+    wouldRemove: (note: string) => `Niet teruggezet: ${note} bestond vóór deze wijziging nog niet. Wil je iets eruit halen, pas de notitie dan aan.`,
     /** After someone changed the note meanwhile (A35): the note by name, and the way to the newest version. */
     changed: (note: string) => `Niet teruggezet: iemand wijzigde ${note} intussen. Bekijk eerst de nieuwste versie.`,
     viewNewest: "Bekijk de nieuwste versie",

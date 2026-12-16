@@ -1312,7 +1312,7 @@ export const copy = {
     restoreNoteNamed: (note: string) => `Zet deze notitie terug: ${note}`,
     openChat: "Open het gesprek",
     /** A whole turn is undone, one note is put back (W13); each keeps its own word in the toast (A33, DESIGN.md C2). */
-    revertTurn: "Maak deze beurt ongedaan",
+    revertTurn: "Maak deze wijziging ongedaan",
     restored: "Teruggezet",
     reverted: "Ongedaan gemaakt",
     // Author (app settings).
@@ -1396,7 +1396,7 @@ export const copy = {
         own: () => "Zelf aangepast",
         project_made: () => "Project gemaakt",
         note_restored: (note: string | null) => (note ? `${note} teruggezet` : "Notitie teruggezet"),
-        turn_reverted: (turn: string | null) => (turn ? `Ongedaan gemaakt: ${turn}` : "Beurt ongedaan gemaakt"),
+        turn_reverted: (turn: string | null) => (turn ? `Ongedaan gemaakt: ${turn}` : "Wijziging ongedaan gemaakt"),
         setup: () => `${TEAM_KNOWLEDGE_TITLE} ingericht`,
         todo_done: () => "Taak afgevinkt",
         todo_open: () => "Taak weer open",

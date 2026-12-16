@@ -1,15 +1,17 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
 import { keys, usePersonalBrain } from "~/backend/queries";
-import type { BrainHistoryEntry } from "~/backend/types";
+import { BackendError, type BrainHistoryEntry } from "~/backend/types";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
 import { navigate } from "~/lib/router";
 
+import { openProjectFile } from "../chat/file-link";
 import { isNoteChanged, teamErrorToast, useAuthorMissing } from "../tasks/team-errors";
 import { useBrainAction } from "./actions";
 import { HistorySection } from "./history";
@@ -62,11 +64,21 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
       await backend.brains.restoreShared(props.projectId, { commit: target.entry.commit, path: target.path, seen: target.seen });
       toast(copy.team.restore.done);
     } catch (failure) {
-      if (isNoteChanged(failure)) {
+      if (failure instanceof BackendError && failure.code === "would_remove") {
+        // A lock, not a failure (C5): no red, and what does help.
+        toast(copy.team.restore.wouldRemove(noteName(target.path)));
+      } else if (isNoteChanged(failure)) {
         // The note by name, and the way to its newest version: the files of the project (A35).
         toast(copy.team.restore.changed(noteName(target.path)), {
           tone: "error",
-          action: { label: copy.team.restore.viewNewest, onClick: () => navigate({ name: "project-files", projectId: props.projectId }) },
+          // The note itself, beside the project's files (schermenmaker 129), not only the list.
+          action: {
+            label: copy.team.restore.viewNewest,
+            onClick: () => {
+              navigate({ name: "project-files", projectId: props.projectId });
+              openProjectFile({ projectId: props.projectId, chatId: null, path: `${SHARED_FOLDER}/${target.path}` });
+            },
+          },
         });
       } else {
         teamErrorToast(failure, "restore", () => void restore(target));

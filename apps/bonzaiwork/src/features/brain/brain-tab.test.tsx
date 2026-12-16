@@ -583,6 +583,22 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     expect(options?.action?.label).toBe(copy.team.restore.viewNewest);
   });
 
+  it("zegt bij een wijziging die de notitie maakte, met de naam, wat wel helpt, zonder rood (review-c 9)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("would_remove", "x", 409));
+    vi.mocked(toast).mockClear();
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
+    await until(() => textOf().includes(copy.team.restore.body));
+    act(() => confirmButton(copy.team.restore.confirm)?.click());
+    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    expect(sentence).toBe(copy.team.restore.wouldRemove("Offertesjabloon"));
+    expect(options?.tone).toBeUndefined();
+  });
+
   it("zegt offline wat er niet gebeurde, met opnieuw proberen in de melding (A62)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("offline", "x", 503));
@@ -618,6 +634,6 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     act(() => revert?.click());
     await until(() => vi.mocked(toast).mock.calls.length > 0);
     expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(copy.brain.reverted);
-    expect(copy.brain.revertTurn).toBe("Maak deze beurt ongedaan");
+    expect(copy.brain.revertTurn).toBe("Maak deze wijziging ongedaan");
   });
 });
