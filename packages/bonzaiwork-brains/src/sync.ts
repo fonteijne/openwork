@@ -345,6 +345,8 @@ export function mergePrompt(files: readonly string[], by: string | null): string
 }
 
 const MAX_PUSH_ATTEMPTS = 3;
+/** How long a scan of a server whose key changed stays the answer (`hostKeysNow`). */
+const HOST_SCAN_KEPT_MS = 60_000;
 const DEFAULT_RETRY_DELAYS = [30_000, 120_000, 300_000, 900_000];
 const SIZE_LIMIT = 10 * 1024 * 1024;
 const SECRET_SCAN_LIMIT = 1024 * 1024;
@@ -383,6 +385,8 @@ export class BrainSync {
   private notices: StatusNotice[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryIndex = 0;
+  /** The last scan of the server's keys while its key changed (`hostKeysNow`). */
+  private hostScan: { at: number; running: boolean; keys: HostKeys | null } | null = null;
   private disposed = false;
 
   constructor(private readonly options: BrainSyncOptions) {
@@ -1957,7 +1961,8 @@ export class BrainSync {
         ahead = Number((await this.run(["rev-list", "--count", "HEAD"])).stdout.trim()) || 0;
       }
     }
-    const problem = await this.withHostKeys();
+    const problem = this.problem;
+    const hostKeys = this.hostKeysNow();
     // The shared layer has nothing to send and no conflict of its own: a problem is an error or offline.
     const state: BrainState = busy && !problem ? "syncing"
       : problem?.kind === "offline" ? "offline"
@@ -1981,7 +1986,7 @@ export class BrainSync {
       merging: problem?.kind === "conflict" && problem.merging === true,
       error: problem?.message ?? null,
       errorCode: problem?.code ?? null,
-      errorData: problem?.data ?? null,
+      errorData: problem?.data ?? (hostKeys ? { hostKeys } : null),
       repairable: this.repairable,
       fixInNotes: problem?.kind === "error" && problem.cause === "secret",
       unshared: this.unshared,
@@ -1990,14 +1995,26 @@ export class BrainSync {
     };
   }
 
-  /** The problem, with what the server offers and what was known when its key changed (G96): asked once per problem. */
-  private async withHostKeys(): Promise<Problem | null> {
-    const problem = this.problem;
-    if (problem?.kind !== "error" || problem.code !== "host_changed" || problem.data || !this.record.remote || !this.options.hostKeys) return problem;
-    const hostKeys = await this.options.hostKeys(this.record.remote).catch(() => null);
-    if (!hostKeys || this.problem !== problem) return this.problem;
-    this.problem = { ...problem, data: { hostKeys } };
-    return this.problem;
+  /**
+   * What the server offers and what was known when its key changed (G96): asked in the background, never inside the
+   * brain's queue, one scan at a time, and kept for a while (`HOST_SCAN_KEPT_MS`). Null until the first scan answered:
+   * the status never waits for it. Confirming (`host-key`) scans afresh.
+   */
+  private hostKeysNow(): HostKeys | null {
+    if (this.problem?.code !== "host_changed" || !this.record.remote || !this.options.hostKeys) {
+      this.hostScan = null;
+      return null;
+    }
+    const scan = this.hostScan;
+    if (scan && (scan.running || this.now() - scan.at < HOST_SCAN_KEPT_MS)) return scan.keys;
+    const next = { at: this.now(), running: true, keys: scan?.keys ?? null };
+    this.hostScan = next;
+    void this.options.hostKeys(this.record.remote).catch(() => null).then((keys) => {
+      next.running = false;
+      next.at = this.now();
+      if (keys) next.keys = keys;
+    });
+    return next.keys;
   }
 
   /** Called once after loading a brain: its local excludes, and a merge a chat was still doing. */

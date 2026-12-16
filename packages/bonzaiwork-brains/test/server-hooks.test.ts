@@ -992,7 +992,13 @@ test.skipIf(!sshdUsable)("G96: een andere sleutel van de server stopt alles tot 
     await serve("b");
     const pulled = await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: {} });
     expect(pulled.body.status).toMatchObject({ state: "error", errorCode: "host_changed" });
-    const change = hostKeysIn(pulled.body.status);
+    // The keys come from a scan in the background: the status never waits for it.
+    const keysOf = async (id: string) => {
+      let status: unknown = null;
+      await until(async () => { status = (await call(`/bonzaiwork/brains/${id}/status`)).body; return isRecord(status) && status.errorData !== null; }, "the keys of the server");
+      return hostKeysIn(status);
+    };
+    const change = await keysOf("ws_sales");
     expect(change.host).toBe(`[127.0.0.1]:${port}`);
     expect(change.offered.map(sha)).toEqual([shaOfKey("b")]);
     expect(change.known.map(sha)).toEqual([shaOfKey("a")]);
@@ -1015,7 +1021,7 @@ test.skipIf(!sshdUsable)("G96: een andere sleutel van de server stopt alles tot 
     await serve("a");
     const personalStatus = (await call("/bonzaiwork/brains/ws_mijn/pull", { method: "POST", body: {} })).body.status;
     expect(personalStatus).toMatchObject({ kind: "personal", errorCode: "host_changed" });
-    const personalChange = hostKeysIn(personalStatus);
+    const personalChange = await keysOf("ws_mijn");
     expect(personalChange.offered.map(sha)).toEqual([shaOfKey("a")]);
     const personalConfirmed = await call("/bonzaiwork/brains/ws_mijn/host-key", { method: "POST", body: { fingerprints: personalChange.offered } });
     expect(personalConfirmed.body.status).toMatchObject({ kind: "personal", state: "synced", errorCode: null });

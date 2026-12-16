@@ -2517,3 +2517,28 @@ describe("een gedeelde laag ophalen (contract B9, B10)", () => {
     expect(await readFile(join(target, "iets.md"), "utf8")).toBe("x");
   }, 20_000);
 });
+
+test("G96: bij een veranderde sleutel wacht een statusvraag niet op het nagaan van de server, en gelijktijdige vragen gaan hem één keer na", async () => {
+  world = await createWorld();
+  let changed = false;
+  const git = failing(world.git, (args) => (changed && args[0] === "fetch" ? fail("@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\nHost key verification failed.") : null));
+  let asked = 0;
+  let answer: (keys: { host: string; offered: string[]; known: string[] }) => void = () => {};
+  const layer = await world.layer("alfa", {
+    git,
+    hostKeys: () => {
+      asked += 1;
+      return new Promise((resolve) => { answer = resolve; });
+    },
+  });
+  changed = true;
+  // The scan never answers yet: the status is there all the same, without the keys.
+  const first = await layer.sync.prepareTurn();
+  expect(first).toMatchObject({ errorCode: "host_changed", errorData: null });
+  await Promise.all([layer.sync.status(), layer.sync.status(), layer.sync.fetchOnly()]);
+  expect(asked).toBe(1);
+  answer({ host: "example.invalid", offered: ["256 SHA256:nieuw example.invalid (ED25519)"], known: ["256 SHA256:oud example.invalid (ED25519)"] });
+  await Bun.sleep(0);
+  expect(await layer.sync.status()).toMatchObject({ errorCode: "host_changed", errorData: { hostKeys: { offered: ["256 SHA256:nieuw example.invalid (ED25519)"] } } });
+  expect(asked).toBe(1);
+}, 20_000);
