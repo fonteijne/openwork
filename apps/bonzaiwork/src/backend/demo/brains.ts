@@ -9,7 +9,6 @@ import {
   type BrainState,
   type BrainStatus,
   type DreamingSettings,
-  type HarnessInfo,
   type HistoryAuthor,
   type PreferenceProposal,
   type ProjectFile,
@@ -21,6 +20,7 @@ import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
+import { DEMO_HARNESS, DEMO_HARNESS_VERSION } from "./harness";
 import { type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError, teamActionEntry, teamError } from "./team-layer";
 
 /**
@@ -89,23 +89,6 @@ type DemoBrains = {
   ownSkills?: Array<{ name: string; description: string; content: string }>;
 };
 
-const DEMO_HARNESS_VERSION = "1.1.0";
-const DEMO_HARNESS_FIRST = "1.0.0";
-/** The BonzaiWork-onderdelen as the app ships them, with the `description:` of their own files (packages/bonzaiwork-harness). */
-const DEMO_HARNESS: HarnessInfo["items"] = [
-  { kind: "skill", name: "brein-mensen", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Iemand opzoeken of bijwerken: wie iemand is, wat je met iemand afsprak, of iets over iemand onthouden" },
-  { kind: "command", name: "capture", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Iets vastleggen om later uit te werken" },
-  { kind: "command", name: "triage", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Wat je vastlegde uitwerken en op de goede plek zetten" },
-  { kind: "command", name: "retrieve", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een vraag beantwoorden uit je notities, met waar het staat" },
-  { kind: "command", name: "review", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Je notities nalopen op wat verouderd is of nergens bij hoort" },
-  { kind: "command", name: "record-decision", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een besluit vastleggen, met waarom en wie het nam" },
-  { kind: "command", name: "express", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Een stuk schrijven uit wat je notities weten" },
-  { kind: "command", name: "session-close", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Dit gesprek afsluiten: wat er gebeurde, de taken en wat nog open staat" },
-  { kind: "command", name: "onthoud", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Vastleggen uit dit gesprek wat ook buiten dit project telt" },
-  { kind: "command", name: "delen", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iets uit dit gesprek delen met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat" },
-  { kind: "command", name: "share", source: "bundled", version: DEMO_HARNESS_VERSION, description: "Iets uit dit gesprek delen met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat" },
-  { kind: "agent", name: "agent", source: "bundled", version: DEMO_HARNESS_FIRST, description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd en houdt dat bij." },
-];
 
 /** What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. */
 const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus> }> = {
