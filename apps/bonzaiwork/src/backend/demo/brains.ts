@@ -18,6 +18,7 @@ import {
   type ShareProposal,
 } from "../types";
 import { copy } from "~/copy";
+import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
@@ -47,7 +48,6 @@ import { type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError
  */
 
 const MIN = 60_000;
-const DEMO_PROJECTS_RELATIVE = "10 Projects";
 
 /** How long the demo's fetch takes; the job goes on when the window that started it is closed. */
 const FETCH_MS = 1800;
@@ -402,8 +402,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     const path = input.projectPath(projectId);
     const personal = listedPersonal();
     if (path === null || personal === null || personal === projectId) return null;
-    const home = `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/${DEMO_PROJECTS_RELATIVE}`;
-    return parentOf(path) === home ? `${DEMO_PROJECTS_RELATIVE}/${path.split(/[\\/]/).at(-1) ?? ""}` : null;
+    const home = `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
+    return parentOf(path) === home ? `${PROJECTS_FOLDER}/${path.split(/[\\/]/).at(-1) ?? ""}` : null;
   };
   const layerText = (projectId: string, path: string): string | null => (state.layerFiles[projectId] ?? []).find((file) => file.path === path)?.content ?? null;
   /** The folder name as the server writes it (A42): the moment in UTC, to the second; the app shows the moment in the user's own time. */
@@ -774,7 +774,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         at: Date.now(),
         title: "Project gemaakt",
         chatId: null,
-        files: [`${DEMO_PROJECTS_RELATIVE}/${folderName}/${folderName}.md`, "_system/Index.md"],
+        files: [`${PROJECTS_FOLDER}/${folderName}/${folderName}.md`, "_system/Index.md"],
         mine: true,
         // Made by BonzaiWork when the project's werkmap was made, not by hand (A9): the app names it.
         kind: "project_made",

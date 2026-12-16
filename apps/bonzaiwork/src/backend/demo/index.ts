@@ -24,6 +24,7 @@ import {
   type SendInput,
   type ToolPart,
 } from "../types";
+import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
 import { keepPersonalProject } from "../personal";
 import { copy } from "~/copy";
@@ -1331,7 +1332,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/10 Projects/`;
         const hubs = state.projects.filter((entry) => entry.path.startsWith(root)).map((entry) => {
           const folder = entry.path.slice(root.length);
-          return { path: `10 Projects/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };
+          return { path: `${PROJECTS_FOLDER}/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };
         });
         const own = state.files[projectId] ?? [];
         const shared = brains.sharedFiles(projectId);

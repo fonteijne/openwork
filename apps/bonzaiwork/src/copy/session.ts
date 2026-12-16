@@ -3,6 +3,8 @@
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.session`.
  */
+import { FROM_TEAM_READ_ONLY } from "./problems";
+
 export const sessionCopy = {
   untitled: "Nieuwe sessie",
   breadcrumb: "Waar je bent",
@@ -77,7 +79,7 @@ export const sessionCopy = {
     /** Footer of the panel: where the document lives in the project. */
     source: (path: string) => `Bron: ${path}`,
     /** A file of the team: read only, never its folder in the project (A15). */
-    sourceTeam: "Van je team · alleen lezen",
+    sourceTeam: FROM_TEAM_READ_ONLY,
     draft: "Concept",
     openBeside: "Open naast antwoord",
     opened: "Geopend",

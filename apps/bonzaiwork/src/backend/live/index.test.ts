@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "../types";
 import { createLiveBackend, isUpstreamStarter } from "./index";
 
+/** The home folder the desktop app would give (A20: there is no setting for the folder any more). */
+let desktopHome: string | null = null;
+vi.mock("./desktop", async (importOriginal) => ({ ...(await importOriginal<typeof import("./desktop")>()), homeDirectory: async () => desktopHome }));
+
 type Call = { method: string; path: string; body: unknown; host: boolean };
 
 const AGENT = "/Users/jij/BonzaiWork/Mijn agent";
@@ -127,8 +131,9 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     // Zonder project en zonder bureaubladapp weet niets de thuismap: dan zegt de app dat gewoon.
     expect(await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", allowedModels: null }).catch((error: unknown) => error)).toBeInstanceOf(BackendError);
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains/project-folder")).toBe(false);
-    localStorage.setItem("bonzaiwork.defaultFolder", "/Users/jij/BonzaiWork");
+    desktopHome = "/Users/jij";
     const personal = await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", allowedModels: null });
+    desktopHome = null;
     expect(personal.path).toBe(AGENT);
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains/project-folder")).toBe(false);
   });

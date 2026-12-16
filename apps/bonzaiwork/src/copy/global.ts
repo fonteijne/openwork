@@ -74,9 +74,8 @@ export const globalCopy = {
 
   /** Nieuw project, sketch 05. */
   newProject: {
-    eyebrow: "Projecten / Nieuw",
-    title: "Maak een project aan",
-    description: "Geef het project een naam. Je kunt het later delen met je team.",
+    /** The way in is "Nieuw project"; the action inside is "Project maken" (A5, A70, W15). */
+    title: "Nieuw project",
     name: "Projectnaam",
     namePlaceholder: "Bijv. Werkplek vernieuwen",
     client: "Klant",

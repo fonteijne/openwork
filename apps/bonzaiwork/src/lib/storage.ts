@@ -2,8 +2,6 @@
  * localStorage that never throws (private windows, blocked site data). Only for
  * per-device conveniences: theme, remembered panel state, drafts.
  */
-/** Where Mijn agent is made on the first start (Instellingen → Weergave); the live backend reads it. */
-export const DEFAULT_FOLDER_KEY = "bonzaiwork.defaultFolder";
 /** Where the chat keeps what the person declined to share, one key per project and chat; the demo's reset wipes them. */
 export const DECLINED_SHARES_PREFIX = "bonzaiwork.share-declined.v1.";
 

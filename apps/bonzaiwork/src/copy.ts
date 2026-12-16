@@ -17,6 +17,9 @@ import { teamCopy } from "./copy/team";
 import { toolsCopy } from "./copy/tools";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
+/** A command with all its names: "/delen of /share" (A26). One function for every place that shows it. */
+const commandNames = (names: readonly string[]) => names.map((name) => `/${name}`).join(" of ");
+
 /** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
 export type ShareProblemData = { note: string | null; by: string | null };
 
@@ -823,7 +826,7 @@ export const copy = {
       newSkill: "Skill: de agent kiest zelf wanneer",
       newCommand: "Commando: jij typt /naam",
       skillChip: "Agent kiest zelf",
-      commandChip: (names: readonly string[]) => names.map((name) => `/${name}`).join(" of "),
+      commandChip: commandNames,
       empty: "Nog geen werkwijzen in dit project",
       emptyGlobal: "Nog geen werkwijzen voor alle projecten",
       locked: "Werkwijzen voor alle projecten verschijnen zodra er een project is",
@@ -1371,7 +1374,7 @@ export const copy = {
       fromBonzai: (version: string | null) => (version ? `Van BonzaiWork ${version}` : "Van BonzaiWork"),
       fromYou: "Van jou",
       /** How it starts; a command with two names shows both, "/delen of /share" (A26). */
-      kinds: { skill: "Agent kiest zelf", command: (names: readonly string[]) => names.map((name) => `/${name}`).join(" of "), agent: "Agent" },
+      kinds: { skill: "Agent kiest zelf", command: commandNames, agent: "Agent" },
       newSkill: "Nieuwe werkwijze",
       edit: "Bewerken",
       remove: "Verwijderen",

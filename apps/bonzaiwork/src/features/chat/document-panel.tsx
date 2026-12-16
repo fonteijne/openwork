@@ -35,8 +35,11 @@ export function documentTypeLabel(path: string): string {
  * agent), "Van je team · alleen lezen" for a file of the team, otherwise its folder; then its type, except
  * for a note ("Markdown" is a word of the trade: B2). Never a folder of the team's copy (A15).
  */
+/** A file of the team: in the project it sits under the shared folder. */
+const isTeamFile = (path: string) => path.startsWith(`${SHARED_FOLDER}/`);
+
 export function documentMetaParts(path: string, draft: boolean): string[] {
-  const where = draft ? text.draft : path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : folderOf(path);
+  const where = draft ? text.draft : isTeamFile(path) ? text.sourceTeam : folderOf(path);
   return [where, isMarkdownPath(path) ? "" : documentTypeLabel(path)].filter((part) => part.length > 0);
 }
 
@@ -98,6 +101,7 @@ export function DocumentPanel(props: {
   const content = file.data?.content ?? null;
   const title = documentTitle(path, content);
   const markdown = isMarkdownPath(path);
+  const teamFile = isTeamFile(path);
 
   // Another document starts at the top.
   useEffect(() => {
@@ -147,10 +151,10 @@ export function DocumentPanel(props: {
         <div className="mt-6">{body}</div>
         <div className="mt-8 flex items-center gap-2 border-t border-border pt-4">
           {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
-          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : path} data-testid="document-source">
-            {path.startsWith(`${SHARED_FOLDER}/`) ? text.sourceTeam : text.source(path)}
+          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={teamFile ? text.sourceTeam : path} data-testid="document-source">
+            {teamFile ? text.sourceTeam : text.source(path)}
           </p>
-          {backend.capabilities.revealPath && !path.startsWith(`${SHARED_FOLDER}/`) ? (
+          {backend.capabilities.revealPath && !teamFile ? (
             <Tooltip label={text.reveal}>
               <Button variant="quiet" size="icon-sm" aria-label={text.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
                 <FolderOpen />

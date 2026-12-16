@@ -82,6 +82,9 @@ describe("Nieuw project", () => {
     await render(backend);
     const create = document.querySelector<HTMLButtonElement>('[data-testid="project-create"]');
     expect(document.body.textContent).toContain(copy.ui2.global.newProject.title);
+    // Only the title: no breadcrumb, no description (A70, P2).
+    expect(document.body.textContent).not.toContain("Projecten / Nieuw");
+    expect(document.body.textContent).not.toContain("Je kunt het later delen met je team");
     expect(create?.disabled).toBe(true);
 
     const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');

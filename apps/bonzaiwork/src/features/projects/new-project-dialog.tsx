@@ -192,9 +192,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       onOpenChange={props.onOpenChange}
       variant="hero"
       size="xl"
-      eyebrow={t.eyebrow}
+      // Only the title (A70, DESIGN.md P2): no breadcrumb and no description above the fields.
       title={made ? copy.brain.shared.fetchTitle(made.name) : t.title}
-      description={made ? undefined : t.description}
       initialFocus={draft.nameInput}
       footer={
         <>

@@ -20,6 +20,7 @@ import type {
   ToolPart,
   Usage,
 } from "../types";
+import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
 import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";
@@ -64,7 +65,7 @@ const DAY = 24 * HOUR;
 export const DEMO_HOME = "/Users/demo/BonzaiWork";
 /** The folder of Mijn agent, the personal brain; every project is a werkmap in its `10 Projects/` (fase 3). */
 export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/Mijn agent`;
-export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/10 Projects`;
+export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
 /** BonzaiWork's own folder: the clones of the shared layers live in `shared/<project id>`. */
 export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
 
