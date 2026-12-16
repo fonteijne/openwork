@@ -227,7 +227,8 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     if (step === "preview" && switched?.code === "refused_secret") throw switched;
     if (line.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
     if (/!\[|<[a-z!/]/i.test(line)) throw teamError("refused_content");
-    if (step === "share") teamCheck(project.id);
+    // The layer is checked above; what is left of the server's first checks is what `?taak=` asks for.
+    if (step === "share" && switched) throw switched;
     return { own, project, line };
   };
   /** A team action without a card: what `?taak=` asks for, else what the server checks first. */

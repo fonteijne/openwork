@@ -28,10 +28,11 @@ type RowProps = {
   seen: string;
   readOnly: boolean;
   restorable: boolean;
-  /** Only "Zet deze notitie terug", never a whole turn (A4, H3). */
-  notesOnly: boolean;
-  /** The team's history: a change without a chat is someone's share, not a hand edit. */
-  team: boolean;
+  /**
+   * A project's own or shared history: only "Zet deze notitie terug", never a whole turn (A4, H3). In the
+   * team's, a change without a chat is someone's share, not a hand edit.
+   */
+  layer: BrainHistoryLayer | undefined;
   onRestoreNote: RestoreNote | null;
 };
 
@@ -42,7 +43,7 @@ function HistoryRow(props: RowProps) {
   const restorable = entry.files.filter((file) => file.endsWith(".md")).slice(0, 6);
   // A chat exists only on the laptop of whoever had it; a hand-made commit has no turn to revert.
   const canOpenChat = entry.chatId !== null && entry.mine;
-  const canRevert = entry.chatId !== null && !props.notesOnly;
+  const canRevert = entry.chatId !== null && props.layer === undefined;
   // The team's history of a shared layer has nothing to put back: it only receives.
   const canRestore = !props.readOnly && props.restorable;
   const hasMenu = canOpenChat || (canRestore && (restorable.length > 0 || canRevert));
@@ -56,7 +57,7 @@ function HistoryRow(props: RowProps) {
         <span className="block truncate">
           {[
             `${entry.mine ? copy.team.history.you : entry.author} · ${relativeTime(entry.at)}`,
-            entry.chatId === null && entry.mine && props.restorable && !props.team ? copy.brain.history.byHand : null,
+            entry.chatId === null && entry.mine && props.restorable && props.layer !== "shared" ? copy.brain.history.byHand : null,
             notes.length ? listNames(notes.slice(0, 3)) : null,
           ]
             .filter((part) => part !== null)
@@ -112,9 +113,7 @@ export function HistorySection(props: {
   /** For a project: its own history or the shared one; without it the brain's only history. */
   layer?: BrainHistoryLayer;
   title?: string;
-  notesOnly?: boolean;
   onRestoreNote?: RestoreNote;
-  testId?: string;
 }) {
   const history = useBrainHistory(props.projectId, true, props.layer);
   const entries = history.data ?? [];
@@ -129,13 +128,12 @@ export function HistorySection(props: {
       seen={seen}
       readOnly={props.readOnly}
       restorable={props.restorable}
-      notesOnly={props.notesOnly ?? false}
-      team={props.layer === "shared"}
+      layer={props.layer}
       onRestoreNote={props.onRestoreNote ?? null}
     />
   );
   return (
-    <div data-testid={props.testId}>
+    <div data-testid={props.layer ? `brain-history-${props.layer}` : undefined}>
       <BrainSection title={props.title ?? copy.brain.history.title}>
         {history.isLoading ? (
           <div className="flex flex-col gap-2 py-3" aria-hidden="true">

@@ -60,11 +60,11 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
             </div>
             <p className="text-sm text-muted-foreground">{copy.team.share.confirmState}</p>
           </>
-        ) : (
+        ) : preview.error ? (
           <p className="text-sm text-foreground" role="alert" data-testid="share-todo-refused">
-            {preview.error ? teamErrorText(preview.error) : copy.team.share.notShareable}
+            {teamErrorText(preview.error)}
           </p>
-        )}
+        ) : null}
       </div>
     </Dialog>
   );

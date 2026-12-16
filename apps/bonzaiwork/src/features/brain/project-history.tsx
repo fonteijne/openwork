@@ -37,9 +37,7 @@ function OwnHistory(props: { projectId: string; readOnly: boolean }) {
       title={copy.team.history.own}
       readOnly={props.readOnly}
       restorable={personal !== null}
-      notesOnly
       onRestoreNote={restore}
-      testId="brain-history-own"
     />
   );
 }
@@ -76,9 +74,7 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
         title={copy.team.history.shared}
         readOnly={props.readOnly}
         restorable
-        notesOnly
         onRestoreNote={(entry, path, seen) => setAsking({ entry, path, seen })}
-        testId="brain-history-shared"
       />
       <ConfirmDialog
         open={asking !== null}

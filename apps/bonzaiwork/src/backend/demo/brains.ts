@@ -717,7 +717,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
     },
     recordTeamAction(projectId, kind, path) {
-      if (!hasLayer(projectId)) return;
+      // The to-dos checked the layer before they record (demo/today.ts).
       state.history[projectId] = [teamActionEntry(kind, path, state.author?.name ?? "Jij", Date.now()), ...(state.history[projectId] ?? [])];
       save();
     },

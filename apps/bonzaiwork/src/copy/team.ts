@@ -26,7 +26,6 @@ export const teamCopy = {
     confirmTitle: (project: string) => `Delen met het team van ${project}?`,
     confirmState: "Deze regel komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.",
     lineLabel: "De regel zoals het team hem krijgt",
-    notShareable: "Deze taak kan zo niet gedeeld worden.",
     changed: "Deze taak is intussen veranderd. De lijst is bijgewerkt; bekijk hem en deel opnieuw.",
   },
 
