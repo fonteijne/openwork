@@ -13,7 +13,7 @@ sources:
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
   - id: tick
-    resource: ../../../../../../apps/bonzaiwork/src/features/tasks/team-tick.ts
+    resource: ../../../../../../apps/bonzaiwork/src/features/tasks/tick.ts
     title: "De vijf seconden in de app"
 generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
@@ -58,4 +58,4 @@ Zie [Persoonlijke agent](../../architectuur/persoonlijke-agent.md#taken-op-twee-
 
 [^contract]: Contract van fase 6, T1.
 [^afwijkingen]: Afwijkingen, P38 en G91 (fase 6).
-[^tick]: `team-tick.ts`: `TEAM_TICK_MS`, `startTeamTick`, `undoTeamTick` en `useTick`.
+[^tick]: `tick.ts`: `TEAM_TICK_MS`, `startTeamTick`, `undoTeamTick` en `useTick`.

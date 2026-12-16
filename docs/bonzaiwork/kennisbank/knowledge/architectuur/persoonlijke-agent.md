@@ -33,7 +33,7 @@ sources:
     resource: ../../../../../packages/bonzaiwork-today/src/mcp.ts
     title: "De hulpmiddelen van Vandaag"
   - id: tick
-    resource: ../../../../../apps/bonzaiwork/src/features/tasks/team-tick.ts
+    resource: ../../../../../apps/bonzaiwork/src/features/tasks/tick.ts
     title: "De vijf seconden in de app"
 generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
@@ -162,4 +162,4 @@ werkmap, waar de chat draait.[^service]
 [^scan]: `scan.ts`: `markdownFiles`, `placeOf`, `lineOf` en `withTodoDone`.
 [^service]: `service.ts`: `add`, `setDone`, `shareLine`, `shareTodo`, `startFocus` en `acceptCommitment`.
 [^mcp]: `mcp.ts`, `TODAY_TOOLS` en `callTodayTool`.
-[^tick]: `apps/bonzaiwork/src/features/tasks/team-tick.ts`, `useTick`.
+[^tick]: `apps/bonzaiwork/src/features/tasks/tick.ts`, `useTick`.

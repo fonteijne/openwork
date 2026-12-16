@@ -33,7 +33,7 @@ sources:
     resource: ../../../to-do/delen-op-verzoek-fase6/contract.md
     title: "Fase 6: besluiten van de regie (het contract)"
   - id: tasks
-    resource: ../../../../../apps/bonzaiwork/src/features/tasks/team-tick.ts
+    resource: ../../../../../apps/bonzaiwork/src/features/tasks/tick.ts
     title: "De vijf seconden in de app"
   - id: fase7
     resource: ../../../to-do/delen-op-verzoek-fase7/besluiten.md
@@ -189,7 +189,7 @@ server betekent staat in [Persoonlijke agent](persoonlijke-agent.md#taken-op-twe
 - **Een taak van het team afvinken of weer openzetten** toont de rij meteen in de nieuwe stand ("Afgevinkt · gaat zo naar
   het team"), met "Ongedaan maken". Pas na vijf seconden gaat de vraag naar de server; sluit de app binnen die tijd, dan
   is er niets gedeeld ([De vijf seconden lopen in de app](../besluiten/breinen/vijf-seconden-in-de-app.md)). De wachttijd
-  staat in één opslag voor de hele app (`team-tick.ts`), niet per pagina. Eén functie, `useTick`, kiest voor elke plek
+  staat in één opslag voor de hele app (`tick.ts`), niet per pagina. Eén functie, `useTick`, kiest voor elke plek
   die kan afvinken (Taken, Klaar vandaag, Start hier, de focusregel): een eigen taak meteen, een taak van het team of een
   taak waarvan de laag niet bekend is na vijf seconden. Een wachtend vinkje heeft één weergave
   (`team-tick-state.tsx`).[^tasks]
@@ -285,7 +285,7 @@ besloten.[^mobiel]
 [^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
 [^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4), P30 en P33 (fase 5), G92 (fase 6).
 [^fase6]: Contract van fase 6, T1, H1, H3, U1, C1 en D1.
-[^tasks]: `src/features/tasks/team-tick.ts` (`useTick`), `team-errors.ts` en `team-tick-state.tsx`.
+[^tasks]: `src/features/tasks/tick.ts` (`useTick`), `team-errors.ts` en `team-tick-state.tsx`.
 [^fase7]: Fase 7, besluiten van de regie, C1 tot en met C5.
 [^problems]: `apps/bonzaiwork/src/copy/problems.ts` en `copy/server.ts`; het contract, "Codes voor de zinnen van de app".
 [^contract]: Frontend-contract §7.5, `GET /bonzaiwork/brains` (`link`).
