@@ -27,13 +27,16 @@ describe("meegeleverde host-sleutels", () => {
 
   test("ensureKnownHosts schrijft ze één keer", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kh-"));
-    const file = join(dir, "known_hosts");
-    await ensureKnownHosts(file);
-    await trustHostKeys(file, "[eigen.gitlab]:2222 ssh-ed25519 AAAAC3Nza\n");
-    await ensureKnownHosts(file);
-    const lines = (await readFile(file, "utf8")).trim().split("\n");
-    expect(lines).toHaveLength(BUNDLED_KNOWN_HOSTS.length + 1);
-    await rm(dir, { recursive: true, force: true });
+    try {
+      const file = join(dir, "known_hosts");
+      await ensureKnownHosts(file);
+      await trustHostKeys(file, "[eigen.gitlab]:2222 ssh-ed25519 AAAAC3Nza\n");
+      await ensureKnownHosts(file);
+      const lines = (await readFile(file, "utf8")).trim().split("\n");
+      expect(lines).toHaveLength(BUNDLED_KNOWN_HOSTS.length + 1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

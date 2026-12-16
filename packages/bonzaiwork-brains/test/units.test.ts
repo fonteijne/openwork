@@ -226,18 +226,21 @@ describe("de regel van het persoonlijke brein: alleen op het pad, voor delen en 
 describe("git geïsoleerd (fase 0 §1.3)", () => {
   test("de omgeving en config van de gebruiker tellen niet mee, en alleen SSH (plus file in tests)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "iso-"));
-    const git = await createGit({
-      stateDirectory: join(dir, "state"),
-      environment: { PATH: process.env.PATH ?? "", HOME: dir, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "Lek", GIT_ASKPASS: "/bin/echo" },
-    });
-    const config = await git.run(["config", "--get", "user.name"], { cwd: dir });
-    expect(config.stdout.trim()).toBe("");
-    const https = await git.run(["ls-remote", "https://github.com/example/x.git"], { cwd: dir, timeoutMs: 10_000 });
-    expect(https.exitCode).not.toBe(0);
-    expect(https.stderr).toMatch(/transport 'https' not allowed/);
-    const file = await git.run(["ls-remote", `file://${dir}`], { cwd: dir });
-    expect(file.stderr).toMatch(/transport 'file' not allowed/);
-    await rm(dir, { recursive: true, force: true });
+    try {
+      const git = await createGit({
+        stateDirectory: join(dir, "state"),
+        environment: { PATH: process.env.PATH ?? "", HOME: dir, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "Lek", GIT_ASKPASS: "/bin/echo" },
+      });
+      const config = await git.run(["config", "--get", "user.name"], { cwd: dir });
+      expect(config.stdout.trim()).toBe("");
+      const https = await git.run(["ls-remote", "https://github.com/example/x.git"], { cwd: dir, timeoutMs: 10_000 });
+      expect(https.exitCode).not.toBe(0);
+      expect(https.stderr).toMatch(/transport 'https' not allowed/);
+      const file = await git.run(["ls-remote", `file://${dir}`], { cwd: dir });
+      expect(file.stderr).toMatch(/transport 'file' not allowed/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }, 20_000);
 
   test("meegeleverde git: binary en exec-path zoals dugite", () => {

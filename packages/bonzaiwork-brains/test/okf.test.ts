@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -47,8 +47,15 @@ describe("OKF", () => {
 });
 
 describe("kennisbank: planKnowledge en renderIndexes", () => {
+  /** Every folder a test made: gone after it, also when it failed (G104). */
+  const made: string[] = [];
+  afterEach(async () => {
+    for (const root of made.splice(0)) await rm(root, { recursive: true, force: true });
+  });
+
   async function bundle(files: Record<string, string>): Promise<string> {
     const root = await mkdtemp(join(tmpdir(), "okf-"));
+    made.push(root);
     for (const [path, text] of Object.entries(files)) {
       await mkdir(join(root, path, ".."), { recursive: true });
       await writeFile(join(root, path), text);
@@ -67,7 +74,6 @@ describe("kennisbank: planKnowledge en renderIndexes", () => {
     expect(plan.restore).toEqual([]);
     expect(plan.write.get(path)).toMatch(/generated: \{by: bonzaiwork\/0\.1\.0, at: 2026-10-30T10:00:00Z\}/);
     expect(plan.write.get("knowledge/log.md")).toBe("# Logboek\n\n## 2026-10-30\n* **Update**: [Offerteproces](offertes/offerteproces.md) - sessie op proef\n");
-    await rm(root, { recursive: true, force: true });
   });
 
   test("een nieuw concept is een Creation en een bestaand log.md blijft behouden", async () => {
@@ -81,7 +87,6 @@ describe("kennisbank: planKnowledge en renderIndexes", () => {
     expect(log).toContain("* **Creation**: [Kortingsbeleid](kortingsbeleid.md) - sessie op proef");
     expect(log).toContain("* **Creation**: [A](a.md) - eerder");
     expect(log.indexOf("2026-10-30")).toBeLessThan(log.indexOf("2026-10-29"));
-    await rm(root, { recursive: true, force: true });
   });
 
   test("een concept zonder type wordt als ongeldig gemeld en er wordt niets geschreven", async () => {
@@ -92,7 +97,6 @@ describe("kennisbank: planKnowledge en renderIndexes", () => {
     const plan = await planKnowledge(input(root, [{ path: "knowledge/goed.md", status: "A" }, { path: "knowledge/kapot.md", status: "A" }]));
     expect(plan.invalid).toEqual([{ path: "knowledge/kapot.md", problem: "no_type" }]);
     expect(plan.write.size).toBe(0);
-    await rm(root, { recursive: true, force: true });
   });
 
   test("een gewijzigde bron onder references/ wordt als terug te zetten gemeld, een nieuwe niet", async () => {
@@ -108,7 +112,6 @@ describe("kennisbank: planKnowledge en renderIndexes", () => {
     expect(plan.write.has(oud)).toBe(false);
     expect(plan.write.has(nieuw)).toBe(false);
     expect(plan.write.get("knowledge/log.md")).toContain("* **Creation**: [Nazorg](references/2026-10-30-nazorg.md) - sessie op proef");
-    await rm(root, { recursive: true, force: true });
   });
 
   test("renderIndexes: elke map krijgt een index die de concepten volgt; ongeldige concepten ontbreken", async () => {
@@ -127,7 +130,6 @@ describe("kennisbank: planKnowledge en renderIndexes", () => {
     const folder = indexes.get("knowledge/offertes/index.md") ?? "";
     expect(folder).toContain("* [Kortingsbeleid](kortingsbeleid.md) - Over kortingsbeleid.");
     expect(folder).toContain("* [Offerteproces](offerteproces.md) - Over offerteproces.");
-    await rm(root, { recursive: true, force: true });
   });
 });
 
