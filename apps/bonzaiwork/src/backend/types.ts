@@ -565,7 +565,11 @@ export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_rever
  * One change. `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to
  * the app). `kind`: null for a turn of a chat, a share from a card or anything else, whose title shows as it is.
  */
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean; kind: HistoryKind | null };
+/**
+ * One change in a history. `title`: for `turn_reverted` the title of the turn that was undone, without a prefix.
+ * `created`: those of `files` the change made new; putting such a note back would remove it (A36).
+ */
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; created: string[]; mine: boolean; kind: HistoryKind | null };
 
 /** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
 export type BrainHistoryLayer = "own" | "shared";

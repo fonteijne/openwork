@@ -67,7 +67,7 @@ type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number
 
 type DemoBrains = {
   /** 6: the codes as the server names them (fase 7). */
-  version: 6;
+  version: 7;
   brains: Record<string, BrainStatus & { path: string }>;
   /** Newest first; `mine` is the user's own change, as the server says it (fase 6). */
   history: Record<string, BrainHistoryEntry[]>;
@@ -188,7 +188,7 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
-    version: 6,
+    version: 7,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
@@ -201,23 +201,23 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
     history: empty ? {} : {
       // The shared history is the team's (fase 6): every change, the user's own ones too (`mine`). Paths as a brain lays them out now.
       [DEMO_BRAINS.offertes]: [
-        { commit: "a1b2c3d", author: "Een collega", at: now - 2 * 60 * MIN, title: "Offertesjabloon bijgewerkt", chatId: null, files: ["30 Resources/Offertesjabloon.md", "_system/Index.md"], mine: false, kind: null },
-        { commit: "b2c3d4e", author: "De boekhouder", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false, kind: null },
-        { commit: "c3d4e5f", author: "De boekhouder", at: now - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false, kind: null },
-        { commit: "c4d5e6f", author: "Een collega", at: now - 2 * DAY_MS, title: TEAM_ACTION_TITLES.todo_done, chatId: null, files: ["taken.md"], mine: false, kind: "todo_done" },
+        { commit: "a1b2c3d", author: "Een collega", at: now - 2 * 60 * MIN, title: "Offertesjabloon bijgewerkt", chatId: null, files: ["30 Resources/Offertesjabloon.md", "_system/Index.md"], created: [], mine: false, kind: null },
+        { commit: "b2c3d4e", author: "De boekhouder", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], created: [], mine: false, kind: null },
+        { commit: "c3d4e5f", author: "De boekhouder", at: now - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], created: [], mine: false, kind: null },
+        { commit: "c4d5e6f", author: "Een collega", at: now - 2 * DAY_MS, title: TEAM_ACTION_TITLES.todo_done, chatId: null, files: ["taken.md"], created: [], mine: false, kind: "todo_done" },
         // Where the team's notes began: undoing this change would remove them (A36).
-        { commit: "c0d1e2f", author: "Een collega", at: now - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md", "taken.md"], mine: false, kind: "setup" },
+        { commit: "c0d1e2f", author: "Een collega", at: now - 30 * DAY_MS, title: "Teamkennis ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md", "taken.md"], created: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md", "taken.md"], mine: false, kind: "setup" },
       ],
       [DEMO_BRAINS.service]: [
-        { commit: "d4e5f6a", author: "Een collega", at: now - 40 * MIN, title: "Retourbeleid vastgelegd", chatId: null, files: ["30 Resources/Retourbeleid.md"], mine: false, kind: null },
-        { commit: "d5e6f7a", author: "Jij", at: now - 3 * 24 * 60 * MIN, title: "Taak gedeeld", chatId: null, files: ["taken.md"], mine: true, kind: "todo_shared" },
+        { commit: "d4e5f6a", author: "Een collega", at: now - 40 * MIN, title: "Retourbeleid gedeeld", chatId: null, files: ["30 Resources/Retourbeleid.md"], created: ["30 Resources/Retourbeleid.md"], mine: false, kind: null },
+        { commit: "d5e6f7a", author: "Jij", at: now - 3 * 24 * 60 * MIN, title: TEAM_ACTION_TITLES.todo_shared, chatId: null, files: ["taken.md"], created: [], mine: true, kind: "todo_shared" },
       ],
       // Mijn agent: a project's own history is the part of this one under its werkmap (`10 Projects/<map>/`).
       [DEMO_BRAINS.personal]: [
-        { commit: "e5f6a7b", author: "Jij", at: now - 15 * MIN, title: "Eigen wijzigingen", chatId: null, files: ["30 Resources/Klantmails.md"], mine: true, kind: "own" },
-        { commit: "e6f7a8b", author: "Jij", at: now - 25 * MIN, title: "Prijsindexatie doorgerekend", chatId: "c-index", files: ["10 Projects/Offertes 2026/prijslijst-2027.md", "_system/Index.md"], mine: true, kind: null },
-        { commit: "e7a8b9c", author: "Jij", at: now - 6 * 24 * 60 * MIN, title: "Antwoorden op veelgestelde vragen", chatId: "c-faq", files: ["10 Projects/Klantenservice/faq/antwoorden-oktober.md", "10 Projects/Klantenservice/Klantenservice.md"], mine: true, kind: null },
-        { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], mine: true, kind: null },
+        { commit: "e5f6a7b", author: "Jij", at: now - 15 * MIN, title: "Eigen wijzigingen", chatId: null, files: ["30 Resources/Klantmails.md"], created: [], mine: true, kind: "own" },
+        { commit: "e6f7a8b", author: "Jij", at: now - 25 * MIN, title: "Prijsindexatie doorgerekend", chatId: "c-index", files: ["10 Projects/Offertes 2026/prijslijst-2027.md", "_system/Index.md"], created: [], mine: true, kind: null },
+        { commit: "e7a8b9c", author: "Jij", at: now - 6 * 24 * 60 * MIN, title: "Antwoorden op veelgestelde vragen", chatId: "c-faq", files: ["10 Projects/Klantenservice/faq/antwoorden-oktober.md", "10 Projects/Klantenservice/Klantenservice.md"], created: ["10 Projects/Klantenservice/faq/antwoorden-oktober.md"], mine: true, kind: null },
+        { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], created: ["AGENTS.md", "USER.md"], mine: true, kind: null },
       ],
     },
     // The empty demo has no name yet: the app asks it once (A68, C6).
@@ -282,7 +282,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const shareSwitch = params.get("delen");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 6;
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 7;
   const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch);
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
@@ -370,11 +370,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     };
     state.layerFiles = { ...state.layerFiles, [projectId]: empty ? emptyLayerFiles(at) : teamLayerFiles(at) };
     state.history[projectId] = empty
-      ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Brein ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"], mine: true, kind: "setup" }]
+      ? [{ commit: "1a2b3c4", author: state.author?.name ?? "Jij", at, title: "Teamkennis ingericht", chatId: null, files: ["_system/Registry.md", "AGENTS.md"], created: ["_system/Registry.md", "AGENTS.md"], mine: true, kind: "setup" }]
       : [
-        { commit: "2b3c4d5", author: "De boekhouder", at: at - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false, kind: null },
-        { commit: "3c4d5e6", author: "Een collega", at: at - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false, kind: null },
-        { commit: "4d5e6f7", author: "Een collega", at: at - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], mine: false, kind: "setup" },
+        { commit: "2b3c4d5", author: "De boekhouder", at: at - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], created: [], mine: false, kind: null },
+        { commit: "3c4d5e6", author: "Een collega", at: at - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], created: [], mine: false, kind: null },
+        { commit: "4d5e6f7", author: "Een collega", at: at - 30 * DAY_MS, title: "Teamkennis ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], created: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], mine: false, kind: "setup" },
       ];
     save();
     job.state = "done";
@@ -530,7 +530,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const path = input.projectPath(projectId);
       if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
       state.brains[projectId] = { ...base(Date.now(), path, "personal", null), excluded: registration.excluded ?? [] };
-      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], mine: true, kind: null }];
+      state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], created: [], mine: true, kind: null }];
       save();
       return view(projectId);
     },
@@ -617,7 +617,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       personalOnly(projectId);
       const entry = (state.history[projectId] ?? []).find((item) => item.commit === commit);
       state.history[projectId] = [
-        { commit: Math.random().toString(16).slice(2, 9), author: state.author?.name ?? "Jij", at: Date.now(), title: path ? `${(path.split("/").at(-1) ?? path).replace(/\.md$/i, "")} teruggezet` : `Teruggedraaid: ${entry?.title ?? commit}`, chatId: null, files: path ? [path] : entry?.files ?? [], mine: true, kind: path ? "note_restored" : "turn_reverted" },
+        { commit: Math.random().toString(16).slice(2, 9), author: state.author?.name ?? "Jij", at: Date.now(), title: path ? `${(path.split("/").at(-1) ?? path).replace(/\.md$/i, "")} teruggezet` : (entry?.title ?? commit), chatId: null, files: path ? [path] : entry?.files ?? [], created: [], mine: true, kind: path ? "note_restored" : "turn_reverted" },
         ...(state.history[projectId] ?? []),
       ];
       save();
@@ -716,7 +716,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
           else files.push(next);
         }
         state.layerFiles = { ...state.layerFiles, [found.projectId]: files };
-        state.history[found.projectId] = [{ commit, author: state.author.name, at, title: found.title, chatId: null, files: found.notes.map((note) => note.path), mine: true, kind: null }, ...(state.history[found.projectId] ?? [])];
+        state.history[found.projectId] = [{ commit, author: state.author.name, at, title: found.title, chatId: null, files: found.notes.map((note) => note.path), created: found.notes.flatMap((note) => (note.previous === null ? [note.path] : [])), mine: true, kind: null }, ...(state.history[found.projectId] ?? [])];
         keepVersion(found.projectId, commit, Object.fromEntries(found.notes.map((note) => [note.path, note.content])));
         // A share updates the team knowledge too: "Bijgewerkt zojuist" (A8).
         const layer = state.brains[found.projectId];
@@ -775,6 +775,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         title: "Project gemaakt",
         chatId: null,
         files: [`${PROJECTS_FOLDER}/${folderName}/${folderName}.md`, "_system/Index.md"],
+        created: [`${PROJECTS_FOLDER}/${folderName}/${folderName}.md`],
         mine: true,
         // Made by BonzaiWork when the project's werkmap was made, not by hand (A9): the app names it.
         kind: "project_made",

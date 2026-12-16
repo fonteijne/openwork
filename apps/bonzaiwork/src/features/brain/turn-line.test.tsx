@@ -25,7 +25,7 @@ const status = (patch: Partial<BrainStatus>): BrainStatus => ({
 function backendWith(projectId: string, brain: Partial<BrainStatus>): Backend {
   const demo = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
   const listed: Brain = { projectId, path: "/brein", status: status(brain), link: null };
-  const turn: BrainHistoryEntry = { commit: "abc1234", author: "Jij", at: Date.now(), title: "Beurt", chatId: "c-1", files: ["notitie.md"], mine: true, kind: null };
+  const turn: BrainHistoryEntry = { commit: "abc1234", author: "Jij", at: Date.now(), title: "Beurt", chatId: "c-1", files: ["notitie.md"], created: [], mine: true, kind: null };
   return { ...demo, brains: { ...demo.brains, list: async () => [listed], history: async () => [turn] } };
 }
 

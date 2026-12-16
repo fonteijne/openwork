@@ -89,7 +89,7 @@ describe("buildUpdates", () => {
     const events = buildUpdates({
       ...empty,
       chats: [chat({ id: "a", createdAt: NOW - 3 * HOUR, updatedAt: NOW - 3 * HOUR }), chat({ id: "sub", parentId: "a", createdAt: NOW - HOUR })],
-      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [], mine: false, kind: null }],
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [], created: [], mine: false, kind: null }],
       audit: [{ id: "x", action: "config.update", summary: "Model gewijzigd", actor: "Jij", at: NOW - 4 * HOUR }],
     });
     expect(events.map((event) => event.id)).toEqual(["brain:abc", "session-start:a", "audit:x"]);
@@ -98,7 +98,7 @@ describe("buildUpdates", () => {
   it("makes no lines for files: the own werkmap is not news (U1)", () => {
     const events = buildUpdates({
       ...empty,
-      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: ["30 Resources/Prijzen.md"], mine: false, kind: null }],
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: ["30 Resources/Prijzen.md"], created: [], mine: false, kind: null }],
     });
     expect(events.map((event) => event.kind)).toEqual(["brain"]);
   });
@@ -120,8 +120,8 @@ describe("buildUpdates", () => {
     const events = buildUpdates({
       ...empty,
       brainHistory: [
-        { commit: "mine", author: "Een andere naam", at: NOW - HOUR, title: "Taak afgevinkt", chatId: null, files: [], mine: true, kind: "todo_done" },
-        { commit: "theirs", author: "Een collega", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [], mine: false, kind: null },
+        { commit: "mine", author: "Een andere naam", at: NOW - HOUR, title: "Taak afgevinkt", chatId: null, files: [], created: [], mine: true, kind: "todo_done" },
+        { commit: "theirs", author: "Een collega", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [], created: [], mine: false, kind: null },
       ],
     });
     expect(events.map((event) => event.id)).toEqual(["brain:mine", "brain:theirs"]);

@@ -134,10 +134,9 @@ export function entryTitle(entry: BrainHistoryEntry): string {
       const file = entry.files.find((path) => path.endsWith(".md") && !isSystemFile(path));
       return kinds.note_restored(file ? noteName(file) : null);
     }
-    case "turn_reverted": {
-      const turn = entry.title.replace(/^Teruggedraaid:\s*/, "").trim();
-      return kinds.turn_reverted(turn && turn !== entry.title ? turn : null);
-    }
+    case "turn_reverted":
+      // The server gives the title of the turn that was undone, without a prefix.
+      return kinds.turn_reverted(entry.title.trim() || null);
     default:
       return kinds[entry.kind]();
   }

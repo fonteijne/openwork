@@ -416,7 +416,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => document.querySelector('[data-testid="brain-history-own"]') !== null && document.querySelector('[data-testid="brain-history-shared"]') !== null);
     expect(document.querySelector('[data-testid="brain-history-own"]')?.textContent).toContain(copy.team.history.own);
     expect(document.querySelector('[data-testid="brain-history-shared"]')?.textContent).toContain(copy.team.history.shared);
-    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid vastgelegd") === true);
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid gedeeld") === true);
     // "Jij" comes from `mine`: the user's own share in the team's history.
     expect(document.querySelector('[data-testid="brain-history-shared"]')?.textContent).toContain(`${copy.team.history.you} · `);
   });
@@ -479,8 +479,8 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     const backend = demo();
     const restoreShared = vi.spyOn(backend.brains, "restoreShared");
     await render(backend, "p-service");
-    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid vastgelegd") === true);
-    // De eerste rij is Retourbeleid vastgelegd: daarvoor bestond de notitie niet.
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid gedeeld") === true);
+    // De eerste rij is Retourbeleid gedeeld: daarvoor bestond de notitie niet.
     const items = await openFirstRow("brain-history-shared");
     const item = items.find((entry) => entry.textContent?.includes("Retourbeleid"));
     expect(item?.textContent).toContain(copy.team.restore.madeIt);
@@ -491,14 +491,28 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     expect(restoreShared).not.toHaveBeenCalled();
   });
 
+  it("zet het slot op wat de server per wijziging als nieuw noemt, niet op wat de geladen lijst laat zien (review van App 2, rij 2)", async () => {
+    const backend = demo();
+    // Only the newest changes are loaded: the oldest one here touched the note, but did not make it.
+    vi.spyOn(backend.brains, "history").mockImplementation(async () => [
+      { commit: "r1", author: "Een collega", at: Date.now() - 1_000, title: "Retourbeleid bijgewerkt", chatId: null, files: ["30 Resources/Retourbeleid.md"], created: [], mine: false, kind: null },
+    ]);
+    await render(backend, "p-service");
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid bijgewerkt") === true);
+    const items = await openFirstRow("brain-history-shared");
+    const item = items.find((entry) => entry.textContent?.includes("Retourbeleid"));
+    expect(item?.textContent).not.toContain(copy.team.restore.madeIt);
+    expect(item?.getAttribute("aria-disabled") === "true" || item?.hasAttribute("data-disabled")).toBe(false);
+  });
+
   it("noemt de takenlijst van het team zo, en zegt wat er met je eigen lijst gebeurt (A38, C2)", async () => {
     const backend = demo();
     const real = backend.brains.history;
     vi.spyOn(backend.brains, "history").mockImplementation(async (projectId, layer) =>
       layer === "shared" && projectId === "p-service"
         ? [
-          { commit: "t2", author: "Een collega", at: Date.now() - 1_000, title: "Taak afgevinkt", chatId: null, files: ["taken.md"], mine: false, kind: "todo_done" },
-          { commit: "t1", author: "Een collega", at: Date.now() - 9_000, title: "Taak gedeeld", chatId: null, files: ["taken.md"], mine: false, kind: "todo_shared" },
+          { commit: "t2", author: "Een collega", at: Date.now() - 1_000, title: "Taak afgevinkt", chatId: null, files: ["taken.md"], created: [], mine: false, kind: "todo_done" },
+          { commit: "t1", author: "Een collega", at: Date.now() - 9_000, title: "Taak gedeeld", chatId: null, files: ["taken.md"], created: [], mine: false, kind: "todo_shared" },
         ]
         : real(projectId, layer),
     );

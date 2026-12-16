@@ -16,7 +16,7 @@ const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   ...patch,
 });
 
-const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files, mine: false, kind: null });
+const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files, created: [], mine: false, kind: null });
 
 describe("how a stopped brain starts again (issue 23)", () => {
   it("repairs only a guarded git error; any other stop is retried", () => {
@@ -78,7 +78,7 @@ describe("note titles", () => {
   });
 
   it("lists the Markdown notes a history entry touched, by title", () => {
-    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], mine: false, kind: null };
+    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], created: [], mine: false, kind: null };
     expect(entryNotes(entry)).toEqual(["Kortingsbeleid", "Pakketten 2026"]);
   });
 });
@@ -131,7 +131,7 @@ describe("fase 7: what a history row and a status show", () => {
     expect(entryTitle(made("note_restored", "antwoorden-oktober teruggezet", ["10 Projects/Klantenservice/faq/antwoorden-oktober.md"]))).toBe("Antwoorden oktober teruggezet");
     expect(entryTitle(made("note_restored", "Notitie teruggezet", ["30 Resources/Retourbeleid.md"]))).toBe("Retourbeleid teruggezet");
     expect(entryTitle(made("note_restored", "Notitie teruggezet", ["taken.md"]))).toBe(`${copy.brain.history.todoList} teruggezet`);
-    expect(entryTitle(made("turn_reverted", "Teruggedraaid: Offerte schrijven", []))).toBe("Ongedaan gemaakt: Offerte schrijven");
+    expect(entryTitle(made("turn_reverted", "Offerte schrijven", []))).toBe("Ongedaan gemaakt: Offerte schrijven");
     expect(entryTitle(made("project_made", "Project gemaakt", []))).toBe("Project gemaakt");
     expect(entryTitle(made("own", "Eigen wijzigingen", []))).toBe("Zelf aangepast");
     expect(entryTitle(made(null, "Offerte voor een klant", []))).toBe("Offerte voor een klant");

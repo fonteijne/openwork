@@ -54,7 +54,7 @@ export function restoreSwitchError(search: string): BackendError | null {
 
 /** One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. */
 export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number): BrainHistoryEntry {
-  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], mine: true, kind };
+  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], created: [], mine: true, kind };
 }
 
 /**
@@ -79,7 +79,6 @@ export function restoreRefusal(history: readonly BrainHistoryEntry[], input: { c
   const seen = history.findIndex((entry) => entry.commit === input.seen);
   if (seen < 0 || history.slice(0, seen).some((entry) => entry.files.includes(input.path))) return teamError("note_changed");
   // Like the server: a change that made the note cannot be undone, as that would remove it (A36).
-  const index = history.indexOf(target);
-  if (!history.slice(index + 1).some((entry) => entry.files.includes(input.path))) return teamError("would_remove");
+  if (target.created.includes(input.path)) return teamError("would_remove");
   return null;
 }

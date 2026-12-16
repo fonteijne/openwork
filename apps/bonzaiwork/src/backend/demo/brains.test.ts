@@ -241,12 +241,12 @@ describe("demo: de gedeelde laag", () => {
     expect(await backend.brains.addShared("p-offertes", SSH("offertes")).catch((error: unknown) => error)).toMatchObject({ code: "already_shared" });
   }, 15_000);
 
-  it("een lege plek wordt ingericht: de geschiedenis begint met 'Brein ingericht', ", async () => {
+  it("een lege plek wordt ingericht: de geschiedenis begint met 'Teamkennis ingericht', ", async () => {
     const backend = demo(false);
     const { job } = await fetched(backend, "p-website", SSH("leeg"));
     expect(job.status).toMatchObject({ kind: "project", state: "synced" });
     expect(job.status).not.toHaveProperty("pendingTrust");
-    expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Brein ingericht"]);
+    expect((await backend.brains.history("p-website")).map((entry) => entry.title)).toEqual(["Teamkennis ingericht"]);
   }, 15_000);
 
   it("een plek die geen teambrein is: het ophalen mislukt met de code van de server, en er blijft niets achter", async () => {

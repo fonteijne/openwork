@@ -49,7 +49,7 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
   link: null,
 });
 
-const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], mine, kind: null });
+const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], created: [], mine, kind: null });
 
 
 describe("attentionKey", () => {

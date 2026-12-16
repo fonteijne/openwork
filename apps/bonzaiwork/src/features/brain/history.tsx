@@ -125,9 +125,8 @@ export function HistorySection(props: {
   const recent = entries.slice(0, RECENT);
   const older = entries.slice(RECENT);
   const seen = entries[0]?.commit ?? "";
-  // In the team's history: a change is the first for a note when no older change touched it (newest first).
-  const made = (index: number) => (file: string) => props.layer === "shared" && !entries.slice(index + 1).some((older) => older.files.includes(file));
-  const row = (entry: BrainHistoryEntry, index: number) => (
+  // In the team's history: a change that made the note cannot put it back, as the server says per change (A36).
+  const row = (entry: BrainHistoryEntry) => (
     <HistoryRow
       key={entry.commit}
       projectId={props.projectId}
@@ -137,7 +136,7 @@ export function HistorySection(props: {
       restorable={props.restorable}
       layer={props.layer}
       onRestoreNote={props.onRestoreNote ?? null}
-      madeNote={made(index)}
+      madeNote={(file) => props.layer === "shared" && entry.created.includes(file)}
     />
   );
   return (
@@ -155,7 +154,7 @@ export function HistorySection(props: {
             {recent.map(row)}
             {older.length ? (
               <Disclosure label={copy.brain.history.older(older.length)} className="mt-1" panelClassName="ps-0">
-                {older.map((entry, index) => row(entry, index + RECENT))}
+                {older.map(row)}
               </Disclosure>
             ) : null}
           </>

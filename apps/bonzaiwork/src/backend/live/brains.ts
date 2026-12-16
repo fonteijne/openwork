@@ -152,6 +152,7 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
       title: str(entry, "title") ?? "",
       chatId: str(entry, "chatId") ?? null,
       files: strings(field(entry, "files")),
+      created: strings(field(entry, "created")),
       // A server from before fase 6 does not say it: not the user's own.
       mine: bool(entry, "mine") ?? false,
       kind: HISTORY_KINDS.find((kind) => kind === str(entry, "kind")) ?? null,
