@@ -86,7 +86,7 @@ describe("Instellingen, groep Project", () => {
     };
     const shared = await confirmText("p-offertes");
     expect(shared).toContain(copy.projects.removeBodyFor(false));
-    expect(shared).toContain("gedeelde laag");
+    expect(shared).toContain("teamkennis van je team");
     expect(shared).toContain("Bij je team verandert er niets");
     act(() => root.unmount());
     root = createRoot(host);

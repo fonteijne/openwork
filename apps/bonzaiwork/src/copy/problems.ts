@@ -32,9 +32,9 @@ export const problemCopy = {
   link: {
     sentences: {
       link: "Plak de link die je van je beheerder kreeg; hij begint met https://",
-      no_access: "Je hebt geen toegang tot deze plek. Je beheerder kan je toegang geven.",
+      no_access: "Je hebt geen toegang tot wat op deze link staat. Je beheerder kan je toegang geven.",
       key_locked: ACCESS_LOCKED,
-      read_only: "Je kunt deze plek lezen maar niet wijzigen. Je beheerder kan je schrijfrechten geven.",
+      read_only: "Je kunt lezen wat op deze link staat, maar niet wijzigen. Je beheerder kan je schrijfrechten geven.",
       not_found: "Op deze link staat niets. Controleer de link, of vraag je beheerder om de goede.",
       unreachable: "De server van deze link is niet bereikbaar. Probeer het later opnieuw.",
       offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
@@ -51,15 +51,15 @@ export const problemCopy = {
     sentences: {
       offline: "Er is geen verbinding. Controleer of je online bent en probeer het opnieuw.",
       unreachable: "De server van je team is niet bereikbaar. Probeer het later opnieuw.",
-      not_a_brain: `Op deze plek staat geen ${TEAM_KNOWLEDGE}. Kies een andere link: die van de ${TEAM_KNOWLEDGE} van je team, of een lege plek.`,
+      not_a_brain: `Op deze link staat geen ${TEAM_KNOWLEDGE}. Plak de link die je van je team kreeg.`,
       not_found: "Op deze link staat niets (meer). Kies een andere link.",
-      no_access: "Je hebt geen toegang tot deze plek. Vraag je beheerder je toegang te geven.",
+      no_access: "Je hebt geen toegang tot wat op deze link staat. Vraag je beheerder je toegang te geven.",
       key_locked: ACCESS_LOCKED,
       /** An empty place that refuses what BonzaiWork sets up there (A14). */
-      read_only: "De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.",
+      read_only: "Op deze link laat je team BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.",
       host_unknown: "BonzaiWork kent de server van deze link nog niet. Test de link opnieuw, en vertrouw de server alleen als je beheerder zegt dat het de goede is.",
       host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
-      rejected: "Iemand anders wijzigde net iets op deze plek. Probeer het zo opnieuw.",
+      rejected: "Iemand anders wijzigde net iets bij je team. Probeer het zo opnieuw.",
       ssh_missing: MISSING_PART,
       cancelled: `Het ophalen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
       /** The server restarted halfway (`job_not_found`): its job is gone. */

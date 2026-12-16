@@ -461,7 +461,7 @@ export const copy = {
     remove: "Uit BonzaiWork halen",
     removeTitle: (name: string) => `${name} uit BonzaiWork halen?`,
     /** With a shared layer the confirmation says that it leaves this computer too, and nothing changes for the team. */
-    removeBodyFor: (shared: boolean) => (shared ? `${PROJECT_REMOVE_BODY} De gedeelde laag van je team gaat van deze computer af. Bij je team verandert er niets.` : PROJECT_REMOVE_BODY),
+    removeBodyFor: (shared: boolean) => (shared ? `${PROJECT_REMOVE_BODY} De ${TEAM_KNOWLEDGE} van je team gaat van deze computer af. Bij je team verandert er niets.` : PROJECT_REMOVE_BODY),
     removeConfirm: "Uit BonzaiWork halen",
     removed: "Project uit BonzaiWork gehaald",
     chats: (count: number) => (count === 1 ? "1 gesprek" : `${count} gesprekken`),
@@ -494,7 +494,7 @@ export const copy = {
     sourceNew: "Leeg project",
     sourceTeam: "Van je team",
     team: {
-      empty: `Deze plek is nog leeg. BonzaiWork richt er de ${TEAM_KNOWLEDGE} in.`,
+      empty: `Op deze link staat nog niets. BonzaiWork richt er de ${TEAM_KNOWLEDGE} in.`,
     },
     /** Opens the look popover; the tile next to the name is the trigger. */
     look: "Kleur en icoon",
@@ -1177,11 +1177,11 @@ export const copy = {
     dreaming: {
       group: "Dromen",
       enable: "Je agent droomt 's nachts",
-      about: "Elke nacht leest je agent de chats van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
+      about: "Elke nacht leest je agent de gesprekken van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
       read: "Gelezen",
-      readUntil: (when: string) => `Chats tot ${when}`,
+      readUntil: (when: string) => `Gesprekken tot ${when}`,
       notYet: "Nog niet gedroomd",
       schedule: "Tijd en model",
       next: (when: string, model: string | null) => (model ? `Volgende ${when} · ${model}` : `Volgende ${when}`),
@@ -1237,7 +1237,7 @@ export const copy = {
     linkPlaceholder: "https://gitlab.com/team/kennis",
     testing: "Testen",
     connectionOk: "Verbinding werkt",
-    connectionEmpty: "Verbinding werkt. Deze plek is nog leeg.",
+    connectionEmpty: "Verbinding werkt. Op deze link staat nog niets.",
     /** An unknown server (A12): one line with the risk; the code itself behind "Technische details" (P3, P9). */
     host: (host: string) => `BonzaiWork kent de server ${host} nog niet. Vertrouw hem alleen als je beheerder zegt dat het de goede is.`,
     hostConfirm: "Server vertrouwen",
@@ -1251,7 +1251,6 @@ export const copy = {
       host: "Vertrouw eerst de server",
     },
     // Settings (§8.2).
-    sectionTitle: "Brein",
     never: "Nog niet",
     // The team knowledge of a project (W1, besluit C4): what a project receives from its team (fase 3).
     // One verb per flow, in the button, while busy and in the toast (A5, DESIGN.md C2).
@@ -1507,7 +1506,8 @@ export const copy = {
     share: "Delen",
     reject: "Niet delen",
     sharing: "Bezig met delen…",
-    withdraw: "Niet meer delen",
+    /** Afzien of intrekken: one name for not sharing (review-c). */
+    withdraw: "Niet delen",
     review: "Bekijken en beslissen",
     /** In the dock under Bronnen, where the card itself is not (V3); the button is `review`. */
     pending: (title: string) => `Een voorstel om te delen met het team wacht op jou: ${title}`,

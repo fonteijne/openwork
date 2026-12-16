@@ -53,7 +53,7 @@ export const projectCopy = {
   /** The other of the two things (besluit C3): where shared notes go, and what comes in from the team. */
   teamKnowledge: {
     /** The pill in the project's head, next to who sees it. */
-    pill: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE} van je team` : `Geen ${TEAM_KNOWLEDGE}`),
+    pill: (on: boolean) => (on ? TEAM_KNOWLEDGE_TITLE : `Geen ${TEAM_KNOWLEDGE}`),
     pillLabel: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met je team. Open ${TEAM_KNOWLEDGE_TITLE}` : `Geen ${TEAM_KNOWLEDGE}. ${TEAM_KNOWLEDGE_TITLE} toevoegen`),
     on: (project: string) => `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met het team van ${project}.`,
     off: `Geen ${TEAM_KNOWLEDGE}: dit project ontvangt niets van een team en deelt niets.`,
