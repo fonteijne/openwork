@@ -115,10 +115,8 @@ export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectI
         if (result.state === "conflict") continue;
         host.log("warn", "team action not shared", { project: projectId, kind: action.kind, problem: result.problem });
         if (result.problem === "read_only" || result.problem === "no_access") return failure(result.problem);
-        if (result.problem === "secret" || result.problem === "hidden_characters" || result.problem === "too_large" || result.problem === "unsafe_path") {
-          return failure("refused", result.problem, result.path, result.line);
-        }
-        return failure("failed");
+        const refused = problemOf(result.problem);
+        return refused === "other" ? failure("failed") : failure("refused", refused, result.path, result.line);
       }
       host.log("info", "team action gave up: the team changed the file every time", { project: projectId, kind: action.kind, attempts: TEAM_ACTION_ATTEMPTS });
       return failure("changed");
