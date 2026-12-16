@@ -3,7 +3,7 @@ import { CalendarClock, CircleAlert, GitMerge, HelpCircle, Lock, ShieldQuestion,
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
-import type { AttentionItem, Brain, ChatErrorKind, PermissionRequest, Project, QuestionField, QuestionRequest, Routine } from "~/backend/types";
+import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type PermissionRequest, type Project, type QuestionField, type QuestionRequest, type Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -357,7 +357,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
       async () => {
         const messages = await backend.chats.messages(project.id, item.chatId);
         const last = lastUserText(messages);
-        if (!last) throw new Error(copy.errors.not_found);
+        if (!last) throw new BackendError("not_found", copy.errors.server.not_found);
         // The model that failed is not worth a second try when it is the model that is missing.
         const used = kind === "model_unavailable" ? null : [...messages].reverse().find((message) => message.model)?.model ?? null;
         const model = used ?? startModel(status.data, project);

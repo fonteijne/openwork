@@ -1472,8 +1472,6 @@ export const copy = {
     showLess: "Minder tonen",
     /** Next to "Delen" while a note is still folded: the click goes to the first one (U2). */
     viewFirst: (count: number) => `Bekijk eerst alle notities: nog ${count} ingeklapt`,
-    /** Next to "Delen" while name or e-mail is missing (A46). */
-    authorFirst: "Vul eerst je naam en e-mailadres in",
     share: "Delen",
     reject: "Niet delen",
     sharing: "Bezig met delen…",
@@ -1537,7 +1535,6 @@ export const copy = {
     errors: {
       changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",
       decided: "Dit voorstel is al afgehandeld.",
-      authorMissing: "Vul je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
     },
     /** A share on a project's row and in the palette. */
     need: (share: Pick<ShareProposal, "state" | "title">) => (share.state === "open" ? `Delen met het team · ${share.title}` : `Niet gedeeld · ${share.title}`),
@@ -1582,8 +1579,6 @@ export const copy = {
     /** Per code of the local server (B1.1). */
     server: serverErrorCopy,
     generic: "Er ging iets mis. Probeer het opnieuw.",
-    network: "De lokale server is niet bereikbaar. Controleer of BonzaiWork nog draait.",
-    not_found: "Dit bestaat niet meer. Ververs de lijst.",
     /** The turn's failure as a sentence with its fix (T2, C3: never a routing name). */
     chat: {
       key_missing: { text: "Dit project heeft nog geen toegangscode", action: "Toegangscode koppelen" },

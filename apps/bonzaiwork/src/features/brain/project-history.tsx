@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrainAuthor, usePersonalBrain } from "~/backend/queries";
+import { keys, usePersonalBrain } from "~/backend/queries";
 import type { BrainHistoryEntry } from "~/backend/types";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
@@ -10,7 +10,7 @@ import { copy } from "~/copy";
 
 import { navigate } from "~/lib/router";
 
-import { isNoteChanged, teamErrorToast } from "../tasks/team-errors";
+import { isNoteChanged, teamErrorToast, useAuthorMissing } from "../tasks/team-errors";
 import { useBrainAction } from "./actions";
 import { HistorySection } from "./history";
 import { noteName, TODO_LIST } from "./model";
@@ -53,7 +53,6 @@ function OwnHistory(props: { projectId: string; readOnly: boolean }) {
 function SharedHistory(props: { projectId: string; readOnly: boolean }) {
   const backend = useBackend();
   const client = useQueryClient();
-  const author = useBrainAuthor();
   const [asking, setAsking] = useState<SharedRestore | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: keys.brainHistory(props.projectId) }), client.invalidateQueries({ queryKey: keys.brains })]);
@@ -79,7 +78,7 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
     }
   };
   // Known before the click (A37): without a name, the main button is the way to fill it in.
-  const authorMissing = author.data !== undefined && author.data.author === null;
+  const author = useAuthorMissing();
   const todos = asking?.path === TODO_LIST;
   return (
     <>
@@ -97,12 +96,12 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
           if (!open && !busy) setAsking(null);
         }}
         title={todos ? copy.team.restore.todosTitle : copy.team.restore.title(asking ? noteName(asking.path) : "")}
-        body={authorMissing ? copy.team.authorFirst : todos ? copy.team.restore.todosBody : copy.team.restore.body}
-        confirmLabel={authorMissing ? copy.team.authorAction : copy.team.restore.confirm}
+        body={author.missing ? copy.team.authorFirst : todos ? copy.team.restore.todosBody : copy.team.restore.body}
+        confirmLabel={author.missing ? copy.team.authorAction : copy.team.restore.confirm}
         tone="primary"
         busy={busy}
         onConfirm={() => {
-          if (authorMissing) navigate({ name: "settings", group: "breinen" });
+          if (author.missing) author.fillIn();
           else if (asking && !busy) void restore(asking);
         }}
       />

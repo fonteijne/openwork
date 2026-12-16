@@ -388,7 +388,7 @@ export function ProjectsPage() {
               <SkeletonRows count={4} />
             ) : projects.isError ? (
               <EmptyState
-                title={copy.errors.network}
+                title={copy.errors.server.network}
                 action={
                   <Button variant="secondary" onClick={() => void projects.refetch()}>
                     {copy.boot.retry}

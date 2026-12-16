@@ -688,7 +688,7 @@ describe("naam en e-mail (R9)", () => {
     await ready();
     expect(button(copy.share.share)?.disabled).toBe(true);
     // Naast de uitgezette knop staat waarom (A46).
-    expect(document.querySelector('[data-testid="share-author-first"]')?.textContent).toBe(copy.share.authorFirst);
+    expect(document.querySelector('[data-testid="share-author-first"]')?.textContent).toBe(copy.team.authorFirst);
     await click(button(copy.share.share));
     expect(calls.decide).toEqual([]);
     type(field(copy.share.authorName) as HTMLInputElement, "De planner");

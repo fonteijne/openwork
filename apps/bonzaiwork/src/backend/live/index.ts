@@ -67,13 +67,13 @@ async function resolveConnection(): Promise<Connection> {
       }
       await wait(500);
     }
-    throw new BackendError("network", "De lokale server is niet gestart.");
+    throw new BackendError("network", copy.errors.server.network);
   }
   // Development in a plain browser: `?server=…&token=…[&hostToken=…]`. Never in a build.
   const params = new URLSearchParams(window.location.search);
   const baseUrl = import.meta.env.DEV ? params.get("server") : null;
   const token = import.meta.env.DEV ? params.get("token") : null;
-  if (!baseUrl || !token) throw new BackendError("network", "Geen lokale server: start BonzaiWork vanuit de desktop-app.");
+  if (!baseUrl || !token) throw new BackendError("network", copy.errors.server.network);
   return { baseUrl, token, hostToken: params.get("hostToken") };
 }
 

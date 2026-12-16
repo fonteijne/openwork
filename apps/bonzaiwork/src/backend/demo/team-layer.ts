@@ -17,13 +17,13 @@ import { BackendError, type BrainHistoryEntry } from "../types";
 /** The kinds of team action; their fixed titles are the server's (`TEAM_ACTION_TITLES`, T6): never the text of the to-do. */
 export type DemoTeamActionKind = keyof typeof TEAM_ACTION_TITLES;
 
-type TeamErrorCode = keyof typeof copy.team.errors;
+type TeamErrorCode = keyof typeof copy.team.errors | "author_missing";
 
 const STATUS: Partial<Record<TeamErrorCode, number>> = { offline: 503, commit_not_found: 404, read_only: 403, no_access: 403, share_failed: 502 };
 
 /** The error the server answers with, in the app's own sentence. */
 export function teamError(code: TeamErrorCode): BackendError {
-  return new BackendError(code, copy.team.errors[code], STATUS[code] ?? 409);
+  return new BackendError(code, code === "author_missing" ? copy.errors.server.author_missing : copy.team.errors[code], STATUS[code] ?? 409);
 }
 
 const TODO_SWITCH: Record<string, TeamErrorCode> = {

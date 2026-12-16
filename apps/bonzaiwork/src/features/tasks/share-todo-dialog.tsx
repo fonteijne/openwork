@@ -12,7 +12,7 @@ import { navigate } from "~/lib/router";
 import { VERBATIM_TEXT } from "../brain/share-card";
 import { useStartChat } from "../brain/start-chat";
 import { useSharePreview, useShareTodo } from "./share-todo";
-import { teamErrorText } from "./team-errors";
+import { teamErrorText, useAuthorMissing } from "./team-errors";
 
 const isNoLayer = (error: unknown) => error instanceof BackendError && error.code === "no_layer";
 
@@ -54,7 +54,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
   const { todo } = props;
   const ready = refused === null ? (preview.data ?? null) : null;
   const refusal = refused ?? (preview.isError ? preview.error : null);
-  const authorMissing = author.data !== undefined && author.data.author === null;
+  const authorMissing = useAuthorMissing();
   const close = () => {
     setRefused(null);
     props.onClose();
@@ -83,8 +83,8 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
           <Button variant="outline" size="lg" onClick={close} disabled={sharing.busy}>
             {ready ? copy.common.cancel : copy.common.close}
           </Button>
-          {ready && authorMissing ? (
-            <Button variant="primary" size="lg" onClick={() => navigate({ name: "settings", group: "breinen" })} data-testid="share-todo-author">
+          {ready && authorMissing.missing ? (
+            <Button variant="primary" size="lg" onClick={authorMissing.fillIn} data-testid="share-todo-author">
               {copy.team.authorAction}
             </Button>
           ) : ready ? (
@@ -119,7 +119,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
               {copy.team.share.confirmState}
               {handle && name ? ` ${copy.team.share.owner(handle, name)}` : ""} {copy.team.share.lasting}
             </p>
-            {authorMissing ? (
+            {authorMissing.missing ? (
               <p className="text-sm text-foreground" data-testid="share-todo-author-first">
                 {copy.team.authorFirst}
               </p>

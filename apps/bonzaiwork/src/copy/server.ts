@@ -52,6 +52,8 @@ export const serverErrorCopy = {
   invalid_body: "Deze gegevens kloppen niet. Controleer wat je invulde.",
   invalid_folder: "Kies een map.",
   invalid_author: "Vul een naam en een e-mailadres in.",
+  /** Nothing goes to the team without a name (A37, W29): the one sentence for the code, naming the real place. */
+  author_missing: "Vul eerst je naam en e-mailadres in bij Instellingen › Mijn agent. Die ziet je team bij wat je deelt.",
   link_invalid: "Plak de link die je van je beheerder kreeg; hij begint met https://",
   link_empty: "Plak de link die je van je beheerder kreeg.",
   link_unsupported: "Deze link werkt niet. Plak de link die je van je beheerder kreeg; hij begint met https://",
@@ -89,6 +91,6 @@ export const serverErrorCopy = {
   not_a_commitment: "Deze kaart is geen afspraak die je maakte.",
   /** Any other refusal, with its number: only when the server gives no sentence of its own. */
   refused: (status: number) => `De lokale server weigerde dit verzoek (fout ${status}).`,
-  /** Nothing answered. */
-  unreachable: "De lokale server is niet bereikbaar.",
+  /** Nothing answered, or there is no local server to ask (the code the client gives, not the server). */
+  network: "De lokale server is niet bereikbaar. Controleer of BonzaiWork nog draait.",
 } as const;

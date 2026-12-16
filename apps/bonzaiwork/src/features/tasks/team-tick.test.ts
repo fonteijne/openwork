@@ -91,8 +91,10 @@ describe("een zin per foutcode", () => {
     for (const [code, sentence] of Object.entries(copy.team.errors)) expect(teamErrorText(new BackendError(code, "de zin van de server", 409))).toBe(sentence);
   });
 
-  it("zegt bij een ontbrekende naam waar je naam en e-mail invult", () => {
-    expect(teamErrorText(new BackendError("author_missing", "x", 409))).toContain("Instellingen › Mijn agent");
+  it("zegt bij een ontbrekende naam waar je naam en e-mail invult: de ene zin voor die code", () => {
+    // The client gives every route the sentence of the server's table (live/http.ts); a team action keeps it.
+    expect(copy.errors.server.author_missing).toContain("Instellingen › Mijn agent");
+    expect(teamErrorText(new BackendError("author_missing", copy.errors.server.author_missing, 409))).toBe(copy.errors.server.author_missing);
   });
 
   it("houdt bij een andere fout de eigen zin", () => {

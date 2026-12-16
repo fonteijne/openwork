@@ -1,4 +1,5 @@
 import { copy } from "~/copy";
+import { pick } from "~/copy/problems";
 
 import { BackendError } from "../types";
 
@@ -38,7 +39,10 @@ export function headers(connection: Connection, options: { host?: boolean; json?
 /**
  * The app's own sentence per code (B1.1): the general ones in `copy.errors.server`, the ones that belong to a
  * screen in that screen's copy. The server's sentence (`userMessage`, then `message`) stays on `detail`, for
- * behind "Technische details", and is only shown for a code the app does not know (B1.2).
+ * behind "Technische details", and is only shown for a code the app does not know (B1.2). One sentence per code,
+ * on every route: the sentences of a team action (`copy.team.errors`, said per action in `copy.team.refused`) are
+ * not here, because the same code (`read_only`, `offline`, `no_access`) also comes from routes without a team.
+ * Those screens read them with `teamErrorText`.
  */
 const SERVER_MESSAGES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(Object.entries(copy.errors.server).flatMap(([code, sentence]) => (typeof sentence === "string" ? [[code, sentence]] : []))),
@@ -55,15 +59,8 @@ const SERVER_MESSAGES: Readonly<Record<string, string>> = {
   version_missing: copy.share.errors.changed,
   share_changed: copy.share.errors.changed,
   share_decided: copy.share.errors.decided,
-  author_missing: copy.share.errors.authorMissing,
-  // The team actions without a card (fase 6): one sentence per code, as the screens say it.
-  ...Object.fromEntries(Object.entries(copy.team.errors).filter(([code]) => code !== "author_missing")),
 };
 
-/** The app's sentence for a code, or null when it has none. */
-export function serverMessage(code: string): string | null {
-  return Object.hasOwn(SERVER_MESSAGES, code) ? (SERVER_MESSAGES[code] ?? null) : null;
-}
 
 /**
  * One JSON request to the local server. Failures become BackendErrors with the
@@ -108,7 +105,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     });
   } catch (failure) {
     if (failure instanceof BackendError) throw failure;
-    throw new BackendError("network", copy.errors.server.unreachable, null);
+    throw new BackendError("network", copy.errors.server.network, null);
   } finally {
     clearTimeout(timer);
   }
@@ -129,7 +126,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     const said = str(payload, "userMessage") ?? null;
     const detail = said ?? str(payload, "message") ?? str(payload, "error");
     // First the app's sentence for the code; the server's only for a code the app does not know.
-    const message = serverMessage(code) ?? said ?? copy.errors.server.refused(response.status);
+    const message = pick(SERVER_MESSAGES, code) ?? said ?? copy.errors.server.refused(response.status);
     throw new BackendError(code, message, response.status, detail);
   }
   return payload;

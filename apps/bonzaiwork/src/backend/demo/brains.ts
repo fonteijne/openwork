@@ -697,7 +697,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         save();
         return { ...viewShare(found), state: "rejected", notes: [], outcome: null };
       }
-      if (!state.author) throw new BackendError("author_missing", copy.share.errors.authorMissing, 409);
+      if (!state.author) throw new BackendError("author_missing", copy.errors.server.author_missing, 409);
       found.state = "sharing";
       save();
       await later(SHARE_MS);

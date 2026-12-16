@@ -1,8 +1,10 @@
+import { useBrainAuthor } from "~/backend/queries";
 import { BackendError } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { pick } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
+import { navigate } from "~/lib/router";
 
 type TeamErrorCode = keyof typeof copy.team.errors;
 
@@ -45,7 +47,14 @@ export function isNoteChanged(error: unknown): boolean {
   return error instanceof BackendError && error.code === "note_changed";
 }
 
-/** No name and e-mail for the team yet (A37). */
-export function isAuthorMissing(error: unknown): boolean {
-  return error instanceof BackendError && error.code === "author_missing";
+const fillInAuthor = () => navigate({ name: "settings", group: "breinen" });
+
+/**
+ * No name and e-mail for the team yet (A37), known before the click, and the way to fill them in: one for every
+ * place that sends to the team without a card (afvinken, delen, terugzetten). Shown with `copy.team.authorFirst`
+ * and `copy.team.authorAction`.
+ */
+export function useAuthorMissing(): { missing: boolean; fillIn: () => void } {
+  const author = useBrainAuthor();
+  return { missing: author.data !== undefined && author.data.author === null, fillIn: fillInAuthor };
 }

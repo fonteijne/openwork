@@ -61,6 +61,27 @@ describe("server errors", () => {
     expect((await failure("/bonzaiwork/today/x")).message).toBe("Een zin van de server.");
   });
 
+  it("gives one sentence per code on every route: a refusal without a team says nothing about a team (review van App 2, rij 1)", async () => {
+    // A device that may only read refuses every route that writes, also in Mijn agent.
+    serverReplies(403, { code: "read_only", message: "This device is read-only." });
+    expect((await failure("/bonzaiwork/brains/w/remote")).message).toBe(copy.errors.server.read_only);
+    serverReplies(409, { code: "read_only", userMessage: "Dit brein is alleen-lezen." });
+    expect((await failure("/bonzaiwork/today/todos/t/done")).message).toBe(copy.errors.server.read_only);
+    // Own storage that cannot be reached: the server's own sentence, not the one about the team.
+    serverReplies(409, { code: "offline", userMessage: "Je opslag is niet bereikbaar." });
+    expect((await failure("/bonzaiwork/brains/w/remote")).message).toBe("Je opslag is niet bereikbaar.");
+    serverReplies(409, { code: "no_access", userMessage: "Geen toegang tot je opslag." });
+    expect((await failure("/bonzaiwork/brains/w/remote")).message).toBe("Geen toegang tot je opslag.");
+    for (const code of ["read_only", "offline", "no_access"]) {
+      serverReplies(403, { code });
+      const said = (await failure("/x")).message;
+      expect(said).not.toContain("team");
+    }
+    // The code for a missing name has one sentence, from the server's table.
+    serverReplies(409, { code: "author_missing" });
+    expect((await failure("/bonzaiwork/brains/shares/s/decide")).message).toBe(copy.errors.server.author_missing);
+  });
+
   it("waits while the engine is still starting, then answers", async () => {
     let calls = 0;
     vi.stubGlobal("fetch", vi.fn(async () => {

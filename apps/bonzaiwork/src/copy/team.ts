@@ -56,8 +56,6 @@ export const teamCopy = {
     todo_changed: "Deze taak is bij het team intussen veranderd. De lijst is bijgewerkt; kijk of hij nog open staat.",
     note_changed: "Iemand wijzigde deze notitie intussen. Er is niets teruggezet; bekijk eerst de nieuwste versie.",
     offline: "Geen verbinding met het team. Er is niets veranderd; probeer het opnieuw als je weer online bent.",
-    /** One sentence for the app and the server, naming the real place (A37, W29). */
-    author_missing: "Vul eerst je naam en e-mailadres in bij Instellingen › Mijn agent. Die ziet je team bij wat je deelt.",
     /** One sentence for both places that ask (A61): the project has no team knowledge any more. */
     no_layer: `Dit project is niet meer verbonden met een team: het heeft geen ${TEAM_KNOWLEDGE}. Voeg die toe bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`,
     read_only: "Je mag niets naar het team van dit project sturen. De beheerder van het team kan dat aanzetten.",
@@ -104,7 +102,10 @@ export const teamCopy = {
   /** Codes after which trying again can help: the toast then offers it (A62). */
   retryable: ["offline", "share_failed"] as readonly string[],
   retry: "Opnieuw proberen",
-  /** Before anything goes to the team without a name (A37): the way to fill it in. */
+  /**
+   * Before anything goes to the team without a name (A37, A46): the short sentence beside the button that fills it
+   * in. The code `author_missing` has its sentence in `copy.errors.server`.
+   */
   authorFirst: "Vul eerst je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
   authorAction: "Naam invullen",
   /** A team to-do that the team's filter refuses: a chat with the agent to change it (A59). */

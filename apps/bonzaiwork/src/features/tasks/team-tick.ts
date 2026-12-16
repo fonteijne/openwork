@@ -1,14 +1,13 @@
 import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
-import { useBrainAuthor, useRefreshToday } from "~/backend/queries";
+import { useRefreshToday } from "~/backend/queries";
 import { BackendError, type TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { navigate } from "~/lib/router";
 
 import { useTodayAction } from "../today/today-action";
-import { isListStale, teamErrorText } from "./team-errors";
+import { isListStale, teamErrorText, useAuthorMissing } from "./team-errors";
 
 /**
  * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
@@ -135,7 +134,7 @@ export function useTick() {
   const refresh = useRefreshToday();
   const ticks = useTickStore((state) => state.ticks);
   const failures = useTickStore((state) => state.failures);
-  const author = useBrainAuthor();
+  const author = useAuthorMissing();
   const { busy, act } = useTodayAction();
   const toastFor = (done: boolean) => (done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
   // Once it went, the toast says the team knows it now (A64).
@@ -152,8 +151,8 @@ export function useTick() {
       return;
     }
     // Without a name the team would refuse it: ask for the name before the five seconds start (A37).
-    if (author.data !== undefined && author.data.author === null) {
-      toast(copy.team.authorFirst, { action: { label: copy.team.authorAction, onClick: () => navigate({ name: "settings", group: "breinen" }) } });
+    if (author.missing) {
+      toast(copy.team.authorFirst, { action: { label: copy.team.authorAction, onClick: author.fillIn } });
       return;
     }
     startTeamTick(

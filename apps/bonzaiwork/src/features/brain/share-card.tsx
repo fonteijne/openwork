@@ -352,7 +352,7 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
             ) : !authorOk ? (
               // Why "Delen" is off, next to it (A46).
               <span className="text-sm text-muted-foreground" data-testid="share-author-first">
-                {copy.share.authorFirst}
+                {copy.team.authorFirst}
               </span>
             ) : null}
           </>

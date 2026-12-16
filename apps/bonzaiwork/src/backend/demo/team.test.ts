@@ -129,7 +129,7 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     const own = await ownTodoOf(backend, "p-offertes");
     if (!team || !own) throw new Error("seed changed");
     const before = await backend.brains.history("p-offertes", "shared");
-    await expect(backend.today.setDone(team.id, true)).rejects.toMatchObject({ code, status, message: copy.team.errors[code as keyof typeof copy.team.errors] });
+    await expect(backend.today.setDone(team.id, true)).rejects.toMatchObject({ code, status, message: code === "author_missing" ? copy.errors.server.author_missing : copy.team.errors[code as keyof typeof copy.team.errors] });
     // Like the server, the preview lets a secret through: it is refused when it is shared (A60). Every switch fails the share.
     await expect(backend.today.shareTodo(own.id, (await backend.today.shareTodoPreview(own.id)).version)).rejects.toMatchObject({ code, status });
     expect((await teamTodo(backend))?.id).toBe(team.id);
