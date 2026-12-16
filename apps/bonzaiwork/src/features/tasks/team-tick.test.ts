@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "~/backend/types";
 import { copy } from "~/copy";
 
-import { isTodoChanged, teamErrorText } from "./team-errors";
+import { isListStale, isTodoChanged, teamErrorText } from "./team-errors";
 import { startTeamTick, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
 
 const flush = async () => {
@@ -102,5 +102,9 @@ describe("een zin per foutcode", () => {
   it("weet wanneer de lijst opnieuw moet", () => {
     expect(isTodoChanged(new BackendError("todo_changed", "x", 409))).toBe(true);
     expect(isTodoChanged(new BackendError("offline", "x", 503))).toBe(false);
+    // After a tick of the team also when the to-do is gone (B3).
+    expect(isListStale(new BackendError("todo_not_found", "x", 404))).toBe(true);
+    expect(isListStale(new BackendError("todo_changed", "x", 409))).toBe(true);
+    expect(isListStale(new BackendError("offline", "x", 503))).toBe(false);
   });
 });

@@ -22,7 +22,8 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { type TeamTick, useTeamTick } from "../tasks/team-tick";
+import { useTeamTick } from "../tasks/team-tick";
+import { TeamTickState } from "../tasks/team-tick-state";
 import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, ownLists, startProject } from "./model";
 
 /**
@@ -90,34 +91,15 @@ export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Pro
 }
 
 /**
- * "Klaar" on a card for one to-do (Start hier, the focus line): an own to-do goes at once, one of the
- * team waits five seconds with the way back (T1), in the store Taken uses too.
+ * "Klaar" on a card for one to-do (Start hier, the focus line), through the one tick of Taken (A2):
+ * `layer` null is a to-do the overview does not hold, and waits like one of the team (A1).
  */
-function useDone(todo: { todoId: string; text: string; layer: TodoLayer }) {
-  const backend = useBackend();
+function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }) {
   const { busy, act } = useTodayAction();
   const team = useTeamTick();
   const tick = team.ticks[todo.todoId] ?? null;
-  const done = () => {
-    if (todo.layer === "shared") team.tick({ todoId: todo.todoId, text: todo.text }, true);
-    else void act(() => backend.today.setDone(todo.todoId, true), copy.today.doneToast);
-  };
-  return { busy, act, tick, done, undo: () => team.undo(todo.todoId) };
-}
-
-/** In place of "Klaar" while a to-do of the team waits: what happens, and "Ongedaan maken" (P8). */
-function TickLine(props: { tick: TeamTick; onUndo: () => void }) {
-  const { tick } = props;
-  return (
-    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" data-testid="team-tick-state">
-      <span role="status">{tick.state === "sending" ? copy.team.tick.sending : tick.done ? copy.team.tick.waitingDone : copy.team.tick.waitingOpen}</span>
-      {tick.state === "waiting" ? (
-        <Button variant="secondary" size="sm" onClick={props.onUndo} aria-label={copy.team.tick.undoLabel(tick.text)} data-testid="team-tick-undo">
-          {copy.team.tick.undo}
-        </Button>
-      ) : null}
-    </span>
-  );
+  const done = () => team.tick(todo, true);
+  return { busy: busy || team.busy, act, tick, done, undo: () => team.undo(todo.todoId) };
 }
 
 // ---------------------------------------------------------------------------
@@ -127,7 +109,7 @@ function TickLine(props: { tick: TeamTick; onUndo: () => void }) {
 export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project>; /** The to-do of the focus, when the list still has it: its group decides how "Klaar" goes. */ todo?: Todo | null }) {
   const backend = useBackend();
   const { focus } = props;
-  const { busy, act, tick, done, undo } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? "own" });
+  const { busy, act, tick, done, undo } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? null });
   const project = focus.brainId ? props.projects.get(focus.brainId) : undefined;
   // How long already: time is hard to feel, so the line shows it and says when a block is over.
   const [now, setNow] = useState(() => Date.now());
@@ -150,7 +132,7 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
         </a>
       ) : null}
       {focus.todoId && tick ? (
-        <TickLine tick={tick} onUndo={undo} />
+        <TeamTickState tick={tick} onUndo={undo} />
       ) : focus.todoId ? (
         <Button variant="secondary" size="sm" disabled={busy} onClick={done}>
           {copy.today.done}
@@ -340,7 +322,7 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
             <Kbd>⏎</Kbd>
           </Button>
           {tick ? (
-            <TickLine tick={tick} onUndo={undo} />
+            <TeamTickState tick={tick} onUndo={undo} />
           ) : (
             <Button variant="secondary" disabled={busy} onClick={done}>
               {copy.today.done}

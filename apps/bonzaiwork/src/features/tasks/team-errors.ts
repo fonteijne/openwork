@@ -20,3 +20,8 @@ export function teamErrorText(error: unknown): string {
 export function isTodoChanged(error: unknown): boolean {
   return error instanceof BackendError && error.code === "todo_changed";
 }
+
+/** After a tick of the team: the to-do changed or is gone, so what the list shows is old (B3). */
+export function isListStale(error: unknown): boolean {
+  return error instanceof BackendError && (error.code === "todo_changed" || error.code === "todo_not_found");
+}

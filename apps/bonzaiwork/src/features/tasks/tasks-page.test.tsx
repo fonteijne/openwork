@@ -8,7 +8,7 @@ vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOr
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
-import type { Backend } from "~/backend/types";
+import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { toast } from "~/components/ui/toast";
@@ -302,6 +302,59 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
     expect(toast).toHaveBeenCalledWith(copy.team.share.changed, { tone: "error" });
+    expect(view.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("laat Klaar op de focusregel wachten als de taak niet in het overzicht staat: dan is hij van het team (A1)", async () => {
+    const backend = demo();
+    const view = await backend.today.view();
+    // A to-do of the team without a date: not in the list, so the app does not know its group.
+    const undated = "t-team";
+    expect(view.upcoming.some((row) => row.kind === "todo" && row.todo.id === undated)).toBe(false);
+    vi.spyOn(backend.today, "view").mockResolvedValue({ ...view, focus: { todoId: undated, title: "Website nalopen op oude prijzen", brainId: "p-offertes", chatId: null, startedAt: Date.now() } });
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    fakeClock();
+    const line = host.querySelector<HTMLElement>('[data-testid="today-focus"]');
+    const done = [...(line?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((button) => button.textContent === copy.today.done);
+    expect(done).toBeTruthy();
+    act(() => done?.click());
+    expect(line?.querySelector('[data-testid="team-tick-undo"]')).not.toBeNull();
+    await advance(TEAM_TICK_MS - 100);
+    expect(setDone).not.toHaveBeenCalled();
+    await advance(200);
+    expect(setDone).toHaveBeenCalledTimes(1);
+    expect(setDone).toHaveBeenCalledWith(undated, true);
+  });
+
+  it("zet na het versturen van een vinkje van het team de focus op de volgende rij (B2)", async () => {
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    const boxes = () => [...host.querySelectorAll<HTMLElement>('[data-testid="tasks-group-shared"] [data-testid="task-row"] [role="checkbox"]')];
+    const ticked = boxes()[0];
+    const next = boxes()[1]?.getAttribute("aria-label");
+    expect(next).toBeTruthy();
+    ticked?.focus();
+    act(() => ticked?.closest("li")?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click());
+    await advance(TEAM_TICK_MS);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(boxes().some((box) => box === ticked)).toBe(false);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(next);
+  });
+
+  it("leest de lijst opnieuw als de taak van het team er niet meer is (B3)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.today, "setDone").mockRejectedValue(new BackendError("todo_not_found", "Deze taak staat niet meer in het brein.", 404));
+    const view = vi.spyOn(backend.today, "view");
+    await render(backend);
+    fakeClock();
+    const before = view.mock.calls.length;
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(100);
     expect(view.mock.calls.length).toBeGreaterThan(before);
   });
 

@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
 import { useRefreshToday } from "~/backend/queries";
+import type { TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { errorText } from "~/lib/errors";
 
-import { isTodoChanged, teamErrorText } from "./team-errors";
+import { isListStale, teamErrorText } from "./team-errors";
 
 /**
  * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
@@ -81,32 +84,56 @@ export function teamTicks(): Readonly<Record<string, TeamTick>> {
   return useTickStore.getState().ticks;
 }
 
-export function useTeamTicks(): Readonly<Record<string, TeamTick>> {
-  return useTickStore((state) => state.ticks);
-}
-
 /**
- * The hook Taken and Vandaag share: the ticks that wait, and `tick` with the backend and the sentences.
- * What the closure holds (the backend, the query client) outlives the page that started it.
+ * The one way to tick a to-do, from every place that can (Taken, Klaar vandaag, Start hier, the focus
+ * line; A2). It chooses by the to-do's group: an own to-do goes at once; one of the team, or one whose
+ * group is not known (`null`: a to-do the overview does not hold), waits five seconds. A click while it
+ * waits is the way back. What the closure holds (the backend, the query client) outlives the page.
  */
 export function useTeamTick() {
   const backend = useBackend();
   const refresh = useRefreshToday();
-  const ticks = useTeamTicks();
-  const tick = (todo: { todoId: string; text: string }, done: boolean) =>
+  const ticks = useTickStore((state) => state.ticks);
+  const [busy, setBusy] = useState(false);
+  const toastFor = (done: boolean) => (done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
+
+  const own = async (todoId: string, done: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await backend.today.setDone(todoId, done);
+      toast(toastFor(done));
+      await refresh();
+    } catch (failure) {
+      toast(errorText(failure), { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tick = (todo: { todoId: string; text: string; layer: TodoLayer | null }, done: boolean): void => {
+    if (useTickStore.getState().ticks[todo.todoId]) {
+      undoTeamTick(todo.todoId);
+      return;
+    }
+    if (todo.layer === "own") {
+      void own(todo.todoId, done);
+      return;
+    }
     startTeamTick(
-      { ...todo, done },
+      { todoId: todo.todoId, text: todo.text, done },
       {
         send: () => backend.today.setDone(todo.todoId, done),
         sent: async () => {
-          toast(done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
+          toast(toastFor(done));
           await refresh();
         },
         failed: async (error) => {
           toast(teamErrorText(error), { tone: "error" });
-          if (isTodoChanged(error)) await refresh();
+          if (isListStale(error)) await refresh();
         },
       },
     );
-  return { ticks, tick, undo: undoTeamTick };
+  };
+  return { ticks, busy, tick, undo: undoTeamTick };
 }

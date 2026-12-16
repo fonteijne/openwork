@@ -17,11 +17,12 @@ import { href, navigate } from "~/lib/router";
 
 import { SectionHeading } from "../home/attention-section";
 import { formatDay, todoInView } from "../today/model";
-import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection, useTodayAction } from "../today/today-sections";
+import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
 import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
-import { type TeamTick, useTeamTick } from "./team-tick";
+import { useTeamTick } from "./team-tick";
+import { TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
 
@@ -32,26 +33,6 @@ const TICK_FOCUS_MS = 5_000;
 // ---------------------------------------------------------------------------
 // Rows
 // ---------------------------------------------------------------------------
-
-/** The right side of a to-do of the team while its five seconds run: the state, and the way back (P8). */
-function TickState(props: { tick: TeamTick; onUndo: () => void }) {
-  const { tick } = props;
-  if (tick.state === "sending") {
-    return (
-      <span className="shrink-0 text-sm text-subtle-foreground" role="status" data-testid="team-tick-state">
-        {copy.team.tick.sending}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex shrink-0 items-center gap-2 text-sm text-subtle-foreground" data-testid="team-tick-state">
-      <span role="status">{tick.done ? copy.team.tick.waitingDone : copy.team.tick.waitingOpen}</span>
-      <Button variant="link" size="sm" onClick={props.onUndo} aria-label={copy.team.tick.undoLabel(tick.text)} data-testid="team-tick-undo">
-        {copy.team.tick.undo}
-      </Button>
-    </span>
-  );
-}
 
 function TaskItem(props: {
   row: TaskRow;
@@ -64,8 +45,6 @@ function TaskItem(props: {
   onTick: () => void;
   rowRef: (element: HTMLLIElement | null) => void;
 }) {
-  const backend = useBackend();
-  const { busy, act } = useTodayAction();
   const team = useTeamTick();
   const [asking, setAsking] = useState(false);
   const { row } = props;
@@ -75,20 +54,22 @@ function TaskItem(props: {
   const waiting = todo.dueKind === "waiting";
   const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
   const shareable = canShareTodo(todo, props.layered);
+  // A tick of the team leaves the list after it is sent: then focus moves on, as after an own one (B2).
+  const sending = tick?.state === "sending";
+  const { onTick } = props;
+  useEffect(() => {
+    if (sending) onTick();
+    // Only the moment it is sent counts; `onTick` is a new function each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sending]);
   return (
     <li ref={props.rowRef} className={ROW} data-testid="task-row" data-layer={todo.layer}>
       <Checkbox
         checked={tick?.done ?? false}
-        disabled={busy || tick?.state === "sending"}
+        disabled={team.busy || sending}
         onCheckedChange={() => {
-          // A to-do of the team waits five seconds (T1); clicking it again within them is the way back.
-          if (todo.layer === "shared") {
-            if (tick) team.undo(todo.id);
-            else team.tick({ todoId: todo.id, text: todo.text }, true);
-            return;
-          }
-          props.onTick();
-          void act(() => backend.today.setDone(todo.id, true), copy.today.doneToast);
+          if (todo.layer === "own") props.onTick();
+          team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true);
         }}
         label={copy.today.checkOff(todo.text)}
         className="min-w-0 flex-1 px-0 text-base"
@@ -109,7 +90,7 @@ function TaskItem(props: {
         </span>
       </Checkbox>
       {tick ? (
-        <TickState tick={tick} onUndo={() => team.undo(todo.id)} />
+        <TeamTickState tick={tick} onUndo={() => team.undo(todo.id)} />
       ) : (
         <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
           {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
@@ -231,8 +212,6 @@ function useTickFocus(keys: readonly string[]) {
 }
 
 function DoneItem(props: { entry: DoneEntry }) {
-  const backend = useBackend();
-  const { busy, act } = useTodayAction();
   const team = useTeamTick();
   const { entry } = props;
   const tick = team.ticks[entry.todoId] ?? null;
@@ -242,15 +221,8 @@ function DoneItem(props: { entry: DoneEntry }) {
     <li className={ROW} data-testid="task-done-row" data-layer={entry.layer}>
       <Checkbox
         checked={!open}
-        disabled={busy || tick?.state === "sending"}
-        onCheckedChange={() => {
-          if (entry.layer === "shared") {
-            if (tick) team.undo(entry.todoId);
-            else team.tick({ todoId: entry.todoId, text: entry.text }, false);
-            return;
-          }
-          void act(() => backend.today.setDone(entry.todoId, false), t.reopened);
-        }}
+        disabled={team.busy || tick?.state === "sending"}
+        onCheckedChange={() => team.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)}
         label={t.reopen(entry.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
@@ -259,7 +231,7 @@ function DoneItem(props: { entry: DoneEntry }) {
           <MetaLine parts={[entry.brainName]} />
         </span>
       </Checkbox>
-      {tick ? <TickState tick={tick} onUndo={() => team.undo(entry.todoId)} /> : <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>}
+      {tick ? <TeamTickState tick={tick} onUndo={() => team.undo(entry.todoId)} /> : <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>}
     </li>
   );
 }
