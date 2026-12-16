@@ -679,7 +679,7 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
     const lines = [...document.querySelectorAll('[data-testid="share-note-what"]')].map((line) => line.textContent);
     expect(lines).toEqual([
-      copy.share.noteWhat.new("Nieuw", "Meetings"),
+      copy.share.noteWhat.new("Nieuw", "de vergaderingen"),
       copy.share.noteWhat.changed("Gewijzigd"),
       copy.share.noteWhat.index(1),
       copy.share.noteWhat.todos(1),
@@ -694,7 +694,14 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     const shown = document.querySelector('[data-testid="share-note-path"]');
     expect(shown?.textContent).toBe(path);
     expect(shown?.querySelectorAll("bdi")).toHaveLength(5);
-    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("2026-12-15 Overleg", "Meetings"));
+    // The name without the date before it, the place in plain Dutch (slotronde, review-2 rij 4).
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe("Nieuwe notitie 'Overleg', bij de vergaderingen van het team");
+  });
+
+  it("noemt een map die een teambrein niet standaard heeft bij haar eigen naam (slotronde, review-2 rij 4)", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "10 Projects/Alfa/Offertes/Kortingen.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Kortingen", "Offertes"));
   });
 
   it("een notitie op het hoogste niveau komt bij het team zonder map", async () => {

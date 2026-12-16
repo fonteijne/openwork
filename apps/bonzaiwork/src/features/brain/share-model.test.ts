@@ -330,7 +330,7 @@ describe("de regel na het delen noemt de notities (U5)", () => {
   const text = (...paths: string[]) => shareNotice(share({ state: "shared", notes: paths.map(note), outcome: outcome({ commit: "abc1234" }) }))?.text;
 
   it("noemt één of twee notities bij naam, zonder map en zonder .md", () => {
-    expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Gedeeld met het team: 2026-12-15 Overleg lancering");
+    expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Gedeeld met het team: Overleg lancering");
     expect(text("a/Overleg.md", "_system/Index.md")).toBe("Gedeeld met het team: Overleg en de inhoudsopgave");
   });
 

@@ -200,7 +200,11 @@ export function splitPath(path: string): { folder: string; name: string } {
  * ".md" (U5). Literal on purpose, unlike `noteTitle` in model.ts (capital, "-" and "_" as spaces) for the
  * history: the person reads the name that went to the team, sign for sign (W2).
  */
-export const sharedNoteName = (path: string) => splitPath(path).name.replace(/\.md$/i, "");
+/** A note by its name, without the date a dated note starts with ("2026-12-16 Overleg" → "Overleg"; review-2 rij 4). */
+export const sharedNoteName = (path: string) => {
+  const name = splitPath(path).name.replace(/\.md$/i, "");
+  return name.replace(/^\d{4}-\d{2}-\d{2}[ _-]+(?=\S)/, "") || name;
+};
 
 export type NoteKind = "new" | "changed" | "appended";
 

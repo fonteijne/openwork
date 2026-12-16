@@ -13,6 +13,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
+import { pick } from "~/lib/pick";
 import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
 import { authorProblems, TEAM_INDEX, TODO_LIST } from "./model";
@@ -132,9 +133,10 @@ export function noteWhat(note: ShareNote): string {
   }
   if (kind === "changed") return what.changed(sharedNoteName(note.path));
   const { folder } = splitPath(note.path);
-  // The folder by its name, without the number a folder of a brain starts with ("30 Resources").
+  // The folder as a place in plain words when a team brain has it from the start, else by its own name, without the
+  // number a folder of a brain starts with ("30 Resources" → "de naslag").
   const place = folder.replace(/\/$/, "").split("/").at(-1)?.replace(/^\d+\s+/, "") ?? "";
-  return what.new(sharedNoteName(note.path), place || null);
+  return what.new(sharedNoteName(note.path), place ? (pick(copy.share.folders, place) ?? place) : null);
 }
 
 const lineCount = (text: string) => text.split("\n").filter((line, index, lines) => line !== "" || index < lines.length - 1).length;

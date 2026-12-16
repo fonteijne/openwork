@@ -1478,6 +1478,25 @@ export const copy = {
      * One line above each note in plain words (besluit C1): what it is and where it lands at the team. The path
      * follows small under it; the text itself stays the only, literal block.
      */
+    /**
+     * The folders a team brain has from the start, said as a place in plain Dutch (slotronde, review-2 rij 4): "bij
+     * <plek> van het team". A folder not in this table is named by its own name.
+     */
+    folders: {
+      Inbox: "de inbox",
+      Journal: "het logboek",
+      Meetings: "de vergaderingen",
+      Sources: "de bronnen",
+      Projects: "de projecten",
+      Areas: "de aandachtsgebieden",
+      Resources: "de naslag",
+      People: "de mensen",
+      Concepts: "de begrippen",
+      Methods: "de werkwijzen",
+      ADRs: "de besluiten",
+      Outputs: "de resultaten",
+      Prompts: "de opdrachten",
+    } satisfies Record<string, string>,
     noteWhat: {
       new: (name: string, place: string | null) => (place ? `Nieuwe notitie '${name}', bij ${place} van het team` : `Nieuwe notitie '${name}' bij het team`),
       changed: (name: string) => `Wijziging in '${name}' van het team`,
