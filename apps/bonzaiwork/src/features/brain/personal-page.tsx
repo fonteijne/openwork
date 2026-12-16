@@ -145,8 +145,8 @@ function PrivateRepoRow(props: { brain: Brain; readOnly: boolean }) {
       {open ? (
         <div className="border-b border-border py-3" data-testid="private-repo-panel">
           <div className="rounded-2xl bg-muted/70 p-4">
-            <p className="mb-3 text-sm text-foreground">{copy.brain.privateRepoState}</p>
-            <BrainLinkField check={check} onCheck={setCheck} label={copy.brain.privateRepoLabel} disabled={props.readOnly || busy !== null} autoFocus />
+            <p className="mb-3 text-sm text-foreground">{copy.brain.privateRepoLinkNote}</p>
+            <BrainLinkField check={check} onCheck={setCheck} label={copy.brain.privateRepoLabel} placeholder={copy.brain.privateRepoPlaceholder} disabled={props.readOnly || busy !== null} autoFocus />
             <div className="mt-3 flex items-center gap-2">
               <Button
                 variant="primary"

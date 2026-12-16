@@ -1296,8 +1296,12 @@ export const copy = {
     // Mijn agent's own place online (W25), with what goes there and who sees it (A32, P9).
     privateRepo: "Eigen opslag",
     privateRepoLabel: "Link naar je eigen opslag",
+    /** The example in that field: your own place, not the team's (review-d 11). */
+    privateRepoPlaceholder: "https://gitlab.com/jouw-naam/mijn-agent",
     privateRepoNone: "Geen; alles blijft op deze computer",
     privateRepoState: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze.",
+    /** The same before linking, with what cannot be undone yet (review-d 12, P9). */
+    privateRepoLinkNote: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze. Ontkoppelen kan in deze versie nog niet.",
     privateRepoLinked: "Gekoppeld",
     privateRepoActions: "Acties voor je eigen opslag",
     privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",

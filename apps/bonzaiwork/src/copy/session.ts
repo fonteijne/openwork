@@ -71,7 +71,8 @@ export const sessionCopy = {
     subtasks: "Deeltaken",
   },
   document: {
-    pill: "Document",
+    /** The panel names what it shows as the tab and the list do (W6, review-d 13). */
+    pill: "Bestand",
     close: "Sluit",
     /** Footer of the panel: where the document lives in the project. */
     source: (path: string) => `Bron: ${path}`,

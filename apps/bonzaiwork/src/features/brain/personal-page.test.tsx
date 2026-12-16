@@ -76,7 +76,7 @@ describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
     await render(demo());
     act(() => document.querySelector<HTMLElement>('[data-testid="private-repo-open"]')?.click());
     await until(() => document.querySelector('[data-testid="private-repo-panel"]') !== null);
-    expect(document.querySelector('[data-testid="private-repo-panel"]')?.textContent).toContain(copy.brain.privateRepoState);
+    expect(document.querySelector('[data-testid="private-repo-panel"]')?.textContent).toContain(copy.brain.privateRepoLinkNote);
     expect(textOf()).toContain(copy.brain.privateRepoLabel);
     expect([...document.querySelectorAll("button")].filter((button) => button.textContent === copy.brain.personal.privateRepoLink)).toHaveLength(1);
   });
