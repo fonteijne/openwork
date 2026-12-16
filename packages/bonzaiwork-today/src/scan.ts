@@ -139,10 +139,14 @@ export function withTodoDone(text: string, line: TodoLine, done: boolean): strin
   return next === null ? null : changeLine(text, number, next);
 }
 
-/** `text` (or a new list) with `line` after it, as a new to-do is appended to `taken.md`. */
+/**
+ * `text` (or a new list) with `line` after it, as a new to-do is appended to `taken.md`. Only empty lines at the end
+ * go; the last line keeps its bytes, and the new line takes the line ending of the file (fase 6, N2).
+ */
 export function appendTodoLine(current: string | null, line: string): string {
   const base = current ?? "# Taken\n";
-  return `${base.replace(/\s+$/, "")}\n${/\[[ xX]\]/.test(base) ? "" : "\n"}${line}\n`;
+  const end = base.includes("\r\n") ? "\r\n" : "\n";
+  return `${base.replace(/(?:\r?\n[ \t]*)+$/, "")}${end}${/\[[ xX]\]/.test(base) ? "" : end}${line}${end}`;
 }
 
 export async function readTeam(root: string): Promise<TeamMember[]> {

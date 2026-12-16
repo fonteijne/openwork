@@ -609,6 +609,14 @@ describe("een eigen taak delen met het team (fase 6, T5, A6)", () => {
     expect(shares).toEqual([]);
   });
 
+  test("delen laat de laatste regel van het team zoals hij was: witruimte aan het eind en het regeleinde \\r\\n blijven", async () => {
+    const team = "# Taken\r\n\r\n- [ ] Laatste van het team @collega  \r\n\r\n";
+    await write("alfa/taken.md", team);
+    const { shown, answer } = await shareNamed("Offerte voorbereiden");
+    expect(answer.status).toBe(200);
+    expect(await read("alfa/taken.md")).toBe(`# Taken\r\n\r\n- [ ] Laatste van het team @collega  \r\n${shown.line}\r\n`);
+  });
+
   test("de eigenaar komt alleen uit de teamlijst van dit project; staat de gebruiker daar niet in, dan geen eigenaar", async () => {
     await write("alfa/team.md", "- @collega: Een collega <collega@example.invalid>\n");
     expect((await preview((await todoNamed("Offerte voorbereiden")).id)).line).toBe("- [ ] Offerte voorbereiden 📅 2026-11-16");

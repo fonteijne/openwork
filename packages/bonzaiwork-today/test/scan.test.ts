@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { lineOf, markdownFiles, removeTodo, scanBrain, todosInText, withTodoDone } from "../src/scan.ts";
+import { appendTodoLine, lineOf, markdownFiles, removeTodo, scanBrain, todosInText, withTodoDone } from "../src/scan.ts";
 
 /**
  * Delen-op-verzoek fase 4 (D8): a werkmap in the personal brain has `_gedeeld`, a link to the
@@ -107,4 +107,11 @@ test("afvinken vindt de hele regel zoals de lijst hem las, niet een andere met d
   const second = both[1];
   if (!second) throw new Error("no second line");
   expect(withTodoDone("- [ ] Bellen @collega\n- [ ] Bellen\n- [ ] Bellen\n", lineOf(both, second), true)).toBe("- [ ] Bellen @collega\n- [ ] Bellen\n- [x] Bellen\n");
+});
+
+test("een regel erbij laat de laatste regel van het bestand zoals hij was en volgt zijn regeleinde (fase 6, N2)", () => {
+  expect(appendTodoLine("# Taken\r\n\r\n- [ ] Laatste  \r\n\r\n \r\n", "- [ ] Nieuw")).toBe("# Taken\r\n\r\n- [ ] Laatste  \r\n- [ ] Nieuw\r\n");
+  expect(appendTodoLine("# Taken\n\n- [ ] Laatste\t", "- [ ] Nieuw")).toBe("# Taken\n\n- [ ] Laatste\t\n- [ ] Nieuw\n");
+  expect(appendTodoLine("# Taken\r\n", "- [ ] Nieuw")).toBe("# Taken\r\n\r\n- [ ] Nieuw\r\n");
+  expect(appendTodoLine(null, "- [ ] Nieuw")).toBe("# Taken\n\n- [ ] Nieuw\n");
 });
