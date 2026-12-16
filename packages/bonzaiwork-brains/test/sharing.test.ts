@@ -395,7 +395,7 @@ test("een pad dat git als pathspec leest, zet de controle op genegeerde paden ni
 
 test("kan git niet zeggen wat het team negeert, dan geen kaart (S3)", async () => {
   const setup_ = await setup({ push: (args) => (args[0] === "check-ignore" ? Promise.resolve({ exitCode: 128, stdout: "", stderr: "fatal: kapot", timedOut: false }) : null) });
-  expect((await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }])).text).toBe("De gedeelde laag van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij op het tabblad Brein kijkt.");
+  expect((await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }])).text).toBe(SHARE_MESSAGES.unreadable);
   expect(await setup_.sharing.list()).toEqual([]);
 });
 
@@ -644,4 +644,15 @@ test("een voorstel in shares.json dat deze versie niet kan lezen, valt niet stil
   expect(aside).toHaveLength(1);
   expect(await readFile(join(folder, aside[0] ?? "-"), "utf8")).toBe(whole);
   expect(await readFile(setup_.host.file, "utf8")).not.toContain("bevroren");
+});
+
+test("wat de AI de gebruiker zegt, wijst naar de plek zoals de app hem noemt en heet teamkennis (fase 7, A40, B1.12, C4)", async () => {
+  for (const sentence of [SHARE_MESSAGES.noLayer, SHARE_MESSAGES.unreadable]) {
+    expect(sentence).not.toMatch(/tabblad|gedeelde laag/);
+    expect(sentence).toContain("teamkennis");
+    expect(sentence).toContain("in de instellingen van het project, bij Brein");
+  }
+  // A chat in a project without a layer (here: no project known for it): `brein_delen` answers with that sentence.
+  const setup_ = await setup();
+  expect(await setup_.sharing.propose("chat_x", { titel: "Gedeeld", notities: [{ pad: "a.md", inhoud: "# A\n" }] })).toMatchObject({ ok: false, text: SHARE_MESSAGES.noLayer });
 });

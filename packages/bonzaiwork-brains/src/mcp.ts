@@ -225,7 +225,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     return read.ok ? ok(read.text) : refuse(read.reason);
   }
   const root = access.root();
-  if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan op de pagina Agent.");
+  if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan bij Mijn agent.");
   if (name === "persoonlijk_brein_zoeken") return ok(await search(root, access.excluded(), text("vraag")));
   if (name === "voorkeur_voorstellen") {
     const preference = text("voorkeur").trim();

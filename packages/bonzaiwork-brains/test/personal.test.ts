@@ -158,6 +158,13 @@ describe("de breinen-MCP", () => {
   });
   const text = (result: { content: Array<{ text: string }> }) => result.content.map((part) => part.text).join("");
 
+  test("zonder persoonlijk brein noemt het antwoord aan de AI de plek zoals de app hem noemt: Mijn agent (fase 7, W3)", async () => {
+    const tools: PersonalAccess = { ...access(""), root: () => null };
+    const answer = await callBrainTool(tools, "persoonlijk_brein_lezen", { pad: "USER.md" });
+    expect(answer.isError).toBe(true);
+    expect(text(answer)).toBe("Er is nog geen persoonlijk brein. De gebruiker maakt het aan bij Mijn agent.");
+  });
+
   test("lezen, schrijven, bewerken met versiecontrole, zoeken", async () => {
     const root = await vault();
     const wrote: string[] = [];
