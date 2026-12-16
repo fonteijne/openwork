@@ -18,12 +18,12 @@ import { applyTemplate } from "./template.ts";
 import { checkProblemMessage, fetchProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
-import { parseRemote } from "./remote.ts";
+import { parseRemote, type RemoteLink } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { createTeamActions } from "./team-action.ts";
 import { brainHistory, projectsOf, restoreSharedNote, type ProjectEntry, type RouteAnswer } from "./team-history.ts";
-import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
+import { checkConnection, ensureKnownHosts, hostKeyChange, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
 import { BrainCloneError, BrainSync, PROJECT_MADE, stampOf, type Author, type BrainRecord, type BrainStatus, type OwnRecord } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
@@ -363,6 +363,13 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (!git) throw new Error("brains not started");
     return new BrainSync({
       git, record, author, checkedOut, save: (next) => registry.upsert(next), log, platform, busy: async () => chatsWriteIn(record),
+      // A key of the server that changed: what it offers now and what was known, for the user to compare (G96).
+      hostKeys: async (remote) => {
+        const parsed = parseRemote(remote);
+        if (!parsed.ok) return null;
+        const { host, offered, known } = await hostKeyChange(parsed.link, sshOptions);
+        return { host, offered, known };
+      },
       // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
       keepIn: () => (record.kind === "project" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
       // Online again: what waited to be shared with this layer's team goes now (delen-op-verzoek fase 5, D11).
@@ -910,19 +917,57 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     });
   }
 
-  /** Stores a host key only if a fresh scan shows the fingerprints the user confirmed. */
+  /** The fingerprints the user saw, as sent: none when the body has none. */
+  const shownFingerprints = (body: Record<string, unknown> | null): string[] =>
+    body && Array.isArray(body.fingerprints) ? body.fingerprints.filter((value): value is string => typeof value === "string") : [];
+
+  /**
+   * The one way a server's keys are stored (`trust-host`, `host-key`): only when a fresh scan shows exactly the
+   * fingerprints the user confirmed; otherwise nothing changes and the answer says what the server offers now.
+   */
+  async function confirmHost(link: RemoteLink, confirmed: readonly string[]): Promise<Response | null> {
+    const scan = await scanHostKeys(link, sshOptions);
+    if (!scan || scan.fingerprints.join("\n") !== confirmed.join("\n")) {
+      return failure(409, "host_key_mismatch", "The server now shows a different key than the one confirmed.", { offered: scan?.fingerprints ?? [] });
+    }
+    await trustHostKeys(sshOptions.knownHostsFile, scan.lines);
+    return null;
+  }
+
+  /** An unknown server, after the user compared its fingerprints ("Verbinding testen"). */
   async function trustHost(request: Request): Promise<Response> {
     const body = await readBody(request);
     const url = body ? text(body, "url") : null;
-    const confirmed = body && Array.isArray(body.fingerprints) ? body.fingerprints.filter((value): value is string => typeof value === "string") : [];
+    const confirmed = shownFingerprints(body);
     const parsed = parseRemote(url ?? "");
     if (!parsed.ok || confirmed.length === 0) return failure(400, "invalid_body", "Send the link and the fingerprints that were shown.");
-    const scan = await scanHostKeys(parsed.link, sshOptions);
-    if (!scan || scan.fingerprints.join("\n") !== confirmed.join("\n")) {
-      return failure(409, "host_key_mismatch", "The server now shows a different key than the one confirmed.");
+    return await confirmHost(parsed.link, confirmed) ?? json({ ok: true });
+  }
+
+  /**
+   * The server of a brain offers another key than the one known (`host_changed`, G96): the user confirms the new one, with
+   * the fingerprints the status showed. Only in that state, and only for the server of this brain's own record: never by
+   * itself. Then the brain is brought up to date at once; the personal brain also sends what waited when no chat runs.
+   */
+  async function confirmChangedHost(request: Request, workspaceId: string): Promise<Response> {
+    const sync = known(workspaceId);
+    if (!sync) return notABrain();
+    const before = await sync.status();
+    const parsed = parseRemote(sync.snapshot.remote ?? "");
+    if (before.errorCode !== "host_changed" || !parsed.ok) return failure(409, "host_not_changed", "This brain's server key did not change.");
+    const confirmed = shownFingerprints(await readBody(request));
+    if (confirmed.length === 0) return failure(400, "invalid_body", "Send the fingerprints that were shown.");
+    const refused = await confirmHost(parsed.link, confirmed);
+    if (refused) return refused;
+    log("info", "changed server key confirmed", { brain: workspaceId });
+    if (sync.snapshot.kind === "project") {
+      await sync.prepareTurn();
+      await relink(workspaceId);
+    } else {
+      await sync.fetchOnly();
+      if (!chatsWriteIn(sync.snapshot)) await sync.share();
     }
-    await trustHostKeys(sshOptions.knownHostsFile, scan.lines);
-    return json({ ok: true });
+    return json({ status: await sync.status() });
   }
 
   function jobView(id: string, job: Job) {
@@ -1279,6 +1324,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     },
     { method: "POST", path: "/bonzaiwork/brains/check-remote", auth: "host-token", handle: (request) => checkRemote(request) },
     { method: "POST", path: "/bonzaiwork/brains/trust-host", auth: "host-token", handle: (request) => trustHost(request) },
+    // POST /bonzaiwork/brains/:workspaceId/host-key   {fingerprints: string[]}   (G96)
+    //   The new key of a brain's server, confirmed with `status.errorData.hostKeys.offered` as shown. 200 {status}.
+    //   Errors: 404 brain_not_found, 409 host_not_changed, 400 invalid_body, 409 host_key_mismatch {offered}.
+    { method: "POST", path: "/bonzaiwork/brains/:workspaceId/host-key", auth: "host-token", handle: (request, params) => confirmChangedHost(request, params.workspaceId) },
     {
       method: "GET", path: "/bonzaiwork/brains/jobs/:jobId", auth: "host-token",
       handle: async (_request, params) => {

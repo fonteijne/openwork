@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import type { Git } from "./git.ts";
@@ -80,10 +82,24 @@ export async function ensureKnownHosts(file: string): Promise<void> {
   if (missing.length) await writeFile(file, `${current}${current && !current.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`);
 }
 
-/** Stores the keys of a host after the user compared its fingerprint (`trust-host` route). */
+/** The host names a known_hosts line is for (its first field), or none for a comment or a marked line (`@revoked`). */
+const hostsOf = (line: string): string[] => (/^[#@]/.test(line.trim()) ? [] : (line.trim().split(/\s+/)[0] ?? "").split(",").filter(Boolean));
+
+/**
+ * Stores the keys of a host after the user compared its fingerprint (`trust-host`, and `host-key` for a key that changed;
+ * G96): what BonzaiWork knew of that host goes, so a key the server no longer offers is not accepted any more. The user's
+ * own known_hosts is never changed.
+ */
 export async function trustHostKeys(file: string, scannedLines: string): Promise<void> {
   const lines = scannedLines.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
-  if (lines.length) await appendFile(file, `${lines.join("\n")}\n`);
+  if (!lines.length) return;
+  const names = new Set(lines.flatMap(hostsOf));
+  const current = await readFile(file, "utf8").catch(() => "");
+  const kept = current.split("\n").filter((line) => line.trim() && !hostsOf(line).some((name) => names.has(name)));
+  await mkdir(dirname(file), { recursive: true });
+  const temporary = `${file}.tmp-${randomBytes(6).toString("hex")}`;
+  await writeFile(temporary, `${[...kept, ...lines].join("\n")}\n`);
+  await rename(temporary, file);
 }
 
 type Exec = { exitCode: number; stdout: string; stderr: string };
@@ -120,9 +136,37 @@ export async function scanHostKeys(remote: Pick<RemoteLink, "host" | "port">, op
   const scan = await exec(sibling(ssh, "ssh-keyscan"), ["-T", "10", ...(remote.port ? ["-p", String(remote.port)] : []), "-t", "ed25519,ecdsa,rsa", remote.host], "", 20_000, environment);
   const lines = scan.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#")).join("\n");
   if (!lines) return null;
+  return { lines, fingerprints: await fingerprintsOf(lines, ssh, environment) };
+}
+
+/** The fingerprints of `lines` (known_hosts lines), as `ssh-keygen -l` writes them: bits, `SHA256:…`, host, (type). */
+async function fingerprintsOf(lines: string, ssh: string, environment: NodeJS.ProcessEnv): Promise<string[]> {
+  if (!lines.trim()) return [];
   const keygen = await exec(sibling(ssh, "ssh-keygen"), ["-l", "-f", "-"], `${lines}\n`, 10_000, environment);
-  const fingerprints = keygen.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
-  return { lines, fingerprints };
+  return keygen.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+/**
+ * A server whose key changed (`host_changed`, G96): its name as known_hosts writes it, the keys it offers now and the
+ * keys known for it, in BonzaiWork's known_hosts and the user's (also under a hashed name), each as `ssh-keygen -l`
+ * writes a fingerprint. `scanned`: what the scan found, null when the server offered nothing.
+ */
+export type HostKeys = { host: string; offered: string[]; known: string[] };
+
+export async function hostKeyChange(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<HostKeys & { scanned: ScannedHost | null }> {
+  const platform = options.platform ?? process.platform;
+  const environment = options.environment ?? process.env;
+  const ssh = options.sshPath ?? systemSshPath(platform, environment);
+  const host = knownHostsName(remote);
+  const user = options.userKnownHostsFile ?? "~/.ssh/known_hosts";
+  const home = environment.HOME ?? environment.USERPROFILE ?? homedir();
+  const files = [options.knownHostsFile, user.startsWith("~") ? join(home, user.slice(1)) : user];
+  const found = await Promise.all(files.map(async (file) => {
+    const listed = await exec(sibling(ssh, "ssh-keygen"), ["-F", host, "-f", file], "", 10_000, environment);
+    return listed.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#")).join("\n");
+  }));
+  const scanned = await scanHostKeys(remote, options);
+  return { host, offered: scanned?.fingerprints ?? [], known: await fingerprintsOf(found.filter(Boolean).join("\n"), ssh, environment), scanned };
 }
 
 export type RemoteProblem =

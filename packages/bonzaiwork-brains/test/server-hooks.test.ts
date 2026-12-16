@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,6 +9,8 @@ import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
 
 import { callBrainTool } from "../src/mcp.ts";
 import { createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
+import { isRecord } from "../src/trust.ts";
+import { keygen, sshdUsable, sshUser, startSshd } from "./sshd.ts";
 import { createWorld, type World } from "./world.ts";
 
 let world: World;
@@ -908,3 +911,80 @@ test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het 
     await rm(root, { recursive: true, force: true });
   }
 }, 20_000);
+
+// --- a key of the team's server that changed (G96) ----------------------------------------
+
+/** What the status says of a server whose key changed (`errorData.hostKeys`). */
+function hostKeysIn(status: unknown): { host: string; offered: string[]; known: string[] } {
+  const data: unknown = isRecord(status) ? status.errorData : null;
+  const keys: unknown = isRecord(data) ? data.hostKeys : null;
+  if (!isRecord(keys) || typeof keys.host !== "string" || !Array.isArray(keys.offered) || !Array.isArray(keys.known)) throw new Error("no host keys in the status");
+  return { host: keys.host, offered: keys.offered.map(String), known: keys.known.map(String) };
+}
+
+test.skipIf(!sshdUsable)("G96: een andere sleutel van de server stopt alles tot de gebruiker de vingerafdruk die hij zag bevestigt; voor de teamkennis en de eigen opslag van Mijn agent", async () => {
+  const keys = await mkdtemp(join(tmpdir(), "bonzaiwork-g96-"));
+  const port = 24_000 + Math.floor(Math.random() * 2000);
+  let sshd: { stop(): Promise<void> } | undefined;
+  const serve = async (hostKey: string) => {
+    await sshd?.stop();
+    sshd = await startSshd({ port, hostKey: join(keys, hostKey), authorizedKeys: join(keys, "id.pub"), pidFile: join(keys, "sshd.pid") });
+  };
+  const sha = (line: unknown) => String(line).split(" ")[1];
+  const shaOfKey = (name: string) => sha(spawnSync("ssh-keygen", ["-l", "-f", join(keys, `${name}.pub`)], { encoding: "utf8" }).stdout);
+  try {
+    for (const name of ["a", "b", "id"]) keygen(join(keys, name));
+    await serve("a");
+    const ssh = { userKnownHostsFile: join(keys, "user_known_hosts"), extraOptions: ["-o", "IdentitiesOnly=yes", "-i", join(keys, "id")] };
+    const { host } = await personalWorld([], { ssh });
+    const url = (bare: string) => `ssh://${sshUser()}@127.0.0.1:${port}${bare}`;
+    // The way the app adds an unknown server: test, compare, confirm (trust-host).
+    const checked = await call("/bonzaiwork/brains/check-remote", { method: "POST", body: { url: url(world.bare) } });
+    expect(checked.body).toMatchObject({ ok: false, problem: "host_unknown" });
+    const shown = checked.body.host;
+    const fingerprints = typeof shown === "object" && shown !== null ? Reflect.get(shown, "fingerprints") : null;
+    expect((await call("/bonzaiwork/brains/trust-host", { method: "POST", body: { url: url(world.bare), fingerprints } })).status).toBe(200);
+    await project(host, "ws_sales", "Sales");
+    expect(await addShared("ws_sales", url(world.bare))).toMatchObject({ state: "done" });
+
+    // Only the user, never the AI (the brain tools reach the server with the engine's own token), and never without a change.
+    const route = hooks.routes.find((candidate) => candidate.path === "/bonzaiwork/brains/:workspaceId/host-key");
+    expect(route?.auth).toBe("host-token");
+    expect((await call("/bonzaiwork/brains/ws_sales/host-key", { method: "POST", body: { fingerprints: [] } })).body).toMatchObject({ code: "host_not_changed" });
+
+    // The server's key changes: updating stops and the status says what it offers now and what was known.
+    await serve("b");
+    const pulled = await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: {} });
+    expect(pulled.body.status).toMatchObject({ state: "error", errorCode: "host_changed" });
+    const change = hostKeysIn(pulled.body.status);
+    expect(change.host).toBe(`[127.0.0.1]:${port}`);
+    expect(change.offered.map(sha)).toEqual([shaOfKey("b")]);
+    expect(change.known.map(sha)).toEqual([shaOfKey("a")]);
+
+    // What the user saw is not what the server offers now: nothing happens, and the answer says what it offers.
+    const stale = await call("/bonzaiwork/brains/ws_sales/host-key", { method: "POST", body: { fingerprints: change.known } });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ code: "host_key_mismatch", offered: change.offered });
+    expect((await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: {} })).body.status).toMatchObject({ errorCode: "host_changed" });
+
+    // Confirmed: the layer is brought up to date at once.
+    const confirmed = await call("/bonzaiwork/brains/ws_sales/host-key", { method: "POST", body: { fingerprints: change.offered } });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toMatchObject({ kind: "project", state: "synced", errorCode: null });
+
+    // Mijn agent's own repository on the same server, the same way.
+    const own = join(world.root, "eigen.git");
+    await world.git.ok(["init", "-q", "--bare", "-b", "main", own], { cwd: world.root });
+    expect((await call("/bonzaiwork/brains/ws_mijn/remote", { method: "POST", body: { url: url(own) } })).body).toMatchObject({ state: "synced" });
+    await serve("a");
+    const personalStatus = (await call("/bonzaiwork/brains/ws_mijn/pull", { method: "POST", body: {} })).body.status;
+    expect(personalStatus).toMatchObject({ kind: "personal", errorCode: "host_changed" });
+    const personalChange = hostKeysIn(personalStatus);
+    expect(personalChange.offered.map(sha)).toEqual([shaOfKey("a")]);
+    const personalConfirmed = await call("/bonzaiwork/brains/ws_mijn/host-key", { method: "POST", body: { fingerprints: personalChange.offered } });
+    expect(personalConfirmed.body.status).toMatchObject({ kind: "personal", state: "synced", errorCode: null });
+  } finally {
+    await sshd?.stop();
+    await rm(keys, { recursive: true, force: true });
+  }
+}, 90_000);

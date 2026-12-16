@@ -34,7 +34,7 @@ export function remoteProblemMessage(problem: RemoteProblem, platform: NodeJS.Pl
     case "host_unknown":
       return "De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem.";
     case "host_changed":
-      return "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt.";
+      return "De server van dit brein meldt zich met een andere sleutel dan eerst. Bijwerken is gestopt tot je de nieuwe vingerafdruk controleert en bevestigt; vraag je beheerder of hij klopt.";
     case "no_access":
       return "Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat.";
     case "key_locked":

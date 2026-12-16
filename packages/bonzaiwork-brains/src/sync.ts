@@ -8,7 +8,7 @@ import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { applyTemplate } from "./template.ts";
 import { fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "./messages.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
-import { classifyGitError, type RemoteProblem } from "./ssh.ts";
+import { classifyGitError, type HostKeys, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewTree } from "./plain-fs.ts";
 import { blobId, noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareFailure, type ShareNote, type ShareProblem } from "./share.ts";
 import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
@@ -125,6 +125,12 @@ export type StatusErrorData = {
   /** `keep_too_much`: what was found, and what is kept at most. */
   found?: StatusAmount;
   limit?: StatusAmount;
+  /**
+   * `host_changed` (G96): the server's name as known_hosts writes it, the keys it offers now and the keys known for it, each
+   * as `ssh-keygen -l` writes a fingerprint. The user confirms one of `offered` with the `host-key` route; nothing else
+   * lifts it.
+   */
+  hostKeys?: HostKeys;
 };
 
 /**
@@ -235,6 +241,8 @@ export type BrainSyncOptions = {
    * waited for a connection is tried again. Called inside the brain's queue: never wait on its work there.
    */
   updated?: () => void;
+  /** The keys of the server of `remote` when its key changed (`StatusErrorData.hostKeys`, G96); null when it cannot say. */
+  hostKeys?: (remote: string) => Promise<HostKeys | null>;
 };
 
 /** Plan §7.4: what guard() checks before any git work; only "Herstellen" lifts these. */
@@ -242,6 +250,12 @@ const GUARDED = ["config", "remote", "branch", "history"] as const;
 
 /** What is wrong in the brain itself, not in the connection: a fetch that works does not lift it (A5: the one list). */
 const LOCAL_CAUSES = [...GUARDED, "secret", "git", "local", "incoming"] as const;
+
+/**
+ * The server's key (`host_unknown`, `host_changed`): a fetch that works proves the key is the one confirmed, for the
+ * personal brain too, whose other problems of the connection only a push lifts (G96).
+ */
+const HOST_CAUSES: readonly ErrorCause[] = ["host_unknown", "host_changed"];
 
 /** Why a brain stopped: the connection (`RemoteProblem`), or the brain itself (`LOCAL_CAUSES`). */
 type ErrorCause = RemoteProblem | (typeof LOCAL_CAUSES)[number];
@@ -702,6 +716,7 @@ export class BrainSync {
     if ((result.exitCode === 0 && !result.timedOut) || /couldn't find remote ref/i.test(result.stderr)) {
       // A shared layer reached its team: a problem of the connection is over (B1). What is wrong here stays.
       if (this.receives && (this.problem?.kind === "read_only" || (this.problem?.kind === "error" && !isCause(LOCAL_CAUSES, this.problem.cause)))) this.problem = null;
+      if (this.problem?.kind === "error" && isCause(HOST_CAUSES, this.problem.cause)) this.problem = null;
       return true;
     }
     this.problem = this.fail(classifyGitError(result.stderr, result.timedOut), result.stderr);
@@ -1942,7 +1957,7 @@ export class BrainSync {
         ahead = Number((await this.run(["rev-list", "--count", "HEAD"])).stdout.trim()) || 0;
       }
     }
-    const problem = this.problem;
+    const problem = await this.withHostKeys();
     // The shared layer has nothing to send and no conflict of its own: a problem is an error or offline.
     const state: BrainState = busy && !problem ? "syncing"
       : problem?.kind === "offline" ? "offline"
@@ -1973,6 +1988,16 @@ export class BrainSync {
       notices: [...this.notices],
       excluded: [...this.record.excluded],
     };
+  }
+
+  /** The problem, with what the server offers and what was known when its key changed (G96): asked once per problem. */
+  private async withHostKeys(): Promise<Problem | null> {
+    const problem = this.problem;
+    if (problem?.kind !== "error" || problem.code !== "host_changed" || problem.data || !this.record.remote || !this.options.hostKeys) return problem;
+    const hostKeys = await this.options.hostKeys(this.record.remote).catch(() => null);
+    if (!hostKeys || this.problem !== problem) return this.problem;
+    this.problem = { ...problem, data: { hostKeys } };
+    return this.problem;
   }
 
   /** Called once after loading a brain: its local excludes, and a merge a chat was still doing. */
