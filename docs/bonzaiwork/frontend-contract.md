@@ -482,28 +482,46 @@ type BrainStatus = {
   conflictFiles: string[];
   conflictBy: string | null;      // naam van wie de andere wijziging deed
   merging: boolean;               // beide versies staan in de notities; een chat voegt samen
-  error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log
+  error: string | null;           // Nederlands; Engelse git/ssh-tekst alleen in de log; terugval voor errorCode
+  errorCode: string | null;       // fase 7 (B1.3): de code van error; de app kiest daarop haar eigen zin
+  errorData: StatusErrorData | null; // de gegevens die de zin van errorCode noemt; null zonder
+  repairable: boolean;            // "Herstellen" zet het terug (config, remote, branch, geschiedenis)
+  fixInNotes: boolean;            // de fout staat in de notities zelf (een geheim): een chat kan hem oplossen
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];             // advies dat niets blokkeert (Nederlands)
+  warnings: string[];             // advies dat niets blokkeert (Nederlands); terugval voor notices
+  notices: StatusNotice[];        // fase 7 (B1.3): hetzelfde advies als code, in dezelfde volgorde
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
 };
+type StatusErrorData = {
+  secrets?: { path: string; reason: string; line: number | null }[]; // secret
+  paths?: string[];               // local_changes, not_a_file
+  path?: string;                  // incoming_*, keep_unsafe_name, keep_folder_in_place
+  refusal?: "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "tools" | "excluded"; // incoming_refused
+  limitBytes?: number;            // incoming_too_large
+  count?: number;                 // merge_unfinished
+  found?: { files: number; bytes: number }; // keep_too_much
+  limit?: { files: number; bytes: number }; // keep_too_much
+};
+type StatusNotice =
+  | { code: "kept_copies" | "kept_shared"; folder: string }
+  | { code: "not_restored" | "not_reverted" | "revert_conflict" };
 ```
 
 | Route | Auth | Doel |
 |---|---|---|
-| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status }] }`; `path` van een gedeelde laag is de kloon |
-| `POST /bonzaiwork/brains/check-remote` | host | `{ url }` → `{ ok, sshUrl, name, defaultBranch, empty }` of `{ ok: false, problem, message, host? }` ("Verbinding testen") |
+| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status, link }] }`; `path` van een gedeelde laag is de kloon. `link` (fase 7, A27, A29): hoe de gedeelde laag de laatste keer in de werkmap is gekoppeld, `{ state: "linked" \| "unlinked" \| "blocked", blockedBy: "link_taken" \| "config_invalid" \| null, skipped: [{ kind: "skill" \| "command", name, reason }] }`; `null` voor het persoonlijke brein en zolang er nog niet gekoppeld is. Zie "Codes voor de zinnen van de app" |
+| `POST /bonzaiwork/brains/check-remote` | host | `{ url }` → `{ ok, sshUrl, name, defaultBranch, empty }` of `{ ok: false, problem, message, host? }` ("Verbinding testen"). `problem` is de code (een `RemoteProblem`), `message` de zin van de server als terugval; zonder verbinding zegt die niets over delen (fase 7) |
 | `POST /bonzaiwork/brains/trust-host` | host | `{ url, fingerprints }`: onbekende host na bevestiging opslaan; `409` als de sleutel intussen anders is |
-| `POST /bonzaiwork/brains/project-folder` | host | `{ name, description?, instructions? }` → `{ folderPath }`: de werkmap in het persoonlijke brein, met de hub `<map>/<map>.md`, de regel in `_system/Index.md` en `AGENTS.md` (alleen wat ontbreekt; een bestaande map met dezelfde naam wordt gebruikt), vastgelegd als eigen wijziging. `400 invalid_name` (de mapnaam heeft geen letter of cijfer, of is een gereserveerde naam van Windows, ook met een extensie: `con .txt`) / `name_too_long`, `409 project_exists` (er hangt al een workspace aan die map) / `personal_missing` |
+| `POST /bonzaiwork/brains/project-folder` | host | `{ name, description?, instructions? }` → `{ folderPath }`: de werkmap in het persoonlijke brein, met de hub `<map>/<map>.md`, de regel in `_system/Index.md` en `AGENTS.md` (alleen wat ontbreekt; een bestaande map met dezelfde naam wordt gebruikt), vastgelegd als "Project gemaakt" (soort `project_made` in de geschiedenis; fase 7, A9; loopt er een chat in het persoonlijke brein, dan later als eigen wijziging). `400 invalid_name` (de mapnaam heeft geen letter of cijfer, of is een gereserveerde naam van Windows, ook met een extensie: `con .txt`) / `name_too_long`, `409 project_exists` (er hangt al een workspace aan die map) / `personal_missing` |
 | `POST /bonzaiwork/brains/:workspaceId/shared` | host | `{ url }` → `202 { jobId }` ("Gedeelde laag toevoegen"; een lopende job voor dit project geeft hetzelfde `jobId`). De job haalt het teambrein op in de eigen map van de app en koppelt het zelf als hij klaar is; een lege repository krijgt eerst het sjabloon ("Brein ingericht", het enige wat verstuurd wordt), een repository zonder `_system/Registry.md` mislukt met `not_a_brain`. `400 link_*`, `404 workspace_not_found`, `409 personal_missing` / `not_a_project_folder` / `already_shared` |
-| `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ jobId, state: "running" \| "done" \| "failed", error, problem, status }`; `problem: "cancelled"` als de laag of het project wegging terwijl hij liep; `404 job_not_found` na een herstart |
+| `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ jobId, state: "running" \| "done" \| "failed", error, problem, status }`; `problem: "cancelled"` als de laag of het project wegging terwijl hij liep; `problem: "read_only"`: een lege plek van het team weigerde het inrichten (alleen dan verstuurt een job iets; fase 7, A14); `404 job_not_found` na een herstart. `error` is de zin van de server als terugval |
 | `PUT /bonzaiwork/brains/:workspaceId` | host | het persoonlijke brein registreren: `{ kind: "personal", excluded? }` (geschiedenis buiten de map plus sjabloon). `400 invalid_body` (een andere `kind`, ook `"project"`), `409 personal_exists` |
 | `DELETE /bonzaiwork/brains/:workspaceId` | host | de gedeelde laag weghalen: eerst de link `_gedeeld` in de werkmap, dan de kloon; het project en de werkmap blijven. Een job die de laag nog ophaalt, wordt afgezegd (hij koppelt niets en ruimt zijn map op); een project zonder laag geeft gewoon `{ ok: true }`, dus de app roept dit bij elk project dat verwijderd wordt. Het persoonlijke brein is verplicht en kan niet losgekoppeld worden: `409 personal_required` |
 | `GET /bonzaiwork/brains/:workspaceId/status` | client | `BrainStatus` |
 | `GET /bonzaiwork/brains/:workspaceId/files` | client | de bestanden van de gedeelde laag van een project: `{ files: [{ path, bytes, updatedAt }] }`, met `path` relatief aan de laag (zonder `_gedeeld/`; in de werkmap staat het bestand onder `_gedeeld/<path>`, en `readFile` leest het daar) en `updatedAt` in ms. Alleen wat het team vastlegde, zoals het nu op schijf staat, zonder links te volgen; geen pad met een deel dat met een punt begint; hoogstens 1000. `404 brain_not_found` (geen laag), `409 not_shared` (het persoonlijke brein) |
 | `POST /bonzaiwork/brains/:workspaceId/pull` | host | vóór een beurt (max. ~5 s): de gedeelde laag meteen bijwerken, het persoonlijke brein bijwerken (alleen ophalen als er een andere chat in loopt), dan de globale instructies. `{ status, personal, warning, waited }`: `status` is de gedeelde laag van dit project, voor Mijn agent zelf het persoonlijke brein, anders `null`; `personal` het persoonlijke brein, behalve als dat al `status` is |
 | `POST /bonzaiwork/brains/:workspaceId/sync` | host | persoonlijk brein: "Opnieuw proberen"; `409 receive_only` voor een gedeelde laag |
-| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` | client | `{ entries: [{ commit, author, at, title, chatId, files, mine }] }`; `mine`: het e-mailadres van de commit is dat van de ingestelde auteur (het adres zelf komt niet mee; zonder auteur `false`). Persoonlijk brein: de hele geschiedenis, `layer` doet niets. Project (een werkmap direct in `10 Projects/`, fase 6, H1): `own` is de geschiedenis van het persoonlijke brein onder de werkmap, met alleen de `files` daaronder (`409 personal_missing`); `shared` (de standaard) is die van de kloon (`409 not_shared` zonder laag). Anders `404 brain_not_found` |
+| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` | client | `{ entries: [{ commit, author, at, title, chatId, files, mine, kind }] }`; `kind` (fase 7, B1.5): de soort van de vastlegging, zodat de app de regel zelf maakt met de naam van de notitie uit `files` (`null`: een beurt van een chat, een deling van een kaart of iets anders; toon dan `title`). Zie "Codes voor de zinnen van de app". `mine`: het e-mailadres van de commit is dat van de ingestelde auteur (het adres zelf komt niet mee; zonder auteur `false`). Persoonlijk brein: de hele geschiedenis, `layer` doet niets. Project (een werkmap direct in `10 Projects/`, fase 6, H1): `own` is de geschiedenis van het persoonlijke brein onder de werkmap, met alleen de `files` daaronder (`409 personal_missing`); `shared` (de standaard) is die van de kloon (`409 not_shared` zonder laag). Anders `404 brain_not_found` |
 | `POST /bonzaiwork/brains/:workspaceId/resolve` | host | persoonlijk brein: `{ strategy: "keep-mine-apart" }`, of `{ strategy: "ai" }` → `{ files, by, prompt, status }`: de app start een chat met `prompt`; `409 receive_only` voor een gedeelde laag |
 | `POST /bonzaiwork/brains/:workspaceId/repair` | host | "Herstellen" na een fout (config, remote, herschreven geschiedenis) |
 | `PUT /bonzaiwork/brains/:workspaceId/excluded` | host | `{ folders }`: uitgesloten mappen (persoonlijk brein; `409 receive_only` voor een gedeelde laag) |
@@ -511,16 +529,110 @@ type BrainStatus = {
 | `POST /bonzaiwork/brains/:workspaceId/restore` | host | persoonlijk brein: `{ commit, path? }`: notitie terugzetten, of zonder `path` de beurt terugdraaien; `409 receive_only` voor een gedeelde laag |
 | `POST /bonzaiwork/brains/:workspaceId/shared/restore` | host | fase 6 (H3): één notitie van de gedeelde laag terug naar haar versie van vóór `commit`; het team krijgt dat, als één commit met de vaste titel "Notitie teruggezet". Verzoek `{ commit, path, seen }`, met `seen` de bovenste regel van de gedeelde geschiedenis die de app toonde (A3) → `200 { commit }`. De app vraagt eerst een bevestiging. Fouten: `400 invalid_body`, `404 commit_not_found` (ook als die wijziging deze notitie niet raakte), `409 nothing_to_restore` (de notitie staat al zo), `409 not_shared` / `note_changed` (na `seen` kwam er iets voor deze notitie) / `would_remove` (vóór `commit` bestond ze niet) / `author_missing` / `no_layer`, `409 refused_secret` / `refused_hidden_characters` / `refused_too_large` / `refused_path` / `refused`, `403 read_only` / `no_access`, `503 offline`, `502 share_failed`. De app wacht hooguit 240 s. Een notitie in de eigen geschiedenis van een project zet de app terug met de route hierboven, op het id van het persoonlijke brein (A4: alleen een notitie, nooit een hele beurt) |
 | `GET` / `PUT /bonzaiwork/brains/:workspaceId/reads` | client / host | `{ brains }`: andere breinen die dit project zonder vragen mag raadplegen; de server beantwoordt die vragen |
-| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`) |
+| `GET` / `PUT /bonzaiwork/brains/settings` | client / host | naam en e-mail voor de geschiedenis (`{ author, suggested }`); `suggested` is altijd `null`: de server stelt geen naam voor uit de instellingen van git op de computer (fase 7, C6; R9) |
 | `GET /bonzaiwork/brains/proposals` | client | voorkeuren die de AI voorstelde |
 | `POST /bonzaiwork/brains/proposals/:id` | host | `{ decision: "accept" \| "reject", text? }` |
 | `GET /bonzaiwork/brains/shares` | client | `{ shares: [ShareProposal] }`: deelvoorstellen van alle chats (open, bezig, wachtend, en wat afliep). Een afgewezen voorstel staat er niet meer in; een open voorstel en een uitkomst gaan 24 uur later weg, behalve een conflict of fout waarvan de eigen versie niet in de werkmap kon (dan is dit de enige kopie). Een voorstel staat alleen in de chat met zijn `chatId` |
 | `POST /bonzaiwork/brains/proposals/share_…` | host | dezelfde route als de voorkeuren; een id met `share_` ervoor: `{ decision: "accept" \| "reject", version }` → `200 { share }` (ook bij `conflict`, `failed`, `waiting`: dat is een uitkomst, geen fout). Fouten: `400 invalid_decision`, `400 version_missing`, `404 proposal_not_found`, `409 share_changed`, `409 share_decided`, `409 author_missing`, `403 read_only`. Het antwoord komt als het delen klaar is (versturen wacht hoogstens 60 s per poging, drie pogingen). Afwijzen kan in `open` en `waiting` en geeft `{ share }` met `state: "rejected"` en lege `notes` |
 
-Een deelvoorstel (`ShareProposal`, `backend/types.ts`): `{ id: "share_<12 hex>", projectId, chatId, title, notes: [{ path, content, previous, appends }], version, author: { name, email } \| null, at, state, outcome }`.
+Een deelvoorstel (`ShareProposal`, `backend/types.ts`): `{ id: "share_<12 hex>", projectId, chatId, title, notes: [{ path, content, previous, appends }], version, author: { name, email } \| null, at, state, outcome, waitingFor }`. `waitingFor` (fase 7, A48): waarop een voorstel in `waiting` wacht, `"connection"` (geen verbinding) of `"layer"` (de laag is er even niet, bijvoorbeeld omdat de werkmap ontbreekt); `null` in elke andere toestand.
 `notes` hebben het pad in de gedeelde laag (zonder `_gedeeld/`) en de hele nieuwe tekst; `previous` is de tekst van het team bij het voorstel (`null`: nieuwe notitie); `notes` is leeg in het antwoord op een afwijzing. `author` is wat bij Instellingen staat, nooit een gok (`null`: nog niet ingesteld, dan `409 author_missing`). `state` is `open`, `sharing`, `waiting`, `shared`, `conflict`, `failed` of `rejected`.
-`outcome` (`null` zolang `open`): `{ at, commit, problem, path, line, by, keptIn, later }`; `problem` is `conflict`, `secret`, `too_large`, `unsafe_path`, `not_clean`, `read_only`, `no_access`, `layer_gone`, `hidden_characters` of `unknown` (een code die de app niet kent, leest hij als `unknown`); `hidden_characters`: in de tekst van het team (meestal bij een aanvulling op `taken.md`, een hub of `_system/Index.md`) staat een teken dat BonzaiWork niet doorlaat, op `path` en `line` van de notitie van het team: wie het daar zette, moet het weghalen; `secret` met `path` `null`: de sleutel stond in het pad of de titel (dan wordt het pad niet herhaald); `layer_gone`: de laag is losgekoppeld (een werkmap die even ontbreekt, laat `open` en `waiting` staan); `keptIn` is de map in de werkmap waar de eigen versies staan (`Niet gedeeld/<stempel>`); `later`: de uitkomst kwam na het wachten op verbinding. `version` gaat bij het besluit mee terug: hij dekt project, titel, per notitie pad, tekst en de versie van het team waarop hij voortbouwt, én de `author` op de kaart (`shareVersion` in `packages/bonzaiwork-brains/src/share.ts`); bij `sharing` en `waiting` is `author` wie klikte, en met die naam gaat het later. Verandert de naam of het e-mailadres na het tonen, dan geeft het akkoord `409 share_changed`: haal na `setAuthor` het voorstel opnieuw op en stuur de nieuwe `version`. `content` is precies de bytes die gaan: regeleinden zijn `\n` en de tekst eindigt op een regeleinde, behalve als `previous` helemaal `\r\n` had (dan overal `\r\n`); een losse `\r` en andere tekens die niets tonen of de leesrichting omdraaien (stuurtekens behalve regeleinde en tab, U+200B, U+2060, U+FEFF, U+202A–202E, U+2066–2069, alles wat Unicode als onzichtbaar te negeren telt (`Default_Ignorable_Code_Point`, zoals U+034F en de variatiekiezers, behalve U+FE0E/U+FE0F direct na een emoji en in een keycap), vullers die blanco tonen zoals U+3164 en U+2800, …; U+200D alleen tussen twee emoji; in `path` ook geen combinerend teken op niets of twee keer hetzelfde) komen in `content` en `path` niet voor. Een vergelijking per regel van `previous` en `content` zegt dus hetzelfde als de bytes; laat bij een `previous` met gemengde regeleinden een regel die alleen in `\r` verschilt als gewijzigd zien. Bij `appends` krijgt het team de tekst van het team met daarbij precies de regels die de kaart als toevoeging toonde. `state` `waiting`: na de klik was er geen verbinding; het gaat vanzelf na het eerstvolgende geslaagde bijwerken van de laag (`outcome.later`). Na een herstart van de server verstuurt hij niets zonder een nieuwe klik, en kijkt hij niets na: een voorstel dat wachtte of bezig was, staat weer `open` (met `at` van dat moment; de kaart komt terug en het staat in "Voor jou"). Een `sharing` of `waiting` van vóór de herstart bestaat dus niet meer. Kwam de inhoud toch al bij het team aan, dan is de uitkomst van de nieuwe klik `shared` (er valt niets te schrijven; een regel van een aanvulling komt er niet twee keer). De server stuurt codes, de app maakt de zinnen. Server: `src/sharing.ts` (opslag en stappen), `BrainSync.sendToTeam` (vastleggen en versturen).
+`outcome` (`null` zolang `open`): `{ at, commit, problem, path, line, by, keptIn, later }`; `problem` is `conflict`, `secret`, `too_large`, `unsafe_path`, `not_clean`, `read_only`, `no_access`, `layer_gone`, `hidden_characters`, `restarted` of `unknown` (een code die de app niet kent, leest hij als `unknown`); `restarted` (fase 7, A49): goedgekeurd vóór een herstart en daarna niet verstuurd (het verliep, of een nieuw voorstel in dezelfde chat verving het), de eigen versie staat in `keptIn`; `hidden_characters`: in de tekst van het team (meestal bij een aanvulling op `taken.md`, een hub of `_system/Index.md`) staat een teken dat BonzaiWork niet doorlaat, op `path` en `line` van de notitie van het team: wie het daar zette, moet het weghalen; `secret` met `path` `null`: de sleutel stond in het pad of de titel (dan wordt het pad niet herhaald); `layer_gone`: de laag is losgekoppeld (een werkmap die even ontbreekt, laat `open` en `waiting` staan); `keptIn` is de map in de werkmap waar de eigen versies staan (`Niet gedeeld/<stempel>`); `later`: de uitkomst kwam na het wachten op verbinding. `version` gaat bij het besluit mee terug: hij dekt project, titel, per notitie pad, tekst en de versie van het team waarop hij voortbouwt, én de `author` op de kaart (`shareVersion` in `packages/bonzaiwork-brains/src/share.ts`); bij `sharing` en `waiting` is `author` wie klikte, en met die naam gaat het later. Verandert de naam of het e-mailadres na het tonen, dan geeft het akkoord `409 share_changed`: haal na `setAuthor` het voorstel opnieuw op en stuur de nieuwe `version`. `content` is precies de bytes die gaan: regeleinden zijn `\n` en de tekst eindigt op een regeleinde, behalve als `previous` helemaal `\r\n` had (dan overal `\r\n`); een losse `\r` en andere tekens die niets tonen of de leesrichting omdraaien (stuurtekens behalve regeleinde en tab, U+200B, U+2060, U+FEFF, U+202A–202E, U+2066–2069, alles wat Unicode als onzichtbaar te negeren telt (`Default_Ignorable_Code_Point`, zoals U+034F en de variatiekiezers, behalve U+FE0E/U+FE0F direct na een emoji en in een keycap), vullers die blanco tonen zoals U+3164 en U+2800, …; U+200D alleen tussen twee emoji; in `path` ook geen combinerend teken op niets of twee keer hetzelfde) komen in `content` en `path` niet voor. Een vergelijking per regel van `previous` en `content` zegt dus hetzelfde als de bytes; laat bij een `previous` met gemengde regeleinden een regel die alleen in `\r` verschilt als gewijzigd zien. Bij `appends` krijgt het team de tekst van het team met daarbij precies de regels die de kaart als toevoeging toonde. `state` `waiting`: na de klik was er geen verbinding; het gaat vanzelf na het eerstvolgende geslaagde bijwerken van de laag (`outcome.later`). Na een herstart van de server verstuurt hij niets zonder een nieuwe klik, en kijkt hij niets na: een voorstel dat wachtte of bezig was, staat weer `open` (met `at` van dat moment; de kaart komt terug en het staat in "Voor jou"). Een `sharing` of `waiting` van vóór de herstart bestaat dus niet meer. Kwam de inhoud toch al bij het team aan, dan is de uitkomst van de nieuwe klik `shared` (er valt niets te schrijven; een regel van een aanvulling komt er niet twee keer). De server stuurt codes, de app maakt de zinnen. Server: `src/sharing.ts` (opslag en stappen), `BrainSync.sendToTeam` (vastleggen en versturen).
 | `* /bonzaiwork/brains/mcp` | lokaal token | de breinen-MCP, alleen voor de engine |
+
+#### Codes voor de zinnen van de app (fase 7, B1.3)
+
+De server geeft bij elke toestand en elke fout die de app toont een code; de app kiest per code een hele zin uit haar
+tekstbestanden, met de gegevens op hun plek. De zin van de server blijft meekomen als terugval voor een code die de
+app niet kent; laat hem dan alleen achter "Technische details" zien. Bestaande codes en routes zijn niet hernoemd.
+
+`BrainStatus.errorCode`, met `errorData` en de zin in `error`. Zonder verbinding (`offline`, `unreachable`) is `state`
+`offline`; bij `read_only` is hij `read_only` (persoonlijk brein); bij `conflict`, `merging`, `merge_unfinished` en een
+`secret` tijdens samenvoegen is hij `conflict`; de rest is `error`. Een gedeelde laag (`kind: "project"`) heeft
+alleen `error` en `offline`.
+
+| `errorCode` | `errorData` | Zin van de server nu (`error`) |
+|---|---|---|
+| `host_unknown` | – | De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem. |
+| `host_changed` | – | De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt. |
+| `no_access` | – | Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat. |
+| `key_locked` | – | Je SSH-sleutel is vergrendeld. Ontgrendel hem in je sleutelhanger of voeg hem toe met ssh-add. (Windows: Je SSH-sleutel is vergrendeld. Zet in Services de 'OpenSSH Authentication Agent' aan en voeg je sleutel toe met ssh-add.) |
+| `not_found` | – | Dit brein bestaat niet (meer) op deze plek. Controleer de link. |
+| `read_only` | – | Je kunt dit brein lezen maar niet wijzigen. Je wijzigingen blijven op deze laptop; vraag de beheerder om schrijfrechten. |
+| `rejected` | – | Iemand anders deelde net een wijziging. Probeer het zo opnieuw. |
+| `ssh_missing` | – | SSH ontbreekt op deze computer. Installeer de OpenSSH-client. (Windows: SSH ontbreekt op deze computer. Zet 'OpenSSH-client' aan via Instellingen > Optionele onderdelen.) |
+| `unknown` | – | Bijwerken lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder. |
+| `offline` | – | persoonlijk brein: Geen verbinding. Je wijzigingen worden gedeeld zodra je weer online bent. Gedeelde laag: Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent. |
+| `unreachable` | – | persoonlijk brein: De server van dit brein is niet bereikbaar. Je wijzigingen worden gedeeld zodra hij terug is. Gedeelde laag: De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is. |
+| `config_changed` | – | De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen. |
+| `remote_changed` | – | Dit brein wijst naar een andere plek dan waar je het vandaan haalde. Bijwerken is gestopt; kies Herstellen. |
+| `branch_changed` | – | Dit brein staat op een andere versie dan de gedeelde. Bijwerken is gestopt; kies Herstellen. |
+| `history_rewritten` | – | De gedeelde geschiedenis van dit brein is buiten BonzaiWork om herschreven. Er is niets verstuurd; vraag de beheerder wat er gebeurde. |
+| `conflict` | – (`conflictFiles`, `conflictBy`) | Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt. |
+| `merging` | – (`conflictFiles`) | Beide versies staan in de notities; een chat voegt ze samen. Daarna deelt BonzaiWork weer. |
+| `merge_unfinished` | `count` | In <count> notities staan nog twee versies. Laat de AI het opnieuw doen, of voeg ze zelf samen. |
+| `secret` | `secrets: [{ path, reason, line }]` | Niet gedeeld: <path> (<reason>, regel <line>) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw. (bij meer bestanden: "Niet gedeeld: <n> bestanden lijken …: <path> (<reason>, regel <line>); …") |
+| `local_changes` | `paths` | Bijwerken wacht: <pad> is hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders. |
+| `not_a_file` | `paths` | Bijwerken wacht: <pad> is hier geen gewone notitie meer maar een snelkoppeling, en die deelt BonzaiWork niet. Maak er weer een gewone notitie van, of haal de snelkoppeling weg, en probeer het opnieuw. |
+| `incoming_refused` | `path`, `refusal` | Bijwerken gestopt: er kwam <wat> binnen in je agent (<path>). BonzaiWork neemt dat niet over, <waarom>. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw. (bij `refusal: "excluded"` een eigen zin: Bijwerken gestopt: op een ander apparaat is een notitie gemaakt of gewijzigd in een map die je op dit apparaat hebt uitgesloten (<path>). BonzaiWork neemt die hier niet over, want wat in een uitgesloten map staat, gaat niet heen en weer. Er is niets bijgewerkt en niets verloren. Wil je die map op dit apparaat toch delen, haal hem dan weg bij Uitgesloten mappen. Wil je hem nergens delen, sluit dezelfde map dan ook uit op het andere apparaat en deel daar. Probeer het daarna opnieuw.) |
+| `incoming_too_large` | `path`, `limitBytes` | Bijwerken gestopt: er kwam een notitie binnen in je agent die groter is dan <limitBytes> (<path>). BonzaiWork neemt die niet over, want zo grote bestanden deelt BonzaiWork ook zelf niet. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw. |
+| `incoming_over_local` | `path` | Bijwerken wacht: er komt een notitie binnen op een plek waar op deze computer al iets staat dat niet gedeeld wordt (<path>). Er is niets bijgewerkt en niets overschreven. Verplaats het hier naar een andere plek, of haal de notitie in je privérepo weg, en probeer het opnieuw. |
+| `keep_failed` | – | Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw. |
+| `keep_too_much` | `found: { files, bytes }`, `limit: { files, bytes }` | Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (<found.files> bestanden; hoogstens <limit.files> bestanden). Er is niets weggehaald en niets bijgewerkt. Kopieer eerst wat je wilt houden uit _gedeeld naar je eigen map. Haal daarna de gedeelde laag weg bij het project en voeg hem opnieuw toe: dan staat er weer precies wat het team deelt. |
+| `keep_unsafe_name` | `path` | Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een bestand met een naam die BonzaiWork niet veilig kan bewaren (<path>). Er is niets weggehaald en niets bijgewerkt. Geef het in _gedeeld een naam zonder \ of onzichtbare tekens, of haal het weg, en probeer het opnieuw. |
+| `keep_folder_in_place` | `path` | Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (<path>). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw. |
+
+`BrainStatus.notices`, met de zin in `warnings` op dezelfde plek. `folder` is relatief aan het persoonlijke brein
+(`kept_copies`) of aan de werkmap van het project (`kept_shared`, A28: wat buiten BonzaiWork om in de kopie van het
+team gewijzigd was; de laatste kopie, tot de server stopt).
+
+| `code` | Gegevens | Zin van de server nu (`warnings`) |
+|---|---|---|
+| `kept_copies` | `folder` | Wat niet gedeeld kon worden, staat bewaard in <folder>/ (alleen op deze laptop). |
+| `kept_shared` | `folder` | Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden, in <folder>/. De teamkennis is weer zoals het team hem deelt. |
+| `not_restored` | – | Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, het staat in een map die niet gedeeld wordt, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is. |
+| `not_reverted` | – | Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is, in een map staat die niet gedeeld wordt, of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug. |
+| `revert_conflict` | – | Deze beurt is niet zomaar terug te draaien: er is daarna nog aan dezelfde notities gewerkt. Zet de notities een voor een terug. |
+
+De job van "Gedeelde laag toevoegen" (`problem`) en "Verbinding testen" (`problem`) hadden al een code; deze zinnen
+van de server zijn in fase 7 veranderd, de codes niet:
+
+| Route en veld | Code | Zin van de server nu |
+|---|---|---|
+| `jobs/:jobId` `problem` | `read_only` | De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten. (A14: een lege plek die het inrichten weigert) |
+| `jobs/:jobId` `problem` | `unknown` | Ophalen lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder. |
+| `check-remote` `problem` | `offline` | Er is geen verbinding. Controleer of je online bent. |
+| `check-remote` `problem` | `unreachable` | De server van dit brein is niet bereikbaar. |
+| `check-remote` `problem` | `unknown` | De link testen lukte niet. Controleer de link en probeer het opnieuw. |
+
+`history` `kind` (B1.5, A9, A34). Persoonlijk brein: uit wat BonzaiWork zelf in de vastlegging zet (een vastlegging
+van vóór fase 7 heeft geen soort). Gedeelde laag: uit de vaste titels; wat naar het team gaat, is niet veranderd.
+
+| `kind` | Waar | Titel van de server nu (`title`) |
+|---|---|---|
+| `own` | persoonlijk brein | Eigen wijzigingen (een eigen wijziging buiten een chat: Obsidian, Vandaag, een eigen skill) |
+| `project_made` | persoonlijk brein | Project gemaakt (A9) |
+| `note_restored` | persoonlijk brein | `<notitie> teruggezet` (A34; was "Teruggezet: <pad>"); het pad staat in `files` |
+| `turn_reverted` | persoonlijk brein | `Teruggedraaid: <titel van de beurt>` |
+| `setup` | gedeelde laag | Brein ingericht |
+| `todo_done` | gedeelde laag | Taak afgevinkt |
+| `todo_open` | gedeelde laag | Taak weer open |
+| `todo_shared` | gedeelde laag | Taak gedeeld |
+| `note_restored` | gedeelde laag | Notitie teruggezet; het pad staat in `files` |
+
+Een deelvoorstel: `outcome.problem` `restarted` (A49) en `waitingFor` `connection` / `layer` (A48), zie hierboven; voor
+een uitkomst geeft de server geen zin (de app maakt ze).
+
+`GET /bonzaiwork/brains` `link` (A27, A29); de server geeft er geen zin bij (alleen in de log):
+
+| Veld | Waarde | Betekenis |
+|---|---|---|
+| `blockedBy` | `link_taken` | In de werkmap staat een eigen map `_gedeeld`: de teamkennis is niet gekoppeld; de gebruiker hernoemt die map |
+| `blockedBy` | `config_invalid` | De `opencode.jsonc` van de werkmap is geen geldige JSONC: instructies, skills en commando's van het team zijn niet toegevoegd |
+| `skipped[].reason` | `runs_shell`, `reference`, `config_variable`, `not_text`, `link`, `head`, `too_large`, `too_many`, `name`, `name_taken`, `no_skill_md` | Waarom een skill of commando van het team niet geladen wordt: het voert iets uit (`runs_shell`: een shell-aanroep; `reference`: een `@`-verwijzing; `config_variable`: `{file:…}` of `{env:…}`), het is geen gewone tekst of heeft een bestand dat dat niet is (`not_text`, `link`, `head`: een kop die geen YAML is of een BOM), te groot of te veel, een ongeldige naam, een naam die al van de app of van de gebruiker is, of een skill zonder `SKILL.md` |
+
+Zinnen die de AI aan de gebruiker doorgeeft (`SHARE_MESSAGES.noLayer`, `.unreadable` in `messages.ts`, B1.12) staan
+niet in de app; ze spreken van teamkennis (C4) en wijzen naar "de instellingen van het project, bij Brein".
 
 Het persoonlijke brein met een eigen repository deelt en neemt aan volgens één regel op het pad (delen-op-verzoek
 fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Niet gedeeld en niet aangenomen worden: wat
