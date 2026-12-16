@@ -389,3 +389,42 @@ describe("demo: ?opslag= laat zien wat de server bij het starten in zijn eigen b
     expect((await brainsFor("").list()).storage).toEqual([]);
   });
 });
+
+describe("demo: een server met een andere sleutel (G96)", () => {
+  const brainsFor = (search: string) => createDemoBrains({ now: Date.now(), storageKey: `sleutel-test-${search}-${Math.random()}`, search, empty: false, projectPath: (projectId) => `/p/${projectId}` });
+  const offertes = async (api: ReturnType<typeof brainsFor>) => (await api.list()).brains.find((brain) => brain.projectId === "p-offertes");
+
+  it("?brein=sleutel: bevestigen met wat de kaart toonde werkt het brein bij", async () => {
+    const api = brainsFor("?brein=sleutel");
+    const keys = (await offertes(api))?.status.errorData?.hostKeys;
+    expect(keys?.offered.length).toBe(1);
+    expect(await api.confirmHostKey("p-offertes", keys?.offered ?? [])).toMatchObject({ kind: "confirmed", status: { state: "synced", errorCode: null } });
+  });
+
+  it("?brein=sleutel-anders: de server biedt nu iets anders aan; met dat opnieuw vergelijken werkt", async () => {
+    const api = brainsFor("?brein=sleutel-anders");
+    const shown = (await offertes(api))?.status.errorData?.hostKeys?.offered ?? [];
+    const answer = await api.confirmHostKey("p-offertes", shown);
+    if (answer.kind !== "mismatch") throw new Error("expected a mismatch");
+    expect(answer.offered).not.toEqual(shown);
+    expect((await offertes(api))?.status.errorCode).toBe("host_changed");
+    expect(await api.confirmHostKey("p-offertes", answer.offered)).toMatchObject({ kind: "confirmed" });
+  });
+
+  it("?brein=sleutel-al: de sleutel was niet veranderd", async () => {
+    const api = brainsFor("?brein=sleutel-al");
+    expect(await api.confirmHostKey("p-offertes", ["x"])).toEqual({ kind: "not_changed" });
+    expect((await offertes(api))?.status.errorCode).toBeNull();
+  });
+
+  it("?brein=sleutel-leeg: niets aangeboden; ?brein=sleutel-onbekend: niet na te gaan", async () => {
+    expect((await offertes(brainsFor("?brein=sleutel-leeg")))?.status.errorData?.hostKeys?.offered).toEqual([]);
+    expect((await offertes(brainsFor("?brein=sleutel-onbekend")))?.status.errorData).toBeNull();
+  });
+
+  it("weigert een server te vertrouwen die al bekend is (host_known)", async () => {
+    const api = brainsFor("");
+    await api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"]);
+    await expect(api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"])).rejects.toMatchObject({ code: "host_known", status: 409 });
+  });
+});

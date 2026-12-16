@@ -16,6 +16,7 @@ import { href } from "~/lib/router";
 
 import { useBrainAction } from "./actions";
 import { attentionKind, brainRecovery, noteTitle, stoppedSentence } from "./model";
+import { HostKeyConfirm, useHostChange } from "./host-key";
 import { ServerSaid } from "./problem-line";
 import { ShareCard } from "./share-card";
 import { shareForChat } from "./share-model";
@@ -62,6 +63,8 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   const { busy, run, brains } = useBrainAction(props.projectId);
   const merge = useMergeWithAi(props.projectId);
   const startChat = useStartChat(props.projectId);
+  // A server with another key (G96): its own sentence, and the confirmation when there is something to compare.
+  const host = useHostChange(brain?.status ?? null);
   if (!brain) return null;
   const { status } = brain;
   const kind = attentionKind(status);
@@ -131,9 +134,11 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
       icon={<CircleAlert />}
       title={copy.attention.brain.error}
-      state={stopped.sentence}
+      state={host ? host.sentence : stopped.sentence}
       actions={
-        recover || askAgent ? (
+        host?.keys ? (
+          <HostKeyConfirm projectId={props.projectId} hostKeys={host.keys} />
+        ) : recover || askAgent ? (
           <>
             {askAgent ? (
               <Button variant="primary" disabled={disabled} onClick={askAgent}>
@@ -152,7 +157,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       }
       link={link}
     >
-      <ServerSaid sentence={stopped.sentence} detail={stopped.detail} />
+      <ServerSaid sentence={host ? host.sentence : stopped.sentence} detail={stopped.detail} />
     </Callout>
   );
 }

@@ -1289,6 +1289,8 @@ export const copy = {
       state: (host: string) => `De server ${host} meldt zich met een andere code dan BonzaiWork kende. Vertrouw hem alleen als je beheerder zegt dat de nieuwe code de goede is.`,
       /** Nothing was offered: there is nothing to confirm, the administrator has to look (G96). */
       nothingOffered: (host: string) => `De server ${host} meldt zich anders dan eerst, maar geeft nu geen code. Vraag je beheerder wat er aan de hand is; tot dan wordt er niets bijgewerkt.`,
+      /** `errorData` is null while the server checks the keys in the background (a few seconds; G96). */
+      checking: "BonzaiWork gaat na met welke code de server zich nu meldt. Tot dan wordt er niets bijgewerkt.",
       title: (host: string) => `Server ${host} vertrouwen?`,
       body: "Vergelijk de nieuwe code met wat je beheerder je geeft. Daarna werkt BonzaiWork weer met deze server; de oude code vervalt.",
       offered: "Code die de server nu geeft",

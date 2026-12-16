@@ -11,6 +11,7 @@ import {
   type BrainStatus,
   type DreamingSettings,
   type HistoryAuthor,
+  type HostKeys,
   type PreferenceProposal,
   type ProjectFile,
   type ShareNote,
@@ -93,6 +94,19 @@ type DemoBrains = {
 };
 
 
+/** What the demo's server offers and knew (G96): invented codes, each a line of `ssh-keygen -l`. */
+const DEMO_HOST_KEYS: HostKeys = {
+  host: "gitlab.com",
+  offered: ["256 SHA256:Q7dKx2mVb9LrT4wNc8pHs1yFe6ZuJ3aGo5iEk0tXnRw gitlab.com (ED25519)"],
+  known: ["256 SHA256:eUXGGm1YGsMAS7vkcx6JOJdOGHPem5gQp4taiCfCLB8 gitlab.com (ED25519)"],
+};
+/** What the server offers at the confirmation with `?brein=sleutel-anders`: not what the card showed. */
+const DEMO_OTHER_KEY = "256 SHA256:Hb3nV8qLw2YtR6sKd9mPf1cXz4uEa7gJo0iTk5yNrWe gitlab.com (ED25519)";
+
+function hostChanged(hostKeys: HostKeys): Partial<BrainStatus> {
+  return { state: "error", errorCode: "host_changed", errorData: { hostKeys }, error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." };
+}
+
 /** What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. */
 const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus> }> = {
   conflict: {
@@ -113,6 +127,18 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
       error: "Niet gedeeld: 30 Resources/Klantmails.md (een sleutel, regel 4) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.",
     },
   },
+  // A server that presents itself with another key (G96): `sleutel` for the team knowledge of "Offertes 2026",
+  // `sleutel-eigen` for Mijn agent's own place online, `sleutel-anders` (the server offers yet another key at the
+  // confirmation: host_key_mismatch), `sleutel-leeg` (it offers none: nothing to confirm), `sleutel-al` (the key had not
+  // changed after all: host_not_changed), `sleutel-nagaan` (the server checks the keys for a few seconds first) and
+  // `sleutel-onbekend` (it could not check them).
+  sleutel: { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
+  "sleutel-eigen": { on: "personal", patch: { ...hostChanged(DEMO_HOST_KEYS), remote: "git@gitlab.com:bonzai-demo/mijn-agent.git" } },
+  "sleutel-anders": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
+  "sleutel-leeg": { on: "shared", patch: hostChanged({ ...DEMO_HOST_KEYS, offered: [] }) },
+  "sleutel-al": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
+  "sleutel-nagaan": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
+  "sleutel-onbekend": { on: "shared", patch: { ...hostChanged(DEMO_HOST_KEYS), errorData: null } },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
 };
@@ -132,6 +158,8 @@ const STORAGE_SWITCHES: Record<string, readonly StorageNotice[]> = {
 };
 
 const HOUR_MS = 60 * MIN;
+/** How long the demo's server checks the keys of a changed server in the background (`?brein=sleutel-nagaan`). */
+const HOST_CHECK_MS = 8_000;
 const DAY_MS = 24 * HOUR_MS;
 
 /** How long a click on the share card takes, and how long a wait for a connection lasts before it ends. */
@@ -331,6 +359,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   };
   const view = (projectId: string): BrainStatus => {
     const { path: _path, ...status } = brain(projectId);
+    // Like the server, the keys are checked in the background first: until then `errorData` is null (G96).
+    if (switchState === "sleutel-nagaan" && status.errorCode === "host_changed" && Date.now() - input.now < HOST_CHECK_MS) return structuredClone({ ...status, errorData: null });
     return structuredClone(status);
   };
   /** The personal brain whose project exists (a brain without its project is not listed). */
@@ -502,6 +532,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const name = url.replace(/\.git$/, "").split(/[/:]/).filter(Boolean).at(-1) ?? "";
       if (!/^(https?:\/\/|git@|ssh:\/\/)/.test(url.trim()) || !name) return { ok: false, sshUrl: null, name: null, problem: "link", message: "", host: null };
       if (url.includes("geen-toegang")) return { ok: false, sshUrl: url, name, problem: "no_access", message: "Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat.", host: null };
+      // A server that presents itself with another key than BonzaiWork knows: no way to confirm it while adding (G96).
+      if (url.includes("veranderd")) return { ok: false, sshUrl: url, name, problem: "host_changed", message: "De server meldt zich anders dan eerst.", host: null };
       if (url.includes("vergrendeld")) return { ok: false, sshUrl: url, name, problem: "key_locked", message: "Je SSH-sleutel is vergrendeld. Ontgrendel hem in je sleutelhanger of voeg hem toe met ssh-add.", host: null };
       if (!/gitlab\.com|github\.com/.test(url) && !state.verified[`host:${url.split("/")[2] ?? url}`]) {
         return { ok: false, sshUrl: url, name, problem: "host_unknown", message: "De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem.", host: { name: url.split("/")[2] ?? url, fingerprints: ["256 SHA256:Gm8Kp2c7yQ0iXv1sTbL4N9dWfE3hJ6aR5uZoP8qYwC0 (ED25519)"] } };
@@ -510,8 +542,35 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     async trustHost(url) {
       await later();
-      state.verified[`host:${url.split("/")[2] ?? url}`] = true;
+      const host = `host:${url.split("/")[2] ?? url}`;
+      // Like the server: only a server BonzaiWork has no key for yet (a second click, a second window).
+      if (state.verified[host]) throw new BackendError("host_known", copy.errors.server.host_known, 409);
+      state.verified[host] = true;
       save();
+    },
+    async confirmHostKey(projectId, fingerprints) {
+      await later(600);
+      const found = brain(projectId);
+      if (!fingerprints.length) throw new BackendError("invalid_body", copy.errors.server.refused(400), 400);
+      const keys = found.errorCode === "host_changed" ? (found.errorData?.hostKeys ?? null) : null;
+      const settle = () => {
+        Object.assign(found, { state: "synced", errorCode: null, errorData: null, error: null, lastSyncAt: Date.now() });
+        save();
+      };
+      if (!keys || switchState === "sleutel-al") {
+        // Nothing ever happens by itself: the key had not changed, the status is read again.
+        if (keys) settle();
+        return { kind: "not_changed" };
+      }
+      // `?brein=sleutel-anders`: the server offers yet another key than the card showed; nothing changes.
+      if (switchState === "sleutel-anders" && keys.offered[0] !== DEMO_OTHER_KEY) {
+        found.errorData = { hostKeys: { ...keys, offered: [DEMO_OTHER_KEY] } };
+        save();
+        return { kind: "mismatch", offered: [DEMO_OTHER_KEY] };
+      }
+      if (fingerprints.join("\n") !== keys.offered.join("\n")) return { kind: "mismatch", offered: [...keys.offered] };
+      settle();
+      return { kind: "confirmed", status: view(projectId) };
     },
     async addShared(projectId, url) {
       await later();

@@ -529,7 +529,18 @@ export type BrainErrorData = {
   count?: number;
   found?: { files: number; bytes: number };
   limit?: { files: number; bytes: number };
+  /** `host_changed` (G96): the server, what it offers now and what was known, each a line of `ssh-keygen -l`. */
+  hostKeys?: HostKeys;
 };
+
+/** `host` as known_hosts names it (`[host]:port` for another port); `offered` empty: the server offered nothing. */
+export type HostKeys = { host: string; offered: string[]; known: string[] };
+
+/**
+ * The answer to confirming a server's new key (G96): stored, and the brain's status after it; the server offers
+ * something else now than what was shown (`mismatch`, nothing changed); or the key had not changed (`not_changed`).
+ */
+export type HostKeyAnswer = { kind: "confirmed"; status: BrainStatus } | { kind: "mismatch"; offered: string[] } | { kind: "not_changed" };
 
 /** Advice beside a brain (B1.3): copies kept apart (`folder` relative to the brain or the werkmap), or a way back that was not taken. */
 export type BrainNotice =
@@ -896,6 +907,11 @@ export interface Backend {
     /** Stores an unknown host after the user compared its fingerprint. */
     trustHost(url: string, fingerprints: string[]): Promise<void>;
     /**
+     * G96: trusts the new key of the server of a brain whose status is `host_changed`, with exactly the `offered` the
+     * app showed. Errors: brain_not_found, invalid_body.
+     */
+    confirmHostKey(projectId: string, fingerprints: string[]): Promise<HostKeyAnswer>;
+    /**
      * "Gedeelde laag toevoegen": the server fetches the team's brain into its own folder and links it
      * to this project when done. Same jobId while one runs for this project.
      * Errors: link_*, workspace_not_found, personal_missing, not_a_project_folder, already_shared.
@@ -1078,6 +1094,8 @@ export class BackendError extends Error {
     readonly status: number | null = null,
     /** The server's own (English) sentence, for logs; never shown. */
     readonly detail: string | null = null,
+    /** The whole body of the answer, for a code that carries more (`host_key_mismatch { offered }`). */
+    readonly data: unknown = null,
   ) {
     super(message);
     this.name = "BackendError";

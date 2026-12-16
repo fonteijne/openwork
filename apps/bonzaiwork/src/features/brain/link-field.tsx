@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, ShieldQuestion } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import type { RemoteCheck } from "~/backend/types";
+import { BackendError, type RemoteCheck } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Field, Input } from "~/components/ui/field";
@@ -89,9 +89,13 @@ export function BrainLinkField(props: {
     try {
       await backend.brains.trustHost(url.trim(), fingerprints);
     } catch (error) {
-      setFailure(errorText(error));
-      setBusy(false);
-      return;
+      // Trusted meanwhile (a second click, another window, another project on the same server): test again and go
+      // on when the link works. A key that changed since then says so after the test; adding has no way to confirm it (G96).
+      if (!(error instanceof BackendError && error.code === "host_known")) {
+        setFailure(errorText(error));
+        setBusy(false);
+        return;
+      }
     }
     setBusy(false);
     tested.current = null;

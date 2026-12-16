@@ -12,6 +12,7 @@ import { problemCopy } from "~/copy/problems";
 
 import { toast } from "~/components/ui/toast";
 
+import { HOST_CHECK_WAIT_MS } from "./host-key";
 import { BrainTab } from "./brain-tab";
 import { fetchProblem } from "./use-add-shared";
 
@@ -193,6 +194,40 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => document.querySelector('[data-testid="brain-link-ok"]') !== null);
   });
 
+  it("zegt na host_known en een nieuwe test dat de server zich met een andere code meldt, zonder te bevestigen (G96)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.host_known, 409));
+    const check = vi.spyOn(backend.brains, "checkRemote");
+    check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_unknown", message: "", host: { name: "git.voorbeeld.nl", fingerprints: ["256 SHA256:x (ED25519)"] } });
+    check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_changed", message: "", host: null });
+    await render(backend, "p-website");
+    const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+    if (!input) throw new Error("link field missing");
+    type(input, "https://git.voorbeeld.nl/team/kennis");
+    act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    await until(() => document.querySelector('[data-testid="brain-host"]') !== null);
+    act(() => button(copy.brain.hostConfirm)?.click());
+    await until(() => alertText() === problemCopy.link.sentences.host_changed);
+    expect(document.querySelector('[data-testid="brain-host"]')).toBeNull();
+  });
+
+  it("gaat na host_known verder als de verbinding goed is (G96)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.host_known, 409));
+    const check = vi.spyOn(backend.brains, "checkRemote");
+    check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_unknown", message: "", host: { name: "git.voorbeeld.nl", fingerprints: ["256 SHA256:x (ED25519)"] } });
+    check.mockResolvedValueOnce({ ok: true, sshUrl: "git@git.voorbeeld.nl:team/kennis.git", name: "kennis", empty: false });
+    await render(backend, "p-website");
+    const input = document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]');
+    if (!input) throw new Error("link field missing");
+    type(input, "https://git.voorbeeld.nl/team/kennis");
+    act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
+    await until(() => document.querySelector('[data-testid="brain-host"]') !== null);
+    act(() => button(copy.brain.hostConfirm)?.click());
+    await until(() => document.querySelector('[data-testid="brain-link-ok"]') !== null);
+    expect(alertText()).toBe("");
+  });
+
   it("zegt waarom het ophalen mislukte, uit de code van de server, en probeert de tweede keer opnieuw op te halen", async () => {
     const backend = demo();
     await render(backend, "p-website");
@@ -280,10 +315,17 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
 
   it("biedt bij een server die zich anders meldt geen Opnieuw proberen: dat lost niets op; de zin zegt wie beslist (A24)", async () => {
     window.history.replaceState({}, "", "/?brein=fout");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const backend = demo();
     await render(backend, "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
-    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(problemCopy.status.sentences.host_changed);
+    // The server could not check the keys (`errorData` stays null): after a while the sentence without codes (G96).
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.checking);
+    await act(async () => {
+      vi.advanceTimersByTime(HOST_CHECK_WAIT_MS);
+    });
+    vi.useRealTimers();
+    await until(() => document.querySelector('[data-testid="brain-error"]')?.textContent?.includes(problemCopy.status.sentences.host_changed) ?? false);
     // De zin van de server alleen achter Technische details (B1.3).
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).not.toContain("Synchroniseren");
     expect(button(copy.brain.retry)).toBeNull();
@@ -305,6 +347,52 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(problemCopy.status.sentences.unreachable);
     act(() => button(copy.brain.retry)?.click());
     await until(() => document.querySelector('[data-testid="brain-error"]') === null);
+  });
+
+  it("laat een veranderde sleutel van de server bevestigen, pas na het vergelijken van de codes (G96, P8)", async () => {
+    window.history.replaceState({}, "", "/?brein=sleutel");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="host-key-open"]') !== null);
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.state("gitlab.com"));
+    // Not the filled primary, and no Enter on the card: nothing is trusted before the codes were on screen.
+    expect(document.querySelector('[data-testid="host-key-open"]')?.className).not.toContain("bg-primary ");
+    expect(document.querySelector('[data-testid="brain-error"]')?.getAttribute("aria-keyshortcuts")).toBeNull();
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-open"]')?.click());
+    await until(() => document.querySelector('[data-testid="host-key-offered"]') !== null);
+    expect(document.querySelector('[data-testid="host-key-offered"]')?.textContent).toContain("SHA256:Q7dKx2");
+    expect(document.querySelector('[data-testid="host-key-known"]')?.textContent).toContain("SHA256:eUXGG");
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-confirm"]')?.click());
+    await until(() => document.querySelector('[data-testid="brain-error"]') === null);
+  });
+
+  it("toont een nieuwe code als de server intussen iets anders aanbiedt, en verandert dan niets (G96)", async () => {
+    window.history.replaceState({}, "", "/?brein=sleutel-anders");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="host-key-open"]') !== null);
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-open"]')?.click());
+    await until(() => document.querySelector('[data-testid="host-key-confirm"]') !== null);
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-confirm"]')?.click());
+    await until(() => document.querySelector('[data-testid="host-key-mismatch"]') !== null);
+    expect(document.querySelector('[data-testid="host-key-offered"]')?.textContent).toContain("SHA256:Hb3nV8");
+    expect(document.querySelector('[data-testid="brain-error"]')).not.toBeNull();
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-confirm"]')?.click());
+    await until(() => document.querySelector('[data-testid="brain-error"]') === null);
+  });
+
+  it("zegt zonder aangeboden code dat er niets te bevestigen valt, zonder knop (G96)", async () => {
+    window.history.replaceState({}, "", "/?brein=sleutel-leeg");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.nothingOffered("gitlab.com"));
+    expect(document.querySelector('[data-testid="host-key-open"]')).toBeNull();
+  });
+
+  it("zegt dat het nagaan bezig is zolang de server de sleutels nog nagaat, zonder knop (G96)", async () => {
+    window.history.replaceState({}, "", "/?brein=sleutel-onbekend");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+    expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.checking);
+    expect(document.querySelector('[data-testid="host-key-open"]')).toBeNull();
   });
 
   it("zegt bij instellingen die buiten BonzaiWork veranderden wat Herstellen terugzet, en dat de notities blijven (A24)", async () => {

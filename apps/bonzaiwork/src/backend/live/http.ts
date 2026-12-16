@@ -127,7 +127,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     const detail = said ?? str(payload, "message") ?? str(payload, "error");
     // First the app's sentence for the code; the server's only for a code the app does not know.
     const message = pick(SERVER_MESSAGES, code) ?? said ?? copy.errors.server.refused(response.status);
-    throw new BackendError(code, message, response.status, detail);
+    throw new BackendError(code, message, response.status, detail, payload);
   }
   return payload;
 }

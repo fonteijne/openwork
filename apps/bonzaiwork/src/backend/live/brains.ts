@@ -98,6 +98,9 @@ function readErrorData(value: unknown): BrainErrorData | null {
   if (found) data.found = found;
   const limit = amount("limit");
   if (limit) data.limit = limit;
+  const keys = field(value, "hostKeys");
+  const host = str(keys, "host");
+  if (host) data.hostKeys = { host, offered: strings(field(keys, "offered")), known: strings(field(keys, "known")) };
   return data;
 }
 
@@ -301,6 +304,19 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       }
     },
     trustHost: async (url, fingerprints) => void (await req("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints }, ...host })),
+    async confirmHostKey(projectId, fingerprints) {
+      try {
+        // Storing the key updates the brain right away (and Mijn agent sends what waited): give it the time of an update.
+        const payload = await req(`${brain(projectId)}/host-key`, { method: "POST", body: { fingerprints }, ...host, timeoutMs: 120_000 });
+        const status = readBrainStatus(field(payload, "status"));
+        if (!status) throw new BackendError("invalid_response", "De server gaf geen stand van het brein terug.");
+        return { kind: "confirmed", status };
+      } catch (failure) {
+        if (failure instanceof BackendError && failure.code === "host_key_mismatch") return { kind: "mismatch", offered: strings(field(failure.data, "offered")) };
+        if (failure instanceof BackendError && failure.code === "host_not_changed") return { kind: "not_changed" };
+        throw failure;
+      }
+    },
     async addShared(projectId, url) {
       const payload = await req(`${brain(projectId)}/shared`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 });
       const jobId = str(payload, "jobId");

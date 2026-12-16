@@ -272,3 +272,25 @@ describe("what the server found in its own files (G82, G89)", () => {
     expect((await brains.list()).storage).toEqual([]);
   });
 });
+
+describe("a server with another key (G96)", () => {
+  const keys = { host: "[git.example]:2222", offered: ["256 SHA256:nieuw git.example (ED25519)"], known: ["256 SHA256:oud git.example (ED25519)"] };
+
+  it("reads hostKeys from errorData; null while the server still checks", () => {
+    expect(readBrainStatus({ state: "error", kind: "shared", errorCode: "host_changed", errorData: { hostKeys: keys } })?.errorData).toEqual({ hostKeys: keys });
+    expect(readBrainStatus({ state: "error", kind: "shared", errorCode: "host_changed", errorData: null })?.errorData).toBeNull();
+  });
+
+  it("confirms with exactly what was shown, and gives the status of the answer", async () => {
+    const { brains, calls } = client({ "/bonzaiwork/brains/w1/host-key": { status: { state: "synced", kind: "shared" } } });
+    expect(await brains.confirmHostKey("w1", keys.offered)).toMatchObject({ kind: "confirmed", status: { state: "synced" } });
+    expect(calls[0]?.options).toMatchObject({ method: "POST", body: { fingerprints: keys.offered } });
+  });
+
+  it("gives what the server offers now on a mismatch, and says when the key had not changed", async () => {
+    const mismatch = client({ "/bonzaiwork/brains/w1/host-key": new BackendError("host_key_mismatch", "x", 409, null, { code: "host_key_mismatch", offered: ["256 SHA256:anders"] }) });
+    expect(await mismatch.brains.confirmHostKey("w1", keys.offered)).toEqual({ kind: "mismatch", offered: ["256 SHA256:anders"] });
+    const same = client({ "/bonzaiwork/brains/w1/host-key": new BackendError("host_not_changed", "x", 409) });
+    expect(await same.brains.confirmHostKey("w1", keys.offered)).toEqual({ kind: "not_changed" });
+  });
+});

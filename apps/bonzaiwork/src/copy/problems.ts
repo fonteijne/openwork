@@ -29,7 +29,7 @@ export const problemCopy = {
       not_found: "Op deze link staat niets. Controleer de link, of vraag je beheerder om de goede.",
       unreachable: "De server van deze link is niet bereikbaar. Probeer het later opnieuw.",
       offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
-      host_changed: "De server van deze link meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
+      host_changed: "De server van deze link meldt zich met een andere code dan BonzaiWork kent. Vraag je beheerder of dat klopt.",
       ssh_missing: MISSING_PART,
     } satisfies Record<string, string>,
     /** Problems that are a lock, not a failure. */
