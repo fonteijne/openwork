@@ -326,7 +326,7 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     const { backend } = stub([share()]);
     const real = backend.brains.list;
     vi.spyOn(backend.brains, "list").mockImplementation(async () =>
-      (await real()).map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "error", errorCode: "no_access" } } : brain)),
+      ({ storage: [], brains: (await real()).brains.map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "error", errorCode: "no_access" } } : brain)) }),
     );
     await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
     await ready();
@@ -804,10 +804,10 @@ describe("de kaart staat alleen in de chat van het voorstel", () => {
 
   it("verbergt de herstelkaart van het brein niet: die komt eerst, het voorstel daarna (B11)", async () => {
     const { backend } = stub([share({ chatId: "c1" })]);
-    const brains = await backend.brains.list();
+    const { brains } = await backend.brains.list();
     const broken = brains.map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "error" as const, error: "Bijwerken is gestopt." } } : brain));
     expect(broken.some((brain) => brain.projectId === "p-offertes")).toBe(true);
-    const failing: Backend = { ...backend, brains: { ...backend.brains, list: async () => structuredClone(broken) } };
+    const failing: Backend = { ...backend, brains: { ...backend.brains, list: async () => ({ brains: structuredClone(broken), storage: [] }) } };
     await mount(
       failing,
       <>

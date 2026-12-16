@@ -298,6 +298,8 @@ export type AttentionItem =
       at: number;
     }
   | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
+  /** A file of the server's own that it could not read at its start (G82, G89); `lost` shows at the first start instead. */
+  | { kind: "storage"; notice: StorageNotice; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
   /** A share proposal (delen op verzoek, fase 5): one still open, or one whose outcome came while the person was away. */
   | { kind: "share"; share: ShareProposal; at: number }
@@ -305,7 +307,7 @@ export type AttentionItem =
   | { kind: "world"; item: DayItem; at: number };
 
 /** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
-export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "share", "world", "chat_failed", "routine", "brain", "proposal"];
+export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "share", "world", "chat_failed", "routine", "brain", "storage", "proposal"];
 const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>["reason"][] = ["needs_attention", "failed", "missed"];
 
 /**
@@ -325,6 +327,11 @@ export function sortAttention(items: AttentionItem[]): AttentionItem[] {
   return [...items].sort((a, b) => rank(a) - rank(b) || b.at - a.at);
 }
 
+/** What "Voor jou" shows of the server's own files (G82, G89): every notice but `lost`, which the first start says. */
+export function storageAttention(storage: readonly StorageNotice[], at: number): AttentionItem[] {
+  return storage.filter((notice) => notice.code !== "lost").map((notice) => ({ kind: "storage", notice, at }));
+}
+
 /** How long a share's outcome stays on "Voor jou" (and in the chat) after it came. */
 export const SHARE_OUTCOME_VISIBLE_MS = 24 * 60 * 60_000;
 
@@ -339,7 +346,8 @@ export function shareAttention(shares: readonly ShareProposal[], projects: Reado
   for (const share of shares) {
     if (!projects.has(share.projectId)) continue;
     if (share.state === "open") items.push({ kind: "share", share, at: share.at });
-    else if ((share.state === "conflict" || share.state === "failed") && share.outcome?.later && now - share.outcome.at < SHARE_OUTCOME_VISIBLE_MS) {
+    // An outcome that came while away; also a proposal that failed without a click, after a restart (G89: no notes).
+    else if ((share.state === "conflict" || share.state === "failed") && share.outcome && (share.outcome.later || share.notes.length === 0) && now - share.outcome.at < SHARE_OUTCOME_VISIBLE_MS) {
       items.push({ kind: "share", share, at: share.outcome.at });
     }
   }
@@ -557,6 +565,19 @@ export type HarnessInfo = {
  * technical, the app never shows or opens it.
  */
 export type Brain = { projectId: string; path: string; status: BrainStatus; link: BrainLink | null };
+
+/** A file of the server's own that it could not (wholly) read at its start (G82, G89). */
+export type StorageFile = "brains.json" | "shares.json" | "proposals.json";
+/**
+ * What the server did with it: `restored` (brains.json: the last good version is used, nothing lost), `lost`
+ * (brains.json: no good version, the list is empty; the folders are still there), `kept_aside` (shares.json,
+ * proposals.json: put aside, what was in it is not listed), `not_saved` (could not be read or put aside: changes
+ * are not kept until a restart).
+ */
+export type StorageCode = "restored" | "lost" | "kept_aside" | "not_saved";
+export type StorageNotice = { file: StorageFile; code: StorageCode };
+/** `GET /bonzaiwork/brains`: every brain, and what the server found at its start in its own files (empty after a normal start). */
+export type BrainList = { brains: Brain[]; storage: StorageNotice[] };
 
 /** What made a change, as the server names it (B1.5, A9, A34): the app makes the line from it and the note's name. */
 export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
@@ -869,7 +890,7 @@ export interface Backend {
   };
 
   brains: {
-    list(): Promise<Brain[]>;
+    list(): Promise<BrainList>;
     /** Checks the link and access before cloning ("Verbinding testen"). */
     checkRemote(url: string): Promise<RemoteCheck>;
     /** Stores an unknown host after the user compared its fingerprint. */

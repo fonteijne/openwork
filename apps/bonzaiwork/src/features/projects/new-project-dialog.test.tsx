@@ -209,7 +209,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     const made = await projectsNamed(backend, "offertes-team");
     expect(made).toHaveLength(1);
     expect(made[0]?.path).toBe("/Users/demo/BonzaiWork/Mijn agent/10 Projects/offertes-team");
-    expect((await backend.brains.list()).find((brain) => brain.projectId === made[0]?.id)).toMatchObject({ status: { kind: "shared" }, path: `/Users/demo/.bonzaiwork/shared/${made[0]?.id}` });
+    expect((await backend.brains.list()).brains.find((brain) => brain.projectId === made[0]?.id)).toMatchObject({ status: { kind: "shared" }, path: `/Users/demo/.bonzaiwork/shared/${made[0]?.id}` });
   });
 
   it("zegt bij een lege plek vooraf dat BonzaiWork er de basis van een teambrein in zet", async () => {
@@ -232,7 +232,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     // wacht op een andere link, en zegt dat (review-a 6); de link die mislukte staat nog in het veld.
     const made = await projectsNamed(backend, "geen-brein");
     expect(made).toHaveLength(1);
-    expect((await backend.brains.list()).some((brain) => brain.projectId === made[0]?.id)).toBe(false);
+    expect((await backend.brains.list()).brains.some((brain) => brain.projectId === made[0]?.id)).toBe(false);
     expect(create()?.disabled).toBe(true);
     expect(textOf()).toContain(copy.ui2.global.newProject.otherLink);
     expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.value).toBe(SSH("geen-brein"));
@@ -247,7 +247,7 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     act(() => create()?.click());
     await until(() => window.location.hash.includes("brein"));
     expect(await projectsNamed(backend, "geen-brein")).toHaveLength(1);
-    expect((await backend.brains.list()).filter((brain) => brain.projectId === made[0]?.id)).toHaveLength(1);
+    expect((await backend.brains.list()).brains.filter((brain) => brain.projectId === made[0]?.id)).toHaveLength(1);
   });
 
   it("zegt dat het ophalen werd onderbroken als de server herstartte, en gaat bij de tweede poging verder zonder tweede project", async () => {
@@ -274,8 +274,8 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     expect(made).toHaveLength(1);
     // Niets opent zich meer; de server is nog bezig, en koppelt zelf.
     expect(window.location.hash).not.toContain("brein");
-    expect((await backend.brains.list()).some((brain) => brain.projectId === made[0]?.id)).toBe(false);
-    await until(async () => (await backend.brains.list()).some((brain) => brain.projectId === made[0]?.id));
+    expect((await backend.brains.list()).brains.some((brain) => brain.projectId === made[0]?.id)).toBe(false);
+    await until(async () => (await backend.brains.list()).brains.some((brain) => brain.projectId === made[0]?.id));
     expect(window.location.hash).not.toContain("brein");
   });
 

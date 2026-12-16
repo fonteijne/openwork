@@ -6,6 +6,7 @@ import {
   type Backend,
   type Brain,
   type BrainHistoryEntry,
+  type BrainList,
   type BrainState,
   type BrainStatus,
   type DreamingSettings,
@@ -15,6 +16,7 @@ import {
   type ShareNote,
   type ShareOutcome,
   type ShareProposal,
+  type StorageNotice,
 } from "../types";
 import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
@@ -38,7 +40,8 @@ import { authorMissingError, type DemoTeamActionKind, ownHistory, restoreRefusal
  * `?delen=<uitkomst>` decides what a click on a share card ends in (delen op verzoek, fase 5): `conflict`
  * (a colleague changed a note just before), `wacht` (no connection: it waits, and ends in a conflict after
  * a while), `geweigerd` (no right to send to the team), `geheim` (something that looks like a password), and
- * `naam` (no name and email set: the card asks for them). Without it the click shares.
+ * `naam` (no name and email set: the card asks for them). Without it the click shares. `herstart` starts with a
+ * proposal that failed without a click after a restart (G89): no notes, no copy.
  *
  * Links to try in "Gedeelde laag toevoegen": `geen-brein` (not a team brain), `onderbroken` (the
  * first fetch is lost, like a restart of the server), `mislukt` (the first fetch has no
@@ -112,6 +115,20 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
+};
+
+/**
+ * `?opslag=<geval>`: what the server says it found at its start in a file of its own (G82, G89). `hersteld`
+ * (brains.json unreadable, the last good version used), `kwijt` (brains.json unreadable without a good version: no brain
+ * is listed, the first start opens), `delen-opzij` and `voorkeuren-opzij` (shares.json or proposals.json put aside),
+ * `niet-bewaard` (brains.json could not be put aside: nothing is kept until a restart).
+ */
+const STORAGE_SWITCHES: Record<string, readonly StorageNotice[]> = {
+  hersteld: [{ file: "brains.json", code: "restored" }],
+  kwijt: [{ file: "brains.json", code: "lost" }],
+  "delen-opzij": [{ file: "shares.json", code: "kept_aside" }],
+  "voorkeuren-opzij": [{ file: "proposals.json", code: "kept_aside" }],
+  "niet-bewaard": [{ file: "brains.json", code: "not_saved" }],
 };
 
 const HOUR_MS = 60 * MIN;
@@ -214,7 +231,14 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
           { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in de offerte voor de bakkerij.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
         ]
         : [],
-    shares: [],
+    // `?delen=herstart`: an open proposal that no longer met the rules after a restart (G89): failed without a click,
+    // no notes and no copy, so the chat and Voor jou say why, without a button.
+    shares: delen === "herstart"
+      ? [{
+        id: "share_0000demo0001", projectId: DEMO_BRAINS.offertes, chatId: "c-index", title: "Prijsindexatie 2027", notes: [], at: now - 30 * MIN, state: "failed", waitingFor: null, waitUntil: null,
+        outcome: { at: now - 5 * MIN, commit: null, problem: "secret", path: null, line: null, by: null, keptIn: null, later: false },
+      }]
+      : [],
     verified: {},
     dreaming: state === "dromen" ? { enabled: true, coveredUntil: now - 6 * 60 * MIN } : { enabled: false, coveredUntil: null },
     ownSkills: [{ name: "klantmail-schrijven", description: "Een klantmail in mijn toon, kort en zonder jargon", content: "# Klantmail\n\n1. Begin met de kern.\n2. Eén vraag per mail.\n" }],
@@ -267,10 +291,18 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const switchState = params.get("brein");
   const shareSwitch = params.get("delen");
   const noAuthor = params.get("taak") === "geen-auteur";
-  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}${noAuthor ? ".geen-auteur" : ""}`;
+  // What the server found at its start in its own files (G82, G89); `kwijt` also starts without any brain, like the server.
+  const storageSwitch = params.get("opslag");
+  const storage: readonly StorageNotice[] = STORAGE_SWITCHES[storageSwitch ?? ""] ?? [];
+  const lost = storage.some((notice) => notice.code === "lost");
+  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}${noAuthor ? ".geen-auteur" : ""}${storageSwitch ? `.opslag-${storageSwitch}` : ""}`;
   const stored = readLocalJson(key);
   const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 7;
-  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch, noAuthor);
+  const fresh = () => {
+    const seeded = seed(input.now, switchState, input.empty, shareSwitch, noAuthor);
+    return lost ? { ...seeded, brains: {} } : seeded;
+  };
+  const state: DemoBrains = valid(stored) ? stored : fresh();
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
   const jobs = new Map<string, Job>();
@@ -459,10 +491,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   };
 
   return {
-    async list(): Promise<Brain[]> {
+    async list(): Promise<BrainList> {
       await later(120);
       // A brain without its project (the empty demo, a removed project) is not listed.
-      return Object.entries(state.brains).flatMap(([projectId, entry]) => (input.projectPath(projectId) === null ? [] : [{ projectId, path: entry.path, status: view(projectId), link: entry.kind === "shared" ? { state: "linked" as const, blockedBy: null, skipped: [] } : null }]));
+      const brains: Brain[] = Object.entries(state.brains).flatMap(([projectId, entry]) => (input.projectPath(projectId) === null ? [] : [{ projectId, path: entry.path, status: view(projectId), link: entry.kind === "shared" ? { state: "linked" as const, blockedBy: null, skipped: [] } : null }]));
+      return { brains, storage: [...storage] };
     },
     async checkRemote(url) {
       await later(700);

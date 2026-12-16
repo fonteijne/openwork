@@ -24,6 +24,9 @@ import {
   type ShareProblem,
   type ShareProposal,
   type ShareState,
+  type StorageCode,
+  type StorageFile,
+  type StorageNotice,
   type UnsharedReason,
 } from "../types";
 
@@ -120,6 +123,16 @@ export function readBrainLink(value: unknown): BrainLink | null {
       return (kind === "skill" || kind === "command") && name ? [{ kind, name }] : [];
     }),
   };
+}
+
+const STORAGE_FILES: readonly StorageFile[] = ["brains.json", "shares.json", "proposals.json"];
+const STORAGE_CODES: readonly StorageCode[] = ["restored", "lost", "kept_aside", "not_saved"];
+
+/** One file of the server's own it could not read at its start (G82, G89); an unknown file or code is left out. */
+export function readStorageNotice(value: unknown): StorageNotice[] {
+  const file = STORAGE_FILES.find((entry) => entry === str(value, "file"));
+  const code = STORAGE_CODES.find((entry) => entry === str(value, "code"));
+  return file && code ? [{ file, code }] : [];
 }
 
 const HISTORY_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted", "setup", "todo_done", "todo_open", "todo_shared"];
@@ -257,11 +270,13 @@ export function createBrainsClient(req: Request): Backend["brains"] {
   const brain = (projectId: string) => `/bonzaiwork/brains/${enc(projectId)}`;
   return {
     async list() {
-      return list(await req("/bonzaiwork/brains"), "brains").flatMap((entry) => {
+      const payload = await req("/bonzaiwork/brains");
+      const brains = list(payload, "brains").flatMap((entry) => {
         const projectId = str(entry, "workspaceId");
         const status = readBrainStatus(field(entry, "status"));
         return projectId && status ? [{ projectId, path: str(entry, "path") ?? "", status, link: readBrainLink(field(entry, "link")) }] : [];
       });
+      return { brains, storage: list(payload, "storage").flatMap(readStorageNotice) };
     },
     async checkRemote(url): Promise<RemoteCheck> {
       try {

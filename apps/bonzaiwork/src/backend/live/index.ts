@@ -3,8 +3,10 @@ import {
   PROJECT_COLORS,
   shareAttention,
   sortAttention,
+  storageAttention,
   type AppStatus,
   type AttentionItem,
+  type BrainList,
   type AuditEntry,
   type Backend,
   type Capabilities,
@@ -285,12 +287,12 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Skills for every project live in Mijn agent. A server with brains always has it; one without says so. */
   async function personalAgentId(what: string): Promise<string> {
     if (!capabilities.harness) throw unsupported(what);
-    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+    const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
     if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 404);
     return personal.projectId;
   }
   /** Without brains on the server there is no personal brain to keep. */
-  const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, () => brains.list()) : Promise.resolve());
+  const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, async () => (await brains.list()).brains) : Promise.resolve());
   const brains = createBrainsClient(req);
   /**
    * The shared layer's files. The route answers 404 for a project without a layer and 409 for the
@@ -608,7 +610,7 @@ export async function createLiveBackend(): Promise<Backend> {
     const [perProject, routines, brainList, proposals, shares] = await Promise.all([
       Promise.all(projects.map(({ entry, projectMeta }) => attentionOf(entry, projectMeta).catch((): AttentionItem[] => []))),
       routinesList(null).catch((): Routine[] => []),
-      capabilities.brains ? brains.list().catch(() => []) : Promise.resolve([]),
+      capabilities.brains ? brains.list().catch((): BrainList => ({ brains: [], storage: [] })) : Promise.resolve<BrainList>({ brains: [], storage: [] }),
       capabilities.brains ? brains.proposals().catch(() => []) : Promise.resolve([]),
       capabilities.brains ? brains.shares().catch(() => []) : Promise.resolve([]),
     ]);
@@ -624,11 +626,12 @@ export async function createLiveBackend(): Promise<Backend> {
         items.push({ kind: "routine", projectId: routine.projectId, routineId: routine.id, name: routine.name, reason: "missed", detail: null, model: routine.model, at: run.scheduledAt });
       }
     }
-    for (const brain of brainList) {
+    for (const brain of brainList.brains) {
       const state = brain.status.state;
       if (!live.has(brain.projectId) || (state !== "conflict" && state !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
     }
+    items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     items.push(...shareAttention(shares, live, Date.now()));
     return sortAttention(items);

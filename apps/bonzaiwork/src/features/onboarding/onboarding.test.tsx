@@ -78,7 +78,7 @@ const button = () => document.querySelector<HTMLButtonElement>('[data-testid="li
 const alertText = () => [...document.querySelectorAll('[role="alert"]')].map((node) => node.textContent ?? "").join(" | ");
 
 async function snapshot(backend: Backend) {
-  const [projects, brains] = await Promise.all([backend.projects.list(), backend.brains.list()]);
+  const [projects, { brains }] = await Promise.all([backend.projects.list(), backend.brains.list()]);
   return { projects, personal: brains.filter((brain) => brain.status.kind === "personal") };
 }
 

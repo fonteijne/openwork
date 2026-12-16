@@ -34,12 +34,14 @@ export function attentionKey(item: AttentionItem): string {
       return `share:${item.share.id}:${item.share.state}`;
     case "world":
       return `world:${item.item.key}`;
+    case "storage":
+      return `storage:${item.notice.file}:${item.notice.code}`;
   }
 }
 
 export function attentionProjectId(item: AttentionItem): string | null {
   if (item.kind === "share") return item.share.projectId;
-  return item.kind === "proposal" || item.kind === "world" ? null : item.projectId;
+  return item.kind === "proposal" || item.kind === "world" || item.kind === "storage" ? null : item.projectId;
 }
 
 /** Since when "Terwijl je weg was" counts on this device; a first visit looks back one day. */

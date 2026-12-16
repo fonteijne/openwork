@@ -130,7 +130,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => button(copy.brain.shared.adding)?.disabled === true);
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
     expect(button(copy.brain.tab.updateNow)).not.toBeNull();
-    expect((await backend.brains.list()).find((brain) => brain.projectId === "p-website")?.status.kind).toBe("shared");
+    expect((await backend.brains.list()).brains.find((brain) => brain.projectId === "p-website")?.status.kind).toBe("shared");
   });
 
   it("zegt bij een lege plek vooraf dat BonzaiWork de teamkennis inricht, en noemt de handeling inrichten (A4)", async () => {
@@ -200,7 +200,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     act(() => button(copy.brain.shared.add)?.click());
     // Bij deze oorzaak is de volgende stap een andere link (A3).
     await until(() => alertText() === copy.brain.shared.problems.sentences.not_a_brain);
-    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
+    expect((await backend.brains.list()).brains.some((brain) => brain.projectId === "p-website")).toBe(false);
     // De verbinding werkte bij de test, niet bij het ophalen: "Verbinding werkt" staat er niet meer boven (A2).
     expect(document.querySelector('[data-testid="brain-link-ok"]')).toBeNull();
     // The same link can be tested again from here (K6).
@@ -212,7 +212,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => alertText() === copy.brain.shared.problems.sentences.offline);
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
-    expect((await backend.brains.list()).filter((brain) => brain.projectId === "p-website")).toHaveLength(1);
+    expect((await backend.brains.list()).brains.filter((brain) => brain.projectId === "p-website")).toHaveLength(1);
   });
 
   it("zegt dat het ophalen werd onderbroken, en gaat met een nieuwe poging verder", async () => {
@@ -274,7 +274,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].filter((entry) => entry.textContent?.trim() === copy.brain.shared.remove).at(-1);
     act(() => confirm?.click());
     await until(() => document.querySelector('[data-testid="brain-add-shared"]') !== null);
-    expect((await backend.brains.list()).some((brain) => brain.projectId === "p-offertes")).toBe(false);
+    expect((await backend.brains.list()).brains.some((brain) => brain.projectId === "p-offertes")).toBe(false);
     expect((await backend.projects.list()).some((project) => project.id === "p-offertes")).toBe(true);
   });
 
@@ -291,8 +291,10 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
 
   it("probeert een laag die op een andere fout stopte opnieuw met Opnieuw proberen, dat bijwerkt in plaats van deelt", async () => {
     const backend = demo();
-    const list: Backend["brains"]["list"] = async () =>
-      (await backend.brains.list()).map((brain) => (brain.projectId === "p-offertes" && !retried ? { ...brain, status: { ...brain.status, state: "error", errorCode: "unreachable", error: "x" } } : brain));
+    const list: Backend["brains"]["list"] = async () => ({
+      storage: [],
+      brains: (await backend.brains.list()).brains.map((brain) => (brain.projectId === "p-offertes" && !retried ? { ...brain, status: { ...brain.status, state: "error", errorCode: "unreachable", error: "x" } } : brain)),
+    });
     let retried = false;
     const prepare: Backend["brains"]["prepare"] = async (projectId, chatId) => {
       retried = true;
@@ -365,8 +367,9 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
 
   it("noemt wat het team niet laadt, wat bewaard is, en een map die in de weg staat, in eigen zinnen (A27, A28, A29)", async () => {
     const backend = demo();
-    const list: Backend["brains"]["list"] = async () =>
-      (await backend.brains.list()).map((brain) =>
+    const list: Backend["brains"]["list"] = async () => ({
+      storage: [],
+      brains: (await backend.brains.list()).brains.map((brain) =>
         brain.projectId === "p-offertes"
           ? {
             ...brain,
@@ -374,7 +377,8 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
             link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }, { kind: "command", name: "opschonen", reason: "reference" }] },
           }
           : brain,
-      );
+      ),
+    });
     await render({ ...backend, brains: { ...backend.brains, list } }, "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-state-rows"]') !== null);
     const rows = document.querySelector('[data-testid="brain-state-rows"]')?.textContent ?? "";

@@ -125,6 +125,31 @@ export const problemCopy = {
     revert_conflict: "Deze wijziging is niet zomaar ongedaan te maken: daarna is nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
   },
 
+  /**
+   * A file of the server's own it could not (wholly) read at its start (`storage` of the brains list, G82, G89): per
+   * code a title and one sentence with what to do now, per file. `lost` is said at the first start, not on Voor jou.
+   */
+  storage: {
+    titles: {
+      restored: `Mijn agent en je ${TEAM_KNOWLEDGE} zijn hersteld`,
+      kept_aside: "Open voorstellen zijn weg",
+      not_saved: "Wijzigingen worden niet bewaard",
+    },
+    restored: `Het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} was niet te lezen. BonzaiWork gebruikt de laatste goede versie; er is niets verloren.`,
+    kept_aside: {
+      "shares.json": "Het bestand met de voorstellen om te delen was niet te lezen en staat apart. Wat nog openstond, is weg; vraag de agent opnieuw te delen als je dat nog wilt.",
+      "proposals.json": "Het bestand met de voorstellen voor je voorkeuren was niet te lezen en staat apart. Wat nog openstond, is weg; je voorkeuren zelf staan er nog.",
+    },
+    not_saved: {
+      "brains.json": `BonzaiWork kan het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} nu niet bewaren. Start de app opnieuw; wat je tot dan verandert, is daarna weg.`,
+      "shares.json": "BonzaiWork kan de voorstellen om te delen nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg.",
+      "proposals.json": "BonzaiWork kan de voorstellen voor je voorkeuren nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg.",
+    },
+    /** At the first start, after `lost`: the folders are still there, so adding again brings everything back. */
+    lost: `BonzaiWork kon het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} niet lezen. Je mappen en notities staan er nog: maak hieronder Mijn agent opnieuw, en voeg daarna bij je projecten de ${TEAM_KNOWLEDGE} opnieuw toe. Dan is alles terug.`,
+    understood: "Begrepen",
+  },
+
   /** Why the team knowledge is not (wholly) in the project (a brain's `link.blockedBy`, A29). */
   linkBlocked: {
     link_taken: `Er staat al een eigen map met de naam ${SHARED_FOLDER} in dit project. Geef die map een andere naam; daarna komt de ${TEAM_KNOWLEDGE} erbij.`,

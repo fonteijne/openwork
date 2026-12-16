@@ -4,8 +4,10 @@ import {
   BackendError,
   shareAttention,
   sortAttention,
+  storageAttention,
   type AppStatus,
   type AttentionItem,
+  type BrainList,
   type Backend,
   type Capabilities,
   type Chat,
@@ -630,7 +632,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
   });
 
-  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, () => brains.list());
+  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, async () => (await brains.list()).brains);
 
   // The to-dos know which projects have a shared layer and write the team's history through the brains (fase 6).
   const today = createDemoToday({
@@ -680,12 +682,13 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       }
     }
     // The brains keep their own state (demo/brains.ts): read them through the same calls screens use.
-    const [brainList, proposals, shares] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => []), brains.shares().catch(() => [])]);
-    for (const brain of brainList) {
+    const [brainList, proposals, shares] = await Promise.all([brains.list().catch((): BrainList => ({ brains: [], storage: [] })), brains.proposals().catch(() => []), brains.shares().catch(() => [])]);
+    for (const brain of brainList.brains) {
       const brainState = brain.status.state;
       if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
     }
+    items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     items.push(...shareAttention(shares, live, Date.now()));
     return items;
@@ -762,7 +765,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const name = input.name.trim();
         if (!name) throw new BackendError("invalid_name", copy.newProject.nameRequired, 400);
         // Like the server: a werkmap in `10 Projects/` of the personal brain, its hub and (with instructions) AGENTS.md.
-        const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+        const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
         if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
         const folder = projectFolderName(name);
         if (!folder.ok) {

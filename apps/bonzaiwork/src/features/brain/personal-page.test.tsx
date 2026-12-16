@@ -98,10 +98,12 @@ describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
 
   it("zegt bij een werkwijze die niet meegaat naar je andere apparaten waarom (A30)", async () => {
     const backend = demo();
-    const list: Backend["brains"]["list"] = async () =>
-      (await backend.brains.list()).map((brain) =>
+    const list: Backend["brains"]["list"] = async () => ({
+      storage: [],
+      brains: (await backend.brains.list()).brains.map((brain) =>
         brain.status.kind === "personal" ? { ...brain, status: { ...brain.status, unshared: [{ path: ".opencode/skills/klantmail-schrijven/SKILL.md", reason: "unreadable_header" }, { path: ".opencode/commands/opruimen.md", reason: "runs_code" }] } } : brain,
-      );
+      ),
+    });
     await render({ ...backend, brains: { ...backend.brains, list } });
     await until(() => document.querySelector('[data-testid="brain-state-rows"]') !== null);
     const rows = document.querySelector('[data-testid="brain-state-rows"]')?.textContent ?? "";
@@ -132,7 +134,7 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
     window.history.replaceState({}, "", "/?brein=geheim");
     try {
       const backend = demo();
-      const status = (await backend.brains.list()).find((brain) => brain.status.kind === "personal")?.status;
+      const status = (await backend.brains.list()).brains.find((brain) => brain.status.kind === "personal")?.status;
       if (!status) throw new Error("seed changed");
       vi.spyOn(backend.brains, "share").mockResolvedValue({ ...status, state: "synced", error: null, errorCode: null, errorData: null, fixInNotes: false });
       await render(backend);

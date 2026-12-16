@@ -1280,6 +1280,23 @@ export const copy = {
     host: (host: string) => `BonzaiWork kent de server ${host} nog niet. Vertrouw hem alleen als je beheerder zegt dat het de goede is.`,
     hostConfirm: "Server vertrouwen",
     hostCode: "Code van de server",
+    /**
+     * A server that presents itself with another code than before (G96, `host_changed`): the same words as an unknown
+     * server, for the team knowledge of a project and for Mijn agent's own place online. The codes go in the
+     * confirmation, so they are seen before anything is trusted (P8, P9).
+     */
+    hostChanged: {
+      state: (host: string) => `De server ${host} meldt zich met een andere code dan BonzaiWork kende. Vertrouw hem alleen als je beheerder zegt dat de nieuwe code de goede is.`,
+      /** Nothing was offered: there is nothing to confirm, the administrator has to look (G96). */
+      nothingOffered: (host: string) => `De server ${host} meldt zich anders dan eerst, maar geeft nu geen code. Vraag je beheerder wat er aan de hand is; tot dan wordt er niets bijgewerkt.`,
+      title: (host: string) => `Server ${host} vertrouwen?`,
+      body: "Vergelijk de nieuwe code met wat je beheerder je geeft. Daarna werkt BonzaiWork weer met deze server; de oude code vervalt.",
+      offered: "Code die de server nu geeft",
+      known: "Code die BonzaiWork kende",
+      /** `409 host_key_mismatch`: the server offers something else than what was shown. */
+      mismatch: "De server geeft nu een andere code dan je net zag. Er is niets veranderd; vergelijk de nieuwe code opnieuw.",
+      trusted: "Server vertrouwd",
+    },
     /** Next to a button that waits for the link (A7): why it is off. */
     linkWaits: {
       empty: "Plak eerst de link die je van je beheerder kreeg",

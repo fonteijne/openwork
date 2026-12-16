@@ -63,7 +63,7 @@ describe("brain status", () => {
         ],
       },
     });
-    expect(await brains.list()).toMatchObject([
+    expect((await brains.list()).brains).toMatchObject([
       { projectId: "w1", link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }] } },
       { projectId: "w2", link: null },
     ]);
@@ -100,7 +100,7 @@ describe("files of a shared layer", () => {
 describe("brains client", () => {
   it("lists brains with their project", async () => {
     const { brains } = client({ "/bonzaiwork/brains": { brains: [{ workspaceId: "w1", path: "/x", status: { state: "synced" } }, { workspaceId: "w2", status: { state: "?" } }] } });
-    const listed = await brains.list();
+    const listed = (await brains.list()).brains;
     expect(listed.map((entry) => [entry.projectId, entry.path, entry.status.state])).toEqual([["w1", "/x", "synced"]]);
   });
 
@@ -253,5 +253,22 @@ describe("share proposals", () => {
   it("passes the server's refusal on", async () => {
     const { brains } = client({ "/bonzaiwork/brains/proposals/": new BackendError("proposal_not_found", "x", 404) });
     await expect(brains.decideShare("share_x", "accept", "abc")).rejects.toMatchObject({ code: "proposal_not_found", status: 404 });
+  });
+});
+
+describe("what the server found in its own files (G82, G89)", () => {
+  it("reads storage beside the brains; an unknown file or code is left out", async () => {
+    const { brains } = client({
+      "/bonzaiwork/brains": {
+        brains: [],
+        storage: [{ file: "brains.json", code: "restored" }, { file: "shares.json", code: "kept_aside" }, { file: "x.json", code: "lost" }, { file: "proposals.json", code: "gone" }],
+      },
+    });
+    expect(await brains.list()).toEqual({ brains: [], storage: [{ file: "brains.json", code: "restored" }, { file: "shares.json", code: "kept_aside" }] });
+  });
+
+  it("is empty after a normal start, also when the server sends none", async () => {
+    const { brains } = client({ "/bonzaiwork/brains": { brains: [] } });
+    expect((await brains.list()).storage).toEqual([]);
   });
 });

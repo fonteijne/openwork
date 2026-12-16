@@ -13,6 +13,7 @@ import { RadioCards } from "~/components/ui/radio-cards";
 import { Select } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { problemCopy } from "~/copy/problems";
 import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
@@ -24,7 +25,8 @@ import { isBrainRead } from "../brain/brain-permission";
 import { stoppedSentence } from "../brain/model";
 import { shareNotice } from "../brain/share-model";
 import { WorldCard } from "../today/world-cards";
-import { lastUserText } from "./model";
+import { attentionKey, lastUserText } from "./model";
+import { closable, markStorageSeen } from "./storage-seen";
 
 const REVERSIBLE = new Set(["edit", "write", "patch"]);
 
@@ -535,6 +537,50 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
 }
 
 // ---------------------------------------------------------------------------
+// The server's own files (G82, G89): what it found at its start, with what to do now
+// ---------------------------------------------------------------------------
+
+function StorageCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "storage" }>; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
+  const { item } = props;
+  const { file, code } = item.notice;
+  const text = problemCopy.storage;
+  // `lost` is said at the first start; a list of breinen that cannot be read is no card of its own here.
+  if (code === "lost") return null;
+  const sentence = code === "restored" ? text.restored : code === "not_saved" ? text.not_saved[file] : file === "brains.json" ? null : text.kept_aside[file];
+  if (sentence === null) return null;
+  const close = closable(item)
+    ? () => {
+        markStorageSeen(attentionKey(item));
+        props.onResolved();
+      }
+    : null;
+  return (
+    <Callout
+      ref={props.cardRef}
+      radius="shell"
+      className={CARD}
+      tabIndex={0}
+      onKeyDown={close ? cardKeys({ enter: close }) : undefined}
+      keyShortcuts={close ? "Enter" : undefined}
+      testId={`attention-storage-${code}`}
+      label={text.titles[code]}
+      tone={code === "not_saved" ? "failure" : "neutral"}
+      icon={<CircleAlert />}
+      title={text.titles[code]}
+      state={sentence}
+      actions={
+        close ? (
+          <Button {...primary(props.isFocal)} onClick={close}>
+            {text.understood}
+            <Kbd>⏎</Kbd>
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Preference proposal (brains plan §7.3)
 // ---------------------------------------------------------------------------
 
@@ -613,7 +659,8 @@ function ShareAttentionCard(props: { isFocal: boolean; item: Extract<AttentionIt
           project={project}
           title={share.title}
           at={props.item.at}
-          extra={notice?.kept ?? copy.share.notes(share.notes.length)}
+          // A proposal that failed without a click after a restart has no notes left to count (G89).
+          extra={notice?.kept ?? (share.notes.length ? copy.share.notes(share.notes.length) : undefined)}
           extraOwnLine={Boolean(notice?.kept)}
         />
       }
@@ -649,5 +696,7 @@ export function AttentionCard(props: AttentionCardProps) {
       return project ? <ShareAttentionCard isFocal={props.isFocal} item={item} project={project} cardRef={props.cardRef} /> : null;
     case "world":
       return <WorldCard isFocal={props.isFocal} item={item.item} onResolved={props.onResolved} cardRef={props.cardRef} />;
+    case "storage":
+      return <StorageCard isFocal={props.isFocal} item={item} onResolved={props.onResolved} cardRef={props.cardRef} />;
   }
 }

@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tans
 import { useCallback } from "react";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, Chat, Page, Project } from "./types";
+import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, Page, Project } from "./types";
 
 export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 
@@ -130,9 +130,21 @@ export function useRefresh() {
 }
 
 /** Every brain with its status; polled, because sharing happens on the server after a turn. */
-export function useBrains() {
+function useBrainList<T>(select: (list: BrainList) => T) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brains, queryFn: () => backend.brains.list(), enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
+  return useQuery({ queryKey: keys.brains, queryFn: () => backend.brains.list(), select, enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
+}
+
+const brainsOf = (list: BrainList) => list.brains;
+const storageOf = (list: BrainList) => list.storage;
+
+export function useBrains() {
+  return useBrainList(brainsOf);
+}
+
+/** What the server found at its start in its own files (G82, G89), from the same list: empty after a normal start. */
+export function useBrainStorage() {
+  return useBrainList(storageOf);
 }
 
 export function useBrain(projectId: string): Brain | null {

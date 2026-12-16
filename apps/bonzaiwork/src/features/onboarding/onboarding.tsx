@@ -1,11 +1,12 @@
 import { useBackend } from "~/backend/context";
-import { useStatus } from "~/backend/queries";
+import { useBrainStorage, useStatus } from "~/backend/queries";
 import { BrandMark } from "~/components/brand";
 import { Chip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Button } from "~/components/ui/button";
 import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
+import { problemCopy } from "~/copy/problems";
 import { navigate } from "~/lib/router";
 
 import { KeyField, NameField, StarterField, focusComposerWhenReady } from "../projects/project-form";
@@ -29,6 +30,8 @@ export function Onboarding() {
   const rememberProject = useUi((state) => state.rememberProject);
   const { draft, begin: start } = useFirstStart();
   const readOnly = status.data?.readOnly ?? false;
+  // The server could not read its list of breinen and had no good version (G82): the folders are still there.
+  const lost = useBrainStorage().data?.some((notice) => notice.code === "lost") ?? false;
   // Every project is a folder in Mijn agent (delen-op-verzoek fase 2, 3): a server without the brains
   // cannot make it, so nothing starts there (no key linked halfway), and the screen says why (P4).
   const brainsOn = backend.capabilities.brains;
@@ -68,6 +71,11 @@ export function Onboarding() {
 
         {/* The one title on the screen (P2), at the UI v2 page-title scale (40px; deliberately above DESIGN.md V1, per the sketches). */}
         <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">{copy.onboarding.title}</h1>
+        {lost ? (
+          <p className="text-base text-foreground" role="status" data-testid="welcome-lost">
+            {problemCopy.storage.lost}
+          </p>
+        ) : null}
 
         <NameField draft={draft} autoFocus size="lg" />
         <StarterField draft={draft} />

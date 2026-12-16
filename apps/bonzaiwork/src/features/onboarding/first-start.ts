@@ -19,7 +19,7 @@ import { useProjectDraft } from "../projects/project-form";
  * is the person's to type once.
  */
 export async function ensurePersonalBrain(backend: Backend, allowedModels: string[] | null): Promise<string> {
-  const brains = await backend.brains.list();
+  const { brains } = await backend.brains.list();
   const existing = brains.find((brain) => brain.status.kind === "personal");
   if (existing) return existing.projectId;
   const projects = await backend.projects.list();

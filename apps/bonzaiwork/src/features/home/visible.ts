@@ -7,6 +7,7 @@ import type { AttentionItem, Project } from "~/backend/types";
 import { useSidebarProjects } from "../projects/use-listed-projects";
 import { withWorld } from "../today/model";
 import { attentionKey, attentionProjectId } from "./model";
+import { forgetStorageSeen, storageSeen } from "./storage-seen";
 
 /** A card that was answered stays gone until the poll agrees, or for this long when it does not. */
 const HIDE_MS = 20_000;
@@ -34,10 +35,17 @@ export function useVisibleAttention(items: readonly AttentionItem[] | undefined,
     return items.filter((item) => {
       const projectId = attentionProjectId(item);
       if (projectId && !projects.has(projectId)) return false;
+      // A notice about the server's own files that was closed is said once (G82, G89).
+      if (item.kind === "storage" && storageSeen(attentionKey(item))) return false;
       const until = hidden.get(attentionKey(item));
       return until === undefined || until < now;
     });
   }, [items, projects, hidden]);
+
+  // A closed notice the server no longer lists is forgotten: the same trouble after a later start is said again.
+  useEffect(() => {
+    if (items) forgetStorageSeen(new Set(items.flatMap((item) => (item.kind === "storage" ? [attentionKey(item)] : []))));
+  }, [items]);
 
   // A hidden key the poll no longer carries can be forgotten.
   useEffect(() => {
