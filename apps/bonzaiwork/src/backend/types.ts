@@ -307,7 +307,8 @@ export type AttentionItem =
   | { kind: "world"; item: DayItem; at: number };
 
 /** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
-export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "share", "world", "chat_failed", "routine", "brain", "storage", "proposal"];
+// A notice about the server's own files comes right after what stops an agent: it is rare and touches every brain (G82).
+export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "storage", "share", "world", "chat_failed", "routine", "brain", "proposal"];
 const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>["reason"][] = ["needs_attention", "failed", "missed"];
 
 /**
