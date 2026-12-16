@@ -1312,7 +1312,8 @@ export const copy = {
     privateRepoLinkNote: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze. Ontkoppelen kan in deze versie nog niet.",
     privateRepoLinked: "Gekoppeld",
     privateRepoActions: "Acties voor je eigen opslag",
-    privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
+    privateRepoUnlink: "Ontkoppelen",
+    privateRepoUnlinkLocked: "Kan nog niet in deze versie.",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
     restoreNoteNamed: (note: string) => `${note} terugzetten naar vóór deze wijziging`,

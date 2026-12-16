@@ -121,8 +121,8 @@ function PrivateRepoRow(props: { brain: Brain; readOnly: boolean }) {
               </Button>
             }
           >
-            <MenuItem icon={<Lock />} disabled>
-              {copy.brain.privateRepoUnlinkLocked}
+            <MenuItem icon={<Lock />} disabled reason={copy.brain.privateRepoUnlinkLocked}>
+              {copy.brain.privateRepoUnlink}
             </MenuItem>
           </Menu>
         }

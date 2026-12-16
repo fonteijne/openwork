@@ -81,9 +81,8 @@ function HistoryRow(props: RowProps) {
               : restorable.map((file) => (
                   props.madeNote(file) ? (
                     // Visible but off, with a lock and why (P4, C5): no confirmation that ends in a refusal (A36).
-                    <MenuItem key={file} icon={<Lock />} disabled>
-                      <span className="block truncate">{copy.brain.restoreNoteNamed(noteName(file))}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{copy.team.restore.madeIt}</span>
+                    <MenuItem key={file} icon={<Lock />} disabled reason={copy.team.restore.madeIt}>
+                      {copy.brain.restoreNoteNamed(noteName(file))}
                     </MenuItem>
                   ) : (
                     <MenuItem key={file} icon={<RotateCcw />} onClick={() => restore(file)}>
