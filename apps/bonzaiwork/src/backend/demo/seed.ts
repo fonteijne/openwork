@@ -1,3 +1,5 @@
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import type {
   AuditEntry,
   Chat,
@@ -20,7 +22,6 @@ import type {
   ToolPart,
   Usage,
 } from "../types";
-import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
 import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";

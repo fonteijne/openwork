@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import type { Backend, Message, QuestionRequest } from "../types";
 import { createDemoBackend } from "./index";
-import { SHARE_QUESTION_HEADER } from "~/features/brain/share-model";
 
 import { NO_SHARED_LAYER_TEXT, planReply, titleFrom, type PlanContext, type Step } from "./replies";
 import { chatWithTwoQuestions, seededChats } from "./seeded-chats";

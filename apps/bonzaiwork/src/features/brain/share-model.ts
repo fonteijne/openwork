@@ -223,12 +223,6 @@ function newestOfChat(shares: readonly ShareProposal[], chatId: string, test: (s
   return found;
 }
 
-/**
- * The heading the share command gives its one question (packages/bonzaiwork-harness, `delen.md`): a question
- * with it is the start of `/delen`, whose "no" is "Niet delen" (A43).
- */
-export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
-
 /** A chat by its project and its id: an id is only unique within its project (see share-declined.ts). */
 const chatKey = (projectId: string, chatId: string) => JSON.stringify([projectId, chatId]);
 

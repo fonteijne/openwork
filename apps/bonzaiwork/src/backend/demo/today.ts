@@ -1,3 +1,4 @@
+import { NOT_A_PLAIN_LINE, TODO_TEXT_MAX } from "@bonzaiwork/policy";
 import {
   DEFAULT_SETTINGS, MAX_SKIPS, addDays, formatTodoLine, localDate, meetingIsNear, parseTodoLine, pickStart, upcomingRows, visibleItems,
   rankTodos, type AgentRound, type DayItem, type DayPlan, type DoneEntry, type Focus, type Meeting, type SentEntry, type TodaySettings, type Todo, type TodayView,
@@ -48,8 +49,6 @@ export type DemoTodayTeam = {
 
 const HOUR = 60 * 60_000;
 const TODO_FILE = "taken.md";
-/** The longest text of a to-do the server shares as one line (TODO_TEXT_MAX in packages/bonzaiwork-today, not exported). */
-const MAX_SHARED_LINE = 500;
 
 /** A version of a line: the same line gives the same version, another line another. */
 function versionOf(line: string): string {
@@ -230,14 +229,14 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     if (own.path !== ownPath(project)) throw teamError("not_in_list");
     // The same checks, in the same order, as the server's preview (A60, A66): the text's length, and the line read back
     // saying what it says here (a second name or date would move). A secret is only refused when it is shared.
-    if (own.text.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
+    if (own.text.length > TODO_TEXT_MAX) throw teamError("refused_too_long");
     // Like the server: an owner the to-do has stays; else your handle in the team (the demo's team knows you as @ik).
     // The kind of date stays as it is, and is read back too.
     const owner = own.owner ?? "ik";
     const line = formatTodoLine({ text: own.text, owner, due: own.due, dueKind: own.dueKind });
     const read = parseTodoLine(line);
     if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamError("refused_content");
-    if (/!\[|<[a-z!/]/i.test(line)) throw teamError("refused_content");
+    if (NOT_A_PLAIN_LINE.test(line)) throw teamError("refused_content");
     const switched = todoSwitchError(input.search);
     // The layer is checked above; what is left of the server's first checks is what `?taak=` asks for.
     if (step === "share" && switched) throw switched;

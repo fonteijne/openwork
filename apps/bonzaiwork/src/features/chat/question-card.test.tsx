@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
@@ -9,7 +10,6 @@ import type { QuestionRequest } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { readDeclined } from "../brain/share-declined";
-import { SHARE_QUESTION_HEADER } from "../brain/share-model";
 import { QuestionCard } from "./interaction-cards";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);

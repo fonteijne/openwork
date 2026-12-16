@@ -1,4 +1,4 @@
-import { SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
 
 import {
   BackendError,
@@ -18,7 +18,6 @@ import {
   type ShareProposal,
 } from "../types";
 import { copy } from "~/copy";
-import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";

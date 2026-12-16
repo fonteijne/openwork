@@ -1,4 +1,4 @@
-import { PREFERRED_MODEL_IDS, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
+import { PREFERRED_MODEL_IDS, PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
 import {
   BackendError,
@@ -24,7 +24,6 @@ import {
   type SendInput,
   type ToolPart,
 } from "../types";
-import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
 import { keepPersonalProject } from "../personal";
 import { copy } from "~/copy";
@@ -772,7 +771,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
             ? new BackendError("name_too_long", copy.newProject.nameTooLong, 400)
             : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
         }
-        const projectsPath = `${personal.path}/10 Projects`;
+        const projectsPath = `${personal.path}/${PROJECTS_FOLDER}`;
         // "A/B" and "A-B" are one folder; so is a project that was archived, and the agent's own name.
         if (sameFolderName(personal.path.split("/").at(-1) ?? "", folder.folderName) || state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
           throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
@@ -1329,7 +1328,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async files(projectId) {
         await latency();
         // Like the server: the projects are folders in Mijn agent, each with its hub.
-        const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/10 Projects/`;
+        const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/${PROJECTS_FOLDER}/`;
         const hubs = state.projects.filter((entry) => entry.path.startsWith(root)).map((entry) => {
           const folder = entry.path.slice(root.length);
           return { path: `${PROJECTS_FOLDER}/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };

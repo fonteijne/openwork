@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { HelpCircle, ShieldQuestion } from "lucide-react";
+import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
 import type { PermissionReply, PermissionRequest, QuestionField, QuestionRequest } from "~/backend/types";
@@ -17,7 +18,6 @@ import { isEditable } from "~/lib/shortcuts";
 import { fileName } from "~/lib/tools";
 
 import { rememberDeclined } from "../brain/share-declined";
-import { SHARE_QUESTION_HEADER } from "../brain/share-model";
 
 /**
  * The consent and question cards (brief §7; DESIGN.md T4, P9, S1). Both talk to `Backend`

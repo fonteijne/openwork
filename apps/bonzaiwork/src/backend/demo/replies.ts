@@ -1,7 +1,8 @@
+import { PROJECTS_FOLDER, SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
+
 import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "~/copy/problems";
 
 import type { ChatErrorKind, QuestionField } from "../types";
-import { SHARE_QUESTION_HEADER } from "~/features/brain/share-model";
 
 import type { DemoShareOffer } from "./brains";
 import { DEMO_CLIENTS } from "./extras";
@@ -359,7 +360,7 @@ function share(prompt: string, context: PlanContext): Plan {
   if (!context.sharedLayer) return { title: "Delen met het team", steps: [{ kind: "text", text: NO_SHARED_LAYER_TEXT }] };
   const title = fileSafe(context.chatTitle ?? "") || "Gesprek";
   // A note of another chat with the same title on the same day keeps its own: this one gets a number.
-  const folder = `10 Projects/${context.projectName}/Resources/Meetings`;
+  const folder = `${PROJECTS_FOLDER}/${context.projectName}/Resources/Meetings`;
   let name = title;
   for (let n = 2; context.takenPath(`${folder}/${context.today} ${name}.md`); n += 1) name = `${title} ${n}`;
   const meeting = `${folder}/${context.today} ${name}.md`;

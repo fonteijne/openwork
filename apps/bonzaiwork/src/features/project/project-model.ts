@@ -1,5 +1,6 @@
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import type { AuditEntry, BrainHistoryEntry, Chat, ProjectFile, Routine, RoutineRunStatus } from "~/backend/types";
-import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { startOfDay } from "~/lib/format";
 import { isSystemFile } from "~/lib/tools";
 
