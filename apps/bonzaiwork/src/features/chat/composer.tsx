@@ -19,7 +19,7 @@ import { chordLabel } from "~/lib/platform";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName, isSystemFile } from "~/lib/tools";
 
-import { isShareCommand } from "../brain/harness-model";
+import { isShareCommand, methodName } from "../brain/harness-model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
 
@@ -507,6 +507,7 @@ export const Composer = forwardRef<
                           id={`${listId}-${index}`}
                           role="option"
                           aria-selected={index === highlight}
+                          data-command={entry.name}
                           onMouseEnter={() => setHighlight(index)}
                           onMouseDown={(event) => {
                             event.preventDefault();
@@ -522,7 +523,7 @@ export const Composer = forwardRef<
                             <Slash className="size-4 shrink-0 text-muted-foreground" />
                           )}
                           <span className={cn("min-w-0 flex-1", lockedEntry(entry) && "text-muted-foreground")} data-locked={lockedEntry(entry) ? "true" : undefined}>
-                            <span className="block truncate text-sm font-medium">{entry.kind === "command" ? `/${entry.name}` : entry.name}</span>
+                            <span className="block truncate text-sm font-medium">{methodName(entry.name)}</span>
                             {lockedEntry(entry) ? (
                               <span className="block truncate text-xs text-muted-foreground">{copy.chat.composer.shareLocked}</span>
                             ) : entry.description ? (
@@ -530,7 +531,7 @@ export const Composer = forwardRef<
                             ) : null}
                           </span>
                           <span className="shrink-0 text-[11px] text-subtle-foreground">
-                            {lockedEntry(entry) ? copy.chat.composer.shareLockedAction : entry.kind === "skill" ? copy.chat.skillBadge : copy.chat.commandBadge}
+                            {lockedEntry(entry) ? copy.chat.composer.shareLockedAction : entry.kind === "skill" ? copy.chat.skillBadge : <span className="font-mono">{copy.chat.commandBadge(entry.name)}</span>}
                           </span>
                         </li>
                       ))

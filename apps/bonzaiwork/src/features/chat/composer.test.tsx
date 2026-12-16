@@ -73,7 +73,7 @@ function type(value: string) {
   return field;
 }
 
-const option = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent?.includes(`/${name}`));
+const option = (name: string) => document.querySelector<HTMLElement>(`[role="option"][data-command="${name}"]`) ?? undefined;
 
 describe("/delen in het invoerveld", () => {
   it("toont /delen zonder teamkennis met een slot en de reden, en leidt naar de plek om die toe te voegen (A40)", async () => {

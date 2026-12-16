@@ -17,6 +17,7 @@ import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
+import { methodName } from "../brain/harness-model";
 import { AttentionCard } from "../home/attention-cards";
 import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
@@ -276,7 +277,7 @@ function Suggestions(props: { project: Project; onPick: (text: string) => void }
     <>
       {commands.map((command) => (
         <Button key={command.name} variant="outline" className="h-10 rounded-full px-4 text-base" title={command.description ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
-          /{command.name}
+          {methodName(command.name)}
         </Button>
       ))}
     </>

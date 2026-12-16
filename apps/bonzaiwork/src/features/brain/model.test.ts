@@ -6,7 +6,7 @@ import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { isSystemFile } from "~/lib/tools";
 
-import { mergeAliases, methodWords } from "./harness-model";
+import { mergeAliases, methodName } from "./harness-model";
 
 import { attentionKind, authorProblems, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
@@ -148,10 +148,12 @@ describe("one werkwijze with two names (A26)", () => {
 });
 
 describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => {
-  it("geeft een meegeleverde werkwijze een Nederlandse naam en beschrijving; een eigen blijft zoals hij is", () => {
-    expect(methodWords({ name: "capture", description: "Iets vastleggen in de inbox van het brein", source: "bundled" })).toEqual(copy.starters.bundled.capture);
-    expect(methodWords({ name: "record-decision", description: "Een besluit vastleggen als ADR", source: "bundled" }).description).not.toContain("ADR");
-    expect(methodWords({ name: "share", description: "x", source: "bundled" })).toEqual(copy.starters.bundled.delen);
-    expect(methodWords({ name: "capture", description: "Mijn eigen", source: "personal" })).toEqual({ name: "Capture", description: "Mijn eigen" });
+  it("geeft een werkwijze waarvan de naam geen gewoon Nederlands woord is een Nederlandse naam; een andere naam blijft leesbaar zoals hij is", () => {
+    expect(methodName("capture")).toBe("Vastleggen");
+    expect(methodName("brein-mensen")).toBe("Mensen");
+    // `/share` is `/delen` under another name.
+    expect(methodName("share")).toBe("Delen");
+    expect(methodName("onthoud")).toBe("Onthoud");
+    expect(methodName("klantmail-schrijven")).toBe("Klantmail schrijven");
   });
 });

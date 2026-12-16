@@ -586,7 +586,8 @@ export const copy = {
     commandHint: "Kies met ↑↓, bevestig met ⏎",
     /** In the slash menu (W19): how a werkwijze starts. */
     skillBadge: "Agent kiest zelf",
-    commandBadge: "Jij typt hem",
+    /** Beside a werkwijze you start yourself in the `/`-menu: the command to type. */
+    commandBadge: (name: string) => `/${name}`,
     thinking: "Aan het denken",
     thought: "Nagedacht",
     technicalDetails: "Technische details",
@@ -833,6 +834,21 @@ export const copy = {
       idLabel: (id: string) => `Technische naam: ${id}`,
     },
     methods: {
+      /**
+       * A Dutch name for a werkwijze of BonzaiWork whose own name is no plain Dutch word (B1.11): one place for the
+       * `/`-menu, the pills under the input and the settings. What it does is the `description:` in its own file.
+       * The command itself stays as it is to type.
+       */
+      names: {
+        capture: "Vastleggen",
+        triage: "Ordenen",
+        retrieve: "Opzoeken",
+        review: "Nalopen",
+        "record-decision": "Besluit vastleggen",
+        express: "Schrijven",
+        "session-close": "Gesprek afsluiten",
+        "brein-mensen": "Mensen",
+      } satisfies Record<string, string>,
       title: "Werkwijzen",
       new: "Nieuwe werkwijze",
       newSkill: "Werkwijze die de agent zelf kiest",
