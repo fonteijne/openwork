@@ -681,7 +681,7 @@ describe("de tekst staat teken voor teken op de kaart (U3)", () => {
 describe("wat een notitie is en waar ze komt (C1, U4)", () => {
   it("zegt bij elke notitie in gewone woorden wat het is en waar het bij het team komt", async () => {
     const notes: ShareNote[] = [
-      { path: "30 Resources/Meetings/Nieuw.md", content: "x\n", previous: null, appends: false },
+      { path: "01 Journal/Meetings/Nieuw.md", content: "x\n", previous: null, appends: false },
       { path: "Map/Gewijzigd.md", content: "b\n", previous: "a\n", appends: false },
       { path: "_system/Index.md", content: "a\nb\n", previous: "a\n", appends: true },
       { path: "taken.md", content: "- [ ] een\n- [ ] twee\n", previous: "- [ ] een\n", appends: true },
@@ -705,8 +705,17 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     const shown = document.querySelector('[data-testid="share-note-path"]');
     expect(shown?.textContent).toBe(path);
     expect(shown?.querySelectorAll("bdi")).toHaveLength(5);
-    // The name without the date before it, the place in plain Dutch (slotronde, review-2 rij 4).
-    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe("Nieuwe notitie 'Overleg', bij de vergaderingen van het team");
+    // The name without the date before it (slotronde, review-2 rij 4). A Meetings deep in a project is not the team
+    // brain's own folder for meetings, so it keeps its own name (juistheid K6).
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Overleg", "Meetings"));
+  });
+
+  it("zegt de map in gewone woorden alleen op de plek waar een teambrein haar standaard heeft (juistheid K6)", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "30 Resources/Concepts/Marge.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Marge", "de begrippen"));
+    await mount(backend, <ShareCard share={share({ notes: [{ path: "20 Areas/Projects/Marge.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Marge", "Projects"));
   });
 
   it("noemt een map die een teambrein niet standaard heeft bij haar eigen naam (slotronde, review-2 rij 4)", async () => {

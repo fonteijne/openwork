@@ -18,7 +18,7 @@ import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
 import { authorProblems, TEAM_INDEX, TODO_LIST } from "./model";
 import { rememberDeclined, useDeclinedShares, type DeclinedShare } from "./share-declined";
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareNotice, declinedNotice, shareSeen, sharedNoteName, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareNotice, declinedNotice, shareSeen, cardNoteName, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -129,14 +129,15 @@ export function noteWhat(note: ShareNote): string {
     const added = Math.max(1, lineCount(note.content) - lineCount(note.previous ?? ""));
     if (note.path === TEAM_INDEX) return what.index(added);
     if (note.path === TODO_LIST) return what.todos(added);
-    return what.appended(sharedNoteName(note.path));
+    return what.appended(cardNoteName(note.path));
   }
-  if (kind === "changed") return what.changed(sharedNoteName(note.path));
+  if (kind === "changed") return what.changed(cardNoteName(note.path));
   const { folder } = splitPath(note.path);
-  // The folder as a place in plain words when a team brain has it from the start, else by its own name, without the
-  // number a folder of a brain starts with ("30 Resources" → "de naslag").
-  const place = folder.replace(/\/$/, "").split("/").at(-1)?.replace(/^\d+\s+/, "") ?? "";
-  return what.new(sharedNoteName(note.path), place ? (pick(copy.share.folders, place) ?? place) : null);
+  // The folder as a place in plain words where a team brain has it from the start ("30 Resources" → "de naslag"),
+  // else by its own last name, without the number a folder of a brain starts with (K6).
+  const path = folder.replace(/\/$/, "");
+  const own = path.split("/").at(-1)?.replace(/^\d+\s+/, "") ?? "";
+  return what.new(cardNoteName(note.path), pick(copy.share.folders, path) ?? (own || null));
 }
 
 const lineCount = (text: string) => text.split("\n").filter((line, index, lines) => line !== "" || index < lines.length - 1).length;

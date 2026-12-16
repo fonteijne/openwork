@@ -18,13 +18,13 @@ import { serverErrorCopy } from "./copy/server";
 import { startersCopy } from "./copy/starters";
 import { toolsCopy } from "./copy/tools";
 
-/** "De planner", "De planner en Een collega", "De planner, Een collega en Jij". */
 /** A command with all its names: "/delen of /share" (A26). One function for every place that shows it. */
 const commandNames = (names: readonly string[]) => names.map((name) => `/${name}`).join(" of ");
 
 /** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
 export type ShareProblemData = { note: string | null; by: string | null };
 
+/** "De planner", "De planner en Een collega", "De planner, Een collega en Jij". */
 export function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} en ${names.at(-1) ?? ""}`;
@@ -1479,28 +1479,29 @@ export const copy = {
     as: (name: string, email: string) => `Als ${name} (${email})`,
     notes: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
     /**
+     * The folders a team brain has from the start, by their place in it (the project-brain template), said as a place
+     * in plain Dutch (slotronde, review-2 rij 4): "bij <plek> van het team". Only there: a folder with the same name
+     * deeper down, or any other folder, is named by its own name (juistheid K6).
+     */
+    folders: {
+      "00 Inbox": "de inbox",
+      "01 Journal": "het logboek",
+      "01 Journal/Meetings": "de vergaderingen",
+      "02 Sources": "de bronnen",
+      "10 Projects": "de projecten",
+      "20 Areas": "de aandachtsgebieden",
+      "30 Resources": "de naslag",
+      "30 Resources/Concepts": "de begrippen",
+      "30 Resources/Methods": "de werkwijzen",
+      "30 Resources/ADRs": "de besluiten",
+      "30 Resources/Outputs": "de resultaten",
+      "30 Resources/Prompts": "de opdrachten",
+      "31 People": "de mensen",
+    } satisfies Record<string, string>,
+    /**
      * One line above each note in plain words (besluit C1): what it is and where it lands at the team. The path
      * follows small under it; the text itself stays the only, literal block.
      */
-    /**
-     * The folders a team brain has from the start, said as a place in plain Dutch (slotronde, review-2 rij 4): "bij
-     * <plek> van het team". A folder not in this table is named by its own name.
-     */
-    folders: {
-      Inbox: "de inbox",
-      Journal: "het logboek",
-      Meetings: "de vergaderingen",
-      Sources: "de bronnen",
-      Projects: "de projecten",
-      Areas: "de aandachtsgebieden",
-      Resources: "de naslag",
-      People: "de mensen",
-      Concepts: "de begrippen",
-      Methods: "de werkwijzen",
-      ADRs: "de besluiten",
-      Outputs: "de resultaten",
-      Prompts: "de opdrachten",
-    } satisfies Record<string, string>,
     noteWhat: {
       new: (name: string, place: string | null) => (place ? `Nieuwe notitie '${name}', bij ${place} van het team` : `Nieuwe notitie '${name}' bij het team`),
       changed: (name: string) => `Wijziging in '${name}' van het team`,

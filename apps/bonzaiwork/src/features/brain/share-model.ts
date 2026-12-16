@@ -196,13 +196,19 @@ export function splitPath(path: string): { folder: string; name: string } {
 }
 
 /**
- * What a note is called in the line after sharing: its name as it is, without the folders and without
- * ".md" (U5). Literal on purpose, unlike `noteTitle` in model.ts (capital, "-" and "_" as spaces) for the
- * history: the person reads the name that went to the team, sign for sign (W2).
+ * What a note is called in the line after sharing and in a sentence about it: its name as it is, without the
+ * folders and without ".md" (U5). Literal on purpose, unlike `noteTitle` in model.ts (capital, "-" and "_" as
+ * spaces) for the history: the person reads the name that went to the team, sign for sign (W2), and two notes with
+ * the same name on different dates stay apart where no path stands under it (juistheid K5).
  */
-/** A note by its name, without the date a dated note starts with ("2026-12-16 Overleg" → "Overleg"; review-2 rij 4). */
-export const sharedNoteName = (path: string) => {
-  const name = splitPath(path).name.replace(/\.md$/i, "");
+export const sharedNoteName = (path: string) => splitPath(path).name.replace(/\.md$/i, "");
+
+/**
+ * The name on the card's line above a note, where the whole path stands small under it: without the date a dated
+ * note starts with ("2026-12-16 Overleg" → "Overleg"; review-2 rij 4). Only there (juistheid K5).
+ */
+export const cardNoteName = (path: string) => {
+  const name = sharedNoteName(path);
   return name.replace(/^\d{4}-\d{2}-\d{2}[ _-]+(?=\S)/, "") || name;
 };
 
