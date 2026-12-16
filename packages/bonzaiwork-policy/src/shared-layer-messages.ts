@@ -14,4 +14,6 @@ export const SHARED_LAYER_MESSAGES = {
   fetchUnreachable: "De server van dit brein is niet bereikbaar.",
   /** A repository that is no brain of the template (job problem `not_a_brain`). */
   notABrain: "Op deze plek staat geen teambrein. Kies de link van een teambrein, of een lege plek.",
+  /** The server of a brain offers another key than the one known (status `host_changed`); the app shows it behind "Technische details". */
+  hostChanged: "De server van dit brein meldt zich met een andere sleutel dan eerst. Bijwerken is gestopt tot je de nieuwe vingerafdruk controleert en bevestigt; vraag je beheerder of hij klopt.",
 } as const;
