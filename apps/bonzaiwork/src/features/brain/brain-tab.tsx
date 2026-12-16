@@ -129,7 +129,7 @@ function StateLine(props: { brain: Brain }) {
 
 /**
  * Rows the state carries beyond its word: files that do not share, werkwijzen of the team that are not loaded
- * (A27), what was kept from the team's folder (A28), and warnings, each in the app's own sentence when the
+ * (A27), and what was kept from the team's folder (A28), each in the app's own sentence when the
  * server names it with a code (A29, B1.3).
  */
 export function StateRows(props: { brain: Brain; project: Project }) {

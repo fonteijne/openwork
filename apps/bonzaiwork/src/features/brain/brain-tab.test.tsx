@@ -358,7 +358,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
           ? {
             ...brain,
             status: { ...brain.status, notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }] },
-            link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "command", name: "opschonen", reason: "reference" }] },
+            link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }, { kind: "command", name: "opschonen", reason: "reference" }] },
           }
           : brain,
       );

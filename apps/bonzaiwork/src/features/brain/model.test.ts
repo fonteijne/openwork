@@ -114,6 +114,8 @@ describe("fase 7: what a history row and a status show", () => {
     // Someone else changed it just now: trying again helps, and the sentence says so.
     expect(brainRecovery(status({ state: "error", errorCode: "rejected" }))).toBe("retry");
     expect(stoppedSentence({ kind: "project", errorCode: "rejected", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.rejected);
+    // It can last: the sentence ends with what to do then (slotronde).
+    expect(problemCopy.status.sentences.rejected).toMatch(/blijft het misgaan, vraag dan je beheerder/);
   });
 
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {

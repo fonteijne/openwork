@@ -76,7 +76,8 @@ export const problemCopy = {
     sentences: {
       host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
       host_unknown: "BonzaiWork kent de server van je team op deze computer niet meer. Vraag je beheerder of het de goede is; tot dan wordt er niets bijgewerkt.",
-      rejected: "Iemand anders wijzigde net iets op deze plek. Probeer het zo opnieuw.",
+      /** Usually someone else was first; it can also last (the server keeps refusing): then the administrator helps. */
+      rejected: "De wijziging werd net geweigerd, meestal omdat iemand anders tegelijk iets wijzigde. Opnieuw proberen helpt meestal; blijft het misgaan, vraag dan je beheerder om hulp.",
       config_changed: "De instellingen zijn buiten BonzaiWork om veranderd. Herstellen zet ze terug; je notities blijven staan.",
       remote_changed: "Deze map wijst naar een andere plek dan waar hij vandaan kwam. Herstellen zet de plek terug; je notities blijven staan.",
       branch_changed: "Deze map staat op een andere versie dan die van je team. Herstellen zet hem terug; je notities blijven staan.",

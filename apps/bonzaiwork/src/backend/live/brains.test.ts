@@ -58,7 +58,7 @@ describe("brain status", () => {
     const { brains } = client({
       "/bonzaiwork/brains": {
         brains: [
-          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "x", name: "y" }] } },
+          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }, { kind: "x", name: "y" }] } },
           { workspaceId: "w2", path: "/b", status: { state: "synced", kind: "personal" }, link: null },
         ],
       },
