@@ -8,7 +8,7 @@ import { isSystemFile } from "~/lib/tools";
 
 import { mergeAliases, methodWords } from "./harness-model";
 
-import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
+import { attentionKind, authorProblems, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
@@ -26,6 +26,14 @@ describe("how a stopped brain starts again (issue 23)", () => {
     // Mijn agent whose private repository refuses what it sends: tried again too.
     expect(brainRecovery(status({ kind: "personal", state: "read_only" }))).toBe("retry");
     expect(brainRecovery(status({ state: "synced" }))).toBeNull();
+  });
+});
+
+describe("naam en e-mail voor het team (review van App 2, rij 6)", () => {
+  it("keurt een e-mailadres met dezelfde regel als de server", () => {
+    expect(authorProblems("Jij", "jij@voorbeeld.nl").ok).toBe(true);
+    expect(authorProblems("Jij", "a@b@c").email).toBe(copy.share.authorEmailInvalid);
+    expect(authorProblems("Jij", "geen-apenstaartje").ok).toBe(false);
   });
 });
 

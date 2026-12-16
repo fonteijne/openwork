@@ -1,3 +1,5 @@
+import { isAuthorEmail } from "@bonzaiwork/policy";
+
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
@@ -103,11 +105,11 @@ export const TEAM_INDEX = "_system/Index.md";
 
 /**
  * What keeps a name and e-mail for the team from being used (A46): one sentence per field, null when it is fine.
- * An e-mail needs an @ with something on both sides.
+ * An e-mail is judged by the server's own rule (`isAuthorEmail`), so the form never agrees to what the server refuses.
  */
 export function authorProblems(name: string, email: string): { name: string | null; email: string | null; ok: boolean } {
   const nameProblem = name.trim() ? null : copy.share.authorNameMissing;
-  const emailProblem = /^\S+@\S+$/.test(email.trim()) ? null : copy.share.authorEmailInvalid;
+  const emailProblem = isAuthorEmail(email.trim()) ? null : copy.share.authorEmailInvalid;
   return { name: nameProblem, email: emailProblem, ok: nameProblem === null && emailProblem === null };
 }
 
