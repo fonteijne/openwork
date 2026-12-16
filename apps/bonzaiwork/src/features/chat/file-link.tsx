@@ -1,3 +1,4 @@
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from "react";
 
 import type { Project } from "~/backend/types";
@@ -25,9 +26,18 @@ function splitHash(hash: string): { path: string; query: URLSearchParams } {
   return { path: hash.slice(0, index), query: new URLSearchParams(hash.slice(index + 1)) };
 }
 
-/** The project-relative path in `?bestand=`, or null. */
+/**
+ * A file of the team goes in the address as `?team=`, its path in the team's copy: the address never shows the
+ * folder the project keeps it in (A15).
+ */
+const TEAM_PARAM = "team";
+
+/** The project-relative path in `?bestand=` (or a file of the team in `?team=`), or null. */
 export function fileParamOf(hash: string): string | null {
-  const value = splitHash(hash).query.get(PARAM);
+  const { query } = splitHash(hash);
+  const team = query.get(TEAM_PARAM);
+  if (team && team.trim()) return `${SHARED_FOLDER}/${team}`;
+  const value = query.get(PARAM);
   return value && value.trim() ? value : null;
 }
 
@@ -39,8 +49,10 @@ function encodePath(path: string): string {
 export function withFileParam(hash: string, path: string | null): string {
   const { path: route, query } = splitHash(hash);
   query.delete(PARAM);
+  query.delete(TEAM_PARAM);
   const rest = query.toString();
-  const parts = [rest, path ? `${PARAM}=${encodePath(path)}` : ""].filter(Boolean);
+  const team = path?.startsWith(`${SHARED_FOLDER}/`) ? path.slice(SHARED_FOLDER.length + 1) : null;
+  const parts = [rest, team ? `${TEAM_PARAM}=${encodePath(team)}` : path ? `${PARAM}=${encodePath(path)}` : ""].filter(Boolean);
   return parts.length ? `${route}?${parts.join("&")}` : route;
 }
 
