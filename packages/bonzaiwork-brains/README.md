@@ -1,14 +1,24 @@
 # @bonzaiwork/brains
 
-Breinen: git-repo's die BonzaiWork bijwerkt en vastlegt. Ontwerp in
-[`docs/bonzaiwork/project-breinen-plan.md`](../../docs/bonzaiwork/project-breinen-plan.md), metingen in
-[`project-breinen-fase0.md`](../../docs/bonzaiwork/project-breinen-fase0.md); het projectmodel in
-[`docs/bonzaiwork/to-do/delen-op-verzoek.md`](../../docs/bonzaiwork/to-do/delen-op-verzoek.md) §3a.
+Breinen: git-repo's die BonzaiWork bijwerkt, en waar de gebruiker alleen op verzoek iets mee deelt. Het model is
+**delen op verzoek**: het persoonlijke brein ("Mijn agent") is verplicht, elk project is een werkmap daarin, het brein
+van het team is een aparte kopie die alleen ontvangt (in de app "teamkennis"), en naar het team gaat alleen wat de
+gebruiker met `/delen` kiest en op een kaart goedkeurt; de server schrijft, legt vast en verstuurt, de AI doet geen
+git. Het ontwerp staat in
+[`docs/bonzaiwork/to-do/delen-op-verzoek.md`](../../docs/bonzaiwork/to-do/delen-op-verzoek.md) (§3a het model,
+§9 de besluiten) en wat anders liep in
+[`delen-op-verzoek-afwijkingen.md`](../../docs/bonzaiwork/to-do/delen-op-verzoek-afwijkingen.md); het waarom en de
+architectuur in de kennisbank ([Het projectmodel](../../docs/bonzaiwork/kennisbank/knowledge/architectuur/projectmodel.md),
+[Delen met het team](../../docs/bonzaiwork/kennisbank/knowledge/architectuur/delen.md)). Routes en vormen: het
+[frontend-contract](../../docs/bonzaiwork/frontend-contract.md), §7.5. Het oude ontwerp
+([`project-breinen-plan.md`](../../docs/bonzaiwork/project-breinen-plan.md), metingen in
+[`project-breinen-fase0.md`](../../docs/bonzaiwork/project-breinen-fase0.md)) geldt nog voor git, ssh en de
+controles; wat het over vastleggen en versturen na elke beurt van een projectbrein zegt, is vervangen.
 
 Twee soorten (`BrainKind`):
 
-- **Het persoonlijke brein** (`personal`, "Mijn agent"): elke beurt wordt erin vastgelegd onder de titel van de
-  chat; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
+- **Het persoonlijke brein** (`personal`, "Mijn agent"): verplicht, het ontstaat bij de eerste start en kan niet
+  losgekoppeld worden. Elke beurt wordt erin vastgelegd onder de titel van de chat, ook die in een project; met een eigen, private repository deelt het dat vanzelf, met conflicten, offline en de geheimencontrole.
   Wat het deelt en wat het uit die repository aanneemt, volgt één regel op het pad (`personalRefuses` in
   `src/trust.ts`; fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Geweigerd, op elke diepte,
   zonder op hoofdletters te letten en voor een map van de engine ook als korte Windows-naam (`OPENCO~1`; een gewone
@@ -230,7 +240,7 @@ de nieuwe tekst maakt uit de tekst van het team; er gaat nooit tekst uit een ver
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
 | `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`), `unsafePath`, de regel van het persoonlijke brein voor wat het deelt en aanneemt (`personalRefuses`), hoe de engine een kop leest (`frontmatter`), en wanneer tekst van het team meer doet dan tekst zijn (`othersText`, met `commandRunsShell`, `commandReferences`, `configVariable`) |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
-| `src/template.ts`, `templates/project-brain/` | Een nieuw gedeeld projectbrein: het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
+| `src/template.ts`, `templates/project-brain/` | Een nieuw teambrein (een lege repository die als gedeelde laag wordt opgehaald): het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
 | `src/template-files.ts` | Alle bestanden onder `templates/` als tekst, gegenereerd met `bun scripts/template-manifest.ts`. Skills en commando's horen niet in een sjabloon: die komen uit `@bonzaiwork/harness` |
 | `src/harness.ts` | De BonzaiWork-onderdelen (`@bonzaiwork/harness`: PARACODE-commando's, skill `brein-mensen`, agent "Agent") en de eigen skills en commando's van Mijn agent samengesteld voor de config-map van de engine (eigen wint van meegeleverd), bij elke start naar `<state>/harness/<versie>/` geschreven; `withSoul` geeft de agent `SOUL.md` als prompt. Ligt Mijn agent in de thuismap, dan vindt de engine zijn eigen skills en commando's zelf (elke chat draait erin of eronder): die staan dan alleen in de lijst, niet nog eens in de config-map. `BONZAIWORK_HARNESS=0` zet het uit |
@@ -250,7 +260,8 @@ tegen een echte `sshd` worden overgeslagen als `sshd` hier niet kan starten.
 ## Projectbrein-sjabloon
 
 Een nieuw teambrein (een lege repository die als gedeelde laag wordt opgehaald: `BrainSync.clone` richt hem in,
-legt vast als "Brein ingericht" en verstuurt) begint met het PARACODE-sjabloon uit [fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template).
+legt vast als "Brein ingericht" en verstuurt; dat is het enige wat een gedeelde laag uit zichzelf verstuurt) begint
+met het PARACODE-sjabloon uit [fonteijne/project-brain-template](https://github.com/fonteijne/project-brain-template).
 Die repository is privé en wordt hier alleen gelezen: de app haalt hem niet op, en een brein werkt nooit bij
 vanuit het sjabloon. Een kopie staat in `templates/project-brain/` en gaat als tekst mee in de build;
 `src/project-brain-template.ts` zegt van welke commit. De eerste commit van een brein noemt die commit
@@ -269,9 +280,25 @@ weg. Lees de diff na voor je commit: deze repository is openbaar, en alles uit h
 
 Bestaande bestanden blijven staan; een eigen `AGENTS.md` krijgt de router van het sjabloon eronder.
 
+**Wat de repository van het team moet toelaten** (plan §9b, V6). Delen gaat rechtstreeks naar de hoofdbranch, zonder
+merge request. De repository moet dus zo ingesteld zijn dat teamleden daar rechtstreeks naartoe mogen versturen: schrijfrechten, push
+naar de standaardbranch toegestaan, force push en verwijderen dicht, en geen verplichte goedkeuring, ondertekende
+commits of pipeline vóór een push. Het sjabloon zegt dat zelf in zijn `README.md` (de checklist voor de beheerder),
+`AGENTS.md`, `ARCHITECTURE.md` en de werkwijzen in `HARNESS/`; voor de beheerder staat het ook in
+[`docs/bonzaiwork/brein-beheer.md`](../../docs/bonzaiwork/brein-beheer.md). BonzaiWork weet vooraf niet of een leden-account mag
+schrijven (afwijking G106): zonder rechten komt de weigering na de klik op "Delen", met de reden.
+
+De kopie in `templates/project-brain/` is lokaal aangepast voor delen op verzoek; de repository
+`fonteijne/project-brain-template` zelf, waar `template:pull` uit leest, moet dezelfde wijzigingen nog krijgen,
+anders haalt de volgende `template:pull` de tekst over merge requests en een beschermde branch terug. De vastgelegde
+commit in `src/project-brain-template.ts` is nog die van vóór deze wijzigingen. Hetzelfde geldt voor het sjabloon van
+het persoonlijke brein (`templates/personal-brain/`, `fonteijne/bonzaiwork-brain`): de controle (`validate.py`) slaat
+daar de bestanden van de app in een werkmap over (afwijking G27) en de inhoudsopgave heeft geen onderhoudsregels meer
+(G69, G98).
+
 ## Persoonlijk-brein-sjabloon
 
-Een nieuw persoonlijk brein, het brein van de hoofdagent ("Maak je agent" op de pagina Agent), begint met het
+Een nieuw persoonlijk brein, het brein van de hoofdagent, dat de app bij de eerste start maakt, begint met het
 sjabloon uit
 [fonteijne/bonzaiwork-brain](https://github.com/fonteijne/bonzaiwork-brain): `AGENTS.md` als router,
 `SOUL.md` (wie de agent is), `USER.md` (wie de gebruiker is), `_system/Registry.md`, `HARNESS/` en de mappen
@@ -286,7 +313,7 @@ pnpm --filter @bonzaiwork/brains template:pull:personal
 
 Wat de app ermee doet:
 
-- In elke chat, in elk project (ook in een projectbrein), gaan `AGENTS.md`, `_meta/voorkeuren.md`, `SOUL.md` en
+- In elke chat, in elk project, gaan `AGENTS.md`, `_meta/voorkeuren.md`, `SOUL.md` en
   `USER.md` van het persoonlijke brein mee, in die volgorde en samen hooguit 32 KiB; wat groeit staat achteraan en
   wordt als eerste ingekort. Erboven staat dat paden daarin paden in het persoonlijke brein zijn (buiten
   "Mijn agent" via de `persoonlijk_brein_*`-tools). Alle vier zijn instructiebestanden: de AI past ze niet zelf
@@ -294,7 +321,9 @@ Wat de app ermee doet:
   `USER.md` stelt de AI voor met `identiteit_voorstellen`, elke nacht via de droom (zie "Dromen").
 - Het sjabloon heeft geen `_meta/voorkeuren.md`; dat bestand komt er bij de eerste geaccepteerde voorkeur.
   De HARNESS-controle (`validate.py`) kijkt alleen in de inhoudsmappen van het Registry en stoort zich niet aan
-  `_meta/` of `taken.md`.
+  `_meta/` of `taken.md`. In een werkmap onder `10 Projects/` slaat hij `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`,
+  `taken.md` en de mappen `_bewaard` en `_gedeeld` over, naast elke map met een punt; een notitie zonder kop is daar
+  wel een fout.
 - De geschiedenis van een persoonlijk brein bevat alleen Markdown: het controlescript en de `.gitkeep`-bestanden
   staan in de map, niet in de geschiedenis.
 - `BONZAIWORK_HARNESS=0` zet alleen de BonzaiWork-onderdelen uit; een nieuw persoonlijk brein krijgt ook dan
@@ -341,7 +370,7 @@ en `SOUL.md` (wie de agent is) bij moet (besluit S4). `src/dream.ts`:
   één kaart. Geaccepteerd (eventueel aangepast) schrijft de server het bestand, legt het vast in de
   geschiedenis en zet de instructies opnieuw; staat de passage er dan niet meer precies zo, dan vervalt de
   kaart (409 `proposal_stale`) en blijft het bestand zoals de gebruiker het liet. Bestaat het bestand nog niet
-  (een agent van vóór S3), dan begint het met het voorstel.
+  (een persoonlijk brein zonder `SOUL.md` of `USER.md`), dan begint het met het voorstel.
 - `BONZAIWORK_DREAMING=0` haalt de routine weg en laat het hulpmiddel weigeren, wat de schakelaar ook zegt; de
   schakelaar toont dan een slot en `PUT` met `enabled: true` geeft 409 `dreaming_killed`.
 
