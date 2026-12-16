@@ -19,10 +19,11 @@ import { brainChip } from "./model";
 export const HOST_CHECK_WAIT_MS = 60_000;
 
 /**
- * What the card says: `confirm` (codes to compare), `nothing` (the server offered none), `checking` (the server still
- * checks the keys, a few seconds) or `unknown` (it could not): the last three are no failure, nothing to do here (C5).
+ * What the card says: `confirm` (codes to compare), `checking` (the server still checks the keys, a few seconds) or
+ * `admin` (the server offered none, or could not check them: the administrator solves it). The last two are no
+ * failure, nothing to do here (C5); the sentence says which.
  */
-export type HostChangeMode = "confirm" | "nothing" | "checking" | "unknown";
+export type HostChangeMode = "confirm" | "checking" | "admin";
 
 /**
  * A server that presents itself with another key (G96, `host_changed`), for the team knowledge of a project and for
@@ -49,21 +50,19 @@ export function useHostChange(status: BrainStatus | null): { sentence: string; k
   if (hostKeys) {
     return hostKeys.offered.length
       ? { sentence: text.state(hostKeys.host), keys: hostKeys, mode: "confirm" }
-      : { sentence: text.nothingOffered(hostKeys.host), keys: null, mode: "nothing" };
+      : { sentence: text.nothingOffered(hostKeys.host), keys: null, mode: "admin" };
   }
-  return gaveUp ? { sentence: problemCopy.status.sentences.host_changed, keys: null, mode: "unknown" } : { sentence: text.checking, keys: null, mode: "checking" };
+  return gaveUp ? { sentence: problemCopy.status.sentences.host_changed, keys: null, mode: "admin" } : { sentence: text.checking, keys: null, mode: "checking" };
 }
 
 /**
  * The state as a chip, following the card (G96): a changed key that nobody here can confirm is a lock with who solves
  * it, and one that is being checked is no failure either; everything else as `brainChip` says.
  */
-export function useBrainChip(status: BrainStatus): { status: ChipStatus; label: string };
-export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; label: string } | null;
 export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; label: string } | null {
   const host = useHostChange(status);
   if (!status) return null;
-  if (host?.mode === "nothing" || host?.mode === "unknown") return { status: "locked", label: copy.brain.states.waitsForAdmin };
+  if (host?.mode === "admin") return { status: "locked", label: copy.brain.states.waitsForAdmin };
   if (host?.mode === "checking") return { status: "idle", label: copy.brain.states.checking };
   return brainChip(status);
 }
@@ -74,7 +73,7 @@ export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; 
  * to compare. A line without such a code shows whole.
  */
 export function comparableCode(line: string): string {
-  return line.split(/\s+/).find((part) => /^(SHA256|MD5):/.test(part)) ?? line;
+  return line.split(/\s+/).find((part) => part.startsWith("SHA256:")) ?? line;
 }
 
 /** The codes of a server (its fingerprints) under a label: here, and for an unknown server when adding (link-field). */

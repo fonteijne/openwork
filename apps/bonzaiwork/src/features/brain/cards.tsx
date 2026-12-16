@@ -134,7 +134,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       tabIndex={0}
       // Where the notes need fixing, the agent is what helps: it is the main action and takes Enter (review-c 5, P7).
       onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
-      icon={host?.mode === "nothing" || host?.mode === "unknown" ? <Lock /> : host?.mode === "checking" ? <ShieldQuestion /> : <CircleAlert />}
+      icon={host?.mode === "admin" ? <Lock /> : host?.mode === "checking" ? <ShieldQuestion /> : <CircleAlert />}
       title={copy.attention.brain.error}
       state={host ? host.sentence : stopped.sentence}
       actions={

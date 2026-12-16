@@ -239,7 +239,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
       <div className="flex flex-col gap-4">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="brain-state" data-state={brain.status.state}>
           <BookOpen className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
-          <StatusChip status={chip.status} label={chip.label} className="text-sm" />
+          {chip ? <StatusChip status={chip.status} label={chip.label} className="text-sm" /> : null}
         </div>
         <BrainAttentionCard projectId={brain.projectId} link={false} />
         {/* What does not go along to the other devices, with the reason (A30). */}

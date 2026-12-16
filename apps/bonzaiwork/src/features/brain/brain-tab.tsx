@@ -124,7 +124,7 @@ function StateLine(props: { brain: Brain }) {
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="brain-state" data-state={status.state}>
       <BookOpen className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
       {/* One line from the copy (review-b 1): the state and who, in the chip after its glyph. */}
-      <StatusChip status={chip.status} label={copy.brain.tab.stateLine(chip.label, sharing)} className="text-sm" />
+      {chip ? <StatusChip status={chip.status} label={copy.brain.tab.stateLine(chip.label, sharing)} className="text-sm" /> : null}
     </div>
   );
 }
