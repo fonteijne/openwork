@@ -1,6 +1,23 @@
 # Logboek
 
 ## 2026-12-16
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Teamkennis](begrippen/teamkennis.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf](besluiten/breinen/gedeeld-haal-je-niet-terug.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Geen knop "Laat de agent samenvoegen" bij een conflict na delen](besluiten/breinen/geen-knop-samenvoegen-na-conflict.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven](besluiten/breinen/kaart-een-regel-boven-elke-notitie.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [De naam en het e-mailadres staan op de kaart, zonder stille terugval](besluiten/breinen/naam-en-email-op-de-kaart.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam](besluiten/breinen/wie-het-project-ziet-en-teamkennis.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden](besluiten/functies/woorden-in-de-app.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Update**: [Project is een workspace](besluiten/platform/project-is-workspace.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Creation**: [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
+* **Creation**: [Een project staat in het persoonlijke brein, in precies één map](besluiten/breinen/project-staat-in-het-persoonlijke-brein.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
