@@ -33,22 +33,25 @@ export const teamCopy = {
     done: "Gedeeld met het team",
     /** The confirmation shows the whole line as it goes (P9): where to, what, who sees it. */
     confirmTitle: (project: string) => `Delen met het team van ${project}?`,
-    confirmState: "Deze regel komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.",
-    lineLabel: "De regel zoals het team hem krijgt",
-    changed: "Deze taak is intussen veranderd. De lijst is bijgewerkt; bekijk hem en deel opnieuw.",
-    /** How the team sees the owner the line names (besluit C1): you, by your name for the team. */
-    owner: (handle: string, name: string) => `Je team ziet ${handle} als ${name}.`,
-    /** The line names someone else as owner (the server keeps an owner the to-do has): that stays so. */
-    ownerOther: (handle: string) => `Bij het team blijft ${handle} de eigenaar van deze taak.`,
-    /** That it does not come back, and what can (besluit C2). */
-    lasting: "Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.",
-    /** A line that cannot go as it is (A60): the title; the way to change it is `changeTodo`. */
+    lineLabel: "De taak zoals het team hem krijgt",
+    /**
+     * The state under the line, as one whole (review-d 3, 4): where it goes and who sees it, how the team sees the
+     * owner the line names (besluit C1; `owner` null: the line names none), and that it does not come back (C2).
+     */
+    confirmLine: (owner: { handle: string; name: string | null; you: boolean } | null) => {
+      const who = owner === null ? "" : owner.you ? (owner.name ? ` Je team ziet ${owner.handle} als ${owner.name}.` : "") : ` Bij het team blijft ${owner.handle} de eigenaar van deze taak.`;
+      return `Deze taak komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.${who} Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.`;
+    },
+    changed: "Niet gedeeld: deze taak is intussen veranderd. Bekijk hem en deel opnieuw.",
+    /** A line that cannot go as it is (A60), and the title when the project lost its team knowledge (review-d 6). */
     refusedTitle: "Deze taak kan zo niet gedeeld worden",
+    noLayerTitle: (project: string) => `${project} heeft geen ${TEAM_KNOWLEDGE} meer`,
+    noLayer: `Voeg de ${TEAM_KNOWLEDGE} opnieuw toe; daarna kun je deze taak delen.`,
   },
 
   /**
-   * A to-do the team's filter refuses, when sharing it (A60) or ticking it for the team (A59): the button, the title
-   * of the chat with the agent that changes it, and what the chat asks.
+   * A to-do the team's filter refuses, when sharing it (A60) or ticking it for the team (A59): the title of the chat
+   * with the agent that changes it (the button is `askAgent`), and what the chat asks.
    */
   changeTodo: "Taak aanpassen",
   changeTodoPrompt: (text: string, action: "share" | "tick") =>
@@ -89,6 +92,7 @@ export const teamCopy = {
    */
   refused: {
     tick: {
+      todo_changed: "Niet afgevinkt: iemand van je team veranderde deze taak intussen. Kijk of hij nog open staat.",
       offline: "Niet afgevinkt: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
       refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
       refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",
@@ -100,6 +104,11 @@ export const teamCopy = {
     },
     share: {
       offline: "Niet gedeeld: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
+      refused_secret: "Niet gedeeld: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
+      refused_hidden_characters: "Niet gedeeld: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",
+      refused_content: "Niet gedeeld: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag je agent de taak aan te passen.",
+      refused: "Niet gedeeld: BonzaiWork laat deze tekst niet door naar het team. Vraag je agent de taak aan te passen.",
+      refused_too_long: "Niet gedeeld: deze taak is te lang om als één regel te delen. Vraag je agent de taak korter te maken.",
       share_failed: "Niet gedeeld: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
     },
     restore: {
@@ -116,7 +125,7 @@ export const teamCopy = {
    */
   authorFirst: "Vul eerst je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
   authorAction: "Naam invullen",
-  /** A team to-do that the team's filter refuses: a chat with the agent to change it (A59). */
+  /** A to-do the team's filter refuses, when ticking or sharing it: a chat with the agent to change it (A59, A60). */
   askAgent: "Vraag de agent",
 
   /** The Brein tab of a project (H1): the own work in this project, and what the team has. */

@@ -281,7 +281,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     tickRow("Offerte voor de gemeente");
     await advance(TEAM_TICK_MS);
     await advance(100);
-    expect(toast).toHaveBeenCalledWith(copy.team.errors.todo_changed, expect.objectContaining({ tone: "error" }));
+    expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.todo_changed, expect.objectContaining({ tone: "error" }));
     // Not on a row: the row of the old id is gone once the list is read again.
     expect(host.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
     expect(toast).not.toHaveBeenCalledWith(copy.team.tick.doneForTeam);
@@ -394,10 +394,11 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
     expect(share).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.refused_secret);
+    // In the words of sharing, with the same button as when ticking (review-d 5).
+    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.refused.share.refused_secret);
     expect(document.body.textContent).toContain(copy.team.share.refusedTitle);
     expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
-    expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.changeTodo);
+    expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.askAgent);
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
   });
 
@@ -406,9 +407,9 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await render(backend);
     await brainsLoaded();
     await openShare("Prijslijst 2027");
-    const state = document.querySelector('[data-testid="share-todo-state"]')?.textContent ?? "";
-    expect(state).toContain(copy.team.share.owner("@ik", "Jij"));
-    expect(state).toContain(copy.team.share.lasting);
+    // One sentence from the copy, about the taak (review-d 3, 4).
+    expect(document.querySelector('[data-testid="share-todo-state"]')?.textContent).toBe(copy.team.share.confirmLine({ handle: "@ik", name: "Jij", you: true }));
+    expect(copy.team.share.confirmLine({ handle: "@ik", name: "Jij", you: true })).toContain("Je team ziet @ik als Jij.");
   });
 
   it("noemt een eigenaar die al in de taak staat zoals de regel hem noemt, niet als jou (review van App 2, rij 4)", async () => {
@@ -423,8 +424,9 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await brainsLoaded();
     await openShare("Contract nalezen");
     const state = document.querySelector('[data-testid="share-todo-state"]')?.textContent ?? "";
-    expect(state).toContain(copy.team.share.ownerOther("@collega"));
-    expect(state).not.toContain(copy.team.share.owner("@collega", "Jij"));
+    expect(state).toBe(copy.team.share.confirmLine({ handle: "@collega", name: "Jij", you: false }));
+    expect(state).toContain("Bij het team blijft @collega de eigenaar van deze taak.");
+    expect(state).not.toContain("Je team ziet @collega als Jij.");
   });
 
   it("vraagt zonder naam eerst de naam, in plaats van te delen (A37)", async () => {
@@ -562,7 +564,9 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       document.querySelector<HTMLButtonElement>('[data-testid="share-todo-confirm"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
-    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.no_layer);
+    // A title for this cause, naming the project; no way through the menus, as the button is there (review-d 6).
+    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.share.noLayer);
+    expect(document.body.textContent).toContain(copy.team.share.noLayerTitle("Offertes 2026"));
     expect(document.querySelector('[data-testid="share-todo-layer"]')?.textContent).toBe(copy.brain.shared.add);
   });
 });

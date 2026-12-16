@@ -21,7 +21,7 @@ export function ownerHandle(line: string): string | null {
   return /(^|\s)(@[^\s]+)/.exec(line)?.[2] ?? null;
 }
 
-/** "Taak aanpassen" (A60): a chat with the agent about this to-do, in its project. */
+/** "Vraag de agent" (A60): a chat with the agent about this to-do, in its project; the same button as when ticking. */
 function ChangeTodo(props: { todo: Todo; projectId: string; onDone: () => void }) {
   const start = useStartChat(props.projectId);
   return (
@@ -34,7 +34,7 @@ function ChangeTodo(props: { todo: Todo; projectId: string; onDone: () => void }
       }}
       data-testid="share-todo-change"
     >
-      {copy.team.changeTodo}
+      {copy.team.askAgent}
     </Button>
   );
 }
@@ -71,14 +71,15 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
   const handle = ready ? ownerHandle(ready.line) : null;
   const name = author.data?.author?.name ?? null;
   // The server keeps an owner the to-do has, and else names you (by your handle in the team): only then is it you.
-  const ownerSentence = handle === null ? null : todo && todo.owner !== null && !todo.mine ? copy.team.share.ownerOther(handle) : name ? copy.team.share.owner(handle, name) : null;
+  const owner = handle === null ? null : { handle, name, you: !(todo && todo.owner !== null && !todo.mine) };
+  const noLayer = refusal !== null && isNoLayer(refusal);
   return (
     <Dialog
       open={todo !== null}
       onOpenChange={(open) => {
         if (!open && !sharing.busy) close();
       }}
-      title={refusal ? copy.team.share.refusedTitle : copy.team.share.confirmTitle(props.project)}
+      title={noLayer ? copy.team.share.noLayerTitle(props.project) : refusal ? copy.team.share.refusedTitle : copy.team.share.confirmTitle(props.project)}
       size="lg"
       footer={
         <>
@@ -118,8 +119,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
               {ready.line}
             </div>
             <p className="text-sm text-muted-foreground" data-testid="share-todo-state">
-              {copy.team.share.confirmState}
-              {ownerSentence ? ` ${ownerSentence}` : ""} {copy.team.share.lasting}
+              {copy.team.share.confirmLine(owner)}
             </p>
             {authorMissing.missing ? (
               <p className="text-sm text-foreground" data-testid="share-todo-author-first">
@@ -129,7 +129,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
           </>
         ) : refusal ? (
           <p className="text-sm text-foreground" role="alert" data-testid="share-todo-refused">
-            {teamErrorText(refusal, "share")}
+            {noLayer ? copy.team.share.noLayer : teamErrorText(refusal, "share")}
           </p>
         ) : null}
       </div>
