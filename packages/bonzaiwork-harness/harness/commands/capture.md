@@ -1,5 +1,5 @@
 ---
-description: Leg iets vast in het brein: een idee, een link, een gesprek, een e-mail of iets dat vandaag gebeurde
+description: Iets vastleggen om later uit te werken
 ---
 Leg de invoer hieronder vast in het brein volgens de werkwijze `capture`: snel binnenhalen, nog niet ordenen.
 

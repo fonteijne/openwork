@@ -1,5 +1,5 @@
 ---
-description: Leg een besluit vast als ADR, of vervang een eerder besluit
+description: Een besluit vastleggen, met waarom en wie het nam
 ---
 Leg het besluit hieronder vast volgens de werkwijze `record-decision`: een ADR in de map van het project dat het aangaat, anders in `30 Resources/ADRs/`.
 

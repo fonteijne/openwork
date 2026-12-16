@@ -1,5 +1,5 @@
 ---
-description: Deel iets uit dit gesprek met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat
+description: Iets uit dit gesprek delen met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat
 ---
 Bied uit dit gesprek notities aan voor het team van dit project. De gebruiker kiest wat er gaat, jij schrijft alleen dat op, en daarna ziet de gebruiker op een kaart precies wat er gaat en beslist.
 

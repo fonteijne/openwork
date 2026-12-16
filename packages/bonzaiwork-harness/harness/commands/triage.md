@@ -1,5 +1,5 @@
 ---
-description: Verwerk de inbox van het brein: elk item krijgt een plek of een reden om te blijven
+description: Wat je vastlegde uitwerken en op de goede plek zetten
 ---
 Verwerk de inbox van het brein volgens de werkwijze `triage`: elk item in `00 Inbox/` krijgt een plek, wordt heropend of blijft met een reden.
 

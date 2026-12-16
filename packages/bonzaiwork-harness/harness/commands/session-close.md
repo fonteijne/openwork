@@ -1,5 +1,5 @@
 ---
-description: Sluit deze sessie af: een eigen blok in het dagboek en open punten als taken
+description: Dit gesprek afsluiten: wat er gebeurde, de taken en wat nog open staat
 ---
 Sluit deze sessie af volgens de werkwijze `session-close`: alleen je eigen sessieblok in `01 Journal/<datum>.md`, open punten als afvinkregel in `taken.md`.
 

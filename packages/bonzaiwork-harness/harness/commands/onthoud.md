@@ -1,5 +1,5 @@
 ---
-description: Leg uit dit gesprek vast wat ook buiten dit project telt, in het persoonlijke brein
+description: Vastleggen uit dit gesprek wat ook buiten dit project telt
 ---
 Kijk terug op dit gesprek en leg in het persoonlijke brein van de gebruiker vast wat projectoverstijgend is. Werk met de `persoonlijk_brein_*`-tools; lees eerst `AGENTS.md` en `_system/Registry.md` van dat brein, en volg `HARNESS/vault/capture.md` en `HARNESS/vault/note-update.md`.
 

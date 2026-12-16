@@ -1,5 +1,5 @@
 ---
-description: Neem de week door: distillatiekandidaten, besluiten zonder ADR, gezondheid van areas, archiefkandidaten
+description: Je notities nalopen op wat verouderd is of nergens bij hoort
 ---
 Neem de afgelopen week door volgens de werkwijze `review`: stel voor, de gebruiker beslist.
 

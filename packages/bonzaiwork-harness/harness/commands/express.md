@@ -1,5 +1,5 @@
 ---
-description: Maak een deliverable uit wat het brein weet, met herleidbare bronnen
+description: Een stuk schrijven uit wat je notities weten
 ---
 Maak het gevraagde deliverable volgens de werkwijze `express`: bouw op `active` notities en geaccepteerde ADR's, en registreer het resultaat als `type: output` met `derived_from`.
 

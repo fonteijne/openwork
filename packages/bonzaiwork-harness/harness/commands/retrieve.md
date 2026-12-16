@@ -1,5 +1,5 @@
 ---
-description: Beantwoord een vraag uit het brein, met bronvermelding en trust per bron
+description: Een vraag beantwoorden uit je notities, met waar het staat
 ---
 Beantwoord de vraag hieronder uit het brein volgens de werkwijze `retrieve`: eerst de goedkoopste laag (`_system/Index.md`, `summary:`-velden, hubs), dan pas hele notities.
 
