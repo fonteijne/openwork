@@ -23,11 +23,33 @@ export const teamCopy = {
     undo: "Ongedaan maken",
     /** For assistive tech, on the button. */
     undoLabel: (text: string) => `Ongedaan maken: ${text}`,
-    /** The team's to-do changed under the tick: which one, and what to do (slotronde, review-2 rij 8). */
-    changed: (text: string) => `Niet afgevinkt: '${text}' is bij het team veranderd. Kijk in de lijst of de taak nog open staat.`,
+    /**
+     * What did not happen, said the way the user went (juistheid K4): ticked off (`done`) or opened again. With the
+     * to-do's text where no row shows it (the toast), without it in the row itself; then why (`causes`).
+     */
+    failed: (done: boolean, cause: string, text: string | null) => {
+      const what = done ? (text === null ? "Niet afgevinkt" : `'${text}' is niet afgevinkt`) : text === null ? "Niet weer open gezet" : `'${text}' is niet weer open gezet`;
+      return `${what}: ${cause}`;
+    },
+    /** Why a tick did not go, per code (A59, A62, W10): the end of `failed`. A code without an entry keeps its sentence from `errors`. */
+    causes: {
+      offline: "geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
+      refused_secret: "in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent de taak aan te passen.",
+      refused_hidden_characters: "in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag de agent de taak aan te passen.",
+      refused_content: "in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag de agent de taak aan te passen.",
+      refused: "BonzaiWork laat deze tekst niet door naar het team. Vraag de agent de taak aan te passen.",
+      share_failed: "het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
+      refused_too_large: "de takenlijst van het team is te groot om aan te passen. Vraag iemand van je team de lijst kleiner te maken.",
+      refused_path: "deze takenlijst stuurt BonzaiWork niet naar het team. Vraag iemand van je team de taak bij het team aan te passen.",
+    } satisfies Partial<Record<string, string>>,
+    /** The team's to-do changed under the tick: which one, which way, and what to do (slotronde, review-2 rij 8; K4). */
+    changed: (text: string, done: boolean) =>
+      done
+        ? `Niet afgevinkt: '${text}' is bij het team veranderd. Kijk in de lijst of de taak nog open staat.`
+        : `Niet weer open gezet: '${text}' is bij het team veranderd. Kijk in de lijst of de taak nog afgevinkt staat.`,
     /** Locks, not failures (C5): what keeps it from going, with the button that helps beside it (slotronde, review-2 rij 9, 12). */
-    authorMissing: "Niet afgevinkt: je team ziet nog geen naam van je.",
-    noLayer: (project: string) => `Niet afgevinkt: ${project} heeft geen ${TEAM_KNOWLEDGE} meer.`,
+    authorMissing: (done: boolean) => `${done ? "Niet afgevinkt" : "Niet weer open gezet"}: je team ziet nog geen naam van je.`,
+    noLayer: (project: string, done: boolean) => `${done ? "Niet afgevinkt" : "Niet weer open gezet"}: ${project} heeft geen ${TEAM_KNOWLEDGE} meer.`,
   },
 
   share: {
@@ -97,16 +119,6 @@ export const teamCopy = {
    * there. A code without an entry here keeps its sentence from `errors`.
    */
   refused: {
-    tick: {
-      offline: "Niet afgevinkt: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
-      refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent de taak aan te passen.",
-      refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag de agent de taak aan te passen.",
-      refused_content: "Niet afgevinkt: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag de agent de taak aan te passen.",
-      refused: "Niet afgevinkt: BonzaiWork laat deze tekst niet door naar het team. Vraag de agent de taak aan te passen.",
-      share_failed: "Niet afgevinkt: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
-      refused_too_large: "Niet afgevinkt: de takenlijst van het team is te groot om aan te passen. Vraag iemand van je team de lijst kleiner te maken.",
-      refused_path: "Niet afgevinkt: deze takenlijst stuurt BonzaiWork niet naar het team. Vraag iemand van je team de taak bij het team af te vinken.",
-    },
     share: {
       offline: "Niet gedeeld: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
       refused_secret: "Niet gedeeld: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent de taak aan te passen.",
@@ -121,7 +133,7 @@ export const teamCopy = {
       share_failed: "Niet teruggezet: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
       refused_secret: "Niet teruggezet: in die versie staat iets wat op een wachtwoord of sleutel lijkt.",
     },
-  } satisfies Record<"tick" | "share" | "restore", Partial<Record<string, string>>>,
+  } satisfies Record<"share" | "restore", Partial<Record<string, string>>>,
 
   retry: "Opnieuw proberen",
   /**

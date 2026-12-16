@@ -26,6 +26,13 @@ export function teamErrorText(error: unknown, action?: TeamAction): string {
   return errorText(error);
 }
 
+/** Why a tick did not go, said the way the user went (K4); `text` where no row shows the to-do. */
+export function tickFailureText(error: unknown, done: boolean, text: string | null): string {
+  if (isTodoChanged(error) && text !== null) return copy.team.tick.changed(text, done);
+  const cause = error instanceof BackendError ? pick<string>(copy.team.tick.causes, error.code) : null;
+  return cause ? copy.team.tick.failed(done, cause, text) : teamErrorText(error);
+}
+
 const has = (codes: ReadonlySet<string>, error: unknown) => error instanceof BackendError && codes.has(error.code);
 
 /** Codes where the team's filter refused the text: the agent can change the to-do (A59). */

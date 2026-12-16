@@ -278,7 +278,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-state"]')).toBeNull();
     // De fout staat in de rij zelf, per handeling, met opnieuw proberen, tot je hem sluit (A58, A62).
     const failed = rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]');
-    expect(failed?.textContent).toContain(copy.team.refused.tick.offline);
+    expect(failed?.textContent).toContain(copy.team.tick.failed(true, copy.team.tick.causes.offline, null));
     expect(failed?.querySelector('[data-testid="team-tick-retry"]')).not.toBeNull();
     await advance(TEAM_TICK_MS * 3);
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]')).not.toBeNull();
@@ -295,7 +295,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await advance(TEAM_TICK_MS);
     await advance(100);
     // Which to-do, by its text (slotronde, review-2 rij 8).
-    expect(toast).toHaveBeenCalledWith(copy.team.tick.changed("Offerte voor de gemeente nalopen en versturen"), expect.objectContaining({ tone: "error" }));
+    expect(toast).toHaveBeenCalledWith(copy.team.tick.changed("Offerte voor de gemeente nalopen en versturen", true), expect.objectContaining({ tone: "error" }));
     // Not on a row: the row of the old id is gone once the list is read again.
     expect(host.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
     expect(toast).not.toHaveBeenCalledWith(copy.team.tick.doneForTeam);
@@ -312,18 +312,18 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     act(() => root.render(<p>Een andere pagina</p>));
     await advance(TEAM_TICK_MS);
     await advance(100);
-    expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.offline, expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
+    expect(toast).toHaveBeenCalledWith(copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"), expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
     // Trying again from the toast sends at once: no wait that no row shows (K3).
     const setDone = vi.spyOn(backend.today, "setDone");
-    const call = vi.mocked(toast).mock.calls.find(([text]) => text === copy.team.refused.tick.offline);
+    const call = vi.mocked(toast).mock.calls.find(([text]) => text === copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"));
     act(() => call?.[1]?.action?.onClick());
     await advance(10);
     expect(setDone).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ["geen-auteur", () => copy.team.tick.authorMissing, "team-tick-author"],
-    ["geen-laag", () => copy.team.tick.noLayer("Offertes 2026"), "team-tick-layer"],
+    ["geen-auteur", () => copy.team.tick.authorMissing(true), "team-tick-author"],
+    ["geen-laag", () => copy.team.tick.noLayer("Offertes 2026", true), "team-tick-layer"],
   ])("zegt bij ?taak=%s wat het afvinken tegenhoudt als slot, met de knop die helpt (slotronde, review-2 rij 9, 12)", async (value, sentence, button) => {
     window.history.replaceState({}, "", `/?taak=${value}`);
     await render(demo());
@@ -359,7 +359,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await advance(TEAM_TICK_MS);
     await advance(100);
     const failed = rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]');
-    expect(failed?.textContent).toContain(copy.team.refused.tick.refused_secret);
+    expect(failed?.textContent).toContain(copy.team.tick.failed(true, copy.team.tick.causes.refused_secret, null));
     expect(failed?.querySelector('[data-testid="team-tick-ask"]')?.textContent).toBe(copy.team.askAgent);
   });
 

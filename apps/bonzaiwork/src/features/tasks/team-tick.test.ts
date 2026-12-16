@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendError } from "~/backend/types";
 import { copy } from "~/copy";
 
-import { isListStale, isTodoChanged, teamErrorText } from "./team-errors";
+import { isListStale, isTodoChanged, teamErrorText, tickFailureText } from "./team-errors";
 import { startTeamTick, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
 
 const flush = async () => {
@@ -99,9 +99,17 @@ describe("een zin per foutcode", () => {
 
   it("zegt bij afvinken dat er niets is afgevinkt, ook als de lijst of de plek van het team het weigert (review van App 2, rij 9)", () => {
     for (const code of ["refused_too_large", "refused_path"]) {
-      const said = teamErrorText(new BackendError(code, "de zin van de server", 409), "tick");
+      const said = tickFailureText(new BackendError(code, "de zin van de server", 409), true, null);
       expect(said.startsWith("Niet afgevinkt")).toBe(true);
     }
+  });
+
+  it("zegt bij weer openzetten wat er niet gebeurde, en noemt de taak waar geen rij hem toont (juistheid K4)", () => {
+    const offline = new BackendError("offline", "x", 503);
+    expect(tickFailureText(offline, false, null)).toBe(copy.team.tick.failed(false, copy.team.tick.causes.offline, null));
+    expect(tickFailureText(offline, false, null).startsWith("Niet weer open gezet")).toBe(true);
+    expect(tickFailureText(offline, true, "Offerte nalopen")).toBe("'Offerte nalopen' is niet afgevinkt: " + copy.team.tick.causes.offline);
+    expect(tickFailureText(new BackendError("todo_changed", "x", 409), false, "Offerte nalopen")).toBe(copy.team.tick.changed("Offerte nalopen", false));
   });
 
   it("houdt bij een andere fout de eigen zin", () => {

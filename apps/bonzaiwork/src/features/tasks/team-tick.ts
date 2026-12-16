@@ -8,7 +8,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
 import { useTodayAction } from "../today/today-action";
-import { isListStale, isRetryable, isTextRefusal, isTodoChanged, teamErrorText, useAuthorMissing } from "./team-errors";
+import { isListStale, isRetryable, isTextRefusal, isTodoChanged, tickFailureText, useAuthorMissing } from "./team-errors";
 
 /**
  * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
@@ -76,7 +76,8 @@ function failureOf(tick: TeamTick, error: unknown): TeamTickFailure {
     todoId: tick.todoId,
     text: tick.text,
     done: tick.done,
-    sentence: isTodoChanged(error) ? copy.team.tick.changed(tick.text) : teamErrorText(error, "tick"),
+    // In the row the to-do stands beside it; a changed one is named, as the list now has it differently.
+    sentence: tickFailureText(error, tick.done, isTodoChanged(error) ? tick.text : null),
     askAgent: isTextRefusal(error),
     retry: isRetryable(error),
     code: error instanceof BackendError ? error.code : null,
@@ -101,14 +102,10 @@ async function finish(todoId: string, effects: Effects) {
     // another id once the list is read again (`todo_changed`, `todo_not_found`) or the user is on another page
     // now, a toast says it. Stale lists are read again by the caller.
     if (isListStale(error) || !rows.has(todoId)) {
-      // No row shows a wait with "Ongedaan maken" here, so trying again from the toast sends at once (K3): the person
-      // just chose it, on the same to-do.
-      const again = () => {
-        if (useTickStore.getState().ticks[tick.todoId]) return;
-        put({ todoId: tick.todoId, text: tick.text, done: tick.done, state: "waiting" });
-        void finish(tick.todoId, effects);
-      };
-      toast(failure.sentence, { tone: "error", action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
+      // No row shows a wait with "Ongedaan maken" here, so trying again from the toast sends at once (K3); the toast
+      // names the to-do and the way the user went, so the click sends what it says (K4).
+      const again = () => startTeamTick({ todoId: tick.todoId, text: tick.text, done: tick.done }, effects, { wait: false });
+      toast(tickFailureText(error, tick.done, tick.text), { tone: "error", action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
     } else {
       fail(failure);
     }
@@ -122,11 +119,18 @@ async function finish(todoId: string, effects: Effects) {
   }
 }
 
-/** Starts the five seconds for one to-do; a second click while it waits does nothing (the row offers undo instead). */
-export function startTeamTick(input: { todoId: string; text: string; done: boolean }, effects: Effects): void {
+/**
+ * Starts the five seconds for one to-do; a second click while it waits does nothing (the row offers undo instead).
+ * `wait: false` sends at once: trying again from a toast, where no row offers undo (K3).
+ */
+export function startTeamTick(input: { todoId: string; text: string; done: boolean }, effects: Effects, options: { wait: boolean } = { wait: true }): void {
   if (useTickStore.getState().ticks[input.todoId]) return;
   dismissTeamTickFailure(input.todoId);
   put({ ...input, state: "waiting" });
+  if (!options.wait) {
+    void finish(input.todoId, effects);
+    return;
+  }
   timers.set(
     input.todoId,
     setTimeout(() => void finish(input.todoId, effects), TEAM_TICK_MS),

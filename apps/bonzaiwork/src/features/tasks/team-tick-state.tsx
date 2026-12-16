@@ -50,7 +50,7 @@ export function TeamTickFailed(props: { failure: TeamTickFailure; projectId: str
   const noLayer = failure.code === "no_layer" || failure.code === "not_shared";
   const authorMissing = failure.code === "author_missing";
   const locked = noLayer || authorMissing || failure.code === "read_only" || failure.code === "no_access";
-  const sentence = authorMissing ? copy.team.tick.authorMissing : noLayer && project ? copy.team.tick.noLayer(project.name) : failure.sentence;
+  const sentence = authorMissing ? copy.team.tick.authorMissing(failure.done) : noLayer && project ? copy.team.tick.noLayer(project.name, failure.done) : failure.sentence;
   return (
     <span className={cn("inline-flex min-w-0 shrink flex-wrap items-center gap-x-2 gap-y-1 text-sm", props.className)} data-testid="team-tick-failed" data-locked={locked ? "true" : undefined}>
       <span role="alert" className={cn("inline-flex min-w-0 items-center", !locked && "text-destructive-foreground")}>
