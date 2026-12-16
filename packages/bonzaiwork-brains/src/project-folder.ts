@@ -1,11 +1,3 @@
-import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-
-import { PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
-
-import { templateTargets } from "./template.ts";
-import { TEMPLATE_FILES } from "./template-files.ts";
-
 /**
  * The werkmap of a project (delen-op-verzoek fase 3, contract B1, B2, B4): a folder in the personal
  * brain, `<personal>/10 Projects/<folder>/`, with its hub `<folder>/<folder>.md` and a line in
@@ -13,6 +5,14 @@ import { TEMPLATE_FILES } from "./template-files.ts";
  * broke off, or for a hub the user made in Obsidian) goes on where it is and makes nothing twice.
  * Recording it in the personal brain's history is the caller's (server-hooks.ts).
  */
+
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+
+import { PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
+
+import { templateTargets } from "./template.ts";
+import { TEMPLATE_FILES } from "./template-files.ts";
 
 const HUB_TEMPLATE = "_system/templates/Project.md";
 const INDEX = "_system/Index.md";
