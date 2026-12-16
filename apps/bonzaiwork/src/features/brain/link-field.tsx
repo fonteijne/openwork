@@ -169,7 +169,8 @@ export function BrainLinkField(props: {
                 <LoaderCircle className="animate-spin motion-reduce:animate-none" />
                 {copy.brain.testing}
               </span>
-            ) : message || blocked ? (
+            ) : message || blocked || props.stale ? (
+              // After a failed fetch the same link can be tested again, without typing it anew (K6).
               <Button variant="quiet" size="sm" disabled={props.disabled || !url.trim()} onClick={() => { tested.current = null; void test(url); }}>
                 {copy.brain.retest}
               </Button>

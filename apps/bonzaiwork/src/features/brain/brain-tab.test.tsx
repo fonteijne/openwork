@@ -203,6 +203,9 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     expect((await backend.brains.list()).some((brain) => brain.projectId === "p-website")).toBe(false);
     // De verbinding werkte bij de test, niet bij het ophalen: "Verbinding werkt" staat er niet meer boven (A2).
     expect(document.querySelector('[data-testid="brain-link-ok"]')).toBeNull();
+    // The same link can be tested again from here (K6).
+    act(() => button(copy.brain.retest)?.click());
+    await until(() => document.querySelector('[data-testid="brain-link-ok"]') !== null);
 
     await giveLink(SSH("mislukt"));
     act(() => button(copy.brain.shared.add)?.click());
