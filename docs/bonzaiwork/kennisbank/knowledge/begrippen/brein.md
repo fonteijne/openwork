@@ -27,7 +27,7 @@ status: draft
   Vanuit BonzaiWork komt er alleen iets in als de gebruiker het met `/delen` deelt, of in de app een taak van het team
   afvinkt, een eigen taak deelt of een notitie terugzet (en eenmalig het sjabloon in een lege repository); dan schrijft
   de server het erin
-  ([Delen met het team](../architectuur/delen.md)). In code heet het nog `kind: "project"`.[^breinen][^readme][^delen]
+  ([Delen met het team](../architectuur/delen.md)). In code heet het `kind: "shared"` (tot fase 8 `project`).[^breinen][^readme][^delen]
 - **Persoonlijk brein**: één per gebruiker, verplicht, met eigen voorkeuren, kennis en werkwijzen die in elk
   project meetellen.[^breinen][^delen] Het ontstaat bij de eerste start, vóór het eerste project, en laat zich niet loskoppelen. In de UI heet het
   "Mijn agent"; in code en tools nog `persoonlijk_brein_*` en `kind: "personal"`.[^readme]

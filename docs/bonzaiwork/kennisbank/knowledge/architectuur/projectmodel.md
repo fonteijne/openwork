@@ -67,7 +67,7 @@ De gedeelde laag is een aparte kloon in de map van de app, `<stateDir>/shared/<w
 een sessie in.[^plan]
 
 - Hij **ontvangt alleen**: hij wordt bijgewerkt, er wordt nooit in vastgelegd en er gaat niets naartoe
-  (`sync.ts`, soort `project`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
+  (`sync.ts`, soort `shared`). Zo is hij altijd schoon. Verandert er toch iets in de kloon, buiten
   BonzaiWork om (bijvoorbeeld in Obsidian via `_gedeeld`), dan gaat de kloon bij het bijwerken terug naar de
   stand van het team, maar de wijziging wordt eerst bewaard in de werkmap van het project, in `_bewaard/`.
   Lukt het bewaren niet, dan wordt de kloon niet teruggezet en krijgt de laag een fout. Een kopie van `AGENTS.md`,
@@ -205,7 +205,7 @@ er de zinnen bij, onder de naam teamkennis ([Server-hooks](server-hooks.md#codes
 ## Code
 
 `packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `team-history.ts` (de twee geschiedenissen, `mine` en
-terugzetten in de gedeelde laag), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `project`, de kloon, het
+terugzetten in de gedeelde laag), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `shared`, de kloon, het
 inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bonzaiwork-policy`:
 `project-folder-name.ts`, en `PROJECTS_FOLDER` (de map `10 Projects`) en `SHARED_FOLDER` (`_gedeeld`), die server, Vandaag en app delen. De app: `apps/bonzaiwork/src/features/brain/` (`project-history.tsx` voor de twee geschiedenissen) en
 `apps/bonzaiwork/src/features/project/updates-tab.tsx`.

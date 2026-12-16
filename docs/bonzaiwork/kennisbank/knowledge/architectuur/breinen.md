@@ -96,7 +96,7 @@ op beide lagen (fase 6), en sinds fase 7 meldt de app wat is overgeslagen of bew
 ## Code
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
-pull/commit/push, conflicten; soort `personal` en soort `project`, de gedeelde laag), `project-folder.ts` (de werkmap van een project), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `context-layer.ts` en `trust.ts` (de koppeling `_gedeeld` en het filter op tekst), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
+pull/commit/push, conflicten; soort `personal` en soort `shared`, de gedeelde laag), `project-folder.ts` (de werkmap van een project), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `context-layer.ts` en `trust.ts` (de koppeling `_gedeeld` en het filter op tekst), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
 `secrets.ts`. `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
