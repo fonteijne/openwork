@@ -6,7 +6,7 @@ import { cleanupPrompt, startPrompt } from "./agent.ts";
 import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
 import { formatTodoLine, isDate, ownHandles, parseTodoLine, proseLines, type TeamMember } from "./notation.ts";
-import { localDate, meetingIsNear, pickStart, rankTodos, upcomingRows, visibleItems } from "./rank.ts";
+import { localDate, meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows, visibleItems } from "./rank.ts";
 import type { TeamAction, TeamActionResult } from "./hooks.ts";
 import {
   addTodo, appendTodoLine, lineOf, parkThought, placeOf, readInbox, readTeam, removeInboxEntry, removeTodo, scanBrain, setTodoDone, todosInText, TODO_FILE, withTodoDone,
@@ -166,7 +166,7 @@ export function createTodayService(deps: TodayDeps) {
   async function view(): Promise<TodayView> {
     const now = deps.now();
     const today = localDate(now);
-    const base = { handles: [], start: null, upcoming: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: { calendar: OFF, mail: OFF }, rounds: [] };
+    const base = { handles: [], start: null, upcoming: [], unlisted: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: 0, backlog: 0, inbox: 0 }, done: [], sent: [], close: null, connectors: { calendar: OFF, mail: OFF }, rounds: [] };
     if (!enabled()) return { enabled: false, ...base };
     store.prune(now, today);
     const found = await scan();
@@ -189,6 +189,7 @@ export function createTodayService(deps: TodayDeps) {
       enabled: true, handles: found.handles,
       start: picked ? { todo: picked.todo, reason: picked.reason, why: step?.why ?? null, firstStep: step?.step ?? null, skipsLeft: Math.max(0, MAX_SKIPS - skipped.length) } : null,
       upcoming: upcomingRows({ todos: found.todos, meetings, now }),
+      unlisted: unlistedTodos(found.todos, now),
       items: items(now), plan, focus: store.state.focus, cleanup: found.cleanup,
       counts: { mine: open.filter((todo) => todo.mine).length, backlog: open.filter((todo) => !todo.mine && !todo.owner).length, inbox: found.inbox.length },
       done: store.state.done.filter((entry) => localDate(entry.at) === today).reverse(),

@@ -62,6 +62,12 @@ export function bucketOf(today: string, date: string): UpcomingBucket | null {
 
 const BUCKETS: readonly UpcomingBucket[] = ["late", "today", "week", "later"];
 
+/** The person's open to-dos that "Komt eraan" (`upcomingRows`) leaves out: without a date, or more than 30 days out. */
+export function unlistedTodos(todos: readonly Todo[], now: number): Todo[] {
+  const today = localDate(now);
+  return todos.filter((todo) => !todo.done && todo.mine && (!todo.due || bucketOf(today, todo.due) === null));
+}
+
 /**
  * "Komt eraan": the person's dated to-dos (deadlines and both kinds of promises) and the
  * appointments, soonest first. Appointments that are over are left out.

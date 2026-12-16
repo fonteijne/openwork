@@ -164,6 +164,11 @@ export type TodayView = {
   handles: string[];
   start: StartHere | null;
   upcoming: UpcomingRow[];
+  /**
+   * The person's open to-dos that `upcoming` does not list: without a date, or more than 30 days out. In the order the
+   * scan found them. With the to-dos in `upcoming` they are `counts.mine`.
+   */
+  unlisted: Todo[];
   items: DayItem[];
   plan: DayPlan | null;
   focus: Focus | null;

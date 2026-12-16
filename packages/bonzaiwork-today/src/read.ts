@@ -191,6 +191,7 @@ export function readView(value: unknown): TodayView {
     handles: list(value, "handles").filter((entry): entry is string => typeof entry === "string"),
     start: readStart(record(value)?.start),
     upcoming: each(list(value, "upcoming"), readUpcoming),
+    unlisted: each(list(value, "unlisted"), readTodo),
     items: each(list(value, "items"), readItem),
     plan: readPlan(record(value)?.plan), focus: readFocus(record(value)?.focus),
     cleanup: each(list(value, "cleanup"), readCleanup),

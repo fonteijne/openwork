@@ -240,6 +240,15 @@ describe("taken over de breinen (plan §2)", () => {
     const now = await view();
     expect(now.handles).toEqual(["gebruiker"]);
     expect(now.counts).toEqual({ mine: 5, backlog: 1, inbox: 0 });
+    // What "Komt eraan" does not list comes along by itself (fase 7): together they are all of mine.
+    const dated = now.upcoming.flatMap((row) => (row.kind === "todo" ? [row.todo.id] : []));
+    expect(dated.length + now.unlisted.length).toBe(now.counts.mine);
+    expect(now.unlisted.every((todo) => todo.mine && !todo.done && !todo.due && !dated.includes(todo.id))).toBe(true);
+    expect(readView(JSON.parse(JSON.stringify(now))).unlisted).toEqual(now.unlisted);
+    expect(now.unlisted.map((todo) => todo.text)).toContain("Boek uitlezen");
+    // A new to-do without a date is there at once, not only as a number.
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "Idee zonder datum" })).status).toBe(201);
+    expect((await view()).unlisted.map((todo) => todo.text)).toContain("Idee zonder datum");
     // The team's clone is only read: its prose is not something to tidy up from here.
     expect(now.cleanup).toEqual([{ brainId: "ws-mijn", brainName: "Mijn agent", brainKind: "personal", lines: 1 }]);
   });

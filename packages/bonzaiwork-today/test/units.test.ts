@@ -4,7 +4,7 @@ import { roundSpecs } from "../src/agent.ts";
 import { parseEvents, parseMails, splitCommand } from "../src/connectors.ts";
 import { openableLink } from "../src/link.ts";
 import { formatTodoLine, isProseTodo, ownHandles, parseTeam, parseTodoLine, setDone } from "../src/notation.ts";
-import { meetingIsNear, pickStart, rankTodos, upcomingRows } from "../src/rank.ts";
+import { meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows } from "../src/rank.ts";
 import { todoId } from "../src/scan.ts";
 import { parseState, readSettings } from "../src/store.ts";
 import { DEFAULT_SETTINGS, type Meeting, type Todo } from "../src/types.ts";
@@ -94,6 +94,14 @@ describe("de keuze (T4)", () => {
     expect(meetingIsNear(meeting("a", 0.4), now)).toBe(true);
     expect(meetingIsNear(meeting("b", 0.6), now)).toBe(false);
     expect(meetingIsNear({ ...meeting("c", -2) }, now)).toBe(false);
+  });
+
+  test("wat Komt eraan niet noemt: mijn open taken zonder datum of meer dan 30 dagen verder, in de volgorde van de scan", () => {
+    const now = new Date(2026, 10, 13, 10, 0).getTime();
+    const all = [...todos, todo("ver", { due: "2026-12-14", dueKind: "deadline" }), todo("net", { due: "2026-12-13", dueKind: "deadline" })];
+    expect(unlistedTodos(all, now).map((entry) => entry.id)).toEqual(["zonder", "gepland", "ver"]);
+    const listed = upcomingRows({ todos: all, meetings: [], now }).flatMap((row) => (row.kind === "todo" ? [row.todo.id] : []));
+    expect(listed.length + unlistedTodos(all, now).length).toBe(all.filter((entry) => entry.mine && !entry.done).length);
   });
 });
 

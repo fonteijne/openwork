@@ -678,6 +678,7 @@ GET vragen de sleutel van de host; `403 read_only` op een apparaat dat alleen ma
 
 | Route | Auth | Doel |
 |---|---|---|
+| `GET /bonzaiwork/today` | client | de dag (`TodayView`). Naast `upcoming` (de taken met een datum tot 30 dagen vooruit, en afspraken) geeft hij `unlisted: Todo[]` (fase 7): mijn open taken die `upcoming` niet noemt, zonder datum of meer dan 30 dagen vooruit, in de volgorde van de scan; dezelfde vorm als `todo` in een rij van `upcoming`. De taken in `upcoming` en `unlisted` samen zijn `counts.mine` |
 | `GET /bonzaiwork/today/todos` | client | `200 { items: Todo[] }` |
 | `POST /bonzaiwork/today/todos` | host | `{ text, projectId?: string \| null, owner?, due?, waiting? }` → `201 { todo }`, altijd `layer: "own"`: met een project in zijn werkmap, anders (of met het id van het persoonlijke brein) in `taken.md` van Mijn agent; nooit in de lijst van het team. Geen eigenaar als standaard. `400 invalid_todo` / `invalid_date`, `404 project_not_found`, `409 no_personal_brain` |
 | `POST /bonzaiwork/today/todos/:todoId/done` | host | `{ done: boolean }` → `200 { todo }`. Een eigen taak gaat meteen. Een taak van het team wacht in de app vijf seconden met "Ongedaan maken" (T1) en gaat dan als één commit met de vaste titel ("Taak afgevinkt", "Taak weer open") naar het team. `404 todo_not_found`, `409 todo_changed` (de regel is weg of staat al zo; de app haalt de lijst opnieuw op) en de fouten van het delen hieronder |
