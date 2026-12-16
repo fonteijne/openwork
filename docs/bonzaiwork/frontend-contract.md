@@ -605,8 +605,7 @@ van de server zijn in fase 7 veranderd, de codes niet:
 | `check-remote` `problem` | `unreachable` | `checkProblemMessage("unreachable")` (`SHARED_LAYER_MESSAGES.fetchUnreachable`) | de server is niet bereikbaar |
 | `check-remote` `problem` | `unknown` | `checkProblemMessage("unknown")` | de link testen lukte niet; controleer de link |
 
-`history` `kind` (B1.5, A9, A34). Persoonlijk brein: uit wat BonzaiWork zelf in de vastlegging zet (een vastlegging
-van vóór fase 7 heeft geen soort). Gedeelde laag: uit de vaste titels; wat naar het team gaat, is niet veranderd.
+`history` `kind` (B1.5, A9, A34). Persoonlijk brein: uit wat BonzaiWork zelf in de vastlegging zet. Gedeelde laag: uit de vaste titels; wat naar het team gaat, is niet veranderd.
 
 | `kind` | Waar | Titel van de server nu (`title`) |
 |---|---|---|
