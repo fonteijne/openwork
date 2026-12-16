@@ -112,7 +112,8 @@ export type PathCheck = { ok: true; path: string; absolute: string } | { ok: fal
  * an excluded folder. To write or edit (`write`, fase 8 M1): nothing in a folder of the engine (`.opencode`,
  * `.claude`, `.agents`) and no file an engine loads as instructions (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`), at any
  * depth and however written (`pathKey`: case, short names): a chat would bring a command, skill or instruction into
- * every project. Only the `AGENTS.md` at the root passes here; the tools refuse it with their own sentence.
+ * every project. Nor in a `_gedeeld`, at any depth (slotronde, 6). Only the `AGENTS.md` at the root passes here; the
+ * tools refuse it with their own sentence.
  */
 export async function brainPath(root: string, requested: string, excluded: readonly string[], write = false): Promise<PathCheck> {
   const cleaned = requested.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
@@ -132,6 +133,11 @@ export async function brainPath(root: string, requested: string, excluded: reado
   const rootAgents = keys.length === 1 && keys[0] === "agents.md";
   if (write && (keys.some((key) => ENGINE_FOLDERS.includes(key)) || (INSTRUCTION_NAMES.includes(keys[keys.length - 1] ?? "") && !rootAgents))) {
     return { ok: false, reason: "Hier schrijf je niet: instellingen, skills, commando's en instructies voor de AI past alleen de gebruiker zelf aan." };
+  }
+  // The team's knowledge of a project, also before it has any (slotronde, 6): a folder of the user's own there would stand
+  // in the way of the link, and `/delen` would read it as the team's.
+  if (write && keys.includes(SHARED_FOLDER.toLowerCase())) {
+    return { ok: false, reason: `In ${SHARED_FOLDER}/ schrijf je niet: daar staat de teamkennis van een project.` };
   }
   const base = await realpath(root);
   const absolute = join(base, ...segments);

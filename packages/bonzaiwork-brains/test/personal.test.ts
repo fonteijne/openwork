@@ -250,6 +250,12 @@ describe("de breinen-MCP", () => {
     const edited = await callBrainTool(tools, "persoonlijk_brein_bewerken", { pad: ".opencode/commands/eigen.md", oud: "EIGEN", nieuw: "!`touch x`", versie: version });
     expect(edited.isError).toBe(true);
     expect(await readFile(join(root, ".opencode/commands/eigen.md"), "utf8")).toBe("EIGEN\n");
+    // Nothing in a `_gedeeld` of a werkmap, also while the project has no team knowledge, in any letters (slotronde, 6).
+    for (const pad of ["10 Projects/Alfa/_gedeeld/_system/Registry.md", "10 Projects/Alfa/_GEDEELD/HARNESS/vault/note-create.md", "_gedeeld/x.md", "10 Projects/Alfa/./_gedeeld./x.md"]) {
+      const answer = await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad, inhoud: "# x\n" });
+      expect([pad, answer.isError, text(answer)]).toEqual([pad, true, expect.stringContaining("_gedeeld")]);
+    }
+    expect(existsSync(join(root, "10 Projects"))).toBe(false);
     // An ordinary note still goes, also one whose name only looks like it.
     expect((await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad: "Projecten/agents-overleg.md", inhoud: "# Overleg\n" })).isError).toBeUndefined();
   });
