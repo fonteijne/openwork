@@ -160,16 +160,14 @@ export type HistoryEntry = { commit: string; author: string; at: number; title: 
 
 const PERSONAL_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted"];
 
+/** The kinds of the actions on a shared layer without a card: the keys of `TEAM_ACTION_TITLES`. */
+const SHARED_KINDS: readonly (keyof typeof TEAM_ACTION_TITLES)[] = ["todo_done", "todo_open", "todo_shared", "note_restored"];
+
 /** The kind of a commit (`HistoryKind`): in the personal brain only its trailer counts, in a shared layer only a fixed title. */
 export function historyKind(input: { title: string; trailer: string | null; receives: boolean }): HistoryKind | null {
   if (!input.receives) return PERSONAL_KINDS.find((kind) => kind === input.trailer) ?? null;
   if (input.title === SETUP_TITLE) return "setup";
-  const actions = Object.entries(TEAM_ACTION_TITLES).map(([kind, title]) => ({ kind, title }));
-  const action = actions.find((entry) => entry.title === input.title);
-  switch (action?.kind) {
-    case "todo_done": case "todo_open": case "todo_shared": case "note_restored": return action.kind;
-    default: return null;
-  }
+  return SHARED_KINDS.find((kind) => TEAM_ACTION_TITLES[kind] === input.title) ?? null;
 }
 
 /** A commit BonzaiWork makes in the personal brain outside a chat: its title and its kind (`HistoryKind`). */
