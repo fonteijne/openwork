@@ -8,5 +8,5 @@
 * [Project](project.md) - Een werkmap in het persoonlijke brein (10 Projects) met zijn gesprekken, skills, connecties en bestanden; in de backend een lokale OpenWork-workspace. Het team deelt er teamkennis aan.
 * [Routine](routine.md) - Een prompt die op een schema in een project draait en een nieuw gesprek oplevert; draait alleen als de app open is.
 * [Sessie](sessie.md) - Een gesprek met de AI binnen een project (vroeger chat); in de code nog Chat, in de engine een session die bij precies één workspace hoort.
-* [Teamkennis](teamkennis.md) - In de app de kennis van het team die een project ontvangt en waarin op verzoek gedeeld wordt: het brein van het team. In code, plan en de map _gedeeld/ heet het de gedeelde laag; kind: project.
+* [Teamkennis](teamkennis.md) - In de app de kennis van het team die een project ontvangt en waarin op verzoek gedeeld wordt: het brein van het team. In code, plan en de map _gedeeld/ heet het de gedeelde laag; kind: shared.
 * [Werkwijze](werkwijze.md) - In de app een skill of commando van de agent, zoals Vastleggen of /delen. Eén naam in het /-menu, de knoppen en de instellingen; de beschrijving staat in de kop van het bestand in de harness.
