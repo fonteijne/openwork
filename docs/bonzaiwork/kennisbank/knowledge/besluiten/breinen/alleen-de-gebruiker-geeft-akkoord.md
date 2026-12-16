@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Alleen de gebruiker geeft akkoord, met het token van de host
@@ -31,6 +31,9 @@ voorstel opleveren.[^afwijkingen]
   met een id dat met `share_` begint, en die alleen het **token van de host** aanneemt. De chat en het project komen
   uit wat de engine meestuurt, niet uit wat de AI opgeeft.[^afwijkingen]
 - Het akkoord stuurt de versie mee die de kaart toonde ([Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er-gaat.md)).
+- Dezelfde sleutel geldt voor de drie routes die zonder kaart iets naar het team sturen: een taak afvinken of weer
+  openzetten, een eigen taak delen en een notitie terugzetten. De AI heeft daar geen hulpmiddel voor
+  ([De AI deelt niets zonder kaart](ai-deelt-niets-zonder-kaart.md)).
 
 ## Gevolgen
 

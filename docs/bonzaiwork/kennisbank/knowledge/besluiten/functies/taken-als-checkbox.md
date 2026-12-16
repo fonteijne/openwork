@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Taken als Markdown-checkbox in de breinen"
-description: "Taken staan als Markdown-checkbox in het persoonlijke brein en in project-breinen, met een eigenaar; zonder eigenaar is het team-backlog."
+description: "Taken staan als Markdown-checkbox in het persoonlijke brein en in het brein van het team, met een eigenaar; zonder eigenaar is het team-backlog. Sinds delen op verzoek: eigen taken in de werkmap, taken van het team in de gedeelde laag."
 tags: [taken, vandaag, breinen]
 decision_id: persoonlijke-agent/T1
 decision_status: genomen
@@ -9,7 +9,7 @@ sources:
   - id: agent
     resource: ../../references/persoonlijke-agent-plan.md
     title: "Persoonlijke agent op Vandaag"
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Taken als Markdown-checkbox in de breinen
@@ -28,9 +28,12 @@ gedeeld zijn.[^agent]
 
 ## Gevolgen
 
-- **Stand na fase 3 van [Delen op verzoek](../breinen/delen-op-verzoek.md):** een project is een werkmap in het
-  persoonlijke brein en het brein van het team een gedeelde laag. Waar taken dan staan (eigen taken in de werkmap,
-  teamtaken in de gedeelde laag) volgt in fase 6; tot dan geldt wat hier staat.
+- **Sinds [Delen op verzoek](../breinen/delen-op-verzoek.md)** is een project een werkmap in het persoonlijke brein en
+  het brein van het team een gedeelde laag. Eigen taken van een project staan in `taken.md` in de werkmap, taken van het
+  team in `taken.md` van de gedeelde laag; "project-brein" hierboven is die gedeelde laag. Een nieuwe taak komt altijd in
+  een eigen lijst, en een taak van het team afvinken of een eigen taak delen gaat als actie zonder kaart naar het team
+  ([Persoonlijke agent](../../architectuur/persoonlijke-agent.md#taken-op-twee-lagen),
+  [Een actie zonder kaart wacht niet](../breinen/actie-zonder-kaart-wacht-niet.md)).
 
 - De server indexeert taken zonder model.[^agent]
 - Privétaken blijven in het persoonlijke brein.[^agent]

@@ -29,7 +29,13 @@ sources:
   - id: code
     resource: ../../../../../apps/bonzaiwork/src/features/chat/chat-view.tsx
     title: "De chat in de app"
-generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
+  - id: fase6
+    resource: ../../../to-do/delen-op-verzoek-fase6/contract.md
+    title: "Fase 6: besluiten van de regie (het contract)"
+  - id: tasks
+    resource: ../../../../../apps/bonzaiwork/src/features/tasks/team-tick.ts
+    title: "De vijf seconden in de app"
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -93,7 +99,7 @@ weg.[^delen]
 ## Project en sessie
 
 - Een **project** heeft de tabbladen Sessies (de projecthome: composer met suggesties, recente documenten en
-  sessies), Gesprekken, Bestanden, Updates (activiteit en routines), Leden, Links en Instellingen (Project, Agent,
+  sessies), Gesprekken, Bestanden, Updates (wat het team deelde, gesprekken en routines), Leden, Links en Instellingen (Project, Agent,
   Toegang, Brein, Technisch).[^uiv2]
 - Een **sessie** toont een kruimelpad, Antwoord en Bronnen, een documentpaneel naast het antwoord, en een
   sessiemenu met model, werkwijze, uitvoermodus, sessie-info en archiveren. Dat vervangt de oude Details-kolom.[^uiv2]
@@ -134,6 +140,48 @@ met een eigen scrollbalk. Code: `src/features/brain/` (`share-card.tsx`, `share-
   dan geldt de server.
 - **Voor jou** toont een open voorstel met "Bekijken en beslissen", en een conflict of fout die pas na het wachten
   kwam.
+
+## Taken op twee lagen
+
+Taken en Voor jou tonen de taken in twee groepen, "Eigen taken" en "Taken van het team" (`todo.layer`); wat dat op de
+server betekent staat in [Persoonlijke agent](persoonlijke-agent.md#taken-op-twee-lagen). Code:
+`src/features/tasks/` en `src/features/today/`.[^fase6]
+
+- **Een taak van het team afvinken of weer openzetten** toont de rij meteen in de nieuwe stand ("Afgevinkt · gaat zo naar
+  het team"), met "Ongedaan maken". Pas na vijf seconden gaat de vraag naar de server; sluit de app binnen die tijd, dan
+  is er niets gedeeld ([De vijf seconden lopen in de app](../besluiten/breinen/vijf-seconden-in-de-app.md)). De wachttijd
+  staat in één opslag voor de hele app (`team-tick.ts`), niet per pagina. Eén functie, `useTick`, kiest voor elke plek
+  die kan afvinken (Taken, Klaar vandaag, Start hier, de focusregel): een eigen taak meteen, een taak van het team of een
+  taak waarvan de laag niet bekend is na vijf seconden. Een wachtend vinkje heeft één weergave
+  (`team-tick-state.tsx`).[^tasks]
+- **Een fout** zet de taak terug zoals hij stond, met een zin per foutcode (`team-errors.ts`, teksten in `copy/team.ts`).
+  Is de taak bij het team veranderd of weg, dan haalt de app de lijst opnieuw op.[^tasks]
+- **"Delen met het team"** staat alleen bij een open eigen taak van een project met een gedeelde laag. Het opent een
+  bevestiging met de hele regel zoals het team hem krijgt, letterlijk en in een vaste letter; alleen haar knop deelt, met
+  de versie die ze toonde. Kan de regel zo niet gedeeld worden, dan zegt de bevestiging waarom en heeft ze geen knop om
+  te delen ([Een eigen taak delen](../besluiten/breinen/eigen-taak-delen-met-voorvertoning.md)). Code:
+  `share-todo.ts`, `share-todo-dialog.tsx`.
+- **Een taak toevoegen** kan in Mijn agent of in elk project dat niet gearchiveerd is, altijd in de eigen lijst.
+
+## Geschiedenis, Updates en de regel onder een beurt
+
+- **Het tabblad Brein van een project** toont de eigen geschiedenis en, met een gedeelde laag, ook de gedeelde
+  (`project-history.tsx`). In de eigen kan alleen "Zet deze notitie terug"; in de gedeelde ook, na een bevestiging
+  ("… terugzetten voor het team?") die zegt dat het team de versie van vóór de wijziging krijgt. De app stuurt de
+  bovenste regel van de lijst mee als wat de gebruiker zag ([Het projectmodel](projectmodel.md#geschiedenis-en-updates)).
+  "Jij" komt uit `mine`, niet uit de naam.[^fase6]
+- **Updates** toont van het brein alleen de geschiedenis van de gedeelde laag: "Jij deelde dit met het team" of
+  "<naam> deelde dit met het team". "Terwijl je weg was" op Voor jou slaat over wat de gebruiker zelf deelde
+  ([Updates toont wat gedeeld is](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)).
+- **De regel onder een beurt.** In een chat in een project staat onder een beurt alleen de uitkomst van een deelvoorstel
+  ([Delen in de chat](#delen-in-de-chat)). De stille regel over bewaren (`BrainTurnLine`) staat alleen in een chat van
+  Mijn agent met een eigen repository, zonder het woord "gedeeld": "Bezig met bewaren", "Bewaard in je eigen opslag",
+  "Wordt bewaard zodra je weer online bent".[^fase6]
+
+De demo doet hetzelfde: eigen taken per project, taken van het team met de vijf seconden, een eigen taak delen, de twee
+geschiedenissen en terugzetten met een bevestiging. Met `?taak=` (`veranderd`, `offline`, `geen-auteur`, `geweigerd`,
+`geen-laag`) en `?terugzetten=` (`veranderd`, `offline`, `weghalen`) in het adres speelt ze de fouten na. Ze bewaart geen
+oude versies van notities: terugzetten laat daar alleen een regel in de geschiedenis achter.[^afwijkingen]
 
 ## Twee backends, één interface
 
@@ -177,6 +225,9 @@ besloten.[^mobiel]
 - [De app opent op Vandaag](../besluiten/functies/vandaag-als-start.md) (vervangen)
 - [Delen pas als alles op de kaart gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)
 - [De deelkaart staat in de chat zelf, zonder sneltoetsen](../besluiten/breinen/deelkaart-in-de-chat.md)
+- [De vijf seconden bij een taak van het team lopen in de app](../besluiten/breinen/vijf-seconden-in-de-app.md)
+- [Een eigen taak delen toont eerst de hele regel](../besluiten/breinen/eigen-taak-delen-met-voorvertoning.md)
+- [Updates toont van het brein alleen wat het team heeft](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)
 
 [^app]: App-README, inleiding, "Twee backends", "Wat de live backend doet" en "Stack".
 [^uiv2]: UI v2, "Besluiten", "Opbouw van het venster", "Schermen", "Code" en "Bewust anders dan DESIGN.md".
@@ -184,5 +235,7 @@ besloten.[^mobiel]
 [^readme]: README, "Merge-test" (laatste alinea) en "Afwijkingen" punt 2.
 [^mobiel]: Mobiele-appplan, status en §0.
 [^delen]: Plan delen op verzoek, §3a (eerste start), §9 (V1 en V9) en §9a (P).
-[^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4), P30 en P33 (fase 5).
+[^afwijkingen]: Afwijkingen, P7 (fase 3), P19 en B21 (fase 4), P30 en P33 (fase 5), G92 (fase 6).
+[^fase6]: Contract van fase 6, T1, H1, H3, U1, C1 en D1.
+[^tasks]: `src/features/tasks/team-tick.ts` (`useTick`), `team-errors.ts` en `team-tick-state.tsx`.
 [^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).

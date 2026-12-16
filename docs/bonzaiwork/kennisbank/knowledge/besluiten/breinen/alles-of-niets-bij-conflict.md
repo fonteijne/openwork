@@ -12,7 +12,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Alles of niets bij een conflict, behalve voor taken, hubs en de index
@@ -38,6 +38,9 @@ tussenbeide gekomen, dan kan een deel nog kloppen en een deel niet.[^afwijkingen
 
 - Een gebruiker die dit leest, hoeft niets over samenvoegen te weten: het is alles of niets.
 - Een voorstel dat net te laat komt, moet opnieuw. De AI kan het met de nieuwe versie van het team opnieuw aanbieden.
+- Het samenvoegen bij `taken.md`, de hub en de index geldt alleen voor een voorstel met kaart. Een actie zonder kaart
+  (een taak afvinken, een eigen taak delen, een notitie terugzetten) voegt nooit samen: de server past haar opnieuw toe
+  op de nieuwe tekst van het team ([Een actie zonder kaart wacht niet](actie-zonder-kaart-wacht-niet.md)).
 
 ## Niet gekozen
 

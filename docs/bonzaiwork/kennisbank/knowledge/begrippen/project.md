@@ -16,7 +16,7 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Project
@@ -27,6 +27,8 @@ een OpenWork-workspace (`workspaceType: "local"`) op dat pad. Een map kiezen kan
 projectnaam. Elke sessie start binnen een project.[^contract][^delen] Het brein van het team is er een aparte
 gedeelde laag naast ([Het projectmodel](../architectuur/projectmodel.md)). Wat in een chat ontstaat, gaat alleen naar
 het team als de gebruiker het met `/delen` kiest en op de deelkaart goedkeurt ([Delen met het team](../architectuur/delen.md)).
+Taken en geschiedenis heeft een project op beide lagen: eigen taken in de werkmap en taken van het team in de gedeelde
+laag, een eigen en een gedeelde geschiedenis ([Het projectmodel](../architectuur/projectmodel.md#geschiedenis-en-updates)).
 
 In de UI heeft een project de tabbladen Sessies, Gesprekken, Bestanden, Updates, Leden, Links en Instellingen
 (`#/p/:id`), en een klant en een zichtbaarheid (alleen jij of delen met het team).[^uiv2] Live is een project altijd

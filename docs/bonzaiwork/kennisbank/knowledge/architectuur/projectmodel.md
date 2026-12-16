@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Het projectmodel"
-description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Gebouwd t/m fase 5: de contextlaag met alleen tekst uit de gedeelde laag en delen met /delen; taken nog niet."
+description: "Een project is een werkmap in het persoonlijke brein, met een hubnotitie en AGENTS.md; het brein van het team komt erbij als gedeelde laag die alleen ontvangt. Gebouwd t/m fase 6: de contextlaag met alleen tekst, delen met /delen, en taken, geschiedenis en Updates op beide lagen."
 tags: [breinen, projecten, git, delen]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -14,8 +14,14 @@ sources:
   - id: metingen
     resource: ../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
+  - id: fase6
+    resource: ../../../to-do/delen-op-verzoek-fase6/contract.md
+    title: "Fase 6: besluiten van de regie (het contract)"
+  - id: history
+    resource: ../../../../../packages/bonzaiwork-brains/src/team-history.ts
+    title: "De geschiedenissen en het terugzetten"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 ---
 # Het projectmodel
 
@@ -24,7 +30,7 @@ sessies en daar komt alles wat ze maken, dus alles is vanzelf privé en heeft ge
 brein. Het project blijft een workspace ([Project is een workspace](../besluiten/platform/project-is-workspace.md)),
 dus een key per project kan nog. De workspace staat op dat pad; een map kiezen kan niet meer.[^plan]
 
-Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 5 van het
+Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 6 van het
 bouwplan.[^plan]
 
 ## Wat er in de werkmap staat
@@ -124,9 +130,48 @@ Wat in de werkmap ontstaat, blijft privé. Naar de gedeelde laag gaat alleen wat
 kiest en op de deelkaart goedkeurt; de server schrijft het in de kloon, legt het vast en verstuurt het. Wat niet
 gedeeld kon worden, komt in de werkmap in `Niet gedeeld/`. Zie [Delen met het team](delen.md).
 
+## Taken
+
+Eigen taken van een project staan in `taken.md` in de werkmap, taken van het team in `taken.md` van de gedeelde laag.
+Een nieuwe taak komt altijd in een eigen lijst; een taak van het team afvinken en een eigen taak delen gaan als actie
+zonder kaart naar het team. Zie [Persoonlijke agent](persoonlijke-agent.md#taken-op-twee-lagen).[^fase6]
+
+## Geschiedenis en Updates
+
+Een project heeft twee geschiedenissen, op het tabblad Brein (`GET /bonzaiwork/brains/:workspaceId/history?layer=own|shared`):[^fase6][^history]
+
+| | Wat | Terugzetten |
+|---|---|---|
+| **Eigen geschiedenis** (`own`) | de wijzigingen in het persoonlijke brein die de werkmap van dit project raakten, met alleen de bestanden onder die map | één notitie, in het persoonlijke brein; een hele beurt terugdraaien kan alleen op de pagina van Mijn agent, omdat zo'n beurt ook buiten de werkmap iets veranderde |
+| **Gedeelde geschiedenis** (`shared`, de standaard) | de geschiedenis van de kloon van het team, ook wat niet via BonzaiWork kwam | één notitie, als actie zonder kaart, na een bevestiging |
+
+Een project zonder gedeelde laag toont alleen de eigen geschiedenis. Voor het persoonlijke brein zelf geeft de route
+zijn hele geschiedenis, zoals de pagina van Mijn agent die toont.[^history]
+
+**Terugzetten in de gedeelde laag** (`POST /bonzaiwork/brains/:workspaceId/shared/restore`, `{commit, path, seen}`) zet
+één notitie terug naar haar versie van vóór `commit`, uit de geschiedenis van het team, met de titel "Notitie
+teruggezet" ([Acties zonder kaart](delen.md#acties-zonder-kaart)). `seen` is de bovenste regel van de gedeelde
+geschiedenis die de app toonde. Er gaat niets als:[^history]
+
+- er na `seen` iets bijkwam voor die notitie, of een collega na de controle pusht (`note_changed`);
+- `commit` niet in de geschiedenis van het team staat, meer dan één ouder heeft of deze notitie niet veranderde
+  (`commit_not_found`);
+- de notitie vóór `commit` niet bestond, want terugzetten haalt nooit iets weg (`would_remove`);
+- de oude versie geen gewone notitie is of te groot (`refused`, `refused_too_large`), of de notitie al zo staat
+  (`nothing_to_restore`).
+
+Een hele wijziging terugdraaien kan niet ([Terugzetten gaat alleen per notitie](../besluiten/breinen/terugzetten-per-notitie.md)).
+
+**"Van jou"** bepaalt de server per regel (`mine`): het e-mailadres van de wijziging is dat van de ingestelde auteur,
+zonder op hoofdletters te letten; zonder ingestelde auteur is niets van jou. Het adres gaat niet naar de app.[^history]
+
+**Updates** toont van het brein alleen de geschiedenis van de gedeelde laag, met wie het deed, en wat van de gebruiker
+is als "Jij deelde dit met het team". Wijzigingen in de eigen werkmap staan er niet in; een project zonder gedeelde
+laag heeft van het brein niets in Updates. Gesprekken en routines blijven
+([Updates toont wat gedeeld is](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)).[^fase6]
+
 ## Wat nog niet gebouwd is
 
-- **Taken, geschiedenis en Updates per laag** (fase 6).
 - **Meldingen in de app** over wat is overgeslagen of bewaard (fase 7): nu staat het alleen in het logboek.
 
 ## Bekende grenzen
@@ -139,14 +184,18 @@ gedeeld kon worden, komt in de werkmap in `Niet gedeeld/`. Zie [Delen met het te
   projectmap staat er niet in en wordt ook niet als niet vastgelegd gemeld (G25).[^afwijkingen]
 - Sluit een gebruiker `10 Projects` uit van het persoonlijke brein, dan heeft geen project nog geschiedenis
   (G26).[^afwijkingen]
+- Een projectmap die de gebruiker zelf anders spelt dan de app haar maakte (hoofdletters), geeft op een schijf zonder
+  onderscheid in hoofdletters een lege eigen geschiedenis (G91).[^afwijkingen]
 - Dat een project niet op een bestaande map buiten het persoonlijke brein kan staan, dwingt alleen de app af
   (P10).[^afwijkingen]
 
 ## Code
 
-`packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `project`, de kloon, het
+`packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `team-history.ts` (de twee geschiedenissen, `mine` en
+terugzetten in de gedeelde laag), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `project`, de kloon, het
 inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bonzaiwork-policy`:
-`project-folder-name.ts`. De app: `apps/bonzaiwork/src/features/brain/`.
+`project-folder-name.ts`. De app: `apps/bonzaiwork/src/features/brain/` (`project-history.tsx` voor de twee geschiedenissen) en
+`apps/bonzaiwork/src/features/project/updates-tab.tsx`.
 
 ## Besluiten
 
@@ -154,9 +203,13 @@ inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bon
 - [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md)
 - [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
+- [Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging](../besluiten/breinen/terugzetten-per-notitie.md)
+- [Updates toont van het brein alleen wat het team heeft](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)
 
 Zie ook [Breinen](breinen.md) en [Project](../begrippen/project.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9 (V0, V1 en V9) en §9a.
-[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4), P22 (fase 5).
+[^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4), P22 (fase 5), G91 (fase 6).
 [^metingen]: Metingen §7.
+[^fase6]: Contract van fase 6, T4, H1 tot en met H3, U1, A3 en A4.
+[^history]: `team-history.ts`: `brainHistory`, `withMine` en `restoreSharedNote`; `BrainSync.history` en `teamVersion` in `sync.ts`.

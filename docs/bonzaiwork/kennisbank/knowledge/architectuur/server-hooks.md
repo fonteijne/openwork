@@ -26,7 +26,10 @@ sources:
   - id: pakket
     resource: ../../../../../packages/bonzaiwork-brains/README.md
     title: "README van @bonzaiwork/brains"
-generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
+  - id: today
+    resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
+    title: "De routes van Vandaag"
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Server-hooks
@@ -101,6 +104,26 @@ vervalt en een voorstel waar de gebruiker op klikte (ook wachtend) mislukt met d
 loskoppelt, start `reconcile` hem niet opnieuw, en de route wacht ook op een laag die `reconcile` al op de achtergrond
 sluit: git kan dan nog in de kloon werken.[^afwijkingen][^pakket]
 
+## Acties zonder kaart
+
+Drie routes sturen iets naar de gedeelde laag zonder deelkaart, en één route geeft de geschiedenissen
+([Delen met het team](delen.md#acties-zonder-kaart)). De routes die iets sturen vragen het host-token, net als het
+akkoord op een deelvoorstel; een alleen-lezen-installatie krijgt `403 read_only`.[^today][^pakket]
+
+| Route | Wat |
+|---|---|
+| `POST /bonzaiwork/today/todos/:todoId/done` | een taak afvinken of weer openzetten; bij een taak van het team als actie zonder kaart |
+| `GET /bonzaiwork/today/todos/:todoId/share` (clienttoken) | de voorvertoning van een eigen taak die gedeeld wordt: `{line, version}` |
+| `POST /bonzaiwork/today/todos/:todoId/share` | die taak delen, met `{version}` |
+| `POST /bonzaiwork/brains/:workspaceId/shared/restore` | één notitie in de gedeelde laag terugzetten, met `{commit, path, seen}` |
+| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` (clienttoken) | de eigen of de gedeelde geschiedenis van een project, met `mine` per regel |
+
+De taken en de breinen importeren elkaar niet. De breinenhook geeft de takenhook via `todayAccess` de projecten (elke
+workspace direct in `10 Projects/` van het persoonlijke brein), het project van een chat (uit de engine) en `share`, de
+ene ingang naar het team (`shareToTeam`). De types van een actie staan daarom in beide pakketten; de typecheck van
+`packages/bonzaiwork-server-hooks` houdt ze gelijk. De tabel van foutcodes staat ook twee keer (`teamActionError` en
+`shareFailure`).[^today][^pakket]
+
 ## De bestanden van de server
 
 De breinenhook bewaart drie bestanden in de map van de app: `brains.json` (de breinen en lagen), `proposals.json` (de
@@ -151,7 +174,7 @@ leest.[^feedback]
 | `@bonzaiwork/litellm` | proxy, keys, status, provider-gate ([LiteLLM-laag](litellm-laag.md)) |
 | `@bonzaiwork/brains` | `/bonzaiwork/brains/*`, sync, MCP "breinen" ([Breinen](breinen.md)) |
 | `@bonzaiwork/routines` | planner en `/bonzaiwork/routines` ([Routines](routines.md)) |
-| `@bonzaiwork/today` | taakindex, kaarten, rondes ([Persoonlijke agent](persoonlijke-agent.md)) |
+| `@bonzaiwork/today` | taakindex op twee lagen, kaarten, rondes ([Persoonlijke agent](persoonlijke-agent.md)) |
 | `@bonzaiwork/feedback` | `/bonzaiwork/feedback/*` ([Feedback](feedback.md)) |
 
 ## Besluiten
@@ -162,6 +185,7 @@ leest.[^feedback]
 - [Alleen de gebruiker geeft akkoord, met het token van de host](../besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md)
 - [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
 - [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)
+- [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](../besluiten/breinen/actie-zonder-kaart-wacht-niet.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
@@ -169,4 +193,5 @@ leest.[^feedback]
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
 [^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5).
-[^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag.
+[^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag; alinea "Acties zonder kaart".
+[^today]: `packages/bonzaiwork-today/src/hooks.ts` (`TodayBrains` en de routes) en `todayAccess` in `packages/bonzaiwork-brains/src/server-hooks.ts`.

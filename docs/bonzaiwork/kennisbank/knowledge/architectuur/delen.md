@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Delen met het team"
-description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Gebouwd in fase 5."
+description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Drie acties in de app gaan zonder kaart, langs één ingang. Gebouwd in fase 5 en 6."
 tags: [breinen, delen, beveiliging, kaart]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -26,7 +26,13 @@ sources:
   - id: messages
     resource: ../../../../../packages/bonzaiwork-brains/src/messages.ts
     title: "De zinnen voor de AI"
-generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
+  - id: fase6
+    resource: ../../../to-do/delen-op-verzoek-fase6/contract.md
+    title: "Fase 6: besluiten van de regie (het contract)"
+  - id: action
+    resource: ../../../../../packages/bonzaiwork-brains/src/team-action.ts
+    title: "De ene ingang naar het team zonder kaart"
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Delen met het team
@@ -256,9 +262,53 @@ niet tegen een AI die de shell misbruikt. Dat is niet opgelost; de regels van de
 slot ([Server-hooks](server-hooks.md)). De hele map van de app is dicht voor de schrijfhulpmiddelen van de AI, zodat
 het voorstel en de kopie van het team daar niet via die weg te wijzigen zijn.[^afwijkingen]
 
+## Acties zonder kaart
+
+Drie handelingen in de app gaan zonder deelkaart naar de gedeelde laag van een project:[^fase6][^action]
+
+| Actie | Waar | Wat de server stuurt | Titel |
+|---|---|---|---|
+| Een taak van het team afvinken of weer openzetten | Taken, Voor jou | de tekst van het team met alleen dat vakje anders | "Taak afgevinkt", "Taak weer open" |
+| Een eigen taak delen | Taken, Voor jou | `taken.md` van het team met de regel erbij | "Taak gedeeld" |
+| Een notitie terugzetten | tabblad Brein, gedeelde geschiedenis | de versie van vóór de gekozen wijziging | "Notitie teruggezet" |
+
+Hoe het afvinken en delen in de app gaat, staat in [Persoonlijke agent](persoonlijke-agent.md#taken-op-twee-lagen);
+het terugzetten in [Het projectmodel](projectmodel.md#geschiedenis-en-updates).
+
+**De ene ingang.** Alle drie lopen langs `shareToTeam` (`team-action.ts`). De aanroeper noemt alleen de soort actie,
+het pad en `apply`: servercode die de nieuwe tekst maakt uit de tekst van het team, uit de eigen `taken.md` of uit de
+geschiedenis van het team. Er gaat **nooit tekst uit het verzoek** naar het team; het verzoek noemt alleen een taak,
+of een pad met een versie. De titel van de wijziging staat vast per soort actie (`TEAM_ACTION_TITLES` in
+`@bonzaiwork/policy`, ook voor de demo), met de zin "Gedeeld via BonzaiWork"; nooit de tekst van de taak of de
+notitie.[^fase6][^action]
+
+**De volgorde.** Eerst alleen-lezen, dan de auteur: zonder ingestelde naam en e-mailadres gaat er niets
+(`author_missing`); dan de laag, en bijwerken. Daarna hooguit drie keer: wat het team op het pad heeft, de padregel,
+`apply` op de tekst van het team, de regels van het delen op wat geschreven zou worden, en versturen met precies die
+ene notitie.[^action]
+
+- **Een collega ertussen.** De actie stuurt het bestand als gewone wijziging en voegt nooit samen. Wijzigde het team het
+  bestand intussen, dan leest de server opnieuw en past hij `apply` opnieuw toe; na drie keer is de uitkomst "veranderd".
+  Geeft `apply` niets terug (de regel is weg, of staat al zo), dan ook. Zo komt een regel nooit dubbel in het bestand
+  ([Een actie zonder kaart wacht niet](../besluiten/breinen/actie-zonder-kaart-wacht-niet.md)).[^action]
+- **Geen verbinding.** De actie mislukt met een zin en de kloon staat weer op de stand van het team. Er komt niets in de
+  lijst van deelvoorstellen en niets in `Niet gedeeld/`; de uitkomst is het antwoord van de route. Is de verzending
+  toch aangekomen, dan ziet de gebruiker dat na het volgende bijwerken.[^action][^afwijkingen]
+- **Welke regels gelden.** De padregel geldt zonder uitzondering: een vakje in `_system/…` (behalve de index), in
+  `harness/…` of in een instructiebestand kan niet afgevinkt worden (`refused_path`). De regels voor de inhoud
+  (onzichtbare tekens, witruimte, geheimen, code voor Obsidian) toetsen bij afvinken en delen **alleen wat de actie
+  toevoegt of wijzigt**; een regel waarvan alleen het vakje verandert, is een regel van het team. Bij terugzetten
+  gelden ze voor **de hele oude versie**, behalve witruimte aan het eind van een regel: die tekst had het team zelf
+  zo (`CheckedNote.scope` in `share.ts`).[^action]
+
+De routes antwoorden met dezelfde foutcodes (`teamActionError`, en `shareFailure` in de taken): `409` met de code van
+de route als de taak of notitie veranderd is, `503 offline`, `409 author_missing` en `no_layer`, `403 read_only` en
+`no_access`, `409 refused_secret`, `refused_hidden_characters`, `refused_too_large`, `refused_path`, `refused_content`
+of `refused`, en `502 share_failed`. Ze vragen dezelfde sleutel als het akkoord op een deelvoorstel: het token van de
+host ([Server-hooks](server-hooks.md#acties-zonder-kaart)).[^action]
+
 ## Wat nog niet gebouwd is
 
-- Taken, geschiedenis en Updates per laag (fase 6).
 - De definitieve tekst van het commando en van de zinnen op de kaart (fase 7).
 
 ## Code
@@ -267,7 +317,8 @@ het voorstel en de kopie van het team daar niet via die weg te wijzigen zijn.[^a
 een voorstel), `sync.ts` (`teamBase` en `sendToTeam`: lezen, schrijven en versturen), `trust.ts` (de onzichtbare tekens
 en de namen van bewaarde kopieën, `keptPaths`), `plain-fs.ts` (een kopie heel of niet schrijven, de bestanden van de
 server lezen), `secrets.ts` (de patronen voor geheimen), `mcp.ts` (het hulpmiddel), `server-hooks.ts` (de routes) en
-`messages.ts` (de zinnen voor de AI). `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
+`messages.ts` (de zinnen voor de AI), `team-action.ts` (de acties zonder kaart) en `team-history.ts` (de geschiedenissen
+en het terugzetten). `packages/bonzaiwork-policy`: `team-action-titles.ts`. `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
 zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card.tsx`, `share-model.ts`,
 `share-declined.ts`, `cards.tsx`) en in `apps/bonzaiwork/src/features/chat/` het meteen ophalen na `brein_delen`
 (`chat-view.tsx`, `sharesOffered` in `session-model.ts`).
@@ -288,13 +339,20 @@ zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card
 - [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
 - [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)
 - [Delen kan niet op engine v1](../besluiten/breinen/delen-niet-op-engine-v1.md)
+- [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](../besluiten/breinen/actie-zonder-kaart-wacht-niet.md)
+- [De AI deelt niets zonder kaart](../besluiten/breinen/ai-deelt-niets-zonder-kaart.md)
+- [Een eigen taak delen toont eerst de hele regel](../besluiten/breinen/eigen-taak-delen-met-voorvertoning.md)
+- [De vijf seconden bij een taak van het team lopen in de app](../besluiten/breinen/vijf-seconden-in-de-app.md)
+- [Terugzetten in de gedeelde laag gaat alleen per notitie](../besluiten/breinen/terugzetten-per-notitie.md)
 
 Zie ook [Het projectmodel](projectmodel.md) en [Breinen](breinen.md).
 
 [^plan]: Plan delen op verzoek, §2 en §3.
-[^afwijkingen]: Afwijkingen, P22 tot en met P36, B26 tot en met B28, G62 tot en met G67, G70, G71, G74, G77 tot en met G79 en G81 (fase 5).
+[^afwijkingen]: Afwijkingen, P22 tot en met P36, B26 tot en met B28, G62 tot en met G67, G70, G71, G74, G77 tot en met G79 en G81 (fase 5), P40 en G91 (fase 6).
 [^readme]: README van `@bonzaiwork/brains`, de alinea "Delen" en zijn punten; afwijkingen G81.
 [^secrets]: `secrets.ts`, `SECRET_CONTENT`.
 [^messages]: `messages.ts`, `SHARE_MESSAGES.pathSecret`.
 [^fase5]: Contract van fase 5, R3.
 [^contract]: Frontend-contract, de routes voor deelvoorstellen.
+[^fase6]: Contract van fase 6, de vaste eis, T2, T5, T6, T7, H3, A1 en A2.
+[^action]: `team-action.ts`: `shareToTeam` en `teamActionError`; `CheckedNote.scope` in `share.ts`; `TEAM_ACTION_TITLES` in `packages/bonzaiwork-policy/src/team-action-titles.ts`.

@@ -15,7 +15,7 @@ sources:
   - id: ronde7
     resource: ../../../../to-do/delen-op-verzoek-fase5/bevindingen-ronde7-server.md
     title: "Fase 5: bevindingen van de reviews op de derde oplosronde van de server"
-generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
+generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
 status: draft
 ---
 # Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen
@@ -74,6 +74,9 @@ een teken of geheim weghalen) en anders de gebruiker te vertellen waarom het nie
 - Een notitie met een plug-in voor Obsidian die al in het team staat en waaraan wordt toegevoegd, is van het team;
   alleen eigen tekst wordt hierop gecontroleerd.
 - Er is één bron voor de regel. Een tweede lijst die kan uiteenlopen was in fase 4 telkens de oorzaak van een opening.
+- Een actie zonder kaart volgt dezelfde regel, zonder uitzondering op de padregel. De regels voor de inhoud toetsen daar
+  alleen wat de actie toevoegt of wijzigt, en bij terugzetten de hele oude versie behalve witruimte aan het eind van een
+  regel ([Een actie zonder kaart wacht niet](actie-zonder-kaart-wacht-niet.md)).
 - De regel tegen onzichtbare tekens weigert ook gewone tekst: variatietekens bij Chinese en Japanse tekens en het lege
   brailleteken. Versoepelen als een gebruiker ertegenaan loopt, zolang de kaart blijft tonen wat een mens ziet.
 - Tekens die op een ander teken lijken (een Cyrillische А voor een Latijnse A) worden niet geweigerd; een nieuw pad kan
