@@ -9,7 +9,7 @@ sources:
   - id: agent
     resource: ../../references/persoonlijke-agent-plan.md
     title: "Persoonlijke agent op Vandaag"
-generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
 ---
 # Taken als Markdown-checkbox in de breinen

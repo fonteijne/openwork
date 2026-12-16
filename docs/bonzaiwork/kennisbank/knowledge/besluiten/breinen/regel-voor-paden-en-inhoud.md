@@ -15,7 +15,7 @@ sources:
   - id: ronde7
     resource: ../../../../to-do/delen-op-verzoek-fase5/bevindingen-ronde7-server.md
     title: "Fase 5: bevindingen van de reviews op de derde oplosronde van de server"
-generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
 ---
 # Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen

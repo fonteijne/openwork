@@ -15,7 +15,7 @@ sources:
   - id: mcp
     resource: ../../../../../../packages/bonzaiwork-today/src/mcp.ts
     title: "De hulpmiddelen van Vandaag"
-generated: {by: claude-code, at: 2026-12-16T02:53:28.407Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
 ---
 # De AI deelt niets zonder kaart

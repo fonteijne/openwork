@@ -15,7 +15,7 @@ sources:
   - id: history
     resource: ../../../../../../packages/bonzaiwork-brains/src/team-history.ts
     title: "De geschiedenissen en het terugzetten"
-generated: {by: claude-code, at: 2026-12-16T02:53:28.407Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
 ---
 # Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging

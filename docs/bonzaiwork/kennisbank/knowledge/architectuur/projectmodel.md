@@ -21,7 +21,7 @@ sources:
     resource: ../../../../../packages/bonzaiwork-brains/src/team-history.ts
     title: "De geschiedenissen en het terugzetten"
 status: draft
-generated: {by: claude-code, at: 2026-12-16T02:53:23.567Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 ---
 # Het projectmodel
 
