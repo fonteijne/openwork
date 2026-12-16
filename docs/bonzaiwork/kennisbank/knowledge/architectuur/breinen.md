@@ -26,7 +26,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Breinen
@@ -90,8 +90,8 @@ kent alleen dat brein: in een gedeelde laag draait geen chat.[^delen]
 
 Het persoonlijke brein legt per beurt vast en handelt zijn eigen conflicten af. Een gedeelde laag niet: die
 ontvangt alleen. Sinds fase 4 ziet een sessie de gedeelde laag in haar werkmap en krijgt ze er de tekst van het
-team uit ([De contextlaag](projectmodel.md#de-contextlaag)). Naar het team gaat alleen iets met `/delen` ([Delen met het team](delen.md)). Nog niet gebouwd: taken,
-geschiedenis en Updates per laag (fase 6) en meldingen in de app over wat is overgeslagen of bewaard (fase 7).
+team uit ([De contextlaag](projectmodel.md#de-contextlaag)). Naar het team gaat alleen iets met `/delen` ([Delen met het team](delen.md)). Taken, geschiedenis en Updates staan
+op beide lagen (fase 6), en sinds fase 7 meldt de app wat is overgeslagen of bewaard.
 
 ## Code
 
@@ -135,10 +135,13 @@ Nederlands woord heet ([Werkwijze](../begrippen/werkwijze.md)).[^werkwijze]
 - [Git gaat mee in de app](../besluiten/breinen/git-meegeleverd.md)
 - [Alleen SSH met de sleutels die er al zijn](../besluiten/breinen/alleen-ssh.md)
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md) (deels vervangen: geldt nog voor het persoonlijke brein)
-- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 5)
+- [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 7)
 - [Delen met het team](delen.md) en [De lektoets](lektoets.md)
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md) (vervangen)
+- [Een brein is altijd een eigen project](../besluiten/breinen/een-brein-een-eigen-project.md) (vervangen)
+- [Een project staat in het persoonlijke brein, in precies één map](../besluiten/breinen/project-staat-in-het-persoonlijke-brein.md)
+- [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](../besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md)
 - [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)
 - [Vertrouwen per gebruiker](../besluiten/breinen/vertrouwen-per-gebruiker.md) (vervangen)
 - [Een nieuw projectbrein begint met het PARACODE-sjabloon](../besluiten/breinen/projectbrein-sjabloon.md)

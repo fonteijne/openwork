@@ -18,7 +18,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T02:29:35.527Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Project is een workspace
@@ -51,7 +51,8 @@ een project; losse chats bestaan niet.[^contract]
 - Een project hernoemen verandert alleen de naam in de app; een ander pad is voor de server een ander project (andere
   key, chats en routines).[^afwijkingen]
 
-Zie [Project](../../begrippen/project.md).
+Zie [Project](../../begrippen/project.md), [Een project staat in het persoonlijke brein](../breinen/project-staat-in-het-persoonlijke-brein.md)
+en [Een brein is altijd een eigen project](../breinen/een-brein-een-eigen-project.md) (vervangen).
 
 [^contract]: Frontend-contract §2, "Waarom project = workspace".
 [^app]: App-README, "Wat de live backend doet".
