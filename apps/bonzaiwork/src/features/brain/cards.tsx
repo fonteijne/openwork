@@ -126,22 +126,24 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       label={copy.brain.attention.label}
       tone="failure"
       tabIndex={0}
-      onKeyDown={recover ? cardKeys({ enter: recover }) : undefined}
+      // Where the notes need fixing, the agent is what helps: it is the main action and takes Enter (review-c 5, P7).
+      onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
       icon={<CircleAlert />}
       title={copy.attention.brain.error}
       state={stopped.sentence}
       actions={
         recover || askAgent ? (
           <>
-            {recover ? (
-              <Button variant="primary" disabled={disabled} onClick={recover}>
-                {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
+            {askAgent ? (
+              <Button variant="primary" disabled={disabled} onClick={askAgent}>
+                {copy.attention.brain.askAgent}
                 <Kbd>⏎</Kbd>
               </Button>
             ) : null}
-            {askAgent ? (
-              <Button variant="secondary" disabled={disabled} onClick={askAgent}>
-                {copy.attention.brain.askAgent}
+            {recover ? (
+              <Button variant={askAgent ? "secondary" : "primary"} disabled={disabled} onClick={recover}>
+                {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
+                {askAgent ? null : <Kbd>⏎</Kbd>}
               </Button>
             ) : null}
           </>

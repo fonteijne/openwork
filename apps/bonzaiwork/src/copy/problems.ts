@@ -110,6 +110,11 @@ export const problemCopy = {
       notes.length === 1
         ? `Niet gedeeld: in ${notes[0]} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`
         : `Niet gedeeld: in ${notes.length} notities staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`,
+    /** The same in Mijn agent, which shares with nobody: it keeps its notes in your own storage (review-c 4). */
+    secretOwn: (notes: readonly string[]) =>
+      notes.length === 1
+        ? `Niet bewaard in je eigen opslag: in ${notes[0]} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`
+        : `Niet bewaard in je eigen opslag: in ${notes.length} notities staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`,
     merge_unfinished: (count: number) =>
       `In ${count === 1 ? "1 notitie" : `${count} notities`} staan nog twee versies. Laat de agent het opnieuw doen, of voeg ze zelf samen.`,
     local_changes: (note: string) => `Bijwerken wacht: ${note} is hier gewijzigd, maar kan niet mee. Zet de wijziging terug of bewaar het bestand ergens anders.`,

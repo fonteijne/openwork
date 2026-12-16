@@ -106,3 +106,20 @@ describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
     expect(rows).toContain(copy.brain.methodNotShared.runs_code("Opruimen"));
   });
 });
+
+describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)", () => {
+  it("zegt dat het niet bewaard is, en biedt de agent als hoofdknop aan", async () => {
+    window.history.replaceState({}, "", "/?brein=geheim");
+    try {
+      await render(demo());
+      await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+      const card = document.querySelector('[data-testid="brain-error"]');
+      expect(card?.textContent).toContain("Niet bewaard in je eigen opslag");
+      expect(card?.textContent).not.toContain("Niet gedeeld");
+      const primary = card?.querySelector<HTMLButtonElement>("button.bg-primary");
+      expect(primary?.textContent).toContain(copy.attention.brain.askAgent);
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+});

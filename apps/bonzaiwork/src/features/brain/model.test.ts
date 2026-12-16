@@ -102,28 +102,34 @@ describe("fase 7: what a history row and a status show", () => {
     expect(brainRecovery(status({ state: "error", errorCode: "host_changed" }))).toBeNull();
   });
 
+  it("says for Mijn agent that a note with something like a password was not kept, never that it was not shared (review-c 4)", () => {
+    const data = { secrets: [{ path: "30 Resources/Klantmails.md" }] };
+    expect(stoppedSentence({ kind: "personal", errorCode: "secret", errorData: data, error: "x" }).sentence).toBe(problemCopy.statusWithData.secretOwn(["Klantmails"]));
+    expect(stoppedSentence({ kind: "project", errorCode: "secret", errorData: data, error: "x" }).sentence).toBe(problemCopy.statusWithData.secret(["Klantmails"]));
+  });
+
   it("says why for a server this computer does not know, without a button that cannot help (review van App 2, rij 8)", () => {
     expect(brainRecovery(status({ state: "error", errorCode: "host_unknown" }))).toBeNull();
-    expect(stoppedSentence({ errorCode: "host_unknown", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.host_unknown);
+    expect(stoppedSentence({ kind: "project", errorCode: "host_unknown", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.host_unknown);
     // Someone else changed it just now: trying again helps, and the sentence says so.
     expect(brainRecovery(status({ state: "error", errorCode: "rejected" }))).toBe("retry");
-    expect(stoppedSentence({ errorCode: "rejected", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.rejected);
+    expect(stoppedSentence({ kind: "project", errorCode: "rejected", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.rejected);
   });
 
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
-    expect(stoppedSentence({ errorCode: "offline", errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
-    expect(stoppedSentence({ errorCode: null, errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
+    expect(stoppedSentence({ kind: "project", errorCode: "offline", errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
+    expect(stoppedSentence({ kind: "project", errorCode: null, errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
   });
 
   it("puts the server's data in its places, a note by its name (B1.3)", () => {
-    expect(stoppedSentence({ errorCode: "keep_too_much", errorData: { found: { files: 900, bytes: 1 }, limit: { files: 500, bytes: 2 } }, error: "x" }).sentence).toBe(problemCopy.statusWithData.keep_too_much(900, 500));
+    expect(stoppedSentence({ kind: "project", errorCode: "keep_too_much", errorData: { found: { files: 900, bytes: 1 }, limit: { files: 500, bytes: 2 } }, error: "x" }).sentence).toBe(problemCopy.statusWithData.keep_too_much(900, 500));
     // Not too many files but too much: the size, never "10 bestanden, hoogstens 500".
-    const size = stoppedSentence({ errorCode: "keep_too_much", errorData: { found: { files: 10, bytes: 60 * 1024 * 1024 }, limit: { files: 500, bytes: 50 * 1024 * 1024 } }, error: "x" }).sentence;
+    const size = stoppedSentence({ kind: "project", errorCode: "keep_too_much", errorData: { found: { files: 10, bytes: 60 * 1024 * 1024 }, limit: { files: 500, bytes: 50 * 1024 * 1024 } }, error: "x" }).sentence;
     expect(size).toBe(problemCopy.statusWithData.keep_too_much_size("60 MB", "50 MB"));
-    expect(stoppedSentence({ errorCode: "local_changes", errorData: { paths: ["30 Resources/prijslijst.md"] }, error: "x" }).sentence).toBe(problemCopy.statusWithData.local_changes("Prijslijst"));
-    expect(stoppedSentence({ errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "excluded" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_excluded("B"));
+    expect(stoppedSentence({ kind: "project", errorCode: "local_changes", errorData: { paths: ["30 Resources/prijslijst.md"] }, error: "x" }).sentence).toBe(problemCopy.statusWithData.local_changes("Prijslijst"));
+    expect(stoppedSentence({ kind: "project", errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "excluded" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_excluded("B"));
     // Without its data the general sentence, never a sentence with a hole in it.
-    expect(stoppedSentence({ errorCode: "local_changes", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.general);
+    expect(stoppedSentence({ kind: "project", errorCode: "local_changes", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.general);
   });
 
   it("names a change BonzaiWork made by its kind and the note, the same in both histories (A9, A34, A38, B1.5)", () => {

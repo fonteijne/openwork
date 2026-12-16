@@ -159,14 +159,14 @@ export function linkOf(status: Pick<BrainStatus, "remote">): string | null {
 }
 
 /** The sentence of a code that names data of the server (`errorData`), or null for any other code. */
-function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData">): string | null {
+function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData" | "kind">): string | null {
   const data = status.errorData ?? {};
   const sentences = problemCopy.statusWithData;
   const note = (path: string | undefined) => (path ? noteTitle(path) : null);
   const first = note(data.path) ?? note(data.paths?.[0]);
   switch (status.errorCode) {
     case "secret":
-      return data.secrets?.length ? sentences.secret(data.secrets.map((secret) => noteTitle(secret.path))) : null;
+      return data.secrets?.length ? (status.kind === "personal" ? sentences.secretOwn : sentences.secret)(data.secrets.map((secret) => noteTitle(secret.path))) : null;
     case "merge_unfinished":
       return data.count ? sentences.merge_unfinished(data.count) : null;
     case "local_changes":
@@ -199,7 +199,7 @@ function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData">):
  * places; `detail` is the server's sentence, for behind "Technische details" only. A status without a known
  * code gets the general sentence.
  */
-export function stoppedSentence(status: Pick<BrainStatus, "errorCode" | "errorData" | "error">): { sentence: string; detail: string | null } {
+export function stoppedSentence(status: Pick<BrainStatus, "errorCode" | "errorData" | "error" | "kind">): { sentence: string; detail: string | null } {
   const known = sentenceWithData(status) ?? pick(problemCopy.status.sentences, status.errorCode);
   return { sentence: known ?? problemCopy.status.general, detail: status.error };
 }
