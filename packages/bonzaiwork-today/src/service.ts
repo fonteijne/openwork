@@ -16,6 +16,9 @@ import {
   type SharePreview, type StartReason, type TodaySettings, type Todo, type TodayView,
 } from "./types.ts";
 
+/** The link in a project's werkmap to its shared layer: `SHARED_FOLDER` of `@bonzaiwork/policy`, which this package does not depend on. */
+const SHARED_FOLDER = "_gedeeld";
+
 /**
  * Everything Vandaag does, for the routes and for the agent's tools alike (plan §2–§5): the index
  * over the brains, the choosing, the cards, and the one action that reaches the outside world
@@ -349,9 +352,11 @@ export function createTodayService(deps: TodayDeps) {
 
   async function startFocus(todoId: string, chatId: string | null): Promise<{ focus: Focus; chat: ChatStart }> {
     const { todo, found } = await findTodo(todoId);
-    // The chat runs in the project's werkmap: an own to-do of a project is named from there (K1).
+    // The chat runs in the project's werkmap: an own to-do of a project is named from there (K1), a to-do of the team
+    // through the link to its layer there (fase 7, A65).
     const folder = todo.layer === "own" ? found.projects.find((entry) => entry.id === todo.projectId)?.folder : undefined;
-    const path = folder && todo.path.startsWith(`${folder}/`) ? todo.path.slice(folder.length + 1) : todo.path;
+    const path = todo.layer === "shared" ? `${SHARED_FOLDER}/${todo.path}`
+      : folder && todo.path.startsWith(`${folder}/`) ? todo.path.slice(folder.length + 1) : todo.path;
     const step = store.state.steps[todoId];
     const focus: Focus = store.state.focus?.todoId === todoId
       ? { ...store.state.focus, chatId: chatId ?? store.state.focus.chatId }
