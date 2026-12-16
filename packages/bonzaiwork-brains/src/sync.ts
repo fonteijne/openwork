@@ -158,9 +158,11 @@ export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_rever
 
 /**
  * A line of "Geschiedenis". `title`: the commit's title; for `turn_reverted` the title of the turn that was undone, without
- * the prefix the commit has (`REVERTED_PREFIX`).
+ * the prefix the commit has (`REVERTED_PREFIX`). `files`: what the commit changed. `created`: those of `files` the commit
+ * made new (fase 7): there was nothing at that path before it, so restoring a note to before it would remove it
+ * (`would_remove`).
  */
-export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; kind: HistoryKind | null };
+export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; created: string[]; kind: HistoryKind | null };
 
 const PERSONAL_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted"];
 
@@ -1861,24 +1863,34 @@ export class BrainSync {
   /**
    * Latest commits for "Geschiedenis": who (with the e-mail, which the route compares and leaves out, fase 6 U1), what,
    * when, from which chat. `under`: only the commits that changed something in that folder, with only its files (the
-   * own history of a project, H1); a path, never a pattern.
+   * own history of a project, H1); a path, never a pattern. A file the commit made new (`A`, or the new name of a
+   * rename) is in `created` too: its first parent has nothing at that path, as `teamVersion` and `restoreFile` see it.
    */
   async history(limit = 30, under: string | null = null): Promise<Array<HistoryEntry & { email: string }>> {
     if (!await this.hasCommit("HEAD")) return [];
     // Record separator first: --name-only prints each commit's files after its header.
     const format = "%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%(trailers:key=BonzaiWork-Chat,valueonly,separator=)%x1f%(trailers:key=BonzaiWork-Kind,valueonly,separator=)";
     const output = await this.ok([
-      "--literal-pathspecs", "log", `-n${Math.max(1, Math.min(limit, 200))}`, `--format=${format}`, "--name-only", "HEAD",
+      "--literal-pathspecs", "log", `-n${Math.max(1, Math.min(limit, 200))}`, `--format=${format}`, "--name-status", "HEAD",
       ...(under === null ? [] : ["--", under]),
     ]);
     return output.split("\x1e").map((chunk) => chunk.replace(/^\n+/, "")).filter(Boolean).map((chunk) => {
       const [header, ...rest] = chunk.split("\n");
       const [commit, author, email, at, title, chat, kind] = header.split("\x1f");
-      const files = rest.join("\n").split("\n").filter(Boolean);
+      // One line per file: its status, a tab and its path; a rename or copy has the old path and the new one.
+      const files: string[] = [];
+      const created: string[] = [];
+      for (const line of rest.join("\n").split("\n").filter(Boolean)) {
+        const [status = "", ...paths] = line.split("\t");
+        const path = paths.at(-1);
+        if (!path) continue;
+        files.push(path);
+        if (/^[ARC]/.test(status)) created.push(path);
+      }
       const chatId = chat?.trim() || null;
       const entryKind = chatId ? null : historyKind({ title, trailer: kind?.trim() || null, receives: this.receives });
       const shown = entryKind === "turn_reverted" && title.startsWith(REVERTED_PREFIX) ? title.slice(REVERTED_PREFIX.length) : title;
-      return { commit, author, email, at: Number(at) * 1000, title: shown, chatId, files, kind: entryKind };
+      return { commit, author, email, at: Number(at) * 1000, title: shown, chatId, files, created, kind: entryKind };
     });
   }
 

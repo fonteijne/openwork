@@ -65,16 +65,17 @@ const until = async (check: () => Promise<boolean> | boolean, label: string) => 
   throw new Error(`timed out: ${label}`);
 };
 
-type Entry = { commit: string; author: string; title: string; files: string[]; mine: boolean; kind: unknown };
+type Entry = { commit: string; author: string; title: string; files: string[]; created: string[] | null; mine: boolean; kind: unknown };
 const entriesOf = (body: Record<string, unknown>): Entry[] => {
   const listed: unknown = body.entries;
   if (!Array.isArray(listed)) throw new Error("no entries");
   return listed.map((entry: unknown): Entry => {
     const field = (key: string): unknown => (typeof entry === "object" && entry !== null ? Reflect.get(entry, key) : undefined);
     const files = field("files");
+    const created = field("created");
     return {
       commit: String(field("commit")), author: String(field("author")), title: String(field("title")),
-      files: Array.isArray(files) ? files.map(String) : [], mine: field("mine") === true, kind: field("kind"),
+      files: Array.isArray(files) ? files.map(String) : [], created: Array.isArray(created) ? created.map(String) : null, mine: field("mine") === true, kind: field("kind"),
     };
   });
 };
@@ -232,6 +233,7 @@ test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad 
   const [created] = await sharedHistory();
   const restore = (body: unknown, project = "ws_alfa") => call(`/bonzaiwork/brains/${project}/shared/restore`, { method: "POST", body });
   const before = await onTeam();
+  expect(created.created).toEqual(["notities/nieuw.md"]);
   expect(await restore({ commit: created.commit, path: "notities/nieuw.md", seen: created.commit })).toMatchObject({ status: 409, body: { code: "would_remove" } });
   await commitAs("Een collega", "collega@example.invalid", { "AGENTS.md": "# Team, gewijzigd\n" }, "Instructies gewijzigd");
   const [instructions] = await sharedHistory();
@@ -243,6 +245,29 @@ test("terugzetten: niets vóór de commit geeft would_remove, een geweigerd pad 
   expect(await restore({ commit: instructions.commit, path: "../plan.md", seen: instructions.commit })).toMatchObject({ status: 409, body: { code: "refused_path" } });
   expect(await restore({ commit: instructions.commit, path: "notities/plan.md", seen: instructions.commit }, "ws_beta")).toMatchObject({ status: 409, body: { code: "not_shared" } });
   expect(await onTeam()).toBe(after);
+});
+
+test("created: de paden die een wijziging nieuw maakte, ook de nieuwe naam bij een andere naam; precies daar geeft terugzetten would_remove", async () => {
+  await started();
+  const restore = (commit: string, path: string, seen: string) => call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit, path, seen } });
+  await commitAs("Een collega", "collega@example.invalid", { "notities/nieuw.md": "# Nieuw\n", "notities/plan.md": PLAN_TWO }, "Nieuw en bijgewerkt");
+  const [both] = await sharedHistory();
+  expect([[...both.files].sort(), both.created]).toEqual([["notities/nieuw.md", "notities/plan.md"], ["notities/nieuw.md"]]);
+  expect(await restore(both.commit, "notities/nieuw.md", both.commit)).toMatchObject({ status: 409, body: { code: "would_remove" } });
+  // Another name for the same note: at the new name there was nothing before.
+  const scratch = join(world.root, "hernoemen");
+  await world.git.ok(["clone", "-q", world.url, scratch], { cwd: world.root });
+  await world.git.ok(["mv", "notities/nieuw.md", "notities/hernoemd.md"], { cwd: scratch });
+  await world.git.ok(["commit", "-q", "-m", "Andere naam"], { cwd: scratch, config: { "user.name": "Een collega", "user.email": "collega@example.invalid" } });
+  await world.git.ok(["push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: scratch });
+  const [renamed] = await sharedHistory();
+  expect(renamed.files).toContain("notities/hernoemd.md");
+  expect(renamed.created).toEqual(["notities/hernoemd.md"]);
+  expect(await restore(renamed.commit, "notities/hernoemd.md", renamed.commit)).toMatchObject({ status: 409, body: { code: "would_remove" } });
+  // A note the change did not make new goes back.
+  expect((await restore(both.commit, "notities/plan.md", renamed.commit)).status).toBe(200);
+  const [restored] = await sharedHistory();
+  expect([restored.kind, restored.created]).toEqual(["note_restored", []]);
 });
 
 test("terugzetten: alleen een wijziging met één ouder die deze notitie raakte; staat de notitie al zo, dan nothing_to_restore (M5)", async () => {
@@ -333,7 +358,10 @@ test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async 
   await hooks.todayAccess.changed("ws_mijn");
   await writeFile(note, "# Daarna\n");
   await hooks.todayAccess.changed("ws_mijn");
-  const [latest] = entriesOf((await call("/bonzaiwork/brains/ws_alfa/history?layer=own")).body);
+  const [latest, first] = entriesOf((await call("/bonzaiwork/brains/ws_alfa/history?layer=own")).body);
+  // The change that made the note has it in `created`: restoring to before it would remove it (fase 7).
+  expect([latest.files, latest.created]).toEqual([["10 Projects/Alfa/Notitie.md"], []]);
+  expect([first.files, first.created]).toEqual([["10 Projects/Alfa/Notitie.md"], ["10 Projects/Alfa/Notitie.md"]]);
   expect((await call("/bonzaiwork/brains/ws_mijn/restore", { method: "POST", body: { commit: latest.commit, path: "10 Projects/Alfa/Notitie.md" } })).status).toBe(200);
   expect(await readFile(note, "utf8")).toBe("# Eerst\n");
   // The note's name in the title, and the kind with the path in `files` (fase 7, A34, B1.5).
