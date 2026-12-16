@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Backend, Message, QuestionRequest } from "../types";
 import { createDemoBackend } from "./index";
-import { planReply, type PlanContext, type Step } from "./replies";
+import { SHARE_QUESTION_HEADER } from "~/features/brain/share-model";
+
+import { NO_SHARED_LAYER_TEXT, planReply, titleFrom, type PlanContext, type Step } from "./replies";
 import { chatWithTwoQuestions, seededChats } from "./seeded-chats";
 
 // The demo agent takes seconds per step, like the real one. Time runs on a ticker.
@@ -54,13 +56,14 @@ describe("demo: /delen en /share", () => {
     const { chatId, question } = await startDelen(backend, "p-offertes", "delen", seeded.id);
     const [field] = question.fields;
     expect(field?.multiple).toBe(true);
-    expect(field?.title).toBe("Delen met het team");
+    expect(field?.title).toBe(SHARE_QUESTION_HEADER);
     // De vraag zelf staat in de beschrijving; de titel herhaalt hem niet (A11).
     expect(field?.description).toBe("Wat gaat er naar het team van dit project?");
-    // De opties komen uit wat in deze chat gevraagd is (U7), niet uit een vast overleg: één per vraag, in volgorde.
+    // De opties komen uit wat deze chat maakte (U7, A50), niet uit een vast overleg: één per vraag, in volgorde.
     const options = field?.options ?? [];
     expect(options).toHaveLength(2);
-    options.forEach((option, index) => expect(option.description).toContain(`Uit je vraag: ${(seeded.asked[index] ?? "").slice(0, 30)}`));
+    options.forEach((option) => expect(option.description).not.toContain("Uit je vraag"));
+    expect(seeded.asked).toHaveLength(2);
     expect(JSON.stringify(field)).not.toMatch(/lancering/i);
     const [firstLabel, secondLabel] = options.map((option) => option.label);
     expect(await backend.brains.shares()).toEqual([]);
@@ -77,12 +80,10 @@ describe("demo: /delen en /share", () => {
     expect(meeting).toContain(`## ${secondLabel}`);
     expect(meeting).not.toContain(`## ${firstLabel}`);
     expect(share?.notes[1]).toMatchObject({ path: "_system/Index.md", appends: true });
-    // De agent zegt alleen dat de kaart klaarstaat, nooit dat het gedeeld is.
-    const text = await until(async () => {
-      const value = textOf(await backend.chats.messages("p-offertes", chatId));
-      return value.includes("kaart") ? value : null;
-    }, "het slot");
+    // De agent zegt na het aanbieden niets meer, en dus nooit dat het gedeeld is (A44).
+    const text = textOf(await backend.chats.messages("p-offertes", chatId));
     expect(text).not.toMatch(/\bgedeeld\b/);
+    expect(text).not.toContain("kaart");
   });
 
   it("biedt in een andere chat andere opties aan, en geen optie die de andere omvat (U7)", async () => {
@@ -133,10 +134,12 @@ describe("demo: /delen en /share", () => {
     await backend.chats.send("p-werkplek", chat.id, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
     const text = await until(async () => {
       const value = textOf(await backend.chats.messages("p-werkplek", chat.id));
-      return value.includes("tabblad Brein") ? value : null;
+      return value.includes(NO_SHARED_LAYER_TEXT) ? value : null;
     }, "de uitleg");
-    expect(text).toContain("nog geen gedeelde laag");
-    expect(text).toContain("tabblad Brein");
+    // De echte plek, en het woord teamkennis (A40).
+    expect(text).toContain("nog geen teamkennis");
+    expect(text).toContain("Instellingen › Teamkennis");
+    expect(text).not.toContain("tabblad Brein");
     // De vraag is er nooit geweest, ook niet kort.
     expect(await backend.interactions.questions("p-werkplek", chat.id)).toEqual([]);
     expect(await backend.brains.shares()).toEqual([]);
@@ -209,12 +212,33 @@ describe("demo: /delen kiest precies wat gekozen is (V8)", () => {
   };
 
   it("een label dat deel is van een ander label wordt niet ongevraagd meegekozen", () => {
-    const ctx = context({ earlier: ["Begroting", "Begroting voor de lancering"] });
+    const ctx = context({ earlier: [{ asked: "Begroting", answer: "" }, { asked: "Begroting voor de lancering", answer: "" }] });
     const { question, offer } = offerFor(ctx, ["Begroting voor de lancering"]);
     expect(question.field.options.map((option) => option.label)).toEqual(["Begroting", "Begroting voor de lancering"]);
     const content = meetingOf(offer)?.content ?? "";
     expect(content).toContain("## Begroting voor de lancering");
     expect(content).not.toMatch(/## Begroting\n/);
+  });
+
+  it("biedt aan wat de chat maakte en zet die inhoud in de notitie, zonder verwijzing naar de chat (A50)", () => {
+    const answer = "# Offerte voor de lancering\n\nTotaal € 2.312,50 excl. btw.\n\n- Geldig 30 dagen.";
+    const { question, offer } = offerFor(context({ earlier: [{ asked: "Maak een offerte voor de lancering", answer }] }), ["Offerte voor de lancering"]);
+    expect(question.field.options.map((option) => [option.label, option.description])).toEqual([["Offerte voor de lancering", "Totaal € 2.312,50 excl. btw."]]);
+    const content = meetingOf(offer)?.content ?? "";
+    expect(content).toContain("## Offerte voor de lancering\n\nTotaal € 2.312,50 excl. btw.\n\n- Geldig 30 dagen.");
+    expect(content).not.toContain("Uit het gesprek");
+  });
+
+  it("kapt een titel niet midden in een zin af (A50)", () => {
+    expect(titleFrom("Maak een plan voor de lancering en de nazorg van het project")).toBe("Plan voor de lancering en de nazorg");
+    expect(titleFrom("Schrijf een mail aan de klant over prijzen en")).toBe("Mail aan de klant over prijzen");
+  });
+
+  it("zegt na het aanbieden niets meer: de kaart spreekt (A44)", () => {
+    const question = planReply("/delen", context({ earlier: [{ asked: "Begroting", answer: "" }] })).steps.find((step): step is Extract<Step, { kind: "question" }> => step.kind === "question");
+    const follow = question?.follow(["Begroting"]) ?? [];
+    expect(follow.at(-1)?.kind).toBe("tool");
+    expect(follow.some((step) => step.kind === "text")).toBe(false);
   });
 
   it("een lege titel geeft geen leeg label, en een leeg antwoord kiest niets mee", () => {
@@ -224,7 +248,7 @@ describe("demo: /delen kiest precies wat gekozen is (V8)", () => {
   });
 
   it("een eigen antwoord naast een gekozen onderwerp komt er ook in", () => {
-    const { offer } = offerFor(context({ earlier: ["Begroting voor de lancering"] }), ["Begroting voor de lancering", "En de planning"]);
+    const { offer } = offerFor(context({ earlier: [{ asked: "Begroting voor de lancering", answer: "" }] }), ["Begroting voor de lancering", "En de planning"]);
     const content = meetingOf(offer)?.content ?? "";
     expect(content).toContain("## Begroting voor de lancering");
     expect(content).toContain("En de planning");

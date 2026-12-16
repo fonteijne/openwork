@@ -1,4 +1,8 @@
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "~/copy/problems";
+
 import type { ChatErrorKind, QuestionField } from "../types";
+import { SHARE_QUESTION_HEADER } from "~/features/brain/share-model";
+
 import type { DemoShareOffer } from "./brains";
 import { DEMO_CLIENTS } from "./extras";
 
@@ -38,20 +42,23 @@ export type PlanContext = {
   sharedLayer: boolean;
   /** The chat's title, null while it is still untitled (`/delen` names the notes after it). */
   chatTitle: string | null;
-  /** What the person asked earlier in this chat, oldest first (`/delen` offers its subjects). */
-  earlier: string[];
+  /** What the person asked earlier in this chat and what the agent answered, oldest first (`/delen` offers its subjects). */
+  earlier: Array<{ asked: string; answer: string }>;
   /** Whether a note at this path in the team's layer is not this chat's: `/delen` then names its note differently. */
   takenPath: (path: string) => boolean;
 };
 
 const LEADING = /^(?:kun je|kan je|wil je|zou je|graag|help me( met)?|ik wil( graag)?|maak|schrijf|zoek|geef|zet|reken|werk|bedenk|controleer|stel|vat)\s+/i;
 const ARTICLES = /^(?:een|de|het|even|alvast|mij|me)\s+/i;
+const DANGLING = /^(?:en|of|maar|voor|van|met|aan|op|in|om|over|naar|bij|tot|de|het|een|die|dat|dan|als|te)$/i;
 
 /** A short chat title from the first message, like the engine's titler. */
 export function titleFrom(prompt: string): string {
   let text = prompt.replace(/\s+/g, " ").trim().split(/[.?!\n]/)[0] ?? prompt;
   for (let i = 0; i < 3; i += 1) text = text.replace(LEADING, "").replace(ARTICLES, "");
   const words = text.split(" ").filter(Boolean).slice(0, 7);
+  // Never cut in the middle of a phrase: a title does not end on "en", "voor" or "de" (A50).
+  while (words.length > 1 && DANGLING.test(words.at(-1) ?? "")) words.pop();
   const title = words.join(" ").replace(/[,:;]$/, "");
   if (!title) return "Nieuwe sessie";
   return title.charAt(0).toUpperCase() + title.slice(1);
@@ -296,8 +303,8 @@ function otherBrain(prompt: string): Plan {
   };
 }
 
-/** What the demo agent says when the project has no shared layer: the real command stops here, before any question. */
-export const NO_SHARED_LAYER_TEXT = "Dit project heeft nog geen gedeelde laag, dus er is niets om mee te delen. Je kunt er een toevoegen op het tabblad Brein.";
+/** What the demo agent says when the project has no team knowledge: the real command stops here, before any question (A40). */
+export const NO_SHARED_LAYER_TEXT = `Dit project heeft nog geen ${TEAM_KNOWLEDGE}, dus er is niemand om mee te delen. Je kunt die toevoegen bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`;
 
 /** A subject of the chat from one of the person's earlier messages: its first sentence, without a "Ja," or a command verb in front. */
 function subjectOf(message: string): string {
@@ -305,15 +312,35 @@ function subjectOf(message: string): string {
   return titleFrom(sentence);
 }
 
-/** At most two different subjects, from what the person asked earlier in this chat (commands are not subjects). */
-function chatSubjects(earlier: readonly string[]): Array<{ label: string; asked: string }> {
-  const out: Array<{ label: string; asked: string }> = [];
-  for (const message of earlier) {
-    const asked = message.replace(/\s+/g, " ").trim();
+/** What an answer made, for the team: its own heading when it has one, and its text without that heading. */
+function madeIn(answer: string): { heading: string | null; body: string } {
+  const text = answer.trim();
+  const heading = /^#{1,3}\s+(.+)$/m.exec(text);
+  const body = heading && text.startsWith(heading[0]) ? text.slice(heading[0].length).trim() : text;
+  return { heading: heading?.[1]?.trim() ?? null, body };
+}
+
+/** The first line of an answer that says something, as plain words: the description of its option. */
+function firstLine(body: string): string {
+  const line = body.split("\n").map((entry) => entry.replace(/[*_`#>|]/g, "").replace(/^[-\s]+/, "").trim()).find((entry) => entry.length > 0 && !/^-+$/.test(entry));
+  return line ?? "";
+}
+
+type Subject = { label: string; description: string; body: string };
+
+/**
+ * At most two different subjects, from what this chat made (A50): the heading of an answer, or else the person's
+ * question, with the answer as what goes in the note. Commands are no subjects.
+ */
+function chatSubjects(earlier: PlanContext["earlier"]): Subject[] {
+  const out: Subject[] = [];
+  for (const turn of earlier) {
+    const asked = turn.asked.replace(/\s+/g, " ").trim();
     if (!asked || asked.startsWith("/")) continue;
-    const label = subjectOf(asked);
+    const made = madeIn(turn.answer);
+    const label = made.heading ?? subjectOf(asked);
     if (!label || out.some((entry) => entry.label === label)) continue;
-    out.push({ label, asked });
+    out.push({ label, description: clip(firstLine(made.body) || asked, 80), body: made.body });
     if (out.length === 2) break;
   }
   return out;
@@ -326,7 +353,7 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
  * `/delen` and `/share` (delen op verzoek, fase 5): like the real command it stops before any question when
  * the project has no shared layer. Otherwise one question whose options are the subjects of this chat, none
  * of them containing another, then the notes the team's way of working asks for, offered with `brein_delen`.
- * The demo agent says only that the card is ready; nothing is shared until the person clicks.
+ * The demo agent says nothing after offering, as the command tells the AI (A44); nothing is shared until the person clicks.
  */
 function share(prompt: string, context: PlanContext): Plan {
   if (!context.sharedLayer) return { title: "Delen met het team", steps: [{ kind: "text", text: NO_SHARED_LAYER_TEXT }] };
@@ -338,7 +365,7 @@ function share(prompt: string, context: PlanContext): Plan {
   const meeting = `${folder}/${context.today} ${name}.md`;
   const subjects = chatSubjects(context.earlier);
   const options = subjects.length
-    ? subjects.map((subject) => ({ value: subject.label, label: subject.label, description: `Uit je vraag: ${clip(subject.asked, 80)}` }))
+    ? subjects.map((subject) => ({ value: subject.label, label: subject.label, description: subject.description }))
     : [{ value: "gesprek", label: context.chatTitle?.trim() || "Wat er in dit gesprek besproken is", description: "Wat er in dit gesprek is besproken" }];
   return {
     title: "Delen met het team",
@@ -348,7 +375,8 @@ function share(prompt: string, context: PlanContext): Plan {
         kind: "question",
         field: {
           key: "delen",
-          title: "Delen met het team",
+          // The heading the real command gives (delen.md): the app knows the question of /delen by it.
+          title: SHARE_QUESTION_HEADER,
           description: "Wat gaat er naar het team van dit project?",
           multiple: true,
           custom: true,
@@ -359,7 +387,8 @@ function share(prompt: string, context: PlanContext): Plan {
           const chosen = subjects.filter((subject) => answers.includes(subject.label));
           const own = answers.map((answer) => answer.trim()).filter((answer) => answer && !subjects.some((subject) => subject.label === answer));
           const sections = [
-            ...chosen.map((subject) => `## ${subject.label}\n\n- Uit het gesprek: ${clip(subject.asked, 160)}\n`),
+            // What the chat made goes to the team, not a pointer to the chat (P28).
+            ...chosen.map((subject) => `## ${subject.label}\n\n${subject.body ? `${subject.body}\n` : ""}`),
             ...(own.length || !chosen.length ? [`## Aantekening\n\n${own.join("\n\n") || prompt.trim()}\n`] : []),
           ];
           const content = `---\ntype: meeting\ndate: ${context.today}\nproject: ${context.projectName}\n---\n# ${title}\n\n${sections.join("\n")}`;
@@ -376,7 +405,6 @@ function share(prompt: string, context: PlanContext): Plan {
               ms: 500,
               share: offer,
             },
-            { kind: "text", text: "De kaart staat klaar; daar beslis jij wat er gaat." },
           ];
         },
       },

@@ -447,9 +447,8 @@ describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_0
       await act(async () => {
         await backend.interactions.replyQuestion("p-offertes", CHAT, question.id, [[question.fields[0]?.options[0]?.label ?? ""]]);
       });
-      // De agent zegt dat de kaart klaarstaat: dan staat hij er ook, niet seconden later.
-      await until(() => textOf().includes("De kaart staat klaar"));
-      await until(() => card() !== null, 1000);
+      // De agent biedt aan (en zegt daarna niets, A44): dan staat de kaart er ook, niet seconden later.
+      await until(() => card() !== null, 3000);
       await settle(100);
       expect(scroller()?.scrollTop).toBe(AT_CARD);
     } finally {

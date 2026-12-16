@@ -41,9 +41,9 @@ describe("reading another brain", () => {
   });
 
   it("says in words what was read, and where", () => {
-    expect(describeTool(tool("breinen_brein_lezen", { brein: "Sales", pad: "knowledge/offerteproces.md" }, "completed"))).toMatchObject({ verb: "Las", object: "offerteproces.md in het brein Sales" });
-    expect(describeTool(tool("breinen_brein_zoeken", { brein: "Sales", vraag: "korting" }))).toMatchObject({ verb: "Zoekt in het brein Sales naar", object: '"korting"' });
-    expect(describeTool(tool("breinen_persoonlijk_brein_lezen", { pad: "Projecten/a.md" }, "completed"))).toMatchObject({ object: "a.md in je persoonlijke brein" });
+    expect(describeTool(tool("breinen_brein_lezen", { brein: "Sales", pad: "knowledge/offerteproces.md" }, "completed"))).toMatchObject({ verb: "Las", object: "offerteproces.md in het project Sales" });
+    expect(describeTool(tool("breinen_brein_zoeken", { brein: "Sales", vraag: "korting" }))).toMatchObject({ verb: "Zoekt in het project Sales naar", object: '"korting"' });
+    expect(describeTool(tool("breinen_persoonlijk_brein_lezen", { pad: "Projecten/a.md" }, "completed"))).toMatchObject({ object: "a.md bij je agent" });
   });
 });
 

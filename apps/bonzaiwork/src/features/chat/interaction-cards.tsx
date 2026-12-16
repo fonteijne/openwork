@@ -16,6 +16,9 @@ import { errorText } from "~/lib/errors";
 import { isEditable } from "~/lib/shortcuts";
 import { fileName } from "~/lib/tools";
 
+import { rememberDeclined } from "../brain/share-declined";
+import { SHARE_QUESTION_HEADER } from "../brain/share-model";
+
 /**
  * The consent and question cards (brief §7; DESIGN.md T4, P9, S1). Both talk to `Backend`
  * themselves, so a card works in the chat and anywhere else a request shows up: give it the
@@ -202,7 +205,13 @@ export function QuestionCard(props: QuestionCardProps) {
     if (!complete) return;
     void run(() => backend.interactions.replyQuestion(props.projectId, request.chatId, request.id, answers), true);
   };
-  const skip = () => void run(() => backend.interactions.rejectQuestion(props.projectId, request.chatId, request.id), false);
+  // The question of `/delen` (A43): "Niet delen", esc counts at once, and the chat keeps saying nothing went.
+  const sharing = request.fields.some((field) => field.title === SHARE_QUESTION_HEADER);
+  const skip = () =>
+    void run(async () => {
+      await backend.interactions.rejectQuestion(props.projectId, request.chatId, request.id);
+      if (sharing) rememberDeclined({ id: request.id, chatId: request.chatId, projectId: props.projectId, title: "", at: Date.now() });
+    }, false);
 
   return (
     <Callout
@@ -212,6 +221,7 @@ export function QuestionCard(props: QuestionCardProps) {
       onKeyDown={cardKeys({
         enter: answer,
         escape: skip,
+        escapeSafe: sharing,
         digit: (n) => {
           const option = firstField?.options[n - 1];
           if (firstField && option) pick(firstField, option.label);
@@ -230,7 +240,7 @@ export function QuestionCard(props: QuestionCardProps) {
             <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={skip}>
-            {copy.question.skip}
+            {sharing ? copy.question.skipShare : copy.question.skip}
             <Kbd>esc</Kbd>
           </Button>
         </>
@@ -264,7 +274,7 @@ export function QuestionCard(props: QuestionCardProps) {
             )}
             {field.custom ? (
               <Input
-                aria-label={`${field.title}: ${copy.attention.question.other}`}
+                aria-label={`${field.title}: ${copy.question.other}`}
                 placeholder={copy.question.otherPlaceholder}
                 value={custom[field.key] ?? ""}
                 onChange={(event) => {
@@ -273,6 +283,12 @@ export function QuestionCard(props: QuestionCardProps) {
                   if (!field.multiple && value.trim()) setSelected((current) => ({ ...current, [field.key]: [] }));
                 }}
                 onKeyDown={(event) => {
+                  // In the own answer too, esc declines the question of /delen: it sends nothing (A51).
+                  if (event.key === "Escape" && sharing) {
+                    event.preventDefault();
+                    skip();
+                    return;
+                  }
                   if (event.key === "Enter" && complete) {
                     event.preventDefault();
                     answer();

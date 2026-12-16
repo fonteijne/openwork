@@ -68,6 +68,20 @@ const CAPABILITIES: Capabilities = {
 
 const MIN = 60_000;
 
+/** The text of a message's text parts. */
+const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+/** Each of the person's messages with what the agent answered after it (`/delen` offers what the chat made, A50). */
+function turnsOf(messages: readonly Message[]): Array<{ asked: string; answer: string }> {
+  return messages.flatMap((message, index) => {
+    if (message.role !== "user") return [];
+    const next = messages.slice(index + 1);
+    const end = next.findIndex((entry) => entry.role === "user");
+    const answer = (end < 0 ? next : next.slice(0, end)).filter((entry) => entry.role === "assistant").map(textOf).join("\n\n");
+    return [{ asked: textOf(message), answer }];
+  });
+}
+
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -434,7 +448,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         sharedLayer: brains.hasSharedLayer(chat.projectId),
         takenPath: (path) => brains.takenPath(chat.projectId, chat.id, path),
         chatTitle: chat.untitled ? null : chat.title,
-        earlier: messagesOf(chat.id).flatMap((entry) => (entry.role === "user" ? [entry.parts.map((part) => (part.type === "text" ? part.text : "")).join("")] : [])),
+        earlier: turnsOf(messagesOf(chat.id)),
       });
       if (chat.untitled) touchChat(chat, { title: plan.title, untitled: false });
       const failure = await runSteps(chat, message, plan.steps, controller.signal);

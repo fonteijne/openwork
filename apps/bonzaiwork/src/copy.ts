@@ -14,6 +14,7 @@ import { sessionCopy } from "./copy/session";
 import { shellCopy } from "./copy/shell";
 import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE, problemCopy } from "./copy/problems";
 import { teamCopy } from "./copy/team";
+import { toolsCopy } from "./copy/tools";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
 /** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
@@ -597,7 +598,10 @@ export const copy = {
       steer: "Stuur bij: de agent neemt dit mee",
       steerHint: "bijsturen",
       afterHint: "na afloop",
-      skillsTitle: "Skills en commando's",
+      skillsTitle: "Werkwijzen",
+      /** `/delen` in a project without team knowledge (A40): why, and the way to add it. */
+      shareLocked: "Dit project deelt nog niets met een team",
+      shareLockedAction: `${TEAM_KNOWLEDGE_TITLE} toevoegen`,
       noSkills: "Geen skills of commando's in dit project",
       queued: "Wordt verstuurd zodra de agent klaar is",
       cancelQueued: "Annuleren",
@@ -670,9 +674,13 @@ export const copy = {
 
   question: {
     title: "De agent heeft een vraag",
-    otherPlaceholder: "Typ je antwoord",
+    otherPlaceholder: "Zeg het in je eigen woorden",
     /** Closing a question ends the agent's turn: nothing is chosen and nothing follows (the final wording is for fase 7). */
     skip: "Stoppen",
+    /** The question of `/delen`: its "no" says what it does (A43, W11). */
+    skipShare: "Niet delen",
+    /** The own answer beside the options (A51): a short, plain name. */
+    other: "Iets anders",
   },
 
 
@@ -1465,7 +1473,7 @@ export const copy = {
       return `Gedeeld met het team: ${first}, ${second} en nog ${names.length - 2} andere`;
     },
     /** After "Niet delen": the chat keeps saying that nothing went to the team (U1). */
-    declined: (title: string) => `Niet gedeeld: ${title}. Er is niets naar het team gegaan.`,
+    declined: (title: string) => (title ? `Niet gedeeld: ${title}. Er is niets naar het team gegaan.` : "Niet gedeeld. Er is niets naar het team gegaan."),
     /** What a proposal waits for (A48): a connection, or the team knowledge that is briefly not there. */
     waiting: {
       connection: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",
@@ -1559,6 +1567,9 @@ export const copy = {
 
   /** Working with the team without a share card (fase 6). */
   team: teamCopy,
+
+  /** The steps of a turn (B1.7). */
+  tools: toolsCopy,
 
   /** The new UI (docs/bonzaiwork/ui-v2.md): one file per area so parallel work does not collide. */
   ui2: {

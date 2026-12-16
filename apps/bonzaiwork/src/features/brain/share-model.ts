@@ -1,4 +1,4 @@
-import type { HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
+import type { ChatStatus, HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 import { formatDateTime } from "~/lib/format";
 
@@ -214,6 +214,22 @@ function newestOfChat(shares: readonly ShareProposal[], chatId: string, test: (s
     if (!found || movedAt(share) > movedAt(found)) found = share;
   }
   return found;
+}
+
+/**
+ * The heading the share command gives its one question (packages/bonzaiwork-harness, `delen.md`): a question
+ * with it is the start of `/delen`, whose "no" is "Niet delen" (A43).
+ */
+export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
+
+/** The chats whose share card waits for the user's decision (A39). */
+export function chatsWithOpenShare(shares: readonly ShareProposal[]): ReadonlySet<string> {
+  return new Set(shares.filter((share) => share.state === "open").map((share) => share.chatId));
+}
+
+/** A chat whose share card waits counts as waiting on the user, like a question does (A39); running or failed wins. */
+export function chatStatusWithShare(status: ChatStatus, chatId: string, waiting: ReadonlySet<string>): ChatStatus {
+  return status === "idle" && waiting.has(chatId) ? "waiting" : status;
 }
 
 /** The proposal a chat shows as a card: the newest one still waiting for the click or busy being shared. */

@@ -17,6 +17,8 @@ import { formatTime, formatWhen, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
+import { entryTitle } from "../brain/model";
+import { useShareSummary } from "../brain/share-card";
 import { meetingsToday, TASK_LAYERS, taskCounts } from "../tasks/model";
 import { meetingTime } from "../today/model";
 import { CleanupRow, PlanSection, SentToday } from "../today/today-sections";
@@ -120,6 +122,12 @@ export function BusySection(props: { chats: readonly Chat[]; projects: ReadonlyM
 // Terwijl je weg was
 // ---------------------------------------------------------------------------
 
+/** A chat in "Terwijl je weg was": what its share card came to wins over the agent's last words (A44). */
+function AwayChatTitle(props: { chat: Extract<AwayRow, { kind: "chat" }>["chat"]; projectId: string }) {
+  const summary = useShareSummary(props.projectId, props.chat.id);
+  return <>{summary ?? props.chat.preview ?? sessionTitle(props.chat)}</>;
+}
+
 function AwayRowView(props: { row: AwayRow; project: Project }) {
   const { row, project } = props;
   if (row.kind === "chat") {
@@ -129,7 +137,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
         <Tile project={project} />
         <span className="flex min-w-0 flex-1 flex-col">
           <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className={TITLE_LINK}>
-            {chat.preview ?? sessionTitle(chat)}
+            <AwayChatTitle chat={chat} projectId={project.id} />
           </a>
           <MetaLine
             parts={[
@@ -154,7 +162,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <a href={href({ name: "project-brain", projectId: project.id })} className={TITLE_LINK}>
-          {copy.home.brainChange(row.entry.author, row.entry.title)}
+          {copy.home.brainChange(row.entry.author, entryTitle(row.entry))}
         </a>
         <MetaLine parts={[copy.project.tabs.brain, project.name]} />
       </span>

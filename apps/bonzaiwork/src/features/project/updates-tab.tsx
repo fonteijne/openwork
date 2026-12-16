@@ -18,6 +18,7 @@ import { href, navigate } from "~/lib/router";
 import { describeSchedule } from "~/lib/schedule";
 
 import { BrainLine } from "../brain/brain-line";
+import { entryTitle } from "../brain/model";
 import { ProjectSection } from "./details";
 import { PROJECT_COLUMN } from "./frame";
 import { nextRoutine } from "../home/model";
@@ -146,7 +147,7 @@ function EventRow(props: { project: Project; event: UpdateEvent }) {
     }
     case "brain":
       icon = <BookOpen />;
-      what = <span className="font-semibold text-foreground">{event.entry.title}</span>;
+      what = <span className="font-semibold text-foreground">{entryTitle(event.entry)}</span>;
       meta = [brainAuthorLine(event.entry), time];
       break;
     case "audit":

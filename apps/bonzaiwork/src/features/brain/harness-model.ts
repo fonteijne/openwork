@@ -6,6 +6,11 @@ import type { HarnessItem } from "~/backend/types";
  */
 const COMMAND_ALIASES: Readonly<Record<string, string>> = { share: "delen" };
 
+/** The share command under either of its names (`/delen`, `/share`). */
+export function isShareCommand(name: string): boolean {
+  return name === "delen" || COMMAND_ALIASES[name] === "delen";
+}
+
 /** A harness item with the other names it answers to. */
 export type HarnessEntry = HarnessItem & { names: string[] };
 

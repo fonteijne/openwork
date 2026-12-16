@@ -14,7 +14,7 @@ import { toast } from "~/components/ui/toast";
 import { AttentionCard } from "../home/attention-cards";
 
 import { BrainCards, ChatShareCard } from "./cards";
-import { ShareCard, ShareTurnLine, useShareLines, VERBATIM_TEXT } from "./share-card";
+import { ShareCard, ShareTurnLine, useShareLines, useShareSummary, VERBATIM_TEXT } from "./share-card";
 import { CHANGE_WAIT_MS } from "./share-model";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -952,3 +952,27 @@ describe("Voor jou", () => {
 });
 
 vi.setConfig({ testTimeout: 15_000 });
+
+/** A44: "Terwijl je weg was" names what the card came to, not the agent's last words. */
+describe("de samenvatting van een chat met een deelkaart (A44)", () => {
+  function Summary(props: { chatId: string }) {
+    return <p data-testid="summary">{useShareSummary("p-offertes", props.chatId) ?? "geen"}</p>;
+  }
+  const summary = () => document.querySelector('[data-testid="summary"]')?.textContent;
+
+  it("neemt de uitkomst van de kaart, of dat hij wacht", async () => {
+    const { backend } = stub([share({ state: "shared", outcome: { at: NOW, commit: "abc1234", problem: null, path: null, line: null, by: null, keptIn: null, later: false } })]);
+    await mount(backend, <Summary chatId="c1" />);
+    expect(summary()).toBe(copy.share.done(["Overleg", "Alfa"]));
+  });
+
+  it("zegt bij een open kaart dat hij op je wacht, en niets bij een chat zonder kaart", async () => {
+    const { backend } = stub([share()]);
+    await mount(backend, <Summary chatId="c1" />);
+    expect(summary()).toBe(copy.share.need(share()));
+    act(() => root.unmount());
+    root = createRoot(host);
+    await mount(backend, <Summary chatId="c9" />);
+    expect(summary()).toBe("geen");
+  });
+});

@@ -15,8 +15,8 @@ import { errorText } from "~/lib/errors";
 import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
 import { authorProblems, TEAM_INDEX, TODO_LIST } from "./model";
-import { rememberDeclined, useDeclinedShares } from "./share-declined";
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, sharedNoteName, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
+import { rememberDeclined, useDeclinedShares, type DeclinedShare } from "./share-declined";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareNotice, declinedNotice, shareSeen, sharedNoteName, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -396,6 +396,24 @@ export function useShareLines(projectId: string, chatId: string, starts: readonl
   const shares = useShares();
   const declined = useDeclinedShares(projectId, chatId);
   return useMemo(() => linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts, shown), [shares.data, declined, chatId, starts, shown]);
+}
+
+/**
+ * What a chat's newest share came to, in one sentence (A44): the card's outcome, or that it waits, or that the
+ * person declined. Null without a share. "Terwijl je weg was" shows it instead of the agent's last words.
+ */
+export function useShareSummary(projectId: string, chatId: string): string | null {
+  const shares = useShares();
+  const declined = useDeclinedShares(projectId, chatId);
+  return useMemo(() => {
+    const own = (shares.data ?? []).filter((share) => share.chatId === chatId && share.projectId === projectId);
+    const newest = own.reduce<ShareProposal | null>((found, share) => (!found || (share.outcome?.at ?? share.at) > (found.outcome?.at ?? found.at) ? share : found), null);
+    const lastDeclined = declined.reduce<DeclinedShare | null>((found, entry) => (!found || entry.decidedAt > found.decidedAt ? entry : found), null);
+    const newestAt = newest ? (newest.outcome?.at ?? newest.at) : -1;
+    if (lastDeclined && lastDeclined.decidedAt > newestAt) return declinedNotice(lastDeclined).text;
+    if (!newest) return null;
+    return shareNotice(newest)?.text ?? copy.share.need(newest);
+  }, [shares.data, declined, projectId, chatId]);
 }
 
 /**

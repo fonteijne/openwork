@@ -5,7 +5,7 @@ import { copy } from "~/copy";
 import { formatDateTime } from "~/lib/format";
 import { attentionKey, attentionProjectId } from "../home/model";
 
-import { sharedNoteName, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
+import { chatsWithOpenShare, chatStatusWithShare, sharedNoteName, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
 
 const NOW = 1_800_000_000_000;
 const HOUR = 60 * 60_000;
@@ -365,5 +365,15 @@ describe("trailingWhitespace (V9)", () => {
     expect(copy.share.trailing(1, 1, 0)).toBe("eindigt op 1 spatie en 1 tab");
     expect(copy.share.trailing(0, 0, 1)).toBe("eindigt op 1 bijzondere spatie");
     expect(copy.share.trailing(1, 1, 2)).toBe("eindigt op 1 spatie, 1 tab en 2 bijzondere spaties");
+  });
+});
+
+describe("een wachtende deelkaart telt als wachten op jou (A39)", () => {
+  it("zet een stille chat met een open voorstel op wachten; bezig of mislukt gaat voor", () => {
+    const waiting = chatsWithOpenShare([share({ chatId: "c1", state: "open" }), share({ chatId: "c2", state: "shared" })]);
+    expect(chatStatusWithShare("idle", "c1", waiting)).toBe("waiting");
+    expect(chatStatusWithShare("idle", "c2", waiting)).toBe("idle");
+    expect(chatStatusWithShare("running", "c1", waiting)).toBe("running");
+    expect(chatStatusWithShare("failed", "c1", waiting)).toBe("failed");
   });
 });
