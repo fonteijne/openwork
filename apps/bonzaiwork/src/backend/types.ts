@@ -58,7 +58,7 @@ export type Capabilities = {
   brains: boolean;
   /** The personal agent on Vandaag: to-dos, deadlines, mail (docs/bonzaiwork/persoonlijke-agent-plan.md). */
   today: boolean;
-  /** Recorded meetings ("Gesprekken") with transcript and report. */
+  /** Recorded meetings ("Opnames") with transcript and report. */
   recordings: boolean;
   /** Who else works in a project (Leden); without it the UI shows only the person. */
   members: boolean;
@@ -680,7 +680,7 @@ export type FeedbackReport = {
 };
 
 // ---------------------------------------------------------------------------
-// Recordings ("Gesprekken"), members ("Leden") and links
+// Recordings ("Opnames"), members ("Leden") and links
 // ---------------------------------------------------------------------------
 
 export type RecordingStatus = "processing" | "ready" | "failed";

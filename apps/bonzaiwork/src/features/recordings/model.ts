@@ -2,7 +2,7 @@ import { useRecordings } from "~/backend/queries";
 import type { Recording } from "~/backend/types";
 
 /**
- * Gesprekken (spec §10.4): pure helpers for the list, the detail and the sidebar badge, plus the
+ * Opnames (spec §10.4): pure helpers for the list, the detail and the sidebar badge, plus the
  * badge hook. Pure parts are covered by `model.test.ts`.
  */
 
@@ -78,7 +78,7 @@ export function formatRecordingLength(seconds: number): string {
   return rest ? `${hours} u ${rest} min` : `${hours} u`;
 }
 
-/** Recordings whose report is ready but not checked yet: the badge on "Gesprekken" in the sidebar. */
+/** Recordings whose report is ready but not checked yet: the badge on "Opnames" in the sidebar. */
 export function useRecordingsToReview(): number {
   const recordings = useRecordings(null);
   return countToReview(recordings.data ?? []);

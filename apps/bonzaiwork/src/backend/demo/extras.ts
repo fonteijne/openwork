@@ -14,7 +14,7 @@ import {
 
 /**
  * What the v2 screens need beyond DemoState: per project a client and a visibility, the team
- * (Leden), links, and recorded meetings (Gesprekken) with a report and a transcript. It keeps its
+ * (Leden), links, and recorded meetings (Opnames) with a report and a transcript. It keeps its
  * own localStorage key, so the main demo state keeps its version. `?demo=leeg` starts empty.
  * Names are the demo's own fictional people and companies (repository confidentiality rule).
  */

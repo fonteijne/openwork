@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { EMPTY_META, readMeta, type MetaStore, type ProjectMeta } from "./meta";
-import { createLiveExtras, RECORDINGS_UNSUPPORTED } from "./extras";
+import { copy } from "~/copy";
+
+import { createLiveExtras } from "./extras";
 
 /** A meta store in memory that writes through `readMeta`, like the device and server stores. */
 function memoryMeta(initial: Record<string, Partial<ProjectMeta>> = {}): MetaStore & { patches: number } {
@@ -33,7 +35,7 @@ describe("live extras", () => {
     const extras = createLiveExtras(memoryMeta());
     expect(await extras.recordings.list(null)).toEqual([]);
     expect(await extras.recordings.list("p1")).toEqual([]);
-    await expect(extras.recordings.get("r1")).rejects.toMatchObject({ code: "unsupported", message: RECORDINGS_UNSUPPORTED });
+    await expect(extras.recordings.get("r1")).rejects.toMatchObject({ code: "unsupported", message: copy.ui2.global.recordings.locked });
     await expect(extras.recordings.setReviewed("r1", true)).rejects.toMatchObject({ code: "unsupported" });
     await expect(extras.recordings.assign("r1", "p1")).rejects.toMatchObject({ code: "unsupported" });
     expect(await extras.members.list("p1")).toEqual([]);

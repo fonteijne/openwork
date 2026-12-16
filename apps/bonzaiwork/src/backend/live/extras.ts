@@ -1,3 +1,5 @@
+import { copy } from "~/copy";
+
 import { createLink, distinctClients, sortLinks } from "../links";
 import { BackendError, type Backend } from "../types";
 
@@ -9,10 +11,8 @@ import type { MetaStore } from "./meta";
  * answer honestly empty or "unsupported", never pretend (docs/bonzaiwork/ontbrekende-server-routes.md).
  */
 
-export const RECORDINGS_UNSUPPORTED = "Gesprekken opnemen kan nog niet in deze versie van de app.";
-
 export function createLiveExtras(meta: MetaStore, newId: () => string = randomId, now: () => number = Date.now): Pick<Backend, "recordings" | "members" | "links" | "clients"> {
-  const unsupported = () => new BackendError("unsupported", RECORDINGS_UNSUPPORTED, 501);
+  const unsupported = () => new BackendError("unsupported", copy.ui2.global.recordings.locked, 501);
   return {
     recordings: {
       list: async () => [],

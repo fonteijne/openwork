@@ -31,7 +31,7 @@ const PROCESSING_POLL_MS = 15_000;
 
 type DetailTab = "report" | "transcript";
 
-/** "Gesprekken / title": the breadcrumb above the title, the first part a link back. */
+/** "Opnames / title": the breadcrumb above the title, the first part a link back. */
 function Breadcrumb(props: { title?: string }) {
   return (
     <nav aria-label={t.breadcrumb} className="flex min-w-0 items-center gap-1.5">
