@@ -52,7 +52,7 @@ export const homeCopy = {
     emptyTitle: "Geen open taken",
     emptyBody: "Voeg een taak toe, of zet er een als taak in een notitie: je agent vindt hem.",
     /** The group of open to-dos without a date or more than 30 days out (A57, review-d 2): they are here too. */
-    unlisted: "Zonder datum of later",
+    unlisted: "Zonder datum of over meer dan 30 dagen",
     /** On a to-do of the team in that group, which mixes both (K4). */
     teamTask: "Taak van het team",
     reopen: (text: string) => `Weer openzetten: ${text}`,

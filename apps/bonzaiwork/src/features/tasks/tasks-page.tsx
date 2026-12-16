@@ -41,7 +41,7 @@ function TaskItem(props: {
   layered: ReadonlySet<string>;
   /** This to-do is also the "Start hier" card above the buckets. */
   isStart: boolean;
-  /** In a group that mixes own to-dos and the team's ("Zonder datum of later"): one of the team says so (K4). */
+  /** In a group that mixes own to-dos and the team's ("Zonder datum of over meer dan 30 dagen"): one of the team says so (K4). */
   markTeam?: boolean;
   /** Right before the row can leave (an own tick at once, one of the team once it is sent): the list moves focus on once it left (S5, B2). */
   onTick: () => void;
@@ -55,7 +55,7 @@ function TaskItem(props: {
   const failure = useTickFailure(todo.id);
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
-  // Without a date (the group "Zonder datum of later"), the row shows none.
+  // Without a date (the group "Zonder datum of over meer dan 30 dagen"), the row shows none.
   const when = !row.date ? null : waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
   const shareable = canShareTodo(todo, props.layered);
   const sending = tick?.state === "sending";

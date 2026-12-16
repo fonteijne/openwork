@@ -115,6 +115,8 @@ describe("Taken", () => {
     const group = () => host.querySelector('[data-testid="tasks-unlisted"]');
     expect(group()?.textContent).toContain(copy.ui2.home.tasks.unlisted);
     expect(group()?.textContent).toContain("Hoofdstuk 3 uitlezen");
+    // Its name does not clash with the group "Later" of Eigen taken, which is within 30 days (laatste ronde, review-2 rij 3).
+    expect(copy.ui2.home.tasks.unlisted.toLowerCase()).not.toContain(copy.today.buckets.later.toLowerCase());
     act(() => host.querySelector<HTMLElement>('[data-testid="tasks-add"]')?.click());
     const input = document.querySelector<HTMLInputElement>('[data-testid="today-add-text"]');
     if (!input) throw new Error("geen invoerveld");
