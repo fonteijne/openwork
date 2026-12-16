@@ -7,7 +7,6 @@ import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/
 import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Disclosure } from "~/components/ui/disclosure";
 import { Textarea } from "~/components/ui/field";
 import { Kbd } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
@@ -17,6 +16,7 @@ import { href } from "~/lib/router";
 
 import { useBrainAction } from "./actions";
 import { attentionKind, brainRecovery, noteTitle, stoppedSentence } from "./model";
+import { ServerSaid } from "./problem-line";
 import { ShareCard } from "./share-card";
 import { shareForChat } from "./share-model";
 import { useStartChat } from "./start-chat";
@@ -149,12 +149,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       }
       link={link}
     >
-      {/* What the server said, behind one labelled row only (B1.3, P3). */}
-      {stopped.detail && stopped.detail !== stopped.sentence ? (
-        <Disclosure label={copy.brain.technical.title} size="sm" panelClassName="ps-1">
-          <p className="text-xs text-muted-foreground">{stopped.detail}</p>
-        </Disclosure>
-      ) : null}
+      <ServerSaid sentence={stopped.sentence} detail={stopped.detail} />
     </Callout>
   );
 }

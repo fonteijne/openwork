@@ -15,7 +15,10 @@ export const TEAM_KNOWLEDGE_TITLE = `${TEAM_KNOWLEDGE.charAt(0).toUpperCase()}${
 /** Where a file of the team comes from, said instead of its folder in the project (A15): one sentence everywhere. */
 export const FROM_TEAM_READ_ONLY = "Van je team · alleen lezen";
 
-/** Whether a table has a sentence for this code; a code the app does not know yet gets the general sentence. */
+/**
+ * Whether a table has a sentence for this code; a code the app does not know yet gets the general sentence. A code
+ * whose sentence is the general one (`unknown`, `rejected` for a link) has no entry of its own.
+ */
 export function pick<T>(table: Readonly<Record<string, T>>, code: string | null | undefined): T | null {
   return code !== null && code !== undefined && Object.hasOwn(table, code) ? (table[code] ?? null) : null;
 }
@@ -39,8 +42,6 @@ export const problemCopy = {
       offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
       host_changed: "De server van deze link meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
       ssh_missing: MISSING_PART,
-      rejected: "De link testen lukte niet. Probeer het opnieuw.",
-      unknown: "De link testen lukte niet. Probeer het opnieuw.",
     } satisfies Record<string, string>,
     /** Problems that are a lock, not a failure. */
     blocked: ["no_access", "key_locked", "read_only"] as readonly string[],
@@ -62,7 +63,6 @@ export const problemCopy = {
       host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
       rejected: "Iemand anders wijzigde net iets op deze plek. Probeer het zo opnieuw.",
       ssh_missing: MISSING_PART,
-      unknown: "Ophalen lukte niet. Probeer het opnieuw.",
       cancelled: `Het ophalen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
       /** The server restarted halfway (`job_not_found`): its job is gone. */
       interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
@@ -88,7 +88,6 @@ export const problemCopy = {
       unreachable: "De server is niet bereikbaar. Bijwerken gaat vanzelf verder zodra hij terug is.",
       offline: "Geen verbinding. Bijwerken gaat vanzelf verder als je weer online bent.",
       ssh_missing: MISSING_PART,
-      unknown: "Bijwerken lukte niet. Probeer het opnieuw.",
     } satisfies Record<string, string>,
     general: "Bijwerken lukte niet. Probeer het opnieuw.",
   },
