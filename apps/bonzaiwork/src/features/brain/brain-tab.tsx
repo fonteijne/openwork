@@ -264,7 +264,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
                 </Button>
               </Tooltip>
               {canShare && pendingShare ? (
-                <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.sharedDone)}>
+                <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.keptOwn)}>
                   <ArrowUpFromLine />
                   {status.state === "offline" || status.state === "read_only" ? copy.brain.retry : copy.brain.tab.shareNow}
                 </Button>

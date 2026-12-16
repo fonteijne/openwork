@@ -110,14 +110,15 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
         ? // A shared layer only receives: trying again updates it; Mijn agent checks the notes again and shares.
           status.kind === "project"
           ? () => void run("update", () => brains.prepare(props.projectId, ""), copy.brain.updated)
-          : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.sharedDone : undefined)
+          : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.keptOwn : undefined)
         : null;
   // A problem in the notes (a secret or an unsafe name) goes straight into a chat with the
   // message as its instruction; that turn's end checks the notes again and shares.
-  const problem = status.fixInNotes ? status.error : null;
+  const secrets = status.errorCode === "secret" ? (status.errorData?.secrets ?? []).map((secret) => secret.path) : [];
+  const problem = !status.fixInNotes ? null : secrets.length ? { secrets } : status.error ? { said: status.error } : null;
   const stopped = stoppedSentence(status);
   const askAgent = problem
-    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: (status.kind === "personal" ? copy.attention.brain.askAgentPromptOwn : copy.attention.brain.askAgentPrompt)(problem) }))
+    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: copy.attention.brain.askAgentPrompt(status.kind === "personal", problem) }))
     : null;
   return (
     <Callout

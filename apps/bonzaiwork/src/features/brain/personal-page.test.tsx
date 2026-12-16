@@ -2,12 +2,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
 import type { Backend } from "~/backend/types";
+import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+
+vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
 
 import { PersonalPage } from "./personal-page";
 
@@ -120,6 +123,26 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
       expect(primary?.textContent).toContain(copy.attention.brain.askAgent);
       // The card's main button wins: "Nieuw gesprek" is outlined meanwhile (slotronde, review-1 rij 6).
       expect(document.querySelector('[data-testid="brain-new-chat"]')?.className).not.toContain("bg-primary");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("zegt na een gelukte nieuwe poging dat het bewaard is in je eigen opslag, niet gedeeld (laatste ronde, review-1 rij 2)", async () => {
+    window.history.replaceState({}, "", "/?brein=geheim");
+    try {
+      const backend = demo();
+      const status = (await backend.brains.list()).find((brain) => brain.status.kind === "personal")?.status;
+      if (!status) throw new Error("seed changed");
+      vi.spyOn(backend.brains, "share").mockResolvedValue({ ...status, state: "synced", error: null, errorCode: null, errorData: null, fixInNotes: false });
+      await render(backend);
+      await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
+      const retry = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="brain-error"] button')].find((button) => button.textContent?.includes(copy.brain.retry));
+      await act(async () => {
+        retry?.click();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(toast).toHaveBeenCalledWith(copy.brain.keptOwn);
     } finally {
       window.history.replaceState({}, "", "/");
     }

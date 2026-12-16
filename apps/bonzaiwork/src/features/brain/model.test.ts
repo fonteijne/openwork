@@ -168,8 +168,18 @@ describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => 
 
 describe("de opdracht aan de agent bij Mijn agent (slotronde, review-1 rij 7)", () => {
   it("spreekt niet van delen, een team of een project: Mijn agent deelt met niemand", () => {
-    const prompt = copy.attention.brain.askAgentPromptOwn("De zin van de server.");
+    const prompt = copy.attention.brain.askAgentPrompt(true, { said: "De zin van de server." });
     expect(prompt).not.toMatch(/delen|deelt|team|project/i);
     expect(prompt).toContain("De zin van de server.");
+  });
+
+  it("maakt bij iets als een wachtwoord de opdracht zelf, met het pad en zonder de zin van de server (laatste ronde, review-1 rij 1)", () => {
+    const own = copy.attention.brain.askAgentPrompt(true, { secrets: ["30 Resources/Klantmails.md"] });
+    expect(own).toContain("'30 Resources/Klantmails.md'");
+    expect(own).toContain("wachtwoord of sleutel");
+    expect(own).not.toMatch(/delen|deelt|team|project|Niet gedeeld|regel/i);
+    const project = copy.attention.brain.askAgentPrompt(false, { secrets: ["a.md", "b.md"] });
+    expect(project).toContain("'a.md' en 'b.md'");
+    expect(project).not.toMatch(/brein/i);
   });
 });

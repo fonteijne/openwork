@@ -401,12 +401,20 @@ export const copy = {
       askAgent: "Vraag de agent",
       askAgentTitle: "Notities herstellen",
       /**
-       * What the app asks the agent, with the server's sentence in it for the agent (slotronde, review-1 rij 7): for
-       * Mijn agent, which shares with nobody, it speaks of keeping the notes in your own storage.
+       * What the app asks the agent, in the app's own words (laatste ronde, review-1 rij 1). Something like a password:
+       * which notes, by path (the agent needs it), and what to do. Any other problem in the notes: the server's sentence
+       * for the agent. `own`: Mijn agent, which shares with nobody, keeps the notes in your own storage; a project sends
+       * them to the team (no "brein").
        */
-      askAgentPromptOwn: (error: string) =>
-        `Mijn agent bewaart mijn notities niet meer in mijn eigen opslag. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en bewaart ze als alles klopt.`,
-      askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
+      askAgentPrompt: (own: boolean, problem: { secrets: readonly string[] } | { said: string }) => {
+        const stopped = own ? "BonzaiWork bewaart mijn notities niet meer in mijn eigen opslag." : "Uit dit project gaat niets meer naar het team.";
+        const done = own ? "bewaart ze in mijn eigen opslag" : "stuurt ze naar het team";
+        const what =
+          "secrets" in problem
+            ? `In ${listNames(problem.secrets.map((path) => `'${path}'`))} staat iets wat op een wachtwoord of sleutel lijkt. ${stopped}\n\nHaal het weg.`
+            : `${stopped} BonzaiWork meldt: "${problem.said}"\n\nHerstel dit in de genoemde notities.`;
+        return `${what} Pas alleen aan wat nodig is en verwijder verder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en ${done} als alles klopt.`;
+      },
     },
     proposal: {
       title: "Toevoegen aan je voorkeuren",
@@ -1215,7 +1223,8 @@ export const copy = {
     updated: "Bijgewerkt",
     updateSlow: "Bijwerken duurt even; het gaat op de achtergrond door.",
     updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als het andere gesprek klaar is.",
-    sharedDone: "Gedeeld",
+    /** Mijn agent shares with nobody: trying again keeps the notes in your own storage (laatste ronde, review-1 rij 2). */
+    keptOwn: "Bewaard in je eigen opslag",
     historyEmpty: "Nog geen wijzigingen.",
     historyEmptyProject: "Nog geen wijzigingen in je notities van dit project.",
     unsharedReason: { not_markdown: "geen notitie", too_large: "groter dan 10 MB" },
