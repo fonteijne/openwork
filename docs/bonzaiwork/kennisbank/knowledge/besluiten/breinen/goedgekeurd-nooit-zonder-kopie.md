@@ -16,7 +16,7 @@ sources:
     resource: ../../../../../../packages/bonzaiwork-brains/README.md
     title: "README van @bonzaiwork/brains"
 status: draft
-generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 ---
 # Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie
 

@@ -21,7 +21,7 @@ sources:
   - id: team
     resource: ../../../../../../apps/bonzaiwork/src/copy/team.ts
     title: "copy/team.ts"
-generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 status: draft
 ---
 # Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf

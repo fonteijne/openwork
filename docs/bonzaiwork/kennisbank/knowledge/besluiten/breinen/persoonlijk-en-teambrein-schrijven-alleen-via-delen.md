@@ -16,7 +16,7 @@ sources:
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
 status: draft
-generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 ---
 # Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen
 

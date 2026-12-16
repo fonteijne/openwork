@@ -24,7 +24,7 @@ sources:
   - id: router
     resource: ../../../../../../apps/bonzaiwork/src/lib/router.ts
     title: "router.ts"
-generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 status: draft
 ---
 # Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden

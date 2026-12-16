@@ -1,6 +1,23 @@
 # Logboek
 
 ## 2026-12-16
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Teamkennis](begrippen/teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf](besluiten/breinen/gedeeld-haal-je-niet-terug.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Geen knop "Laat de agent samenvoegen" bij een conflict na delen](besluiten/breinen/geen-knop-samenvoegen-na-conflict.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven](besluiten/breinen/kaart-een-regel-boven-elke-notitie.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De naam en het e-mailadres staan op de kaart, zonder stille terugval](besluiten/breinen/naam-en-email-op-de-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Een project staat in het persoonlijke brein, in precies één map](besluiten/breinen/project-staat-in-het-persoonlijke-brein.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam](besluiten/breinen/wie-het-project-ziet-en-teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden](besluiten/functies/woorden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Project is een workspace](besluiten/platform/project-is-workspace.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Update**: [Teamkennis](begrippen/teamkennis.md) - sessie op worktree-agent-a4db95726ef2bdd90
@@ -18,8 +35,6 @@
 * **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Een project staat in het persoonlijke brein, in precies één map](besluiten/breinen/project-staat-in-het-persoonlijke-brein.md) - sessie op worktree-agent-a4db95726ef2bdd90
-* **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -32,18 +47,10 @@
 * **Update**: [Project](begrippen/project.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Routine](begrippen/routine.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Sessie](begrippen/sessie.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Teamkennis](begrippen/teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Werkwijze](begrippen/werkwijze.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf](besluiten/breinen/gedeeld-haal-je-niet-terug.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Geen knop "Laat de agent samenvoegen" bij een conflict na delen](besluiten/breinen/geen-knop-samenvoegen-na-conflict.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven](besluiten/breinen/kaart-een-regel-boven-elke-notitie.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [De naam en het e-mailadres staan op de kaart, zonder stille terugval](besluiten/breinen/naam-en-email-op-de-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging](besluiten/breinen/terugzetten-per-notitie.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam](besluiten/breinen/wie-het-project-ziet-en-teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [De microfoon in de composer is dicteren, en staat nog uit](besluiten/functies/microfoon-is-dicteren.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](besluiten/functies/sessie-en-gesprek.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden](besluiten/functies/woorden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [De demo en de tests noemen geen personen of organisaties, alleen rollen en soorten](besluiten/platform/demo-zonder-namen-van-personen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Een eigen reviewer voor ontwerp en teksten, met beelden als invoer, en elke ronde een nieuwe](besluiten/platform/ontwerp-teksten-review.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -82,7 +89,6 @@
 * **Creation**: [De AI deelt niets zonder kaart](besluiten/breinen/ai-deelt-niets-zonder-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Alleen de gebruiker geeft akkoord, met het token van de host](besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Alles of niets bij een conflict, behalve voor taken, hubs en de index](besluiten/breinen/alles-of-niets-bij-conflict.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Een eigen taak delen toont eerst de hele regel, en de klik geldt voor precies die regel](besluiten/breinen/eigen-taak-delen-met-voorvertoning.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Updates toont van het brein alleen wat het team heeft, en "van jou" volgt uit het e-mailadres](besluiten/breinen/updates-toont-wat-gedeeld-is.md) - sessie op claude/laughing-thompson-1ta5vn

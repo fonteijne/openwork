@@ -18,7 +18,7 @@ sources:
   - id: project
     resource: ../../../../../../apps/bonzaiwork/src/copy/project.ts
     title: "copy/project.ts, visibility en teamKnowledge"
-generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 status: draft
 ---
 # Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam
