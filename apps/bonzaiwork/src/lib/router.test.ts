@@ -23,13 +23,13 @@ describe("routes (brief §3)", () => {
   });
 
   it("gives a project the v2 tabs (UI v2 §5)", () => {
-    expect(parse("#/p/x/gesprekken")).toEqual({ name: "project-recordings", projectId: "x" });
+    expect(parse("#/p/x/opnames")).toEqual({ name: "project-recordings", projectId: "x" });
     expect(parse("#/p/x/updates")).toEqual({ name: "project-updates", projectId: "x" });
     expect(parse("#/p/x/leden")).toEqual({ name: "project-members", projectId: "x" });
     expect(parse("#/p/x/links")).toEqual({ name: "project-links", projectId: "x" });
     expect(parse("#/p/x/routines")).toEqual({ name: "project-routines", projectId: "x", routineId: null });
     expect(parse("#/p/x/instellingen/brein")).toEqual({ name: "project-settings", projectId: "x", group: "brein", section: null });
-    expect(href({ name: "project-recordings", projectId: "x" })).toBe("#/p/x/gesprekken");
+    expect(href({ name: "project-recordings", projectId: "x" })).toBe("#/p/x/opnames");
     expect(href({ name: "project-updates", projectId: "x" })).toBe("#/p/x/updates");
     expect(href({ name: "project-members", projectId: "x" })).toBe("#/p/x/leden");
     expect(href({ name: "project-links", projectId: "x" })).toBe("#/p/x/links");
@@ -41,7 +41,7 @@ describe("routes (brief §3)", () => {
     const cases: [string, ReturnType<typeof routeTab>][] = [
       ["#/p/x", "sessions"],
       ["#/p/x/c/c1", "sessions"],
-      ["#/p/x/gesprekken", "recordings"],
+      ["#/p/x/opnames", "recordings"],
       ["#/p/x/bestanden", "files"],
       ["#/p/x/instellingen/files", "files"],
       ["#/p/x/updates", "updates"],
@@ -98,17 +98,17 @@ describe("routes (brief §3)", () => {
     expect(href({ name: "settings", group: "agent" })).toBe("#/instellingen/agent");
   });
 
-  it("has the v2 app pages: Voor jou, Taken, Gesprekken, Sessies and Nieuw gesprek", () => {
+  it("has the v2 app pages: Voor jou, Taken, Opnames, Sessies and Nieuw gesprek", () => {
     expect(parse("#/voor-jou")).toEqual({ name: "home" });
     expect(parse("#/taken")).toEqual({ name: "tasks" });
-    expect(parse("#/gesprekken")).toEqual({ name: "recordings" });
-    expect(parse("#/gesprekken/g-1")).toEqual({ name: "recording", recordingId: "g-1" });
+    expect(parse("#/opnames")).toEqual({ name: "recordings" });
+    expect(parse("#/opnames/g-1")).toEqual({ name: "recording", recordingId: "g-1" });
     expect(parse("#/sessies")).toEqual({ name: "sessions" });
     expect(parse("#/nieuw")).toEqual({ name: "new-session", projectId: null });
     expect(parse("#/nieuw/p-offertes")).toEqual({ name: "new-session", projectId: "p-offertes" });
     expect(href({ name: "tasks" })).toBe("#/taken");
-    expect(href({ name: "recordings" })).toBe("#/gesprekken");
-    expect(href({ name: "recording", recordingId: "g 1" })).toBe("#/gesprekken/g%201");
+    expect(href({ name: "recordings" })).toBe("#/opnames");
+    expect(href({ name: "recording", recordingId: "g 1" })).toBe("#/opnames/g%201");
     expect(href({ name: "sessions" })).toBe("#/sessies");
     expect(href({ name: "new-session", projectId: null })).toBe("#/nieuw");
     expect(href({ name: "new-session", projectId: "p-offertes" })).toBe("#/nieuw/p-offertes");

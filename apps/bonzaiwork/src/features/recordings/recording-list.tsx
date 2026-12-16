@@ -89,9 +89,9 @@ function LoadingRows() {
 }
 
 /**
- * The recorded meetings, newest first (spec §10.4): on `#/gesprekken` across projects (`projectId`
+ * The recorded meetings, newest first (spec §10.4): on `#/opnames` across projects (`projectId`
  * null, with "Per project"), on a project's Gesprekken tab for that project only. Filter pills
- * Alle · Te controleren (· Per project); each row opens `#/gesprekken/:id`. Loading, empty, error and
+ * Alle · Te controleren (· Per project); each row opens `#/opnames/:id`. Loading, empty, error and
  * locked (caps.recordings off) states are its own.
  */
 export function RecordingList(props: { projectId: string | null; className?: string }) {

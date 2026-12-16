@@ -51,12 +51,12 @@ afterEach(() => {
   host.remove();
 });
 
-describe("Gesprekken", () => {
+describe("Opnames", () => {
   it("lists every recording across projects with its state and links to the detail", async () => {
     await render(demo(), <RecordingList projectId={null} />);
     const rows = [...host.querySelectorAll<HTMLAnchorElement>('[data-testid="recording-row"]')];
     expect(rows.length).toBe(5);
-    expect(rows[0]?.getAttribute("href")).toMatch(/^#\/gesprekken\//);
+    expect(rows[0]?.getAttribute("href")).toMatch(/^#\/opnames\//);
     expect(host.textContent).toContain(copy.ui2.global.recordings.status.processing);
     expect(host.textContent).toContain(copy.ui2.global.recordings.status.review);
     expect(host.textContent).toContain(copy.ui2.global.recordings.noProject);
@@ -111,9 +111,9 @@ describe("Gesprekken", () => {
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(true);
   });
 
-  it("does not double the word Gesprek in the started session's title", () => {
-    expect(copy.ui2.global.recording.sessionTitle("Gesprek met Sanne over de schermen")).toBe("Gesprek met Sanne over de schermen");
-    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg Tegelhandel")).toBe("Gesprek: Prijsoverleg Tegelhandel");
+  it("does not double the word Opname in the started session's title", () => {
+    expect(copy.ui2.global.recording.sessionTitle("Opname van het weekoverleg")).toBe("Opname van het weekoverleg");
+    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg met een klant")).toBe("Opname: Prijsoverleg met een klant");
   });
 
   it("cannot start a session from a recording without a project", async () => {

@@ -4,7 +4,7 @@ import { copy } from "~/copy";
 import { RecordingList } from "./recording-list";
 
 /**
- * Gesprekken `#/gesprekken` (spec §10.4): every recorded meeting across projects, with its report
+ * Gesprekken `#/opnames` (spec §10.4): every recorded meeting across projects, with its report
  * and transcript one click away. Where recordings do not exist yet the list shows the lock (P4).
  */
 export function RecordingsPage() {

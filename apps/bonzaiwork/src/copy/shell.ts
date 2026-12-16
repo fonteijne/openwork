@@ -112,7 +112,7 @@ export const shellCopy = {
 
   palette: {
     goTasks: "Naar Taken",
-    goRecordings: "Naar Gesprekken",
+    goRecordings: "Naar Opnames",
     goSessions: "Alle gesprekken",
     newSession: "Nieuw gesprek",
     closeTab: "Tab sluiten",

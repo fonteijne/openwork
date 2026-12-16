@@ -415,7 +415,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } }]
         : []),
       ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["taken", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
-      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["gesprekken", "opnames", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
+      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["opnames", "vergaderingen", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
       ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["gesprekken", "sessies", "chats", "geschiedenis"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
       { id: "go-projects", group: "actions", label: copy.palette.actions.goAllProjects, icon: <LayoutGrid />, run: () => go({ name: "projects" }) },
       { id: "go-routines", group: "actions", label: copy.palette.actions.goRoutines, icon: <CalendarClock />, run: () => go({ name: "routines", routineId: null }) },

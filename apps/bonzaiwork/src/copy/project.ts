@@ -195,7 +195,7 @@ export const projectCopy = {
     retry: "Opnieuw proberen",
   },
 
-  /** Gesprekken in a project (spec §10.2); the list and its locked state come from the global area. */
+  /** Opnames in a project (spec §10.2); the list and its locked state come from the global area. */
   recordings: {
     title: "Opnames",
   },

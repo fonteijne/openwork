@@ -4,8 +4,10 @@
  * Reached as `copy.ui2.global`.
  */
 export const globalCopy = {
-  /** Gesprekken: recorded meetings with a report ("verslag") and a transcript (decision 3). */
-  // A recorded meeting is an "opname"; "gesprek" is a chat with the agent (W5).
+  /**
+   * Opnames: recorded meetings with a report ("verslag") and a transcript (decision 3). A recorded meeting is an
+   * "opname" everywhere, also on its own page; "gesprek" is a chat with the agent (W5).
+   */
   recordings: {
     title: "Opnames",
     filtersLabel: "Opnames filteren",
@@ -14,7 +16,7 @@ export const globalCopy = {
     participants: (count: number) => (count === 1 ? "1 deelnemer" : `${count} deelnemers`),
     status: { processing: "Wordt verwerkt", review: "Te controleren", reviewed: "Gecontroleerd", failed: "Verwerken mislukt" },
     empty: "Nog geen opnames",
-    emptyBody: "Opgenomen gesprekken verschijnen hier met een verslag en het transcript.",
+    emptyBody: "Je opnames verschijnen hier met een verslag en het transcript.",
     emptyProject: "Nog geen opnames in dit project",
     emptyProjectBody: "Koppel een opname aan dit project vanuit Opnames.",
     noneToReview: "Alles is gecontroleerd",
@@ -28,8 +30,8 @@ export const globalCopy = {
   },
 
   recording: {
-    breadcrumb: "Gesprekken",
-    tabsLabel: "Onderdelen van het gesprek",
+    breadcrumb: "Opnames",
+    tabsLabel: "Onderdelen van de opname",
     tabs: { report: "Verslag", transcript: "Transcript" },
     markReviewed: "Markeer als gecontroleerd",
     markedReviewed: "Gemarkeerd als gecontroleerd",
@@ -42,29 +44,29 @@ export const globalCopy = {
     assignNone: "Geen project",
     assigned: (name: string) => `Gekoppeld aan ${name}`,
     unassigned: "Losgekoppeld van het project",
-    startSession: "Start een gesprek hierover",
-    startSessionNeedsProject: "Koppel het gesprek eerst aan een project",
+    startSession: "Start een gesprek over deze opname",
+    startSessionNeedsProject: "Koppel de opname eerst aan een project",
     startSessionNeedsReport: "Wacht tot het verslag klaar is",
     startSessionBlocked: "Dit project kan nog geen gesprekken starten: koppel eerst een toegangscode in Instellingen → Toegang",
     startSessionNeedsModel: "Dit project heeft nog geen model: kies er een in de projectinstellingen onder Agent",
-    startSessionArchived: "Het gekoppelde project is gearchiveerd: zet het terug of koppel het gesprek aan een ander project",
+    startSessionArchived: "Het gekoppelde project is gearchiveerd: zet het terug of koppel de opname aan een ander project",
     startFailed: "Het gesprek starten lukte niet.",
-    /** "Gesprek: …" unless the meeting's own title already says so ("Gesprek met Sanne …"). */
-    sessionTitle: (title: string) => (/^gesprek\b/i.test(title.trim()) ? title.trim() : `Gesprek: ${title.trim()}`),
+    /** The title of a chat about a recording: "Opname: …" unless the recording's own title already says so. */
+    sessionTitle: (title: string) => (/^opname\b/i.test(title.trim()) ? title.trim() : `Opname: ${title.trim()}`),
     /** The first message of a session started from a recording; the report goes along as a Markdown file. */
-    sessionPrompt: (title: string, date: string) => `Het verslag van het gesprek "${title}" (${date}) zit erbij. Wat zijn de belangrijkste vervolgstappen, en wat pak ik als eerste op?`,
+    sessionPrompt: (title: string, date: string) => `Het verslag van de opname "${title}" (${date}) zit erbij. Wat zijn de belangrijkste vervolgstappen, en wat pak ik als eerste op?`,
     /** The attached report's file name. */
-    reportFile: (title: string) => `verslag-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "gesprek"}.md`,
+    reportFile: (title: string) => `verslag-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "opname"}.md`,
     processing: "Het verslag wordt gemaakt",
     processingBody: "Dit duurt meestal een paar minuten. Het verslag verschijnt hier vanzelf zodra het klaar is.",
-    failedTitle: "Het verwerken van dit gesprek is mislukt",
-    failedBody: "Het verslag kon niet worden gemaakt. Neem het gesprek opnieuw op of vraag je beheerder om hulp.",
-    noTranscript: "Er is (nog) geen transcript voor dit gesprek.",
+    failedTitle: "Het verwerken van deze opname is mislukt",
+    failedBody: "Het verslag kon niet worden gemaakt. Neem de vergadering opnieuw op of vraag je beheerder om hulp.",
+    noTranscript: "Er is (nog) geen transcript voor deze opname.",
     transcriptLabel: "Transcript",
-    notFound: "Dit gesprek bestaat niet meer",
-    notFoundBody: "Het is misschien verwijderd. Ga terug naar Gesprekken.",
-    back: "Naar Gesprekken",
-    loadFailed: "Het gesprek laden lukt nu niet",
+    notFound: "Deze opname bestaat niet meer",
+    notFoundBody: "Ze is misschien verwijderd. Ga terug naar Opnames.",
+    back: "Naar Opnames",
+    loadFailed: "De opname laden lukt nu niet",
   },
 
   /** Projecten (#/projecten). */

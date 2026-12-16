@@ -118,7 +118,7 @@ function Transcript(props: { recording: RecordingDetail }) {
 }
 
 /**
- * One recorded meeting `#/gesprekken/:id` (spec §10.4): breadcrumb, the title, its facts, and the
+ * One recorded meeting `#/opnames/:id` (spec §10.4): breadcrumb, the title, its facts, and the
  * tabs Verslag | Transcript. Actions: "Markeer als gecontroleerd" (undo in the toast, P8), "Koppel
  * aan project", and "Start een sessie hierover" (a new session in the linked project with the report
  * as its first message; it opens right away).
