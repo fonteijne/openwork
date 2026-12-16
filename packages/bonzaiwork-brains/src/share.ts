@@ -44,6 +44,11 @@ export type ShareState =
 export type ShareProblem =
   | "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access"
   | "layer_gone" | "unknown"
+  /**
+   * Goedgekeurd in een eerdere looptijd en daarna niet verstuurd: BonzaiWork werd herstart, en het voorstel verliep of
+   * een nieuw voorstel in dezelfde chat verving het (fase 7, A49). De eigen versie staat in `keptIn`.
+   */
+  | "restarted"
   /** In wat het team al had staat een teken dat BonzaiWork niet doorlaat (D2): `path` en `line` zeggen waar. */
   | "hidden_characters";
 
@@ -85,6 +90,12 @@ export type ShareProposal = {
    * nooit zonder kopie van zijn versie in de werkmap (`Sharing`, `retire`). De app ziet dit niet.
    */
   approved: boolean;
+  /**
+   * Waarop een goedgekeurd voorstel in `waiting` wacht (fase 7, A48): `connection`, geen verbinding met het team;
+   * `layer`, de laag is er even niet (de werkmap ontbreekt, de app start). Null in elke andere toestand, en na een
+   * herstart (dan staat het voorstel weer open).
+   */
+  waitingFor: "connection" | "layer" | null;
 };
 
 /** Wat de app van een notitie ziet: de server laat `base` (een git-blob) weg. */
@@ -109,6 +120,8 @@ export type ShareProposalView = {
   at: number;
   state: ShareState;
   outcome: ShareOutcome | null;
+  /** Waarop het wacht in `waiting` (fase 7, A48); null in elke andere toestand. */
+  waitingFor: "connection" | "layer" | null;
 };
 
 /**
@@ -508,5 +521,6 @@ export function shareView(proposal: ShareProposal, author: { name: string; email
     id: proposal.id, projectId: proposal.workspaceId, chatId: proposal.chatId, title: proposal.title,
     notes: proposal.notes.map(({ path, content, previous, appends }) => ({ path, content, previous, appends })),
     version: shareVersion(proposal, author), author, at: proposal.at, state: proposal.state, outcome: proposal.outcome,
+    waitingFor: proposal.state === "waiting" ? proposal.waitingFor : null,
   };
 }

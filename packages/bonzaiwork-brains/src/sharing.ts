@@ -53,7 +53,7 @@ export type ShareDecision = { ok: true; share: ShareProposalView } | { ok: false
 export const SHARE_KEPT_MS = 24 * 60 * 60_000;
 
 const STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "conflict", "failed", "rejected"];
-const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown", "hidden_characters"];
+const PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "unknown", "hidden_characters", "restarted"];
 
 const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -83,7 +83,7 @@ function readShare(value: unknown): ShareProposal | null {
   if (kept.length !== notes.length) return null;
   return {
     id: value.id, workspaceId: value.workspaceId, chatId: value.chatId, title: value.title, notes: kept, at: value.at, state, outcome: readOutcome(value.outcome),
-    approved: value.approved === true,
+    approved: value.approved === true, waitingFor: null,
   };
 }
 
@@ -131,6 +131,13 @@ const asChecked = (notes: readonly ShareNote[]): CheckedNote[] => notes.map((not
 
 /** Why a proposal leaves the list when nothing more is known, as the outcome the user sees when they had approved it (`retire`). */
 const UNKNOWN: ShareFailure = { problem: "unknown", path: null, line: null };
+
+/**
+ * Why a proposal leaves the list when it lapsed or a new one of its chat replaced it (fase 7, A49): only one approved in
+ * an earlier run is still open then (in this run an approved one is on its way or waiting), so it was not sent because
+ * BonzaiWork started again.
+ */
+const RESTARTED: ShareFailure = { problem: "restarted", path: null, line: null };
 
 /**
  * Why a proposal that can still go does not pass the rules of a proposal (S4), or null: the title, the number of notes,
@@ -208,7 +215,7 @@ export function createSharing(host: SharingHost) {
   async function prune(): Promise<void> {
     const lapsed = shares.filter(expired);
     if (!lapsed.length) return;
-    await retire(lapsed.map((share) => [share, UNKNOWN]));
+    await retire(lapsed.map((share) => [share, RESTARTED]));
     await save();
   }
 
@@ -280,10 +287,10 @@ export function createSharing(host: SharingHost) {
   }
 
   /** What `sendToTeam` did, as the outcome of the proposal (and its own version kept where it did not go). */
-  async function settle(id: string, done: TeamSend, later: boolean): Promise<ShareProposal | null> {
+  async function settle(id: string, done: TeamSend, later: boolean, waitingFor: "connection" | "layer"): Promise<ShareProposal | null> {
     const share = find(id);
     if (!share) return null;
-    if (done.state === "waiting") return put({ ...share, state: "waiting" });
+    if (done.state === "waiting") return put({ ...share, state: "waiting", waitingFor });
     approvals.delete(id);
     sent.delete(id);
     const outcome = outcomeOf(later);
@@ -301,8 +308,10 @@ export function createSharing(host: SharingHost) {
     const author = approvals.get(id);
     if (!share || !author) return share ?? null;
     let done: TeamSend;
+    let waitingFor: "connection" | "layer" = "connection";
     try {
       const layer = host.layer(share.workspaceId);
+      if (!layer) waitingFor = "layer";
       // Not there now but still registered (its werkmap missing for a moment, starting): it waits, as without a
       // connection, and goes once the layer is back (ronde 8, V13); `layerGone` says when it is gone for good (X2).
       const absent: TeamSend = later || host.registered(share.workspaceId) ? { state: "waiting" } : { state: "failed", problem: "layer_gone", path: null, line: null };
@@ -318,7 +327,7 @@ export function createSharing(host: SharingHost) {
       host.log("error", "sharing failed", { share: id, error: String(error) });
       done = { state: "failed", problem: "unknown", path: null, line: null };
     }
-    const settled = await settle(id, done, later);
+    const settled = await settle(id, done, later, waitingFor);
     await save();
     host.log("info", "share proposal settled", { share: id, state: settled?.state ?? null, problem: settled?.outcome?.problem ?? null });
     return settled;
@@ -393,12 +402,12 @@ export function createSharing(host: SharingHost) {
         ...notesProblems(asChecked(notes)).map((problem) => noteSentence(problem, position)),
       ];
       if (problems.length) return refuse(SHARE_MESSAGES.refused(problems));
-      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, approved: false };
+      const proposal: ShareProposal = { id: `share_${randomBytes(6).toString("hex")}`, workspaceId, chatId, title: offer.title, notes, at: now(), state: "open", outcome: null, approved: false, waitingFor: null };
       // The chat may have shared meanwhile; else a new proposal replaces the open one of this chat (D2): the old id is gone.
       if (busy()) return refuse(SHARE_MESSAGES.busy);
       const replaced = shares.filter((share) => share.chatId === chatId && share.state === "open");
       shares = [...shares, proposal];
-      await retire(replaced.map((share) => [share, UNKNOWN]));
+      await retire(replaced.map((share) => [share, RESTARTED]));
       await save();
       host.log("info", "share proposed", { share: proposal.id, notes: notes.length });
       return { ok: true, text: SHARE_MESSAGES.proposed(notes.length, basename(host.werkmap(workspaceId) ?? workspaceId)) };

@@ -22,7 +22,7 @@ afterEach(async () => { await world?.dispose(); });
 
 const AUTHOR = { name: "Anna Verzonnen", email: "anna@example.invalid" };
 
-async function setup(options: { offline?: () => boolean; werkmap?: boolean; push?: (args: readonly string[]) => Promise<GitResult> | null } = {}) {
+async function setup(options: { offline?: () => boolean; werkmap?: boolean; push?: (args: readonly string[]) => Promise<GitResult> | null; absent?: () => boolean } = {}) {
   world = await createWorld();
   let clock = Date.UTC(2026, 11, 15, 9);
   let sharing: Sharing | null = null;
@@ -43,7 +43,8 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
   };
   const host = {
     file,
-    layer: (id: string) => (id === "ws_alfa" ? current : null),
+    // `absent`: still registered, but not there for a moment (its werkmap missing, starting; ronde 8, V13).
+    layer: (id: string) => (id === "ws_alfa" && !options.absent?.() ? current : null),
     // Here the layer is gone only when it is taken away: registered as long as it is there.
     registered: (id: string) => id === "ws_alfa" && current !== null,
     werkmap: (id: string) => (id === "ws_alfa" ? werkmap : null),
@@ -101,7 +102,7 @@ test("offline na de klik: wachten, en na het eerstvolgende geslaagde bijwerken g
   const { sharing, layer, propose, decide } = await setup({ offline: () => offline });
   await propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
   const waiting = await decide("accept");
-  expect(waiting).toMatchObject({ ok: true, share: { state: "waiting", outcome: null } });
+  expect(waiting).toMatchObject({ ok: true, share: { state: "waiting", outcome: null, waitingFor: "connection" } });
   // The same chat cannot offer anything new meanwhile.
   expect((await propose("ses_1", [{ pad: "b.md", inhoud: "# B\n" }])).text).toBe("Er wordt al iets gedeeld uit deze chat; wacht tot dat klaar is.");
   offline = false;
@@ -111,8 +112,20 @@ test("offline na de klik: wachten, en na het eerstvolgende geslaagde bijwerken g
     shared = (await sharing.list())[0]?.state === "shared";
     if (!shared) await Bun.sleep(30);
   }
-  expect((await sharing.list())[0]).toMatchObject({ state: "shared", outcome: { later: true, problem: null } });
+  expect((await sharing.list())[0]).toMatchObject({ state: "shared", outcome: { later: true, problem: null }, waitingFor: null });
   expect((await world.git.run(["show", "main:a.md"], { cwd: world.bare })).stdout).toBe("# A\n");
+});
+
+test("een voorstel dat wacht omdat de laag even niet actief is, zegt waarop het wacht: niet op verbinding (fase 7, A48)", async () => {
+  let absent = false;
+  const { sharing, propose, decide } = await setup({ absent: () => absent });
+  await propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
+  absent = true;
+  expect(await decide("accept")).toMatchObject({ ok: true, share: { state: "waiting", outcome: null, waitingFor: "layer" } });
+  expect((await sharing.list())[0]).toMatchObject({ state: "waiting", waitingFor: "layer" });
+  absent = false;
+  await sharing.retry("ws_alfa");
+  expect((await sharing.list())[0]).toMatchObject({ state: "shared", waitingFor: null });
 });
 
 test("niet meer delen terwijl het wacht: weg, en er gaat later niets", async () => {
@@ -465,14 +478,15 @@ async function keptAs(again: Sharing, werkmap: string, problem: string): Promise
 test("S1: een goedgekeurd voorstel dat na een herstart 24 uur open staat, verloopt niet zonder kopie: zijn versie staat in Niet gedeeld/ en de uitkomst blijft te zien", async () => {
   const { again, tick, werkmap, recorded } = await approvedThenRestarted();
   tick(SHARE_KEPT_MS + 1000);
-  await keptAs(again, werkmap, "unknown");
+  // Its own code (fase 7, A49): not sent because BonzaiWork started again, not "something went wrong".
+  await keptAs(again, werkmap, "restarted");
   expect(recorded()).toBe(1);
 });
 
 test("S1: zonder werkmap blijft de versie van een verlopen goedgekeurd voorstel in shares.json, ook na nog eens 24 uur", async () => {
   const { again, tick, host } = await approvedThenRestarted({ werkmap: false });
   tick(SHARE_KEPT_MS + 1000);
-  expect((await again.list())[0]).toMatchObject({ state: "failed", outcome: { problem: "unknown", keptIn: null }, notes: [{ content: "# Goedgekeurde tekst\n" }] });
+  expect((await again.list())[0]).toMatchObject({ state: "failed", outcome: { problem: "restarted", keptIn: null }, notes: [{ content: "# Goedgekeurde tekst\n" }] });
   tick(2 * SHARE_KEPT_MS);
   expect((await again.list()).map((share) => share.notes[0]?.content)).toEqual(["# Goedgekeurde tekst\n"]);
   expect(await readFile(host.file, "utf8")).toContain("Goedgekeurde tekst");
@@ -481,7 +495,7 @@ test("S1: zonder werkmap blijft de versie van een verlopen goedgekeurd voorstel 
 test("S1: een nieuw voorstel in dezelfde chat vervangt een goedgekeurd voorstel na een herstart niet zonder kopie", async () => {
   const { again, werkmap } = await approvedThenRestarted();
   expect((await again.propose("ses_1", { titel: "Iets anders", notities: [{ pad: "b.md", inhoud: "# B\n" }] })).ok).toBe(true);
-  await keptAs(again, werkmap, "unknown");
+  await keptAs(again, werkmap, "restarted");
   expect((await again.list()).map((share) => share.state)).toEqual(["failed", "open"]);
 });
 
