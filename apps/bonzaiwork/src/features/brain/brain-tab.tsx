@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, LoaderCircle, Lock, WifiOff } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, LoaderCircle, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useBrainHistory, useBrains, useStatus } from "~/backend/queries";
@@ -9,6 +9,7 @@ import { TopBar } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
+import { LockedButton } from "~/components/ui/locked-button";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Tooltip } from "~/components/ui/tooltip";
@@ -244,7 +245,6 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   // (review-d 7, P4). Without a connection it stays on: once it is back, it is the way to try again now (M1).
   const updateOff = status.state === "error" ? copy.brain.tab.updateStopped : null;
   const updating = busy === "update" || status.state === "syncing";
-  const updateWhyId = useId();
   return (
     <>
       <TopBar
@@ -252,19 +252,8 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
           status.remote ? (
             <>
               {updateOff !== null ? (
-                // Stopped: locked like every locked button in the app, a lock in its place (P4, as "Taak toevoegen"); a
-                // disabled button takes no pointer events, so the wrapper carries the tooltip and the description the reason.
-                <Tooltip label={updateOff}>
-                  <span className="inline-flex">
-                    <Button variant="quiet" size="sm" disabled aria-describedby={updateWhyId} data-testid="brain-update-now">
-                      <Lock />
-                      {copy.brain.tab.updateNow}
-                    </Button>
-                    <span id={updateWhyId} className="sr-only">
-                      {updateOff}
-                    </span>
-                  </span>
-                </Tooltip>
+                // Stopped: locked like every locked button in the app (P4).
+                <LockedButton label={copy.brain.tab.updateNow} reason={updateOff} size="sm" testId="brain-update-now" />
               ) : (
                 // Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist".
                 <Tooltip label={copy.brain.tab.updateNow}>

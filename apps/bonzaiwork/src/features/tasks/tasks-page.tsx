@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Flag, Hourglass, ListChecks, Lock, Plus, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -8,6 +8,7 @@ import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Disclosure } from "~/components/ui/disclosure";
+import { LockedButton } from "~/components/ui/locked-button";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
@@ -289,25 +290,6 @@ function LockedState(props: { title: string; body: string; reason: string }) {
   );
 }
 
-/** "Taak toevoegen" on a server without the agent: in its place, locked, with the reason (P4). */
-function LockedAdd() {
-  const reasonId = useId();
-  // A disabled button takes no pointer events: the wrapper carries the tooltip, the description the reason for screen readers.
-  return (
-    <Tooltip label={t.addLocked}>
-      <span className="inline-flex">
-        <Button variant="quiet" disabled aria-describedby={reasonId} data-testid="tasks-add">
-          <Lock />
-          {t.add}
-        </Button>
-        <span id={reasonId} className="sr-only">
-          {t.addLocked}
-        </span>
-      </span>
-    </Tooltip>
-  );
-}
-
 function AgentOff(props: { killed: boolean }) {
   if (props.killed) return <LockedState title={t.killedTitle} body={t.killedBody} reason={copy.today.settings.killed} />;
   return (
@@ -423,7 +405,8 @@ export function TasksPage() {
             title={t.title}
             actions={
               !available ? (
-                <LockedAdd />
+                // On a server without the agent: in its place, locked, with the reason (P4).
+                <LockedButton label={t.add} reason={t.addLocked} testId="tasks-add" />
               ) : showAdd ? (
                 // Quiet, as on Voor jou: the card "Start hier" is what the user decides on here (P7).
                 <Button variant="quiet" onClick={() => setAdding(true)} disabled={!canAdd} data-testid="tasks-add">
