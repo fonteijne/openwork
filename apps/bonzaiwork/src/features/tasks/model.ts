@@ -71,15 +71,9 @@ export function taskCount(view: TodayView | null | undefined): number {
   return counts.late + counts.today;
 }
 
-/**
- * Open to-dos of the person that the view does not list: without a date, or more than 30 days out
- * (the server only sends dated rows). Never below zero.
- */
+/** Open to-dos of the person that the view does not list: without a date, or more than 30 days out. */
 export function unlistedCount(view: TodayView | null | undefined): number {
-  const active = activeView(view);
-  if (!active) return 0;
-  const listed = taskRows(active.upcoming).filter((row) => row.todo.mine).length;
-  return Math.max(0, active.counts.mine - listed);
+  return activeView(view)?.unlisted.length ?? 0;
 }
 
 /**

@@ -38,6 +38,15 @@ const teamTodo = async (backend: Backend) => (await todos(backend)).find((todo) 
 const ownTodoOf = async (backend: Backend, projectId: string) => (await todos(backend)).find((todo) => todo.layer === "own" && todo.projectId === projectId);
 
 describe("demo: taken zoals de server ze heeft (D1)", () => {
+  it("geeft mijn open taken die Komt eraan niet noemt apart mee; met die in Komt eraan zijn het al mijn taken", async () => {
+    const backend = demo();
+    const view = await backend.today.view();
+    const listed = view.upcoming.flatMap((row) => (row.kind === "todo" && row.todo.mine && !row.todo.done ? [row.todo] : []));
+    expect(view.unlisted.map((todo) => todo.text)).toContain("Hoofdstuk 3 uitlezen");
+    expect(view.unlisted.every((todo) => todo.mine && !todo.done)).toBe(true);
+    expect(listed.length + view.unlisted.length).toBe(view.counts.mine);
+  });
+
   it("zet eigen taken van een project in zijn werkmap in Mijn agent, en die van het team in taken.md van de laag", async () => {
     const backend = demo();
     const own = await ownTodoOf(backend, "p-offertes");

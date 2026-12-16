@@ -12,7 +12,7 @@ const meeting: Meeting = { id: "m", title: "Overleg", start: 1, end: 2, allDay: 
 const meetingRow = (bucket: UpcomingBucket): UpcomingRow => ({ kind: "meeting", key: `meeting:${bucket}`, bucket, date: "2026-12-01", meeting });
 
 const view = (upcoming: UpcomingRow[], extra: Partial<TodayView> = {}): TodayView => ({
-  enabled: true, handles: [], start: null, upcoming, items: [], plan: null, focus: null, cleanup: [], counts: { mine: upcoming.length, backlog: 0, inbox: 0 },
+  enabled: true, handles: [], start: null, upcoming, unlisted: [], items: [], plan: null, focus: null, cleanup: [], counts: { mine: upcoming.length, backlog: 0, inbox: 0 },
   done: [], sent: [], close: null, connectors: { calendar: { state: "off", detail: null, checkedAt: null }, mail: { state: "off", detail: null, checkedAt: null } },
   rounds: [], ...extra,
 });
@@ -50,12 +50,11 @@ describe("Taken: de teller in de zijbalk", () => {
 });
 
 describe("Taken: wat de lijst niet toont", () => {
-  it("is het aantal eigen open taken min de taken met een datum", () => {
-    expect(unlistedCount(view([row("a", "today"), row("b", "later")], { counts: { mine: 5, backlog: 2, inbox: 0 } }))).toBe(3);
+  it("zijn de eigen open taken die de server apart meegeeft", () => {
+    expect(unlistedCount(view([row("a", "today")], { unlisted: [todo("x", { due: null }), todo("y", { due: null })] }))).toBe(2);
   });
 
-  it("wordt nooit negatief en is nul zonder agent", () => {
-    expect(unlistedCount(view([row("a", "today")], { counts: { mine: 0, backlog: 0, inbox: 0 } }))).toBe(0);
+  it("is nul zonder agent", () => {
     expect(unlistedCount(undefined)).toBe(0);
   });
 });
