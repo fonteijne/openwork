@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-fable-5-2, at: 2026-12-15T10:40:09.106Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer
@@ -73,7 +73,7 @@ computer".[^afwijkingen]
 ## Gevolgen
 
 - Een skill of commando van het team met een script, afbeelding of shell-aanroep werkt niet, ook niet na een
-  klik. Dat is de prijs van het besluit. Een melding in de app over wat is overgeslagen komt pas in fase 7.[^afwijkingen]
+  klik. Dat is de prijs van het besluit. Sinds fase 7 meldt de app welke skills en commando's van het team niet laden (`skipped` in `link`).[^afwijkingen]
 - De regels van de engine zijn een vangrail, geen slot: de shell gaat erlangs ([Het projectmodel](../../architectuur/projectmodel.md)).
 - Het filter kijkt alleen naar wat de app koppelt. Zonder de sparse-checkout staat alles wat het team vastlegde
   in de kopie, ook plugins en agents. Een workspace die op het pad van de kopie wordt gezet, buiten de app om en

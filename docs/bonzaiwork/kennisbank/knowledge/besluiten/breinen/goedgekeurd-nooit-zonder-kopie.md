@@ -16,7 +16,7 @@ sources:
     resource: ../../../../../../packages/bonzaiwork-brains/README.md
     title: "README van @bonzaiwork/brains"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T20:21:11.331Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 ---
 # Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie
 
@@ -44,7 +44,7 @@ dan vaak de enige kopie.[^ronde7][^afwijkingen]
 - Een voorstel dat bij de start de controle niet haalt omdat `previous` niet de tekst van zijn `base` is, valt onder
   dezelfde regel ([Delen met het team](../../architectuur/delen.md#uitkomsten-en-bewaren)).
 - Een `shares.json` van vóór dit kenmerk krijgt het niet alsnog: een voorstel daaruit telt als niet goedgekeurd.[^afwijkingen]
-- De regel in de chat gebruikt de algemene tekst voor een mislukte deling; een eigen tekst volgt in fase 7.[^afwijkingen]
+- Sinds fase 7 heeft elke uitkomst een eigen zin in de chat (`ShareProblem`, bijvoorbeeld `layer_gone`).[^afwijkingen]
 - Verder blijft de herstart zoals hij was: na een herstart gaat niets zonder nieuwe klik.
 
 Zie [Na een mislukte verzending staat de eigen versie in Niet gedeeld](na-mislukt-delen-eigen-versie-bewaard.md).

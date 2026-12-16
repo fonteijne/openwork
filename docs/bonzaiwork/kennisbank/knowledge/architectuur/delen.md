@@ -1,7 +1,7 @@
 ---
 type: System
 title: "Delen met het team"
-description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Drie acties in de app gaan zonder kaart, langs één ingang. Gebouwd in fase 5 en 6."
+description: "Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Drie acties in de app gaan zonder kaart, langs één ingang. Gebouwd in fase 5 en 6, met de teksten van fase 7."
 tags: [breinen, delen, beveiliging, kaart]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
@@ -41,7 +41,7 @@ sources:
   - id: policy
     resource: ../../../../../packages/bonzaiwork-policy/src/index.ts
     title: "@bonzaiwork/policy"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Delen met het team
@@ -335,7 +335,8 @@ host ([Server-hooks](server-hooks.md#acties-zonder-kaart)).[^action]
 
 ## Wat nog niet gebouwd is
 
-- De definitieve tekst van het commando en van de zinnen op de kaart (fase 7).
+- De definitieve tekst van het commando en van de zinnen op de kaart: fase 7 bouwde ze met werkbesluiten; de UX-expert bepaalt de
+  definitieve woorden ([Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md)).
 
 ## Code
 
