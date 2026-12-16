@@ -190,6 +190,14 @@ export function isVisibleTool(part: ToolPart): boolean {
   return !(path && isTeamSystemFile(path));
 }
 
+/**
+ * A step of a turn as the turn shows it and counts it ("Gewerkt 3 s · 2 stappen"): a visible tool step, or
+ * thinking with words or still going. One rule for what is on screen and what is spoken.
+ */
+export function isTurnStep(part: MessagePart): boolean {
+  return part.type === "reasoning" ? part.text.length > 0 || part.endedAt === null : part.type === "tool" && isVisibleTool(part);
+}
+
 export function describeTool(part: ToolPart): ToolLabel {
   const done = part.status === "completed" || part.status === "error";
   const tense = (words: readonly [string, string]) => (done ? words[0] : words[1]);

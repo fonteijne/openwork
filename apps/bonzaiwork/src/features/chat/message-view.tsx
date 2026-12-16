@@ -11,7 +11,7 @@ import { cn } from "~/lib/cn";
 import { formatDuration, formatTime } from "~/lib/format";
 import { closeOpenMarkdown, renderMarkdown } from "~/lib/markdown";
 import { href } from "~/lib/router";
-import { describeTool, isDeclinedStep, isFailedStep, isStoppedStep, isStoppedTurn, isVisibleTool, stepFixKind, toolSentence, unresolvedFailures, type ToolKind } from "~/lib/tools";
+import { describeTool, isDeclinedStep, isFailedStep, isStoppedStep, isStoppedTurn, isTurnStep, stepFixKind, toolSentence, unresolvedFailures, type ToolKind } from "~/lib/tools";
 
 import { DocumentCard } from "./document-panel";
 import { useOpenLink } from "./file-link";
@@ -36,7 +36,7 @@ const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
 type Step = ToolPart | ReasoningPart;
 
 function isStep(part: MessagePart): part is Step {
-  return part.type === "reasoning" ? part.text.length > 0 || part.endedAt === null : part.type === "tool" && isVisibleTool(part);
+  return isTurnStep(part);
 }
 
 /** A step that reached its end, whichever way: it belongs in the fold, not on the live line. */
