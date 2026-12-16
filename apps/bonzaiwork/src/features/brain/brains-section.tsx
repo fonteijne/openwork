@@ -52,10 +52,11 @@ function Author() {
         void save();
       }}
     >
-      <Field label={copy.brain.authorName} error={changed ? problems.name : null}>
+      {/* An empty field says what it needs even before anything is typed (review-1 rij 5, C6). */}
+      <Field label={copy.brain.authorName} error={changed && shownName ? problems.name : null} hint={shownName ? undefined : (problems.name ?? undefined)}>
         {(id, describedBy) => <Input id={id} aria-describedby={describedBy} value={shownName} onChange={(event) => setName(event.target.value)} autoComplete="name" />}
       </Field>
-      <Field label={copy.brain.authorEmail} error={changed ? problems.email : null}>
+      <Field label={copy.brain.authorEmail} error={changed && shownEmail ? problems.email : null} hint={shownEmail ? undefined : (problems.email ?? undefined)}>
         {(id, describedBy) => <Input id={id} aria-describedby={describedBy} type="email" value={shownEmail} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />}
       </Field>
       <Button type="submit" variant="secondary" disabled={busy || !changed || !problems.ok}>
@@ -86,9 +87,9 @@ export function BrainsAppSection() {
     <Section title={copy.settings.appSections.brains}>
       {/* The agent exists from the first start on; no row only while the list loads. */}
       {personal ? (
+        // No path in view: "Openen" takes you there (slotronde, review-2 rij 2).
         <Row
           label={copy.brain.personalTitle}
-          hint={personal.path}
           action={
             <>
               <OpenFolderButton path={personal.path} />

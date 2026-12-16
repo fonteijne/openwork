@@ -217,7 +217,7 @@ export const copy = {
       commandEmpty: "Niet ingesteld",
       model: "Model voor de rondes",
       modelRequired: "Vul de naam van een model in.",
-      handle: "Je naam in taken van het team",
+      handle: "Je @naam in taken",
       handleFound: (names: string) => `Herkend als ${names}`,
       handleEmpty: "Uit team.md of je naam",
       hours: "Werktijd",
@@ -1104,6 +1104,9 @@ export const copy = {
     screenshotAlt: "Screenshot van BonzaiWork",
     noScreenshot: "Geen screenshot beschikbaar",
     showLogs: "Logs bekijken",
+    /** The head of the report the window collects, and the heading above the app's last errors (review-1 rij 8). */
+    notesHead: (version: string, screen: string) => `BonzaiWork ${version}, scherm: ${screen}`,
+    recentErrors: "Laatste fouten in de app:",
     collecting: "Logs verzamelen…",
     attachHint: "We zetten screenshot en logs in een map in Downloads; die sleep je in het formulier op GitHub. Sleutels, wachtwoorden en e-mailadressen halen we eruit.",
     unavailable: "Screenshot en logs zijn hier niet beschikbaar. Beschrijf de fout zo precies mogelijk.",
@@ -1313,7 +1316,7 @@ export const copy = {
     restored: "Teruggezet",
     reverted: "Ongedaan gemaakt",
     // Author (app settings).
-    authorTitle: "Naam die je team ziet",
+    authorTitle: "Naam en e-mail bij wat je deelt",
     authorName: "Naam",
     authorEmail: "E-mail",
     authorSaved: "Opgeslagen",

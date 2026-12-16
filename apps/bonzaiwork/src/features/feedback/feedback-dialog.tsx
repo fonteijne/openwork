@@ -122,7 +122,7 @@ export function FeedbackDialog(props: { open: boolean; onOpenChange: (open: bool
     setScreenshot(true);
     setFolder(null);
     setSaveFailed(false);
-    const notes = [`BonzaiWork ${__APP_VERSION__}, scherm: ${routeName}`, ...(recentErrors().length ? ["Laatste fouten in de app:", ...recentErrors()] : [])].join("\n");
+    const notes = [copy.feedback.notesHead(__APP_VERSION__, routeName), ...(recentErrors().length ? [copy.feedback.recentErrors, ...recentErrors()] : [])].join("\n");
     const patience = window.setTimeout(() => current && setPhase((value) => (value === "collecting" ? "editing" : value)), COLLECT_PATIENCE_MS);
     void backend.feedback
       .collect(notes)

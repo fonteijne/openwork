@@ -162,7 +162,7 @@ export const projectCopy = {
     youMarker: "jij",
     roles: { owner: "Eigenaar", member: "Lid" },
     add: "Teamleden uitnodigen",
-    addLocked: "Kan nog niet in deze versie",
+    addLocked: "Kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
     lockedMark: "Vergrendeld",
     loadFailed: "Leden laden lukt nu niet.",
     retry: "Opnieuw proberen",
