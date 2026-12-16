@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { CircleAlert, X } from "lucide-react";
+import { CircleAlert, Lock, X } from "lucide-react";
 
 import { copy } from "~/copy";
 import { useIdleReady } from "~/lib/idle";
@@ -23,7 +23,8 @@ const listeners = new Set<() => void>();
  * action in the same words as its button (C2) and carry Undo where possible
  * (P8: undo over confirm).
  */
-export function toast(title: string, options: { action?: { label: string; onClick: () => void }; tone?: "error" } = {}) {
+/** `tone`: "error" for a failure (red glyph), "blocked" for something that cannot be done here (a lock, neutral; C5). */
+export function toast(title: string, options: { action?: { label: string; onClick: () => void }; tone?: "error" | "blocked" } = {}) {
   if (options.tone === "error") recordError(`toast: ${title}`);
   const input: ToastInput = {
     title,
@@ -58,6 +59,7 @@ function ToastList(props: { api: ToastApi }) {
       className="pointer-events-auto flex w-full items-center gap-3 rounded-2xl bg-inverse py-2 ps-4 pe-1.5 text-sm text-inverse-foreground shadow-shell transition-[opacity,transform] duration-180 ease-soft data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100 sm:w-auto sm:min-w-72"
     >
       {item.type === "error" ? <CircleAlert aria-hidden="true" className="-ms-1 size-4 shrink-0 text-red-9" /> : null}
+      {item.type === "blocked" ? <Lock aria-hidden="true" className="-ms-1 size-4 shrink-0 text-inverse-muted-foreground" /> : null}
       <ToastPrimitive.Title className="min-w-0 flex-1" />
       <ToastPrimitive.Action className="h-7 shrink-0 rounded-full px-3 text-sm font-semibold text-inverse-accent hover:bg-inverse-hover" />
       <ToastPrimitive.Close className="flex size-7 shrink-0 items-center justify-center rounded-full text-inverse-muted-foreground hover:bg-inverse-hover hover:text-inverse-foreground" aria-label={copy.common.close}>

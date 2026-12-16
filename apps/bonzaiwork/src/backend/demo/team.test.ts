@@ -209,7 +209,6 @@ describe("demo: de twee geschiedenissen en terugzetten (H1, H3)", () => {
   it.each([
     ["veranderd", "note_changed", 409],
     ["offline", "offline", 503],
-    ["weghalen", "would_remove", 409],
   ])("?terugzetten=%s laat terugzetten mislukken met %s, en er komt niets bij", async (value, code, status) => {
     const backend = demo(`?terugzetten=${value}`);
     const history = await backend.brains.history("p-offertes", "shared");
@@ -217,5 +216,26 @@ describe("demo: de twee geschiedenissen en terugzetten (H1, H3)", () => {
     if (!target || !history[0]) throw new Error("seed changed");
     await expect(backend.brains.restoreShared("p-offertes", { commit: target.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit })).rejects.toMatchObject({ code, status });
     expect(await backend.brains.history("p-offertes", "shared")).toEqual(history);
+  });
+
+  it("geeft created zoals de server: een notitie die het team niet meer had, komt terug als nieuw (K5)", async () => {
+    const backend = demo();
+    const history = await backend.brains.history("p-offertes", "shared");
+    const changed = history.find((entry) => entry.title === "Kortingsbeleid bijgewerkt");
+    if (!changed || !history[0]) throw new Error("seed changed");
+    await backend.brains.restoreShared("p-offertes", { commit: changed.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit });
+    // Still there at the team: not made again.
+    expect((await backend.brains.history("p-offertes", "shared"))[0]?.created).toEqual([]);
+  });
+
+  it("?terugzetten=weghalen zegt niet wat een wijziging maakte, en weigert alleen bij de wijziging die de notitie maakte (slotronde, review-2 rij 1)", async () => {
+    const backend = demo("?terugzetten=weghalen");
+    const history = await backend.brains.history("p-offertes", "shared");
+    expect(history.every((entry) => entry.created.length === 0)).toBe(true);
+    const made = history.at(-1);
+    const changed = history.find((entry) => entry.title === "Kortingsbeleid bijgewerkt");
+    if (!made || !changed || !history[0]) throw new Error("seed changed");
+    await expect(backend.brains.restoreShared("p-offertes", { commit: made.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit })).rejects.toMatchObject({ code: "would_remove", status: 409 });
+    await expect(backend.brains.restoreShared("p-offertes", { commit: changed.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit })).resolves.toMatchObject({});
   });
 });

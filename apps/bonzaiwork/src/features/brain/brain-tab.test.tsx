@@ -595,7 +595,8 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => vi.mocked(toast).mock.calls.length > 0);
     const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.restore.wouldRemove("Offertesjabloon"));
-    expect(options?.tone).toBeUndefined();
+    // A lock, not a failure (slotronde, review-2 rij 1).
+    expect(options?.tone).toBe("blocked");
   });
 
   it("zegt offline wat er niet gebeurde, met opnieuw proberen in de melding (A62)", async () => {

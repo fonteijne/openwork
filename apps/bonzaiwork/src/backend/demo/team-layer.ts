@@ -11,7 +11,7 @@ import { BackendError, type BrainHistoryEntry } from "../types";
  *
  * `?taak=` makes ticking a to-do of the team and sharing an own to-do fail: `veranderd`, `offline`,
  * `geen-auteur`, `geweigerd` (something like a password), `geen-laag`.
- * `?terugzetten=` makes putting a note of the team back fail: `veranderd`, `offline`, `weghalen`.
+ * `?terugzetten=` makes putting a note of the team back fail: `veranderd`, `offline`; with `weghalen` the history does not say what a change made, so only the change that made the note is refused.
  */
 
 /** The kinds of team action; their fixed titles are the server's (`TEAM_ACTION_TITLES`, T6): never the text of the to-do. */
@@ -37,7 +37,6 @@ const TODO_SWITCH: Record<string, TeamErrorCode> = {
 const RESTORE_SWITCH: Record<string, TeamErrorCode> = {
   veranderd: "note_changed",
   offline: "offline",
-  weghalen: "would_remove",
 };
 
 /** The failure `?taak=` asks for, or null. */
@@ -52,9 +51,12 @@ export function restoreSwitchError(search: string): BackendError | null {
   return code ? teamError(code) : null;
 }
 
-/** One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. */
-export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number): BrainHistoryEntry {
-  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], created: [], mine: true, kind };
+/**
+ * One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. `made`: the
+ * path was not at the team before this change, so it is in `created`, as the server says it (K5).
+ */
+export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number, made: boolean): BrainHistoryEntry {
+  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], created: made ? [path] : [], mine: true, kind };
 }
 
 /**

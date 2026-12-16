@@ -66,7 +66,7 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
     } catch (failure) {
       if (failure instanceof BackendError && failure.code === "would_remove") {
         // A lock, not a failure (C5): no red, and what does help.
-        toast(copy.team.restore.wouldRemove(noteName(target.path)));
+        toast(copy.team.restore.wouldRemove(noteName(target.path)), { tone: "blocked" });
       } else if (isNoteChanged(failure)) {
         // The note by name, and the way to its newest version: the files of the project (A35).
         toast(copy.team.restore.changed(noteName(target.path)), {

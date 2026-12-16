@@ -591,7 +591,10 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         return ownHistory(structuredClone(state.history[personal] ?? []), folder);
       }
       if (!hasLayer(projectId)) throw new BackendError("not_shared", copy.team.errors.no_layer, 409);
-      return structuredClone(state.history[projectId] ?? []);
+      // `?terugzetten=weghalen`: the history does not say what each change made, so the app offers it, and the
+      // refusal comes from the server, only at the change that made the note (`restoreRefusal`).
+      const unsaid = new URLSearchParams(input.search).get("terugzetten") === "weghalen";
+      return structuredClone(state.history[projectId] ?? []).map((entry) => (unsaid ? { ...entry, created: [] } : entry));
     },
     async mergeWithAi(projectId) {
       await later(600);
@@ -633,7 +636,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (!state.author) throw teamError("author_missing");
       // One commit with the fixed title (T6). The note gets the text it had before, when the demo kept it (A66).
       const at = Date.now();
-      const entry = teamActionEntry("note_restored", restore.path, state.author.name, at);
+      // A note the team no longer had comes back: this change makes it again (K5).
+      const gone = !(state.layerFiles[projectId] ?? []).some((file) => file.path === restore.path);
+      const entry = teamActionEntry("note_restored", restore.path, state.author.name, at, gone);
       const before = textBefore(projectId, history, restore.commit, restore.path);
       if (typeof before === "string") {
         state.layerFiles = { ...state.layerFiles, [projectId]: (state.layerFiles[projectId] ?? []).map((file) => (file.path === restore.path ? { ...file, content: before, updatedAt: at } : file)) };
@@ -785,7 +790,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     recordTeamAction(projectId, kind, path) {
       // The to-dos checked the layer before they record (demo/today.ts).
-      state.history[projectId] = [teamActionEntry(kind, path, state.author?.name ?? "Jij", Date.now()), ...(state.history[projectId] ?? [])];
+      // The to-do list lives in the demo's Vandaag, not in the layer's files: it was made when no change had it yet.
+      const made = !(state.history[projectId] ?? []).some((entry) => entry.files.includes(path));
+      state.history[projectId] = [teamActionEntry(kind, path, state.author?.name ?? "Jij", Date.now(), made), ...(state.history[projectId] ?? [])];
       save();
     },
   };
