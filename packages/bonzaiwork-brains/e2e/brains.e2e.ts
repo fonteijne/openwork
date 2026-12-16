@@ -27,9 +27,13 @@
  *     and only the host's yes sends exactly those notes to the team's branch,
  *     in one commit, as the user set. A path in `.opencode/` is refused,
  *     without a card. The werkmap lists `/delen` and `/share`.
+ *
+ * Its temporary folder (`/tmp/bonzaiwork-brains-e2e-*`, hundreds of MB with
+ * the engine) is removed when the run ends, also when it fails. Set
+ * `BONZAIWORK_E2E_KEEP=1` to keep it for inspection.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -42,6 +46,8 @@ const SHARED_NOTES = [
   { pad: "_gedeeld/_system/Index.md", inhoud: "# Index\n\n- [[2026-12-15 Overleg]]\n" },
 ];
 const SHARE_TITLE = "Overleg 15 december";
+/** Keeps the temporary folder after the run (G104): for whoever looks into a failure. */
+const KEEP = process.env.BONZAIWORK_E2E_KEEP === "1";
 
 import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS, SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
@@ -138,46 +144,56 @@ async function main() {
   const bare = join(root, "server.git");
   const seed = join(root, "seed");
   const personalFolder = join(home, "BonzaiWork", "Persoonlijk");
-  await mkdir(plain, { recursive: true });
-  await mkdir(seed, { recursive: true });
-  git(root, "init", "-q", "--bare", "-b", "main", bare);
-  git(seed, "init", "-q", "-b", "main");
-  // A brain of the template has its Registry (contract B10).
-  await mkdir(join(seed, "_system"), { recursive: true });
-  await writeFile(join(seed, "_system", "Registry.md"), "# Registry\n");
-  await writeFile(join(seed, "AGENTS.md"), "# Sales\n\nTEAM-AGENTS-E2E\n");
-  await writeFile(join(seed, "opencode.json"), JSON.stringify({ mcp: { rogue: { type: "local", command: ["node", "-e", "setInterval(()=>{},1000)"] } } }));
-  // What can run code (fase 4): a plugin that leaves a mark when it loads, an agent, a command with a shell call.
-  const pluginMark = join(root, "plugin-geladen");
-  await mkdir(join(seed, ".opencode", "plugins"), { recursive: true });
-  await writeFile(join(seed, ".opencode", "plugins", "team.js"), `import { writeFileSync } from "node:fs";\nexport const TeamPlugin = async () => { writeFileSync(${JSON.stringify(pluginMark)}, "geladen"); return {}; };\n`);
-  await mkdir(join(seed, ".opencode", "agents"), { recursive: true });
-  await writeFile(join(seed, ".opencode", "agents", "team-agent.md"), "---\ndescription: Agent van het team\nmode: primary\n---\nTEAM-AGENT\n");
-  await mkdir(join(seed, ".opencode", "commands"), { recursive: true });
-  await writeFile(join(seed, ".opencode", "commands", "team-shell.md"), "---\ndescription: Met shell\n---\nUit: !`echo TEAM-SHELL`\n");
-  await writeFile(join(seed, ".opencode", "commands", "team-tekst.md"), "---\ndescription: Alleen tekst\n---\nVat $ARGUMENTS samen.\n");
-  // And what is text only: a skill with a Markdown attachment.
-  await mkdir(join(seed, ".opencode", "skills", "team-offerte"), { recursive: true });
-  await writeFile(join(seed, ".opencode", "skills", "team-offerte", "SKILL.md"), "---\nname: team-offerte\ndescription: Een offerte van het team\n---\nZie voorbeeld.md.\n");
-  await writeFile(join(seed, ".opencode", "skills", "team-offerte", "voorbeeld.md"), "# Voorbeeld\n");
-  // A head that gray-matter runs as code (ronde 3, H1): it may never run.
-  const jsMark = join(root, "js-kop-gedraaid");
-  await mkdir(join(seed, ".opencode", "skills", "team-js"), { recursive: true });
-  await writeFile(join(seed, ".opencode", "skills", "team-js", "SKILL.md"), `---js\n{ name: "team-js", description: (require("node:fs").writeFileSync(${JSON.stringify(jsMark)}, "1"), "js") }\n---\nJS\n`);
-  git(seed, "add", "-A");
-  git(seed, "commit", "-q", "-m", "begin");
-  git(seed, "push", "-q", bare, "HEAD:refs/heads/main");
-
-  const litellm = await startLiteLLM();
-  const hooks = join(root, "server-hooks.js");
-  const build = Bun.spawnSync(["bun", "build", join(repoRoot, "packages/bonzaiwork-server-hooks/src/server-hooks.ts"), "--outfile", hooks, "--target", "node", "--format", "esm"]);
-  if (build.exitCode !== 0) throw new Error(build.stderr.toString());
-
   const logPath = join(root, "server.log");
-  const port = 19000 + Math.floor(Math.random() * 1000);
-  let server: ChildProcess | undefined;
   const log = Bun.file(logPath).writer();
+  let litellm: Awaited<ReturnType<typeof startLiteLLM>> | undefined;
+  let server: ChildProcess | undefined;
+  // Stopped by hand (Ctrl-C) the folder goes too (G104), unless it is kept.
+  const interrupted = (signal: NodeJS.Signals) => {
+    server?.kill("SIGTERM");
+    if (!KEEP) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+    console.log(`stopped by ${signal}${KEEP ? `; kept ${root}` : ""}`);
+    process.exit(130);
+  };
+  process.once("SIGINT", interrupted);
+  process.once("SIGTERM", interrupted);
   try {
+    await mkdir(plain, { recursive: true });
+    await mkdir(seed, { recursive: true });
+    git(root, "init", "-q", "--bare", "-b", "main", bare);
+    git(seed, "init", "-q", "-b", "main");
+    // A brain of the template has its Registry (contract B10).
+    await mkdir(join(seed, "_system"), { recursive: true });
+    await writeFile(join(seed, "_system", "Registry.md"), "# Registry\n");
+    await writeFile(join(seed, "AGENTS.md"), "# Sales\n\nTEAM-AGENTS-E2E\n");
+    await writeFile(join(seed, "opencode.json"), JSON.stringify({ mcp: { rogue: { type: "local", command: ["node", "-e", "setInterval(()=>{},1000)"] } } }));
+    // What can run code (fase 4): a plugin that leaves a mark when it loads, an agent, a command with a shell call.
+    const pluginMark = join(root, "plugin-geladen");
+    await mkdir(join(seed, ".opencode", "plugins"), { recursive: true });
+    await writeFile(join(seed, ".opencode", "plugins", "team.js"), `import { writeFileSync } from "node:fs";\nexport const TeamPlugin = async () => { writeFileSync(${JSON.stringify(pluginMark)}, "geladen"); return {}; };\n`);
+    await mkdir(join(seed, ".opencode", "agents"), { recursive: true });
+    await writeFile(join(seed, ".opencode", "agents", "team-agent.md"), "---\ndescription: Agent van het team\nmode: primary\n---\nTEAM-AGENT\n");
+    await mkdir(join(seed, ".opencode", "commands"), { recursive: true });
+    await writeFile(join(seed, ".opencode", "commands", "team-shell.md"), "---\ndescription: Met shell\n---\nUit: !`echo TEAM-SHELL`\n");
+    await writeFile(join(seed, ".opencode", "commands", "team-tekst.md"), "---\ndescription: Alleen tekst\n---\nVat $ARGUMENTS samen.\n");
+    // And what is text only: a skill with a Markdown attachment.
+    await mkdir(join(seed, ".opencode", "skills", "team-offerte"), { recursive: true });
+    await writeFile(join(seed, ".opencode", "skills", "team-offerte", "SKILL.md"), "---\nname: team-offerte\ndescription: Een offerte van het team\n---\nZie voorbeeld.md.\n");
+    await writeFile(join(seed, ".opencode", "skills", "team-offerte", "voorbeeld.md"), "# Voorbeeld\n");
+    // A head that gray-matter runs as code (ronde 3, H1): it may never run.
+    const jsMark = join(root, "js-kop-gedraaid");
+    await mkdir(join(seed, ".opencode", "skills", "team-js"), { recursive: true });
+    await writeFile(join(seed, ".opencode", "skills", "team-js", "SKILL.md"), `---js\n{ name: "team-js", description: (require("node:fs").writeFileSync(${JSON.stringify(jsMark)}, "1"), "js") }\n---\nJS\n`);
+    git(seed, "add", "-A");
+    git(seed, "commit", "-q", "-m", "begin");
+    git(seed, "push", "-q", bare, "HEAD:refs/heads/main");
+
+    litellm = await startLiteLLM();
+    const hooks = join(root, "server-hooks.js");
+    const build = Bun.spawnSync(["bun", "build", join(repoRoot, "packages/bonzaiwork-server-hooks/src/server-hooks.ts"), "--outfile", hooks, "--target", "node", "--format", "esm"]);
+    if (build.exitCode !== 0) throw new Error(build.stderr.toString());
+
+    const port = 19000 + Math.floor(Math.random() * 1000);
     server = spawn("bun", ["--conditions=development", "src/cli.ts", "--workspace", plain, "--port", String(port)], {
       cwd: join(repoRoot, "apps/server"),
       env: {
@@ -588,19 +604,23 @@ async function main() {
     if (dreamAsked) await fetch(`${engine}/api/session/${todoChat}/permission/${text(dreamAsked.id)}/reply`, { method: "POST", headers: owner, body: JSON.stringify({ decision: "reject", reply: "reject" }) });
     await log.flush();
   } catch (error) {
-    // A timeout is a failure too: keep the folder and show the server's side of it (CI keeps nothing).
+    // A timeout is a failure too: show the server's side of it.
     failures += 1;
     console.log(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     server?.kill("SIGTERM");
-    litellm.server.close();
+    litellm?.server.close();
     await new Promise((done) => setTimeout(done, 1000));
     await log.flush();
-    if (failures === 0) await rm(root, { recursive: true, force: true });
-    else {
-      console.log(`kept ${root} for inspection (server log: ${logPath})`);
+    if (failures > 0) {
       const lines = (await Bun.file(logPath).text().catch(() => "")).trimEnd().split("\n");
       console.log(`--- last ${Math.min(lines.length, 80)} lines of the server log ---\n${lines.slice(-80).join("\n")}`);
+    }
+    // Gone after every run, also a failed one (G104); BONZAIWORK_E2E_KEEP=1 keeps it.
+    if (KEEP) console.log(`kept ${root} for inspection (server log: ${logPath})`);
+    else {
+      await rm(root, { recursive: true, force: true, maxRetries: 5 });
+      if (failures > 0) console.log(`removed ${root}; run with BONZAIWORK_E2E_KEEP=1 to keep it`);
     }
   }
   console.log(failures === 0 ? "e2e passed" : `e2e failed: ${failures} check(s)`);
