@@ -43,8 +43,9 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
  */
 export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   if (status.state === "error" && status.repairable) return "repair";
-  // A server that presents itself differently stays stopped whatever is tried again: the administrator decides (A24).
-  if (status.errorCode === "host_changed") return null;
+  // A server that presents itself differently, or that this computer does not know, stays stopped whatever is tried
+  // again: the administrator decides (A24).
+  if (status.errorCode === "host_changed" || status.errorCode === "host_unknown") return null;
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 

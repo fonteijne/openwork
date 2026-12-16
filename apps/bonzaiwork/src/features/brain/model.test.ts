@@ -94,6 +94,14 @@ describe("fase 7: what a history row and a status show", () => {
     expect(brainRecovery(status({ state: "error", errorCode: "host_changed" }))).toBeNull();
   });
 
+  it("says why for a server this computer does not know, without a button that cannot help (review van App 2, rij 8)", () => {
+    expect(brainRecovery(status({ state: "error", errorCode: "host_unknown" }))).toBeNull();
+    expect(stoppedSentence({ errorCode: "host_unknown", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.host_unknown);
+    // Someone else changed it just now: trying again helps, and the sentence says so.
+    expect(brainRecovery(status({ state: "error", errorCode: "rejected" }))).toBe("retry");
+    expect(stoppedSentence({ errorCode: "rejected", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.rejected);
+  });
+
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
     expect(stoppedSentence({ errorCode: "offline", errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
     expect(stoppedSentence({ errorCode: null, errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
