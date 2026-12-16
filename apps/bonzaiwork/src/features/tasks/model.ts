@@ -76,7 +76,7 @@ export function taskCount(view: TodayView | null | undefined): number {
  * their own group on Taken: the server sends them in `unlisted`. `date` is empty without a date.
  */
 export function unlistedRows(view: TodayView | null | undefined): TaskRow[] {
-  return (activeView(view)?.unlisted ?? []).filter((todo) => !todo.done).map((todo) => ({ key: `unlisted:${todo.id}`, bucket: "later", date: todo.due ?? "", todo }));
+  return (activeView(view)?.unlisted ?? []).map((todo) => ({ key: `unlisted:${todo.id}`, bucket: "later", date: todo.due ?? "", todo }));
 }
 
 /**

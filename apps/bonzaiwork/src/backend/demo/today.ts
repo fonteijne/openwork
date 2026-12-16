@@ -1,7 +1,7 @@
 import { NOT_A_PLAIN_LINE, TODO_TEXT_MAX } from "@bonzaiwork/policy";
 import {
   DEFAULT_SETTINGS, MAX_SKIPS, addDays, formatTodoLine, localDate, meetingIsNear, parseTodoLine, pickStart, upcomingRows, visibleItems,
-  rankTodos, type AgentRound, type DayItem, type DayPlan, type DoneEntry, type Focus, type Meeting, type SentEntry, type TodaySettings, type Todo, type TodayView,
+  rankTodos, unlistedTodos, type AgentRound, type DayItem, type DayPlan, type DoneEntry, type Focus, type Meeting, type SentEntry, type TodaySettings, type Todo, type TodayView,
 } from "@bonzaiwork/today/model";
 
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
@@ -172,13 +172,12 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     const ok = (on: boolean) => (on ? { state: "ok" as const, detail: null, checkedAt: at } : off.mail);
     const first = input.projects()[0];
     const upcoming = upcomingRows({ todos: state.todos, meetings, now: at });
-    // Like the server: my open to-dos that "Komt eraan" does not list, in the order of the list.
-    const listed = new Set(upcoming.flatMap((row) => (row.kind === "todo" ? [row.todo.id] : [])));
     return {
       enabled: true, handles: ["ik"],
       start: picked ? { todo: picked.todo, reason: picked.reason, why: step?.why ?? null, firstStep: step?.step ?? null, skipsLeft: Math.max(0, MAX_SKIPS - skipped.length) } : null,
       upcoming,
-      unlisted: open.filter((todo) => todo.mine && !listed.has(todo.id)),
+      // The server's own rule: my open to-dos that "Komt eraan" does not list.
+      unlisted: unlistedTodos(state.todos, at),
       items: visibleItems(current, at).filter((item) => item.kind !== "meeting" || meetingIsNear(item.meeting, at)),
       plan, focus: state.focus,
       cleanup: mode === "leeg" || !first ? [] : [{ brainId: first.id, brainName: first.name, brainKind: "project", lines: 6 }],
