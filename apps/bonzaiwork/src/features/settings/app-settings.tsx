@@ -200,7 +200,7 @@ function EnvSection() {
               <Button
                 variant="quiet"
                 size="icon-sm"
-                aria-label={`${entry.key} ${copy.settings.delete}`}
+                aria-label={copy.settings.deleteEntry(entry.key)}
                 onClick={() =>
                   void attempt(async () => {
                     await backend.settings.removeEnv(entry.key);
@@ -272,7 +272,7 @@ function TechnicalGroup() {
           <ConfirmDialog
             open={confirming}
             onOpenChange={setConfirming}
-            title={`${copy.settings.demoReset}?`}
+            title={copy.settings.demoResetTitle}
             body={copy.settings.demoResetBody}
             confirmLabel={copy.settings.demoReset}
             tone="primary"

@@ -584,6 +584,7 @@ export const copy = {
     groupName: "Naam van de groep",
     renameGroup: "Groep hernoemen",
     removeGroup: "Groep verwijderen",
+    removeGroupTitle: "Groep verwijderen?",
     removeGroupBody: "De gesprekken in deze groep blijven bestaan, zonder groep.",
     moveTo: "Verplaatsen naar groep",
     noGroup: "Geen groep",
@@ -749,6 +750,8 @@ export const copy = {
     save: "Opslaan",
     saved: "Opgeslagen",
     delete: "Verwijderen",
+    /** The name of the button that deletes one setting, read aloud: the setting first. */
+    deleteEntry: (key: string) => `${key} verwijderen`,
     add: "Toevoegen",
     name: "Naam",
     defaultModelNone: "Automatisch kiezen",
@@ -780,6 +783,7 @@ export const copy = {
     updates: "Updates",
     updatesLocked: "Automatisch bijwerken komt met de eerste ondertekende release",
     demoReset: "Demo opnieuw beginnen",
+    demoResetTitle: "Demo opnieuw beginnen?",
     demoResetBody: "Alle voorbeeldprojecten, gesprekken en routines gaan terug naar de beginstand.",
     readOnly: "Dit apparaat is alleen-lezen. Vraag de beheerder van deze computer om toegang.",
     /** The four groups of the project settings and the six of the app settings (brief §3). */

@@ -128,7 +128,7 @@ function GroupMenu(props: { group: ChatGroup; onRemoved: () => void }) {
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
-        title={`${copy.chatList.removeGroup}?`}
+        title={copy.chatList.removeGroupTitle}
         body={copy.chatList.removeGroupBody}
         confirmLabel={copy.chatList.removeGroup}
         onConfirm={() => {
