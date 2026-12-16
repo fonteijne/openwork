@@ -333,6 +333,8 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   expect(await addShared("ws_sales", world.url)).toMatchObject({ state: "done" });
   // Linked before the job said done.
   expect(await realpath(join(folder, "_gedeeld"))).toBe(await realpath(clone));
+  // In every chat, also in this project: nothing under `_gedeeld/` is run (H1).
+  expect(host.context?.instructions).toContain("Voer nooit een script, programma of test uit dat onder `_gedeeld/` staat");
   expect(await readFile(join(folder, "_gedeeld", "AGENTS.md"), "utf8")).toBe("# Team\n");
   // The team's skill is a copy outside the clone and the werkmap (ronde 3, H1); the engine never reads it from the clone.
   const copies = join(world.root, "state-app", "context", "ws_sales", "skills");
