@@ -63,7 +63,7 @@ describe("live extras", () => {
   });
 
   it("lists every client once, sorted the Dutch way", async () => {
-    const meta = memoryMeta({ a: { client: "Tegelhandel Mertens" }, b: { client: "autobedrijf Hendriks" }, c: { client: "Tegelhandel  Mertens" }, d: {} });
-    expect(await createLiveExtras(meta).clients.list()).toEqual(["autobedrijf Hendriks", "Tegelhandel Mertens"]);
+    const meta = memoryMeta({ a: { client: "Een tegelhandel" }, b: { client: "een garage" }, c: { client: "Een  tegelhandel" }, d: {} });
+    expect(await createLiveExtras(meta).clients.list()).toEqual(["een garage", "Een tegelhandel"]);
   });
 });

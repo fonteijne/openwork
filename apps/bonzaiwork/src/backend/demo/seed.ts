@@ -256,14 +256,14 @@ const WEEK_TEXT = `**Week 44: 4 offertes verstuurd, 1 akkoord**
 | Klant | Bedrag (excl. btw) | Verstuurd | Status |
 |---|---|---|---|
 | Bakkerij Van Dijk | € 1.295 + € 594 p/m | ma 26 okt | Wacht op reactie |
-| Fysiopraktijk De Linde | € 3.850 | di 27 okt | **Akkoord** |
-| Tegelhandel Mertens | € 7.200 | wo 28 okt | Wacht op reactie |
-| Stichting Groen Dorp | € 1.100 | wo 28 okt | Vraag over planning |
+| Een praktijk | € 3.850 | di 27 okt | **Akkoord** |
+| Een tegelhandel | € 7.200 | wo 28 okt | Wacht op reactie |
+| Een stichting | € 1.100 | wo 28 okt | Vraag over planning |
 
 **Opvallend**
 
-- De offerte voor Tegelhandel Mertens is de grootste van dit kwartaal. In HubSpot staat een belafspraak op vrijdag.
-- Stichting Groen Dorp vraagt of de oplevering vóór 1 december kan. Dat past alleen als de migratie van Van Dijk een week opschuift.
+- De offerte voor de tegelhandel is de grootste van dit kwartaal. In HubSpot staat een belafspraak op vrijdag.
+- Een stichting vraagt of de oplevering vóór 1 december kan. Dat past alleen als de migratie van de bakkerij een week opschuift.
 
 **Openstaand uit eerdere weken:** 2 offertes ouder dan 14 dagen (samen € 4.650). Zal ik opvolgmails voorbereiden?`;
 
@@ -424,7 +424,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       keyValue: workspaceKeys ? null : "unused",
     }),
     project("p-werkplek", "Werkplek vernieuwen", now - 9 * DAY, {
-      description: "Prototype voor het nieuwe digitale werkplek-portaal van Stichting Groen Dorp",
+      description: "Prototype voor het nieuwe digitale werkplek-portaal van Een stichting",
       color: "cyan",
       icon: "lightbulb",
       pinned: true,

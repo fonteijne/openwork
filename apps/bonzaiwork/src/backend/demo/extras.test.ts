@@ -145,7 +145,7 @@ describe("demo backend with extras", () => {
   it("gives projects a client and a visibility, and keeps changes to them", async () => {
     const backend = demo();
     const projects = await backend.projects.list();
-    expect(projects.find((entry) => entry.id === "p-werkplek")).toMatchObject({ name: "Werkplek vernieuwen", client: "Stichting Groen Dorp", visibility: "private", pinned: true });
+    expect(projects.find((entry) => entry.id === "p-werkplek")).toMatchObject({ name: "Werkplek vernieuwen", client: "Een stichting", visibility: "private", pinned: true });
     expect(projects.find((entry) => entry.id === "p-offertes")).toMatchObject({ client: null, visibility: "private" });
     expect(await backend.projects.update("p-service", { client: "Drukkerij Peters", visibility: "team" })).toMatchObject({ client: "Drukkerij Peters", visibility: "team", name: "Klantenservice" });
     const created = await backend.projects.create({

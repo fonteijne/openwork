@@ -84,7 +84,7 @@ describe("Opnames", () => {
 
   it("shows the report with the review action for a report to check", async () => {
     await render(demo(), <RecordingDetailPage recordingId="rec-mertens" />);
-    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg Tegelhandel Mertens");
+    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg Een tegelhandel");
     expect(host.querySelector('[data-testid="recording-review"]')).not.toBeNull();
     expect(host.querySelector(".bw-prose")?.textContent).toContain("Samenvatting");
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(false);

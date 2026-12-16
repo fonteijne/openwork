@@ -41,9 +41,9 @@ const DEFAULT_FIELDS: ProjectFields = { client: null, visibility: "private" };
 /** Clients the demo's offers, chats and files already mention, for the "Klant" suggestions. */
 export const DEMO_CLIENTS = [
   "Bakkerij Van Dijk",
-  "Fysiopraktijk De Linde",
-  "Tegelhandel Mertens",
-  "Stichting Groen Dorp",
+  "Een praktijk",
+  "Een tegelhandel",
+  "Een stichting",
   "Autobedrijf Hendriks",
   "Kinderopvang De Zonnebloem",
   "Drukkerij Peters",
@@ -91,7 +91,7 @@ Een prototype waarmee we drie routes kunnen testen: je eigen werk terugvinden, e
 
 ## Doel
 
-Medewerkers van Stichting Groen Dorp vinden hun werk nu op vier plekken. De nieuwe werkplek brengt dat samen op één plek.
+Medewerkers van Een stichting vinden hun werk nu op vier plekken. De nieuwe werkplek brengt dat samen op één plek.
 
 ## Afspraken
 
@@ -174,28 +174,28 @@ const INTAKE_VAN_DIJK = transcript([
 ]);
 
 const PRICES_MERTENS = transcript([
-  ["Petra Mertens", "We hebben de offerte gelezen. Het bedrag is hoger dan we hadden verwacht."],
+  ["De klant", "We hebben de offerte gelezen. Het bedrag is hoger dan we hadden verwacht."],
   ["Jij", "Dat begrijp ik. Zullen we per onderdeel kijken waar het zit?"],
-  ["Petra Mertens", "Graag. Vooral de koppeling met ons voorraadsysteem schrok ons af."],
+  ["De klant", "Graag. Vooral de koppeling met ons voorraadsysteem schrok ons af."],
   ["Ahmed Yilmaz", "Die koppeling is het grootste deel, ongeveer de helft van het bedrag."],
-  ["Petra Mertens", "Waarom is dat zo veel werk?"],
+  ["De klant", "Waarom is dat zo veel werk?"],
   ["Ahmed Yilmaz", "Jullie voorraadsysteem heeft geen moderne koppeling. We moeten elke nacht een bestand ophalen en omzetten."],
   ["Jij", "We kunnen het ook in twee stappen doen: eerst de nieuwe webshop, later de koppeling."],
-  ["Petra Mertens", "Wat betekent dat voor de voorraad in de shop?"],
+  ["De klant", "Wat betekent dat voor de voorraad in de shop?"],
   ["Ahmed Yilmaz", "Dan zet iemand bij jullie de voorraad een keer per week met de hand bij. Voor de tegels die op bestelling komen maakt dat weinig uit."],
-  ["Petra Mertens", "Dat kan, voor het eerste halfjaar."],
+  ["De klant", "Dat kan, voor het eerste halfjaar."],
   ["Jij", "Dan komt de eerste stap uit op ongeveer vierduizend euro in plaats van zevenduizend tweehonderd."],
-  ["Petra Mertens", "Dat past beter in het budget van dit jaar."],
+  ["De klant", "Dat past beter in het budget van dit jaar."],
   ["Jij", "En de koppeling nemen we op in de begroting van volgend jaar."],
-  ["Petra Mertens", "Hoe zit het met de showroomfoto's? Die willen we graag groter in beeld."],
+  ["De klant", "Hoe zit het met de showroomfoto's? Die willen we graag groter in beeld."],
   ["Ahmed Yilmaz", "Dat zit al in de offerte. We maken een galerij per collectie."],
-  ["Petra Mertens", "Goed. En de planning?"],
+  ["De klant", "Goed. En de planning?"],
   ["Jij", "Als we voor half december akkoord hebben, staat de shop eind februari online."],
-  ["Petra Mertens", "Februari is prima. Dan begint ons voorjaarsseizoen."],
+  ["De klant", "Februari is prima. Dan begint ons voorjaarsseizoen."],
   ["Jij", "Ik pas de offerte aan en stuur hem morgen opnieuw."],
-  ["Petra Mertens", "Zet er de twee stappen apart in, dan kan ik het intern uitleggen."],
+  ["De klant", "Zet er de twee stappen apart in, dan kan ik het intern uitleggen."],
   ["Ahmed Yilmaz", "Doen we. Ik zet er ook bij wat de handmatige voorraad per week kost aan tijd."],
-  ["Petra Mertens", "Dank jullie wel. Dan hoor ik het morgen."],
+  ["De klant", "Dank jullie wel. Dan hoor ik het morgen."],
 ]);
 
 const WEBINAR_BRAINSTORM = transcript([
@@ -224,8 +224,8 @@ const WEBINAR_BRAINSTORM = transcript([
 const MONDAY_TEAM = transcript([
   ["Sanne de Vries", "Goedemorgen. Zullen we de week even doorlopen?"],
   ["Ahmed Yilmaz", "Bij mij staan twee offertes open die op een reactie wachten."],
-  ["Jij", "Mertens en Groen Dorp?"],
-  ["Ahmed Yilmaz", "Ja. Mertens krijgt vandaag de aangepaste versie."],
+  ["Jij", "De tegelhandel en de stichting?"],
+  ["De ontwikkelaar", "Ja. De tegelhandel krijgt vandaag de aangepaste versie."],
   ["Sanne de Vries", "Ik werk aan het prototype voor de nieuwe werkplek. Woensdag zijn de eerste schermen klikbaar."],
   ["Jij", "Wanneer is de test met medewerkers?"],
   ["Sanne de Vries", "Volgende week woensdag. Ahmed zoekt nog twee mensen van de administratie."],
@@ -290,12 +290,12 @@ Bakkerij Van Dijk wil van de trage, verouderde webshop af en zoekt iemand die he
 
 const REPORT_MERTENS = `## Samenvatting
 
-Tegelhandel Mertens vindt de offerte van € 7.200 te hoog. De koppeling met het voorraadsysteem is ongeveer de helft van het bedrag.
+Een tegelhandel vindt de offerte van € 7.200 te hoog. De koppeling met het voorraadsysteem is ongeveer de helft van het bedrag.
 
 ## Besluiten
 
 - Het project gaat in **twee stappen**: eerst de nieuwe webshop (± € 4.000), de koppeling volgend jaar.
-- Tot die tijd zet Mertens de voorraad wekelijks met de hand bij.
+- Tot die tijd zet de tegelhandel de voorraad wekelijks met de hand bij.
 - De showroomfoto's krijgen een galerij per collectie.
 
 ## Actiepunten
@@ -366,8 +366,8 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
       "p-marketing": { client: null, visibility: "private" },
       "p-service": { client: null, visibility: "private" },
       "p-finance": { client: null, visibility: "private" },
-      "p-website": { client: "Fysiopraktijk De Linde", visibility: "private" },
-      "p-werkplek": { client: "Stichting Groen Dorp", visibility: "private" },
+      "p-website": { client: "Een praktijk", visibility: "private" },
+      "p-werkplek": { client: "Een stichting", visibility: "private" },
       "p-mijn-brein": { client: null, visibility: "private" },
       "p-verhuizing": { client: null, visibility: "private" },
     },
@@ -408,9 +408,9 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
       recording({
         id: "rec-mertens",
         projectId: "p-offertes",
-        title: "Prijsoverleg Tegelhandel Mertens",
+        title: "Prijsoverleg Een tegelhandel",
         recordedAt: now - DAY - 2 * HOUR,
-        participants: ["Jij", "Ahmed Yilmaz", "Petra Mertens"],
+        participants: ["Jij", "De ontwikkelaar", "De klant"],
         visibility: "private",
         status: "ready",
         summary: REPORT_MERTENS,
