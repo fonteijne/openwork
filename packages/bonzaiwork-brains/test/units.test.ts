@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { bundledGit, createGit } from "../src/git.ts";
 import { checkProblemMessage, fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
+import { historyKind } from "../src/sync.ts";
 import { commandReferences, commandRunsShell, configVariable, normalPath, personalRefuses, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
 describe("geheimenscan (plan §7.2)", () => {
@@ -291,5 +292,28 @@ describe("zinnen van de server die bij hun plek passen (fase 7, B1.3, A14)", () 
     }
     expect(checkProblemMessage("unknown", "darwin")).toBe("De link testen lukte niet. Controleer de link en probeer het opnieuw.");
     expect(checkProblemMessage("no_access", "darwin")).toBe(remoteProblemMessage("no_access", "darwin"));
+  });
+});
+
+describe("de soort van een regel in de geschiedenis (fase 7, B1.5)", () => {
+  test("het persoonlijke brein: alleen de soort die BonzaiWork zelf in de commit zette", () => {
+    expect(historyKind({ title: "Eigen wijzigingen", trailer: "own", receives: false })).toBe("own");
+    expect(historyKind({ title: "Project gemaakt", trailer: "project_made", receives: false })).toBe("project_made");
+    expect(historyKind({ title: "Plan teruggezet", trailer: "note_restored", receives: false })).toBe("note_restored");
+    expect(historyKind({ title: "Teruggedraaid: Offerte", trailer: "turn_reverted", receives: false })).toBe("turn_reverted");
+    // A title alone says nothing, and a kind of the team's is no kind here.
+    expect(historyKind({ title: "Eigen wijzigingen", trailer: null, receives: false })).toBeNull();
+    expect(historyKind({ title: "Taak afgevinkt", trailer: "todo_done", receives: false })).toBeNull();
+    expect(historyKind({ title: "x", trailer: "iets anders", receives: false })).toBeNull();
+  });
+
+  test("de gedeelde laag: de vaste titels van BonzaiWork, nooit een soort die in de commit staat", () => {
+    expect(historyKind({ title: "Brein ingericht", trailer: null, receives: true })).toBe("setup");
+    expect(historyKind({ title: "Taak afgevinkt", trailer: null, receives: true })).toBe("todo_done");
+    expect(historyKind({ title: "Taak weer open", trailer: null, receives: true })).toBe("todo_open");
+    expect(historyKind({ title: "Taak gedeeld", trailer: null, receives: true })).toBe("todo_shared");
+    expect(historyKind({ title: "Notitie teruggezet", trailer: null, receives: true })).toBe("note_restored");
+    expect(historyKind({ title: "Overleg 15 december", trailer: null, receives: true })).toBeNull();
+    expect(historyKind({ title: "Overleg", trailer: "own", receives: true })).toBeNull();
   });
 });

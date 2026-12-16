@@ -25,7 +25,7 @@ import { createTeamActions } from "./team-action.ts";
 import { brainHistory, projectsOf, restoreSharedNote, type ProjectEntry, type RouteAnswer } from "./team-history.ts";
 import { checkConnection, ensureKnownHosts, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
-import { BrainCloneError, BrainSync, stampOf, type Author, type BrainRecord, type BrainStatus } from "./sync.ts";
+import { BrainCloneError, BrainSync, PROJECT_MADE, stampOf, type Author, type BrainRecord, type BrainStatus, type OwnRecord } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
 /**
@@ -487,8 +487,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /** The user's own change in the personal brain: recorded now, or as their own once every chat is quiet. */
-  async function ownChange(own: BrainSync): Promise<void> {
-    if (!chatsWriteIn(own.snapshot)) await own.share();
+  async function ownChange(own: BrainSync, record?: OwnRecord): Promise<void> {
+    if (!chatsWriteIn(own.snapshot)) await own.share(record);
+    // Once every chat is quiet, as the user's own change: the chats' work may be in it too.
     else personalOwnPending = true;
   }
 
@@ -974,7 +975,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (made.code === "name_too_long") return failure(400, made.code, "The name is too long for a folder.");
       return failure(400, made.code, "No folder can be made from this name.");
     }
-    if (made.written.length) await ownChange(own);
+    if (made.written.length) await ownChange(own, PROJECT_MADE);
     log("info", "project folder ready", { written: made.written.length });
     return json({ folderPath: made.folderPath });
   }

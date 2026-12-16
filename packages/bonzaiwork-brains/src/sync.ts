@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
-import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
 
 import { GitError, type Git, type GitRunOptions } from "./git.ts";
 import { applyTemplate } from "./template.ts";
@@ -144,7 +144,51 @@ export type StatusNotice =
 /** A notice with the server's sentence for it. */
 type Notice = StatusNotice & { message: string };
 
-export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
+/**
+ * What kind of commit a line of the history is (fase 7, B1.5, A9, A34), so that the app makes the line itself from
+ * the kind and the note's name (`files`); null: a turn of a chat, a share from a card, or anything else, whose title
+ * the app shows as it is.
+ * - Personal brain, from the `BonzaiWork-Kind` trailer BonzaiWork writes: `own` (the user's own change outside a chat),
+ *   `project_made` (a new project's werkmap), `note_restored` ("Zet deze notitie terug"), `turn_reverted` ("Draai
+ *   deze beurt terug").
+ * - Shared layer, from the fixed titles of BonzaiWork (what goes to the team is not changed for this): `setup` (an
+ *   empty place set up with the template), and the actions without a card (`TEAM_ACTION_TITLES`).
+ */
+export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
+
+export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; kind: HistoryKind | null };
+
+const PERSONAL_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted"];
+
+/** The kind of a commit (`HistoryKind`): in the personal brain only its trailer counts, in a shared layer only a fixed title. */
+export function historyKind(input: { title: string; trailer: string | null; receives: boolean }): HistoryKind | null {
+  if (!input.receives) return PERSONAL_KINDS.find((kind) => kind === input.trailer) ?? null;
+  if (input.title === SETUP_TITLE) return "setup";
+  const actions = Object.entries(TEAM_ACTION_TITLES).map(([kind, title]) => ({ kind, title }));
+  const action = actions.find((entry) => entry.title === input.title);
+  switch (action?.kind) {
+    case "todo_done": case "todo_open": case "todo_shared": case "note_restored": return action.kind;
+    default: return null;
+  }
+}
+
+/** A commit BonzaiWork makes in the personal brain outside a chat: its title and its kind (`HistoryKind`). */
+export type OwnRecord = { title: string; kind: "own" | "project_made" };
+
+/** The user's own changes since the last turn (Obsidian, Finder, Vandaag). */
+const OWN_CHANGES: OwnRecord = { title: "Eigen wijzigingen", kind: "own" };
+
+/** A new project's werkmap (fase 7, A9): its hub, its line in the Index and its instructions. */
+export const PROJECT_MADE: OwnRecord = { title: "Project gemaakt", kind: "project_made" };
+
+/** The first commit of an empty place, set up with the template: its fixed title in the team's history. */
+const SETUP_TITLE = "Brein ingericht";
+
+/** A commit message of the personal brain with its kind as a trailer, after "Via BonzaiWork". */
+const ownMessage = (title: string, kind: HistoryKind): string => `${title}\n\nVia BonzaiWork\n\nBonzaiWork-Kind: ${kind}\n`;
+
+/** "Plan" for "10 Projects/Alfa/Plan.md": the name of a note as the user knows it. */
+const noteName = (path: string): string => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
 /**
  * An entry as the history route gives it (fase 6, H1, U1): `mine` when the commit's e-mail is the set author's, without
  * case; the address itself never goes to the app.
@@ -643,8 +687,8 @@ export class BrainSync {
   }
 
   /** The user's own changes since the last turn (Obsidian, Finder), in a commit of their own. */
-  private commitOwn(): Promise<{ committed: boolean; blockedBy?: string }> {
-    return this.commit("Eigen wijzigingen\n\nVia BonzaiWork\n");
+  private commitOwn(record: OwnRecord = OWN_CHANGES): Promise<{ committed: boolean; blockedBy?: string }> {
+    return this.commit(ownMessage(record.title, record.kind));
   }
 
   // --- updating ---------------------------------------------------------------
@@ -1118,13 +1162,13 @@ export class BrainSync {
     });
   }
 
-  /** The personal brain's "Opnieuw proberen", a change outside a chat, and the offline retry. */
-  share(): Promise<BrainStatus> {
+  /** The personal brain's "Opnieuw proberen", a change outside a chat (`record`: what it is), and the offline retry. */
+  share(record: OwnRecord = OWN_CHANGES): Promise<BrainStatus> {
     return this.lock(async () => {
       if (this.receives || !await this.guard()) return this.statusNow();
       if (this.problem?.kind === "conflict" && !(this.problem.merging && await this.finishMerge(null))) return this.statusNow();
       if (this.problem?.kind === "read_only" || this.problem?.kind === "offline") this.problem = null;
-      const own = await this.commitOwn();
+      const own = await this.commitOwn(record);
       if (!own.blockedBy) await this.push();
       return this.statusNow();
     });
@@ -1731,7 +1775,7 @@ export class BrainSync {
       if (before) await this.ok(["--literal-pathspecs", "checkout", `${commit}^`, "--", path]);
       else await this.run(["--literal-pathspecs", "rm", "-q", "--", path]);
       if ((await this.run(["diff", "--cached", "--quiet"])).exitCode === 1) {
-        await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: `Teruggezet: ${path}\n\nVia BonzaiWork\n`, config: this.author() });
+        await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: ownMessage(`${noteName(path)} teruggezet`, "note_restored"), config: this.author() });
         await this.push();
       }
       return this.statusNow();
@@ -1765,7 +1809,7 @@ export class BrainSync {
         this.notices = [{ code: "revert_conflict", message: SYNC_MESSAGES.revertConflict }];
         return this.statusNow();
       }
-      await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: `Teruggedraaid: ${subject}\n\nVia BonzaiWork\n`, config: this.author() });
+      await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: ownMessage(`Teruggedraaid: ${subject}`, "turn_reverted"), config: this.author() });
       await this.push();
       return this.statusNow();
     });
@@ -1814,16 +1858,17 @@ export class BrainSync {
   async history(limit = 30, under: string | null = null): Promise<Array<HistoryEntry & { email: string }>> {
     if (!await this.hasCommit("HEAD")) return [];
     // Record separator first: --name-only prints each commit's files after its header.
-    const format = "%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%(trailers:key=BonzaiWork-Chat,valueonly,separator=)";
+    const format = "%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%(trailers:key=BonzaiWork-Chat,valueonly,separator=)%x1f%(trailers:key=BonzaiWork-Kind,valueonly,separator=)";
     const output = await this.ok([
       "--literal-pathspecs", "log", `-n${Math.max(1, Math.min(limit, 200))}`, `--format=${format}`, "--name-only", "HEAD",
       ...(under === null ? [] : ["--", under]),
     ]);
     return output.split("\x1e").map((chunk) => chunk.replace(/^\n+/, "")).filter(Boolean).map((chunk) => {
       const [header, ...rest] = chunk.split("\n");
-      const [commit, author, email, at, title, chat] = header.split("\x1f");
+      const [commit, author, email, at, title, chat, kind] = header.split("\x1f");
       const files = rest.join("\n").split("\n").filter(Boolean);
-      return { commit, author, email, at: Number(at) * 1000, title, chatId: chat?.trim() || null, files };
+      const chatId = chat?.trim() || null;
+      return { commit, author, email, at: Number(at) * 1000, title, chatId, files, kind: chatId ? null : historyKind({ title, trailer: kind?.trim() || null, receives: this.receives }) };
     });
   }
 
@@ -2010,7 +2055,7 @@ export class BrainSync {
       } else {
         await input.git.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`], base);
         const template = await applyTemplate(input.path, "project");
-        const recorded = await sync.commit(setupMessage("Brein ingericht", template.template), template.written);
+        const recorded = await sync.commit(setupMessage(SETUP_TITLE, template.template), template.written);
         if (!recorded.committed) throw new BrainCloneError("unknown", fetchProblemMessage("unknown", input.platform));
         // The same way to the team as sharing (R18).
         const pushed = await sync.pushToTeam((await input.git.ok(["rev-parse", "HEAD"], base)).trim());

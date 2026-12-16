@@ -63,7 +63,7 @@ const until = async (check: () => Promise<boolean> | boolean, label: string) => 
   throw new Error(`timed out: ${label}`);
 };
 
-type Entry = { commit: string; author: string; title: string; files: string[]; mine: boolean };
+type Entry = { commit: string; author: string; title: string; files: string[]; mine: boolean; kind: unknown };
 const entriesOf = (body: Record<string, unknown>): Entry[] => {
   const listed: unknown = body.entries;
   if (!Array.isArray(listed)) throw new Error("no entries");
@@ -72,7 +72,7 @@ const entriesOf = (body: Record<string, unknown>): Entry[] => {
     const files = field("files");
     return {
       commit: String(field("commit")), author: String(field("author")), title: String(field("title")),
-      files: Array.isArray(files) ? files.map(String) : [], mine: field("mine") === true,
+      files: Array.isArray(files) ? files.map(String) : [], mine: field("mine") === true, kind: field("kind"),
     };
   });
 };
@@ -190,6 +190,8 @@ test("terugzetten in de gedeelde laag: de versie van vóór de commit, in één 
   await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
   const [top] = await sharedHistory();
   expect(top.title).toBe("Plan bijgewerkt");
+  // A commit of the team with its own title has no kind: the app shows the title as it is (fase 7, B1.5).
+  expect(top.kind).toBeNull();
   const before = await teamCount();
   const restored = await call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: top.commit, path: "notities/plan.md", seen: top.commit } });
   expect(restored).toEqual({ status: 200, body: { commit: await onTeam() } });
@@ -200,6 +202,8 @@ test("terugzetten in de gedeelde laag: de versie van vóór de commit, in één 
   expect(await readFile(join(clone, "notities/plan.md"), "utf8")).toBe(PLAN_ONE);
   const [latest] = await sharedHistory();
   expect([latest.title, latest.mine]).toEqual(["Notitie teruggezet", true]);
+  // The fixed title of an action has its kind, so that the app makes the line itself with the note's name (B1.5, A34).
+  expect([latest.kind, latest.files]).toEqual(["note_restored", ["notities/plan.md"]]);
 });
 
 test("terugzetten: een wijziging na seen geeft note_changed, en er gaat niets; een wijziging aan iets anders niet", async () => {
@@ -330,7 +334,9 @@ test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async 
   const [latest] = entriesOf((await call("/bonzaiwork/brains/ws_alfa/history?layer=own")).body);
   expect((await call("/bonzaiwork/brains/ws_mijn/restore", { method: "POST", body: { commit: latest.commit, path: "10 Projects/Alfa/Notitie.md" } })).status).toBe(200);
   expect(await readFile(note, "utf8")).toBe("# Eerst\n");
-  expect(entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0].title).toBe("Teruggezet: 10 Projects/Alfa/Notitie.md");
+  // The note's name in the title, and the kind with the path in `files` (fase 7, A34, B1.5).
+  const [restoredEntry] = entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body);
+  expect([restoredEntry.title, restoredEntry.kind, restoredEntry.files]).toEqual(["Notitie teruggezet", "note_restored", ["10 Projects/Alfa/Notitie.md"]]);
   // The shared layer only receives through its own route.
   expect(await call("/bonzaiwork/brains/ws_alfa/restore", { method: "POST", body: { commit: latest.commit, path: "notities/plan.md" } })).toMatchObject({ status: 409, body: { code: "receive_only" } });
 });

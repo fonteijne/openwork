@@ -10,6 +10,7 @@ export { commandRunsShell } from "./trust.ts";
 export {
   BrainCloneError, BrainSync, type Author, type BrainKind, type BrainRecord, type BrainState,
   type BrainHistoryEntry, type BrainStatus, type BrainSyncOptions, type HistoryEntry, type TurnResult, type Unshared,
+  type HistoryKind, type StatusErrorCode, type StatusErrorData, type StatusNotice,
 } from "./sync.ts";
 export { BrainRegistry } from "./registry.ts";
 export {

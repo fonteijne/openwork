@@ -75,10 +75,10 @@ const until = async (check: () => Promise<boolean> | boolean, label: string) => 
   throw new Error(`timed out: ${label}`);
 };
 
-type Entry = { title: string; files: string[]; chatId: string | null };
+type Entry = { title: string; files: string[]; chatId: string | null; kind: string | null };
 const entries = async (brain: string): Promise<Entry[]> => {
   const listed = (await call(`/bonzaiwork/brains/${brain}/history`)).body.entries;
-  return Array.isArray(listed) ? listed.map((entry: Entry) => ({ title: entry.title, files: entry.files, chatId: entry.chatId })) : [];
+  return Array.isArray(listed) ? listed.map((entry: Entry) => ({ title: entry.title, files: entry.files, chatId: entry.chatId, kind: entry.kind })) : [];
 };
 const holding = (list: Entry[], file: string) => list.find((entry) => entry.files.includes(file));
 const onServer = async (bare: string, path: string) => (await world.git.run(["show", `main:${path}`], { cwd: bare })).exitCode === 0;
@@ -140,7 +140,7 @@ async function bareWith(name: string, files: Record<string, string> | null): Pro
 
 // --- the werkmap (contract B1, B2, B4) -----------------------------------------------------
 
-test("een project is een werkmap in het persoonlijke brein: hub, Index-regel en instructies, vastgelegd als eigen wijziging; herhalen maakt niets dubbel", async () => {
+test("een project is een werkmap in het persoonlijke brein: hub, Index-regel en instructies, vastgelegd als 'Project gemaakt'; herhalen maakt niets dubbel", async () => {
   const { personal } = await personalWorld([]);
   const input = { name: "Offertes 2026", description: "Offertes voor klanten.\nMeer uitleg.", instructions: "# Offertes\n\nAntwoord kort." };
   const made = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: input });
@@ -156,9 +156,9 @@ test("een project is een werkmap in het persoonlijke brein: hub, Index-regel en 
   expect(await readFile(join(folder, "AGENTS.md"), "utf8")).toBe("# Offertes\n\nAntwoord kort.\n");
   const index = () => readFile(join(personal, "_system", "Index.md"), "utf8");
   expect((await index()).split("- [[Offertes 2026]] — Offertes voor klanten.").length).toBe(2);
-  // Recorded in the personal brain as the user's own change, all three files in one commit.
+  // Recorded in the personal brain as a commit of its own kind, all three files in one commit (fase 7, A9): not as a change by hand.
   const recorded = holding(await entries("ws_mijn"), "10 Projects/Offertes 2026/Offertes 2026.md");
-  expect(recorded?.title).toBe("Eigen wijzigingen");
+  expect([recorded?.title, recorded?.kind]).toEqual(["Project gemaakt", "project_made"]);
   expect(recorded?.files.sort()).toEqual(["10 Projects/Offertes 2026/AGENTS.md", "10 Projects/Offertes 2026/Offertes 2026.md", "_system/Index.md"]);
 
   // A second try (the workspace was never made): the same folder, nothing twice.
@@ -549,6 +549,7 @@ test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repositor
   const empty = await bareWith("leeg", null);
   expect(await addShared("ws_beta", `file://${empty}`)).toMatchObject({ state: "done", status: { kind: "project", state: "synced" } });
   expect((await world.git.ok(["log", "--format=%an|%s", "main"], { cwd: empty })).trim()).toBe("Anna|Brein ingericht");
+  expect((await entries("ws_beta")).map((entry) => [entry.title, entry.kind])).toEqual([["Brein ingericht", "setup"]]);
   expect(await onServer(empty, "_system/Registry.md")).toBe(true);
   expect(existsSync(join(personal, "10 Projects", "Beta", "Beta.md"))).toBe(true);
 });
@@ -767,6 +768,7 @@ test("een beurt in een los project náást het persoonlijke brein legt daar niet
   // The file the user put there by hand comes with the next turn, as their own change.
   await call("/bonzaiwork/brains/ws_los/pull", { method: "POST", body: { sessionId: "ses_los" } });
   expect(holding(await entries("ws_mijn"), "00 Inbox/met-de-hand.md")?.title).toBe("Eigen wijzigingen");
+  expect(holding(await entries("ws_mijn"), "00 Inbox/met-de-hand.md")?.kind).toBe("own");
   host.emit({ workspaceId: "ws_los", sessionId: "ses_los", state: "idle", outcome: "succeeded" });
 
   // A chat that writes through the personal brain's tools: recorded under its own title, also when
@@ -851,6 +853,7 @@ test("een eigen wijziging (Vandaag of een nieuw project) terwijl elders een chat
   host.emit({ workspaceId: "ws_los", sessionId: "ses_los", state: "idle", outcome: "succeeded" });
   await until(async () => Boolean(holding(await entries("ws_mijn"), "taken.md")), "recorded once quiet");
   expect(holding(await entries("ws_mijn"), "taken.md")?.title).toBe("Eigen wijzigingen");
+  expect(holding(await entries("ws_mijn"), "taken.md")?.kind).toBe("own");
   expect(holding(await entries("ws_mijn"), "10 Projects/Gamma/Gamma.md")?.title).toBe("Eigen wijzigingen");
 });
 
