@@ -12,6 +12,15 @@ export const projectCopy = {
     switcher: "Project wisselen",
   },
 
+  /**
+   * Mijn agent has two pages with one name (besluit C5): its gesprekken and bestanden (this page), and its
+   * voorkeuren, werkwijzen and geschiedenis. Each points to the other.
+   */
+  personal: {
+    toAgentPage: "Voorkeuren en werkwijzen",
+    toProjectPage: "Gesprekken en bestanden",
+  },
+
   /** The big composer on the project home (sketch 01, spec §8: exact wording). */
   composerPlaceholder: (name: string) => `Waar wil je aan werken in ${name}?`,
 
@@ -58,22 +67,23 @@ export const projectCopy = {
     title: (session: string) => `Ga verder in ${session}`,
   },
 
+  // "document" goes: a note is what the agent writes, a file the rest (W6).
   recentDocuments: {
-    title: "Recente documenten",
+    title: "Recente bestanden",
     open: (title: string) => `${title} openen naast de pagina`,
-    failed: "Documenten laden lukt nu niet.",
+    failed: "Bestanden laden lukt nu niet.",
   },
 
   /** The project's sessions under the Sessies tab (spec §10.2). */
   sessions: {
-    label: "Sessies in dit project",
-    empty: "Nog geen sessies. Stel hierboven je eerste vraag.",
-    emptyFilter: "Nog geen sessies in deze groep",
-    search: "Zoek in sessies",
-    noMatches: "Geen sessies gevonden",
-    filter: "Sessies filteren op groep",
+    label: "Gesprekken in dit project",
+    empty: "Nog geen gesprekken. Stel hierboven je eerste vraag.",
+    emptyFilter: "Nog geen gesprekken in deze groep",
+    search: "Zoek in gesprekken",
+    noMatches: "Geen gesprekken gevonden",
+    filter: "Gesprekken filteren op groep",
     loadMore: "Meer laden",
-    loadFailed: "Sessies laden lukt nu niet.",
+    loadFailed: "Gesprekken laden lukt nu niet.",
     retry: "Opnieuw proberen",
     archived: (count: number) => `Gearchiveerd (${count})`,
     today: "Vandaag",
@@ -110,12 +120,12 @@ export const projectCopy = {
     empty: "Nog niets gebeurd in dit project. Wat jij en de agent hier doen, verschijnt hier.",
     loadFailed: "Niet alles kon geladen worden. Wat er wel is, staat hieronder.",
     more: "Meer tonen",
-    sessionStarted: "Sessie gestart",
-    sessionRunning: "Sessie bezig",
-    sessionWaiting: "Sessie wacht op jou",
-    sessionFailed: "Sessie mislukt",
-    sessionUpdated: "Sessie bijgewerkt",
-    session: "Sessie",
+    sessionStarted: "Gesprek gestart",
+    sessionRunning: "Gesprek bezig",
+    sessionWaiting: "Gesprek wacht op jou",
+    sessionFailed: "Gesprek mislukt",
+    sessionUpdated: "Gesprek bijgewerkt",
+    session: "Gesprek",
     settingChanged: "Instelling gewijzigd",
     by: (actor: string) => `door ${actor}`,
     routineRun: (name: string) => `Routine ${name}`,
@@ -136,10 +146,10 @@ export const projectCopy = {
       plan: "Routine plannen",
       runNow: "Nu uitvoeren",
       started: "Gestart",
-      openChat: "Sessie openen",
+      openChat: "Gesprek openen",
       back: "Updates",
     },
-    brain: "Brein",
+    brain: TEAM_KNOWLEDGE_TITLE,
   },
 
   /** Leden (spec §10.2). */
@@ -188,7 +198,7 @@ export const projectCopy = {
 
   /** Gesprekken in a project (spec §10.2); the list and its locked state come from the global area. */
   recordings: {
-    title: "Gesprekken",
+    title: "Opnames",
   },
 
   /** Rows added to Instellingen → Project. */

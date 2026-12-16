@@ -22,7 +22,7 @@ import { AttentionCard } from "../home/attention-cards";
 import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
 import { ProjectSwitcher } from "../project/project-switcher";
-import { recentDocuments } from "../project/project-model";
+import { ownFiles, recentDocuments } from "../project/project-model";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { chatBlocked } from "./blocked";
 import { SessionList } from "./chat-list";
@@ -197,7 +197,9 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
 function RecentDocuments(props: { project: Project }) {
   const files = useProjectFiles(props.project.id);
   const openFile = useOpenProjectFile(props.project, null);
-  const newest = useMemo(() => recentDocuments(files.data ?? [], 3), [files.data]);
+  // Mijn agent shows its own documents, not those of the projects in it (A19).
+  const personal = usePersonalBrain()?.projectId === props.project.id;
+  const newest = useMemo(() => recentDocuments(ownFiles(files.data ?? [], personal), 3), [files.data, personal]);
   if (files.isLoading) {
     return (
       <section className="mt-10" aria-busy="true">

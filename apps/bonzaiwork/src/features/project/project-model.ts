@@ -6,8 +6,19 @@ import { startOfDay } from "~/lib/format";
  * session row, and the Updates feed with its day groups. No React, no copy: tested in project-model.test.ts.
  */
 
-/** The instructions file is configuration, not a document the person made. */
-const NOT_A_DOCUMENT = /(^|\/)AGENTS\.md$/i;
+/**
+ * Configuration, not a document the person made: the instructions for the AI, the agent's own files, and the
+ * folders BonzaiWork and the team keep for themselves (A10, A15).
+ */
+const NOT_A_DOCUMENT = /(^|\/)(AGENTS|USER|SOUL)\.md$|(^|\/)(_system|HARNESS|_meta)\//i;
+
+/** Where the projects stand in Mijn agent: their documents are theirs, not Mijn agent's (A19). */
+export const PROJECTS_FOLDER = "10 Projects";
+
+/** The files a project shows as its own: for Mijn agent without those of the projects in it (A19). */
+export function ownFiles(files: readonly ProjectFile[], personal: boolean): ProjectFile[] {
+  return personal ? files.filter((file) => !file.path.startsWith(`${PROJECTS_FOLDER}/`)) : [...files];
+}
 
 /** The newest files, the instructions file left out. */
 export function recentDocuments(files: readonly ProjectFile[], max: number): ProjectFile[] {

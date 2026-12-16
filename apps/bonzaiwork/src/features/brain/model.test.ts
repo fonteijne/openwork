@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
+import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
+
+import { mergeAliases } from "./harness-model";
 
 import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
@@ -93,5 +96,14 @@ describe("fase 7: what a history row and a status show", () => {
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
     expect(stoppedSentence({ problem: "offline", error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
     expect(stoppedSentence({ problem: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
+  });
+});
+
+describe("one werkwijze with two names (A26)", () => {
+  it("joins /share to /delen; both names stay", () => {
+    const item = (name: string, kind: "command" | "skill" = "command") => ({ kind, name, source: "bundled" as const, version: "1", description: "Deel iets" });
+    const merged = mergeAliases([item("delen"), item("share"), item("capture"), item("share", "skill")]);
+    expect(merged.map((entry) => [entry.name, entry.names])).toEqual([["delen", ["delen", "share"]], ["capture", ["capture"]], ["share", ["share"]]]);
+    expect(copy.brain.harness.kinds.command(["delen", "share"])).toBe("/delen of /share");
   });
 });

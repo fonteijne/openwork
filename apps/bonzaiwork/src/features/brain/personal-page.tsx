@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Ellipsis, FolderOpen, Lock, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrains, useProjects, useStatus } from "~/backend/queries";
@@ -11,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/field";
+import { Menu, MenuItem } from "~/components/ui/menu";
 import { Locked, Row, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { navigate } from "~/lib/router";
@@ -20,10 +21,11 @@ import { ChatRow } from "../chat/project-home";
 import { FilePreview } from "../chat/sidecar";
 import { ProjectRuntimeProvider, useProjectState } from "../project/runtime";
 import { useBrainAction } from "./actions";
+import { StateRows } from "./brain-tab";
 import { BrainAttentionCard, ProposalCards } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
-import { brainChip } from "./model";
+import { brainChip, linkOf } from "./model";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
 
@@ -91,35 +93,66 @@ function ExcludedRow(props: { brain: Brain; readOnly: boolean }) {
   );
 }
 
-/** A private repository for the personal brain, through the same tested link field (I-8). */
+/**
+ * Mijn agent's own place online (W25), through the same tested link field (I-8). The panel says in one line
+ * what goes there and who sees it (A32, P9); while it is open the row has no button of its own, so "Koppelen"
+ * stands once. Linked: the link as pasted, and its actions in the row's menu ("Ontkoppelen", locked with the
+ * reason while the server cannot: P4). The stored address only behind Technische details (A21).
+ */
 function PrivateRepoRow(props: { brain: Brain; readOnly: boolean }) {
   const { busy, run, brains } = useBrainAction(props.brain.projectId);
   const [open, setOpen] = useState(false);
   const [check, setCheck] = useState<RemoteCheck | null>(null);
   const cloud = /\/Library\/(Mobile Documents|CloudStorage)\/|\/(OneDrive|Dropbox|Google Drive)( [^/]*)?\//i.test(props.brain.path);
   if (cloud) return <Row label={copy.brain.privateRepo} value={<Locked>{copy.brain.privateRepoCloud}</Locked>} />;
-  if (props.brain.status.remote) return <Row label={copy.brain.privateRepo} value={<code className="font-mono text-xs">{props.brain.status.remote}</code>} />;
+  const link = linkOf(props.brain.status);
+  if (link) {
+    return (
+      <Row
+        label={copy.brain.privateRepo}
+        hint={copy.brain.privateRepoState}
+        value={<span className="font-mono text-xs" data-testid="private-repo-link">{link}</span>}
+        action={
+          <Menu
+            align="end"
+            trigger={
+              <Button variant="quiet" size="icon-sm" aria-label={copy.brain.privateRepoActions}>
+                <Ellipsis />
+              </Button>
+            }
+          >
+            <MenuItem icon={<Lock />} disabled>
+              {copy.brain.privateRepoUnlinkLocked}
+            </MenuItem>
+          </Menu>
+        }
+      />
+    );
+  }
   return (
     <>
       <Row
         label={copy.brain.privateRepo}
         value={open ? undefined : copy.brain.privateRepoNone}
         action={
-          <Button variant="secondary" size="sm" disabled={props.readOnly} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {copy.brain.personal.privateRepoLink}
-          </Button>
+          open ? undefined : (
+            <Button variant="secondary" size="sm" disabled={props.readOnly} aria-expanded={open} onClick={() => setOpen(true)} data-testid="private-repo-open">
+              {copy.brain.personal.privateRepoLink}
+            </Button>
+          )
         }
       />
       {open ? (
-        <div className="border-b border-border py-3">
+        <div className="border-b border-border py-3" data-testid="private-repo-panel">
           <div className="rounded-2xl bg-muted/70 p-4">
-            <BrainLinkField check={check} onCheck={setCheck} disabled={props.readOnly || busy !== null} autoFocus />
+            <p className="mb-3 text-sm text-foreground">{copy.brain.privateRepoState}</p>
+            <BrainLinkField check={check} onCheck={setCheck} label={copy.brain.privateRepoLabel} disabled={props.readOnly || busy !== null} autoFocus />
             <div className="mt-3 flex items-center gap-2">
               <Button
                 variant="primary"
                 disabled={props.readOnly || busy !== null || !check?.ok}
                 onClick={() => {
-                  if (check?.ok) void run("remote", () => brains.attachRemote(props.brain.projectId, check.sshUrl), copy.brain.sharedDone).then(() => setOpen(false));
+                  if (check?.ok) void run("remote", () => brains.attachRemote(props.brain.projectId, check.sshUrl), copy.brain.privateRepoLinked).then(() => setOpen(false));
                 }}
               >
                 {copy.brain.personal.privateRepoLink}
@@ -146,6 +179,16 @@ function NewChatButton(props: { projectId: string }) {
     <Button variant="primary" size="lg" data-testid="brain-new-chat" onClick={() => startChat(props.projectId)}>
       <Plus />
       {copy.ui2.shell.newSession}
+    </Button>
+  );
+}
+
+/** The other page of Mijn agent, with the same name (besluit C5): its gesprekken and bestanden. */
+function ToProjectPage(props: { projectId: string }) {
+  return (
+    <Button variant="secondary" size="lg" data-testid="personal-to-project-page" onClick={() => navigate({ name: "project", projectId: props.projectId, chatId: null })}>
+      <FolderOpen />
+      {copy.ui2.project.personal.toProjectPage}
     </Button>
   );
 }
@@ -194,6 +237,8 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
           <StatusChip status={chip.status} label={chip.label} className="text-sm" />
         </div>
         <BrainAttentionCard projectId={brain.projectId} link={false} />
+        {/* What does not go along to the other devices, with the reason (A30). */}
+        {props.project ? <StateRows brain={brain} project={props.project} readOnly={props.readOnly} /> : null}
         <ProposalCards all />
       </div>
       {props.project ? (
@@ -222,6 +267,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
       <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
         <div className="border-t border-border">
           <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{brain.path}</code>} action={<OpenFolderButton path={brain.path} />} />
+          {brain.status.remote ? <Row label={copy.brain.technical.address} value={<code className="font-mono text-xs">{brain.status.remote}</code>} /> : null}
         </div>
       </Disclosure>
     </>
@@ -262,7 +308,16 @@ export function PersonalPage() {
     );
   }
   return (
-    <Shell actions={project ? <NewChatButton projectId={project.id} /> : undefined}>
+    <Shell
+      actions={
+        project ? (
+          <>
+            <ToProjectPage projectId={project.id} />
+            <NewChatButton projectId={project.id} />
+          </>
+        ) : undefined
+      }
+    >
       <PersonalBrain brain={personal} project={project} readOnly={readOnly} />
     </Shell>
   );

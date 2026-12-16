@@ -4,7 +4,7 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { FileText, FolderOpen, Upload } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useProjectFiles, useStatus } from "~/backend/queries";
+import { keys, usePersonalBrain, useProjectFiles, useStatus } from "~/backend/queries";
 import type { Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { EmptyState, Section, Skeleton } from "~/components/ui/misc";
@@ -23,6 +23,7 @@ import { documentTitle, isMarkdownPath } from "../chat/session-model";
 import { absoluteFilePath, useFileContent } from "../chat/sidecar";
 import { DocumentRow } from "./details";
 import { PROJECT_COLUMN } from "./frame";
+import { ownFiles } from "./project-model";
 import { useProjectState } from "./runtime";
 
 const text = copy.ui2.project.files;
@@ -117,7 +118,12 @@ export function FilesTab(props: { project: Project }) {
   const [uploading, setUploading] = useState(false);
   const readOnly = status.data?.readOnly ?? false;
   // The files BonzaiWork and the AI keep for themselves are no files of the user (A15, A10).
-  const shown = useMemo(() => (files.data ?? []).filter((file) => !isSystemFile(file.layer === "shared" ? file.path.slice(SHARED_FOLDER.length + 1) : file.path)), [files.data]);
+  // Mijn agent shows its own files, not those of the projects in it (A19).
+  const personal = usePersonalBrain()?.projectId === props.project.id;
+  const shown = useMemo(
+    () => ownFiles(files.data ?? [], personal).filter((file) => !isSystemFile(file.layer === "shared" ? file.path.slice(SHARED_FOLDER.length + 1) : file.path)),
+    [files.data, personal],
+  );
   const sorted = useMemo(() => shown.filter((file) => file.layer === "own").sort((a, b) => b.updatedAt - a.updatedAt), [shown]);
   const fromTeam = useMemo(() => shown.filter((file) => file.layer === "shared").sort((a, b) => b.updatedAt - a.updatedAt), [shown]);
   // A name in both groups: each row then says where it comes from (A15).

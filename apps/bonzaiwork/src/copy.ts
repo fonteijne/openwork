@@ -55,7 +55,7 @@ export const copy = {
     brainRead: "Een ander brein lezen",
     openRoutine: "Routine openen",
     openBrain: "Brein openen",
-    yourBrain: "Agent",
+    yourBrain: "Mijn agent",
     /** Under a routine run: a chat exists to open. */
     routineChat: "routine",
     /** A brain changed by a colleague: "Sanne: Kortingsbeleid bijgewerkt". */
@@ -211,7 +211,8 @@ export const copy = {
   shell: {
     today: "Voor jou",
     routines: "Routines",
-    brain: "Agent",
+    /** Mijn agent: one name for its two pages (besluit C5, W3). */
+    brain: "Mijn agent",
     settings: "Instellingen",
     allProjects: "Alle projecten",
     newProject: "Nieuw project",
@@ -266,8 +267,9 @@ export const copy = {
   // A project as a container with tabs (brief §6).
   project: {
     tabs: {
-      sessions: "Sessies",
-      recordings: "Gesprekken",
+      // A chat is a "gesprek", a recorded meeting an "opname" (W5).
+      sessions: "Gesprekken",
+      recordings: "Opnames",
       files: "Bestanden",
       updates: "Updates",
       members: "Leden",
@@ -717,9 +719,9 @@ export const copy = {
     overviewRows: {
       key: "Key",
       usage: "Verbruik",
-      runMode: "Mag",
-      connections: "Connecties",
-      defaultModel: "Standaardmodel",
+      runMode: "Wat de agent zelf mag",
+      connections: "Koppelingen",
+      defaultModel: "AI voor dit project",
       models: "Modellen",
       instructions: "Instructies",
       methods: "Werkwijzen",
@@ -777,8 +779,8 @@ export const copy = {
     },
     models: {
       title: "Model",
-      defaultModel: "Standaardmodel",
-      defaultModelNone: "Eerste beschikbare model",
+      defaultModel: "AI voor dit project",
+      defaultModelNone: "Automatisch kiezen",
       inProject: "Modellen in dit project",
       all: (total: number) => `Alle (${total})`,
       some: (chosen: number, total: number) => `${chosen} van ${total}`,
@@ -800,7 +802,7 @@ export const copy = {
       newSkill: "Skill: de agent kiest zelf wanneer",
       newCommand: "Commando: jij typt /naam",
       skillChip: "Agent kiest zelf",
-      commandChip: (name: string) => `/${name}`,
+      commandChip: (names: readonly string[]) => names.map((name) => `/${name}`).join(" of "),
       empty: "Nog geen werkwijzen in dit project",
       emptyGlobal: "Nog geen werkwijzen voor alle projecten",
       locked: "Werkwijzen voor alle projecten verschijnen zodra er een project is",
@@ -848,7 +850,7 @@ export const copy = {
       locked: "Verbruik per project komt beschikbaar zodra de app het bij de key kan opvragen",
     },
     runMode: {
-      title: "Uitvoermodus",
+      title: "Wat de agent zelf mag",
       question: "Hoeveel mag de agent zelf doen?",
       short: { default: "Vragen bij gevoelig", approve: "Altijd vragen", "run-everything": "Alles zelf" },
     },
@@ -860,24 +862,25 @@ export const copy = {
       placeholder: "/Users/jij/Documenten",
       pathLabel: "Pad van de map",
     },
+    // Linked services (W20).
     connections: {
-      title: "Connecties",
-      add: "Connectie toevoegen",
-      added: "Connectie toegevoegd",
-      empty: "Nog geen connecties in dit project",
+      title: "Koppelingen",
+      add: "Koppeling toevoegen",
+      added: "Koppeling toegevoegd",
+      empty: "Nog geen koppelingen in dit project",
       signIn: "Opnieuw inloggen",
       signedOut: "Uitgelogd · log in bij het volgende gebruik",
       retry: "Opnieuw proberen",
       retried: "Opnieuw gestart",
       edit: "Aanpassen",
       editTitle: (name: string) => `${name} aanpassen`,
-      updated: "Connectie aangepast",
-      nameFixed: "De naam blijft hetzelfde. Wil je een andere naam, voeg dan een nieuwe connectie toe.",
+      updated: "Koppeling aangepast",
+      nameFixed: "De naam blijft hetzelfde. Wil je een andere naam, voeg dan een nieuwe koppeling toe.",
       technical: "Technische details",
       remove: "Verwijderen",
       removeTitle: (name: string) => `${name} verwijderen?`,
       removeBody: "De agent kan deze dienst daarna niet meer gebruiken in dit project.",
-      removed: "Connectie verwijderd",
+      removed: "Koppeling verwijderd",
       catalog: "Kies een dienst",
       other: "Andere dienst",
       name: "Naam",
@@ -890,9 +893,10 @@ export const copy = {
       status: { connected: "Verbonden", disabled: "Uit", needs_auth: "Inloggen nodig", failed: "Mislukt", pending: "Verbinden…" },
       toggle: (name: string, on: boolean) => `${name}: ${on ? "aan" : "uit"}`,
     },
+    // Other projects as a source for the agent (W2).
     brains: {
-      title: "Andere breinen",
-      none: "Geen andere breinen op deze laptop",
+      title: "Andere projecten",
+      none: "Geen andere projecten met teamkennis op deze computer",
     },
     // Technisch
     technical: {
@@ -915,8 +919,6 @@ export const copy = {
       appearance: "Weergave",
       theme: "Thema",
       language: "Taal",
-      defaultFolder: "Map voor je agent",
-      defaultFolderSaved: "Standaardmap gewijzigd",
       server: "Server",
       env: "Persoonlijke variabelen",
       envInvalid: "Gebruik hoofdletters, cijfers en _, en vul een waarde in.",
@@ -1148,7 +1150,12 @@ export const copy = {
     sharedDone: "Gedeeld",
     historyEmpty: "Nog geen wijzigingen.",
     historyEmptyProject: "Nog geen wijzigingen in dit project.",
-    unsharedReason: { not_markdown: "geen Markdown", too_large: "groter dan 10 MB" },
+    unsharedReason: { not_markdown: "geen notitie", too_large: "groter dan 10 MB" },
+    /** A werkwijze of Mijn agent that does not go along, with the reason (A30). */
+    methodNotShared: {
+      unreadable_header: (name: string) => `${name} gaat niet mee naar je andere apparaten, want BonzaiWork kan het begin van deze werkwijze niet lezen. Laat de agent de werkwijze opnieuw opslaan.`,
+      runs_code: (name: string) => `${name} gaat niet mee naar je andere apparaten, want deze werkwijze voert iets uit op deze computer.`,
+    },
     // Conflict card (§4.5).
     keepMineApart: "Bewaar mijn versie apart",
     mergeWithAi: "Laat de agent het samenvoegen",
@@ -1234,7 +1241,6 @@ export const copy = {
     privateRepoState: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze.",
     privateRepoLinked: "Gekoppeld",
     privateRepoActions: "Acties voor je eigen opslag",
-    privateRepoUnlink: "Ontkoppelen",
     privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     restoreNote: "Zet deze notitie terug",
@@ -1255,7 +1261,7 @@ export const copy = {
     readBody: "Alleen lezen. Wat de AI gebruikt, komt met de bron erbij in dit project.",
     readAlways: "Altijd in deze sessie",
     reads: "Breinen die dit project zonder vragen mag raadplegen",
-    readsHint: "Alleen lezen, met de bron erbij. Andere breinen vraagt de AI eerst aan jou.",
+    readsHint: "Alleen lezen, met de bron erbij. Andere projecten vraagt de agent eerst aan jou.",
     otherBrain: "een ander brein",
     locked: "Breinen hebben een nieuwere versie van de app nodig.",
     tab: {
@@ -1282,7 +1288,7 @@ export const copy = {
     proposal: {
       label: "Voorstel voor je voorkeuren",
       state: "Telt daarna mee in elk project · later te verwijderen bij je agent",
-      yourBrain: "Agent",
+      yourBrain: "Mijn agent",
       rejected: "Geweigerd",
       /** A preference or share proposal that is no longer there (replaced, expired): one sentence for the code `proposal_not_found`. */
       gone: "Dit voorstel bestaat niet meer. Kijk of er een nieuw voorstel staat.",
@@ -1323,23 +1329,24 @@ export const copy = {
     retest: "Opnieuw testen",
     // The BonzaiWork-onderdelen (brein-harnas-plan): what counts in every project. No "harnas" in view (C3).
     harness: {
-      title: "Werkwijzen en skills",
+      title: "Werkwijzen",
       intro: "Wat in elk project meetelt: van BonzaiWork, en van jou.",
       fromBonzai: (version: string | null) => (version ? `Van BonzaiWork ${version}` : "Van BonzaiWork"),
       fromYou: "Van jou",
-      kinds: { skill: "Agent kiest zelf", command: (name: string) => `/${name}`, agent: "Agent" },
-      newSkill: "Nieuwe skill",
+      /** How it starts; a command with two names shows both, "/delen of /share" (A26). */
+      kinds: { skill: "Agent kiest zelf", command: (names: readonly string[]) => names.map((name) => `/${name}`).join(" of "), agent: "Agent" },
+      newSkill: "Nieuwe werkwijze",
       edit: "Bewerken",
       remove: "Verwijderen",
-      emptyOwn: "Nog geen eigen skills. Kies in een project bij een skill Overal gebruiken, of maak er hier een.",
+      emptyOwn: "Nog geen eigen werkwijzen. Kies in een project bij een werkwijze Overal gebruiken, of maak er hier een.",
       removeTitle: (name: string) => `${name} bij je agent weghalen?`,
-      removeBody: "De skill verdwijnt uit elk project. De geschiedenis van je agent houdt hem.",
-      removed: "Skill verwijderd",
-      saved: "Skill opgeslagen",
+      removeBody: "De werkwijze verdwijnt uit elk project. De geschiedenis van je agent houdt haar.",
+      removed: "Werkwijze verwijderd",
+      saved: "Werkwijze opgeslagen",
       // "Overal gebruiken" in a project's Werkwijzen (brein-harnas-plan §1.4).
       everywhere: "Overal gebruiken",
       everywhereTitle: (name: string) => `${name} overal gebruiken?`,
-      everywhereBody: "De skill komt bij Mijn agent en telt daarna in elk project. Kies of hij ook in dit project blijft staan.",
+      everywhereBody: "De werkwijze komt bij Mijn agent en telt daarna in elk project. Kies of ze ook in dit project blijft staan.",
       everywhereKeep: "Hier laten staan",
       everywhereMove: "Hier weghalen",
       everywhereDone: "Staat nu bij Mijn agent en telt in elk project",
@@ -1351,8 +1358,8 @@ export const copy = {
       preferencesNone: "Nog geen voorkeuren vastgelegd",
       preferencesOpen: "Openen",
       privacy: "Privé",
-      chats: "Sessies",
-      chatsNone: "Nog geen sessies met je agent",
+      chats: "Gesprekken",
+      chatsNone: "Nog geen gesprekken met je agent",
       excludedSave: "Opslaan",
       privateRepoLink: "Koppelen",
       /** The personal brain is required (delen-op-verzoek V1): its project stays, and it stays a brain. */

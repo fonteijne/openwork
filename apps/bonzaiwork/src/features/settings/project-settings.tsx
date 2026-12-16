@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 
-import { projectHasKey, useProject, useStatus } from "~/backend/queries";
+import { projectHasKey, usePersonalBrain, useProject, useStatus } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { Tabs } from "~/components/ui/tabs";
 import { copy } from "~/copy";
@@ -43,11 +43,14 @@ function GroupContent(props: { project: Project; group: SettingsGroup }): ReactN
 export function ProjectSettingsPage(props: { projectId: string; group?: SettingsGroup; section?: SettingsSection | null }) {
   const { project, isLoading } = useProject(props.projectId);
   const status = useStatus();
-  const group: SettingsGroup = props.group ?? settingsGroupOf(props.section);
+  const personal = usePersonalBrain()?.projectId === props.projectId;
+  // Mijn agent has no team knowledge: its own state and history stand on its page (A19, besluit C5).
+  const asked: SettingsGroup = props.group ?? settingsGroupOf(props.section);
+  const group: SettingsGroup = personal && asked === "brein" ? "project" : asked;
   const keyAttention = project !== null && status.data !== undefined && !projectHasKey(status.data, project);
   const items = useMemo(
     () =>
-      SETTINGS_GROUPS.map((entry) => ({
+      SETTINGS_GROUPS.filter((entry) => !(personal && entry === "brein")).map((entry) => ({
         value: entry,
         label:
           entry === "toegang" && keyAttention ? (
@@ -61,7 +64,7 @@ export function ProjectSettingsPage(props: { projectId: string; group?: Settings
           ),
         href: project ? href({ name: "project-settings", projectId: project.id, group: entry }) : undefined,
       })),
-    [project, keyAttention],
+    [project, keyAttention, personal],
   );
 
   if (!project) return isLoading ? <ProjectLoading /> : <ProjectMissing />;

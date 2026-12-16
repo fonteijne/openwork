@@ -474,6 +474,7 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // ---------------------------------------------------------------------------
 
 export type BrainKind = "project" | "personal";
+export type UnsharedReason = "not_markdown" | "too_large" | "unreadable_header" | "runs_code";
 export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 export type BrainStatus = {
@@ -506,7 +507,11 @@ export type BrainStatus = {
   repairable: boolean;
   /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
   fixInNotes: boolean;
-  unshared: { path: string; reason: "not_markdown" | "too_large" }[];
+  /**
+   * Files that do not share, and why. For a werkwijze of Mijn agent that the filter refuses (A30): `unreadable_header`
+   * (its header cannot be read, such as `---yaml` or a mark before it) or `runs_code` (it runs something).
+   */
+  unshared: { path: string; reason: UnsharedReason }[];
   warnings: string[];
   excluded: string[];
 };

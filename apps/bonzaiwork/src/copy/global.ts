@@ -5,25 +5,26 @@
  */
 export const globalCopy = {
   /** Gesprekken: recorded meetings with a report ("verslag") and a transcript (decision 3). */
+  // A recorded meeting is an "opname"; "gesprek" is a chat with the agent (W5).
   recordings: {
-    title: "Gesprekken",
-    filtersLabel: "Gesprekken filteren",
+    title: "Opnames",
+    filtersLabel: "Opnames filteren",
     filters: { all: "Alle", review: "Te controleren", project: "Per project" },
     noProject: "Geen project",
     participants: (count: number) => (count === 1 ? "1 deelnemer" : `${count} deelnemers`),
     status: { processing: "Wordt verwerkt", review: "Te controleren", reviewed: "Gecontroleerd", failed: "Verwerken mislukt" },
-    empty: "Nog geen gesprekken",
+    empty: "Nog geen opnames",
     emptyBody: "Opgenomen gesprekken verschijnen hier met een verslag en het transcript.",
-    emptyProject: "Nog geen gesprekken in dit project",
-    emptyProjectBody: "Koppel een gesprek aan dit project vanuit Gesprekken.",
+    emptyProject: "Nog geen opnames in dit project",
+    emptyProjectBody: "Koppel een opname aan dit project vanuit Opnames.",
     noneToReview: "Alles is gecontroleerd",
     noneToReviewBody: "Nieuwe verslagen die je nog moet nakijken verschijnen hier.",
-    failed: "Gesprekken laden lukt nu niet",
+    failed: "Opnames laden lukt nu niet",
     failedBody: "Controleer of BonzaiWork nog draait en probeer het opnieuw.",
-    retry: "Opnieuw",
+    retry: "Opnieuw proberen",
     /** P4: visible, with a lock, why, and where it changes. */
-    locked: "Gesprekken opnemen kan nog niet in deze versie",
-    lockedBody: "Zodra je server opnames ondersteunt, zie je hier je gesprekken met verslag en transcript. Vraag je beheerder wanneer dit komt.",
+    locked: "Opnemen kan nog niet in deze versie",
+    lockedBody: "Zodra je server opnames ondersteunt, zie je hier je opnames met verslag en transcript. Vraag je beheerder wanneer dit komt.",
   },
 
   recording: {

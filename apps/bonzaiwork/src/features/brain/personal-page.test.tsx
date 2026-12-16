@@ -1,0 +1,108 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { BackendProvider } from "~/backend/context";
+import { createDemoBackend } from "~/backend/demo";
+import type { Backend } from "~/backend/types";
+import { copy } from "~/copy";
+
+import { PersonalPage } from "./personal-page";
+
+Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+let host: HTMLElement;
+let root: Root;
+
+const textOf = () => document.body.textContent ?? "";
+
+async function settle(ms = 300) {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  });
+}
+
+async function until(check: () => boolean, timeoutMs = 8000) {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeoutMs) throw new Error(`until: timed out\n${textOf().slice(0, 800)}`);
+    await settle(40);
+  }
+}
+
+async function render(backend: Backend) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <BackendProvider backend={backend}>
+          <PersonalPage />
+        </BackendProvider>
+      </QueryClientProvider>,
+    );
+  });
+  await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
+}
+
+const demo = () => createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState({}, "", "/");
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  document.body.innerHTML = "";
+});
+
+describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
+  it("heet Mijn agent en wijst naar zijn andere pagina met gesprekken en bestanden", async () => {
+    await render(demo());
+    expect(document.querySelector("h1")?.textContent).toBe(copy.shell.brain);
+    expect(copy.shell.brain).toBe("Mijn agent");
+    await until(() => document.querySelector('[data-testid="personal-to-project-page"]') !== null);
+    expect(document.querySelector('[data-testid="personal-to-project-page"]')?.textContent).toBe(copy.ui2.project.personal.toProjectPage);
+    expect(textOf()).not.toMatch(/Werkwijzen en skills|Nieuwe skill|Privérepo/);
+  });
+
+  it("zegt in het paneel voor de eigen opslag wat er naartoe gaat en wie het ziet, met Koppelen maar één keer in beeld", async () => {
+    await render(demo());
+    act(() => document.querySelector<HTMLElement>('[data-testid="private-repo-open"]')?.click());
+    await until(() => document.querySelector('[data-testid="private-repo-panel"]') !== null);
+    expect(document.querySelector('[data-testid="private-repo-panel"]')?.textContent).toContain(copy.brain.privateRepoState);
+    expect(textOf()).toContain(copy.brain.privateRepoLabel);
+    expect([...document.querySelectorAll("button")].filter((button) => button.textContent === copy.brain.personal.privateRepoLink)).toHaveLength(1);
+  });
+
+  it("toont een gekoppelde eigen opslag als link zoals je hem plakt, met het opgeslagen adres alleen achter Technische details (A21)", async () => {
+    window.history.replaceState({}, "", "/?brein=conflict");
+    await render(demo());
+    await until(() => document.querySelector('[data-testid="private-repo-link"]') !== null);
+    expect(document.querySelector('[data-testid="private-repo-link"]')?.textContent).toBe("https://gitlab.com/bonzai-demo/mijn-agent");
+    const outside = [...document.querySelectorAll("main *")].filter((node) => node.children.length === 0 && node.textContent?.includes("git@"));
+    expect(outside).toHaveLength(0);
+    act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
+    await settle(300);
+    expect(textOf()).toContain("git@gitlab.com:bonzai-demo/mijn-agent.git");
+  });
+
+  it("zegt bij een werkwijze die niet meegaat naar je andere apparaten waarom (A30)", async () => {
+    const backend = demo();
+    const list: Backend["brains"]["list"] = async () =>
+      (await backend.brains.list()).map((brain) =>
+        brain.status.kind === "personal" ? { ...brain, status: { ...brain.status, unshared: [{ path: ".opencode/skills/klantmail-schrijven/SKILL.md", reason: "unreadable_header" }, { path: ".opencode/commands/opruimen.md", reason: "runs_code" }] } } : brain,
+      );
+    await render({ ...backend, brains: { ...backend.brains, list } });
+    await until(() => document.querySelector('[data-testid="brain-state-rows"]') !== null);
+    const rows = document.querySelector('[data-testid="brain-state-rows"]')?.textContent ?? "";
+    expect(rows).toContain(copy.brain.methodNotShared.unreadable_header("Klantmail schrijven"));
+    expect(rows).toContain(copy.brain.methodNotShared.runs_code("Opruimen"));
+  });
+});

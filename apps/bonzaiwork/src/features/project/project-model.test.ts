@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Chat, ProjectFile, Routine } from "~/backend/types";
 
-import { buildUpdates, dayHeading, daysAgo, groupByDay, recentDocuments, shortDate } from "./project-model";
+import { buildUpdates, dayHeading, daysAgo, groupByDay, ownFiles, recentDocuments, shortDate } from "./project-model";
 
 const WORDS = { today: "Vandaag", yesterday: "Gisteren" };
 // Tuesday 1 December 2026, 15:00 local time.
@@ -154,3 +154,13 @@ describe("groupByDay", () => {
   });
 });
 
+
+describe("Mijn agent toont zijn eigen bestanden (A19)", () => {
+  it("laat de bestanden van de projecten erin weg, en de systeembestanden uit Recente bestanden", () => {
+    const at = (path: string, updatedAt: number): ProjectFile => ({ path, bytes: 1, updatedAt, layer: "own" });
+    const files = [at("10 Projects/Offertes/prijslijst.md", 5), at("30 Resources/Klantmails.md", 4), at("USER.md", 9), at("_system/Index.md", 8), at("_meta/voorkeuren.md", 7)];
+    expect(ownFiles(files, true).map((file) => file.path)).not.toContain("10 Projects/Offertes/prijslijst.md");
+    expect(ownFiles(files, false)).toHaveLength(5);
+    expect(recentDocuments(ownFiles(files, true), 3).map((file) => file.path)).toEqual(["30 Resources/Klantmails.md"]);
+  });
+});

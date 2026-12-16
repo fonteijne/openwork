@@ -64,8 +64,8 @@ export function ProjectGroup(props: { project: Project }) {
           multiline
           onSave={(next, previous) => saveWithUndo({ description: next || null }, { description: previous || null }, copy.settings.project.descriptionChanged, copy.settings.project.descriptionRestored)}
         />
-        <ClientRow project={project} />
-        {/* Your agent is yours alone: nothing to share. */}
+        {/* Mijn agent is no project of a client, and yours alone: no client and nothing to share (A19). */}
+        {personal ? null : <ClientRow project={project} />}
         {personal ? null : <VisibilityRow project={project} />}
         <Row
           label={copy.settings.project.folder}

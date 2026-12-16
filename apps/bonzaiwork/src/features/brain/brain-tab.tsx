@@ -16,15 +16,23 @@ import { pick, problemCopy } from "~/copy/problems";
 import { formatDateTime, relativeTime } from "~/lib/format";
 import { fileName } from "~/lib/tools";
 
+import { absoluteFilePath } from "../chat/sidecar";
+import { humanize } from "../settings/shared";
 import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
-import { absoluteFilePath } from "../chat/sidecar";
 import { BrainLinkField, linkWaitReason, type LinkState } from "./link-field";
 import { brainChip, linkOf, teamOf } from "./model";
 import { ProblemLine } from "./problem-line";
 import { ProjectHistories } from "./project-history";
 import { useAddShared } from "./use-add-shared";
+
+/** "Klantmail schrijven" for ".opencode/skills/klantmail-schrijven/SKILL.md" or "commands/samenvatten.md": a werkwijze by its name. */
+function methodName(path: string): string {
+  const parts = path.split("/");
+  const name = parts.at(-1) === "SKILL.md" ? (parts.at(-2) ?? path) : (parts.at(-1) ?? path).replace(/\.md$/i, "");
+  return humanize(name);
+}
 
 /** The group's body: it sits in the settings column of the project, which scrolls and sets the width. */
 function Shell(props: { children: React.ReactNode }) {
@@ -125,17 +133,23 @@ function StateLine(props: { brain: Brain }) {
  * (A27), what was kept from the team's folder (A28), and warnings, each in the app's own sentence when the
  * server names it with a code (A29, B1.3).
  */
-function StateRows(props: { brain: Brain; project: Project; readOnly: boolean }) {
+export function StateRows(props: { brain: Brain; project: Project; readOnly: boolean }) {
   const { status } = props.brain;
   const rows: React.ReactNode[] = [];
-  if (status.unshared.length) {
+  const files = status.unshared.flatMap((item) => (item.reason === "not_markdown" || item.reason === "too_large" ? [{ path: item.path, reason: item.reason }] : []));
+  if (files.length) {
     rows.push(
       <Row
         key="unshared"
-        label={copy.brain.tab.unsharedRow(status.unshared.length)}
-        hint={status.unshared.slice(0, 3).map((item) => `${fileName(item.path)} (${copy.brain.unsharedReason[item.reason]})`).join(", ")}
+        label={copy.brain.tab.unsharedRow(files.length)}
+        hint={files.slice(0, 3).map((item) => `${fileName(item.path)} (${copy.brain.unsharedReason[item.reason]})`).join(", ")}
       />,
     );
+  }
+  // A werkwijze that does not go along says why, in one sentence each (A30).
+  for (const item of status.unshared) {
+    if (item.reason !== "unreadable_header" && item.reason !== "runs_code") continue;
+    rows.push(<Row key={`method:${item.path}`} label={<span className="font-normal text-foreground">{copy.brain.methodNotShared[item.reason](methodName(item.path))}</span>} />);
   }
   const skipped = status.skipped ?? [];
   if (skipped.length) {
