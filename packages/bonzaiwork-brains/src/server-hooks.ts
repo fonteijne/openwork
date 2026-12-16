@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
-import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer } from "./context-layer.ts";
+import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer, type ContextLayerResult } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
 import { composeHarness, isTextFile, personalGiven, personalItems, type HarnessView } from "./harness.ts";
@@ -775,6 +775,12 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * the three keys of its config. Read at the moment it runs: a layer that is gone by then is not
    * linked again. Never throws; what it did is logged.
    */
+  /**
+   * How each project's layer was last linked into its werkmap (fase 7, A27, A29), for `GET /bonzaiwork/brains`: whether
+   * something of the user's is in the way, and what of the team's skills and commands was skipped and why.
+   */
+  const links = new Map<string, Pick<ContextLayerResult, "state" | "blockedBy" | "skipped">>();
+
   function relink(id: string): Promise<void> {
     return serial(id, async () => {
       const sync = syncs.get(id);
@@ -784,6 +790,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), contextRoot, layer: id, reserved: await reservedNames(), platform,
         log: (level, message, fields) => log(level, message, { brain: id, ...fields }),
       });
+      links.set(id, { state: result.state, blockedBy: result.blockedBy, skipped: result.skipped });
       if (result.state !== "linked") log("warn", "shared layer not linked into its werkmap", { brain: id, blockedBy: result.blockedBy });
     }).catch((error: unknown) => log("warn", "shared layer not linked into its werkmap", { brain: id, error: String(error) }));
   }
@@ -794,6 +801,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * `10 Projects/<map>/` of the personal brain that points at this clone.
    */
   function unlinkLayer(id: string): Promise<void> {
+    links.delete(id);
     return serial(id, async () => {
       const clone = sharedFolder(id);
       const known = host?.workspaces().find((workspace) => workspace.id === id)?.path;
@@ -1149,7 +1157,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   async function list(): Promise<Response> {
-    const brains = await Promise.all([...syncs.entries()].map(async ([workspaceId, sync]) => ({ workspaceId, path: sync.snapshot.path, status: await sync.status() })));
+    // `link`: a project's layer as last linked into its werkmap (A27, A29); null for the personal brain and before that.
+    const brains = await Promise.all([...syncs.entries()].map(async ([workspaceId, sync]) => ({
+      workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "project" ? links.get(workspaceId) ?? null : null,
+    })));
     return json({ brains });
   }
 

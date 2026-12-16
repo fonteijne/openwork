@@ -329,6 +329,9 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
     instructions: ["_gedeeld/AGENTS.md"], skills: [join(copies, "offerte")], commands: { kort: { template: "Kort samenvatten.\n" } },
   });
   expect(await readFile(join(copies, "offerte", "SKILL.md"), "utf8")).toBe('---\nname: "offerte"\ndescription: "Een offerte maken"\n---\n\nSchrijf de offerte.\n');
+  // What the team's filter skipped goes to the app with the layer, not only to the log (fase 7, A27).
+  const linked = await layerLink("ws_sales");
+  expect(linked).toEqual({ state: "linked", blockedBy: null, skipped: [{ kind: "skill", name: "script", reason: "not_text" }] });
 
   // Before a turn: the team's new skill is there, and a link the user threw away is back.
   await world.seed({ ".opencode/skills/factuur/SKILL.md": TEAM_SKILL });
@@ -340,13 +343,15 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
   // A change in the clone outside BonzaiWork (in Obsidian through `_gedeeld`): kept in the werkmap, the clone goes back (C1, C3).
   await writeFile(join(clone, "AGENTS.md"), "# Mijn versie\n");
   await writeFile(join(clone, "los.md"), "los\n");
-  await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: { sessionId: "ses_s" } });
+  const pulled = await call("/bonzaiwork/brains/ws_sales/pull", { method: "POST", body: { sessionId: "ses_s" } });
   expect(await readFile(join(clone, "AGENTS.md"), "utf8")).toBe("# Team\n");
   expect(existsSync(join(clone, "los.md"))).toBe(false);
   const [stamp] = await readdir(join(folder, "_bewaard"));
   expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "AGENTS (bewaard).md"), "utf8")).toBe("# Mijn versie\n");
   expect(existsSync(join(folder, "_bewaard", stamp ?? "-", "AGENTS.md"))).toBe(false);
   expect(await readFile(join(folder, "_bewaard", stamp ?? "-", "los.md"), "utf8")).toBe("los\n");
+  // And the status says so, with the folder (fase 7, A28).
+  expect(Reflect.get(Object(pulled.body.status), "notices")).toEqual([{ code: "kept_shared", folder: `_bewaard/${stamp}` }]);
 
   // After repairing.
   await unlink(join(folder, "_gedeeld"));
@@ -399,6 +404,8 @@ test("een eigen map _gedeeld in de werkmap blijft van de gebruiker, ook als de l
   expect(await addShared("ws_alfa", world.url)).toMatchObject({ state: "done" });
   expect(await linkIn(folder)).toBe(false);
   expect(existsSync(join(folder, "opencode.jsonc"))).toBe(false);
+  // The list says why the layer is not linked (fase 7, A29): the app tells the user to rename the folder.
+  expect(await layerLink("ws_alfa")).toEqual({ state: "blocked", blockedBy: "link_taken", skipped: [] });
   expect((await call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" })).body).toEqual({ ok: true });
   expect(await readFile(join(folder, "_gedeeld", "eigen.md"), "utf8")).toBe("# Van mij\n");
 });
@@ -566,6 +573,13 @@ test("een lege repository die het versturen weigert: de job zegt dat de plek van
   });
   expect(existsSync(join(world.root, "state-app", "shared", "ws_alfa"))).toBe(false);
 });
+
+/** What `GET /bonzaiwork/brains` says of how a project's layer is linked into its werkmap (`link`). */
+async function layerLink(id: string): Promise<unknown> {
+  const listed: unknown = (await call("/bonzaiwork/brains")).body.brains;
+  const found = Array.isArray(listed) ? listed.find((brain: unknown) => Reflect.get(Object(brain), "workspaceId") === id) : undefined;
+  return found === undefined ? undefined : Reflect.get(Object(found), "link");
+}
 
 /** The shared layer of a project is in brains.json. */
 const registered = async (id: string): Promise<boolean> => {
