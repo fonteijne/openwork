@@ -150,6 +150,33 @@ test("twee tegelijk: twee klonen vinken twee regels in hetzelfde bestand af; bei
   expect(await clean(two)).toBe(true);
 });
 
+test("twee tegelijk, de ander net eerder: de server kan de branch niet meer verzetten (remote rejected, failed to update ref); de actie leest opnieuw en slaagt", async () => {
+  world = await createWorld();
+  await world.seed({ "taken.md": TASKS });
+  const push = colleague(world.root, world.url);
+  let pushes = 0;
+  // The first push of ours loses the race the way git says it when two pushes to one branch meet at the server: the
+  // other one moved the branch between what the server told us and our update of it (git 2.43, file:// and SSH alike).
+  const lost = failing(world.git, (args) => {
+    if (args[0] !== "push" || (pushes += 1) > 1) return null;
+    push("taken.md", (text) => text.replace("- [ ] Beta nakijken", "- [x] Beta nakijken"));
+    return {
+      exitCode: 1, timedOut: false,
+      stdout: `To ${world.url}\n!\tHEAD:refs/heads/main\t[remote rejected] (failed to update ref)\nDone\n`,
+      stderr: "remote: error: cannot lock ref 'refs/heads/main': is at 1111111111111111111111111111111111111111 but expected 2222222222222222222222222222222222222222\nerror: failed to push some refs\n",
+    };
+  });
+  const layer = await world.layer("alfa", { git: lost });
+  const apply = tick("Alfa voorbereiden");
+  const result = await actions(layer).shareToTeam("alfa", { kind: "todo_done", path: "taken.md", apply });
+  expect(result.ok).toBe(true);
+  expect(pushes).toBe(2);
+  expect(apply.calls).toBe(2);
+  expect(await teamFile("taken.md")).toBe("# Taken\n\n- [x] Alfa voorbereiden\n- [x] Beta nakijken\n");
+  expect(await clean(layer)).toBe(true);
+  expect(await head(layer)).toBe(await onTeam());
+});
+
 test("al afgevinkt door een collega: changed, en er wordt niets gestuurd", async () => {
   world = await createWorld();
   await world.seed({ "taken.md": TASKS.replace("- [ ] Alfa", "- [x] Alfa") });

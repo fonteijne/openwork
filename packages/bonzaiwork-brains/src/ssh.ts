@@ -138,6 +138,9 @@ export function classifyGitError(stderr: string, timedOut = false): RemoteProble
   if (/You are not allowed to (?:force )?push|protected branch|GH006|pre-receive hook declined|Permission to .* denied|access denied|denied to /i.test(stderr)) return "read_only";
   if (/does not appear to be a git repository|Repository not found|could not be found|project you were looking for/i.test(stderr)) return "not_found";
   if (/\[rejected\]|non-fast-forward|fetch first|Updates were rejected/i.test(stderr)) return "rejected";
+  // Two pushes to the same branch at once: the server took the other one first and could not move the branch for this
+  // one (`cannot lock ref`: it is at another commit now, or the other push still holds it). Someone was first, as above.
+  if (/\[remote rejected\][^\n]*\(failed to (?:update ref|lock)\)/i.test(stderr)) return "rejected";
   if (/Could not resolve hostname|Name or service not known|nodename nor servname|Temporary failure in name resolution|Network is unreachable/i.test(stderr)) return "offline";
   if (timedOut || /Connection refused|Connection timed out|Operation timed out|No route to host|Connection reset|Connection closed by/i.test(stderr)) return "unreachable";
   return "unknown";
