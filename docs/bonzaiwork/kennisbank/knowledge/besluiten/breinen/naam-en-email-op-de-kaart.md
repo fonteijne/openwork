@@ -12,7 +12,16 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+  - id: fase7
+    resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
+    title: "Fase 7: besluiten van de regie"
+  - id: hooks
+    resource: ../../../../../../packages/bonzaiwork-brains/src/server-hooks.ts
+    title: "server-hooks.ts"
+  - id: policy
+    resource: ../../../../../../packages/bonzaiwork-policy/src/index.ts
+    title: "@bonzaiwork/policy"
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # De naam en het e-mailadres staan op de kaart, zonder stille terugval
@@ -34,11 +43,26 @@ terugval op de instellingen van de computer.[^afwijkingen]
 - Wat de gebruiker op de kaart ziet, is wat het team ziet.
 - Verandert de auteur na het tonen, dan hoort de versie van de kaart daar bij ([Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er-gaat.md)).
 
+## Sinds fase 7 (werkbesluit C6)
+
+Vóór fase 7 vulde de server de naam en het e-mailadres toch nog in uit de instellingen van git op de computer als ze in
+BonzaiWork ontbraken, wat dit besluit niet wilde. Sinds fase 7 geven `GET` en `PUT /bonzaiwork/brains/settings` geen
+voorstel meer (het veld `suggested` is uit het antwoord) en leest de server die instellingen niet meer: zonder ingestelde auteur legt hij
+vast als BonzaiWork zelf, en delen weigert (`author_missing`). De app vraagt naam en e-mailadres één keer, en keurt het
+adres met dezelfde regel als de server (`isAuthorEmail` in `@bonzaiwork/policy`: iets voor en na één `@`, zonder
+spaties). Het team ziet deze naam blijvend; een voorstel uit de computer is vaak niet de naam die iemand het team wil laten
+zien. De gebruiker bevestigt dit bij het stoppunt van fase 7.[^fase7][^hooks][^policy]
+
 ## Niet gekozen
 
 - **Een stille terugval op de git-instellingen van de computer:** er kan dan een naam of adres naar het team gaan
   dat de gebruiker niet zag.[^afwijkingen]
+- **Een voorstel uit de computer, zichtbaar als "voorstel, nog niet bewaard"**, of de naam van een account voorstellen:
+  het eerste liet de naam toch van de computer komen, het tweede kan niet, want er is geen account in de app.[^fase7]
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, P27 (fase 5).
+[^afwijkingen]: Afwijkingen, P27 (fase 5) en P49 (fase 7).
+[^fase7]: Fase 7, besluiten van de regie, C6, en werklijst, C6.
+[^hooks]: `packages/bonzaiwork-brains/src/server-hooks.ts`, `author`.
+[^policy]: `packages/bonzaiwork-policy/src/index.ts`, `isAuthorEmail`.

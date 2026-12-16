@@ -1,7 +1,7 @@
 ---
 type: Glossary Term
 title: "Brein"
-description: "Een git-repo die BonzaiWork synchroniseert: het persoonlijke brein (in de UI Mijn agent, met de projecten als werkmappen) of het brein van het team, dat een project als gedeelde laag ontvangt."
+description: "Een git-repo die BonzaiWork synchroniseert: het persoonlijke brein (in de UI Mijn agent, met de projecten als werkmappen) of het brein van het team, dat een project als teamkennis (in code: gedeelde laag) ontvangt."
 tags: [begrippen, breinen]
 sources:
   - id: breinen
@@ -13,12 +13,13 @@ sources:
   - id: delen
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Brein
 
-- **Brein van het team**, in de UI de **gedeelde laag** van een project: een git-repo die BonzaiWork via SSH clonet
+- **Brein van het team**, in de UI de **teamkennis** van een project (in code, plan en de map `_gedeeld/` de
+  **gedeelde laag**; zie [Teamkennis](teamkennis.md)): een git-repo die BonzaiWork via SSH clonet
   in de map van de app en alleen bijwerkt, met de gedeelde kennis en werkwijzen van een team, in de indeling
   van het sjabloon (`AGENTS.md` als router). Een project is zelf geen brein maar een werkmap in het persoonlijke
   brein, waarin de gedeelde laag als `_gedeeld` te lezen is. Uit de gedeelde laag laadt alleen tekst: instructies,

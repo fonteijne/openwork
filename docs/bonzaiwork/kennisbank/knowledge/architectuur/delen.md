@@ -32,7 +32,16 @@ sources:
   - id: action
     resource: ../../../../../packages/bonzaiwork-brains/src/team-action.ts
     title: "De ene ingang naar het team zonder kaart"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+  - id: fase7
+    resource: ../../../to-do/delen-op-verzoek-fase7/besluiten.md
+    title: "Fase 7: besluiten van de regie"
+  - id: ssh
+    resource: ../../../../../packages/bonzaiwork-brains/src/ssh.ts
+    title: "ssh.ts, classifyGitError"
+  - id: policy
+    resource: ../../../../../packages/bonzaiwork-policy/src/index.ts
+    title: "@bonzaiwork/policy"
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Delen met het team
@@ -42,15 +51,21 @@ gaat alleen wat de gebruiker daarvoor kiest: met het commando `/delen` (of `/sha
 tekst). De AI stelt voor, de gebruiker beslist op een kaart, en de **server** doet het werk. De AI doet geen
 git en kan zelf geen akkoord geven.[^plan][^afwijkingen]
 
+In de app heet de gedeelde laag van een project **teamkennis** ([Teamkennis](../begrippen/teamkennis.md)); in code,
+plannen en deze pagina blijft het de gedeelde laag, net als de map `_gedeeld/`.[^fase7]
+
 ## Hoe het gaat
 
 1. De gebruiker typt `/delen`, eventueel met een aanwijzing ("alleen de besluiten"). Het commando hoort bij de
    BonzaiWork-onderdelen en komt uit `packages/bonzaiwork-harness` ([Breinen](breinen.md#de-bonzaiwork-onderdelen-en-eigen-skills)).
-2. Heeft het project geen gedeelde laag (`_gedeeld/_system/Registry.md` ontbreekt), dan zegt de AI dat de gebruiker er
-   een kan toevoegen op het tabblad Brein en stopt.
+2. Heeft het project geen gedeelde laag (`_gedeeld/_system/Registry.md` ontbreekt), dan zegt de AI dat de gebruiker
+   teamkennis kan toevoegen in de instellingen van het project, bij Brein, en stopt. De zinnen die de AI zo aan de
+   gebruiker doorgeeft (`SHARE_MESSAGES.noLayer` en `.unreadable`) spreken van teamkennis.
 3. De AI zet op een rij wat het team uit deze chat kan gebruiken en stelt één **vraag** met een optie per notitie
    of onderwerp. Wat over één persoon gaat, bedragen en interne afspraken, en namen bij een fout krijgen een eigen optie.
-   De gebruiker kiest; sluit hij de vraag of kiest hij niets, dan wordt er niets gedeeld.
+   De gebruiker kiest; sluit hij de vraag of kiest hij niets, dan wordt er niets gedeeld. Het commando stelt de vraag met
+   de kop "Naar het team van dit project", die in `@bonzaiwork/policy` staat (`SHARE_QUESTION_HEADER`), zodat de app
+   die kaart van elke andere vraag herkent.[^policy]
 4. De AI schrijft per gekozen onderdeel een volledige notitie volgens de werkwijze van het brein van het team
    (`HARNESS/vault/`). Wat niet gekozen is, bestaat voor die notities niet, en de AI leest ze daarna na als een
    collega ([Wat niet gekozen is, bestaat niet](../besluiten/breinen/niet-gekozen-bestaat-niet.md)). Een notitie noemt
@@ -60,10 +75,13 @@ git en kan zelf geen akkoord geven.[^plan][^afwijkingen]
    pad in de gedeelde laag en de volledige tekst. Hij schrijft niets zelf in `_gedeeld/`.
 6. De server controleert het voorstel en **bevriest** het in zijn eigen opslag ([Het voorstel staat bij de server](../besluiten/breinen/voorstel-staat-bij-de-server.md)).
    Elk probleem krijgt een zin voor de AI, allemaal tegelijk; wat de AI kan oplossen, lost hij op en hij biedt opnieuw aan.
-7. In de chat zelf, na de beurten, verschijnt **één kaart** met alles wat er gaat: per notitie het pad en de hele
+7. In de chat zelf, na de beurten, verschijnt **één kaart** met alles wat er gaat: per notitie één regel in gewone woorden
+   die zegt wat het is en waar het bij het team komt, het pad klein eronder en de hele
    tekst (bij een bestaande notitie het verschil met de versie van het team), de titel, waar het heen gaat, en onder
    welke naam en welk e-mailadres het wordt gedeeld ([Wat op de kaart staat, is wat er gaat](../besluiten/breinen/kaart-toont-wat-er-gaat.md), [De naam en het e-mailadres](../besluiten/breinen/naam-en-email-op-de-kaart.md)).
-   De tekst op de kaart is niet te bewerken. De app haalt de voorstellen op zodra de aanroep van `brein_delen` klaar is,
+   De tekst op de kaart is niet te bewerken en is het enige blok per notitie ([Op de deelkaart houdt de letterlijke tekst het enige blok](../besluiten/breinen/kaart-een-regel-boven-elke-notitie.md)).
+   De kaart zegt vooraf dat wat gedeeld is niet terug te halen is, en wat wel kan ([Wat gedeeld is, haal je niet terug](../besluiten/breinen/gedeeld-haal-je-niet-terug.md)).
+   De app haalt de voorstellen op zodra de aanroep van `brein_delen` klaar is,
    zodat de kaart er staat als de AI zegt dat hij klaarstaat. Hoe de kaart in de app staat: [De BonzaiWork-app](ui-app.md#delen-in-de-chat).
 8. De gebruiker klikt **Delen** of **Niet delen**. "Delen" werkt pas als geen notitie meer ingeklapt is
    ([Delen pas als alles gezien is](../besluiten/breinen/delen-pas-na-alles-gezien.md)). De klik gaat met het token van
@@ -89,7 +107,11 @@ De server leest niets meer van de AI of van schijf: hij werkt met wat bevroren i
 - Hij schrijft de notities en legt precies die paden vast; daarna controleert hij dat wat is vastgelegd gelijk is aan
   wat op de kaart stond. Is dat niet zo, dan stopt hij.
 - Hij verstuurt naar de hoofdbranch van het team, nooit met geweld. Was een collega net eerder, dan werkt hij bij en
-  probeert hij het opnieuw, hoogstens drie keer.
+  probeert hij het opnieuw, hoogstens drie keer. Ook twee pushes tegelijk gelden als "iemand was eerst": komen ze
+  op hetzelfde moment bij de server, dan kan die de branch voor de tweede niet meer verzetten en meldt git dat als "remote
+  rejected" met "failed to update ref" of "cannot lock ref", ook als een server die reden tussen haakjes zet. Dat telt
+  als `rejected`; de server leest dan opnieuw en past de actie opnieuw toe, en zonder die herkenning was de uitkomst meteen
+  mislukt (`classifyGitError` in `ssh.ts`). Een andere weigering van de server blijft wat ze is.[^ssh]
 - Mislukt het, dan staat de kopie van het team weer op de stand van het team en staat de eigen versie van de
   gebruiker in `Niet gedeeld/<stempel>/` in zijn werkmap ([Na een mislukte verzending](../besluiten/breinen/na-mislukt-delen-eigen-versie-bewaard.md)).
 - Is de gedeelde laag wel geregistreerd maar even niet actief (de werkmap ontbreekt even in de lijst, of de laag start
@@ -189,8 +211,10 @@ op één plek, `SHARE_LIMITS` in `share.ts`.[^afwijkingen][^fase5]
 
 Een voorstel heeft de toestanden open, bezig, wachtend, gedeeld, conflict, mislukt en afgewezen.
 
-- **Wachtend:** er was geen verbinding. Het voorstel gaat vanzelf mee zodra de gedeelde laag weer online bijgewerkt
-  is, onder de naam van wie klikte. Tot dan kan de gebruiker het terugnemen ("Niet meer delen").
+- **Wachtend:** er was geen verbinding, of de gedeelde laag is er even niet (bijvoorbeeld omdat de werkmap ontbreekt).
+  Het voorstel zegt waarop het wacht, in `waitingFor`: `connection` of `layer`, en de app kiest daar haar zin bij. Het
+  gaat vanzelf mee zodra de gedeelde laag weer online bijgewerkt is, onder de naam van wie klikte. Tot dan kan de
+  gebruiker het terugnemen ("Niet meer delen").
 - **Conflict of mislukt:** niets is gedeeld; de regel in de chat zegt waarom en waar de eigen versie staat.
 - **Afgewezen:** het voorstel en zijn inhoud gaan meteen weg. Elk ander voorstel gaat 24 uur na de uitkomst weg, op
   twee na: wat nog onderweg is, en wat niet gedeeld kon worden en ook niet in de werkmap bewaard kon worden (dan is de
@@ -198,7 +222,9 @@ Een voorstel heeft de toestanden open, bezig, wachtend, gedeeld, conflict, mislu
 - **Goedgekeurd:** een voorstel onthoudt in `shares.json` dat de gebruiker op "Delen" klikte. Verlaat zo'n voorstel de
   lijst zonder dat het gedeeld is (het verloopt, een nieuw voorstel van de chat vervangt het, de laag gaat weg, of het
   haalt bij de start de controle niet meer), dan komt zijn versie eerst in `Niet gedeeld/` en eindigt het als mislukt,
-  met een regel in de chat. Zonder akkoord valt het weg zonder kopie
+  met een regel in de chat. Verliep het of verving een nieuw voorstel het nadat de gebruiker vóór een herstart had geklikt,
+  dan is de uitkomst `restarted` in plaats van `unknown`, en zegt de app dat BonzaiWork werd herstart voordat het voorstel
+  kon gaan. Zonder akkoord valt het weg zonder kopie
   ([Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)).
 - **Na een herstart van de server** staat alles wat onderweg was (bezig of wachtend) weer open, met een nieuwe
   tijd, en de kaart vraagt opnieuw om akkoord. De server verstuurt alleen op een klik die hij in dezelfde looptijd zag,
@@ -216,8 +242,8 @@ dezelfde controles als bij het voorstel, en de tekst van het team die de kaart t
 van het object waarop het voortbouwt (`base`); anders toont de kaart een andere vergelijking dan wat er gebeurt. Een
 onleesbaar `shares.json`, of een met een voorstel dat deze versie niet kan lezen, gaat opzij en wordt niet
 overschreven ([Server-hooks](server-hooks.md#de-bestanden-van-de-server)). De routes en velden staan in [Server-hooks](server-hooks.md#delen-met-het-team)
-en in het [frontend-contract](../references/frontend-contract.md). De zinnen die de gebruiker leest staan voorlopig in
-`copy.ts`.[^contract][^afwijkingen]
+en in het [frontend-contract](../references/frontend-contract.md). De server geeft voor een uitkomst geen zin: de app kiest
+haar zin per code, uit `copy.ts` en `copy/`, en de definitieve zinnen zijn van de UX-expert.[^contract][^afwijkingen]
 
 ## Welke chat en welk project
 
@@ -349,6 +375,9 @@ Zie ook [Het projectmodel](projectmodel.md) en [Breinen](breinen.md).
 
 [^plan]: Plan delen op verzoek, §2 en §3.
 [^afwijkingen]: Afwijkingen, P22 tot en met P36, B26 tot en met B28, G62 tot en met G67, G70, G71, G74, G77 tot en met G79 en G81 (fase 5), P40 en G91 (fase 6).
+[^fase7]: Fase 7, besluiten van de regie, C4.
+[^policy]: `packages/bonzaiwork-policy/src/index.ts`, `SHARE_QUESTION_HEADER`.
+[^ssh]: `packages/bonzaiwork-brains/src/ssh.ts`, `classifyGitError`, en de test `test/ssh.test.ts`.
 [^readme]: README van `@bonzaiwork/brains`, de alinea "Delen" en zijn punten; afwijkingen G81.
 [^secrets]: `secrets.ts`, `SECRET_CONTENT`.
 [^messages]: `messages.ts`, `SHARE_MESSAGES.pathSecret`.

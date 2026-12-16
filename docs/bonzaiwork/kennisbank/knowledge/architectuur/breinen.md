@@ -14,6 +14,9 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
+  - id: werkwijze
+    resource: ../../../../../packages/bonzaiwork-harness/harness.json
+    title: "harness.json"
   - id: harnas
     resource: ../references/brein-harnas-plan.md
     title: "Plan: BonzaiWork-onderdelen en het agent-brein"
@@ -23,7 +26,7 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Breinen
@@ -109,7 +112,7 @@ project, dan eigen, dan BonzaiWork. Ligt het persoonlijke brein in de thuismap, 
 ligt eronder), en geeft de app ze niet een tweede keer mee; ligt het daarbuiten, dan blijft het zoals het was.
 `BONZAIWORK_HARNESS=0` zet het geheel uit.[^herzien][^readme][^harnas][^afwijkingen]
 
-De commando's gaan uit van het projectmodel (harness 1.1.0). Elk commando werkt in het persoonlijke brein, met de
+De commando's gaan uit van het projectmodel (harness 1.1.0 en later). Elk commando werkt in het persoonlijke brein, met de
 `persoonlijk_brein_*`-hulpmiddelen, en volgt `AGENTS.md` en `HARNESS/vault/<naam>.md` daar. In een project is de map van
 de chat de map van dat project in het persoonlijke brein (`10 Projects/<project>/`). `_gedeeld/` is het brein van het
 team: daar leest de AI alleen, en naar het team gaat iets alleen met `/delen`. `/onthoud` legt vast in het persoonlijke
@@ -118,6 +121,13 @@ brein en schrijft niets in `_gedeeld/`.[^afwijkingen]
 `/share` is een tweede naam van `/delen`: alleen `harness/commands/delen.md` staat op schijf, en het manifest
 (`scripts/manifest.mjs`) geeft dezelfde tekst ook als `commands/share.md`, met een eigen regel in `harness.json`. Een
 test eist dat beide gelijk zijn. Hoe `/delen` werkt: [Delen met het team](delen.md).[^afwijkingen]
+
+**Harnas 1.2.0.** Elk commando en de skill `brein-mensen` hebben één beschrijving in gewone woorden, in de kop
+(`description:`) van hun eigen bestand in de harness; de app toont die en heeft geen eigen tabel met beschrijvingen meer.
+De nieuwe beschrijvingen zijn een nieuwe versie van het harnas, 1.2.0, met de vingerafdrukken van 1.1.0 ongewijzigd: een
+kopie van 1.1.0 telt dus als ongewijzigd en krijgt de nieuwe versie aangeboden, niet als "aangepast door de gebruiker". Een
+test bouwt de bestanden van 1.1.0 na en bewijst dat. De app geeft alleen een eigen Nederlandse naam aan wat geen gewoon
+Nederlands woord heet ([Werkwijze](../begrippen/werkwijze.md)).[^werkwijze]
 
 ## Besluiten
 
@@ -141,6 +151,7 @@ test eist dat beide gelijk zijn. Hoe `/delen` werkt: [Delen met het team](delen.
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
 [^readme]: README, beslissingen S1, S2, S3 en P1 en "Wat er staat".
+[^werkwijze]: `packages/bonzaiwork-harness/harness.json` (versie 1.2.0) en `test/harness.test.ts`.
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
 [^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
 [^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P20 (fase 4) en G62 (fase 5).

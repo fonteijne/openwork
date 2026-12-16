@@ -15,7 +15,7 @@ sources:
   - id: history
     resource: ../../../../../../packages/bonzaiwork-brains/src/team-history.ts
     title: "De geschiedenissen en het terugzetten"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging
@@ -39,6 +39,8 @@ iedereen ziet, en een hele wijziging terugdraaien kan werk van collega's raken.[
 - **Alleen een wijziging die deze notitie raakte**, met één ouder; anders `commit_not_found`. Bestond de notitie vóór die
   wijziging niet, dan zou terugzetten haar weghalen, en dat kan niet (`would_remove`). Staat de notitie al zo, dan
   `nothing_to_restore`.[^history]
+  Sinds fase 7 zegt de geschiedenis dat vooraf: elke regel noemt in `created` de paden die de wijziging nieuw maakte,
+  en de app zet "Zet deze notitie terug" daar op slot ([Wat gedeeld is, haal je niet terug](gedeeld-haal-je-niet-terug.md)).
 - **In de eigen geschiedenis van een project** kan ook alleen een notitie terug, in het persoonlijke brein. Een hele beurt
   terugdraaien raakt ook wat buiten de werkmap veranderde; dat blijft op de pagina van "Mijn agent".[^contract]
 

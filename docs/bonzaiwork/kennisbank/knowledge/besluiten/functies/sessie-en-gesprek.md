@@ -18,10 +18,13 @@ sources:
   - id: copy
     resource: ../../../../../../apps/bonzaiwork/src/copy/shell.ts
     title: copy/shell.ts
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
-status: draft
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
+status: deprecated
 ---
 # Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg
+
+> **Vervangen** door [Eén woord per zaak in de app](woorden-in-de-app.md) (fase 7). Een gesprek met de agent heet nu
+> gesprek, en een opgenomen overleg heet opname. De tekst hieronder is de stand van vóór fase 7.
 
 ## Context
 
@@ -43,8 +46,8 @@ verslag (Gesprekken).[^uiv2]
   `copy.ui2.shell.newSession`.[^copy]
 - Gesprekken staan live op slot tot de server opnames ondersteunt.[^routes] Zie
   [Demo werkt volledig, live doet nooit alsof](../platform/live-doet-niet-alsof.md).
-- Zie de begrippen [Sessie](../../begrippen/sessie.md) en [Gesprek](../../begrippen/gesprek.md);
-  [Chat](../../begrippen/chat.md) is de oude naam.
+- Zie de begrippen [Gesprek](../../begrippen/gesprek.md) en [Opname](../../begrippen/opname.md);
+  [Sessie](../../begrippen/sessie.md) en [Chat](../../begrippen/chat.md) zijn oude namen.
 
 ## Niet gekozen
 

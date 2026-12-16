@@ -18,7 +18,7 @@ sources:
   - id: routes
     resource: ../../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Transcriptie via Whisper in LiteLLM
@@ -40,9 +40,9 @@ gebruiker.[^readme]
   stap.[^readme]
 - De proxyroute stuurt `audio/transcriptions` al door.[^readme]
 - Op de server is werkstroom D (meetings) nog niet gebouwd; die komt achter een eigen feature-flag.[^readme]
-- Sinds UI v2 bestaan de schermen Gesprekken; de demo heeft voorbeeldgesprekken. Live staan ze op slot via
+- Sinds UI v2 bestaan de schermen voor opnames (toen nog Gesprekken); de demo heeft voorbeeldopnames. Live staan ze op slot via
   `capabilities.recordings`; de UI heeft er geen eigen feature-flag voor.[^uiv2] Opnemen of uploaden en verwerken
-  tot transcript en verslag hebben nog geen server-route.[^routes] Zie [Gesprek](../../begrippen/gesprek.md) en
+  tot transcript en verslag hebben nog geen server-route.[^routes] Zie [Opname](../../begrippen/opname.md) en
   [Demo werkt volledig, live doet nooit alsof](live-doet-niet-alsof.md).
 
 [^referentie]: Referentie §8 (O2).

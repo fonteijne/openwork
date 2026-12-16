@@ -5,6 +5,9 @@ description: "Een project is een werkmap in het persoonlijke brein, met een hubn
 tags: [breinen, projecten, git, delen]
 resource: ../../../../../packages/bonzaiwork-brains
 sources:
+  - id: fase7
+    resource: ../references/frontend-contract.md
+    title: "Frontend-contract, §7.5 (fase 7)"
   - id: plan
     resource: ../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
@@ -21,7 +24,7 @@ sources:
     resource: ../../../../../packages/bonzaiwork-brains/src/team-history.ts
     title: "De geschiedenissen en het terugzetten"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 ---
 # Het projectmodel
 
@@ -148,6 +151,10 @@ Een project heeft twee geschiedenissen, op het tabblad Brein (`GET /bonzaiwork/b
 Een project zonder gedeelde laag toont alleen de eigen geschiedenis. Voor het persoonlijke brein zelf geeft de route
 zijn hele geschiedenis, zoals de pagina van Mijn agent die toont.[^history]
 
+Elke regel heeft `kind` (de soort van de wijziging: de app maakt de regel zelf, met de naam van de notitie), de titel van
+een teruggedraaide beurt zonder voorvoegsel, en `created`: de paden die de wijziging nieuw maakte. Een nieuw project
+begint met een eigen regel "Project gemaakt" (`project_made`), geen "Eigen wijzigingen". Zie [Server-hooks](server-hooks.md#de-geschiedenis-van-een-brein).[^fase7]
+
 **Terugzetten in de gedeelde laag** (`POST /bonzaiwork/brains/:workspaceId/shared/restore`, `{commit, path, seen}`) zet
 één notitie terug naar haar versie van vóór `commit`, uit de geschiedenis van het team, met de titel "Notitie
 teruggezet" ([Acties zonder kaart](delen.md#acties-zonder-kaart)). `seen` is de bovenste regel van de gedeelde
@@ -156,7 +163,8 @@ geschiedenis die de app toonde. Er gaat niets als:[^history]
 - er na `seen` iets bijkwam voor die notitie, of een collega na de controle pusht (`note_changed`);
 - `commit` niet in de geschiedenis van het team staat, meer dan één ouder heeft of deze notitie niet veranderde
   (`commit_not_found`);
-- de notitie vóór `commit` niet bestond, want terugzetten haalt nooit iets weg (`would_remove`);
+- de notitie vóór `commit` niet bestond, want terugzetten haalt nooit iets weg (`would_remove`); de geschiedenis zegt dat
+  per wijziging vooraf met `created`, en de app zet de knop dan op slot;
 - de oude versie geen gewone notitie is of te groot (`refused`, `refused_too_large`), of de notitie al zo staat
   (`nothing_to_restore`).
 
@@ -170,9 +178,14 @@ is als "Jij deelde dit met het team". Wijzigingen in de eigen werkmap staan er n
 laag heeft van het brein niets in Updates. Gesprekken en routines blijven
 ([Updates toont wat gedeeld is](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)).[^fase6]
 
-## Wat nog niet gebouwd is
+## Wat de app van de koppeling zegt
 
-- **Meldingen in de app** over wat is overgeslagen of bewaard (fase 7): nu staat het alleen in het logboek.
+Sinds fase 7 staat wat eerst alleen in het logboek stond, in de lijst van breinen en de status. `link` in
+`GET /bonzaiwork/brains` zegt hoe de gedeelde laag de laatste keer in de werkmap is gekoppeld (`state`), waarom niet of
+niet helemaal (`blockedBy`: een eigen map `_gedeeld` in de weg, of een onleesbare `opencode.jsonc`) en welke skills en
+commando's van het team niet geladen worden (`skipped`, met naam en soort). Wat buiten BonzaiWork om in de kopie van het
+team wijzigde en bewaard is in `_bewaard/`, komt als `kept_shared` in `notices` van de status, met de map. De app maakt
+er de zinnen bij, onder de naam teamkennis ([Server-hooks](server-hooks.md#codes-in-plaats-van-zinnen)).[^fase7]
 
 ## Bekende grenzen
 
@@ -194,7 +207,7 @@ laag heeft van het brein niets in Updates. Gesprekken en routines blijven
 `packages/bonzaiwork-brains`: `project-folder.ts` (de werkmap), `team-history.ts` (de twee geschiedenissen, `mine` en
 terugzetten in de gedeelde laag), `context-layer.ts` en `trust.ts` (de contextlaag en het filter), `sync.ts` (soort `project`, de kloon, het
 inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bonzaiwork-policy`:
-`project-folder-name.ts`. De app: `apps/bonzaiwork/src/features/brain/` (`project-history.tsx` voor de twee geschiedenissen) en
+`project-folder-name.ts`, en `PROJECTS_FOLDER` (de map `10 Projects`) en `SHARED_FOLDER` (`_gedeeld`), die server, Vandaag en app delen. De app: `apps/bonzaiwork/src/features/brain/` (`project-history.tsx` voor de twee geschiedenissen) en
 `apps/bonzaiwork/src/features/project/updates-tab.tsx`.
 
 ## Besluiten
@@ -212,4 +225,5 @@ Zie ook [Breinen](breinen.md) en [Project](../begrippen/project.md).
 [^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4), P22 (fase 5), G91 (fase 6).
 [^metingen]: Metingen §7.
 [^fase6]: Contract van fase 6, T4, H1 tot en met H3, U1, A3 en A4.
+[^fase7]: Frontend-contract §7.5, "Codes voor de zinnen van de app (fase 7, B1.3)" en de routes voor geschiedenis.
 [^history]: `team-history.ts`: `brainHistory`, `withMine` en `restoreSharedNote`; `BrainSync.history` en `teamVersion` in `sync.ts`.

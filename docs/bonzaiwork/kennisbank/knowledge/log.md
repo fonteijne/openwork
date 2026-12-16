@@ -1,6 +1,36 @@
 # Logboek
 
 ## 2026-12-16
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Delen met het team](architectuur/delen.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Het projectmodel](architectuur/projectmodel.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Brein](begrippen/brein.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Deprecation**: [Chat](begrippen/chat.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Gesprek](begrippen/gesprek.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Key](begrippen/key.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Project](begrippen/project.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Routine](begrippen/routine.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Deprecation**: [Sessie](begrippen/sessie.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [De naam en het e-mailadres staan op de kaart, zonder stille terugval](besluiten/breinen/naam-en-email-op-de-kaart.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging](besluiten/breinen/terugzetten-per-notitie.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Eén begrip Agent](besluiten/functies/een-begrip-agent.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [De microfoon in de composer is dicteren, en staat nog uit](besluiten/functies/microfoon-is-dicteren.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Deprecation**: [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](besluiten/functies/sessie-en-gesprek.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Update**: [Transcriptie via Whisper in LiteLLM](besluiten/platform/transcriptie-via-litellm.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Opname](begrippen/opname.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Teamkennis](begrippen/teamkennis.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Werkwijze](begrippen/werkwijze.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf](besluiten/breinen/gedeeld-haal-je-niet-terug.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Geen knop "Laat de agent samenvoegen" bij een conflict na delen](besluiten/breinen/geen-knop-samenvoegen-na-conflict.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven](besluiten/breinen/kaart-een-regel-boven-elke-notitie.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam](besluiten/breinen/wie-het-project-ziet-en-teamkennis.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden](besluiten/functies/woorden-in-de-app.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [De demo en de tests noemen geen personen of organisaties, alleen rollen en soorten](besluiten/platform/demo-zonder-namen-van-personen.md) - sessie op worktree-agent-a69d266bc0ace08c3
+* **Creation**: [Een eigen reviewer voor ontwerp en teksten, met beelden als invoer, en elke ronde een nieuwe](besluiten/platform/ontwerp-teksten-review.md) - sessie op worktree-agent-a69d266bc0ace08c3
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn

@@ -20,6 +20,9 @@ sources:
   - id: fase6
     resource: ../../../to-do/delen-op-verzoek-fase6/contract.md
     title: "Fase 6: besluiten van de regie (het contract)"
+  - id: fase7
+    resource: ../references/frontend-contract.md
+    title: "Frontend-contract, §7.5 (fase 7)"
   - id: scan
     resource: ../../../../../packages/bonzaiwork-today/src/scan.ts
     title: "De taakindex"
@@ -32,7 +35,7 @@ sources:
   - id: tick
     resource: ../../../../../apps/bonzaiwork/src/features/tasks/team-tick.ts
     title: "De vijf seconden in de app"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Persoonlijke agent
@@ -43,8 +46,9 @@ beoordelen**: elk item komt binnen met de eerste stap al gedaan.[^plan]
 
 Sinds de nieuwe UI heet Vandaag **Voor jou** (`#/`): daar staan de kaarten, "Start hier" en de taken voor vandaag.
 De to-do's staan op **Taken** (`#/taken`). In de instellingen heet het "Agent (Voor jou en Taken)". De UI-code staat
-in `apps/bonzaiwork/src/features/home/`, `tasks/` en `today/`.[^uiv2] Live toont Taken alleen eigen open to-do's met
-een datum, tot 30 dagen vooruit; de rest telt de pagina alleen.[^routes]
+in `apps/bonzaiwork/src/features/home/`, `tasks/` en `today/`.[^uiv2] Taken toont de open taken van de gebruiker met een
+datum tot 30 dagen vooruit onder "Komt eraan", en de rest (zonder datum, of verder weg) in een eigen groep "Zonder datum of
+later"; de server geeft die laatste mee als `unlisted` ([Server-hooks](server-hooks.md#taken-die-komt-eraan-niet-noemt)).[^routes][^fase7]
 
 ## Opbouw
 
@@ -114,8 +118,8 @@ Bij een open eigen taak uit de lijst van een project met een gedeelde laag staat
 
 **Wat geweigerd wordt**, bij de voorvertoning en opnieuw bij het delen: een taak die al van het team is (`not_own`), die
 bij geen project hoort (`no_project`), een project zonder gedeelde laag (`no_layer`), een afgevinkte taak (`not_open`),
-een taak die niet in `taken.md` van de werkmap staat (`not_in_list`), een taak langer dan 500 tekens (`refused_too_long`),
-en een regel met een plaatje, een ingesloten notitie of HTML, of met twee namen of twee datums (`refused_content`). Een
+een taak die niet in `taken.md` van de werkmap staat (`not_in_list`), een taak langer dan 500 tekens (`refused_too_long`; `TODO_TEXT_MAX` in `@bonzaiwork/policy`),
+en een regel met een plaatje, een ingesloten notitie of HTML (`NOT_A_PLAIN_LINE`, ook in `@bonzaiwork/policy`), of met twee namen of twee datums (`refused_content`). Een
 geheim, een onzichtbaar teken of code voor Obsidian komt pas bij het delen zelf aan het licht. Staat er in de lijst van
 het team een codeblok dat niet gesloten is, dan zou de regel daarin verdwijnen; dan gaat er niets (`refused_content`).
 
@@ -151,6 +155,7 @@ werkmap, waar de chat draait.[^service]
 
 [^plan]: Plan persoonlijke agent, status, §0, §1 en §7.
 [^uiv2]: UI v2, "Schermen", "Waar oude functies naartoe zijn" en "Code".
+[^fase7]: Frontend-contract §7.5, "Taken: eigen en van het team" (`unlisted`, fase 7).
 [^routes]: Ontbrekende server-routes, "Taken".
 [^afwijkingen]: Afwijkingen, G67 (fase 5).
 [^fase6]: Contract van fase 6, T3, T4, T5 en A5.

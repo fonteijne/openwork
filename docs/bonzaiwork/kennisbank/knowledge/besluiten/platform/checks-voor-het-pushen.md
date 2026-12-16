@@ -33,7 +33,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Afwijkingen tijdens de bouw van delen op verzoek"
-generated: {by: claude-fable-5-2, at: 2026-12-14T17:13:03.250Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS
@@ -76,6 +76,8 @@ Sinds 14 december 2026 geldt:
 - **De reviewer beoordeelt, de maker verbetert.** De subagent wijzigt niets en geeft een rapport terug
   aan de agent die het werk deed. Die lost de bevindingen op en start voor de volgende ronde een nieuwe
   reviewer.[^skill]
+- **Voor schermen en teksten is er een eigen reviewer**, `ontwerp-teksten-review`, die schermafbeeldingen beoordeelt. Hij
+  hoort bij fase 7 en wijzigt niets ([Een eigen reviewer voor ontwerp en teksten](ontwerp-teksten-review.md)).
 
 ## Gevolgen
 

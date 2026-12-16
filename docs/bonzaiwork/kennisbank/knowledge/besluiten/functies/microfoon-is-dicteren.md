@@ -18,7 +18,7 @@ sources:
   - id: referentie
     resource: ../../references/referentie.md
     title: "Referentie: de opdracht"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # De microfoon in de composer is dicteren, en staat nog uit
@@ -26,7 +26,7 @@ status: draft
 ## Context
 
 In de composer staat een microfoon. Een opgenomen overleg is in de nieuwe UI een
-[gesprek](../../begrippen/gesprek.md), met een eigen plek.[^uiv2] De microfoon had dus ook voor opnemen kunnen zijn.
+[opname](../../begrippen/opname.md) (toen nog gesprek genoemd), met een eigen plek.[^uiv2] De microfoon had dus ook voor opnemen kunnen zijn.
 
 ## Besluit
 

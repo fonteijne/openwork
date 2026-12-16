@@ -26,10 +26,28 @@ sources:
   - id: pakket
     resource: ../../../../../packages/bonzaiwork-brains/README.md
     title: "README van @bonzaiwork/brains"
+  - id: fase7
+    resource: ../../../to-do/delen-op-verzoek-fase7/besluiten.md
+    title: "Fase 7: besluiten van de regie"
+  - id: werklijst
+    resource: ../../../to-do/delen-op-verzoek-fase7/werklijst.md
+    title: "Fase 7: werklijst uit vijf rapporten en de opgespaarde punten"
+  - id: contract
+    resource: ../references/frontend-contract.md
+    title: "Frontend-contract"
+  - id: history
+    resource: ../../../../../packages/bonzaiwork-brains/src/sync.ts
+    title: "sync.ts, HistoryKind en BrainSync.history"
+  - id: today7
+    resource: ../../../../../packages/bonzaiwork-today/src/rank.ts
+    title: "rank.ts, unlistedTodos"
+  - id: policy
+    resource: ../../../../../packages/bonzaiwork-policy/src/index.ts
+    title: "@bonzaiwork/policy"
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
+generated: {by: claude-code, at: 2026-12-16T13:39:21.289Z}
 status: draft
 ---
 # Server-hooks
@@ -116,7 +134,7 @@ akkoord op een deelvoorstel; een alleen-lezen-installatie krijgt `403 read_only`
 | `GET /bonzaiwork/today/todos/:todoId/share` (clienttoken) | de voorvertoning van een eigen taak die gedeeld wordt: `{line, version}` |
 | `POST /bonzaiwork/today/todos/:todoId/share` | die taak delen, met `{version}` |
 | `POST /bonzaiwork/brains/:workspaceId/shared/restore` | één notitie in de gedeelde laag terugzetten, met `{commit, path, seen}` |
-| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` (clienttoken) | de eigen of de gedeelde geschiedenis van een project, met `mine` per regel |
+| `GET /bonzaiwork/brains/:workspaceId/history?layer=own\|shared` (clienttoken) | de eigen of de gedeelde geschiedenis van een project, met `mine`, `kind` en `created` per regel ([hieronder](#de-geschiedenis-van-een-brein)) |
 
 De taken en de breinen importeren elkaar niet. De breinenhook geeft de takenhook via `todayAccess` de projecten (elke
 workspace direct in `10 Projects/` van het persoonlijke brein), het project van een chat (uit de engine) en `share`, de
@@ -161,6 +179,68 @@ lopende chats van de hele engine. De server filtert daarom zelf op de thuismap v
 niet te lezen is, telt hoogstens tien minuten als lopend in elke workspace: liever te lang wachten dan
 vastleggen terwijl hij nog schrijft.[^metingen][^afwijkingen]
 
+## Codes in plaats van zinnen
+
+De server zegt bij elke toestand van een brein en bij elke fout die de app toont wat er is, met een **code**; de app kiest
+per code een hele zin uit haar tekstbestanden (`copy/problems.ts`, `copy/server.ts`, `copy/team.ts`, `copy.ts`). De zin van
+de server blijft meekomen als terugval voor een code die de app niet kent, en staat dan alleen achter "Technische
+details". Reden: zinnen van de server spraken van git, van een "repo" of van de gedeelde laag, en een UX-expert moet elke
+zin kunnen aanpassen zonder code te raken.[^fase7][^contract] Bestaande codes en routes zijn niet hernoemd.
+
+- **`errorCode` met `errorData`** op de status van een brein (`GET /bonzaiwork/brains/:workspaceId/status`): de code van
+  `error` (bijvoorbeeld `no_access`, `key_locked`, `conflict`, `secret`, `incoming_refused`, `keep_too_much`) en de
+  gegevens die de zin noemt (paden, een aantal, een grens, bij een geheim het pad en nooit de sleutel zelf). De
+  toestand `state` volgt uit de code. De volledige tabel staat in het contract.
+- **`notices`**: advies dat niets blokkeert, als code met een gegeven, zonder zin: `kept_copies` en `kept_shared` met de
+  map waar kopieën staan, en `not_restored`, `not_reverted` en `revert_conflict` als een weg terug niet genomen wordt.
+- **`link` in `GET /bonzaiwork/brains`**, per project: hoe de gedeelde laag de laatste keer in de werkmap is gekoppeld.
+  `state` is `linked`, `unlinked` of `blocked`; `blockedBy` is `link_taken` (er staat al een eigen map `_gedeeld`) of
+  `config_invalid` (de `opencode.jsonc` van de werkmap is onleesbaar); `skipped` noemt de skills en commando's van het team
+  die niet geladen worden, met naam en soort. Waarom een skill is overgeslagen, staat alleen in het logboek. `link` is
+  `null` voor het persoonlijke brein en zolang er nog niet gekoppeld is.[^werklijst]
+- **Een deelvoorstel** zegt waarop het wacht (`waitingFor`: `connection` of `layer`) en kent de uitkomst `restarted`
+  ([Delen met het team](delen.md#uitkomsten-en-bewaren)).
+
+## De geschiedenis van een brein
+
+Elke regel van de geschiedenis (`GET /bonzaiwork/brains/:workspaceId/history`) heeft naast de titel en de bestanden:[^contract][^history]
+
+- **`kind`**, de soort van de wijziging, zodat de app de regel zelf maakt met de naam van de notitie. In het persoonlijke
+  brein: `own` (een eigen wijziging buiten een gesprek), `project_made` ("Project gemaakt"), `note_restored` en
+  `turn_reverted`, uit een regel in het bericht van de commit. In de gedeelde laag: `setup`, `todo_done`, `todo_open`,
+  `todo_shared` en `note_restored`, uit de vaste titels van de acties. Een beurt van een gesprek, een deling van een kaart
+  of iets anders heeft `kind: null`; de app toont dan de titel.
+- **De titel van een teruggedraaide beurt** is de titel van de beurt zelf. De commit heet "Teruggedraaid: <titel>"; de
+  server haalt dat voorvoegsel weg (`REVERTED_PREFIX`, op één plek) en de app knipt niets.
+- **`created`**: de paden uit `files` die deze wijziging nieuw maakte, een nieuwe notitie of de nieuwe naam van een
+  notitie die van naam veranderde. Vóór die wijziging stond daar niets, dus terugzetten van zo'n notitie naar vóór de
+  wijziging geeft in de gedeelde laag `would_remove`; de app zet "Zet deze notitie terug" daar op slot, zonder het zelf af
+  te leiden ([Terugzetten gaat alleen per notitie](../besluiten/breinen/terugzetten-per-notitie.md)).
+
+## Taken die "Komt eraan" niet noemt
+
+`GET /bonzaiwork/today` geeft naast `upcoming` (taken met een datum tot 30 dagen vooruit, en afspraken) ook
+`unlisted`: de open taken van de gebruiker zonder datum of meer dan 30 dagen vooruit, in de volgorde van de scan, in
+dezelfde vorm als een taak in `upcoming`. Samen tellen ze als `counts.mine`. De app toont ze in een eigen groep, "Zonder
+datum of later" ([Persoonlijke agent](persoonlijke-agent.md#taken-op-twee-lagen)). Reden: een nieuwe taak zonder
+datum was na het toevoegen nergens meer te zien.[^today7]
+
+## Wat gedeeld wordt tussen server en app
+
+Regels waar server en app hetzelfde van moeten vinden, staan in `@bonzaiwork/policy` en worden door beide gelezen,
+in plaats van twee keer geschreven:[^policy]
+
+| Constante | Wat |
+|---|---|
+| `PROJECTS_FOLDER` | de map `10 Projects` in het persoonlijke brein, waar de werkmappen staan |
+| `TODO_TEXT_MAX` | de langste taak (500 tekens) die Vandaag bewaart en zonder `/delen` met het team deelt |
+| `NOT_A_PLAIN_LINE` | een regel die meer is dan gewone tekst (een plaatje of ingesloten notitie, of HTML); Vandaag deelt hem niet zonder `/delen` |
+| `SHARE_QUESTION_HEADER` | de kop van de ene vraag van `/delen` ("Naar het team van dit project"), waaraan de app die kaart herkent |
+| `isAuthorEmail` | het e-mailadres van de auteur: iets voor en na één `@`, zonder spaties; de server weigert al het andere en de app keurt hetzelfde |
+
+Ook `SHARED_FOLDER` (`_gedeeld`) staat er, en `TEAM_ACTION_TITLES`, de vaste titels van de acties zonder kaart waaruit
+`kind` volgt.
+
 ## Rechten
 
 Routes die iets veranderen vragen het host-token; een alleen-lezen-installatie krijgt `403 read_only`.
@@ -194,4 +274,10 @@ leest.[^feedback]
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
 [^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5).
 [^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag; alinea "Acties zonder kaart".
+[^fase7]: Fase 7, besluiten van de regie, ronde 3a (de server geeft bij elke toestand een code), en afwijkingen B32.
+[^contract]: Frontend-contract §7.5, "Codes voor de zinnen van de app (fase 7, B1.3)" en de routes voor geschiedenis en taken.
+[^werklijst]: Frontend-contract §7.5, `GET /bonzaiwork/brains`, en werklijst A27 en A29.
+[^history]: `packages/bonzaiwork-brains/src/sync.ts`: `HistoryKind`, `historyKind` en `BrainSync.history`.
+[^today7]: `packages/bonzaiwork-today/src/rank.ts` (`unlistedTodos`) en `service.ts`.
+[^policy]: `packages/bonzaiwork-policy/src/index.ts`.
 [^today]: `packages/bonzaiwork-today/src/hooks.ts` (`TodayBrains` en de routes) en `todayAccess` in `packages/bonzaiwork-brains/src/server-hooks.ts`.
