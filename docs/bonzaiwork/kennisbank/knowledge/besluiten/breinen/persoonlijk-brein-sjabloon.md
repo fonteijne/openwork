@@ -15,6 +15,9 @@ sources:
   - id: plan
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
 generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
 status: draft
 ---
@@ -43,6 +46,10 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   het instructiebestanden: de AI past ze niet zelf aan ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)).
   Bijwerken gaat via een kaart, elke nacht voorgesteld door de droom ([S4](dromen.md)).[^readme]
 - Een brein waarvan de `AGENTS.md` met de kop van de router begint ("AGENTS.md — …"), heet naar zijn map.
+- **De kopie hier is in fase 8 aangepast, de repository van het sjabloon nog niet** (G110): de controle van het sjabloon slaat
+  de bestanden van de app in een werkmap over (G27). `template:pull:personal` haalt de oude tekst terug, tot dezelfde
+  wijziging in die repository is gedaan en de vastgelegde commit in `src/personal-brain-template.ts` opnieuw is gezet. Dat
+  moet vóór de livegang gebeuren.[^afwijkingen]
 - Het oude persoonlijke sjabloon en zijn schakelaar zijn weg, zonder overgang
   ([Delen op verzoek](delen-op-verzoek.md), V8 en §9a H). Ook met `BONZAIWORK_HARNESS=0` begint een nieuw
   persoonlijk brein met dit sjabloon.[^readme][^plan]
@@ -77,3 +84,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 [^readme]: README, "Genomen beslissingen" (S3).
 [^breinen]: Breinenplan §6.7.
 [^plan]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (H).
+[^afwijkingen]: Afwijkingen, G110 (fase 8).

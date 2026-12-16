@@ -52,6 +52,11 @@ een eigen startpunt gemaakt, de privérepository fonteijne/project-brain-templat
 - Een nieuw projectbrein heeft geen `knowledge/` en geen `workflows/`. De app controleert de vorm van de
   notities niet bij het vastleggen ([Kennis in OKF, acties in ICM](okf-en-icm.md) is vervangen).[^plan]
 - Bestaande breinen veranderen niet: wat erin staat blijft leesbaar, ook een `knowledge/`.
+- **De kopie hier is in fase 8 aangepast, de repository van het sjabloon nog niet** (G110): leden delen rechtstreeks naar de
+  hoofdbranch (plan §9b, geen beschermde branch met merge requests), en de inhoudsopgave heeft geen onderhoudsregels die bij
+  een aanvulling meegaan (G69, G98). Wie `template:pull` draait, haalt de oude tekst terug, tot dezelfde wijzigingen in de
+  repository van het sjabloon zijn gedaan en de vastgelegde commit in `src/project-brain-template.ts` opnieuw is gezet.
+  Dat moet vóór de livegang gebeuren.[^afwijkingen]
 
 ## Niet gekozen
 
@@ -64,4 +69,4 @@ Zie [Breinen](../../architectuur/breinen.md).
 [^readme]: README, "Genomen beslissingen" (S2).
 [^breinen]: Breinenplan §6.1.
 [^plan]: Plan delen op verzoek, §9 (V8) en §9a (F, H en J).
-[^afwijkingen]: Afwijkingen, P8 en P9 (fase 3).
+[^afwijkingen]: Afwijkingen, P8 en P9 (fase 3), G110 (fase 8).
