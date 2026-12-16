@@ -1326,7 +1326,7 @@ export const copy = {
     privateRepoLinked: "Gekoppeld",
     privateRepoActions: "Acties voor je eigen opslag",
     privateRepoUnlink: "Ontkoppelen",
-    privateRepoUnlinkLocked: "Kan nog niet in deze versie.",
+    privateRepoUnlinkLocked: "Kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
     restoreNoteNamed: (note: string) => `Notitie ${note} terugzetten naar vóór deze wijziging`,
