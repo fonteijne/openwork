@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -40,7 +40,7 @@ import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import { SessionInfo } from "./session-info";
-import { deliveredDocuments, effectiveChoice, firstName, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
+import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
 import { SourcesView } from "./sources-view";
 
@@ -185,7 +185,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const refreshSessions = useRefreshSessions();
   const status = useStatus();
   const agents = useAgents(props.project.id);
-  const author = useBrainAuthor();
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
@@ -289,7 +288,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const finishedTurns = useMemo(() => items.flatMap((item) => (item.kind === "turn" && item.key !== liveTurn ? [item.messages] : [])), [items, liveTurn]);
   const documentPath = useMemo(() => latestDocument(finishedTurns, project.path), [finishedTurns, project.path]);
   const drafts = useMemo(() => new Set(deliveredDocuments(visible, project.path)), [visible, project.path]);
-  const authorName = firstName(author.data?.author?.name) ?? text.you;
   const title = chat ? sessionTitle(chat) : null;
 
   // The tab in the bar follows a rename made elsewhere (the engine titles a new session after its first answer).
@@ -846,7 +844,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                       <UserMessage
                         key={item.message.id}
                         message={item.message}
-                        author={authorName}
+                        author={text.you}
                         pending={item.message.id.startsWith("local-")}
                         optimistic={isOptimistic(item.message)}
                         onFork={() => void fork(item.message)}

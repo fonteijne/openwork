@@ -296,12 +296,6 @@ export function mentionFiles(files: readonly ProjectFile[], query: string, max =
 // Messages
 // ---------------------------------------------------------------------------
 
-/** "Sanne de Vries" → "Sanne": the meta line above a question says the first name only. */
-export function firstName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0];
-  return first ? first : null;
-}
-
 /** Long questions step down from the 32px heading to 20px so they stay readable (spec §10.1). */
 export const LONG_QUESTION = 140;
 

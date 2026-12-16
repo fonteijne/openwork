@@ -8,7 +8,6 @@ import {
   documentTitle,
   documentTypeKey,
   effectiveChoice,
-  firstName,
   insertMention,
   latestDocument,
   mentionAt,
@@ -118,14 +117,6 @@ describe("the @ mention", () => {
     expect(mentionFiles(files, "kick").map((file) => file.path)).toEqual(["notities/kickoff.md", "kick/overzicht.md"]);
     expect(mentionFiles(files, "ntv").map((file) => file.path)).toEqual(["onderzoek/interviews.md"]);
     expect(mentionFiles(files, "", 1)).toHaveLength(1);
-  });
-});
-
-describe("first names", () => {
-  it("keeps the first word", () => {
-    expect(firstName("Sanne de Vries")).toBe("Sanne");
-    expect(firstName("  ")).toBeNull();
-    expect(firstName(null)).toBeNull();
   });
 });
 
