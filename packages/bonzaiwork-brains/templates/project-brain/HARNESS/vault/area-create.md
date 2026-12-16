@@ -15,7 +15,7 @@
 
    Add `.gitkeep` only to an empty folder whose existence itself is intentional; omit unused optional folders if they add clutter.
 6. Add the area hub to `_system/Index.md` under *Areas*.
-7. Run `python3 HARNESS/harness/validate.py`; report the hub, standard, related projects, and any unresolved links.
+7. Report the hub, standard, related projects, and any unresolved links.
 
 ## Rules
 

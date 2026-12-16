@@ -13,6 +13,6 @@
 3. Every new factual claim cites approved source evidence. Distilled claims cite their source layer and update `derived_from` where applicable.
 4. For archive, supersession, or ownership changes, follow the relevant Registry route. Confirm owner links resolve; rehome a single canonical record only after confirming the change, then update hub links.
 5. Update `updated`, and revise `summary` or `code_stage` when warranted.
-6. Re-read the changed section and verify important content that must remain. Run `python3 HARNESS/harness/validate.py`.
+6. Re-read the changed section and verify important content that must remain.
 7. Inspect the change for accidental private data, then offer it for sharing; the member confirms what goes. Do not run git.
 8. Report the changed path and line(s), with any unresolved evidence or sharing questions.

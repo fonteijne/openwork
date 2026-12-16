@@ -41,6 +41,16 @@ describe("projectbrein-sjabloon", () => {
     }
   });
 
+  test("H1: geen instructie of werkwijze voor de AI laat een programma uit de repository draaien; de validator staat alleen in de README, voor een beheerder buiten BonzaiWork", () => {
+    const forAi = [...starter].filter(([path]) => path.endsWith(".md") && path !== "README.md" && !path.startsWith(".gitlab/"));
+    expect(forAi.length).toBeGreaterThan(10);
+    for (const [path, content] of forAi) {
+      expect([path, /python3?\b|unittest|validate\.py/.test(content)]).toEqual([path, false]);
+    }
+    const readme = starter.get("README.md") ?? "";
+    expect(readme).toContain("BonzaiWork never runs the validator");
+  });
+
   test("een lege map krijgt het sjabloon zoals het is, ook wat geen Markdown is", async () => {
     scratch = await mkdtemp(join(tmpdir(), "project-brain-"));
     const result = await applyTemplate(scratch, "project");

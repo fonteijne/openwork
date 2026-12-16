@@ -1,6 +1,6 @@
 # Registry — vocabulary and schema
 
-The only source for record types, statuses, fields, tags, and canonical routing in this brain. `HARNESS/harness/validate.py` reads the machine-readable `schema` block below. Add a value only when an approved workflow or view needs it.
+The only source for record types, statuses, fields, tags, and canonical routing in this brain. The structural validator for maintainers (see `README.md`) reads the machine-readable `schema` block below. Add a value only when an approved workflow or view needs it.
 
 ## Schema (machine-readable)
 

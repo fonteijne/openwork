@@ -64,7 +64,7 @@ Configure these settings on the repository host itself (GitLab or GitHub); a rep
 - `AGENTS.md`, `CLAUDE.md`: repo-scoped agent router and thin adapter.
 - `_system/Registry.md`, `_system/Index.md`, `_system/templates/`: schema, navigation, and templates.
 - `HARNESS/MAP.md`, `HARNESS/vault/`: portable project-safe workflows. Shared contributions begin as separate files; shared streams are not assumed to support concurrent appends.
-- `HARNESS/harness/validate.py`, `HARNESS/harness/tests/`: structural validator and tests.
+- `HARNESS/harness/validate.py`, `HARNESS/harness/tests/`: a structural validator and its tests, a tool for a maintainer outside BonzaiWork (for example in CI). BonzaiWork never runs the validator, and no workflow or instruction for an AI asks for it: code from the team's repository never runs on a member's computer.
 - `.gitlab-ci.yml`: validation and tests only; no credentials, deployment, or external mutation.
 - `.gitlab/merge_request_templates/Knowledge-Change.md`: optional checklist for someone who proposes a change with a merge request of their own; BonzaiWork does not use it.
 

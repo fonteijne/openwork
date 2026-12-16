@@ -29,8 +29,6 @@ The shared `00 Inbox/` is visible to repository members. Capture private materia
 
 Read `ARCHITECTURE.md` for design and sharing rules, `_system/Registry.md` for schema and routing, and `HARNESS/MAP.md` for available procedures. Follow the selected procedure under `HARNESS/vault/`; if there is no applicable route, stop and report the gap. The optional `session-close` workflow contributes only explicitly shareable project updates; personal session and time records stay outside this repository.
 
-Run `python3 HARNESS/harness/validate.py` and `python3 -m unittest discover -s HARNESS/harness/tests -v` before sharing a change.
-
 ## Hard invariants
 
 1. One canonical file per fact; links do not imply co-ownership.
