@@ -36,8 +36,10 @@ export const teamCopy = {
     confirmState: "Deze regel komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.",
     lineLabel: "De regel zoals het team hem krijgt",
     changed: "Deze taak is intussen veranderd. De lijst is bijgewerkt; bekijk hem en deel opnieuw.",
-    /** How the team sees the owner the line names (besluit C1). */
+    /** How the team sees the owner the line names (besluit C1): you, by your name for the team. */
     owner: (handle: string, name: string) => `Je team ziet ${handle} als ${name}.`,
+    /** The line names someone else as owner (the server keeps an owner the to-do has): that stays so. */
+    ownerOther: (handle: string) => `Bij het team blijft ${handle} de eigenaar van deze taak.`,
     /** That it does not come back, and what can (besluit C2). */
     lasting: "Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.",
     /** A line that cannot go as it is (A60): title, and the way to change the to-do. */

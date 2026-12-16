@@ -70,6 +70,8 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
   };
   const handle = ready ? ownerHandle(ready.line) : null;
   const name = author.data?.author?.name ?? null;
+  // The server keeps an owner the to-do has, and else names you (by your handle in the team): only then is it you.
+  const ownerSentence = handle === null ? null : todo && todo.owner !== null && !todo.mine ? copy.team.share.ownerOther(handle) : name ? copy.team.share.owner(handle, name) : null;
   return (
     <Dialog
       open={todo !== null}
@@ -117,7 +119,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
             </div>
             <p className="text-sm text-muted-foreground" data-testid="share-todo-state">
               {copy.team.share.confirmState}
-              {handle && name ? ` ${copy.team.share.owner(handle, name)}` : ""} {copy.team.share.lasting}
+              {ownerSentence ? ` ${ownerSentence}` : ""} {copy.team.share.lasting}
             </p>
             {authorMissing.missing ? (
               <p className="text-sm text-foreground" data-testid="share-todo-author-first">

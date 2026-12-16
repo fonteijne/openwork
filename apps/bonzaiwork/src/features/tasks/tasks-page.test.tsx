@@ -387,6 +387,22 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(state).toContain(copy.team.share.lasting);
   });
 
+  it("noemt een eigenaar die al in de taak staat zoals de regel hem noemt, niet als jou (review van App 2, rij 4)", async () => {
+    const backend = demo();
+    const added = await backend.today.addTodo({ text: "Contract nalezen", projectId: "p-offertes", due: null });
+    const view = await backend.today.view();
+    // The own to-do names a colleague: the server keeps that owner in the line.
+    const todo = { ...added, owner: "collega", mine: false, due: "2026-12-20" };
+    vi.spyOn(backend.today, "view").mockResolvedValue({ ...view, upcoming: [{ kind: "todo", key: todo.id, bucket: "week", date: "2026-12-20", todo }] });
+    vi.spyOn(backend.today, "shareTodoPreview").mockResolvedValue({ line: "- [ ] Contract nalezen @collega 📅 2026-12-20", version: "v1" });
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Contract nalezen");
+    const state = document.querySelector('[data-testid="share-todo-state"]')?.textContent ?? "";
+    expect(state).toContain(copy.team.share.ownerOther("@collega"));
+    expect(state).not.toContain(copy.team.share.owner("@collega", "Jij"));
+  });
+
   it("vraagt zonder naam eerst de naam, in plaats van te delen (A37)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "author").mockResolvedValue({ author: null });
