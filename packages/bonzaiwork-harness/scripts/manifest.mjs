@@ -14,6 +14,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
+import { HARNESS_ALIASES } from "../src/items.ts";
+
 const rootFlag = process.argv.indexOf("--root");
 const repoRoot = rootFlag >= 0 ? resolve(process.argv[rootFlag + 1] ?? ".") : null;
 const root = resolve(import.meta.dirname, "..");
@@ -32,11 +34,10 @@ function walk(dir) {
 }
 
 /**
- * A second name for a file of the harness (alias → source): one text, two commands (`/share` is `/delen`,
- * delen-op-verzoek fase 5). Only the source is on disk; `src/files.ts` and `harness.json` carry both names.
- * Not for a team's repository.
+ * A second name for a file of the harness (alias → source), from `src/items.ts`, the one place: only the source is on
+ * disk; `src/files.ts` and `harness.json` carry both names. Not for a team's repository.
  */
-const ALIASES = repoRoot ? {} : { "commands/share.md": "commands/delen.md" };
+const ALIASES = repoRoot ? {} : Object.fromEntries(HARNESS_ALIASES);
 
 const sources = walk(harnessDir);
 for (const [alias, source] of Object.entries(ALIASES)) {
@@ -53,11 +54,6 @@ const lines = [
   "/** Harness file (path under harness/) → content. A second name (`HARNESS_ALIASES`) has the text of its source. */",
   "export const HARNESS_FILES: ReadonlyMap<string, string> = new Map([",
   ...files.map((file) => `  [${JSON.stringify(file)}, t${sources.indexOf(onDisk(file))}],`),
-  "]);",
-  "",
-  "/** Second name → the harness file it is (scripts/manifest.mjs, ALIASES): only the source is on disk. */",
-  "export const HARNESS_ALIASES: ReadonlyMap<string, string> = new Map([",
-  ...Object.entries(ALIASES).map(([alias, source]) => `  [${JSON.stringify(alias)}, ${JSON.stringify(source)}],`),
   "]);",
   "",
 ];

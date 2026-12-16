@@ -26,8 +26,3 @@ export const HARNESS_FILES: ReadonlyMap<string, string> = new Map([
   ["commands/triage.md", t9],
   ["skills/brein-mensen/SKILL.md", t10],
 ]);
-
-/** Second name → the harness file it is (scripts/manifest.mjs, ALIASES): only the source is on disk. */
-export const HARNESS_ALIASES: ReadonlyMap<string, string> = new Map([
-  ["commands/share.md", "commands/delen.md"],
-]);

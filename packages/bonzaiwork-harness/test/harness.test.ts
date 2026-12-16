@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import manifest from "../harness.json" with { type: "json" };
+import packageJson from "../package.json" with { type: "json" };
+import * as items from "../src/items.ts";
 import { brainPaths, compareVersions, HARNESS_ALIASES, HARNESS_FILES, HARNESS_VERSION, harnessItems, itemFingerprint, knownItem, readManifest, readStamp, shippedVersion, stampedFiles, stripStamp } from "../src/index.ts";
 
 const root = join(import.meta.dir, "..");
@@ -118,6 +121,31 @@ describe("het harnas", () => {
     expect(unchanged && shippedVersion("skill", "offerte-check", files, unchanged)).toBe("2.10.0");
     expect(withFingerprint && knownItem("skill", "offerte-check", withFingerprint)).toBe(true);
     expect(knownItem("skill", "offerte-check")).toBe(false);
+  });
+
+  test("@bonzaiwork/harness/items heeft geen Node nodig, en de server maakt zijn lijst met dezelfde functies", () => {
+    expect(packageJson.exports["./items"]).toEqual({ types: "./src/items.ts", default: "./src/items.ts" });
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const [, specifier = ""] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
+        if (specifier.startsWith(".")) visit(join(dirname(file), specifier));
+        // Nothing from outside the package: no `node:` module, no other package that could need Node.
+        else expect([file, specifier]).toEqual([file, "(geen import van buiten het pakket)"]);
+      }
+    };
+    visit(join(root, packageJson.exports["./items"].default));
+    expect(seen.size).toBeGreaterThanOrEqual(1);
+    expect(items.HARNESS_ALIASES).toBe(HARNESS_ALIASES);
+    // The files on disk alone (as the demo has them): the same list as the server's, the second name included.
+    const onDisk = new Map([...HARNESS_FILES].filter(([path]) => !HARNESS_ALIASES.has(path)));
+    const strip = (list: readonly items.HarnessItem[]) => list.map(({ kind, name, description }) => ({ kind, name, description }));
+    expect(strip(items.harnessItemsFrom(onDisk))).toEqual(strip(harnessItems()));
+    const delen = strip(harnessItems()).find((item) => item.name === "delen");
+    expect(strip(harnessItems())).toContainEqual({ kind: "command", name: "share", description: delen?.description ?? "" });
+    expect(items.headDescription('---\nname: x\ndescription: "Iets doen"\n---\nTekst\n')).toBe("Iets doen");
+    expect(items.headDescription("Geen kop\n")).toBe("");
   });
 
   test("versies vergelijken", () => {
