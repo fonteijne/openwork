@@ -25,6 +25,9 @@ export const teamCopy = {
     undoLabel: (text: string) => `Ongedaan maken: ${text}`,
     /** The team's to-do changed under the tick: which one, and what to do (slotronde, review-2 rij 8). */
     changed: (text: string) => `Niet afgevinkt: '${text}' is bij het team veranderd. Kijk in de lijst of de taak nog open staat.`,
+    /** Locks, not failures (C5): what keeps it from going, with the button that helps beside it (slotronde, review-2 rij 9, 12). */
+    authorMissing: "Niet afgevinkt: je team ziet nog geen naam van je.",
+    noLayer: (project: string) => `Niet afgevinkt: ${project} heeft geen ${TEAM_KNOWLEDGE} meer.`,
   },
 
   share: {
@@ -46,6 +49,8 @@ export const teamCopy = {
     },
     /** The own to-do changed under the click: which one, and what to do (slotronde, review-2 rij 8). */
     changed: (text: string) => `Niet gedeeld: '${text}' is intussen veranderd. Bekijk de taak en deel opnieuw.`,
+    /** No name for the team yet: a lock, with "Naam invullen" (slotronde, review-2 rij 9). */
+    authorMissing: "Niet gedeeld: je team ziet nog geen naam van je.",
     /** A line that cannot go as it is (A60), and the title when the project lost its team knowledge (review-d 6). */
     refusedTitle: "Deze taak kan zo niet gedeeld worden",
     noLayerTitle: (project: string) => `${project} heeft geen ${TEAM_KNOWLEDGE} meer`,
@@ -96,21 +101,21 @@ export const teamCopy = {
   refused: {
     tick: {
       offline: "Niet afgevinkt: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
-      refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
-      refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",
-      refused_content: "Niet afgevinkt: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag je agent de taak aan te passen.",
-      refused: "Niet afgevinkt: BonzaiWork laat deze tekst niet door naar het team. Vraag je agent de taak aan te passen.",
+      refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent de taak aan te passen.",
+      refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag de agent de taak aan te passen.",
+      refused_content: "Niet afgevinkt: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag de agent de taak aan te passen.",
+      refused: "Niet afgevinkt: BonzaiWork laat deze tekst niet door naar het team. Vraag de agent de taak aan te passen.",
       share_failed: "Niet afgevinkt: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
       refused_too_large: "Niet afgevinkt: de takenlijst van het team is te groot om aan te passen. Vraag iemand van je team de lijst kleiner te maken.",
       refused_path: "Niet afgevinkt: deze takenlijst stuurt BonzaiWork niet naar het team. Vraag iemand van je team de taak bij het team af te vinken.",
     },
     share: {
       offline: "Niet gedeeld: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
-      refused_secret: "Niet gedeeld: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
-      refused_hidden_characters: "Niet gedeeld: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",
-      refused_content: "Niet gedeeld: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag je agent de taak aan te passen.",
-      refused: "Niet gedeeld: BonzaiWork laat deze tekst niet door naar het team. Vraag je agent de taak aan te passen.",
-      refused_too_long: "Niet gedeeld: deze taak is te lang om als één regel te delen. Vraag je agent de taak korter te maken.",
+      refused_secret: "Niet gedeeld: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent de taak aan te passen.",
+      refused_hidden_characters: "Niet gedeeld: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag de agent de taak aan te passen.",
+      refused_content: "Niet gedeeld: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag de agent de taak aan te passen.",
+      refused: "Niet gedeeld: BonzaiWork laat deze tekst niet door naar het team. Vraag de agent de taak aan te passen.",
+      refused_too_long: "Niet gedeeld: deze taak is te lang om als één regel te delen. Vraag de agent de taak korter te maken.",
       share_failed: "Niet gedeeld: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
     },
     restore: {

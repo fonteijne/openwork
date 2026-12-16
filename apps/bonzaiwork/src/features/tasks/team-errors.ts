@@ -41,6 +41,11 @@ export const isRetryable = (error: unknown): boolean => has(RETRYABLE, error);
 
 /** The failure as a toast, with "Opnieuw proberen" when trying again can help (A62). */
 export function teamErrorToast(error: unknown, action: TeamAction, again?: () => void): void {
+  // No name for the team yet: a lock with the way to fill it in, not a failure (C5; slotronde, review-2 rij 9).
+  if (error instanceof BackendError && error.code === "author_missing" && action === "share") {
+    toast(copy.team.share.authorMissing, { tone: "blocked", action: { label: copy.team.authorAction, onClick: fillInAuthor } });
+    return;
+  }
   toast(teamErrorText(error, action), { tone: "error", action: isRetryable(error) && again ? { label: copy.team.retry, onClick: again } : undefined });
 }
 

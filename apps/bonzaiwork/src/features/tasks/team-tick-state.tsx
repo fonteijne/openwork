@@ -1,10 +1,13 @@
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 
+import { useProject } from "~/backend/queries";
 import { Button } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
+import { navigate } from "~/lib/router";
 
 import { useStartChat } from "../brain/start-chat";
+import { useAuthorMissing } from "./team-errors";
 import type { TeamTick, TeamTickFailure } from "./team-tick";
 
 /**
@@ -40,11 +43,29 @@ function AskAgent(props: { projectId: string; text: string }) {
  */
 export function TeamTickFailed(props: { failure: TeamTickFailure; projectId: string | null; onRetry: () => void; onDismiss: () => void; className?: string }) {
   const { failure } = props;
+  const project = useProject(props.projectId ?? "").project;
+  const author = useAuthorMissing();
+  // What keeps it from going is a lock, not a failure (C5): neutral ink, with the button that helps (review-2 rij 9, 12).
+  const noLayer = failure.code === "no_layer" || failure.code === "not_shared";
+  const authorMissing = failure.code === "author_missing";
+  const locked = noLayer || authorMissing || failure.code === "read_only" || failure.code === "no_access";
+  const sentence = authorMissing ? copy.team.tick.authorMissing : noLayer && project ? copy.team.tick.noLayer(project.name) : failure.sentence;
   return (
-    <span className={cn("inline-flex min-w-0 shrink flex-wrap items-center gap-x-2 gap-y-1 text-sm", props.className)} data-testid="team-tick-failed">
-      <span role="alert" className="min-w-0 text-destructive-foreground">
-        {failure.sentence}
+    <span className={cn("inline-flex min-w-0 shrink flex-wrap items-center gap-x-2 gap-y-1 text-sm", props.className)} data-testid="team-tick-failed" data-locked={locked ? "true" : undefined}>
+      <span role="alert" className={cn("inline-flex min-w-0 items-center gap-1.5", locked ? "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0" : "text-destructive-foreground")}>
+        {locked ? <Lock aria-hidden="true" /> : null}
+        {sentence}
       </span>
+      {authorMissing ? (
+        <Button variant="link" size="sm" onClick={author.fillIn} data-testid="team-tick-author">
+          {copy.team.authorAction}
+        </Button>
+      ) : null}
+      {noLayer && props.projectId ? (
+        <Button variant="link" size="sm" onClick={() => props.projectId && navigate({ name: "project-settings", projectId: props.projectId, group: "brein" })} data-testid="team-tick-layer">
+          {copy.brain.shared.add}
+        </Button>
+      ) : null}
       {failure.askAgent && props.projectId ? <AskAgent projectId={props.projectId} text={failure.text} /> : null}
       {failure.retry ? (
         <Button variant="link" size="sm" onClick={props.onRetry} data-testid="team-tick-retry">

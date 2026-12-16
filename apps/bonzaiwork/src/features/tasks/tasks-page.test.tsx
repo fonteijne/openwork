@@ -302,6 +302,34 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.offline, expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
   });
 
+  it.each([
+    ["geen-auteur", () => copy.team.tick.authorMissing, "team-tick-author"],
+    ["geen-laag", () => copy.team.tick.noLayer("Offertes 2026"), "team-tick-layer"],
+  ])("zegt bij ?taak=%s wat het afvinken tegenhoudt als slot, met de knop die helpt (slotronde, review-2 rij 9, 12)", async (value, sentence, button) => {
+    window.history.replaceState({}, "", `/?taak=${value}`);
+    await render(demo());
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    const failed = rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]');
+    expect(failed?.getAttribute("data-locked")).toBe("true");
+    expect(failed?.textContent).toContain(sentence());
+    expect(failed?.querySelector(`[data-testid="${button}"]`)).not.toBeNull();
+  });
+
+  it("zegt bij delen zonder naam bij het team dat als slot, met Naam invullen (slotronde, review-2 rij 9)", async () => {
+    window.history.replaceState({}, "", "/?taak=geen-auteur");
+    await render(demo());
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(toast).toHaveBeenCalledWith(copy.team.share.authorMissing, expect.objectContaining({ tone: "blocked", action: expect.objectContaining({ label: copy.team.authorAction }) }));
+  });
+
   it("biedt bij een taak die het team niet doorlaat een gesprek met de agent aan (A59)", async () => {
     window.history.replaceState({}, "", "/?taak=geweigerd");
     const backend = demo();

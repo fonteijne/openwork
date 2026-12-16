@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
 import { useRefreshToday } from "~/backend/queries";
-import type { TodoLayer } from "~/backend/types";
+import { BackendError, type TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
@@ -26,7 +26,7 @@ export type TeamTick = { todoId: string; text: string; done: boolean; state: "wa
  * `askAgent`: the team's filter refused the text, a chat with the agent can change it (A59); `retry`: trying
  * again can help (A62).
  */
-export type TeamTickFailure = { todoId: string; text: string; done: boolean; sentence: string; askAgent: boolean; retry: boolean };
+export type TeamTickFailure = { todoId: string; text: string; done: boolean; sentence: string; askAgent: boolean; retry: boolean; code: string | null };
 
 type Effects = {
   /** Tells the server; a throw puts the to-do back as it stood. */
@@ -79,6 +79,7 @@ function failureOf(tick: TeamTick, error: unknown): TeamTickFailure {
     sentence: isTodoChanged(error) ? copy.team.tick.changed(tick.text) : teamErrorText(error, "tick"),
     askAgent: isTextRefusal(error),
     retry: isRetryable(error),
+    code: error instanceof BackendError ? error.code : null,
   };
 }
 
