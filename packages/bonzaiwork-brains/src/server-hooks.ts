@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer, type ContextLayerResult } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
@@ -16,7 +16,7 @@ import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
 import { checkProblemMessage, fetchProblemMessage } from "./messages.ts";
-import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
+import { dateIn, makeProjectFolder } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
 import { NOT_SHARED_FOLDER } from "./share.ts";
@@ -1007,7 +1007,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const own = personal();
     if (!own) return failure(409, "personal_missing", "There is no personal brain yet.");
     if (!samePath(dirname(workspace.path), join(own.snapshot.path, PROJECTS_FOLDER), platform)) {
-      return failure(409, "not_a_project_folder", "Only a project folder directly in the personal brain's 10 Projects gets a shared layer.");
+      return failure(409, "not_a_project_folder", `Only a project folder directly in the personal brain's ${PROJECTS_FOLDER} gets a shared layer.`);
     }
     const running = [...jobs.entries()].find(([, job]) => job.workspaceId === workspaceId && job.state === "running" && !job.cancelled);
     if (running) return json({ jobId: running[0] }, 202);

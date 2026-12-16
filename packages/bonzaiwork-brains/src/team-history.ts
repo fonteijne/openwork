@@ -1,7 +1,8 @@
 import { basename } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { LAYER_ID } from "./context-layer.ts";
-import { PROJECTS_FOLDER } from "./project-folder.ts";
 import type { Author, BrainHistoryEntry, BrainSync, HistoryEntry } from "./sync.ts";
 import { teamActionError, type TeamAction, type TeamActionResult } from "./team-action.ts";
 import { normalPath } from "./trust.ts";

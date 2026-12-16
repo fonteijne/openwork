@@ -1,7 +1,6 @@
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse as parseYaml } from "yaml";
 
-import { PROJECTS_FOLDER } from "./project-folder.ts";
 
 /**
  * What BonzaiWork keeps out of a brain's history and how (plan §4.1, §5.1.1), the one rule of what the

@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { createWorld, type World } from "./world.ts";
 
@@ -135,12 +137,12 @@ const sharedHistory = async () => {
 
 test("de eigen geschiedenis van een project: alleen commits die zijn map raakten, met alleen de bestanden daaronder", async () => {
   const { personal } = await started();
-  await writeFile(join(personal, "10 Projects", "Alfa", "Notitie.md"), "# Alfa\n");
-  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "Notitie.md"), "# Alfa\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Beta", "Notitie.md"), "# Beta\n");
   await hooks.todayAccess.changed("ws_mijn");
   const both = entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0];
   expect(both.files).toEqual(expect.arrayContaining(["10 Projects/Alfa/Notitie.md", "10 Projects/Beta/Notitie.md"]));
-  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta, gewijzigd\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Beta", "Notitie.md"), "# Beta, gewijzigd\n");
   await hooks.todayAccess.changed("ws_mijn");
   const betaOnly = entriesOf((await call("/bonzaiwork/brains/ws_mijn/history")).body)[0];
   expect(betaOnly.commit).not.toBe(both.commit);
@@ -160,7 +162,7 @@ test("de eigen geschiedenis van een project: alleen commits die zijn map raakten
 
 test("een project zonder laag: eigen werkt, gedeeld geeft 409 not_shared; onbekend is 404 en een andere laag 400", async () => {
   const { personal } = await started();
-  await writeFile(join(personal, "10 Projects", "Beta", "Notitie.md"), "# Beta\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Beta", "Notitie.md"), "# Beta\n");
   await hooks.todayAccess.changed("ws_mijn");
   const own = await call("/bonzaiwork/brains/ws_beta/history?layer=own");
   expect(own.status).toBe(200);
@@ -326,7 +328,7 @@ test("terugzetten zonder verbinding: 503 offline, de kloon staat op de stand van
 
 test("terugzetten in het persoonlijke brein werkt nog als voorheen (H2)", async () => {
   const { personal } = await started();
-  const note = join(personal, "10 Projects", "Alfa", "Notitie.md");
+  const note = join(personal, PROJECTS_FOLDER, "Alfa", "Notitie.md");
   await writeFile(note, "# Eerst\n");
   await hooks.todayAccess.changed("ws_mijn");
   await writeFile(note, "# Daarna\n");

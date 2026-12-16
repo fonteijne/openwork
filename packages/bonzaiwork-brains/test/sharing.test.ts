@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
+import { PROJECT_FOLDER_NAME_MAX, PROJECTS_FOLDER } from "@bonzaiwork/policy";
 
 import { SHARE_MESSAGES } from "../src/messages.ts";
 import { writeNewFileIn } from "../src/plain-fs.ts";
@@ -30,7 +30,7 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
   const git: Git = { run: (args, runOptions) => options.push?.(args) ?? offline.run(args, runOptions), ok: (args, runOptions) => offline.ok(args, runOptions) };
   const layer: Device = await world.layer("alfa", { git, updated: () => { void sharing?.retry("ws_alfa"); } });
   let current: BrainSync | null = layer.sync;
-  const werkmap = join(world.root, "Mijn agent", "10 Projects", "Alfa");
+  const werkmap = join(world.root, "Mijn agent", PROJECTS_FOLDER, "Alfa");
   if (options.werkmap !== false) await mkdir(werkmap, { recursive: true });
   let recorded = 0;
   let author = AUTHOR;

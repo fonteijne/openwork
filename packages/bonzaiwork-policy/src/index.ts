@@ -145,6 +145,12 @@ export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: str
  */
 export const SHARED_FOLDER = "_gedeeld";
 
+/**
+ * The folder in the personal brain that holds the werkmap of each project (delen-op-verzoek fase 3, contract B1):
+ * `<personal>/10 Projects/<map>/`. The server makes them there; the app and Vandaag find projects there.
+ */
+export const PROJECTS_FOLDER = "10 Projects";
+
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";

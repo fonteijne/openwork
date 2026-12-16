@@ -1,7 +1,7 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { projectFolderName, sameFolderName } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
 import { templateTargets } from "./template.ts";
 import { TEMPLATE_FILES } from "./template-files.ts";
@@ -13,7 +13,6 @@ import { TEMPLATE_FILES } from "./template-files.ts";
  * broke off, or for a hub the user made in Obsidian) goes on where it is and makes nothing twice.
  * Recording it in the personal brain's history is the caller's (server-hooks.ts).
  */
-export const PROJECTS_FOLDER = "10 Projects";
 
 const HUB_TEMPLATE = "_system/templates/Project.md";
 const INDEX = "_system/Index.md";

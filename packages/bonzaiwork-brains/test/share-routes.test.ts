@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { SHARE_MESSAGES } from "../src/messages.ts";
 import { BRAIN_TOOLS } from "../src/mcp.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
@@ -123,7 +125,7 @@ async function started(options: { author?: boolean; reconcileEveryMs?: number; f
   const started = await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } });
   await until(async () => (await call(`/bonzaiwork/brains/jobs/${String(started.body.jobId)}`)).body.state === "done", "shared layer");
   for (const [workspaceId, sessionId] of [["ws_alfa", "ses_alfa"], ["ws_beta", "ses_beta"], ["ws_mijn", "ses_mijn"], ["ws_alfa", "ses_alfa2"]]) host.emit({ workspaceId, sessionId, state: "running" });
-  const werkmap = join(personal, "10 Projects", "Alfa");
+  const werkmap = join(personal, PROJECTS_FOLDER, "Alfa");
   return { host, personal, werkmap, clone: join(world.root, "state-app", "shared", "ws_alfa") };
 }
 

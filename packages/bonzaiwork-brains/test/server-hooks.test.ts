@@ -4,6 +4,8 @@ import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, un
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { callBrainTool } from "../src/mcp.ts";
 import { createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { createWorld, type World } from "./world.ts";
@@ -145,7 +147,7 @@ test("een project is een werkmap in het persoonlijke brein: hub, Index-regel en 
   const input = { name: "Offertes 2026", description: "Offertes voor klanten.\nMeer uitleg.", instructions: "# Offertes\n\nAntwoord kort." };
   const made = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: input });
   expect(made.status).toBe(200);
-  const folder = join(personal, "10 Projects", "Offertes 2026");
+  const folder = join(personal, PROJECTS_FOLDER, "Offertes 2026");
   expect(made.body).toEqual({ folderPath: folder });
   const hub = await readFile(join(folder, "Offertes 2026.md"), "utf8");
   expect(hub).toContain("# Offertes 2026\n");
@@ -171,19 +173,19 @@ test("een project is een werkmap in het persoonlijke brein: hub, Index-regel en 
   expect((await entries("ws_mijn")).length).toBe(count);
 
   // A folder the user made in Obsidian, in other letters: used with its own spelling, its content stays.
-  await mkdir(join(personal, "10 Projects", "beta"), { recursive: true });
-  await writeFile(join(personal, "10 Projects", "beta", "notities.md"), "# Notities\n");
+  await mkdir(join(personal, PROJECTS_FOLDER, "beta"), { recursive: true });
+  await writeFile(join(personal, PROJECTS_FOLDER, "beta", "notities.md"), "# Notities\n");
   const beta = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "Beta" } });
-  expect(beta.body).toEqual({ folderPath: join(personal, "10 Projects", "beta") });
-  expect(await readFile(join(personal, "10 Projects", "beta", "notities.md"), "utf8")).toBe("# Notities\n");
-  expect(await readFile(join(personal, "10 Projects", "beta", "beta.md"), "utf8")).toContain("# beta\n");
-  expect(existsSync(join(personal, "10 Projects", "beta", "AGENTS.md"))).toBe(false);
+  expect(beta.body).toEqual({ folderPath: join(personal, PROJECTS_FOLDER, "beta") });
+  expect(await readFile(join(personal, PROJECTS_FOLDER, "beta", "notities.md"), "utf8")).toBe("# Notities\n");
+  expect(await readFile(join(personal, PROJECTS_FOLDER, "beta", "beta.md"), "utf8")).toContain("# beta\n");
+  expect(existsSync(join(personal, PROJECTS_FOLDER, "beta", "AGENTS.md"))).toBe(false);
 });
 
 test("twee projectnamen die op dezelfde map uitkomen: de tweede wordt geweigerd; een naam zonder map ook", async () => {
   const { host, personal } = await personalWorld([]);
   const first = await project(host, "ws_ab", "Klant A/B");
-  expect(first).toBe(join(personal, "10 Projects", "Klant A-B"));
+  expect(first).toBe(join(personal, PROJECTS_FOLDER, "Klant A-B"));
   for (const name of ["Klant A-B", "klant a-b", "  Klant A/B. "]) {
     const taken = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
     expect(taken.status).toBe(409);
@@ -196,7 +198,7 @@ test("twee projectnamen die op dezelfde map uitkomen: de tweede wordt geweigerd;
     const own = await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } });
     expect([own.status, own.body.code]).toEqual([409, "project_exists"]);
   }
-  expect(existsSync(join(personal, "10 Projects", "Mijn agent"))).toBe(false);
+  expect(existsSync(join(personal, PROJECTS_FOLDER, "Mijn agent"))).toBe(false);
   for (const name of ["CON", " ... ", "", "nul.txt"]) {
     expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name } })).body).toMatchObject({ code: "invalid_name" });
   }
@@ -222,7 +224,7 @@ test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren 
   hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
   const host = fakeHost();
   await hooks.start(host);
-  const folder = join(world.root, "Mijn agent", "10 Projects", "Alfa");
+  const folder = join(world.root, "Mijn agent", PROJECTS_FOLDER, "Alfa");
   await mkdir(folder, { recursive: true });
   host.workspaceList = [{ id: "ws_mijn", path: join(world.root, "Mijn agent") }, { id: "ws_alfa", path: folder }];
   expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "Alfa" } })).body).toMatchObject({ code: "personal_missing" });
@@ -524,7 +526,7 @@ test("een gedeelde laag wordt af en toe bijgewerkt, ook met een lopende chat", a
 test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repository wordt ingericht; geen teambrein laat niets achter; een afgebroken poging gaat verder", async () => {
   const { host, personal } = await personalWorld([
     { id: "ws_los", path: (root) => join(root, "..", "Los") },
-    { id: "ws_diep", path: (root) => join(root, "10 Projects", "Alfa", "Diep") },
+    { id: "ws_diep", path: (root) => join(root, PROJECTS_FOLDER, "Alfa", "Diep") },
   ]);
   const refused = async (id: string, url: string) => (await call(`/bonzaiwork/brains/${id}/shared`, { method: "POST", body: { url } })).body.code;
   expect(await refused("ws_mijn", world.url)).toBe("not_a_project_folder");
@@ -558,7 +560,7 @@ test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repositor
   expect((await world.git.ok(["log", "--format=%an|%s", "main"], { cwd: empty })).trim()).toBe("Anna|Brein ingericht");
   expect((await entries("ws_beta")).map((entry) => [entry.title, entry.kind])).toEqual([["Brein ingericht", "setup"]]);
   expect(await onServer(empty, "_system/Registry.md")).toBe(true);
-  expect(existsSync(join(personal, "10 Projects", "Beta", "Beta.md"))).toBe(true);
+  expect(existsSync(join(personal, PROJECTS_FOLDER, "Beta", "Beta.md"))).toBe(true);
 });
 
 test("een lege repository die het versturen weigert: de job zegt dat de plek van het team BonzaiWork niet laat schrijven (fase 7, A14)", async () => {
@@ -693,10 +695,10 @@ test("de gedeelde laag weghalen terwijl de job registreert: de job meldt afgezeg
 // The host sends each turn once, for the workspace of the chat's home folder (downstream-hooks.ts).
 
 test("een gemist einde van een chat blokkeert het persoonlijke brein niet: de engine wordt elke ronde gevraagd", async () => {
-  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") }], { reconcileEveryMs: 60 });
+  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") }], { reconcileEveryMs: 60 });
   host.running = { ws_alfa: ["ses_1"] };
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_1", state: "running" });
-  await writeFile(join(personal, "10 Projects", "Alfa", "verloren.md"), "Verloren einde\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "verloren.md"), "Verloren einde\n");
   await Bun.sleep(200);
   expect(holding(await entries("ws_mijn"), "10 Projects/Alfa/verloren.md")).toBeUndefined();
   // The engine restarted: no idle event ever comes, but it no longer lists the chat.
@@ -706,11 +708,11 @@ test("een gemist einde van een chat blokkeert het persoonlijke brein niet: de en
 });
 
 test("een beurt waarvan geen enkel event aankwam (een project van net), wordt toch vastgelegd", async () => {
-  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") }], { reconcileEveryMs: 60, announcedGraceMs: 400 });
+  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") }], { reconcileEveryMs: 60, announcedGraceMs: 400 });
   // The pull opens the project's event stream before the turn, then the turn runs unheard.
   await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_1" } });
   expect(host.followed).toEqual(["ws_alfa"]);
-  await writeFile(join(personal, "10 Projects", "Alfa", "onopgemerkt.md"), "Niemand hoorde het\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "onopgemerkt.md"), "Niemand hoorde het\n");
   // Not yet running in the engine is not "over": nothing is recorded during the grace period.
   await Bun.sleep(200);
   expect(holding(await entries("ws_mijn"), "10 Projects/Alfa/onopgemerkt.md")).toBeUndefined();
@@ -719,7 +721,7 @@ test("een beurt waarvan geen enkel event aankwam (een project van net), wordt to
 });
 
 test("een beurt in een werkmap ín het persoonlijke brein wordt na de stilte daar vastgelegd, onder de titel van die chat", async () => {
-  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") }]);
+  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") }]);
   host.titles.ses_alfa = "Notulen Alfa";
   // The pull of a turn in the werkmap brings the personal brain up to date, as for its own chats.
   const pulled = await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
@@ -727,10 +729,10 @@ test("een beurt in een werkmap ín het persoonlijke brein wordt na de stilte daa
   expect(pulled.body).toMatchObject({ status: null, personal: { kind: "personal" }, waited: "updated" });
   host.running = { ws_alfa: ["ses_alfa"] };
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa", state: "running" });
-  await writeFile(join(personal, "10 Projects", "Alfa", "kickoff.md"), "# Kickoff\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "kickoff.md"), "# Kickoff\n");
   // A chat attachment and an agent the AI made in the werkmap stay out of the history.
-  await mkdir(join(personal, "10 Projects", "Alfa", ".opencode", "openwork", "inbox"), { recursive: true });
-  await writeFile(join(personal, "10 Projects", "Alfa", ".opencode", "openwork", "inbox", "bijlage.md"), "# Bijlage\n");
+  await mkdir(join(personal, PROJECTS_FOLDER, "Alfa", ".opencode", "openwork", "inbox"), { recursive: true });
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", ".opencode", "openwork", "inbox", "bijlage.md"), "# Bijlage\n");
   host.running = {};
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa", state: "idle", outcome: "succeeded" });
   await until(async () => Boolean(holding(await entries("ws_mijn"), "10 Projects/Alfa/kickoff.md")), "recorded in the personal brain");
@@ -740,15 +742,15 @@ test("een beurt in een werkmap ín het persoonlijke brein wordt na de stilte daa
 
 test("alle chats stil: het persoonlijke brein wacht op een chat in een andere werkmap in zijn map en op een chat in het brein zelf", async () => {
   const { host, personal } = await personalWorld([
-    { id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") },
-    { id: "ws_beta", path: (root) => join(root, "10 Projects", "Beta") },
+    { id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") },
+    { id: "ws_beta", path: (root) => join(root, PROJECTS_FOLDER, "Beta") },
   ]);
   Object.assign(host.titles, { ses_alfa: "Notulen Alfa", ses_beta: "Plan Beta", ses_eigen: "Weekplanning" });
   host.running = { ws_alfa: ["ses_alfa"], ws_beta: ["ses_beta"], ws_mijn: ["ses_eigen"] };
   for (const [workspaceId, sessionId] of [["ws_alfa", "ses_alfa"], ["ws_beta", "ses_beta"], ["ws_mijn", "ses_eigen"]]) {
     host.emit({ workspaceId, sessionId, state: "running" });
   }
-  await writeFile(join(personal, "10 Projects", "Alfa", "kickoff.md"), "# Kickoff\n");
+  await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "kickoff.md"), "# Kickoff\n");
   host.running = { ws_beta: ["ses_beta"], ws_mijn: ["ses_eigen"] };
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa", state: "idle", outcome: "succeeded" });
   await Bun.sleep(200);
@@ -805,7 +807,7 @@ test("een beurt in een los project náást het persoonlijke brein legt daar niet
 
 test("vóór een beurt wacht niets buiten de tijdslimiet op de engine, en zonder brein om bij te werken wordt hij niet gevraagd", async () => {
   const { host } = await personalWorld([
-    { id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") },
+    { id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") },
     { id: "ws_los", path: (root) => join(root, "..", "Los") },
   ]);
   hooks.stop();
@@ -830,7 +832,7 @@ test("vóór een beurt wacht niets buiten de tijdslimiet op de engine, en zonder
 
 test("een antwoord van de engine na de tijdslimiet voegt niets meer samen in het persoonlijke brein", async () => {
   // The personal brain with its own private repository (F3); another laptop shares a note on it.
-  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, "10 Projects", "Alfa") }], { prepareTimeoutMs: 200 }, { empty: true });
+  const { host, personal } = await personalWorld([{ id: "ws_alfa", path: (root) => join(root, PROJECTS_FOLDER, "Alfa") }], { prepareTimeoutMs: 200 }, { empty: true });
   expect((await call("/bonzaiwork/brains/ws_mijn/remote", { method: "POST", body: { url: world.url } })).body).toMatchObject({ state: "synced" });
   await world.seed({ "knowledge/te-laat.md": "te laat\n" });
   // The engine says nothing else runs, but only after the limit: the turn has started by then.

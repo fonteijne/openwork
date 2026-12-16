@@ -43,7 +43,7 @@ const SHARED_NOTES = [
 ];
 const SHARE_TITLE = "Overleg 15 december";
 
-import { SERVER_ENVIRONMENT_DEFAULTS } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS } from "@bonzaiwork/policy";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const OWNER = "e2e-owner-token";
@@ -215,7 +215,7 @@ async function main() {
     check("changing a brain needs the host token, not a client token", viaClient.status === 401 || viaClient.status === 403, String(viaClient.status));
     const folder = await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: host, body: { name: "Sales", description: "Offertes en klanten." } });
     const brain = text(folder.body.folderPath);
-    check("the werkmap is in the personal brain, with its hub", brain === join(personalFolder, "10 Projects", "Sales") && existsSync(join(brain, "Sales.md")), JSON.stringify(folder.body));
+    check("the werkmap is in the personal brain, with its hub", brain === join(personalFolder, PROJECTS_FOLDER, "Sales") && existsSync(join(brain, "Sales.md")), JSON.stringify(folder.body));
     const created = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: brain, name: "Sales", preset: "starter" } });
     const workspaceId = text(created.body.activeId);
     check("workspace created", created.status === 201 && Boolean(workspaceId), String(created.status));

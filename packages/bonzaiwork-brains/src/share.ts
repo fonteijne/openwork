@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { folderNameProblem, SHARED_FOLDER, type FolderNameProblem } from "@bonzaiwork/policy";
+import { folderNameProblem, PROJECTS_FOLDER, SHARED_FOLDER, type FolderNameProblem } from "@bonzaiwork/policy";
 
-import { PROJECTS_FOLDER } from "./project-folder.ts";
 import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { EMOJI_JOINER, HIDDEN_CHARACTER, INSTRUCTION_NAMES, KEPT_FOLDER, normalPath, pathKey, personalRefuses, PRESENTATION_SELECTOR, unsafePath, visibleText } from "./trust.ts";
 
@@ -177,7 +176,7 @@ export const SHARE_TOOL = {
         items: {
           type: "object",
           properties: {
-            pad: { type: "string", description: "Pad in de gedeelde laag zoals onder _gedeeld/, zonder _gedeeld/ ervoor (bijvoorbeeld 10 Projects/Alfa/Resources/Meetings/2026-12-15 Overleg.md)" },
+            pad: { type: "string", description: `Pad in de gedeelde laag zoals onder ${SHARED_FOLDER}/, zonder ${SHARED_FOLDER}/ ervoor (bijvoorbeeld ${PROJECTS_FOLDER}/Alfa/Resources/Meetings/2026-12-15 Overleg.md)` },
             inhoud: { type: "string", description: "De volledige tekst van de notitie zoals hij in het team komt" },
           },
           required: ["pad", "inhoud"],

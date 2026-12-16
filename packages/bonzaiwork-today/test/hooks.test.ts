@@ -4,6 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
 import { TODAY_TOOLS } from "../src/mcp.ts";
@@ -109,7 +111,7 @@ beforeEach(async () => {
   const host: TodayHost & Parameters<typeof routines.start>[0] = {
     port: 4321,
     get readOnly() { return readOnly; },
-    workspaces: () => [{ id: "ws-mijn", path: join(root, "mijn") }, { id: "ws-alfa", path: join(root, "mijn", "10 Projects", "Alfa") }, { id: "ws-beta", path: join(root, "mijn", "10 Projects", "Beta") }],
+    workspaces: () => [{ id: "ws-mijn", path: join(root, "mijn") }, { id: "ws-alfa", path: join(root, "mijn", PROJECTS_FOLDER, "Alfa") }, { id: "ws-beta", path: join(root, "mijn", PROJECTS_FOLDER, "Beta") }],
     updateEngineMcp: async (servers) => { mcpEntries.push(servers); return true; },
     engineRequest: async (_workspaceId, method, path, body) => {
       engineCalls.push({ method, path, body });

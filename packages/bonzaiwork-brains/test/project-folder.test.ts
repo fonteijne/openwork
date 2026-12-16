@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { findBrain } from "../src/mcp.ts";
 import { dateIn, hubContent, makeProjectFolder, withIndexLine } from "../src/project-folder.ts";
 
@@ -28,14 +30,14 @@ describe("de werkmap van een project", () => {
     const input = { personalRoot: personal, name: "Alfa", description: "Het eerste project.", instructions: "Wees kort.", taken: () => false, today: "2026-12-15" };
     const first = await makeProjectFolder(input);
     expect(first).toEqual({
-      ok: true, folderPath: join(personal, "10 Projects", "Alfa"), folderName: "Alfa",
+      ok: true, folderPath: join(personal, PROJECTS_FOLDER, "Alfa"), folderName: "Alfa",
       written: ["10 Projects/Alfa/Alfa.md", "_system/Index.md", "10 Projects/Alfa/AGENTS.md"],
     });
     const second = await makeProjectFolder({ ...input, description: "Anders.", instructions: "Anders." });
     expect(second).toMatchObject({ ok: true, written: [] });
     expect(await readFile(join(personal, "_system", "Index.md"), "utf8")).toBe("# Index\n\n## Projects\n\n- [[Alfa]] — Het eerste project.\n\n## Resources\n\n- [[Bron]]\n");
-    expect(await readFile(join(personal, "10 Projects", "Alfa", "AGENTS.md"), "utf8")).toBe("Wees kort.\n");
-    const hub = await readFile(join(personal, "10 Projects", "Alfa", "Alfa.md"), "utf8");
+    expect(await readFile(join(personal, PROJECTS_FOLDER, "Alfa", "AGENTS.md"), "utf8")).toBe("Wees kort.\n");
+    const hub = await readFile(join(personal, PROJECTS_FOLDER, "Alfa", "Alfa.md"), "utf8");
     expect(hub).toContain("created: 2026-12-15\nupdated: 2026-12-15\n");
     expect(hub).toContain('summary: "Het eerste project."');
   });
@@ -100,20 +102,20 @@ describe("de werkmap van een project", () => {
 
   test("een bestaande agents.md in kleine letters wordt niet overschreven", async () => {
     const personal = await vault();
-    await mkdir(join(personal, "10 Projects", "Alfa"), { recursive: true });
-    await writeFile(join(personal, "10 Projects", "Alfa", "agents.md"), "Eigen instructies.\n");
+    await mkdir(join(personal, PROJECTS_FOLDER, "Alfa"), { recursive: true });
+    await writeFile(join(personal, PROJECTS_FOLDER, "Alfa", "agents.md"), "Eigen instructies.\n");
     const made = await makeProjectFolder({ personalRoot: personal, name: "Alfa", instructions: "Nieuw.", taken: () => false, today: "2026-12-15" });
     expect(made).toMatchObject({ ok: true, written: ["10 Projects/Alfa/Alfa.md", "_system/Index.md"] });
-    expect((await readdir(join(personal, "10 Projects", "Alfa"))).sort()).toEqual(["Alfa.md", "agents.md"]);
+    expect((await readdir(join(personal, PROJECTS_FOLDER, "Alfa"))).sort()).toEqual(["Alfa.md", "agents.md"]);
   });
 
   test("op de plek van de map staat iets wat geen map is: project_exists, er wordt niets geschreven", async () => {
     const personal = await vault();
     const outside = await mkdtemp(join(tmpdir(), "buiten-"));
     try {
-      await mkdir(join(personal, "10 Projects"), { recursive: true });
-      await symlink(outside, join(personal, "10 Projects", "alfa"));
-      await writeFile(join(personal, "10 Projects", "Beta"), "een bestand\n");
+      await mkdir(join(personal, PROJECTS_FOLDER), { recursive: true });
+      await symlink(outside, join(personal, PROJECTS_FOLDER, "alfa"));
+      await writeFile(join(personal, PROJECTS_FOLDER, "Beta"), "een bestand\n");
       const input = { personalRoot: personal, taken: () => false, today: "2026-12-15" };
       expect(await makeProjectFolder({ ...input, name: "Alfa" })).toEqual({ ok: false, code: "project_exists" });
       expect(await makeProjectFolder({ ...input, name: "Beta" })).toEqual({ ok: false, code: "project_exists" });

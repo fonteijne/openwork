@@ -1,7 +1,7 @@
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
 
@@ -31,7 +31,7 @@ export const APP_RULES = `# Werken in BonzaiWork
 - Leer je een voorkeur van de gebruiker ("samenvattingen altijd in drie punten"), stel hem dan voor met \`voorkeur_voorstellen\`; schrijf hem niet zelf in \`_meta/voorkeuren.md\`.
 - \`AGENTS.md\`, \`SOUL.md\` en \`USER.md\` van het persoonlijke brein gaan mee in elke chat: die pas je niet zelf aan, ook niet in het project "Mijn agent". Een wijziging in \`USER.md\` of \`SOUL.md\` stel je voor met \`identiteit_voorstellen\`.
 - Notities in het persoonlijke brein lees en schrijf je met de \`persoonlijk_brein_*\`-tools, alleen Markdown. Bewerk per passage en geef de versie mee die je las.
-- Mensen (\`31 People/\`), projecten (\`10 Projects/\`) en besluiten (ADR's) die ook buiten dit project tellen horen in het persoonlijke brein; het commando \`/onthoud\` legt ze uit een gesprek vast, de agent "Agent" beheert ze.
+- Mensen (\`31 People/\`), projecten (\`${PROJECTS_FOLDER}/\`) en besluiten (ADR's) die ook buiten dit project tellen horen in het persoonlijke brein; het commando \`/onthoud\` legt ze uit een gesprek vast, de agent "Agent" beheert ze.
 - Heeft het project een gedeelde laag van het team, dan staat die in de map \`${SHARED_FOLDER}/\` van het project. Daar lees je; je schrijft er niets in, ook niet met de shell. Een pad in de \`AGENTS.md\` van het team is een pad in \`${SHARED_FOLDER}/\` (\`_system/Index.md\` van het team is \`${SHARED_FOLDER}/_system/Index.md\`).
 - Kijk alleen in een ander brein als de gebruiker erom vraagt. Denk je dat een ander brein helpt, stel het dan in één zin voor en wacht op antwoord.
 - Uit een ander brein (\`breinen_lijst\`, \`brein_zoeken\`, \`brein_lezen\`) lees je alleen. Wat je gebruikt, zet je in het huidige project met de bron erbij (brein en pad); een ander brein pas je nooit aan.

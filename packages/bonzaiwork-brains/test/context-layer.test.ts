@@ -4,13 +4,12 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, stat,
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
 import { parse as parseYaml } from "yaml";
 
 import { CONTEXT_LAYER_LIMITS, linkType, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { readPlainFile } from "../src/plain-fs.ts";
-import { PROJECTS_FOLDER } from "../src/project-folder.ts";
 import { frontmatter, personalExcludes } from "../src/trust.ts";
 
 /**
@@ -31,7 +30,7 @@ async function layout(files: Record<string, string | Buffer> = { "AGENTS.md": "#
   const sharedRoot = join(root, "state", "shared");
   const contextRoot = join(root, "state", "context");
   const clone = join(sharedRoot, "ws_alfa");
-  const werkmap = join(root, "Mijn agent", "10 Projects", "Alfa");
+  const werkmap = join(root, "Mijn agent", PROJECTS_FOLDER, "Alfa");
   await mkdir(clone, { recursive: true });
   await mkdir(werkmap, { recursive: true });
   await put(clone, files);

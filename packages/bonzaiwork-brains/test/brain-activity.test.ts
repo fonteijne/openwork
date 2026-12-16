@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { containingBrain, createBrainActivity, folderContains } from "../src/brain-activity.ts";
 
 test("welk brein bevat een workspace: zichzelf, anders het dichtstbijzijnde erboven, anders geen", () => {
@@ -28,8 +30,8 @@ test("echte paden: een werkmap via een link naar de map van het brein hoort bij 
   const root = await mkdtemp(join(tmpdir(), "brain-activity-"));
   try {
     const brain = join(root, "Mijn agent");
-    await mkdir(join(brain, "10 Projects", "Alfa"), { recursive: true });
-    await symlink(join(brain, "10 Projects", "Alfa"), join(root, "Alfa-link"));
+    await mkdir(join(brain, PROJECTS_FOLDER, "Alfa"), { recursive: true });
+    await symlink(join(brain, PROJECTS_FOLDER, "Alfa"), join(root, "Alfa-link"));
     const workspaces = [{ id: "mijn", path: brain }, { id: "alfa", path: join(root, "Alfa-link") }];
     const activity = createBrainActivity({
       host: () => ({ workspaces: () => workspaces, runningSessions: async () => [] }),
@@ -179,8 +181,8 @@ test("een werkmap die net in een brein onder een koppeling is gemaakt, hoort met
     });
     activity.refresh();
     // A project made after the last refresh, its first turn before the next one.
-    await mkdir(join(brain, "10 Projects", "Nieuw"), { recursive: true });
-    workspaces.push({ id: "nieuw", path: join(brain, "10 Projects", "Nieuw") });
+    await mkdir(join(brain, PROJECTS_FOLDER, "Nieuw"), { recursive: true });
+    workspaces.push({ id: "nieuw", path: join(brain, PROJECTS_FOLDER, "Nieuw") });
     expect(activity.brainOf("nieuw")).toBe("mijn");
     expect(activity.brainOf("onbekend")).toBe(null);
   } finally {

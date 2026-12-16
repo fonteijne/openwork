@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
 import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
@@ -277,8 +277,8 @@ describe("wat er meegaat (persoonlijk brein)", () => {
       await mkdir(join(team, "kennis"), { recursive: true });
       await writeFile(join(team, "AGENTS.md"), "# Team\n");
       await writeFile(join(team, "kennis", "notitie.md"), "# Van het team\n");
-      await mkdir(join(a.path, "10 Projects", "Alfa"), { recursive: true });
-      const shared = join(a.path, "10 Projects", "Alfa", "_gedeeld");
+      await mkdir(join(a.path, PROJECTS_FOLDER, "Alfa"), { recursive: true });
+      const shared = join(a.path, PROJECTS_FOLDER, "Alfa", "_gedeeld");
       if (kind === "een link") await symlink(team, shared, "dir");
       else {
         await mkdir(join(shared, "kennis"), { recursive: true });

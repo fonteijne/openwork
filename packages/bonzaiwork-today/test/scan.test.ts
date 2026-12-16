@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import { appendTodoLine, lineOf, markdownFiles, removeTodo, scanBrain, todosInText, withTodoDone } from "../src/scan.ts";
 
 /**
@@ -29,7 +31,7 @@ test("Vandaag volgt de koppeling _gedeeld in een werkmap niet", async () => {
   const clone = join(root, "state", "shared", "ws_alfa");
   await put(clone, { "AGENTS.md": "# Team\n", "taken.md": "- [ ] offerte versturen\n", "kennis/notitie.md": "- [ ] lijst bijwerken @bram\n" });
   await put(personal, { "taken.md": "- [ ] boodschappen\n", "10 Projects/Alfa/Alfa.md": "- [ ] kick-off plannen\n" });
-  await symlink(clone, join(personal, "10 Projects", "Alfa", "_gedeeld"), process.platform === "win32" ? "junction" : "dir");
+  await symlink(clone, join(personal, PROJECTS_FOLDER, "Alfa", "_gedeeld"), process.platform === "win32" ? "junction" : "dir");
 
   const files = await markdownFiles(personal, [], []);
   expect(files).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
