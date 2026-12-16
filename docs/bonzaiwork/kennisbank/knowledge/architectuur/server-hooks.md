@@ -88,6 +88,15 @@ als job. Weghalen van de gedeelde laag haalt eerst de contextlaag weg en gooit d
 host-token. De derde, `GET /bonzaiwork/brains/:workspaceId/files`, geeft de bestanden van de gedeelde laag voor het
 tabblad Bestanden van de app: wat het team vastlegde, zonder koppelingen te volgen.[^afwijkingen]
 
+## Een server met een nieuwe sleutel
+
+Twee routes van de breinenhook zetten de sleutel van een server vast, en beide vragen het host-token:
+`POST /bonzaiwork/brains/trust-host` voor een server die nog niemand kent, en `POST /bonzaiwork/brains/:workspaceId/host-key`
+voor een brein waarvan de status `host_changed` meldt. `trust-host` weigert een server waarvoor ssh al een sleutel kent
+(`409 host_known`). De status geeft bij `host_changed` de vingerafdrukken die de server nu aanbiedt en die bekend waren
+(`errorData.hostKeys`), en vraagt dat op de achtergrond na: een statusvraag wacht er niet op. Zie
+[De gebruiker bevestigt een nieuwe sleutel van de server](../besluiten/breinen/sleutel-van-de-server-bevestigen.md).[^contract]
+
 ## Delen met het team
 
 Voor `/delen` ([Delen met het team](delen.md)) heeft de breinenhook een hulpmiddel en twee routes.[^afwijkingen]
@@ -138,9 +147,10 @@ akkoord op een deelvoorstel; een alleen-lezen-installatie krijgt `403 read_only`
 
 De taken en de breinen importeren elkaar niet. De breinenhook geeft de takenhook via `todayAccess` de projecten (elke
 workspace direct in `10 Projects/` van het persoonlijke brein), het project van een chat (uit de engine) en `share`, de
-ene ingang naar het team (`shareToTeam`). De types van een actie staan daarom in beide pakketten; de typecheck van
-`packages/bonzaiwork-server-hooks` houdt ze gelijk. De tabel van foutcodes staat ook twee keer (`teamActionError` en
-`shareFailure`).[^today][^pakket]
+ene ingang naar het team (`shareToTeam`). De types van een actie staan daarom in beide pakketten; de types van een actie, de soorten en de tabel van foutcodes
+(`teamActionError`) staan één keer, in `@bonzaiwork/policy` (G95); de brein-routes en Vandaag (`shareFailure`) gebruiken
+dezelfde tabel. De breinenhook geeft Vandaag ook `check` (`checkToTeam`): de regels van het delen op een regel, zonder
+te versturen (G94).[^today][^pakket]
 
 ## De bestanden van de server
 
@@ -155,10 +165,11 @@ voorstelkaarten van voorkeuren) en `shares.json` (de deelvoorstellen). Bij de st
 - Houdt `shares.json` een voorstel dat deze versie niet kan lezen, dan gaat het hele bestand eerst zo opzij en gaat de
   rest door.
 
-Voor de gebruiker betekent een onleesbaar `brains.json` dat de server met een lege lijst start: alle breinen zijn weg
-uit de app, ook het persoonlijke, tot ze opnieuw worden toegevoegd. Zonder persoonlijk brein stuurt de app naar het
-eerste scherm (`needsFirstStart`). De mappen en klonen staan nog op schijf, en de oude lijst staat in het bestand
-ernaast. Een herstelweg in de app is er nog niet.[^afwijkingen]
+Elke geslaagde schrijfactie zet dezelfde lijst ook in `brains.json.laatste-goede`. Is `brains.json` bij de start onleesbaar,
+dan gaat hij opzij en gebruikt de server die laatste goede versie en schrijft hem meteen terug. Hij raadt nooit uit de
+mappen welke breinen er waren ([De lijst van breinen komt terug uit de laatste goede versie](../besluiten/breinen/lijst-van-breinen-herstellen.md)).
+`GET /bonzaiwork/brains` meldt wat de start vond in `storage`, per bestand een code (`restored`, `lost`, `kept_aside`,
+`not_saved`); de app meldt het één keer.[^afwijkingen][^contract]
 
 ## De contextlaag en de regels van de engine
 
@@ -239,7 +250,9 @@ in plaats van twee keer geschreven:[^policy]
 | `isAuthorEmail` | het e-mailadres van de auteur: iets voor en na één `@`, zonder spaties; de server weigert al het andere en de app keurt hetzelfde |
 
 Ook `SHARED_FOLDER` (`_gedeeld`) staat er, en `TEAM_ACTION_TITLES`, de vaste titels van de acties zonder kaart waaruit
-`kind` volgt.
+`kind` volgt (`TeamActionKind`). Het bestand `team-action.ts` van het pakket zet daar ook de rest van de acties zonder
+kaart neer: `TeamAction`, de uitkomsten (`TeamActionResult`, `TeamActionCheck`) en `teamActionError`, de ene tabel die een
+uitkomst vertaalt naar een status en een foutcode (G95).
 
 ## Rechten
 
@@ -266,13 +279,15 @@ leest.[^feedback]
 - [Na een herstart staat alles wat onderweg was weer open](../besluiten/breinen/na-herstart-weer-open.md)
 - [Wat de gebruiker goedkeurde, verlaat de lijst nooit zonder kopie](../besluiten/breinen/goedgekeurd-nooit-zonder-kopie.md)
 - [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](../besluiten/breinen/actie-zonder-kaart-wacht-niet.md)
+- [De gebruiker bevestigt een nieuwe sleutel van de server](../besluiten/breinen/sleutel-van-de-server-bevestigen.md)
+- [De lijst van breinen komt terug uit de laatste goede versie](../besluiten/breinen/lijst-van-breinen-herstellen.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5).
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5), G82, G89, G95, G96, G113 (fase 8).
 [^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag; alinea "Acties zonder kaart".
 [^fase7]: Fase 7, besluiten van de regie, ronde 3a (de server geeft bij elke toestand een code), en afwijkingen B32.
 [^contract]: Frontend-contract §7.5, "Codes voor de zinnen van de app (fase 7, B1.3)" en de routes voor geschiedenis en taken.
