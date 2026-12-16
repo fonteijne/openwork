@@ -21,7 +21,7 @@ import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, Start
 import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
-import { useTeamTick } from "./team-tick";
+import { useTick } from "./team-tick";
 import { TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
@@ -41,11 +41,11 @@ function TaskItem(props: {
   layered: ReadonlySet<string>;
   /** This to-do is also the "Start hier" card above the buckets. */
   isStart: boolean;
-  /** Right before the tick: the list moves focus on once this row leaves (S5). */
+  /** Right before the row can leave (an own tick at once, one of the team once it is sent): the list moves focus on once it left (S5, B2). */
   onTick: () => void;
   rowRef: (element: HTMLLIElement | null) => void;
 }) {
-  const team = useTeamTick();
+  const team = useTick();
   const [asking, setAsking] = useState(false);
   const { row } = props;
   const { todo } = row;
@@ -54,23 +54,14 @@ function TaskItem(props: {
   const waiting = todo.dueKind === "waiting";
   const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
   const shareable = canShareTodo(todo, props.layered);
-  // A tick of the team leaves the list after it is sent: then focus moves on, as after an own one (B2).
   const sending = tick?.state === "sending";
-  const { onTick } = props;
-  useEffect(() => {
-    if (sending) onTick();
-    // Only the moment it is sent counts; `onTick` is a new function each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sending]);
   return (
     <li ref={props.rowRef} className={ROW} data-testid="task-row" data-layer={todo.layer}>
       <Checkbox
         checked={tick?.done ?? false}
         disabled={team.busy || sending}
-        onCheckedChange={() => {
-          if (todo.layer === "own") props.onTick();
-          team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true);
-        }}
+        // The row leaves the list: an own one at once, one of the team once it is sent; then focus moves on (S5, B2).
+        onCheckedChange={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
         label={copy.today.checkOff(todo.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
@@ -188,21 +179,25 @@ function LayerSection(props: { group: LayerGroup; projects: ReadonlyMap<string, 
  */
 function useTickFocus(keys: readonly string[]) {
   const rows = useRef(new Map<string, HTMLLIElement>());
-  const pending = useRef<{ key: string; index: number; at: number } | null>(null);
+  const pending = useRef<{ key: string; at: number } | null>(null);
+  // The list as it stood before this one: where the row was that left.
+  const before = useRef(keys);
   useEffect(() => {
+    const previous = before.current;
+    before.current = keys;
     const tick = pending.current;
     if (!tick || keys.includes(tick.key)) return;
     pending.current = null;
     const active = document.activeElement;
     if (Date.now() - tick.at > TICK_FOCUS_MS || (active && active !== document.body)) return;
-    const next = keys[Math.min(tick.index, keys.length - 1)];
+    const next = keys[Math.min(Math.max(0, previous.indexOf(tick.key)), keys.length - 1)];
     const box = next ? rows.current.get(next)?.querySelector<HTMLElement>('[role="checkbox"]') : null;
     if (box) box.focus();
     else document.querySelector<HTMLElement>("[data-page-title]")?.focus();
   }, [keys]);
   return {
     onTick: (key: string) => {
-      pending.current = { key, index: keys.indexOf(key), at: Date.now() };
+      pending.current = { key, at: Date.now() };
     },
     rowRef: (key: string, element: HTMLLIElement | null) => {
       if (element) rows.current.set(key, element);
@@ -212,7 +207,7 @@ function useTickFocus(keys: readonly string[]) {
 }
 
 function DoneItem(props: { entry: DoneEntry }) {
-  const team = useTeamTick();
+  const team = useTick();
   const { entry } = props;
   const tick = team.ticks[entry.todoId] ?? null;
   // Open again: the row shows it at once; for the team it goes after five seconds (T1).

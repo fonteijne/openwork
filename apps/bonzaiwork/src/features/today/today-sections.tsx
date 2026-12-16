@@ -22,8 +22,9 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { useTeamTick } from "../tasks/team-tick";
+import { useTick } from "../tasks/team-tick";
 import { TeamTickState } from "../tasks/team-tick-state";
+import { useTodayAction } from "./today-action";
 import { addTargets, FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
 
 /**
@@ -55,26 +56,6 @@ function useStartChat() {
   };
 }
 
-/** One busy flag; a failure is a toast in the server's own sentence. */
-export function useTodayAction() {
-  const refresh = useRefreshToday();
-  const [busy, setBusy] = useState(false);
-  const act = async (task: () => Promise<unknown>, done?: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await task();
-      if (done) toast(done);
-      await refresh();
-    } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, act };
-}
-
 /**
  * The project a to-do belongs to (`projectId`), else Mijn agent; the same for an own to-do and one of
  * the team. `inherit` takes the surrounding colour (a quiet second line).
@@ -95,11 +76,10 @@ export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Pro
  * `layer` null is a to-do the overview does not hold, and waits like one of the team (A1).
  */
 function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }) {
-  const { busy, act } = useTodayAction();
-  const team = useTeamTick();
-  const tick = team.ticks[todo.todoId] ?? null;
-  const done = () => team.tick(todo, true);
-  return { busy: busy || team.busy, act, tick, done, undo: () => team.undo(todo.todoId) };
+  const ticking = useTick();
+  const tick = ticking.ticks[todo.todoId] ?? null;
+  const done = () => ticking.tick(todo, true);
+  return { busy: ticking.busy, act: ticking.act, tick, done, undo: () => ticking.undo(todo.todoId) };
 }
 
 // ---------------------------------------------------------------------------

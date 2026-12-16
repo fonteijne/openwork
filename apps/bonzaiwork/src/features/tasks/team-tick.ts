@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
@@ -6,8 +5,8 @@ import { useRefreshToday } from "~/backend/queries";
 import type { TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
-import { errorText } from "~/lib/errors";
 
+import { useTodayAction } from "../today/today-action";
 import { isListStale, teamErrorText } from "./team-errors";
 
 /**
@@ -89,41 +88,33 @@ export function teamTicks(): Readonly<Record<string, TeamTick>> {
  * line; A2). It chooses by the to-do's group: an own to-do goes at once; one of the team, or one whose
  * group is not known (`null`: a to-do the overview does not hold), waits five seconds. A click while it
  * waits is the way back. What the closure holds (the backend, the query client) outlives the page.
+ * `onLeave` runs right before the row can leave the list: at once for an own to-do, for one of the team
+ * the moment it is sent. `act` and `busy` are the card's one action (`useTodayAction`), shared with it.
  */
-export function useTeamTick() {
+export function useTick() {
   const backend = useBackend();
   const refresh = useRefreshToday();
   const ticks = useTickStore((state) => state.ticks);
-  const [busy, setBusy] = useState(false);
+  const { busy, act } = useTodayAction();
   const toastFor = (done: boolean) => (done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
 
-  const own = async (todoId: string, done: boolean) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await backend.today.setDone(todoId, done);
-      toast(toastFor(done));
-      await refresh();
-    } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const tick = (todo: { todoId: string; text: string; layer: TodoLayer | null }, done: boolean): void => {
+  const tick = (todo: { todoId: string; text: string; layer: TodoLayer | null }, done: boolean, onLeave?: () => void): void => {
     if (useTickStore.getState().ticks[todo.todoId]) {
       undoTeamTick(todo.todoId);
       return;
     }
     if (todo.layer === "own") {
-      void own(todo.todoId, done);
+      onLeave?.();
+      void act(() => backend.today.setDone(todo.todoId, done), toastFor(done));
       return;
     }
     startTeamTick(
       { todoId: todo.todoId, text: todo.text, done },
       {
-        send: () => backend.today.setDone(todo.todoId, done),
+        send: () => {
+          onLeave?.();
+          return backend.today.setDone(todo.todoId, done);
+        },
         sent: async () => {
           toast(toastFor(done));
           await refresh();
@@ -135,5 +126,5 @@ export function useTeamTick() {
       },
     );
   };
-  return { ticks, busy, tick, undo: undoTeamTick };
+  return { ticks, busy, act, tick, undo: undoTeamTick };
 }
