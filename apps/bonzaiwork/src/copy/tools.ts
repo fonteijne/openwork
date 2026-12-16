@@ -38,8 +38,8 @@ export const toolsCopy = {
   brainWrite: ["Schreef bij je agent:", "Schrijft bij je agent:"] satisfies Tense,
   preference: ["Stelde een voorkeur voor", "Stelt een voorkeur voor"] satisfies Tense,
   /** `brein_delen` (A45): an offer to share, never a tool name. A failure says so in its own words. */
-  shareOffer: ["Maakte een deelvoorstel", "Maakt een deelvoorstel"] satisfies Tense,
-  shareOfferFailed: "Deelvoorstel niet gelukt",
+  shareOffer: ["Stelde voor om te delen", "Stelt voor om te delen"] satisfies Tense,
+  shareOfferFailed: "Voorstel om te delen niet gelukt",
   read: ["Las", "Leest"] satisfies Tense,
   aFile: "een bestand",
   write: ["Schreef", "Schrijft"] satisfies Tense,

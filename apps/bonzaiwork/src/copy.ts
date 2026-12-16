@@ -1291,9 +1291,9 @@ export const copy = {
     hostChanged: {
       state: (host: string) => `De server ${host} meldt zich met een andere code dan BonzaiWork kende. Vertrouw hem alleen als je beheerder zegt dat de nieuwe code de goede is.`,
       /** Nothing was offered: there is nothing to confirm, the administrator has to look (G96). */
-      nothingOffered: (host: string) => `De server ${host} meldt zich anders dan BonzaiWork hem kende en geeft nu geen code. Vraag je beheerder wat er aan de hand is; tot dan wordt er niets bijgewerkt.`,
+      nothingOffered: (host: string) => `De server ${host} meldt zich anders dan BonzaiWork hem kende en geeft nu geen code. Vraag je beheerder de server na te kijken; tot dan wordt er niets bijgewerkt.`,
       /** `errorData` is null while the server checks the keys in the background (a few seconds; G96). */
-      checking: "De server meldt zich met een andere code dan BonzaiWork kende. Tot dat is nagekeken, wordt er niets bijgewerkt.",
+      checking: "De server meldt zich met een andere code dan BonzaiWork kende. BonzaiWork vraagt de code nu op; tot dan wordt er niets bijgewerkt.",
       title: (host: string) => `Server ${host} vertrouwen?`,
       body: "Vertrouw deze server alleen als je beheerder je dezelfde code gaf. Daarna werkt BonzaiWork weer met deze server; de code die BonzaiWork kende vervalt.",
       offered: "Code die de server nu geeft",
@@ -1636,7 +1636,7 @@ export const copy = {
       unsafe_path: (outcome: ShareProblemData) => `Niet gedeeld: ${outcome.note ?? "een notitie"} kan niet op die plek bij het team staan. Vraag de agent een andere plek te kiezen.`,
       too_large: (outcome: ShareProblemData) => `Niet gedeeld: ${outcome.note ?? "een notitie"} is te groot om te delen.`,
       secret: (outcome: ShareProblemData) =>
-        `Niet gedeeld: in ${outcome.note ?? "een notitie"} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
+        `Niet gedeeld: in ${outcome.note ?? "een van de notities"} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
       not_clean: `Niet gedeeld: de ${TEAM_KNOWLEDGE} van dit project kon niet worden bijgewerkt. Kijk bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`,
       /** A lock, not a failure (A41, DESIGN.md C5): who can change it. */
       read_only: "Niet gedeeld: je mag niets delen met het team van dit project. De beheerder van het team kan dat aanzetten.",

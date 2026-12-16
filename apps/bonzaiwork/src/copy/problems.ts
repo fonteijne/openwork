@@ -29,7 +29,7 @@ export const problemCopy = {
       not_found: "Op deze link staat niets. Controleer de link, of vraag je beheerder om de goede.",
       unreachable: "De server van deze link is niet bereikbaar. Probeer het later opnieuw.",
       offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
-      host_changed: "De server van deze link meldt zich met een andere code dan op deze computer bekend is. Je beheerder moet dit eerst op deze computer in orde maken; daarna kun je de link opnieuw testen.",
+      host_changed: "De server van deze link meldt zich met een andere code dan op deze computer bekend is. Vraag je beheerder de server na te kijken; daarna kun je de link opnieuw testen.",
       ssh_missing: MISSING_PART,
     } satisfies Record<string, string>,
     /** Problems that are a lock, not a failure. */
@@ -49,7 +49,7 @@ export const problemCopy = {
       /** An empty place that refuses what BonzaiWork sets up there (A14). */
       read_only: "Op deze link laat je team BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.",
       host_unknown: "BonzaiWork kent de server van deze link nog niet. Test de link opnieuw, en vertrouw de server alleen als je beheerder zegt dat het de goede is.",
-      host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
+      host_changed: "De server van je team meldt zich met een andere code dan BonzaiWork kende. Vraag je beheerder de server na te kijken.",
       rejected: "Iemand anders wijzigde net iets bij je team. Probeer het zo opnieuw.",
       ssh_missing: MISSING_PART,
       cancelled: `Het toevoegen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
@@ -65,7 +65,7 @@ export const problemCopy = {
    */
   status: {
     sentences: {
-      host_changed: "De server meldt zich met een andere code dan BonzaiWork kende. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
+      host_changed: "De server meldt zich met een andere code dan BonzaiWork kende. Vraag je beheerder de server na te kijken; tot dan wordt er niets bijgewerkt.",
       host_unknown: "BonzaiWork kent de server van je team op deze computer niet meer. Vraag je beheerder of het de goede is; tot dan wordt er niets bijgewerkt.",
       /** Usually someone else was first; it can also last (the server keeps refusing): then the administrator helps. */
       rejected: "De wijziging werd net geweigerd, meestal omdat iemand anders tegelijk iets wijzigde. Opnieuw proberen helpt meestal; blijft het misgaan, vraag dan je beheerder om hulp.",
@@ -138,18 +138,18 @@ export const problemCopy = {
       },
       not_saved: "Wijzigingen worden niet bewaard",
     },
-    restored: `BonzaiWork kon niet lezen welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Het gebruikt de laatste goede versie; er is niets verloren.`,
+    restored: `BonzaiWork kon niet lezen welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld, en werkt nu met de laatste goede versie. Er is niets verloren.`,
     kept_aside: {
-      "shares.json": "Je open voorstellen om te delen waren niet meer te lezen en zijn weg. Wil je nog iets delen, vraag het de agent opnieuw.",
-      "proposals.json": "Open voorstellen voor je voorkeuren waren niet meer te lezen en zijn weg. Je voorkeuren zelf staan er nog.",
+      "shares.json": "Ze waren niet meer te lezen. Wil je nog iets delen, vraag het de agent opnieuw.",
+      "proposals.json": "Ze waren niet meer te lezen. Je voorkeuren zelf staan er nog.",
     },
     not_saved: {
-      "brains.json": `BonzaiWork kan nu niet bewaren welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Start de app opnieuw; wat je tot dan aan je ${TEAM_KNOWLEDGE} of Mijn agent verandert, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.`,
-      "shares.json": "BonzaiWork kan de voorstellen om te delen nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.",
-      "proposals.json": "BonzaiWork kan de voorstellen voor je voorkeuren nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.",
+      "brains.json": `BonzaiWork kan nu niet bewaren welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Wat je nu aan je ${TEAM_KNOWLEDGE} of Mijn agent verandert, gaat verloren. Start de app opnieuw. Blijft deze melding staan, vraag dan je beheerder om hulp.`,
+      "shares.json": "BonzaiWork kan de voorstellen om te delen nu niet bewaren. Wat je nu beslist, gaat verloren. Start de app opnieuw. Blijft deze melding staan, vraag dan je beheerder om hulp.",
+      "proposals.json": "BonzaiWork kan de voorstellen voor je voorkeuren nu niet bewaren. Wat je nu beslist, gaat verloren. Start de app opnieuw. Blijft deze melding staan, vraag dan je beheerder om hulp.",
     },
-    /** At the first start, after `lost`: the folders are still there, so adding again brings everything back. */
-    lost: `BonzaiWork kon niet lezen welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Je mappen en notities staan er nog. Maak hieronder een project; Mijn agent maakt BonzaiWork daarbij weer zelf. Voeg daarna bij je projecten de ${TEAM_KNOWLEDGE} opnieuw toe; dan is alles terug.`,
+    /** At the first start, after `lost`: only the state, in two sentences (P1); the form below is the way on. */
+    lost: `BonzaiWork kon je ${TEAM_KNOWLEDGE} en de instellingen van Mijn agent niet lezen. Je mappen en notities staan er nog.`,
   },
 
   /** Why the team knowledge is not (wholly) in the project (a brain's `link.blockedBy`, A29). */
