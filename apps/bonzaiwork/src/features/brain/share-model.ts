@@ -267,9 +267,11 @@ export function noteRef(path: string): string {
 }
 
 /** The sentence for a problem; a code this app does not know, or none, reads as "unknown" (never a blank). */
-export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"]): string {
-  const sentence = copy.share.problem[problem ?? "unknown"];
+export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"], notes: readonly ShareNote[] = []): string {
   const path = outcome?.path ?? null;
+  // A conflict on a note that was new: the team got a note by that name, nobody changed this one.
+  const isNew = problem === "conflict" && path !== null && notes.some((note) => note.path === path && note.previous === null);
+  const sentence = isNew ? copy.share.problem.conflictNew : copy.share.problem[problem ?? "unknown"];
   return typeof sentence === "string" ? sentence : sentence({ note: path === null ? null : noteRef(path), by: outcome?.by ?? null });
 }
 
@@ -293,7 +295,7 @@ export function shareNotice(share: ShareProposal): ShareNotice | null {
     case "failed": {
       const problem = share.outcome?.problem ?? null;
       const blocked = problem !== null && copy.share.blocked.includes(problem);
-      return { tone: blocked ? "blocked" : "problem", text: problemText(problem, share.outcome), kept: keptText(share.outcome), canWithdraw: false };
+      return { tone: blocked ? "blocked" : "problem", text: problemText(problem, share.outcome, share.notes), kept: keptText(share.outcome), canWithdraw: false };
     }
     case "open":
     case "sharing":

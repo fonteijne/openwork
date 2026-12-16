@@ -149,6 +149,13 @@ describe("shareNotice", () => {
     expect(shareNotice(share({ state: "waiting", waitingFor: "layer" }))).toMatchObject({ tone: "waiting", text: copy.share.waiting.layer, canWithdraw: true });
   });
 
+  it("zegt bij een conflict op een nieuwe notitie dat het team intussen een notitie met die naam heeft, niet dat iemand haar wijzigde (review-c 11)", () => {
+    const fresh = { path: "10 Projects/Alfa/Nieuw.md", content: "x\n", previous: null, appends: false };
+    const notice = shareNotice(share({ state: "conflict", notes: [fresh], outcome: outcome({ problem: "conflict", path: fresh.path, by: "Een collega" }) }));
+    expect(notice?.text).toBe(copy.share.problem.conflictNew({ note: "'Nieuw'", by: "Een collega" }));
+    expect(notice?.text).not.toContain("wijzigde");
+  });
+
   it("heeft een eigen zin na een herstart, met waar de eigen kopie staat (A49, A42)", () => {
     const notice = shareNotice(share({ state: "failed", outcome: outcome({ problem: "restarted", keptIn: "Niet gedeeld/20261216-0336-12" }) }));
     expect(notice?.text).toBe(copy.share.problem.restarted);
@@ -164,7 +171,7 @@ describe("shareNotice", () => {
   });
 
   it("noemt bij een conflict wie, welke notitie en waar de eigen versie staat", () => {
-    const conflict = share({ state: "conflict", outcome: outcome({ problem: "conflict", path: "10 Projects/Alfa/Overleg.md", by: "De boekhouder", keptIn: "Niet gedeeld/2026-12-15 10.30" }) });
+    const conflict = share({ state: "conflict", notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "Tekst\n", previous: "Oud\n", appends: false }], outcome: outcome({ problem: "conflict", path: "10 Projects/Alfa/Overleg.md", by: "De boekhouder", keptIn: "Niet gedeeld/2026-12-15 10.30" }) });
     const notice = shareNotice(conflict);
     expect(notice?.tone).toBe("problem");
     expect(notice?.text).toContain("De boekhouder");
