@@ -165,8 +165,11 @@ describe("demo: de schakelaar ?delen=", () => {
   it("conflict: een collega wijzigde een notitie net eerder, niets gedeeld, de eigen versie staat apart", async () => {
     const { demo, result } = await accept("?delen=conflict");
     expect(result.state).toBe("conflict");
-    expect(result.outcome).toMatchObject({ problem: "conflict", by: expect.any(String), path: expect.stringContaining("Index.md"), later: false });
-    expect(result.outcome?.keptIn).toMatch(/^Niet gedeeld\//);
+    // Op de notitie zelf, nooit op de inhoudsopgave: die voegt de server altijd samen (A42).
+    expect(result.outcome).toMatchObject({ problem: "conflict", by: expect.any(String), later: false });
+    expect(result.outcome?.path).not.toContain("Index.md");
+    // De map zoals de server hem schrijft: het moment in UTC, tot op de seconde (A42).
+    expect(result.outcome?.keptIn).toMatch(/^Niet gedeeld\/\d{8}-\d{6}$/);
     expect(demo.sharedContent(DEMO_BRAINS.offertes, "_gedeeld/10 Projects/Offertes 2026/Resources/Meetings/2026-12-15 Overleg.md")).toBeNull();
   });
 

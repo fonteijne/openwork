@@ -12,17 +12,22 @@ import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { navigate } from "~/lib/router";
 
+import { authorProblems } from "./model";
+
 function Author() {
   const backend = useBackend();
   const client = useQueryClient();
   const author = useBrainAuthor();
-  const current = author.data?.author ?? author.data?.suggested ?? null;
+  // Never filled in beforehand (C6): what is set, or what the person types.
+  const current = author.data?.author ?? null;
   const [name, setName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shownName = name ?? current?.name ?? "";
   const shownEmail = email ?? current?.email ?? "";
   const changed = shownName.trim() !== (author.data?.author?.name ?? "") || shownEmail.trim() !== (author.data?.author?.email ?? "");
+  // What keeps "Opslaan" off, under its field (A46); only once something is typed, an empty form is no mistake.
+  const problems = authorProblems(shownName, shownEmail);
 
   const save = async () => {
     setBusy(true);
@@ -47,11 +52,21 @@ function Author() {
         void save();
       }}
     >
-      <Field label={copy.brain.authorName}>{(id) => <Input id={id} value={shownName} onChange={(event) => setName(event.target.value)} autoComplete="name" />}</Field>
-      <Field label={copy.brain.authorEmail}>{(id) => <Input id={id} type="email" value={shownEmail} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />}</Field>
-      <Button type="submit" variant="secondary" disabled={busy || !changed || !shownName.trim() || !shownEmail.includes("@")}>
+      <Field label={copy.brain.authorName} error={changed ? problems.name : null}>
+        {(id, describedBy) => <Input id={id} aria-describedby={describedBy} value={shownName} onChange={(event) => setName(event.target.value)} autoComplete="name" />}
+      </Field>
+      <Field label={copy.brain.authorEmail} error={changed ? problems.email : null}>
+        {(id, describedBy) => <Input id={id} aria-describedby={describedBy} type="email" value={shownEmail} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />}
+      </Field>
+      <Button type="submit" variant="secondary" disabled={busy || !changed || !problems.ok}>
         {copy.settings.save}
       </Button>
+      {/* A name typed but not saved yet says so, and what the team sees (A47). */}
+      {changed && problems.ok ? (
+        <p className="text-xs text-muted-foreground sm:col-span-3" data-testid="author-unsaved">
+          {copy.brain.authorUnsaved}
+        </p>
+      ) : null}
     </form>
   );
 }

@@ -487,22 +487,17 @@ export type BrainStatus = {
   behind: number;
   lastSyncAt: number | null;
   conflictFiles: string[];
-  conflictBy: string | null;
   /** Both versions stand in the conflicting notes, for a chat to merge. */
   merging: boolean;
   /** Dutch, from the server: only for behind "Technische details", and as the instruction of a chat that fixes the notes. */
   error: string | null;
   /**
-   * Why it stopped, as a code (fase 7, B1.3): the app picks its own sentence for it (copy/problems.ts). Null
-   * when nothing stopped it, or for a server that does not send one yet.
+   * Why it stopped, as a code (fase 7, B1.3; the server's `errorCode`): the app picks its own sentence for it
+   * (copy/problems.ts), with `errorData` in its places. Null when nothing stopped it.
    */
-  problem?: string | null;
-  /** The link as the user pasted it (A21); null when the server does not keep it: the app then shows `remote` in https form. */
-  link?: string | null;
-  /** Werkwijzen of the team that BonzaiWork does not load because they run something (A27, P16): their names. */
-  skipped?: string[];
-  /** Where what was changed by hand in the team's copy is kept, in the own files (A28, P18); null when nothing is. */
-  kept?: string | null;
+  errorCode: string | null;
+  /** What the sentence of `errorCode` is about; null without. */
+  errorData: BrainErrorData | null;
   /** The error is about the folder's git setup: "Herstellen" puts it back; any other error takes "Opnieuw proberen". */
   repairable: boolean;
   /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
@@ -512,8 +507,42 @@ export type BrainStatus = {
    * (its header cannot be read, such as `---yaml` or a mark before it) or `runs_code` (it runs something).
    */
   unshared: { path: string; reason: UnsharedReason }[];
+  /** The server's sentences for `notices`: only a fall-back behind "Technische details". */
   warnings: string[];
+  /** Advice that blocks nothing, as codes (B1.3): the app says each in its own sentence. */
+  notices: BrainNotice[];
   excluded: string[];
+};
+
+/** The data of a status's `errorCode` (frontend-contract, "Codes voor de zinnen van de app"). */
+export type BrainErrorData = {
+  secrets?: { path: string; reason: string; line: number | null }[];
+  paths?: string[];
+  path?: string;
+  refusal?: string;
+  limitBytes?: number;
+  count?: number;
+  found?: { files: number; bytes: number };
+  limit?: { files: number; bytes: number };
+};
+
+/** Advice beside a brain (B1.3): copies kept apart (`folder` relative to the brain or the werkmap), or a way back that was not taken. */
+export type BrainNotice =
+  | { code: "kept_copies" | "kept_shared"; folder: string }
+  | { code: "not_restored" | "not_reverted" | "revert_conflict" };
+
+/** Why a werkwijze of the team is not loaded (A27): it runs something, is no plain text, too large or too many, or its name. */
+export type SkippedReason = "runs_shell" | "reference" | "config_variable" | "not_text" | "link" | "head" | "too_large" | "too_many" | "name" | "name_taken" | "no_skill_md";
+
+/**
+ * How the team knowledge was last linked into the werkmap (A27, A29); null for Mijn agent and before the first link.
+ * `blockedBy`: why it is not linked (`link_taken`: an own folder `_gedeeld` is in the way) or not wholly
+ * (`config_invalid`: the werkmap's settings file cannot be read).
+ */
+export type BrainLink = {
+  state: "linked" | "unlinked" | "blocked";
+  blockedBy: "link_taken" | "config_invalid" | null;
+  skipped: { kind: "skill" | "command"; name: string; reason: SkippedReason }[];
 };
 
 export type HarnessItemKind = "skill" | "command" | "agent";
@@ -532,14 +561,16 @@ export type HarnessInfo = {
  * personal: the Mijn agent folder (shown on Mijn agent). project: the clone of the shared layer;
  * technical, the app never shows or opens it.
  */
-export type Brain = { projectId: string; path: string; status: BrainStatus };
+export type Brain = { projectId: string; path: string; status: BrainStatus; link: BrainLink | null };
 
-/** `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to the app). */
+/** What made a change, as the server names it (B1.5, A9, A34): the app makes the line from it and the note's name. */
+export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
+
 /**
- * `kind`: what made the change when the user did not (fase 7, A9, B1.5), such as `project_created`; the app then
- * names it in its own words. Null for a change by the user or a chat, or a server that does not send it.
+ * One change. `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to
+ * the app). `kind`: null for a turn of a chat, a share from a card or anything else, whose title shows as it is.
  */
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean; kind?: string | null };
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; mine: boolean; kind: HistoryKind | null };
 
 /** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
 export type BrainHistoryLayer = "own" | "shared";
@@ -574,7 +605,7 @@ export type HistoryAuthor = { name: string; email: string };
 /** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
 export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
 /** Why nothing was shared. Offline is no problem but the state "waiting". `hidden_characters`: the team's note holds a sign BonzaiWork does not let through, invisible or turning the reading direction (`path`, `line`). */
-export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "hidden_characters" | "unknown";
+export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "hidden_characters" | "restarted" | "unknown";
 /** One note as the card shows it: `path` is in the shared layer, without `_gedeeld/`; `previous` is the team's text now (null: a new note). */
 export type ShareNote = { path: string; content: string; previous: string | null; appends: boolean };
 export type ShareOutcome = {
@@ -612,6 +643,8 @@ export type ShareProposal = {
   at: number;
   state: ShareState;
   outcome: ShareOutcome | null;
+  /** What a proposal in `waiting` waits for (A48): a connection, or the team knowledge that is briefly not there. Null otherwise. */
+  waitingFor: "connection" | "layer" | null;
 };
 
 /**
@@ -884,7 +917,7 @@ export interface Backend {
      * those of sharing a to-do (offline, author_missing, refused_*, share_failed, …).
      */
     restoreShared(projectId: string, input: { commit: string; path: string; seen: string }): Promise<{ commit: string }>;
-    author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null }>;
+    author(): Promise<{ author: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
     /** Open, busy and waiting share proposals, plus what ended in the last 24 hours; of all chats. */

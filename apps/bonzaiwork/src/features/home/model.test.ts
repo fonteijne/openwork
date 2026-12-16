@@ -36,18 +36,21 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
     behind: 0,
     lastSyncAt: null,
     conflictFiles: [],
-    conflictBy: null,
     merging: false,
     error: null,
+    errorCode: null,
+    errorData: null,
     repairable: false,
     fixInNotes: false,
     unshared: [],
     warnings: [],
+    notices: [],
     excluded: [],
   },
+  link: null,
 });
 
-const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], mine });
+const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], mine, kind: null });
 
 
 describe("attentionKey", () => {

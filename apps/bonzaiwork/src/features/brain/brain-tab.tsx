@@ -12,7 +12,7 @@ import { Disclosure } from "~/components/ui/disclosure";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
-import { pick, problemCopy } from "~/copy/problems";
+import { problemCopy } from "~/copy/problems";
 import { formatDateTime, relativeTime } from "~/lib/format";
 import { fileName } from "~/lib/tools";
 
@@ -133,7 +133,7 @@ function StateLine(props: { brain: Brain }) {
  * (A27), what was kept from the team's folder (A28), and warnings, each in the app's own sentence when the
  * server names it with a code (A29, B1.3).
  */
-export function StateRows(props: { brain: Brain; project: Project; readOnly: boolean }) {
+export function StateRows(props: { brain: Brain; project: Project }) {
   const { status } = props.brain;
   const rows: React.ReactNode[] = [];
   const files = status.unshared.flatMap((item) => (item.reason === "not_markdown" || item.reason === "too_large" ? [{ path: item.path, reason: item.reason }] : []));
@@ -151,16 +151,17 @@ export function StateRows(props: { brain: Brain; project: Project; readOnly: boo
     if (item.reason !== "unreadable_header" && item.reason !== "runs_code") continue;
     rows.push(<Row key={`method:${item.path}`} label={<span className="font-normal text-foreground">{copy.brain.methodNotShared[item.reason](methodName(item.path))}</span>} />);
   }
-  const skipped = status.skipped ?? [];
+  // A werkwijze of the team that is not loaded (A27); the names behind "Technische details".
+  const skipped = props.brain.link?.skipped ?? [];
   if (skipped.length) {
     rows.push(
       <div key="skipped" className="border-b border-border py-2.5 last:border-b-0" data-testid="brain-skipped">
         <p className="text-sm text-foreground">{copy.brain.shared.skipped(skipped.length)}</p>
         <Disclosure label={copy.brain.technical.title} size="sm" panelClassName="ps-1">
           <ul className="flex flex-col gap-0.5">
-            {skipped.map((name) => (
-              <li key={name}>
-                <code className="font-mono text-xs">{name}</code>
+            {skipped.map((item) => (
+              <li key={`${item.kind}:${item.name}`}>
+                <code className="font-mono text-xs">{item.name}</code>
               </li>
             ))}
           </ul>
@@ -168,12 +169,21 @@ export function StateRows(props: { brain: Brain; project: Project; readOnly: boo
       </div>,
     );
   }
-  if (status.kept) {
-    const folder = absoluteFilePath(props.project, status.kept);
-    rows.push(<Row key="kept" label={<span className="font-normal text-foreground">{copy.brain.shared.kept}</span>} action={<OpenFolderButton path={folder} />} />);
+  // The team knowledge that is not (wholly) in the project, and what to do (A29).
+  const blockedBy = props.brain.link?.blockedBy ?? null;
+  if (blockedBy) {
+    rows.push(<Row key="blocked" label={<span className="font-normal text-foreground" data-testid="brain-link-blocked">{problemCopy.linkBlocked[blockedBy]}</span>} />);
   }
-  for (const warning of status.warnings) {
-    rows.push(<Row key={warning} label={<span className="font-normal text-muted-foreground">{pick(problemCopy.warnings, warning) ?? warning}</span>} />);
+  // Advice beside the brain, in the app's own sentence per code (B1.3); copies kept apart can be opened (A28).
+  for (const notice of status.notices) {
+    const folder = notice.code === "kept_shared" || notice.code === "kept_copies" ? notice.folder : null;
+    rows.push(
+      <Row
+        key={notice.code}
+        label={<span className="font-normal text-foreground">{problemCopy.notices[notice.code]}</span>}
+        action={folder ? <OpenFolderButton path={notice.code === "kept_shared" ? absoluteFilePath(props.project, folder) : `${props.brain.path}/${folder}`} /> : undefined}
+      />,
+    );
   }
   if (!rows.length) return null;
   return <div className="border-t border-border" data-testid="brain-state-rows">{rows}</div>;
@@ -254,7 +264,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
       <div className="flex flex-col gap-4">
         <StateLine brain={brain} />
         <BrainAttentionCard projectId={project.id} link={false} />
-        <StateRows brain={brain} project={project} readOnly={props.readOnly} />
+        <StateRows brain={brain} project={project} />
       </div>
       {shared ? <ProjectHistories projectId={project.id} readOnly={props.readOnly} shared /> : <HistorySection projectId={project.id} readOnly={props.readOnly} restorable />}
       <TechnicalDetails brain={brain} readOnly={props.readOnly} />

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CalendarClock, CircleAlert, GitMerge, HelpCircle, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
+import { CalendarClock, CircleAlert, GitMerge, HelpCircle, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
@@ -21,6 +21,7 @@ import { href, navigate } from "~/lib/router";
 import { fileName } from "~/lib/tools";
 
 import { isBrainRead } from "../brain/brain-permission";
+import { stoppedSentence } from "../brain/model";
 import { shareNotice } from "../brain/share-model";
 import { WorldCard } from "../today/world-cards";
 import { lastUserText } from "./model";
@@ -506,7 +507,7 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
   const status = props.brain?.status ?? null;
   const target = href({ name: "project-brain", projectId: project.id });
   const title = item.state === "conflict" ? copy.attention.brain.conflict : copy.attention.brain.error;
-  const sentence = item.state === "conflict" ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0) : (status?.error ?? copy.brain.states.error);
+  const sentence = item.state === "conflict" ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0) : (status ? stoppedSentence(status).sentence : copy.brain.states.error);
   const icon = item.state === "conflict" ? <GitMerge /> : <CircleAlert />;
   return (
     <Callout
@@ -610,15 +611,15 @@ function ShareAttentionCard(props: { isFocal: boolean; item: Extract<AttentionIt
       label={copy.share.label}
       decision={share.state === "open"}
       tone={notice?.tone === "problem" ? "failure" : "neutral"}
-      icon={notice?.tone === "problem" ? <CircleAlert /> : <Users />}
+      icon={notice?.tone === "problem" ? <CircleAlert /> : notice?.tone === "blocked" ? <Lock /> : <Users />}
       title={notice ? notice.text : copy.share.title(project.name)}
       state={
         <Context
           project={project}
           title={share.title}
           at={props.item.at}
-          extra={notice?.keptIn ? copy.share.keptIn(notice.keptIn) : copy.share.notes(share.notes.length)}
-          extraOwnLine={Boolean(notice?.keptIn)}
+          extra={notice?.kept ?? copy.share.notes(share.notes.length)}
+          extraOwnLine={Boolean(notice?.kept)}
         />
       }
       actions={

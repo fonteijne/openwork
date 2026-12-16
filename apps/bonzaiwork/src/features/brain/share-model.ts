@@ -1,6 +1,8 @@
 import type { HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
+import { formatDateTime } from "~/lib/format";
 
+import { TEAM_INDEX, TODO_LIST } from "./model";
 import type { DeclinedShare } from "./share-declined";
 
 /**
@@ -220,18 +222,33 @@ export function shareForChat(shares: readonly ShareProposal[], chatId: string): 
 }
 
 export type ShareNotice = {
-  tone: "done" | "waiting" | "problem" | "declined";
+  /** `blocked`: nothing went because of a lock someone else can lift (neutral ink with a lock, A41). */
+  tone: "done" | "waiting" | "problem" | "blocked" | "declined";
   text: string;
-  /** Where the person's own versions are now, relative to the project's folder; null when nothing was written there. */
-  keptIn: string | null;
+  /** Where the person's own copy is now, as a sentence with the moment in their own time; null when nothing was kept. */
+  kept: string | null;
   /** Waiting for a connection can still be taken back. */
   canWithdraw: boolean;
 };
 
+/** A note in a sentence: by its name, the team's table of contents and to-do list by what they are (W7, W27). */
+export function noteRef(path: string): string {
+  const ref = copy.share.noteRef;
+  if (path === TEAM_INDEX) return ref.index;
+  if (path === TODO_LIST) return ref.todos;
+  return ref.named(sharedNoteName(path));
+}
+
 /** The sentence for a problem; a code this app does not know, or none, reads as "unknown" (never a blank). */
 export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"]): string {
   const sentence = copy.share.problem[problem ?? "unknown"];
-  return typeof sentence === "string" ? sentence : sentence({ path: outcome?.path ?? null, line: outcome?.line ?? null, by: outcome?.by ?? null });
+  const path = outcome?.path ?? null;
+  return typeof sentence === "string" ? sentence : sentence({ note: path === null ? null : noteRef(path), by: outcome?.by ?? null });
+}
+
+/** "Je eigen kopie staat …" with the moment the outcome came, in the user's own time (A42). */
+export function keptText(outcome: ShareProposal["outcome"]): string | null {
+  return outcome?.keptIn ? copy.share.keptIn(formatDateTime(outcome.at)) : null;
 }
 
 /**
@@ -241,12 +258,15 @@ export function problemText(problem: ShareProblem | null, outcome: ShareProposal
 export function shareNotice(share: ShareProposal): ShareNotice | null {
   switch (share.state) {
     case "shared":
-      return { tone: "done", text: copy.share.done(share.notes.map((note) => sharedNoteName(note.path))), keptIn: null, canWithdraw: false };
+      return { tone: "done", text: copy.share.done(share.notes.map((note) => sharedNoteName(note.path))), kept: null, canWithdraw: false };
     case "waiting":
-      return { tone: "waiting", text: copy.share.waiting, keptIn: null, canWithdraw: true };
+      return { tone: "waiting", text: copy.share.waiting[share.waitingFor ?? "connection"], kept: null, canWithdraw: true };
     case "conflict":
-    case "failed":
-      return { tone: "problem", text: problemText(share.outcome?.problem ?? null, share.outcome), keptIn: share.outcome?.keptIn ?? null, canWithdraw: false };
+    case "failed": {
+      const problem = share.outcome?.problem ?? null;
+      const blocked = problem !== null && copy.share.blocked.includes(problem);
+      return { tone: blocked ? "blocked" : "problem", text: problemText(problem, share.outcome), kept: keptText(share.outcome), canWithdraw: false };
+    }
     case "open":
     case "sharing":
     case "rejected":
@@ -255,7 +275,7 @@ export function shareNotice(share: ShareProposal): ShareNotice | null {
 }
 
 /** The notice for a proposal the person declined: nothing went to the team (U1). */
-export const declinedNotice = (declined: Pick<DeclinedShare, "title">): ShareNotice => ({ tone: "declined", text: copy.share.declined(declined.title), keptIn: null, canWithdraw: false });
+export const declinedNotice = (declined: Pick<DeclinedShare, "title">): ShareNotice => ({ tone: "declined", text: copy.share.declined(declined.title), kept: null, canWithdraw: false });
 
 /** A line under a turn: what became of one share proposal of the chat. `share` is null for one the person declined (the server dropped it). */
 export type ShareLine = { id: string; /** When the proposal was made. */ at: number; notice: ShareNotice; share: ShareProposal | null };

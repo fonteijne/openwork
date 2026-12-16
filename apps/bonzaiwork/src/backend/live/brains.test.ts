@@ -29,27 +29,50 @@ describe("brain status", () => {
       behind: 2,
       lastSyncAt: null,
       conflictFiles: [],
-      conflictBy: null,
       merging: false,
       error: null,
-      problem: null,
-      link: null,
-      skipped: [],
-      kept: null,
+      errorCode: null,
+      errorData: null,
       repairable: false,
       fixInNotes: false,
       unshared: [],
       warnings: [],
+      notices: [],
       excluded: ["Dagboek"],
     });
   });
 
-  it("reads the codes and facts the server sends beside its sentence (fase 7: B1.3, A21, A27, A28)", () => {
+  it("reads the codes and data the server sends beside its sentence, as the server names them (fase 7: B1.3, A28)", () => {
     const status = readBrainStatus({
-      state: "error", kind: "project", problem: "host_changed", error: "De zin van de server.",
-      link: "https://gitlab.com/team/kennis", skipped: ["deploy"], kept: "_bewaard/2026-12-16",
+      state: "error", kind: "project", errorCode: "keep_too_much", error: "De zin van de server.",
+      errorData: { found: { files: 900, bytes: 10 }, limit: { files: 500, bytes: 20 }, unknown: 1 },
+      warnings: ["Een zin."], notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }, { code: "not_restored" }, { code: "nonsense" }, { code: "kept_copies" }],
     });
-    expect(status).toMatchObject({ problem: "host_changed", error: "De zin van de server.", link: "https://gitlab.com/team/kennis", skipped: ["deploy"], kept: "_bewaard/2026-12-16" });
+    expect(status).toMatchObject({
+      errorCode: "keep_too_much", error: "De zin van de server.",
+      errorData: { found: { files: 900, bytes: 10 }, limit: { files: 500, bytes: 20 } },
+      notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }, { code: "not_restored" }],
+    });
+  });
+
+  it("reads how the team knowledge is linked, per brain in the list (A27, A29)", async () => {
+    const { brains } = client({
+      "/bonzaiwork/brains": {
+        brains: [
+          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "x", name: "y", reason: "runs_shell" }] } },
+          { workspaceId: "w2", path: "/b", status: { state: "synced", kind: "personal" }, link: null },
+        ],
+      },
+    });
+    expect(await brains.list()).toMatchObject([
+      { projectId: "w1", link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }] } },
+      { projectId: "w2", link: null },
+    ]);
+  });
+
+  it("reads the kind of each change in the history; an unknown kind is none (B1.5)", async () => {
+    const { brains } = client({ "/bonzaiwork/brains/w1/history": { entries: [{ commit: "a", kind: "note_restored", files: ["x.md"] }, { commit: "b", kind: "nonsense" }] } });
+    expect((await brains.history("w1")).map((entry) => entry.kind)).toEqual(["note_restored", null]);
   });
 
   it("refuses an unknown state", () => {
@@ -137,8 +160,9 @@ describe("brains client", () => {
   });
 
   it("reads the author settings", async () => {
+    // Never a suggestion, even from a server that still sends one (C6).
     const { brains } = client({ "/bonzaiwork/brains/settings": { author: null, suggested: { name: "Jij", email: "jij@example.com" } } });
-    expect(await brains.author()).toEqual({ author: null, suggested: { name: "Jij", email: "jij@example.com" } });
+    expect(await brains.author()).toEqual({ author: null });
   });
 });
 
@@ -199,14 +223,19 @@ describe("share proposals", () => {
   it("reads the list; an empty list and an unreadable entry give nothing", async () => {
     const { brains } = client({ "/bonzaiwork/brains/shares": { shares: [wire, { id: "share_x", state: "open" }, { ...wire, id: "share_y", state: "exploded" }] } });
     // A readable entry comes through as it is on the wire.
-    expect(await brains.shares()).toEqual([wire]);
+    expect(await brains.shares()).toEqual([{ ...wire, waitingFor: null }]);
     expect(await client({ "/bonzaiwork/brains/shares": { shares: [] } }).brains.shares()).toEqual([]);
   });
 
   it("reads an outcome with its problem, and no author as null", () => {
     const outcome = { at: 9, commit: null, problem: "conflict", path: "taken.md", line: null, by: "Bram", keptIn: "Niet gedeeld/2026-12-15", later: true };
     expect(readShare({ ...wire, author: null, state: "conflict", notes: [], outcome })).toMatchObject({ author: null, state: "conflict", notes: [], outcome });
-    expect(readShare({ ...wire, state: "failed", outcome: { at: 1, problem: "nonsense" } })?.outcome).toMatchObject({ problem: null, later: false, keptIn: null });
+    // A code the app does not know reads as unknown, never as no problem (frontend-contract).
+    expect(readShare({ ...wire, state: "failed", outcome: { at: 1, problem: "nonsense" } })?.outcome).toMatchObject({ problem: "unknown", later: false, keptIn: null });
+    expect(readShare({ ...wire, state: "failed", outcome: { at: 1, problem: "restarted" } })?.outcome?.problem).toBe("restarted");
+    expect(readShare({ ...wire, state: "waiting", waitingFor: "layer" })?.waitingFor).toBe("layer");
+    expect(readShare({ ...wire, state: "waiting" })?.waitingFor).toBe("connection");
+    expect(readShare({ ...wire, state: "open", waitingFor: "layer" })?.waitingFor).toBeNull();
   });
 
   it("decides with the version and the host token, waits long, and reads the outcome", async () => {

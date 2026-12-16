@@ -17,15 +17,15 @@ let host: HTMLElement;
 let root: Root;
 
 const status = (patch: Partial<BrainStatus>): BrainStatus => ({
-  kind: "personal", state: "synced", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: Date.now(), conflictFiles: [], conflictBy: null, merging: false,
-  error: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [], ...patch,
+  kind: "personal", state: "synced", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: Date.now(), conflictFiles: [], merging: false,
+  error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], notices: [], excluded: [], ...patch,
 });
 
 /** The demo, with one brain for the chat's project in the given state, and this chat's turn in its history. */
 function backendWith(projectId: string, brain: Partial<BrainStatus>): Backend {
   const demo = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
-  const listed: Brain = { projectId, path: "/brein", status: status(brain) };
-  const turn: BrainHistoryEntry = { commit: "abc1234", author: "Jij", at: Date.now(), title: "Beurt", chatId: "c-1", files: ["notitie.md"], mine: true };
+  const listed: Brain = { projectId, path: "/brein", status: status(brain), link: null };
+  const turn: BrainHistoryEntry = { commit: "abc1234", author: "Jij", at: Date.now(), title: "Beurt", chatId: "c-1", files: ["notitie.md"], mine: true, kind: null };
   return { ...demo, brains: { ...demo.brains, list: async () => [listed], history: async () => [turn] } };
 }
 

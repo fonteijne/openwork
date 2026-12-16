@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { shareAttention, sortAttention, type AttentionItem, type ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
+import { formatDateTime } from "~/lib/format";
 import { attentionKey, attentionProjectId } from "../home/model";
 
 import { sharedNoteName, splitPath, foldedNotes, linesByTurn, shareLines, trailingWhitespace, COLLAPSE_LINES, diffLines, diffRows, noteKind, shareForChat, shareNotice, splitLines } from "./share-model";
@@ -21,6 +22,7 @@ function share(patch: Partial<ShareProposal> = {}): ShareProposal {
     at: NOW - 1000,
     state: "open",
     outcome: null,
+    waitingFor: null,
     ...patch,
   };
 }
@@ -136,11 +138,27 @@ describe("shareForChat", () => {
 describe("shareNotice", () => {
   it("zegt hoeveel notities er gedeeld zijn", () => {
     const shared = share({ state: "shared", outcome: outcome({ commit: "abc1234" }) });
-    expect(shareNotice(shared)).toEqual({ tone: "done", text: copy.share.done(["Overleg"]), keptIn: null, canWithdraw: false });
+    expect(shareNotice(shared)).toEqual({ tone: "done", text: copy.share.done(["Overleg"]), kept: null, canWithdraw: false });
   });
 
   it("zegt dat het wacht op verbinding en laat intrekken toe", () => {
-    expect(shareNotice(share({ state: "waiting" }))).toMatchObject({ tone: "waiting", text: copy.share.waiting, canWithdraw: true });
+    expect(shareNotice(share({ state: "waiting", waitingFor: "connection" }))).toMatchObject({ tone: "waiting", text: copy.share.waiting.connection, canWithdraw: true });
+  });
+
+  it("zegt waarop het wacht als de teamkennis even weg is, niet dat je offline bent (A48)", () => {
+    expect(shareNotice(share({ state: "waiting", waitingFor: "layer" }))).toMatchObject({ tone: "waiting", text: copy.share.waiting.layer, canWithdraw: true });
+  });
+
+  it("heeft een eigen zin na een herstart, met waar de eigen kopie staat (A49, A42)", () => {
+    const notice = shareNotice(share({ state: "failed", outcome: outcome({ problem: "restarted", keptIn: "Niet gedeeld/20261216-0336-12" }) }));
+    expect(notice?.text).toBe(copy.share.problem.restarted);
+    expect(notice?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
+  });
+
+  it("toont een slot in plaats van een fout als iemand anders het kan aanzetten (A41)", () => {
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "read_only" }) }))?.tone).toBe("blocked");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "no_access" }) }))?.tone).toBe("blocked");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "secret" }) }))?.tone).toBe("problem");
   });
 
   it("noemt bij een conflict wie, welke notitie en waar de eigen versie staat", () => {
@@ -148,8 +166,9 @@ describe("shareNotice", () => {
     const notice = shareNotice(conflict);
     expect(notice?.tone).toBe("problem");
     expect(notice?.text).toContain("De boekhouder");
-    expect(notice?.text).toContain("10 Projects/Alfa/Overleg.md");
-    expect(notice?.keptIn).toBe("Niet gedeeld/2026-12-15 10.30");
+    expect(notice?.text).toContain("'Overleg'");
+    expect(notice?.text).not.toContain("10 Projects");
+    expect(notice?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
   });
 
   it("valt niet om bij een mislukking zonder uitkomst of met een onbekende reden", () => {
@@ -168,14 +187,14 @@ describe("shareNotice", () => {
     const text = shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "10 Projects/Alfa/Overleg.md", line: 4 }) }))?.text ?? "";
     // Het teken staat in de notitie van het team: een collega haalt het weg, niet de agent.
     expect(text).toBe(
-      "Niet gedeeld: in 10 Projects/Alfa/Overleg.md van het team (regel 4) staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag een collega het daar weg te halen.",
+      "Niet gedeeld: in 'Overleg' van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.",
     );
     expect(text).not.toContain("agent");
     expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toBe(
-      "Niet gedeeld: in een notitie van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag een collega het daar weg te halen.",
+      "Niet gedeeld: in een notitie van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.",
     );
     // Waar de eigen versie staat, zegt de regel erbij, zoals bij de andere problemen.
-    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "_system/Index.md", line: 2, keptIn: "Niet gedeeld/x" }) }))?.keptIn).toBe("Niet gedeeld/x");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "_system/Index.md", line: 2, keptIn: "Niet gedeeld/x" }) }))?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
   });
 
   it("laat het woord uit git nergens zien", () => {

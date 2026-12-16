@@ -238,7 +238,7 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
         </div>
         <BrainAttentionCard projectId={brain.projectId} link={false} />
         {/* What does not go along to the other devices, with the reason (A30). */}
-        {props.project ? <StateRows brain={brain} project={props.project} readOnly={props.readOnly} /> : null}
+        {props.project ? <StateRows brain={brain} project={props.project} /> : null}
         <ProposalCards all />
       </div>
       {props.project ? (

@@ -1,13 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Ban, Check, CircleAlert, CloudOff, LoaderCircle, RefreshCw, Users } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Ban, Check, CircleAlert, CloudOff, LoaderCircle, Lock, RefreshCw, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { ATTENTION_KEYS, keys, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
 import { type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Chip } from "~/components/ui/chip";
 import { Field, Input } from "~/components/ui/field";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -15,8 +14,9 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { scrollerOf, scrollToTop } from "~/lib/scroller";
 
+import { authorProblems, TEAM_INDEX, TODO_LIST } from "./model";
 import { rememberDeclined, useDeclinedShares } from "./share-declined";
-import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
+import { CHANGE_WAIT_MS, diffLines, diffRows, foldedNotes, isFoldable, noteKind, sameSeen, linesByTurn, shareChanged, shareLines, shareSeen, sharedNoteName, splitPath, trailingWhitespace, type ShareLine } from "./share-model";
 
 /**
  * The card for a share proposal (delen op verzoek, fase 5; DESIGN.md T4, P9, S1, S5). What is on it
@@ -116,35 +116,54 @@ function Diff(props: { note: ShareNote }) {
   );
 }
 
+/**
+ * One line in plain words above a note (besluit C1): what it is and where it lands at the team, from its kind
+ * and path. The literal path follows small under it; the text stays the only block of what goes.
+ */
+export function noteWhat(note: ShareNote): string {
+  const what = copy.share.noteWhat;
+  const kind = noteKind(note);
+  if (kind === "appended") {
+    const added = Math.max(1, lineCount(note.content) - lineCount(note.previous ?? ""));
+    if (note.path === TEAM_INDEX) return what.index(added);
+    if (note.path === TODO_LIST) return what.todos(added);
+    return what.appended(sharedNoteName(note.path));
+  }
+  if (kind === "changed") return what.changed(sharedNoteName(note.path));
+  const { folder } = splitPath(note.path);
+  // The folder by its name, without the number a folder of a brain starts with ("30 Resources").
+  const place = folder.replace(/\/$/, "").split("/").at(-1)?.replace(/^\d+\s+/, "") ?? "";
+  return what.new(sharedNoteName(note.path), place || null);
+}
+
+const lineCount = (text: string) => text.split("\n").filter((line, index, lines) => line !== "" || index < lines.length - 1).length;
+
 function NoteView(props: { note: ShareNote; whole: boolean; open: boolean; onWhole: () => void; onOpen: () => void }) {
   const { note, whole } = props;
-  const kind = noteKind(note);
-  const { folder, name } = splitPath(note.path);
   const comparable = note.previous !== null;
   const foldable = useMemo(() => isFoldable(note, whole), [note, whole]);
   return (
     <li className="py-3 first:pt-0 last:pb-0" data-testid="share-note">
-      {/* The folders small above, the note's name large: the whole place stays readable, in one piece (U4). */}
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 break-all" data-testid="share-note-path">
-          {folder ? (
-            <span className="block text-xs text-muted-foreground" data-testid="share-note-folder">
-              {folder}
-            </span>
-          ) : null}
-          <span className="block text-base font-semibold leading-snug text-foreground" data-testid="share-note-name">
-            {name}
+      {/* What it is and where it goes in one line, the whole place small under it (C1, U4); each part its own direction (A52). */}
+      <div className="mb-1.5 flex flex-wrap items-start gap-x-2 gap-y-1">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold leading-snug text-foreground" data-testid="share-note-what">
+            {noteWhat(note)}
+          </span>
+          <span className="block break-all font-mono text-xs text-muted-foreground" data-testid="share-note-path">
+            {note.path.split("/").map((part, index, parts) => (
+              <Fragment key={index}>
+                <bdi>{part}</bdi>
+                {index < parts.length - 1 ? "/" : null}
+              </Fragment>
+            ))}
           </span>
         </span>
-        <Chip size="sm">{copy.share.noteKind[kind]}</Chip>
         {comparable ? (
-          <Button variant="quiet" size="sm" className="ms-auto" onClick={props.onWhole}>
+          <Button variant="quiet" size="sm" onClick={props.onWhole}>
             {whole ? copy.share.showChanges : copy.share.showWhole}
           </Button>
         ) : null}
-        <p className="basis-full text-xs text-muted-foreground" data-testid="share-note-hint">
-          {copy.share.noteKindHint[kind]}
-        </p>
       </div>
       <Folded foldable={foldable} open={props.open} onToggle={props.onOpen}>
         {comparable && !whole ? <Diff note={note} /> : <WholeText content={note.content} />}
@@ -153,17 +172,20 @@ function NoteView(props: { note: ShareNote; whole: boolean; open: boolean; onWho
   );
 }
 
-/** Name and email, asked on the card while none are set: the team sees them in what is shared (R9, D13). */
+/**
+ * Name and email, asked on the card while none are set, never filled in beforehand (R9, D13, besluit C6): the
+ * team sees them in what is shared. Each field says what keeps "Delen" off (A46).
+ */
 function AuthorFields(props: { name: string; email: string; onName: (value: string) => void; onEmail: (value: string) => void; disabled: boolean }) {
+  const problems = authorProblems(props.name, props.email);
   return (
     <div className="mb-3 grid gap-3 sm:grid-cols-2">
-      <Field label={copy.share.authorName} className="sm:col-span-1">
+      <Field label={copy.share.authorName} className="sm:col-span-1" error={props.name ? problems.name : null} hint={props.name ? undefined : problems.name ?? undefined}>
         {(id, describedBy) => <Input id={id} aria-describedby={describedBy} value={props.name} disabled={props.disabled} onChange={(event) => props.onName(event.target.value)} autoComplete="name" />}
       </Field>
-      <Field label={copy.share.authorEmail} className="sm:col-span-1">
+      <Field label={copy.share.authorEmail} className="sm:col-span-1" error={props.email ? problems.email : null} hint={props.email ? undefined : problems.email ?? undefined}>
         {(id, describedBy) => <Input id={id} aria-describedby={describedBy} type="email" value={props.email} disabled={props.disabled} onChange={(event) => props.onEmail(event.target.value)} autoComplete="email" />}
       </Field>
-      <p className="text-xs text-muted-foreground sm:col-span-2">{copy.share.authorHint}</p>
     </div>
   );
 }
@@ -230,10 +252,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
   const deciding = useRef(false);
 
   const needsAuthor = share.author === null;
-  const suggested = author.data?.author ?? author.data?.suggested ?? null;
-  const shownName = name ?? suggested?.name ?? "";
-  const shownEmail = email ?? suggested?.email ?? "";
-  const authorOk = !needsAuthor || (shownName.trim().length > 0 && /^\S+@\S+$/.test(shownEmail.trim()));
+  // Never filled in beforehand (C6): what is set, or what the person types.
+  const saved = author.data?.author ?? null;
+  const shownName = name ?? saved?.name ?? "";
+  const shownEmail = email ?? saved?.email ?? "";
+  const authorOk = !needsAuthor || authorProblems(shownName, shownEmail).ok;
   const working = busy || share.state === "sharing";
   const canDecide = share.state === "open" && !working && !settling;
   // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut (U2).
@@ -304,6 +327,8 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
         <>
           <span className="block text-foreground">{share.title}</span>
           {sharedWith ? <span className="block">{sharedWith}</span> : null}
+          {/* What the team keeps and that nothing comes back, before the click (A54, C2, P9). */}
+          <span className="block" data-testid="share-lasting">{copy.share.lasting}</span>
         </>
       }
       actions={
@@ -324,6 +349,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
               <Button id={hintId} variant="quiet" size="sm" onClick={showFirstFolded}>
                 {copy.share.viewFirst(folded.length)}
               </Button>
+            ) : !authorOk ? (
+              // Why "Delen" is off, next to it (A46).
+              <span className="text-sm text-muted-foreground" data-testid="share-author-first">
+                {copy.share.authorFirst}
+              </span>
             ) : null}
           </>
         )
@@ -391,7 +421,7 @@ export function ShareTurnLine(props: { line: ShareLine }) {
       await refresh();
     }
   };
-  const icon = notice.tone === "done" ? <Check /> : notice.tone === "waiting" ? <CloudOff /> : notice.tone === "declined" ? <Ban /> : <CircleAlert />;
+  const icon = notice.tone === "done" ? <Check /> : notice.tone === "waiting" ? <CloudOff /> : notice.tone === "declined" ? <Ban /> : notice.tone === "blocked" ? <Lock /> : <CircleAlert />;
   return (
     <p
       className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs [&_svg]:size-3.5", notice.tone === "problem" ? "text-destructive-foreground" : "text-subtle-foreground")}
@@ -401,7 +431,7 @@ export function ShareTurnLine(props: { line: ShareLine }) {
     >
       {icon}
       <span>{notice.text}</span>
-      {notice.keptIn ? <span className="text-muted-foreground">{copy.share.keptIn(notice.keptIn)}</span> : null}
+      {notice.kept ? <span className="text-muted-foreground">{notice.kept}</span> : null}
       {notice.canWithdraw && share ? (
         <Button variant="quiet" size="sm" className="h-6" disabled={busy} onClick={() => void withdraw()}>
           {copy.share.withdraw}

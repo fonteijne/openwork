@@ -73,7 +73,7 @@ export function MembersTab(props: { project: Project }) {
   const brain = useBrain(props.project.id);
   const labelId = useId();
   const brainHref = href({ name: "project-settings", projectId: props.project.id, group: "brein" });
-  const youName = author.data?.author?.name ?? author.data?.suggested?.name ?? text.you;
+  const youName = author.data?.author?.name ?? text.you;
 
   let list: ReactNode;
   if (!backend.capabilities.members) {

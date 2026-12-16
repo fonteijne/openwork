@@ -120,9 +120,9 @@ describe("demo: een project is een werkmap in Mijn agent", () => {
     expect((await backend.config.files(made.id)).map((file) => file.path).sort()).toEqual(["AGENTS.md", "Nieuwe offerte.md"]);
     // Geen gedeelde laag: het project is geen brein, en hangt niet aan het team.
     expect((await backend.brains.list()).some((brain) => brain.projectId === made.id)).toBe(false);
-    // De server legt de hub en de regel in de Index vast als "Eigen wijzigingen" van Mijn agent.
+    // De server legt de hub en de regel in de Index vast als "Project gemaakt" van Mijn agent (A9).
     const history = await backend.brains.history("p-mijn-brein");
-    expect(history[0]).toMatchObject({ title: "Eigen wijzigingen", files: ["10 Projects/Nieuwe offerte/Nieuwe offerte.md", "_system/Index.md"] });
+    expect(history[0]).toMatchObject({ title: "Project gemaakt", kind: "project_made", files: ["10 Projects/Nieuwe offerte/Nieuwe offerte.md", "_system/Index.md"] });
   });
 
   it("de naam is geen geldige mapnaam, te lang, of bestaat al (ook bij de gearchiveerde, en als 'A/B' en 'A-B')", async () => {

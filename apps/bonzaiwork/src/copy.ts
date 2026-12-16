@@ -6,7 +6,7 @@
  */
 import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
-import type { ChatErrorKind, ProjectIcon, ShareOutcome, ShareProposal } from "./backend/types";
+import type { ChatErrorKind, HistoryKind, ProjectIcon, ShareProposal } from "./backend/types";
 import { globalCopy } from "./copy/global";
 import { homeCopy } from "./copy/home";
 import { projectCopy } from "./copy/project";
@@ -16,6 +16,9 @@ import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE, problemCopy } from "./copy/proble
 import { teamCopy } from "./copy/team";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
+/** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
+export type ShareProblemData = { note: string | null; by: string | null };
+
 export function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} en ${names.at(-1) ?? ""}`;
@@ -896,7 +899,7 @@ export const copy = {
     // Other projects as a source for the agent (W2).
     brains: {
       title: "Andere projecten",
-      none: "Geen andere projecten met teamkennis op deze computer",
+      none: `Geen andere projecten met ${TEAM_KNOWLEDGE} op deze computer`,
     },
     // Technisch
     technical: {
@@ -1229,9 +1232,6 @@ export const copy = {
         when ? `Geen verbinding. Laatst bijgewerkt ${when}. Bijwerken gaat vanzelf verder als je weer online bent.` : "Geen verbinding. Bijwerken gaat vanzelf verder als je weer online bent.",
       /** What the team's filter does not load, because it runs something (A27, P16). */
       skipped: (count: number) => (count === 1 ? "1 werkwijze van je team laadt BonzaiWork niet, omdat ze iets uitvoert" : `${count} werkwijzen van je team laadt BonzaiWork niet, omdat ze iets uitvoeren`),
-      /** What was changed by hand in the team's folder is kept with the own files (A28, P18). */
-      kept: "Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden.",
-      keptOpen: "Openen",
     },
     personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
     excluded: "Uitgesloten mappen",
@@ -1256,6 +1256,8 @@ export const copy = {
     authorName: "Naam",
     authorEmail: "E-mail",
     authorSaved: "Opgeslagen",
+    /** A name typed but not saved yet (A47). */
+    authorUnsaved: "Nog niet opgeslagen. Je team ziet deze naam bij wat je deelt.",
     // Personal brain (onboarding §5.1).
     personalTitle: "Je agent",
     personalOpen: "Openen",
@@ -1285,7 +1287,6 @@ export const copy = {
       openBrain: "Brein openen",
       conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`} · er is niets verloren · sessies werken gewoon door`,
       mergingState: "Beide versies staan in de notities · nog samen te voegen",
-      errorState: "Bijwerken en delen staan stil · je werk blijft op deze laptop",
       merging: "Samenvoegen gestart",
       repairing: "Hersteld",
     },
@@ -1313,20 +1314,25 @@ export const copy = {
     history: {
       title: "Geschiedenis",
       older: (count: number) => `Oudere wijzigingen (${count})`,
-      byHand: "zelf aangepast",
       actions: "Acties voor deze wijziging",
+      /** The quiet line under a change (B1.6): who, when and the notes. Loose facts, so dots between them (DESIGN.md C7). */
+      meta: (who: string, when: string, notes: readonly string[]) => [`${who} · ${when}`, notes.length ? listNames([...notes]) : null].filter((part) => part !== null).join(" · "),
       /**
-       * The quiet line under a change (B1.6): who, when, whether by hand, and the notes. Loose facts, so dots
-       * between them (DESIGN.md C7); order and words stand here.
+       * A change BonzaiWork made, named by its kind (A9, A34, B1.5): the line from the kind and the note's name.
+       * `own` is a change by hand outside a chat; `turn_reverted` takes the turn's title.
        */
-      meta: (who: string, when: string, byHand: boolean, notes: readonly string[]) =>
-        [`${who} · ${when}`, byHand ? "zelf aangepast" : null, notes.length ? listNames([...notes]) : null].filter((part) => part !== null).join(" · "),
-      /** The kind of a change the server or BonzaiWork made, not the user (A9, B1.5): its title in the app's words. */
       kinds: {
-        project_created: "Project gemaakt",
-        history_started: "Begin geschiedenis",
-        layer_set_up: `${TEAM_KNOWLEDGE_TITLE} ingericht`,
-      } satisfies Record<string, string>,
+        own: () => "Zelf aangepast",
+        project_made: () => "Project gemaakt",
+        note_restored: (note: string | null) => (note ? `${note} teruggezet` : "Notitie teruggezet"),
+        turn_reverted: (turn: string | null) => (turn ? `Ongedaan gemaakt: ${turn}` : "Beurt ongedaan gemaakt"),
+        setup: () => `${TEAM_KNOWLEDGE_TITLE} ingericht`,
+        todo_done: () => "Taak afgevinkt",
+        todo_open: () => "Taak weer open",
+        todo_shared: () => "Taak gedeeld",
+      } satisfies Record<HistoryKind, (name: string | null) => string>,
+      /** The team's to-do list by its own name, not as a note (A38, W7). */
+      todoList: "Takenlijst van het team",
     },
     technical: {
       title: "Technische details",
@@ -1392,13 +1398,19 @@ export const copy = {
     /** The state line: what the team's history will say, and as whom. */
     as: (name: string, email: string) => `Als ${name} (${email})`,
     notes: (count: number) => (count === 1 ? "1 notitie" : `${count} notities`),
-    noteKind: { new: "Nieuw", changed: "Gewijzigd", appended: "Aanvulling" },
-    /** One line under a note's name: what the label means for the team's copy (U4). */
-    noteKindHint: {
-      new: "Nieuw: deze notitie staat nog niet bij het team.",
-      changed: "Gewijzigd: deze notitie staat al bij het team; hieronder zie je wat er verandert.",
-      appended: "Aanvulling: deze regels komen erbij in een bestand van het team.",
+    /**
+     * One line above each note in plain words (besluit C1): what it is and where it lands at the team. The path
+     * follows small under it; the text itself stays the only, literal block.
+     */
+    noteWhat: {
+      new: (name: string, place: string | null) => (place ? `Nieuwe notitie '${name}', bij ${place} van het team` : `Nieuwe notitie '${name}' bij het team`),
+      changed: (name: string) => `Wijziging in '${name}' van het team`,
+      appended: (name: string) => `Komt erbij in '${name}' van het team`,
+      index: (lines: number) => `Komt erbij in de inhoudsopgave van het team: ${lines === 1 ? "één regel" : `${lines} regels`}`,
+      todos: (lines: number) => `Komt erbij in de takenlijst van het team: ${lines === 1 ? "één taak" : `${lines} taken`}`,
     },
+    /** What the team keeps, said before the click (A54, besluit C2): the name stays in the history, and nothing comes back. */
+    lasting: "Je team ziet deze naam en dit adres, ook later in de geschiedenis. Terughalen kan niet: je kunt een notitie later aanpassen, of terugzetten naar een eerdere versie.",
     /** Reads before a changed note's lines: what the colours mean, for assistive tech too. */
     added: "Erbij",
     removed: "Weg",
@@ -1422,6 +1434,8 @@ export const copy = {
     showLess: "Minder tonen",
     /** Next to "Delen" while a note is still folded: the click goes to the first one (U2). */
     viewFirst: (count: number) => `Bekijk eerst alle notities: nog ${count} ingeklapt`,
+    /** Next to "Delen" while name or e-mail is missing (A46). */
+    authorFirst: "Vul eerst je naam en e-mailadres in",
     share: "Delen",
     reject: "Niet delen",
     sharing: "Bezig met delen…",
@@ -1429,12 +1443,17 @@ export const copy = {
     review: "Bekijken en beslissen",
     /** In the dock under Bronnen, where the card itself is not (V3); the button is `review`. */
     pending: (title: string) => `Een voorstel om te delen met het team wacht op jou: ${title}`,
-    /** Name and email show in what the team sees: asked on the card when they are not set (R9). */
-    authorHint: "Je team ziet dit bij wat je deelt.",
+    /** Name and email show in what the team sees: asked on the card when they are not set, never filled in beforehand (R9, C6). */
     authorName: "Naam",
     authorEmail: "E-mail",
-    /** Under the card, once a click ended in an outcome that is not "shared". */
-    keptIn: (folder: string) => `Je versie staat in ${folder}.`,
+    /** Under a field that keeps "Delen" or "Opslaan" off (A46). */
+    authorNameMissing: "Vul je naam in",
+    authorEmailInvalid: "Vul een e-mailadres met @ in",
+    /**
+     * Under the card, once a click ended in an outcome that is not "shared": the user's own copy, in the folder
+     * Niet gedeeld of the project, with the moment in the user's own time (W26, A42).
+     */
+    keptIn: (when: string) => `Je eigen kopie staat in je project, bij Niet gedeeld (${when}).`,
     // After the turn, in the chat.
     /** Names the notes: all of one or two, else the first two and how many more (U5). */
     done: (names: readonly string[]) => {
@@ -1446,23 +1465,36 @@ export const copy = {
     },
     /** After "Niet delen": the chat keeps saying that nothing went to the team (U1). */
     declined: (title: string) => `Niet gedeeld: ${title}. Er is niets naar het team gegaan.`,
-    waiting: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",
+    /** What a proposal waits for (A48): a connection, or the team knowledge that is briefly not there. */
+    waiting: {
+      connection: "Wacht op verbinding. Wordt gedeeld zodra je weer online bent.",
+      layer: `Wacht tot de ${TEAM_KNOWLEDGE} van dit project weer bereikbaar is. Wordt daarna vanzelf gedeeld.`,
+    },
+    /** A note in a sentence about it: by its name, never its folder (B2); the team's own lists by what they are (W7, W27). */
+    noteRef: { named: (name: string) => `'${name}'`, index: "de inhoudsopgave", todos: "de takenlijst" },
+    /** Why nothing was shared, per code (B1.3). */
     problem: {
-      unsafe_path: (outcome: Pick<ShareOutcome, "path">) => `Niet gedeeld: ${outcome.path ?? "een notitie"} is geen plek in het team waar BonzaiWork een notitie mag zetten.`,
-      too_large: (outcome: Pick<ShareOutcome, "path">) => `Niet gedeeld: ${outcome.path ?? "een notitie"} is te groot om te delen.`,
-      secret: (outcome: Pick<ShareOutcome, "path" | "line">) =>
-        `Niet gedeeld: in ${outcome.path ?? "een notitie"}${outcome.line ? ` (regel ${outcome.line})` : ""} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
-      not_clean: "Niet gedeeld: de gedeelde laag van dit project kon niet worden bijgewerkt. Kijk op het tabblad Brein.",
-      read_only: "Niet gedeeld: je mag niet rechtstreeks naar het team van dit project versturen. Vraag de beheerder van het team dat aan te zetten.",
-      no_access: "Niet gedeeld: BonzaiWork heeft geen toegang tot het team van dit project. Vraag de beheerder of je toegang hebt.",
-      conflict: (outcome: Pick<ShareOutcome, "path" | "by">) =>
-        `Niet gedeeld: ${outcome.by ?? "een collega"} wijzigde ${outcome.path ?? "een van deze notities"} net eerder. Vraag de agent beide samen te voegen en deel opnieuw.`,
-      layer_gone: "Niet gedeeld: dit project heeft geen gedeelde laag meer.",
+      unsafe_path: (outcome: ShareProblemData) => `Niet gedeeld: ${outcome.note ?? "een notitie"} kan niet op die plek bij het team staan. Vraag de agent een andere plek te kiezen.`,
+      too_large: (outcome: ShareProblemData) => `Niet gedeeld: ${outcome.note ?? "een notitie"} is te groot om te delen.`,
+      secret: (outcome: ShareProblemData) =>
+        `Niet gedeeld: in ${outcome.note ?? "een notitie"} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
+      not_clean: `Niet gedeeld: de ${TEAM_KNOWLEDGE} van dit project kon niet worden bijgewerkt. Kijk bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`,
+      /** A lock, not a failure (A41, DESIGN.md C5): who can change it. */
+      read_only: "Niet gedeeld: je mag niet rechtstreeks naar het team van dit project delen. De beheerder van het team kan dat aanzetten.",
+      no_access: "Niet gedeeld: BonzaiWork heeft geen toegang tot het team van dit project. De beheerder van het team kan je toegang geven.",
+      /** No button to let the agent merge (besluit C7): the sentence says what to do. */
+      conflict: (outcome: ShareProblemData) =>
+        `Niet gedeeld: ${outcome.by ?? "iemand van je team"} wijzigde ${outcome.note ?? "een van deze notities"} net eerder. Vraag de agent beide samen te voegen en deel opnieuw.`,
+      layer_gone: `Niet gedeeld: dit project heeft geen ${TEAM_KNOWLEDGE} meer.`,
       /** The sign is in the team's note (an addition to a file a colleague edited): a colleague removes it, not the agent. */
-      hidden_characters: (outcome: Pick<ShareOutcome, "path" | "line">) =>
-        `Niet gedeeld: in ${outcome.path ?? "een notitie"} van het team${outcome.line ? ` (regel ${outcome.line})` : ""} staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag een collega het daar weg te halen.`,
+      hidden_characters: (outcome: ShareProblemData) =>
+        `Niet gedeeld: in ${outcome.note ?? "een notitie"} van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.`,
+      /** Approved before BonzaiWork restarted, and not sent after it (A49). */
+      restarted: "Niet gedeeld: BonzaiWork werd herstart voordat het voorstel kon gaan.",
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
+    /** Problems that are a lock, not a failure: neutral ink with a lock (A41, DESIGN.md C5, P4). */
+    blocked: ["read_only", "no_access"] as readonly string[],
     // What the server answers to a click that cannot go ahead: the sentences of SERVER_MESSAGES in live/http.ts, which the demo throws too.
     errors: {
       changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",

@@ -4,13 +4,17 @@ import {
   BackendError,
   type Backend,
   type BrainHistoryEntry,
+  type BrainErrorData,
   type BrainKind,
+  type BrainLink,
+  type BrainNotice,
   type BrainState,
   type BrainStatus,
   type DreamingSettings,
   type HarnessInfo,
   type HarnessItem,
   type HarnessItemKind,
+  type HistoryKind,
   type PreferenceProposal,
   type ProjectFile,
   type RemoteCheck,
@@ -20,6 +24,7 @@ import {
   type ShareProblem,
   type ShareProposal,
   type ShareState,
+  type SkippedReason,
   type UnsharedReason,
 } from "../types";
 
@@ -28,8 +33,8 @@ import { bool, field, list, num, rec, str, strings } from "./read";
 
 /**
  * Brains over BonzaiWork's own routes (packages/bonzaiwork-brains,
- * `/bonzaiwork/brains/*`). Readers check every field; the server's Dutch
- * sentences (status.error, check.message) are shown as they are.
+ * `/bonzaiwork/brains/*`). Readers check every field; the app shows its own sentence per code, the
+ * server's Dutch sentences (status.error, check.message) only behind "Technische details".
  */
 type Request = (path: string, options?: RequestOptions) => Promise<unknown>;
 
@@ -50,13 +55,10 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
     behind: num(value, "behind") ?? 0,
     lastSyncAt: num(value, "lastSyncAt") ?? null,
     conflictFiles: strings(field(value, "conflictFiles")),
-    conflictBy: str(value, "conflictBy") ?? null,
     merging: field(value, "merging") === true,
     error: str(value, "error") ?? null,
-    problem: str(value, "problem") ?? null,
-    link: str(value, "link") ?? null,
-    skipped: strings(field(value, "skipped")),
-    kept: str(value, "kept") ?? null,
+    errorCode: str(value, "errorCode") ?? null,
+    errorData: readErrorData(field(value, "errorData")),
     repairable: field(value, "repairable") === true,
     fixInNotes: field(value, "fixInNotes") === true,
     unshared: list(value, "unshared").flatMap((item) => {
@@ -65,9 +67,69 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
       return path ? [{ path, reason }] : [];
     }),
     warnings: strings(field(value, "warnings")),
+    notices: list(value, "notices").flatMap(readNotice),
     excluded: strings(field(value, "excluded")),
   };
 }
+
+function readErrorData(value: unknown): BrainErrorData | null {
+  if (!rec(value)) return null;
+  const amount = (key: string) => {
+    const files = num(field(value, key), "files");
+    const bytes = num(field(value, key), "bytes");
+    return files !== undefined && bytes !== undefined ? { files, bytes } : undefined;
+  };
+  const data: BrainErrorData = {};
+  const secrets = list(value, "secrets").flatMap((item) => {
+    const path = str(item, "path");
+    return path ? [{ path, reason: str(item, "reason") ?? "", line: num(item, "line") ?? null }] : [];
+  });
+  if (secrets.length) data.secrets = secrets;
+  const paths = strings(field(value, "paths"));
+  if (paths.length) data.paths = paths;
+  const path = str(value, "path");
+  if (path) data.path = path;
+  const refusal = str(value, "refusal");
+  if (refusal) data.refusal = refusal;
+  const limitBytes = num(value, "limitBytes");
+  if (limitBytes !== undefined) data.limitBytes = limitBytes;
+  const count = num(value, "count");
+  if (count !== undefined) data.count = count;
+  const found = amount("found");
+  if (found) data.found = found;
+  const limit = amount("limit");
+  if (limit) data.limit = limit;
+  return data;
+}
+
+function readNotice(value: unknown): BrainNotice[] {
+  const code = str(value, "code");
+  const folder = str(value, "folder");
+  if ((code === "kept_copies" || code === "kept_shared") && folder) return [{ code, folder }];
+  if (code === "not_restored" || code === "not_reverted" || code === "revert_conflict") return [{ code }];
+  return [];
+}
+
+const SKIPPED_REASONS: readonly SkippedReason[] = ["runs_shell", "reference", "config_variable", "not_text", "link", "head", "too_large", "too_many", "name", "name_taken", "no_skill_md"];
+
+/** How the team knowledge is linked into the werkmap (A27, A29); null for Mijn agent and before the first link. */
+export function readBrainLink(value: unknown): BrainLink | null {
+  if (!rec(value)) return null;
+  const state = str(value, "state");
+  const blockedBy = str(value, "blockedBy");
+  return {
+    state: state === "linked" || state === "blocked" ? state : "unlinked",
+    blockedBy: blockedBy === "link_taken" || blockedBy === "config_invalid" ? blockedBy : null,
+    skipped: list(value, "skipped").flatMap((item) => {
+      const kind = str(item, "kind");
+      const name = str(item, "name");
+      const reason = SKIPPED_REASONS.find((entry) => entry === str(item, "reason"));
+      return (kind === "skill" || kind === "command") && name && reason ? [{ kind, name, reason }] : [];
+    }),
+  };
+}
+
+const HISTORY_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted", "setup", "todo_done", "todo_open", "todo_shared"];
 
 /**
  * The files of a project's shared layer, as the server lists them: `_gedeeld/` + the path in the
@@ -99,7 +161,7 @@ function readHistory(value: unknown): BrainHistoryEntry[] {
       files: strings(field(entry, "files")),
       // A server from before fase 6 does not say it: not the user's own.
       mine: bool(entry, "mine") ?? false,
-      kind: str(entry, "kind") ?? null,
+      kind: HISTORY_KINDS.find((kind) => kind === str(entry, "kind")) ?? null,
     }] : [];
   });
 }
@@ -131,11 +193,13 @@ function readProposals(value: unknown): PreferenceProposal[] {
 }
 
 const SHARE_STATES: readonly ShareState[] = ["open", "sharing", "waiting", "shared", "conflict", "failed", "rejected"];
-const SHARE_PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "hidden_characters", "unknown"];
+const SHARE_PROBLEMS: readonly ShareProblem[] = ["conflict", "secret", "too_large", "unsafe_path", "not_clean", "read_only", "no_access", "layer_gone", "hidden_characters", "restarted", "unknown"];
 
 function readShareOutcome(value: unknown): ShareOutcome | null {
   if (!rec(value)) return null;
-  const problem = SHARE_PROBLEMS.find((entry) => entry === str(value, "problem")) ?? null;
+  const raw = str(value, "problem");
+  // A code the app does not know reads as `unknown` (frontend-contract).
+  const problem = raw ? (SHARE_PROBLEMS.find((entry) => entry === raw) ?? "unknown") : null;
   return {
     at: num(value, "at") ?? 0,
     commit: str(value, "commit") ?? null,
@@ -169,6 +233,7 @@ export function readShare(value: unknown): ShareProposal | null {
     at: num(value, "at") ?? 0,
     state,
     outcome: readShareOutcome(field(value, "outcome")),
+    waitingFor: state === "waiting" ? (str(value, "waitingFor") === "layer" ? "layer" : "connection") : null,
   };
 }
 
@@ -201,7 +266,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       return list(await req("/bonzaiwork/brains"), "brains").flatMap((entry) => {
         const projectId = str(entry, "workspaceId");
         const status = readBrainStatus(field(entry, "status"));
-        return projectId && status ? [{ projectId, path: str(entry, "path") ?? "", status }] : [];
+        return projectId && status ? [{ projectId, path: str(entry, "path") ?? "", status, link: readBrainLink(field(entry, "link")) }] : [];
       });
     },
     async checkRemote(url): Promise<RemoteCheck> {
@@ -280,7 +345,8 @@ export function createBrainsClient(req: Request): Backend["brains"] {
         const email = str(value, "email");
         return name && email ? { name, email } : null;
       };
-      return { author: read("author"), suggested: read("suggested") };
+      // Never a suggestion: the app asks name and e-mail once (C6).
+      return { author: read("author") };
     },
     setAuthor: async (author) => void (await req("/bonzaiwork/brains/settings", { method: "PUT", body: author, ...host })),
     proposals: async () => readProposals(await req("/bonzaiwork/brains/proposals")),

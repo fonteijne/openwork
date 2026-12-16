@@ -52,7 +52,7 @@ const LONG: ShareNote = { path: "10 Projects/Alfa/Lang.md", content: Array.from(
 const open = (patch: Partial<ShareProposal> = {}): ShareProposal => ({
   id: "share_000000000001", projectId: "p-offertes", chatId: CHAT, title: "Overleg over Alfa",
   notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }],
-  version: "v1", author: { name: "De planner", email: "planner@voorbeeld.nl" }, at: NOW, state: "open", outcome: null,
+  version: "v1", author: { name: "De planner", email: "planner@voorbeeld.nl" }, at: NOW, state: "open", outcome: null, waitingFor: null,
   ...patch,
 });
 

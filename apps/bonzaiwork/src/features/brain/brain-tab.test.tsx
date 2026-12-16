@@ -280,7 +280,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
   it("probeert een laag die op een andere fout stopte opnieuw met Opnieuw proberen, dat bijwerkt in plaats van deelt", async () => {
     const backend = demo();
     const list: Backend["brains"]["list"] = async () =>
-      (await backend.brains.list()).map((brain) => (brain.projectId === "p-offertes" && !retried ? { ...brain, status: { ...brain.status, state: "error", problem: "unreachable", error: "x" } } : brain));
+      (await backend.brains.list()).map((brain) => (brain.projectId === "p-offertes" && !retried ? { ...brain, status: { ...brain.status, state: "error", errorCode: "unreachable", error: "x" } } : brain));
     let retried = false;
     const prepare: Backend["brains"]["prepare"] = async (projectId, chatId) => {
       retried = true;
@@ -327,14 +327,20 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     const backend = demo();
     const list: Backend["brains"]["list"] = async () =>
       (await backend.brains.list()).map((brain) =>
-        brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, skipped: ["deploy", "opschonen"], kept: "_bewaard/2026-12-16", warnings: ["shared_folder_taken"] } } : brain,
+        brain.projectId === "p-offertes"
+          ? {
+            ...brain,
+            status: { ...brain.status, notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }] },
+            link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "command", name: "opschonen", reason: "reference" }] },
+          }
+          : brain,
       );
     await render({ ...backend, brains: { ...backend.brains, list } }, "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-state-rows"]') !== null);
     const rows = document.querySelector('[data-testid="brain-state-rows"]')?.textContent ?? "";
     expect(rows).toContain(copy.brain.shared.skipped(2));
-    expect(rows).toContain(copy.brain.shared.kept);
-    expect(rows).toContain(problemCopy.warnings.shared_folder_taken);
+    expect(rows).toContain(problemCopy.notices.kept_shared);
+    expect(rows).toContain(problemCopy.linkBlocked.link_taken);
     // De namen staan achter Technische details (P3).
     expect(rows).not.toContain("deploy");
   });

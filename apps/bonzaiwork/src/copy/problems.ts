@@ -1,3 +1,5 @@
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
+
 /**
  * One whole sentence per code of the server (fase 7, B1.3): the server says what went wrong with a code, and
  * the app picks its own sentence here. The server's own sentence only shows behind "Technische details". Same
@@ -88,8 +90,42 @@ export const problemCopy = {
     general: "Bijwerken lukte niet. Probeer het opnieuw.",
   },
 
-  /** Warnings beside the team knowledge (a status's `warnings`, as codes). */
-  warnings: {
-    shared_folder_taken: "Er staat al een eigen map met de naam _gedeeld in dit project. Geef die map een andere naam; daarna komt de teamkennis erbij.",
-  } satisfies Record<string, string>,
+  /**
+   * Codes whose sentence names data of the server (`errorData`): the place, the count, the limit. A note is named
+   * by its name, never its folder or file name (B2).
+   */
+  statusWithData: {
+    secret: (notes: readonly string[]) =>
+      notes.length === 1
+        ? `Niet gedeeld: in ${notes[0]} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`
+        : `Niet gedeeld: in ${notes.length} notities staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen.`,
+    merge_unfinished: (count: number) =>
+      `In ${count === 1 ? "1 notitie" : `${count} notities`} staan nog twee versies. Laat de agent het opnieuw doen, of voeg ze zelf samen.`,
+    local_changes: (note: string) => `Bijwerken wacht: ${note} is hier gewijzigd, maar kan niet mee. Zet de wijziging terug of bewaar het bestand ergens anders.`,
+    not_a_file: (note: string) => `Bijwerken wacht: ${note} is hier geen gewone notitie meer. Maak er weer een gewone notitie van en probeer het opnieuw.`,
+    incoming_refused: (note: string) => `Bijwerken gestopt: van een ander apparaat kwam ${note} binnen, en dat neemt BonzaiWork niet over. Er is niets verloren. Zet je eigen opslag terug naar de stand van daarvoor en probeer het opnieuw.`,
+    incoming_excluded: (note: string) => `Bijwerken gestopt: op een ander apparaat is ${note} gewijzigd, in een map die je hier hebt uitgesloten. Er is niets verloren. Sluit de map op beide apparaten uit, of op geen van beide, en probeer het opnieuw.`,
+    incoming_too_large: (note: string) => `Bijwerken gestopt: van een ander apparaat kwam ${note} binnen, en die is te groot. Er is niets verloren. Zet je eigen opslag terug naar de stand van daarvoor en probeer het opnieuw.`,
+    incoming_over_local: (note: string) => `Bijwerken wacht: ${note} komt binnen op een plek waar hier al iets anders staat. Er is niets overschreven. Verplaats wat hier staat en probeer het opnieuw.`,
+    keep_failed: `Bijwerken wacht: wat je in de map van het team wijzigde, kon BonzaiWork niet bewaren bij je eigen bestanden. Er is niets weggehaald. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.`,
+    keep_too_much: (files: number, limit: number) =>
+      `Bijwerken wacht: in de map van het team is meer gewijzigd dan BonzaiWork in één keer bewaart (${files} bestanden, hoogstens ${limit}). Er is niets weggehaald. Kopieer wat je wilt houden naar je eigen bestanden, haal de ${TEAM_KNOWLEDGE} weg en voeg die opnieuw toe.`,
+    keep_unsafe_name: (note: string) => `Bijwerken wacht: in de map van het team staat ${note}, met een naam die BonzaiWork niet veilig kan bewaren. Geef het een andere naam of haal het weg, en probeer het opnieuw.`,
+    keep_folder_in_place: (note: string) => `Bijwerken wacht: in de map van het team staat een map op de plek van ${note}. Verplaats die map naar je eigen bestanden en probeer het opnieuw.`,
+  },
+
+  /** Advice that blocks nothing (a status's `notices`). A folder with kept copies has its own button to open it. */
+  notices: {
+    kept_copies: "Wat niet gedeeld kon worden, staat bewaard bij je eigen bestanden, alleen op deze computer.",
+    kept_shared: `Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden. De ${TEAM_KNOWLEDGE} is weer zoals het team die deelt.`,
+    not_restored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, of het hoort bij je agent zelf. Het blijft zoals het is.",
+    not_reverted: "Deze beurt maakt BonzaiWork niet ongedaan: hij veranderde ook iets wat geen gewone notitie is. Zet de notities een voor een terug.",
+    revert_conflict: "Deze beurt is niet zomaar ongedaan te maken: daarna is nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
+  },
+
+  /** Why the team knowledge is not (wholly) in the project (a brain's `link.blockedBy`, A29). */
+  linkBlocked: {
+    link_taken: `Er staat al een eigen map met de naam ${SHARED_FOLDER} in dit project. Geef die map een andere naam; daarna komt de ${TEAM_KNOWLEDGE} erbij.`,
+    config_invalid: `De instellingen van dit project zijn onleesbaar, dus werkwijzen en afspraken van je team doen nog niet mee. Vraag de agent de instellingen van dit project te herstellen.`,
+  },
 } as const;

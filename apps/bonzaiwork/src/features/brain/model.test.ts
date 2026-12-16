@@ -7,15 +7,15 @@ import { problemCopy } from "~/copy/problems";
 
 import { mergeAliases } from "./harness-model";
 
-import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
+import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
-  conflictFiles: [], conflictBy: null, merging: false, error: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], excluded: [],
+  conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], notices: [], excluded: [],
   ...patch,
 });
 
-const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files, mine: false });
+const entry = (author: string, at: number, files: string[] = []): BrainHistoryEntry => ({ commit: `${author}-${at}`, author, at, title: "x", chatId: null, files, mine: false, kind: null });
 
 describe("how a stopped brain starts again (issue 23)", () => {
   it("repairs only a guarded git error; any other stop is retried", () => {
@@ -69,7 +69,7 @@ describe("note titles", () => {
   });
 
   it("lists the Markdown notes a history entry touched, by title", () => {
-    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], mine: false };
+    const entry: BrainHistoryEntry = { commit: "1a2b3c4", author: "Een collega", at: 1_000, title: "Offerte", chatId: null, files: ["offertes/kortingsbeleid.md", "bijlagen/prijzen.pdf", "pakketten-2026.md"], mine: false, kind: null };
     expect(entryNotes(entry)).toEqual(["Kortingsbeleid", "Pakketten 2026"]);
   });
 });
@@ -83,20 +83,38 @@ describe("fase 7: what a history row and a status show", () => {
     expect(isSystemFile("30 Resources/Index.md")).toBe(false);
   });
 
-  it("shows a place online as the user pasted it, never the stored git@ form (A21)", () => {
-    expect(linkOf({ link: "https://gitlab.com/team/kennis/", remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis/");
-    expect(linkOf({ link: null, remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
+  it("shows a place online in the https form, never the stored git@ form (A21)", () => {
+    expect(linkOf({ remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
+    expect(linkOf({ remote: "https://gitlab.com/team/kennis" })).toBe("https://gitlab.com/team/kennis");
     expect(linkOf({ remote: null })).toBeNull();
-    expect(linkOf({ link: "git@gitlab.com:team/kennis.git", remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
   });
 
   it("offers no Opnieuw proberen to a server that presents itself differently (A24)", () => {
-    expect(brainRecovery(status({ state: "error", problem: "host_changed" }))).toBeNull();
+    expect(brainRecovery(status({ state: "error", errorCode: "host_changed" }))).toBeNull();
   });
 
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
-    expect(stoppedSentence({ problem: "offline", error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
-    expect(stoppedSentence({ problem: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
+    expect(stoppedSentence({ errorCode: "offline", errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.sentences.offline, detail: "x" });
+    expect(stoppedSentence({ errorCode: null, errorData: null, error: "x" })).toEqual({ sentence: problemCopy.status.general, detail: "x" });
+  });
+
+  it("puts the server's data in its places, a note by its name (B1.3)", () => {
+    expect(stoppedSentence({ errorCode: "keep_too_much", errorData: { found: { files: 900, bytes: 1 }, limit: { files: 500, bytes: 2 } }, error: "x" }).sentence).toBe(problemCopy.statusWithData.keep_too_much(900, 500));
+    expect(stoppedSentence({ errorCode: "local_changes", errorData: { paths: ["30 Resources/prijslijst.md"] }, error: "x" }).sentence).toBe(problemCopy.statusWithData.local_changes("Prijslijst"));
+    expect(stoppedSentence({ errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "excluded" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_excluded("B"));
+    // Without its data the general sentence, never a sentence with a hole in it.
+    expect(stoppedSentence({ errorCode: "local_changes", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.general);
+  });
+
+  it("names a change BonzaiWork made by its kind and the note, the same in both histories (A9, A34, A38, B1.5)", () => {
+    const made = (kind: BrainHistoryEntry["kind"], title: string, files: string[]): BrainHistoryEntry => ({ ...entry("Jij", 1, files), kind, title });
+    expect(entryTitle(made("note_restored", "antwoorden-oktober teruggezet", ["10 Projects/Klantenservice/faq/antwoorden-oktober.md"]))).toBe("Antwoorden oktober teruggezet");
+    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["30 Resources/Retourbeleid.md"]))).toBe("Retourbeleid teruggezet");
+    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["taken.md"]))).toBe(`${copy.brain.history.todoList} teruggezet`);
+    expect(entryTitle(made("turn_reverted", "Teruggedraaid: Offerte schrijven", []))).toBe("Ongedaan gemaakt: Offerte schrijven");
+    expect(entryTitle(made("project_made", "Project gemaakt", []))).toBe("Project gemaakt");
+    expect(entryTitle(made("own", "Eigen wijzigingen", []))).toBe("Zelf aangepast");
+    expect(entryTitle(made(null, "Offerte voor een klant", []))).toBe("Offerte voor een klant");
   });
 });
 

@@ -44,7 +44,7 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
 export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   if (status.state === "error" && status.repairable) return "repair";
   // A server that presents itself differently stays stopped whatever is tried again: the administrator decides (A24).
-  if (status.problem === "host_changed") return null;
+  if (status.errorCode === "host_changed") return null;
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 
@@ -110,28 +110,105 @@ export function entryNoteFiles(entry: BrainHistoryEntry): string[] {
   return entry.files.filter((file) => file.endsWith(".md") && !isSystemFile(file));
 }
 
-/** The notes a history entry touched, by title. */
-export function entryNotes(entry: BrainHistoryEntry): string[] {
-  return entryNoteFiles(entry).map(noteTitle);
+/** The team's table of contents (W27): named as such, never by its file. */
+export const TEAM_INDEX = "_system/Index.md";
+
+/**
+ * What keeps a name and e-mail for the team from being used (A46): one sentence per field, null when it is fine.
+ * An e-mail needs an @ with something on both sides.
+ */
+export function authorProblems(name: string, email: string): { name: string | null; email: string | null; ok: boolean } {
+  const nameProblem = name.trim() ? null : copy.share.authorNameMissing;
+  const emailProblem = /^\S+@\S+$/.test(email.trim()) ? null : copy.share.authorEmailInvalid;
+  return { name: nameProblem, email: emailProblem, ok: nameProblem === null && emailProblem === null };
+}
+
+/** The team's to-do list (W7): named as the list, never as a note. */
+export const TODO_LIST = "taken.md";
+
+/** A note's name in a sentence: the team's to-do list by its own name (A38). */
+export function noteName(path: string): string {
+  return path === TODO_LIST ? copy.brain.history.todoList : noteTitle(path);
 }
 
 /**
- * The link to show for a place online, as the user pasted it (A21): the server's copy of it when it keeps one,
- * else the stored address in the https form people paste from their browser. The stored form (git@…) only
- * shows behind "Technische details".
+ * The line of a change in the history (A34, B1.5): a change BonzaiWork made is named by its kind and the note's
+ * name, the same for the own and the team's history; a turn of a chat or a share keeps its title.
  */
-export function linkOf(status: Pick<BrainStatus, "link" | "remote">): string | null {
-  const value = status.link || status.remote;
+export function entryTitle(entry: BrainHistoryEntry): string {
+  const kinds = copy.brain.history.kinds;
+  switch (entry.kind) {
+    case null:
+      return entry.title;
+    case "note_restored": {
+      const file = entry.files.find((path) => path.endsWith(".md") && !isSystemFile(path));
+      return kinds.note_restored(file ? noteName(file) : null);
+    }
+    case "turn_reverted": {
+      const turn = entry.title.replace(/^Teruggedraaid:\s*/, "").trim();
+      return kinds.turn_reverted(turn && turn !== entry.title ? turn : null);
+    }
+    default:
+      return kinds[entry.kind]();
+  }
+}
+
+/** The notes a history entry touched, by title. */
+export function entryNotes(entry: BrainHistoryEntry): string[] {
+  return entryNoteFiles(entry).map(noteName);
+}
+
+/**
+ * The link to show for a place online (A21): the stored address in the https form people paste from their
+ * browser. The stored form (git@…) only shows behind "Technische details".
+ */
+export function linkOf(status: Pick<BrainStatus, "remote">): string | null {
+  const value = status.remote;
   if (!value) return null;
   const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/.exec(value);
   return ssh ? `https://${ssh[1]}/${ssh[2]}` : value;
 }
 
+/** The sentence of a code that names data of the server (`errorData`), or null for any other code. */
+function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData">): string | null {
+  const data = status.errorData ?? {};
+  const sentences = problemCopy.statusWithData;
+  const note = (path: string | undefined) => (path ? noteTitle(path) : null);
+  const first = note(data.path) ?? note(data.paths?.[0]);
+  switch (status.errorCode) {
+    case "secret":
+      return data.secrets?.length ? sentences.secret(data.secrets.map((secret) => noteTitle(secret.path))) : null;
+    case "merge_unfinished":
+      return data.count ? sentences.merge_unfinished(data.count) : null;
+    case "local_changes":
+      return first ? sentences.local_changes(first) : null;
+    case "not_a_file":
+      return first ? sentences.not_a_file(first) : null;
+    case "incoming_refused":
+      return first ? (data.refusal === "excluded" ? sentences.incoming_excluded(first) : sentences.incoming_refused(first)) : null;
+    case "incoming_too_large":
+      return first ? sentences.incoming_too_large(first) : null;
+    case "incoming_over_local":
+      return first ? sentences.incoming_over_local(first) : null;
+    case "keep_failed":
+      return sentences.keep_failed;
+    case "keep_too_much":
+      return data.found && data.limit ? sentences.keep_too_much(data.found.files, data.limit.files) : null;
+    case "keep_unsafe_name":
+      return first ? sentences.keep_unsafe_name(first) : null;
+    case "keep_folder_in_place":
+      return first ? sentences.keep_folder_in_place(first) : null;
+    default:
+      return null;
+  }
+}
+
 /**
- * Why a brain stopped, in the app's own sentence for the status's code (B1.3); `detail` is the server's
- * sentence, for behind "Technische details" only. A status without a known code gets the general sentence.
+ * Why a brain stopped, in the app's own sentence for the status's code (B1.3), with the server's data in its
+ * places; `detail` is the server's sentence, for behind "Technische details" only. A status without a known
+ * code gets the general sentence.
  */
-export function stoppedSentence(status: Pick<BrainStatus, "problem" | "error">): { sentence: string; detail: string | null } {
-  const known = pick(problemCopy.status.sentences, status.problem);
+export function stoppedSentence(status: Pick<BrainStatus, "errorCode" | "errorData" | "error">): { sentence: string; detail: string | null } {
+  const known = sentenceWithData(status) ?? pick(problemCopy.status.sentences, status.errorCode);
   return { sentence: known ?? problemCopy.status.general, detail: status.error };
 }

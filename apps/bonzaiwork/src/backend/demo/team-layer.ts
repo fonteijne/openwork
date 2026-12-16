@@ -54,7 +54,7 @@ export function restoreSwitchError(search: string): BackendError | null {
 
 /** One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. */
 export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number): BrainHistoryEntry {
-  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], mine: true };
+  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], mine: true, kind };
 }
 
 /**
