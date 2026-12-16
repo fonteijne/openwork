@@ -135,7 +135,10 @@ const STORAGE_CODES: readonly StorageCode[] = ["restored", "lost", "kept_aside",
 export function readStorageNotice(value: unknown): StorageNotice[] {
   const file = STORAGE_FILES.find((entry) => entry === str(value, "file"));
   const code = STORAGE_CODES.find((entry) => entry === str(value, "code"));
-  return file && code ? [{ file, code }] : [];
+  if (!file || !code) return [];
+  if (code === "not_saved") return [{ file, code }];
+  if (file === "brains.json") return code === "restored" || code === "lost" ? [{ file, code }] : [];
+  return code === "kept_aside" ? [{ file, code }] : [];
 }
 
 const HISTORY_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted", "setup", "todo_done", "todo_open", "todo_shared"];

@@ -167,7 +167,9 @@ describe("shareNotice", () => {
   it("toont een slot in plaats van een fout als iemand anders het kan aanzetten (A41)", () => {
     expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "read_only" }) }))?.tone).toBe("blocked");
     expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "no_access" }) }))?.tone).toBe("blocked");
-    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "secret" }) }))?.tone).toBe("problem");
+    // What the rules refuse in the notes is a lock too, as for a to-do on Taken (C5).
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "secret" }) }))?.tone).toBe("blocked");
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "unknown" }) }))?.tone).toBe("problem");
   });
 
   it("noemt bij een conflict wie, welke notitie en waar de eigen versie staat", () => {

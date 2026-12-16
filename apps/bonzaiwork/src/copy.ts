@@ -1290,13 +1290,13 @@ export const copy = {
       /** Nothing was offered: there is nothing to confirm, the administrator has to look (G96). */
       nothingOffered: (host: string) => `De server ${host} meldt zich anders dan eerst, maar geeft nu geen code. Vraag je beheerder wat er aan de hand is; tot dan wordt er niets bijgewerkt.`,
       /** `errorData` is null while the server checks the keys in the background (a few seconds; G96). */
-      checking: "BonzaiWork gaat na met welke code de server zich nu meldt. Tot dan wordt er niets bijgewerkt.",
+      checking: "De server meldt zich anders dan eerst. Tot dat is nagekeken, wordt er niets bijgewerkt.",
       title: (host: string) => `Server ${host} vertrouwen?`,
       body: "Vergelijk de nieuwe code met wat je beheerder je geeft. Daarna werkt BonzaiWork weer met deze server; de oude code vervalt.",
       offered: "Code die de server nu geeft",
       known: "Code die BonzaiWork kende",
       /** `409 host_key_mismatch`: the server offers something else than what was shown. */
-      mismatch: "De server geeft nu een andere code dan je net zag. Er is niets veranderd; vergelijk de nieuwe code opnieuw.",
+      mismatch: "De server geeft nu een andere code dan je net zag. Er is nog niets vertrouwd; vergelijk de nieuwe code opnieuw.",
       trusted: "Server vertrouwd",
     },
     /** Next to a button that waits for the link (A7): why it is off. */
@@ -1306,6 +1306,8 @@ export const copy = {
       testing: "Bezig met testen…",
       failed: "Eerst moet de link werken",
       host: "Vertrouw eerst de server",
+      /** The server presents itself with another code than this computer knows (G96): the administrator first. */
+      changed: "Eerst moet je beheerder de server nakijken",
     },
     // Settings (§8.2).
     never: "Nog niet",
@@ -1405,7 +1407,7 @@ export const copy = {
       updateNow: "Nu bijwerken",
       /** While it runs, and why it is off (review-d 7, P4): it cannot help while bijwerken stopped. */
       updating: "Bijwerken…",
-      updateStopped: "Bijwerken is gestopt; zie de melding hierboven.",
+      updateStopped: "Bijwerken is gestopt; zie de melding hieronder.",
       shareNow: "Wijzigingen delen",
       unsharedRow: (count: number) => (count === 1 ? "1 bestand deelt niet mee" : `${count} bestanden delen niet mee`),
     },
@@ -1652,8 +1654,11 @@ export const copy = {
       restarted: "Niet gedeeld: BonzaiWork werd herstart voordat het voorstel kon gaan. Vraag de agent opnieuw te delen met /delen.",
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
-    /** Problems that are a lock, not a failure: neutral ink with a lock (A41, DESIGN.md C5, P4). */
-    blocked: ["read_only", "no_access"] as readonly string[],
+    /**
+     * Problems that are a lock, not a failure: neutral ink with a lock (A41, DESIGN.md C5, P4). Also what the rules refuse
+     * in the notes, as for a to-do on Taken: something like a password, a hidden sign, a place or a size that cannot go.
+     */
+    blocked: ["read_only", "no_access", "secret", "hidden_characters", "unsafe_path", "too_large"] as readonly string[],
     // What the server answers to a click that cannot go ahead: the sentences of SERVER_MESSAGES in live/http.ts, which the demo throws too.
     errors: {
       changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",

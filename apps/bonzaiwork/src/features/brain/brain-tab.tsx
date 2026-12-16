@@ -249,6 +249,12 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         actions={
           status.remote ? (
             <>
+              {/* Why it is off, in sight: a disabled button shows no tooltip (P4). */}
+              {updateOff ? (
+                <span className="text-xs text-muted-foreground" data-testid="brain-update-why">
+                  {updateOff}
+                </span>
+              ) : null}
               {/* Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist". */}
               <Tooltip label={updateOff ?? copy.brain.tab.updateNow}>
                 <Button

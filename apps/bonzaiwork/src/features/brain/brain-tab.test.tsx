@@ -196,7 +196,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
 
   it("zegt na host_known en een nieuwe test dat de server zich met een andere code meldt, zonder te bevestigen (G96)", async () => {
     const backend = demo();
-    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.host_known, 409));
+    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.refused(409), 409));
     const check = vi.spyOn(backend.brains, "checkRemote");
     check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_unknown", message: "", host: { name: "git.voorbeeld.nl", fingerprints: ["256 SHA256:x (ED25519)"] } });
     check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_changed", message: "", host: null });
@@ -207,13 +207,16 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })));
     await until(() => document.querySelector('[data-testid="brain-host"]') !== null);
     act(() => button(copy.brain.hostConfirm)?.click());
-    await until(() => alertText() === problemCopy.link.sentences.host_changed);
+    // A lock with who solves it, not a failure (C5, P4); the button says what comes first.
+    await until(() => document.querySelector('[data-testid="brain-link-blocked"]')?.textContent === problemCopy.link.sentences.host_changed);
+    expect(alertText()).toBe("");
+    expect(document.querySelector('[data-testid="brain-add-shared-wait"]')?.textContent).toBe(copy.brain.linkWaits.changed);
     expect(document.querySelector('[data-testid="brain-host"]')).toBeNull();
   });
 
   it("gaat na host_known verder als de verbinding goed is (G96)", async () => {
     const backend = demo();
-    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.host_known, 409));
+    vi.spyOn(backend.brains, "trustHost").mockRejectedValue(new BackendError("host_known", copy.errors.server.refused(409), 409));
     const check = vi.spyOn(backend.brains, "checkRemote");
     check.mockResolvedValueOnce({ ok: false, sshUrl: null, name: "kennis", problem: "host_unknown", message: "", host: { name: "git.voorbeeld.nl", fingerprints: ["256 SHA256:x (ED25519)"] } });
     check.mockResolvedValueOnce({ ok: true, sshUrl: "git@git.voorbeeld.nl:team/kennis.git", name: "kennis", empty: false });
@@ -388,7 +391,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
   });
 
   it("zegt dat het nagaan bezig is zolang de server de sleutels nog nagaat, zonder knop (G96)", async () => {
-    window.history.replaceState({}, "", "/?brein=sleutel-onbekend");
+    window.history.replaceState({}, "", "/?brein=fout");
     await render(demo(), "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.checking);
@@ -417,6 +420,8 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     let update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
     expect(update?.disabled).toBe(true);
     expect(update?.getAttribute("aria-description")).toBe(copy.brain.tab.updateStopped);
+    // The reason in sight beside it: a disabled button shows no tooltip (P4).
+    expect(document.querySelector('[data-testid="brain-update-why"]')?.textContent).toBe(copy.brain.tab.updateStopped);
     act(() => root.unmount());
     root = createRoot(host);
     window.history.replaceState({}, "", "/?brein=offline");

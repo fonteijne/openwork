@@ -542,12 +542,14 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
 
 function StorageCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "storage" }>; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
   const { item } = props;
-  const { file, code } = item.notice;
+  const { notice } = item;
   const text = problemCopy.storage;
-  // `lost` is said at the first start; a list of breinen that cannot be read is no card of its own here.
-  if (code === "lost") return null;
-  const sentence = code === "restored" ? text.restored : code === "not_saved" ? text.not_saved[file] : file === "brains.json" ? null : text.kept_aside[file];
-  if (sentence === null) return null;
+  const { title, sentence } =
+    notice.code === "restored"
+      ? { title: text.titles.restored, sentence: text.restored }
+      : notice.code === "kept_aside"
+        ? { title: text.titles.kept_aside[notice.file], sentence: text.kept_aside[notice.file] }
+        : { title: text.titles.not_saved, sentence: text.not_saved[notice.file] };
   const close = closable(item)
     ? () => {
         markStorageSeen(attentionKey(item));
@@ -562,16 +564,17 @@ function StorageCard(props: { isFocal: boolean; item: Extract<AttentionItem, { k
       tabIndex={0}
       onKeyDown={close ? cardKeys({ enter: close }) : undefined}
       keyShortcuts={close ? "Enter" : undefined}
-      testId={`attention-storage-${code}`}
-      label={text.titles[code]}
-      tone={code === "not_saved" ? "failure" : "neutral"}
+      testId={`attention-storage-${notice.code}`}
+      label={title}
+      tone={notice.code === "not_saved" ? "failure" : "neutral"}
       icon={<CircleAlert />}
-      title={text.titles[code]}
+      title={title}
       state={sentence}
       actions={
         close ? (
           <Button {...primary(props.isFocal)} onClick={close}>
-            {text.understood}
+            {/* The word Voor jou has for closing a card that only tells something (the meeting card). */}
+            {copy.today.meeting.seen}
             <Kbd>⏎</Kbd>
           </Button>
         ) : undefined

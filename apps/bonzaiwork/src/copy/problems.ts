@@ -29,11 +29,11 @@ export const problemCopy = {
       not_found: "Op deze link staat niets. Controleer de link, of vraag je beheerder om de goede.",
       unreachable: "De server van deze link is niet bereikbaar. Probeer het later opnieuw.",
       offline: "Er is geen verbinding. Controleer of je online bent en test de link opnieuw.",
-      host_changed: "De server van deze link meldt zich met een andere code dan op deze computer bekend is. Vraag je beheerder of dat klopt.",
+      host_changed: "De server van deze link meldt zich met een andere code dan op deze computer bekend is. Je beheerder moet dit eerst op deze computer in orde maken; daarna kun je de link opnieuw testen.",
       ssh_missing: MISSING_PART,
     } satisfies Record<string, string>,
     /** Problems that are a lock, not a failure. */
-    blocked: ["no_access", "key_locked", "read_only"] as readonly string[],
+    blocked: ["no_access", "key_locked", "read_only", "host_changed"] as readonly string[],
     general: "De link testen lukte niet. Probeer het opnieuw.",
   },
 
@@ -132,22 +132,24 @@ export const problemCopy = {
   storage: {
     titles: {
       restored: `Mijn agent en je ${TEAM_KNOWLEDGE} zijn hersteld`,
-      kept_aside: "Open voorstellen zijn weg",
+      kept_aside: {
+        "shares.json": "Open voorstellen om te delen zijn weg",
+        "proposals.json": "Open voorstellen voor je voorkeuren zijn weg",
+      },
       not_saved: "Wijzigingen worden niet bewaard",
     },
-    restored: `Het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} was niet te lezen. BonzaiWork gebruikt de laatste goede versie; er is niets verloren.`,
+    restored: `BonzaiWork kon niet lezen welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Het gebruikt de laatste goede versie; er is niets verloren.`,
     kept_aside: {
-      "shares.json": "Het bestand met de voorstellen om te delen was niet te lezen en staat apart. Wat nog openstond, is weg; vraag de agent opnieuw te delen als je dat nog wilt.",
-      "proposals.json": "Het bestand met de voorstellen voor je voorkeuren was niet te lezen en staat apart. Wat nog openstond, is weg; je voorkeuren zelf staan er nog.",
+      "shares.json": "Je open voorstellen om te delen waren niet meer te lezen en zijn weg. Wil je nog iets delen, vraag het de agent opnieuw.",
+      "proposals.json": "Open voorstellen voor je voorkeuren waren niet meer te lezen en zijn weg. Je voorkeuren zelf staan er nog.",
     },
     not_saved: {
-      "brains.json": `BonzaiWork kan het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} nu niet bewaren. Start de app opnieuw; wat je tot dan verandert, is daarna weg.`,
-      "shares.json": "BonzaiWork kan de voorstellen om te delen nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg.",
-      "proposals.json": "BonzaiWork kan de voorstellen voor je voorkeuren nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg.",
+      "brains.json": `BonzaiWork kan nu niet bewaren welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Start de app opnieuw; wat je tot dan aan je ${TEAM_KNOWLEDGE} of Mijn agent verandert, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.`,
+      "shares.json": "BonzaiWork kan de voorstellen om te delen nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.",
+      "proposals.json": "BonzaiWork kan de voorstellen voor je voorkeuren nu niet bewaren. Start de app opnieuw; wat je tot dan beslist, is daarna weg. Blijft deze melding staan, vraag dan je beheerder om hulp.",
     },
     /** At the first start, after `lost`: the folders are still there, so adding again brings everything back. */
-    lost: `BonzaiWork kon het overzicht van Mijn agent en je ${TEAM_KNOWLEDGE} niet lezen. Je mappen en notities staan er nog: maak hieronder Mijn agent opnieuw, en voeg daarna bij je projecten de ${TEAM_KNOWLEDGE} opnieuw toe. Dan is alles terug.`,
-    understood: "Begrepen",
+    lost: `BonzaiWork kon niet lezen welke ${TEAM_KNOWLEDGE} bij je projecten hoort en hoe Mijn agent is ingesteld. Je mappen en notities staan er nog. Maak hieronder een project; Mijn agent maakt BonzaiWork daarbij weer zelf. Voeg daarna bij je projecten de ${TEAM_KNOWLEDGE} opnieuw toe; dan is alles terug.`,
   },
 
   /** Why the team knowledge is not (wholly) in the project (a brain's `link.blockedBy`, A29). */

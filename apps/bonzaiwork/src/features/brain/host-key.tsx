@@ -12,45 +12,55 @@ import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
 
-/** How often the app asks again while the server checks the keys, and how long it waits before it gives up (G96). */
-const CHECK_POLL_MS = 3_000;
+/** How long the app waits for the server's check of the keys before it says the sentence without codes (G96). */
 export const HOST_CHECK_WAIT_MS = 60_000;
+
+/**
+ * What the card says: `confirm` (codes to compare), `nothing` (the server offered none), `checking` (the server still
+ * checks the keys, a few seconds) or `unknown` (it could not): the last three are no failure, nothing to do here (C5).
+ */
+export type HostChangeMode = "confirm" | "nothing" | "checking" | "unknown";
 
 /**
  * A server that presents itself with another key (G96, `host_changed`), for the team knowledge of a project and for
  * Mijn agent: the sentence for the card, and the keys to compare when there is something to confirm. While the server
- * still checks the keys (`errorData` null), the app asks again for a while; after that it says the sentence without
- * codes (the administrator). Null for any other status.
+ * still checks the keys (`errorData` null), the brains list's own poll brings them; after a minute without, the card
+ * says the sentence without codes (the administrator). Null for any other status.
  */
-export function useHostChange(status: BrainStatus | null): { sentence: string; keys: HostKeys | null } | null {
-  const client = useQueryClient();
+export function useHostChange(status: BrainStatus | null): { sentence: string; keys: HostKeys | null; mode: HostChangeMode } | null {
   const changed = status?.errorCode === "host_changed";
   const hostKeys = changed ? (status?.errorData?.hostKeys ?? null) : null;
   const waiting = changed && hostKeys === null;
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
-    if (!waiting || gaveUp) return;
-    const poll = setInterval(() => void client.invalidateQueries({ queryKey: keys.brains }), CHECK_POLL_MS);
+    // A new wait starts over (K2): once the keys came, or the server no longer reports a change.
+    if (!waiting) {
+      setGaveUp(false);
+      return;
+    }
     const stop = setTimeout(() => setGaveUp(true), HOST_CHECK_WAIT_MS);
-    return () => {
-      clearInterval(poll);
-      clearTimeout(stop);
-    };
-  }, [waiting, gaveUp, client]);
+    return () => clearTimeout(stop);
+  }, [waiting]);
   if (!changed) return null;
   const text = copy.brain.hostChanged;
-  if (hostKeys) return { sentence: hostKeys.offered.length ? text.state(hostKeys.host) : text.nothingOffered(hostKeys.host), keys: hostKeys.offered.length ? hostKeys : null };
-  return { sentence: gaveUp ? problemCopy.status.sentences.host_changed : text.checking, keys: null };
+  if (hostKeys) {
+    return hostKeys.offered.length
+      ? { sentence: text.state(hostKeys.host), keys: hostKeys, mode: "confirm" }
+      : { sentence: text.nothingOffered(hostKeys.host), keys: null, mode: "nothing" };
+  }
+  return gaveUp ? { sentence: problemCopy.status.sentences.host_changed, keys: null, mode: "unknown" } : { sentence: text.checking, keys: null, mode: "checking" };
 }
 
-function CodeList(props: { label: string; codes: readonly string[]; testId: string }) {
+/** The codes of a server (its fingerprints) under a label: here, and for an unknown server when adding (link-field). */
+export function CodeList(props: { label: string; codes: readonly string[]; testId?: string; labelClassName?: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-sm text-muted-foreground">{props.label}</p>
+      <p className={props.labelClassName ?? "text-sm text-muted-foreground"}>{props.label}</p>
       <ul className="flex flex-col gap-0.5" data-testid={props.testId}>
         {props.codes.map((code) => (
           <li key={code}>
-            <code className="break-all font-mono text-xs text-foreground">{code}</code>
+            {/* Breaks only where a part is too long, never inside the server's name. */}
+            <code className="break-words font-mono text-xs text-foreground">{code}</code>
           </li>
         ))}
       </ul>

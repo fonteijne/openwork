@@ -299,7 +299,7 @@ export type AttentionItem =
     }
   | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
   /** A file of the server's own that it could not read at its start (G82, G89); `lost` shows at the first start instead. */
-  | { kind: "storage"; notice: StorageNotice; at: number }
+  | { kind: "storage"; notice: ShownStorageNotice; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
   /** A share proposal (delen op verzoek, fase 5): one still open, or one whose outcome came while the person was away. */
   | { kind: "share"; share: ShareProposal; at: number }
@@ -330,7 +330,7 @@ export function sortAttention(items: AttentionItem[]): AttentionItem[] {
 
 /** What "Voor jou" shows of the server's own files (G82, G89): every notice but `lost`, which the first start says. */
 export function storageAttention(storage: readonly StorageNotice[], at: number): AttentionItem[] {
-  return storage.filter((notice) => notice.code !== "lost").map((notice) => ({ kind: "storage", notice, at }));
+  return storage.flatMap((notice): AttentionItem[] => (notice.code === "lost" ? [] : [{ kind: "storage", notice, at }]));
 }
 
 /** How long a share's outcome stays on "Voor jou" (and in the chat) after it came. */
@@ -587,7 +587,14 @@ export type StorageFile = "brains.json" | "shares.json" | "proposals.json";
  * are not kept until a restart).
  */
 export type StorageCode = "restored" | "lost" | "kept_aside" | "not_saved";
-export type StorageNotice = { file: StorageFile; code: StorageCode };
+/** Only the combinations the server sends: `restored` and `lost` are about brains.json, `kept_aside` about the other two. */
+export type StorageNotice =
+  | { file: "brains.json"; code: "restored" }
+  | { file: "brains.json"; code: "lost" }
+  | { file: "shares.json" | "proposals.json"; code: "kept_aside" }
+  | { file: StorageFile; code: "not_saved" };
+/** What Voor jou shows: every notice but `lost`, which the first start says. */
+export type ShownStorageNotice = Exclude<StorageNotice, { code: "lost" }>;
 /** `GET /bonzaiwork/brains`: every brain, and what the server found at its start in its own files (empty after a normal start). */
 export type BrainList = { brains: Brain[]; storage: StorageNotice[] };
 

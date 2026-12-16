@@ -12,8 +12,10 @@ import { problemCopy } from "~/copy/problems";
 import { pick } from "~/lib/pick";
 import { errorText } from "~/lib/errors";
 
+import { CodeList } from "./host-key";
+
 /** Where the link stands, for the button that waits on it (A7): it says why it is off. */
-export type LinkState = "empty" | "untested" | "testing" | "failed" | "host" | "ok";
+export type LinkState = "empty" | "untested" | "testing" | "failed" | "host" | "changed" | "ok";
 
 /** The sentence for a failed test, per code (B1.3), and whether it is a lock rather than a failure (C5). */
 export function linkProblem(check: Extract<RemoteCheck, { ok: false }>): { sentence: string; blocked: boolean } {
@@ -114,7 +116,9 @@ export function BrainLinkField(props: {
       ? "ok"
       : host
         ? "host"
-        : message || blocked
+        : check && !check.ok && check.problem === "host_changed"
+          ? "changed"
+          : message || blocked
           ? "failed"
           : url.trim()
             ? "untested"
@@ -203,14 +207,7 @@ export function BrainLinkField(props: {
             {copy.brain.hostConfirm}
           </Button>
           <Disclosure label={copy.brain.technical.title} size="sm" panelClassName="ps-1" testId="brain-host-details">
-            <p className="text-xs text-muted-foreground">{copy.brain.hostCode}</p>
-            <ul className="mt-1 flex flex-col gap-0.5">
-              {host.fingerprints.map((fingerprint) => (
-                <li key={fingerprint}>
-                  <code className="break-all font-mono text-xs">{fingerprint}</code>
-                </li>
-              ))}
-            </ul>
+            <CodeList label={copy.brain.hostCode} codes={host.fingerprints} labelClassName="text-xs text-muted-foreground" />
           </Disclosure>
         </div>
       ) : null}

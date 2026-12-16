@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, UserRoundPen, Users } from "lucide-react";
+import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
@@ -128,11 +128,13 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
       className={props.className}
       testId="brain-error"
       label={copy.brain.attention.label}
-      tone="failure"
+      // A server whose new key cannot be confirmed here, or that is still being checked, is no failure: nobody here can
+      // do anything (C5, P4); only a key to compare stays a stopped update.
+      tone={host && host.mode !== "confirm" ? "neutral" : "failure"}
       tabIndex={0}
       // Where the notes need fixing, the agent is what helps: it is the main action and takes Enter (review-c 5, P7).
       onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
-      icon={<CircleAlert />}
+      icon={host?.mode === "nothing" || host?.mode === "unknown" ? <Lock /> : host?.mode === "checking" ? <ShieldQuestion /> : <CircleAlert />}
       title={copy.attention.brain.error}
       state={host ? host.sentence : stopped.sentence}
       actions={
