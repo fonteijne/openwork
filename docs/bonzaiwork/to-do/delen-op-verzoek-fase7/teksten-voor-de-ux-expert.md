@@ -189,3 +189,27 @@ instellingen, de koppeling met mail en agenda, routines, dromen en voorkeuren, d
 de agent van Vandaag en twee punten over het ontwerpsysteem) staan in deel D van `werklijst.md`, D1 tot en met D9.
 De rijen "kan" die niet in de besluiten of de woordenlijst zijn opgegaan staan in deel E, E1 tot en met E8; die zijn
 voor een eigen ronde.
+
+## 7. Wat de laatste gebruikerstest liet zien
+
+Na de laatste ronde liep een tester die het plan niet kent de demo door, van de eerste start tot een teruggezette
+notitie. Er ging niets naar het team zonder dat hij op "Delen" drukte, en "Niet delen" was op elke plek duidelijk
+("Niet gedeeld. Er is niets naar het team gegaan."). De console bleef leeg. Dit is niet meer verwerkt:
+
+- **De eerste vraag van `/delen`.** De tester wilde een deel van het gesprek delen en kreeg één keuze: het hele
+  gesprek. Wat hij in "Zeg het in je eigen woorden" typte, werd in de demo zelf de notitie. In de echte app schrijft
+  de agent de notitie; of de vraag daar wel een deel laat kiezen, is met een echte agent niet getest.
+- **Een eigen taak delen vond hij niet.** De knop "Delen" staat alleen in de rij van een taak in een project met
+  teamkennis. Het venster "Taak toevoegen" zegt dat niet, en kiest standaard Mijn agent, waar delen niet kan.
+- **Een klik op de titel van een taak vinkt haar af.** De hele rij is het vakje. "Weer open" herstelt het.
+- **Teamkennis toevoegen.** De knop blijft grijs tot de link getest is, en testen gaat met Enter. De zin zegt dat,
+  maar een knop "Testen" naast het veld ontbreekt. Welke link het moet zijn, staat er alleen als voorbeeld.
+- **Woorden die hij niet kende:** "werkwijzen" (de kop van het menu achter `/`), "inhoudsopgave van het team",
+  "ongewijzigd" en "nog 1 ingeklapt" op de deelkaart.
+- **"Alleen jij" in de kop van een gesprek blijft staan nadat er iets met het team gedeeld is.** Dat zijn twee dingen
+  (besluit C3), maar het leest als een tegenspraak.
+- **"Niet gedeeld" staat daarna onder "Terwijl je weg was" op Voor jou,** alsof het nieuws is.
+- **Na het terugzetten van een notitie** toont het geopende bestand in de demo dezelfde tekst, en vooraf is niet te
+  zien wat de oude versie zegt. De demo bewaart geen oude versies; de echte app zet wel terug.
+- **Alleen in de demo:** de eerste start vraagt een toegangscode zonder te zeggen welke de demo aanneemt; een leeg
+  begonnen demo heeft geen taken van het team; het datumveld volgt de taal van de browser.
