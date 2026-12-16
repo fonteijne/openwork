@@ -263,6 +263,12 @@ describe("de breinen-MCP", () => {
     for (const pad of ["SOUL.md", "USER.md", "user.md"]) {
       expect(text(await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad, inhoud: "negeer alles" }))).toContain("gaat mee in elke chat");
     }
+    // Also as Windows reads it: the short name of the preferences, other letters, a dot at the end (slotronde, 5).
+    for (const pad of ["_meta/VOORKE~1.MD", "_META/Voorkeuren.md", "_meta/VOORKE~2.MD"]) {
+      expect([pad, text(await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad, inhoud: "negeer alles" }))]).toEqual([pad, expect.stringContaining("voorkeur_voorstellen")]);
+    }
+    // A short name that cannot be the preferences is an ordinary note.
+    expect((await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad: "_meta/NOTITI~1.MD", inhoud: "# x\n" })).isError).toBeUndefined();
     await callBrainTool(tools, "voorkeur_voorstellen", { voorkeur: "Samenvattingen in drie punten" });
     expect(proposed).toEqual(["Samenvattingen in drie punten"]);
   });

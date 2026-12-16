@@ -6,7 +6,7 @@ import { DREAM_NAME, DREAM_READ_TOOL } from "./dream.ts";
 import { brainPath, IDENTITY_FILES, INSTRUCTION_FILES, type IdentityFile } from "./personal.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
 import { SHARE_LIMITS, SHARE_TOOL, SHARE_TOOL_NAME } from "./share.ts";
-import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
+import { ALWAYS_EXCLUDED_FOLDERS, pathIs } from "./trust.ts";
 
 /**
  * The local MCP server "breinen" (plan §5.2, §7.3), for the engine only:
@@ -124,12 +124,12 @@ const ok = (text: string): ToolResult => ({ content: [{ type: "text", text }] })
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
 /** The instruction files go into every chat: only the user changes them (plan §7.3). */
+/** One of the files that go into every chat, however the path writes it (`pathIs`: case, a short name of Windows). */
 function isInstructionFile(path: string): boolean {
-  const lower = path.toLowerCase();
-  return INSTRUCTION_FILES.some((file) => file.toLowerCase() === lower);
+  return INSTRUCTION_FILES.some((file) => pathIs(path, file));
 }
 
-const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => file.toLowerCase() === path.trim().toLowerCase()) ?? null;
+const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => pathIs(path.trim(), file)) ?? null;
 
 async function search(root: string, excluded: readonly string[], query: string): Promise<string> {
   const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 1);

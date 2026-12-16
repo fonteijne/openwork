@@ -263,6 +263,30 @@ function pathKeys(path: string): string[] {
   return path.split("/").map(nameKey).map((key) => folderNameOf(key) ?? key);
 }
 
+/**
+ * A part of a path (`pathKeys`) that a disk may read as the fixed `name` (lower case): the same key, or a Windows short
+ * name of it (`VOORKE~1.MD` for `voorkeuren.md`): the start of the name without dots and spaces (or two characters and
+ * four hex digits), and the start of its extension.
+ */
+function partIs(key: string, name: string): boolean {
+  if (key === name) return true;
+  const short = SHORT_NAME.exec(key);
+  if (!short) return false;
+  const dot = name.lastIndexOf(".");
+  const base = (dot > 0 ? name.slice(0, dot) : name).replace(/[. ]/g, "");
+  const extension = dot > 0 ? name.slice(dot + 1) : "";
+  const start = short[1];
+  const hashed = start.length === 6 && /^[0-9a-f]{4}$/.test(start.slice(2));
+  return (base.startsWith(start) || (hashed && base.startsWith(start.slice(0, 2)))) && (short[2] ? extension.startsWith(short[2]) : extension === "");
+}
+
+/** `path` is the file `fixed` (relative, with "/") as a disk that reads names alike may read it (`pathKey`, short names; slotronde, 5). */
+export function pathIs(path: string, fixed: string): boolean {
+  const keys = pathKeys(path);
+  const names = fixed.toLowerCase().split("/");
+  return keys.length === names.length && keys.every((key, at) => partIs(key, names[at] ?? ""));
+}
+
 /** A path as the rule compares it (`pathKeys`): two paths with the same key are one file on a disk that reads them alike. */
 export function pathKey(path: string): string {
   return pathKeys(path).join("/");
