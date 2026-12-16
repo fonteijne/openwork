@@ -81,6 +81,7 @@ describe("conflict (persoonlijk brein)", () => {
     expect(turn.status.state).toBe("conflict");
     expect(turn.status.conflictFiles).toEqual(["knowledge/korting.md"]);
     expect(turn.status.conflictBy).toBe("Anna");
+    expect(turn.status).toMatchObject({ errorCode: "conflict", errorData: null });
     // B's version is still committed locally.
     expect((await b.git(["show", "HEAD:knowledge/korting.md"])).stdout).toBe("Korting: 20%\n");
     // Updating pauses; the folder keeps B's version meanwhile.
@@ -114,6 +115,8 @@ describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
     expect(await world.git.ok(["show", `${branch}:knowledge/korting.md`], { cwd: world.bare })).toBe("20%\n");
     const kept = apart.status.warnings.find((warning) => warning.includes("_bewaard/")) ?? "";
     const folder = /(_bewaard\/[^/ ]+)\//.exec(kept)?.[1] ?? "";
+    // The same advice as a code, with the folder (fase 7, B1.3).
+    expect(apart.status.notices).toEqual([{ code: "kept_copies", folder }]);
     expect(await readFile(join(b.path, folder, "knowledge/groot.md"), "utf8")).toBe("x".repeat(200));
     expect(await readFile(join(b.path, "knowledge/groot.md"), "utf8")).toBe("klein\n");
   });
@@ -138,6 +141,7 @@ describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
     const merge = await b.sync.startAiMerge();
     expect(merge.files).toEqual(["knowledge/korting.md"]);
     expect(merge.status.merging).toBe(true);
+    expect(merge.status.errorCode).toBe("merging");
     expect(merge.prompt).toContain("`knowledge/korting.md`");
     expect(merge.prompt).toContain("Anna");
     const both = await readFile(join(b.path, "knowledge/korting.md"), "utf8");
@@ -151,6 +155,7 @@ describe("Laat de AI het samenvoegen (persoonlijk brein)", () => {
     const early = await b.sync.finishTurn({ title: "Samenvoegen", chatId: "ses_m" });
     expect(early.shared).toBe(false);
     expect(early.status.error).toContain("nog twee versies");
+    expect(early.status).toMatchObject({ errorCode: "merge_unfinished", errorData: { count: 1 } });
 
     // A secret in the merged note blocks the merge commit too (review #5).
     await b.write("knowledge/korting.md", "# Korting\n\nStandaard: 15%\nghp_abcdefghijklmnopqrstuvwxyz0123456789AB\n");
@@ -320,6 +325,13 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(turn).toMatchObject({ committed: false, shared: false, blockedBy: "knowledge/a.md" });
     expect(turn.status).toMatchObject({ state: "error", fixInNotes: true });
     expect(turn.status.error).toContain("2 bestanden");
+    // The code with every file, the kind and the line; never the key itself (fase 7, B1.3).
+    expect(turn.status.errorCode).toBe("secret");
+    expect(turn.status.errorData?.secrets).toEqual([
+      { path: "knowledge/a.md", reason: "API-sleutel", line: 3 },
+      { path: "knowledge/b.md", reason: "GitHub-token", line: 2 },
+    ]);
+    expect(JSON.stringify(turn.status.errorData)).not.toContain(key);
     expect(turn.status.error).toContain("knowledge/a.md (API-sleutel, regel 3)");
     expect(turn.status.error).toContain("knowledge/b.md (GitHub-token, regel 2)");
     expect(turn.status.error).not.toContain(key);
@@ -472,6 +484,7 @@ describe("de mappen van de engine blijven op het apparaat (fase 4, ronde 5 van d
     expect(await onServer(world, "knowledge/a.md")).toBe("a\n");
     expect(turn.status.state).toBe("error");
     expect(turn.status.error).toBe(SYNC_MESSAGES.notAFile(["knowledge/a.md"]));
+    expect(turn.status).toMatchObject({ errorCode: "not_a_file", errorData: { paths: ["knowledge/a.md"] } });
     expect(turn.status.error).not.toContain("10 MB");
     expect((await lstat(join(a.path, "knowledge/a.md"))).isSymbolicLink()).toBe(true);
     // A note again: on as usual.
@@ -615,6 +628,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     const status = await a.sync.prepareTurn();
     expect(status.state).toBe("error");
     expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("extern", "nested"));
+    expect(status).toMatchObject({ errorCode: "incoming_refused", errorData: { path: "extern", refusal: "nested" } });
     expect(status.error).toContain("een map die zijn inhoud van een andere plek haalt");
     expect(status.error).not.toMatch(/\b(git|submodule|repository)\b/i);
   });
@@ -763,8 +777,8 @@ describe("een link van het team komt nooit als link op schijf (fase 4, K9 risico
     await writeFile(config, (await readFile(config, "utf8")).replace(/\n\s*symlinks = false/, ""));
     expect((await a.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("");
     const stopped = await a.sync.prepareTurn();
-    expect(stopped).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged });
-    expect(await a.sync.repair()).toMatchObject({ state: "synced", error: null });
+    expect(stopped).toMatchObject({ state: "error", repairable: true, error: SYNC_MESSAGES.configChanged, errorCode: "config_changed", errorData: null });
+    expect(await a.sync.repair()).toMatchObject({ state: "synced", error: null, errorCode: null, errorData: null });
     expect((await a.git(["config", "--get", "core.symlinks"])).stdout.trim()).toBe("false");
   });
 });
@@ -845,7 +859,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     const long = `${"n".repeat(247)}.md`;
     await layer.write(`a/${long}`, "eerst\n");
     await layer.write(`a/${long.toUpperCase()}`, "daarna\n");
-    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "error", error: SYNC_MESSAGES.keepFailed });
+    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "error", error: SYNC_MESSAGES.keepFailed, errorCode: "keep_failed" });
     expect(await readdir(join(layer.werkmap, "_bewaard"))).toEqual([]);
   });
 
@@ -856,9 +870,14 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     await layer.write("knowledge/a.md", "mijn aantekening\n");
     await layer.write("AGENTS.md", "# Mijn eigen versie\n");
     await layer.write(".opencode/skills/offerte/SKILL.md", "---\nname: offerte\ndescription: x\n---\n\nMijn versie\n");
-    expect(await layer.sync.prepareTurn()).toMatchObject({ state: "synced", error: null, warnings: [] });
+    const updated = await layer.sync.prepareTurn();
+    expect(updated).toMatchObject({ state: "synced", error: null });
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("a\n");
     expect(await kept(layer)).toHaveLength(1);
+    // Said in the status, with the folder relative to the werkmap (fase 7, A28): it blocks nothing.
+    const keptIn = `_bewaard/${(await kept(layer))[0]}`;
+    expect(updated.notices).toEqual([{ code: "kept_shared", folder: keptIn }]);
+    expect(updated.warnings).toEqual([SYNC_MESSAGES.keptShared(keptIn)]);
     expect(await keptFile(layer, "knowledge/a.md")).toBe("mijn aantekening\n");
     // Under a name no engine reads as instructions (S6): both engines load an AGENTS.md there once the AI reads there.
     expect(await keptFile(layer, "AGENTS (bewaard).md")).toBe("# Mijn eigen versie\n");
@@ -1057,6 +1076,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     const status = await layer.sync.prepareTurn();
     expect(status).toMatchObject({ state: "error", repairable: false });
     expect(status.error).toBe(SYNC_MESSAGES.keepTooMuch({ files: SHARED_KEEP_LIMITS.files + 1, bytes: 6 + 2 * SHARED_KEEP_LIMITS.files }, SHARED_KEEP_LIMITS));
+    expect(status).toMatchObject({ errorCode: "keep_too_much", errorData: { found: { files: SHARED_KEEP_LIMITS.files + 1, bytes: 6 + 2 * SHARED_KEEP_LIMITS.files }, limit: SHARED_KEEP_LIMITS } });
     expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase|reset)\b/i);
     expect(await kept(layer)).toEqual([]);
     expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("eigen\n");
@@ -1092,6 +1112,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
       const status = await layer.sync.prepareTurn();
       expect(status).toMatchObject({ state: "error", repairable: false });
       expect(status.error).toBe(SYNC_MESSAGES.keepUnsafeName(name.replace(/\p{Cc}/gu, "?")));
+      expect(status).toMatchObject({ errorCode: "keep_unsafe_name", errorData: { path: name.replace(/\p{Cc}/gu, "?") } });
       expect(await readFile(join(layer.path, name), "utf8")).toBe("werk\n");
       expect(await readFile(join(layer.path, "knowledge/a.md"), "utf8")).toBe("eigen\n");
       expect(existsSync(join(layer.path, "knowledge/b.md"))).toBe(false);
@@ -1112,7 +1133,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     await layer.write("knowledge/a.md/eigen.md", "werk\n");
     await world.seed({ "knowledge/b.md": "b\n" });
     const status = await layer.sync.prepareTurn();
-    expect(status).toMatchObject({ state: "error", repairable: false, error: SYNC_MESSAGES.keepFolderInPlace("knowledge/a.md") });
+    expect(status).toMatchObject({ state: "error", repairable: false, error: SYNC_MESSAGES.keepFolderInPlace("knowledge/a.md"), errorCode: "keep_folder_in_place", errorData: { path: "knowledge/a.md" } });
     expect(status.error).not.toContain("onzichtbare tekens");
     expect(await readFile(join(layer.path, "knowledge/a.md/eigen.md"), "utf8")).toBe("werk\n");
     expect(await kept(layer)).toEqual([]);
@@ -1435,10 +1456,12 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     // The skill itself: never put back.
     const restored = await a.sync.restoreFile(later, skill);
     expect(restored.warnings).toEqual([SYNC_MESSAGES.notRestored]);
+    expect(restored.notices).toEqual([{ code: "not_restored" }]);
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     // The turn that changed both: not undone, the skill stays as it is now.
     const reverted = await a.sync.revertCommit(later);
     expect(reverted.warnings).toEqual([SYNC_MESSAGES.notReverted]);
+    expect(reverted.notices).toEqual([{ code: "not_reverted" }]);
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("daarna\n");
     // A path is a path, not a pattern: "*" restores nothing and removes nothing.
@@ -1495,6 +1518,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     const status = await a.sync.prepareTurn();
     expect(status.state).toBe("error");
     expect(status.error).toBe(SYNC_MESSAGES.incomingOverLocal("bijlagen"));
+    expect(status).toMatchObject({ errorCode: "incoming_over_local", errorData: { path: "bijlagen" } });
     expect(await readFile(join(a.path, "bijlagen"), "utf8")).toBe("Alleen voor mij\n");
     // Gone there: then on as usual, and the local file stays as it is.
     await world.raw(["rm", "-q", "--", "bijlagen/a.md"]);
@@ -1977,6 +2001,7 @@ describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
   test("een te groot bestand", async () => {
     const status = await inAndOut("Prive/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
     expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Prive/groot.md", 64));
+    expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Prive/groot.md", limitBytes: 64 } });
   });
 });
 
@@ -2153,6 +2178,7 @@ describe("bijwerken wacht met een gewone zin, ook zonder eigen geschiedenis (fas
     sync.dispose();
     expect(status.state).toBe("error");
     expect(status.error).toBe(SYNC_MESSAGES.localChanges(["AGENTS.md"]));
+    expect(status).toMatchObject({ errorCode: "local_changes", errorData: { paths: ["AGENTS.md"] } });
     expect(await readFile(join(path, "AGENTS.md"), "utf8")).toBe("x".repeat(200));
   });
 });
@@ -2419,7 +2445,7 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     const git = failing(world.git, (args) => args.includes("fetch") ? fail("ssh: connect to host gitlab.com port 22: Connection refused\nfatal: Could not read from remote repository.") : null);
     const layer = await world.layer("Laag", { git, retryDelaysMs: [60_000] });
     const status = await layer.sync.prepareTurn();
-    expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.unreachableShared });
+    expect(status).toMatchObject({ state: "offline", error: SYNC_MESSAGES.unreachableShared, errorCode: "unreachable", errorData: null });
     expect(status.error).not.toContain("worden gedeeld");
     layer.sync.dispose();
   });

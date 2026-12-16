@@ -115,6 +115,8 @@ export const SYNC_MESSAGES = {
   /** A folder in a project's shared layer where the team has a file (ronde 5, U6). */
   keepFolderInPlace: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (${path}). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw.`,
   keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
+  /** What was changed in a project's shared layer outside BonzaiWork is kept in its werkmap (fase 7, A28). */
+  keptShared: (folder: string) => `Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden, in ${folder}/. De teamkennis is weer zoals het team hem deelt.`,
 } as const;
 
 /**

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, readFile, readlink, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
 
@@ -80,13 +80,69 @@ export type BrainStatus = {
   fixInNotes: boolean;
   /** New files that were not shared by themselves (plan §4.3). */
   unshared: Unshared[];
-  /** Advice that blocks nothing (copies kept apart, a revert that could not be done). */
+  /**
+   * The code of `error` (fase 7, B1.3): the app chooses its own sentence by it, with `errorData` in its places; `error`
+   * stays the server's sentence, for a code the app does not know. Null when there is no error.
+   */
+  errorCode: StatusErrorCode | null;
+  /** What the sentence of `errorCode` is about (per code in docs/bonzaiwork/frontend-contract.md); null without. */
+  errorData: StatusErrorData | null;
+  /** Advice that blocks nothing (copies kept apart, a revert that could not be done): the server's sentences. */
   warnings: string[];
+  /** The same advice as codes, in the same order (fase 7, B1.3). */
+  notices: StatusNotice[];
   /** Personal brain: folders the AI does not open. */
   excluded: string[];
 };
 
 export type Author = { name: string; email: string };
+
+/**
+ * Why a brain's status reports a problem (fase 7, B1.3). A problem of the connection is its `RemoteProblem`; the rest
+ * is about the brain itself. One code per sentence of `SYNC_MESSAGES` and `remoteProblemMessage`.
+ */
+export type StatusErrorCode =
+  | RemoteProblem
+  | "config_changed" | "remote_changed" | "branch_changed" | "history_rewritten"
+  | "conflict" | "merging" | "merge_unfinished" | "secret"
+  | "local_changes" | "not_a_file"
+  | "incoming_refused" | "incoming_too_large" | "incoming_over_local"
+  | "keep_failed" | "keep_too_much" | "keep_unsafe_name" | "keep_folder_in_place";
+
+/** An amount of files and bytes (`keep_too_much`). */
+export type StatusAmount = { files: number; bytes: number };
+
+/** The data of an `errorCode`; only what that code's sentence names is there. */
+export type StatusErrorData = {
+  /** `secret`: every file, with the kind of secret and the line (null: not known). */
+  secrets?: Array<{ path: string; reason: string; line: number | null }>;
+  /** `local_changes`, `not_a_file`: every file the update waits on. */
+  paths?: string[];
+  /** `incoming_refused`, `incoming_too_large`, `incoming_over_local`, `keep_unsafe_name`, `keep_folder_in_place`. */
+  path?: string;
+  /** `incoming_refused`: what came in (`Refusal` of trust.ts). */
+  refusal?: Refusal;
+  /** `incoming_too_large`: the limit in bytes. */
+  limitBytes?: number;
+  /** `merge_unfinished`: how many notes still hold two versions. */
+  count?: number;
+  /** `keep_too_much`: what was found, and what is kept at most. */
+  found?: StatusAmount;
+  limit?: StatusAmount;
+};
+
+/**
+ * Advice that blocks nothing, as a code (fase 7, B1.3). `kept_copies`: the personal brain kept copies before going back
+ * to the shared version ("Bewaar mijn versie apart"); `kept_shared`: what was changed in a project's shared layer
+ * outside BonzaiWork is kept in its werkmap (A28); both with `folder`, relative to the brain or werkmap. `not_restored`,
+ * `not_reverted`, `revert_conflict`: a restore or revert in the personal brain that was not done.
+ */
+export type StatusNotice =
+  | { code: "kept_copies" | "kept_shared"; folder: string }
+  | { code: "not_restored" | "not_reverted" | "revert_conflict" };
+
+/** A notice with the server's sentence for it. */
+type Notice = StatusNotice & { message: string };
 
 export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
 /**
@@ -145,11 +201,19 @@ type ErrorCause = RemoteProblem | (typeof LOCAL_CAUSES)[number];
 
 const isCause = (causes: readonly ErrorCause[], cause: ErrorCause): boolean => causes.includes(cause);
 
+/** What a problem says: the server's sentence, its code and the data of that code (fase 7, B1.3). */
+type Said = { message: string; code: StatusErrorCode; data?: StatusErrorData };
+
 type Problem =
-  | { kind: "offline"; message: string }
-  | { kind: "read_only"; message: string }
-  | { kind: "conflict"; message: string; files: string[]; by: string | null; merging?: boolean }
-  | { kind: "error"; message: string; cause: ErrorCause };
+  | ({ kind: "offline" } & Said)
+  | ({ kind: "read_only" } & Said)
+  | ({ kind: "conflict"; files: string[]; by: string | null; merging?: boolean } & Said)
+  | ({ kind: "error"; cause: ErrorCause } & Said);
+
+/** A secret in a problem: the sentence and the files as data. */
+const secretSaid = (hits: readonly SecretHit[]): Said => ({
+  message: SYNC_MESSAGES.secret(hits), code: "secret", data: { secrets: hits.map((hit) => ({ path: hit.path, reason: hit.reason, line: hit.line ?? null })) },
+});
 
 
 export type TurnResult = { committed: boolean; shared: boolean; blockedBy?: string };
@@ -255,7 +319,7 @@ export class BrainSync {
   private busy = false;
   private problem: Problem | null = null;
   private unshared: Unshared[] = [];
-  private warnings: string[] = [];
+  private notices: Notice[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryIndex = 0;
   private disposed = false;
@@ -328,10 +392,10 @@ export class BrainSync {
 
   private fail(cause: RemoteProblem | "git", stderr: string): Problem {
     const problem: Problem = cause === "offline" || cause === "unreachable"
-      ? { kind: "offline", message: !this.receives ? remoteProblemMessage(cause, this.options.platform) : cause === "offline" ? SHARED_LAYER_MESSAGES.offline : SYNC_MESSAGES.unreachableShared }
+      ? { kind: "offline", code: cause, message: !this.receives ? remoteProblemMessage(cause, this.options.platform) : cause === "offline" ? SHARED_LAYER_MESSAGES.offline : SYNC_MESSAGES.unreachableShared }
       : cause === "read_only"
-        ? { kind: "read_only", message: remoteProblemMessage("read_only", this.options.platform) }
-        : { kind: "error", cause, message: remoteProblemMessage(cause === "git" ? "unknown" : cause, this.options.platform) };
+        ? { kind: "read_only", code: "read_only", message: remoteProblemMessage("read_only", this.options.platform) }
+        : { kind: "error", cause, code: cause === "git" ? "unknown" : cause, message: remoteProblemMessage(cause === "git" ? "unknown" : cause, this.options.platform) };
     this.log(problem.kind === "offline" ? "info" : "warn", "brain sync stopped", { cause, stderr: stderr.trim().slice(-500) });
     return problem;
   }
@@ -345,25 +409,25 @@ export class BrainSync {
     if (this.repairable) return false;
     const config = await this.readConfig();
     if (this.record.gitConfig !== null && config !== this.record.gitConfig) {
-      this.problem = { kind: "error", cause: "config", message: SYNC_MESSAGES.configChanged };
+      this.problem = { kind: "error", cause: "config", code: "config_changed", message: SYNC_MESSAGES.configChanged };
       this.log("warn", "brain .git/config changed outside BonzaiWork");
       return false;
     }
     if (await readFile(this.attributesFile, "utf8").catch(() => null) !== NO_CONVERSIONS) {
-      this.problem = { kind: "error", cause: "config", message: SYNC_MESSAGES.configChanged };
+      this.problem = { kind: "error", cause: "config", code: "config_changed", message: SYNC_MESSAGES.configChanged };
       this.log("warn", "brain info/attributes changed outside BonzaiWork");
       return false;
     }
     if (this.record.remote) {
       const url = await this.run(["remote", "get-url", "origin"]);
       if (url.stdout.trim() !== this.record.remote) {
-        this.problem = { kind: "error", cause: "remote", message: SYNC_MESSAGES.remoteChanged };
+        this.problem = { kind: "error", cause: "remote", code: "remote_changed", message: SYNC_MESSAGES.remoteChanged };
         return false;
       }
     }
     const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
     if (head.stdout.trim() !== this.record.branch) {
-      this.problem = { kind: "error", cause: "branch", message: SYNC_MESSAGES.branchChanged };
+      this.problem = { kind: "error", cause: "branch", code: "branch_changed", message: SYNC_MESSAGES.branchChanged };
       return false;
     }
     return true;
@@ -564,10 +628,10 @@ export class BrainSync {
   }
 
   private async commit(message: string, include: readonly string[] = []): Promise<{ committed: boolean; blockedBy?: string }> {
-    this.warnings = [];
+    this.notices = [];
     const { staged, secrets } = await this.stage(new Set(include));
     if (secrets?.length) {
-      this.problem = { kind: "error", cause: "secret", message: SYNC_MESSAGES.secret(secrets) };
+      this.problem = { kind: "error", cause: "secret", ...secretSaid(secrets) };
       return { committed: false, blockedBy: secrets[0].path };
     }
     // The checks passed: an earlier block is over, also when the fix left nothing new to record
@@ -604,7 +668,7 @@ export class BrainSync {
     // Plan §7.4, laag 2: what was shared before must still be in what is shared now.
     const last = this.record.lastSyncedRemote;
     if (last && last !== remote && !await this.isAncestor(last, remote)) {
-      this.problem = { kind: "error", cause: "history", message: SYNC_MESSAGES.historyRewritten };
+      this.problem = { kind: "error", cause: "history", code: "history_rewritten", message: SYNC_MESSAGES.historyRewritten };
       this.log("warn", "brain remote history was rewritten", { last, remote });
       return;
     }
@@ -645,7 +709,7 @@ export class BrainSync {
         // Git refuses to overwrite a changed file and names it, in a list or, without a commit yet, in one line
         // (F5); nothing in the folder changed.
         const named = merged.stderr.split("\n").flatMap((line) => /^\t/.test(line) ? [line.trim()] : /^error: Untracked working tree file '(.+)' would be overwritten/.exec(line)?.slice(1) ?? []);
-        this.problem = { kind: "error", cause: "local", message: await this.waitsOn(named.length ? named : unrecorded) };
+        this.problem = { kind: "error", cause: "local", ...await this.waitsOn(named.length ? named : unrecorded) };
         this.log("info", "brain update waits for local changes", { files: named });
         return;
       }
@@ -653,7 +717,7 @@ export class BrainSync {
       return;
     }
     if (unrecorded.length) {
-      this.problem = { kind: "error", cause: "local", message: await this.waitsOn(unrecorded) };
+      this.problem = { kind: "error", cause: "local", ...await this.waitsOn(unrecorded) };
       return;
     }
     // Replaying the own turns writes over, and an abort removes, what they touched that is now outside the
@@ -665,7 +729,7 @@ export class BrainSync {
         const files = await this.conflictFiles();
         const by = await this.lastAuthor(files);
         await this.run(["rebase", "--abort"]);
-        this.problem = { kind: "conflict", message: SYNC_MESSAGES.conflict, files, by };
+        this.problem = { kind: "conflict", code: "conflict", message: SYNC_MESSAGES.conflict, files, by };
         this.log("info", "brain update needs the user", { files });
         return;
       }
@@ -776,16 +840,17 @@ export class BrainSync {
     const { landing, written } = await this.landing(head, remote, changes, way);
     const found = await this.refusedIncoming(head, remote, changes, landing);
     if (found) {
-      const message = found.refusal === "too_large"
-        ? SYNC_MESSAGES.incomingTooLarge(found.path, this.options.sizeLimitBytes ?? SIZE_LIMIT)
-        : SYNC_MESSAGES.incomingRefused(found.path, found.refusal);
-      this.problem = { kind: "error", cause: "incoming", message };
+      const limitBytes = this.options.sizeLimitBytes ?? SIZE_LIMIT;
+      const said: Said = found.refusal === "too_large"
+        ? { code: "incoming_too_large", message: SYNC_MESSAGES.incomingTooLarge(found.path, limitBytes), data: { path: found.path, limitBytes } }
+        : { code: "incoming_refused", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal), data: { path: found.path, refusal: found.refusal } };
+      this.problem = { kind: "error", cause: "incoming", ...said };
       this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
       return false;
     }
     const local = await this.landsOnUnshared(written, way);
     if (local) {
-      this.problem = { kind: "error", cause: "incoming", message: SYNC_MESSAGES.incomingOverLocal(local) };
+      this.problem = { kind: "error", cause: "incoming", code: "incoming_over_local", message: SYNC_MESSAGES.incomingOverLocal(local), data: { path: local } };
       this.log("warn", "personal brain did not take in what would land on an unshared file", { path: local });
       return false;
     }
@@ -889,14 +954,16 @@ export class BrainSync {
    * Why an update waits on changes here that were not recorded, in one sentence: a note shared before
    * that is a link here (X1, `refusedForKind`), or else a file that could not be recorded.
    */
-  private async waitsOn(files: readonly string[]): Promise<string> {
+  private async waitsOn(files: readonly string[]): Promise<Said> {
     // Without a commit yet nothing here was shared before, so nothing is a note that became a link (F5).
     const here = await this.hasCommit("HEAD") ? rawEntries(await this.ok(["diff", "--raw", "-z", "--no-renames", "HEAD"])) : [];
     const links = here.filter((entry) => {
       const refusal = files.includes(entry.path) ? this.refuses(entry.path, entry.mode) : null;
       return refusal !== null && refusedForKind(refusal);
     }).map((entry) => entry.path);
-    return links.length ? SYNC_MESSAGES.notAFile(links) : SYNC_MESSAGES.localChanges(files);
+    return links.length
+      ? { code: "not_a_file", message: SYNC_MESSAGES.notAFile(links), data: { paths: links } }
+      : { code: "local_changes", message: SYNC_MESSAGES.localChanges(files), data: { paths: [...files] } };
   }
 
   private async conflictFiles(): Promise<string[]> {
@@ -972,7 +1039,7 @@ export class BrainSync {
       if (!head) return false;
       const last = this.record.lastSyncedRemote;
       if (last && !await this.isAncestor(last, head)) {
-        this.problem = { kind: "error", cause: "history", message: SYNC_MESSAGES.historyRewritten };
+        this.problem = { kind: "error", cause: "history", code: "history_rewritten", message: SYNC_MESSAGES.historyRewritten };
         this.log("warn", "brain history no longer contains the last synced commit", { last, head });
         return false;
       }
@@ -1081,7 +1148,7 @@ export class BrainSync {
         if (remote && !await this.incomingAllowed(await this.revParse("HEAD"), remote)) return { files: [], by: null, prompt: null, status: await this.statusNow() };
         const merged = await this.run(["merge", "--no-ff", "--no-commit", "-q", this.remoteRef()], { config: this.author() });
         if (merged.exitCode !== 0 && !await this.mergeInProgress()) {
-          this.problem = { kind: "error", cause: "local", message: await this.waitsOn(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
+          this.problem = { kind: "error", cause: "local", ...await this.waitsOn(splitNul(await this.ok(["diff", "--name-only", "-z", "HEAD"]))) };
           return { files: [], by: null, prompt: null, status: await this.statusNow() };
         }
       }
@@ -1092,7 +1159,7 @@ export class BrainSync {
         await this.push();
         return { files: [], by, prompt: null, status: await this.statusNow() };
       }
-      this.problem = { kind: "conflict", message: SYNC_MESSAGES.merging, files, by, merging: true };
+      this.problem = { kind: "conflict", code: "merging", message: SYNC_MESSAGES.merging, files, by, merging: true };
       this.log("info", "brain conflict handed to a chat", { files });
       return { files, by, prompt: mergePrompt(files, by), status: await this.statusNow() };
     });
@@ -1114,13 +1181,13 @@ export class BrainSync {
     }
     const by = this.problem?.kind === "conflict" ? this.problem.by : null;
     if (left.length) {
-      this.problem = { kind: "conflict", message: SYNC_MESSAGES.mergeUnfinished(left.length), files: left, by, merging: true };
+      this.problem = { kind: "conflict", code: "merge_unfinished", message: SYNC_MESSAGES.mergeUnfinished(left.length), data: { count: left.length }, files: left, by, merging: true };
       return false;
     }
     // The chat rewrote these notes: the same secrets check as every other commit (plan §7.2).
     const secrets = scanForSecrets(merged);
     if (secrets.length) {
-      this.problem = { kind: "conflict", message: SYNC_MESSAGES.secret(secrets), files: secrets.map((hit) => hit.path), by, merging: true };
+      this.problem = { kind: "conflict", ...secretSaid(secrets), files: secrets.map((hit) => hit.path), by, merging: true };
       return false;
     }
     if (files.length) await this.ok(["--literal-pathspecs", "add", "--", ...files]);
@@ -1164,7 +1231,7 @@ export class BrainSync {
       await this.ok(["reset", "-q", "--hard", this.remoteRef()]);
       await this.persist({ lastSyncedRemote: await this.revParse(this.remoteRef()) });
       this.problem = null;
-      if (kept) this.warnings = [...this.warnings, SYNC_MESSAGES.keptCopies(kept)];
+      if (kept) this.notices = [...this.notices, { code: "kept_copies", folder: kept, message: SYNC_MESSAGES.keptCopies(kept) }];
       return { branch, status: await this.statusNow() };
     });
   }
@@ -1215,7 +1282,9 @@ export class BrainSync {
       if (found === "nothing") continue;
       if (found === "unsafe" || found === "folder") {
         const shown = path.replace(/\p{Cc}/gu, "?");
-        this.problem = { kind: "error", cause: "local", message: found === "folder" ? SYNC_MESSAGES.keepFolderInPlace(shown) : SYNC_MESSAGES.keepUnsafeName(shown) };
+        this.problem = found === "folder"
+          ? { kind: "error", cause: "local", code: "keep_folder_in_place", message: SYNC_MESSAGES.keepFolderInPlace(shown), data: { path: shown } }
+          : { kind: "error", cause: "local", code: "keep_unsafe_name", message: SYNC_MESSAGES.keepUnsafeName(shown), data: { path: shown } };
         this.log("warn", "shared layer not put back: a changed path cannot be kept", { path, found });
         return false;
       }
@@ -1224,7 +1293,9 @@ export class BrainSync {
     }
     if (!keep.length) return true;
     if (keep.length > SHARED_KEEP_LIMITS.files || bytes > SHARED_KEEP_LIMITS.bytes) {
-      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepTooMuch({ files: keep.length, bytes }, SHARED_KEEP_LIMITS) };
+      const found = { files: keep.length, bytes };
+      const limit = { ...SHARED_KEEP_LIMITS };
+      this.problem = { kind: "error", cause: "local", code: "keep_too_much", message: SYNC_MESSAGES.keepTooMuch(found, limit), data: { found, limit } };
       this.log("warn", "shared layer not put back: more was changed than is kept in one go", { files: keep.length, bytes });
       return false;
     }
@@ -1242,9 +1313,12 @@ export class BrainSync {
       }
       const folder = await writeNewTree(kept, stampOf(this.now(), true), keptPaths(contents));
       this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
+      // Said in the status until the server stops (A28): the latest copy, relative to the werkmap; it blocks nothing.
+      const shown = `${KEPT_FOLDER}/${basename(folder)}`;
+      this.notices = [...this.notices.filter((notice) => notice.code !== "kept_shared"), { code: "kept_shared", folder: shown, message: SYNC_MESSAGES.keptShared(shown) }];
       return true;
     } catch (error) {
-      this.problem = { kind: "error", cause: "local", message: SYNC_MESSAGES.keepFailed };
+      this.problem = { kind: "error", cause: "local", code: "keep_failed", message: SYNC_MESSAGES.keepFailed };
       this.log("warn", "shared layer not put back: no copy could be kept", { werkmap, error: String(error) });
       return false;
     }
@@ -1645,12 +1719,12 @@ export class BrainSync {
     return this.lock(async () => {
       if (this.receives || !normalPath(path) || !await this.guard()) return this.statusNow();
       await this.commitOwn();
-      this.warnings = [];
+      this.notices = [];
       if (!await this.ownTurn(commit)) return this.statusNow();
       const before = splitNul(await this.ok(["--literal-pathspecs", "ls-tree", "-z", `${commit}^`, "--", path]).catch(() => ""))
         .map((entry) => /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry)).find((match) => match?.[2] === path);
       if (this.refuses(path, before?.[1] ?? "100644")) {
-        this.warnings = [SYNC_MESSAGES.notRestored];
+        this.notices = [{ code: "not_restored", message: SYNC_MESSAGES.notRestored }];
         this.log("info", "personal brain does not put back what its rule refuses", { path });
         return this.statusNow();
       }
@@ -1673,13 +1747,13 @@ export class BrainSync {
     return this.lock(async () => {
       if (this.receives || !await this.guard()) return this.statusNow();
       await this.commitOwn();
-      this.warnings = [];
+      this.notices = [];
       if (!await this.ownTurn(commit)) return this.statusNow();
       const changed = splitNul(await this.ok(["diff-tree", "-r", "-z", "--root", "--no-renames", "--no-commit-id", commit]));
       for (let at = 0; at + 1 < changed.length; at += 2) {
         const [source, target] = changed[at].replace(/^:/, "").split(" ");
         if ([source, target].some((mode) => mode !== "000000" && this.refuses(changed[at + 1], mode))) {
-          this.warnings = [SYNC_MESSAGES.notReverted];
+          this.notices = [{ code: "not_reverted", message: SYNC_MESSAGES.notReverted }];
           this.log("info", "personal brain does not undo a turn that changed what its rule refuses", { path: changed[at + 1] });
           return this.statusNow();
         }
@@ -1688,7 +1762,7 @@ export class BrainSync {
       const reverted = await this.run(["revert", "--no-commit", commit], { config: this.author() });
       if (reverted.exitCode !== 0) {
         await this.run(["revert", "--abort"]);
-        this.warnings = [SYNC_MESSAGES.revertConflict];
+        this.notices = [{ code: "revert_conflict", message: SYNC_MESSAGES.revertConflict }];
         return this.statusNow();
       }
       await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: `Teruggedraaid: ${subject}\n\nVia BonzaiWork\n`, config: this.author() });
@@ -1831,10 +1905,13 @@ export class BrainSync {
       conflictBy: problem?.kind === "conflict" ? problem.by : null,
       merging: problem?.kind === "conflict" && problem.merging === true,
       error: problem?.message ?? null,
+      errorCode: problem?.code ?? null,
+      errorData: problem?.data ?? null,
       repairable: this.repairable,
       fixInNotes: problem?.kind === "error" && problem.cause === "secret",
       unshared: this.unshared,
-      warnings: this.warnings,
+      warnings: this.notices.map((notice) => notice.message),
+      notices: this.notices.map(({ message: _message, ...notice }): StatusNotice => notice),
       excluded: [...this.record.excluded],
     };
   }
@@ -1851,7 +1928,7 @@ export class BrainSync {
       }
       if (await this.mergeInProgress()) {
         const files = await this.conflictFiles();
-        this.problem = { kind: "conflict", message: SYNC_MESSAGES.merging, files, by: await this.lastAuthor(files), merging: true };
+        this.problem = { kind: "conflict", code: "merging", message: SYNC_MESSAGES.merging, files, by: await this.lastAuthor(files), merging: true };
       }
       await this.guard();
       return this.statusNow();
