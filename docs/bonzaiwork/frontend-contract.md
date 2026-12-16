@@ -712,7 +712,7 @@ type HarnessInfo = { version: string; items: HarnessItem[]; personal: string | n
 | `POST /bonzaiwork/brains/:workspaceId/skills/adopt` | host | Mijn agent; `{ fromWorkspaceId, name, move }`: "Overal gebruiken" (tekstbestanden mee, geen binaire; de skill blijft op dit apparaat en wordt niet gedeeld; `move` haalt hem uit het project) |
 | `PUT` / `DELETE /bonzaiwork/brains/:workspaceId/skills/:name` | host | Mijn agent; `{ description, content }`: eigen skill schrijven of verwijderen; telt meteen in elk project. `404 not_personal_brain`, `400 invalid_name` |
 
-De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is.
+De agent "Agent" (`agent.md` uit de bundel) krijgt `SOUL.md` van Mijn agent als prompt zodra dat bestand er is. Een eigen commando met de naam van een meegeleverd commando (ook een tweede naam als `share`) of met een shell-aanroep (`` !`…` ``) staat niet in `HarnessInfo.items` en gaat niet naar de engine (fase 8, M1); de app toont het dus niet. Ligt Mijn agent in de thuismap, dan vindt de engine zo'n bestand wel zelf en gebruikt het in Mijn agent en zijn werkmappen (gemeten, context-layer-probe C7).
 Eigen skills en commando's van Mijn agent (`.opencode/skills/`, `.opencode/commands/`) blijven op het apparaat waar ze
 gemaakt zijn: ze gaan niet mee in zijn geschiedenis en niet naar de eigen repository (ronde 5). Ligt Mijn agent in de thuismap, dan vindt de engine ze zelf in elke chat in Mijn agent of
 een werkmap eronder; de server zet ze dan niet nog eens in de config-map (delen-op-verzoek fase 4). `HarnessInfo`
