@@ -17,7 +17,11 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 let host: HTMLElement;
 let root: Root;
 
-const demo = () => createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+/** The recordings screens themselves: the demo has them off like the real app (A69), these tests turn them on. */
+const demo = () => {
+  const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+  return { ...backend, capabilities: { ...backend.capabilities, recordings: true } };
+};
 const withoutRecordings = (backend: Backend): Backend => ({ ...backend, capabilities: { ...backend.capabilities, recordings: false } });
 
 async function render(backend: Backend, node: ReactNode) {

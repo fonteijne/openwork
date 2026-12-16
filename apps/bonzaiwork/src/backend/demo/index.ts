@@ -58,9 +58,10 @@ const CAPABILITIES: Capabilities = {
   globalConfig: true,
   brains: true,
   today: true,
-  recordings: true,
-  members: true,
-  // Like the real app: who sees a project stays locked to "Alleen jij" until the server can share (besluit C3).
+  // Like the real app (A69): recordings, the team of a project and who sees it stay off, with the same lock,
+  // until the server has them (besluit C3).
+  recordings: false,
+  members: false,
   sharing: false,
   links: "server",
   harness: true,
@@ -635,6 +636,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   // The to-dos know which projects have a shared layer and write the team's history through the brains (fase 6).
   const today = createDemoToday({
     storageKey, search: typeof window === "undefined" ? "" : window.location.search,
+    // The empty demo is the state before the first start: no to-dos, no plan, nothing done yet (A68).
+    empty: options.empty,
     projects: () =>
       state.projects
         .filter((project) => project.archivedAt === null)

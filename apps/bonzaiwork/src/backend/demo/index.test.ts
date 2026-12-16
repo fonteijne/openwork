@@ -80,3 +80,20 @@ describe("demo chats.recent", () => {
     expect(page.items.find((chat) => chat.id === "c-vandijk")?.preview).toMatch(/^Hier is een voorstel: Onderwerp: Offerte onderhoud en migratie webshop/);
   });
 });
+
+describe("de demo volgt de echte app (A68, A69)", () => {
+  it("heeft opnames, leden en wie een project ziet uit, zoals de echte app", () => {
+    const { capabilities } = demo();
+    expect(capabilities).toMatchObject({ recordings: false, members: false, sharing: false });
+  });
+
+  it("start leeg zonder taken, plan of naam", async () => {
+    const empty = createDemoBackend({ empty: true, keyMode: "workspace", engineV2: false, noPreferred: false });
+    const view = await empty.today.view();
+    expect(view.upcoming).toEqual([]);
+    expect(view.done).toEqual([]);
+    expect(view.plan).toBeNull();
+    expect(view.counts.mine).toBe(0);
+    expect((await empty.brains.author()).author).toBeNull();
+  });
+});

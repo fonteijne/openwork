@@ -130,8 +130,9 @@ function seed(now: number, projects: readonly DemoProject[], team: DemoTodayTeam
   };
 }
 
-export function createDemoToday(input: { storageKey: string; search: string; now?: () => number; projects: () => DemoProject[]; team: DemoTodayTeam }): TodayBackend & { reset(): void } {
-  const mode = new URLSearchParams(input.search).get("agent");
+export function createDemoToday(input: { storageKey: string; search: string; empty?: boolean; now?: () => number; projects: () => DemoProject[]; team: DemoTodayTeam }): TodayBackend & { reset(): void } {
+  // `?agent=leeg`, and the empty demo (A68): an agent with nothing to show yet.
+  const mode = new URLSearchParams(input.search).get("agent") ?? (input.empty ? "leeg" : null);
   const key = `${input.storageKey}.today.${mode ?? "normaal"}`;
   const now = input.now ?? Date.now;
   const valid = (value: unknown): value is DemoToday => typeof value === "object" && value !== null && Reflect.get(value, "version") === 3;

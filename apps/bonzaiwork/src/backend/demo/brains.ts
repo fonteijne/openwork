@@ -32,7 +32,8 @@ import { type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError
  * offline, fout, instellingen, achter, bezig. `?brein=conflict` gives Mijn agent a
  * private repository and a conflict (only the personal brain shares). `?brein=voorkeur` adds a
  * preference card, `?brein=dromen` the cards of a night's dream (and dreaming switched on),
- * `?brein=dromen-slot` dreaming turned off for the installation.
+ * `?brein=dromen-slot` dreaming turned off for the installation, `?brein=geheim` something like a password in
+ * Mijn agent's notes (the card with "Vraag de agent").
  *
  * `?delen=<uitkomst>` decides what a click on a share card ends in (delen op verzoek, fase 5): `conflict`
  * (a colleague changed a note just before), `wacht` (no connection: it waits, and ends in a conflict after
@@ -118,6 +119,15 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   offline: { on: "shared", patch: { state: "offline", errorCode: "offline", error: SHARED_LAYER_MESSAGES.offline } },
   fout: { on: "shared", patch: { state: "error", errorCode: "host_changed", error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." } },
   instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
+  // Something like a password in Mijn agent's notes: the card offers "Vraag de agent" (A67, G10).
+  geheim: {
+    on: "personal",
+    patch: {
+      state: "error", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", fixInNotes: true, errorCode: "secret",
+      errorData: { secrets: [{ path: "30 Resources/Klantmails.md", reason: "een sleutel", line: 4 }] },
+      error: "Niet gedeeld: 30 Resources/Klantmails.md (een sleutel, regel 4) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.",
+    },
+  },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
 };
@@ -210,7 +220,8 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
         { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], mine: true, kind: null },
       ],
     },
-    author: delen === "naam" ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
+    // The empty demo has no name yet: the app asks it once (A68, C6).
+    author: delen === "naam" || empty ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
     proposals: state === "voorkeur"
       ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN, file: null, replaces: null }]
       : state === "dromen"

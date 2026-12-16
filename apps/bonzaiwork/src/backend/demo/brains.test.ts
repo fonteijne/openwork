@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendError } from "../types";
 import { createDemoBackend } from "./index";
+import { createDemoBrains } from "./brains";
 
 // The demo waits like the real app does (a fetch takes seconds). Time runs on a ticker, so the file takes
 // a fraction of that: the timers the demo sets fire as soon as their virtual moment is there.
@@ -355,5 +356,13 @@ describe("demo: deelvoorstellen (nog niet gebouwd)", () => {
     const failure = await backend.brains.decideShare("share_0123456789ab", "accept", "abc").catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(BackendError);
     expect(failure).toMatchObject({ code: "proposal_not_found", status: 404 });
+  });
+});
+
+describe("demo: de kaart Vraag de agent (A67)", () => {
+  it("?brein=geheim zet iets wat op een wachtwoord lijkt in Mijn agent, met de code van de server", async () => {
+    const brains = createDemoBrains({ now: Date.now(), storageKey: `test-${Math.random()}`, search: "?brein=geheim", empty: false, projectPath: () => "/werkmap" });
+    const personal = (await brains.list()).find((brain) => brain.status.kind === "personal");
+    expect(personal?.status).toMatchObject({ state: "error", fixInNotes: true, errorCode: "secret", errorData: { secrets: [{ path: "30 Resources/Klantmails.md" }] } });
   });
 });
