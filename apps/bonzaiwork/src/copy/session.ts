@@ -106,7 +106,8 @@ export const sessionCopy = {
       web: "Webpagina",
       brain: "Project",
     },
-    openDocument: "Open notitie",
+    /** The same word as the row's kind (slotronde, review-2 rij 6). */
+    openDocument: "Open bestand",
     openPage: "Open webpagina",
     readFile: "Gelezen in dit gesprek.",
     wroteFile: "Geschreven of aangepast in dit gesprek.",
