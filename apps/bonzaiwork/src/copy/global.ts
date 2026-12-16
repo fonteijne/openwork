@@ -1,3 +1,5 @@
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
+
 /**
  * Copy for the new UI (global area). Same rules as src/copy.ts: Dutch, verb-first (C1), an action keeps
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
@@ -88,6 +90,13 @@ export const globalCopy = {
     create: "Project maken",
     creating: "Project maken…",
     created: "Project gemaakt",
+    /** Made from a team: what came with it (A5, C2); an empty place was set up. */
+    createdWithKnowledge: `Project gemaakt, met ${TEAM_KNOWLEDGE}`,
+    createdSetUp: `Project gemaakt, ${TEAM_KNOWLEDGE} ingericht`,
+    /** After a failed fetch the project stood: the next try only fetched. */
+    fetched: `${TEAM_KNOWLEDGE_TITLE} opgehaald`,
+    /** Beside the button while the link that failed is still the one in the field (A3): only another link helps. */
+    otherLink: "Test eerst een andere link",
     /** What is fixed once the project stands, as plain text (A1). */
     fixed: { name: "Naam", client: "Klant" },
   },

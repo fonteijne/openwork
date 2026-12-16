@@ -103,10 +103,14 @@ describe("waarom het ophalen mislukte", () => {
   it("is een eigen zin per code; de zin van de server gaat alleen mee voor achter Technische details (B1.3)", () => {
     const sentences = copy.brain.shared.problems.sentences;
     for (const problem of ["offline", "unreachable", "not_a_brain", "no_access"] as const) {
-      expect(fetchProblem({ problem, error: "De zin van de server." })).toEqual({ sentence: sentences[problem], detail: "De zin van de server." });
+      expect(fetchProblem({ problem, error: "De zin van de server." })).toEqual({ sentence: sentences[problem], detail: "De zin van de server.", code: problem });
     }
-    expect(fetchProblem({ problem: "cancelled", error: null })).toEqual({ sentence: sentences.cancelled, detail: null });
+    expect(fetchProblem({ problem: "cancelled", error: null })).toEqual({ sentence: sentences.cancelled, detail: null, code: "cancelled" });
     expect(fetchProblem({ problem: "iets_nieuws", error: null }).sentence).toBe(copy.brain.shared.problems.general);
+    // Teamkennis toevoegen in a project's settings says it with its own verb (review-b 2).
+    expect(fetchProblem({ problem: "interrupted", error: null }, "add").sentence).toBe(copy.brain.shared.problems.add.interrupted);
+    expect(fetchProblem({ problem: "iets_nieuws", error: null }, "add").sentence).toBe(copy.brain.shared.problems.add.general);
+    expect(fetchProblem({ problem: "offline", error: null }, "add").sentence).toBe(sentences.offline);
   });
 });
 
@@ -213,7 +217,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
     await render(demo(), "p-website");
     await giveLink(SSH("onderbroken"));
     act(() => button(copy.brain.shared.add)?.click());
-    await until(() => alertText().includes(copy.brain.shared.problems.sentences.interrupted));
+    await until(() => alertText().includes(copy.brain.shared.problems.add.interrupted));
     act(() => button(copy.brain.shared.add)?.click());
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
   });

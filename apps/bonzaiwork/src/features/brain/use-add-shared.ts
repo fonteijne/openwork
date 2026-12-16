@@ -10,14 +10,20 @@ import { pick } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
 
 /**
- * Why a fetch failed, in the app's own sentence for its code (B1.3, B1.4). `detail` is what the server (or
- * the demo) said, for behind "Technische details" only.
+ * Why a fetch failed, in the app's own sentence for its code (B1.3, B1.4), in the verb of the place that asked
+ * (`verb`: "Nieuw project" fetches, a project's settings add; C2). `detail` is what the server (or the demo)
+ * said, for behind "Technische details" only. `code`: the problem, so the place can say what helps.
  */
-export type AddSharedError = { sentence: string; detail: string | null };
+export type AddSharedError = { sentence: string; detail: string | null; code: string | null };
 
-export function fetchProblem(job: Pick<CloneJob, "problem" | "error">): AddSharedError {
+/** The verb of the place that adds the team knowledge (C2). */
+export type AddSharedVerb = "fetch" | "add";
+
+export function fetchProblem(job: Pick<CloneJob, "problem" | "error">, verb: AddSharedVerb = "fetch"): AddSharedError {
   const table = copy.brain.shared.problems;
-  return { sentence: pick(table.sentences, job.problem) ?? table.general, detail: job.problem === "cancelled" ? null : job.error };
+  const own = verb === "add" ? pick<string>(table.add, job.problem) : null;
+  const sentence = own ?? pick(table.sentences, job.problem) ?? (verb === "add" ? table.add.general : table.general);
+  return { sentence, detail: job.problem === "cancelled" ? null : job.error, code: job.problem };
 }
 
 /** "done": the layer is linked (also when it was already). "closed": the wait was stopped; the fetch goes on. */
@@ -34,7 +40,7 @@ export type AddSharedOutcome = "done" | "failed" | "closed" | "busy";
  * fetch: the server links it by itself when it is done, and the list of brains is asked again right then,
  * so the team knowledge shows at once and not at the next poll (A13).
  */
-export function useAddShared(projectId: string | null) {
+export function useAddShared(projectId: string | null, verb: AddSharedVerb) {
   const backend = useBackend();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -76,7 +82,7 @@ export function useAddShared(projectId: string | null) {
           return "closed";
         }
         if (job.state !== "done") {
-          setError(fetchProblem(job));
+          setError(fetchProblem(job, verb));
           return "failed";
         }
         await refresh(target);
@@ -94,15 +100,15 @@ export function useAddShared(projectId: string | null) {
           return "done";
         }
         // The server restarted halfway: its job is gone, and so is the half-made fetch.
-        if (failure instanceof BackendError && failure.code === "job_not_found") setError({ sentence: copy.brain.shared.problems.sentences.interrupted, detail: null });
-        else setError({ sentence: errorText(failure), detail: null });
+        if (failure instanceof BackendError && failure.code === "job_not_found") setError(fetchProblem({ problem: "interrupted", error: null }, verb));
+        else setError({ sentence: errorText(failure), detail: null, code: failure instanceof BackendError ? failure.code : null });
         return "failed";
       } finally {
         setBusy(false);
         if (pending.current === controller) pending.current = null;
       }
     },
-    [backend, projectId, refresh],
+    [backend, projectId, refresh, verb],
   );
 
   return { busy, error, clearError: useCallback(() => setError(null), []), add, stopWaiting };

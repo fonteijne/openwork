@@ -200,6 +200,11 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     act(() => create()?.click());
     await until(() => create()?.textContent === copy.ui2.global.newProject.creating);
     expect(create()?.disabled).toBe(true);
+    // While the team knowledge is fetched the project stands, but the window stays the form it was (review-a 4).
+    await until(async () => (await projectsNamed(backend, "offertes-team")).length === 1);
+    expect(create()?.textContent).toBe(copy.ui2.global.newProject.creating);
+    expect(textOf()).not.toContain(copy.brain.shared.standsWithout("offertes-team"));
+    expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.value).toBe(SSH("offertes-team"));
     await until(async () => window.location.hash.includes("/brein") || window.location.hash.includes("brein"));
     const made = await projectsNamed(backend, "offertes-team");
     expect(made).toHaveLength(1);
@@ -223,11 +228,14 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await until(() => alertText().includes(copy.brain.shared.problems.sentences.not_a_brain));
     expect(alertText()).not.toContain("Probeer het opnieuw");
     expect(textOf()).toContain(copy.brain.shared.standsWithout("geen-brein"));
-    // Het project staat; er is geen laag; het venster is nog open en de knop werkt weer.
+    // Het project staat; er is geen laag; het venster is nog open. Met dezelfde link helpt opnieuw niet: de knop
+    // wacht op een andere link, en zegt dat (review-a 6); de link die mislukte staat nog in het veld.
     const made = await projectsNamed(backend, "geen-brein");
     expect(made).toHaveLength(1);
     expect((await backend.brains.list()).some((brain) => brain.projectId === made[0]?.id)).toBe(false);
-    expect(create()?.disabled).toBe(false);
+    expect(create()?.disabled).toBe(true);
+    expect(textOf()).toContain(copy.ui2.global.newProject.otherLink);
+    expect(document.querySelector<HTMLInputElement>('[data-testid="brain-link-input"]')?.value).toBe(SSH("geen-brein"));
     expect(window.location.hash).not.toContain("brein");
 
     // Een andere link, dezelfde knop: alleen het ophalen gaat opnieuw.

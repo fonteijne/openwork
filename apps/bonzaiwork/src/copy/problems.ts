@@ -66,6 +66,15 @@ export const problemCopy = {
       interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
     } satisfies Record<string, string>,
     general: "Ophalen lukte niet. Probeer het opnieuw.",
+    /**
+     * The same, said for "Teamkennis toevoegen" in a project's settings, whose verb is toevoegen (C2); "Nieuw
+     * project" keeps ophalen. Codes without an entry here keep their sentence above.
+     */
+    add: {
+      interrupted: `Het toevoegen werd onderbroken. Klik nog eens op ${TEAM_KNOWLEDGE_TITLE} toevoegen.`,
+      cancelled: `Het toevoegen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
+      general: "Toevoegen lukte niet. Probeer het opnieuw.",
+    },
   },
 
   /**

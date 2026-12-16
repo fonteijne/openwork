@@ -58,9 +58,10 @@ function FixedProject(props: { project: Project }) {
  * project is a werkmap in Mijn agent, so there is no folder to choose. The key is not rare: where a project
  * needs its own key or no key is linked yet, its field stays in view. Lands on the project with the composer
  * focused, or, from a team, on its Teamkennis group. From a team the project is made first and the team
- * knowledge fetched after: when the fetch fails the project stands, and the window turns into "Teamkennis
- * ophalen voor <naam>" (A1): what the project is shows as text, only the link can change, and the next try
- * fetches only (delen-op-verzoek fase 3, weg b). One verb in the button, while busy and in the toast (A5).
+ * knowledge fetched after, all as one action "Project maken…" with the form as it stands (P11). Only when the
+ * fetch failed does the window turn into "Teamkennis ophalen voor <naam>" (A1): what the project is shows as
+ * text, the link that failed stays in its field, and the next try fetches only (delen-op-verzoek fase 3, weg
+ * b). One verb in the button, while busy and in the toast (A5, C2).
  */
 export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const backend = useBackend();
@@ -78,8 +79,12 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   // a failed fetch must not make a second project: the next try only fetches. So from then on all of the
   // project is fixed here; only the link can change.
   const [made, setMade] = useState<Project | null>(null);
+  // The fetch after making it failed: from then on the window is about fetching only (A1).
+  const [retry, setRetry] = useState(false);
+  // The link in the field, kept when the window turns, so the one that failed stays in view (P11).
+  const [link, setLink] = useState("");
   const running = useRef(false);
-  const shared = useAddShared(null);
+  const shared = useAddShared(null, "fetch");
   const { reset, abandon } = draft;
   const { stopWaiting } = shared;
   const { open, onOpenChange } = props;
@@ -98,6 +103,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       stopWaiting();
       if (made) void client.invalidateQueries({ queryKey: keys.projects });
       setMade(null);
+      setRetry(false);
+      setLink("");
       abandon();
       return;
     }
@@ -107,6 +114,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     setMoreOpen(false);
     setBusy(false);
     setMade(null);
+    setRetry(false);
+    setLink("");
     shared.clearError();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.open, reset, abandon, stopWaiting, client]);
@@ -132,13 +141,17 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
         // The project stands; its team knowledge is fetched next, by the same action as "Teamkennis toevoegen".
         const outcome = await shared.add(ok.sshUrl, { target: project.id, toast: false });
         // Failed: the window stays open with the reason, and the next try fetches only. Closed: it was dismissed.
-        if (outcome !== "done") return;
+        if (outcome !== "done") {
+          if (outcome === "failed") setRetry(true);
+          return;
+        }
       }
       void client.invalidateQueries({ queryKey: keys.clients });
       rememberProject(project.id);
       setMade(null);
       props.onOpenChange(false);
-      toast(t.created);
+      // What the action did, in its own words (A5, C2).
+      toast(!ok ? t.created : retry ? (ok.empty ? copy.brain.shared.setUpDone : t.fetched) : ok.empty ? t.createdSetUp : t.createdWithKnowledge);
       if (ok) {
         // From a team it opens on its Teamkennis group, where its state shows (brief §8).
         navigate({ name: "project-brain", projectId: project.id });
@@ -160,12 +173,14 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   const sharing = backend.capabilities.sharing;
   const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
   // The button and Enter in a field (which sends the form past a disabled button) ask the same.
-  const canCreate = !busy && !readOnly && (made !== null || Boolean(draft.name.trim())) && !(fromTeam && !ok);
+  // No team knowledge at that link, or nothing at all: trying the same link again cannot help (A3).
+  const otherLink = shared.error?.code === "not_a_brain" || shared.error?.code === "not_found";
+  const canCreate = !busy && !readOnly && (made !== null || Boolean(draft.name.trim())) && !(fromTeam && !ok) && !otherLink;
   // Why the button waits on the link, next to it (A7).
-  const waitReason = fromTeam && !busy ? linkWaitReason(linkState) : null;
+  const waitReason = fromTeam && !busy ? (otherLink ? t.otherLink : linkWaitReason(linkState)) : null;
   const empty = ok?.empty ?? false;
 
-  const primaryLabel = made
+  const primaryLabel = retry
     ? busy
       ? empty ? copy.brain.shared.settingUp : copy.brain.shared.fetchingAgain
       : empty ? copy.brain.shared.setUpAgain : copy.brain.shared.fetchAgain
@@ -177,6 +192,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       disabled={busy}
       emptyText={copy.newProject.team.empty}
       stale={shared.error !== null}
+      initialUrl={link}
+      onUrlChange={setLink}
       onStateChange={setLinkState}
       onCheck={(next) => {
         setCheck(next);
@@ -194,7 +211,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       variant="hero"
       size="xl"
       // Only the title (A70, DESIGN.md P2): no breadcrumb and no description above the fields.
-      title={made ? copy.brain.shared.fetchTitle(made.name) : t.title}
+      title={made && retry ? copy.brain.shared.fetchTitle(made.name) : t.title}
       initialFocus={draft.nameInput}
       footer={
         <>
@@ -204,7 +221,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             </span>
           ) : null}
           <Button variant="outline" size="lg" onClick={() => props.onOpenChange(false)}>
-            {made ? t.close : t.cancel}
+            {made && retry ? t.close : t.cancel}
           </Button>
           <Button variant="primary" size="lg" onClick={() => void submit()} disabled={!canCreate} data-testid="project-create">
             {/* One busy label (P11): the steps behind it are not states of their own. */}
@@ -220,9 +237,9 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
           if (canCreate) void submit();
         }}
       >
-        {made ? (
+        {made && retry ? (
           <>
-            {/* The project stands: one line with where it stands, what it is as text, and the link (A1). */}
+            {/* The fetch failed and the project stands: one line with where it stands, what it is as text, and the link (A1). */}
             <p className="text-base text-foreground" role="status" data-testid="new-project-stands">
               {copy.brain.shared.standsWithout(made.name)}
             </p>

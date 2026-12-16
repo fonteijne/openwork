@@ -45,13 +45,23 @@ export function BrainLinkField(props: {
   /** What to say about an empty place; where BonzaiWork sets it up it says so. */
   emptyText?: string;
   stale?: boolean;
+  /** The link the field holds when it appears again in the same window: what was tested stays (P11). */
+  initialUrl?: string;
+  /** Told whenever the link in the field changes. */
+  onUrlChange?: (url: string) => void;
+  /** The example in the empty field; the team's link by default. */
+  placeholder?: string;
 }) {
   const backend = useBackend();
-  const [url, setUrl] = useState("");
+  const [url, setUrlState] = useState(props.initialUrl ?? "");
+  const setUrl = (next: string) => {
+    setUrlState(next);
+    props.onUrlChange?.(next);
+  };
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // The link the last check was for: a blur without a change does not test again.
-  const tested = useRef<string | null>(null);
+  const tested = useRef<string | null>(props.initialUrl?.trim() || null);
 
   const test = async (link: string) => {
     const trimmed = link.trim();
@@ -147,7 +157,7 @@ export function BrainLinkField(props: {
                   void test(url);
                 }
               }}
-              placeholder={copy.brain.linkPlaceholder}
+              placeholder={props.placeholder ?? copy.brain.linkPlaceholder}
               className="font-mono"
               autoComplete="off"
               spellCheck={false}
