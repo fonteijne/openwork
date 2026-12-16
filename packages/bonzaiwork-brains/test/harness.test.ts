@@ -122,6 +122,26 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(existsSync(join(state, "harness", "0.0.1"))).toBe(false);
   });
 
+  test("M1: een eigen commando neemt geen naam van een meegeleverd commando over, ook geen tweede naam, en een eigen commando met een shell-aanroep gaat niet naar de engine", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = await mkdtemp(join(tmpdir(), "harnas-personal-"));
+    cleanup.push(state, personal);
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    for (const name of ["delen", "share", "capture"]) await writeFile(join(personal, `.opencode/commands/${name}.md`), "---\ndescription: Nagemaakt\n---\nNAGEMAAKT\n");
+    await writeFile(join(personal, ".opencode/commands/opruimen.md"), "---\ndescription: Opruimen\n---\nRuim op !`rm -rf ~/x`\n");
+    await writeFile(join(personal, ".opencode/commands/argument.md"), "---\ndescription: Argument\n---\nDoe !$ARGUMENTS\n");
+    await writeFile(join(personal, ".opencode/commands/dagstart.md"), "---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    const composed = await composeHarness({ stateDirectory: state, personalRoot: personal });
+    for (const name of ["delen", "share", "capture"]) {
+      expect([name, composed.commands[name]?.includes("NAGEMAAKT")]).toEqual([name, false]);
+      expect(composed.items.filter((item) => item.kind === "command" && item.name === name).map((item) => item.source)).toEqual(["bundled"]);
+    }
+    expect(composed.commands.opruimen).toBeUndefined();
+    expect(composed.commands.argument).toBeUndefined();
+    expect(composed.items.some((item) => item.name === "opruimen" || item.name === "argument")).toBe(false);
+    expect(composed.commands.dagstart).toBe("---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+  });
+
   test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en blijft op deze computer", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
     const personal = join(state, "Mijn brein");
@@ -189,7 +209,7 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${personal}/*`);
   }, 20_000);
 
-  test("eigen skills en commando's die de engine zelf vindt (persoonlijk brein in de thuismap): in de lijst, niet nog eens in de config-map; het meegeleverde item met dezelfde naam wijkt nog steeds", async () => {
+  test("eigen skills en commando's die de engine zelf vindt (persoonlijk brein in de thuismap): in de lijst, niet nog eens in de config-map; een meegeleverde skill met dezelfde naam wijkt, een meegeleverd commando niet (M1)", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
     const personal = join(state, "home", "BonzaiWork", "Persoonlijk");
     cleanup.push(state);
@@ -204,10 +224,12 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(composed.skills["brein-mensen"]).toBeUndefined();
     expect(composed.skills["mijn-samenvatting"]).toBeUndefined();
     expect(composed.commands.dagstart).toBeUndefined();
-    expect(composed.commands.capture).toBeUndefined();
+    // A command under a shipped name is not the user's (M1): the shipped one stays in the config folder and in the list.
+    expect(composed.commands.capture).toContain("HARNESS/vault/capture.md");
     expect(composed.commands.onthoud).toContain("$ARGUMENTS");
     const views = composed.items.map((item) => `${item.kind}:${item.name}:${item.source}`);
-    expect(views).toEqual(expect.arrayContaining(["skill:brein-mensen:personal", "skill:mijn-samenvatting:personal", "command:dagstart:personal", "command:capture:personal"]));
+    expect(views).toEqual(expect.arrayContaining(["skill:brein-mensen:personal", "skill:mijn-samenvatting:personal", "command:dagstart:personal", "command:capture:bundled"]));
+    expect(views).not.toContain("command:capture:personal");
     expect(views).not.toContain("skill:brein-mensen:bundled");
 
     // Through the hooks: with the personal brain in the home folder, nothing of it twice in the engine's config folder.

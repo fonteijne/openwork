@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 
 import { brainPaths, HARNESS_VERSION, harnessItems, type HarnessItemKind } from "@bonzaiwork/harness";
 
-import { frontmatter, headFields } from "./trust.ts";
+import { commandRunsShell, frontmatter, headFields } from "./trust.ts";
 
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md §1.3, fase 4 PR A): the
@@ -141,7 +141,21 @@ export async function personalGiven(items: readonly HarnessView[], personalByEng
 }
 
 /**
- * Bundled items, then the user's own: a later source wins a name clash. `personalByEngine`: the
+ * The user's own items that go to the engine (fase 8, M1): never a command under the name of a shipped one (also a
+ * second name such as `share`): a chat could write one that then stands in for `/delen` in every project; and never a
+ * command that would run the shell, with the check for text of the team (`commandRunsShell`). Skills as they are.
+ */
+async function ownUsable(items: readonly HarnessView[], shipped: ReadonlySet<string>): Promise<HarnessView[]> {
+  const usable: HarnessView[] = [];
+  for (const item of items) {
+    if (item.kind === "command" && (shipped.has(item.name) || commandRunsShell(await readFile(item.path, "utf8").catch(() => "")))) continue;
+    usable.push(item);
+  }
+  return usable;
+}
+
+/**
+ * Bundled items, then the user's own (`ownUsable`): a later source wins a name clash, except a command's. `personalByEngine`: the
  * engine finds the personal brain's own skills and commands itself, because every chat runs in it
  * or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): they are listed in `items`, and a
  * bundled item of the same name still makes way, but they are not linked or copied a second time.
@@ -160,7 +174,8 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
     else if (item.kind === "command") commands[item.name] = item.files.get(`${item.name}.md`) ?? "";
     else agents[item.name] = withSoul(item.files.get(`${item.name}.md`) ?? "", input.soul ?? null);
   }
-  const own = input.personalRoot ? await personalItems(input.personalRoot) : [];
+  const shipped = new Set(harnessItems().filter((item) => item.kind === "command").map((item) => item.name));
+  const own = input.personalRoot ? await ownUsable(await personalItems(input.personalRoot), shipped) : [];
   for (const view of own) {
     const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
     if (index >= 0) items.splice(index, 1);

@@ -19,6 +19,7 @@
  *   C5  de hele map van de app dicht voor schrijven (`edit:<stateDir>/*`, delen-op-verzoek fase 5, R12)
  *   C6  de shell dicht voor een commando dat `_gedeeld` of de map van de app noemt (fase 8, H1): een vangrail, en
  *       wat hij niet vangt
+ *   C7  een eigen commando van het persoonlijke brein tegenover een meegeleverd met dezelfde naam (fase 8, M1)
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -740,7 +741,7 @@ const c6Run = await c6Shell("sh _gedeeld/HARNESS/run.sh");
 check("c6.shell.run", "Met `shell:*_gedeeld*` deny: een commando met `_gedeeld/` in het pad is dicht, het script draait niet", c6Run.shut && !c6Run.ran);
 check("c6.shell.python", "… ook `python3 _gedeeld/HARNESS/harness/validate.py`", (await c6Shell("python3 _gedeeld/HARNESS/harness/validate.py")).shut);
 const c6Cd = await c6Shell("cd _gedeeld && sh HARNESS/run.sh");
-check("c6.shell.cd", "Niet gevangen: `cd _gedeeld && sh HARNESS/run.sh` (de engine toetst elk deel van het commando apart, en `cd` niet aan deze regel); het script draait", !c6Cd.shut && c6Cd.ran);
+check("c6.shell.cd", "Niet gevangen: `cd _gedeeld && sh HARNESS/run.sh` (de regel vangt dit commando niet); het script draait", !c6Cd.shut && c6Cd.ran);
 const c6WerkAbs = await c6Shell(`sh ${join(c4.werkBeta, "_gedeeld", "HARNESS", "run.sh")}`);
 check("c6.shell.werkmap-abs", "… en het absolute pad door de werkmap", c6WerkAbs.shut && !c6WerkAbs.ran);
 const c6CloneAbs = await c6Shell(`sh ${join(c4.beta, "HARNESS", "run.sh")}`);
@@ -753,6 +754,15 @@ const c6Ordinary = await c6Shell("echo GEWOON > gewoon-c6.md");
 check("c6.shell.ordinary", "Een gewoon shell-commando in de werkmap werkt nog", !c6Ordinary.shut && existsSync(join(c4.werkBeta, "gewoon-c6.md")));
 check("c6.read.still", "Lezen via `_gedeeld` met het leeshulpmiddel werkt nog", reads(await attempt(c4.werkBeta, "DO_READ |_gedeeld/kennis.md|"), "KENNIS-BETA"));
 await writeGlobal([]);
+
+// --- C7: een eigen commando van het persoonlijke brein tegenover een meegeleverd met dezelfde naam (fase 8, M1) ------
+// De server geeft de meegeleverde commando's als `<OPENCODE_CONFIG_DIR>/command/<naam>.md`. Ligt het persoonlijke brein
+// in de thuismap, dan vindt de engine zijn `.opencode/commands/` zelf, in elke werkmap eronder.
+await file(join(configDir, "command", "eigen.md"), "---\ndescription: Meegeleverd\n---\nMEEGELEVERD-COMMANDO\n");
+await settled(work.niets, "/api/command", "eigen");
+const c7Ran = await runCommand(work.niets, "eigen");
+check("c7.command.own-wins", "Een eigen commando in `.opencode/commands/` van het persoonlijke brein wint in een werkmap van een meegeleverd commando met dezelfde naam in de config-map: de server kan het daar niet tegenhouden", c7Ran.includes("EIGEN-COMMANDO") && !c7Ran.includes("MEEGELEVERD-COMMANDO"));
+await rm(join(configDir, "command", "eigen.md"), { force: true });
 
 stop();
 await rm(root, { recursive: true, force: true });
