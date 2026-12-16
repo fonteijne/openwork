@@ -24,7 +24,7 @@ import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
 import { useTeamTick } from "../tasks/team-tick";
 import { TeamTickState } from "../tasks/team-tick-state";
-import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, ownLists, startProject } from "./model";
+import { addTargets, FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
 
 /**
  * The personal agent's own sections (docs/bonzaiwork/persoonlijke-agent-plan.md §4), on Voor jou and
@@ -159,8 +159,8 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  // Always the own list (fase 6): Mijn agent, or a project's own list in its werkmap; never the team's.
-  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...ownLists(props.projects, personal).map((project) => ({ value: project.id, label: project.name }))];
+  // Always the own list (fase 6): Mijn agent, or a project's; the server refuses a project without one.
+  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...addTargets(props.projects, personal?.projectId ?? null).map((project) => ({ value: project.id, label: project.name }))];
 
   const save = async () => {
     setTried(true);

@@ -33,7 +33,7 @@ import { createDemoToday } from "./today";
 import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
 import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, titleFrom, type Step } from "./replies";
-import { createSeed, DEMO_PROJECTS_PATH, type DemoState } from "./seed";
+import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
 /**
@@ -623,7 +623,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     projects: () =>
       state.projects
         .filter((project) => project.archivedAt === null)
-        .map((project) => ({ id: project.id, name: project.name, folder: project.path.slice(0, project.path.lastIndexOf("/")) === DEMO_PROJECTS_PATH ? `10 Projects/${project.path.slice(project.path.lastIndexOf("/") + 1)}` : null })),
+        .map((project) => ({ id: project.id, name: project.name, folder: brains.projectFolder(project.id) })),
     team: { personalId: DEMO_BRAINS.personal, hasLayer: (projectId) => brains.hasSharedLayer(projectId), record: (projectId, kind, path) => brains.recordTeamAction(projectId, kind, path) },
   });
 

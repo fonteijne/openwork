@@ -228,6 +228,12 @@ export type DemoBrainsApi = Backend["brains"] & {
   /** The project has a shared layer (a fetched team repository) that a share can go into. */
   hasSharedLayer(projectId: string): boolean;
   /**
+   * "10 Projects/<map>" for a project whose folder sits directly in Mijn agent's `10 Projects/` (its werkmap,
+   * where its own list and own history live); null otherwise, Mijn agent itself too. The one place the demo
+   * works this out (A4).
+   */
+  projectFolder(projectId: string): string | null;
+  /**
    * Whether a note at `path` in the project's shared layer is not this chat's: the team has it and this chat
    * never offered it, or another chat offered it. `/delen` then names its note differently (V8).
    */
@@ -446,7 +452,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
       if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
-      if (parentOf(project) !== `${state.brains[personal]?.path ?? DEMO_PERSONAL_PATH}/10 Projects`) {
+      if (projectFolder(projectId) === null) {
         throw new BackendError("not_a_project_folder", copy.brain.shared.notAProjectFolder, 409);
       }
       // One fetch at a time per project: asking again joins the one that runs.
@@ -685,6 +691,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       save();
     },
     hasSharedLayer: hasLayer,
+    projectFolder,
     takenPath(projectId, chatId, path) {
       const offered = (mine: boolean) => state.shares.some((share) => share.projectId === projectId && (share.chatId === chatId) === mine && share.notes.some((note) => note.path === path));
       return offered(false) || (layerText(projectId, path) !== null && !offered(true));

@@ -46,21 +46,12 @@ export function startProject(start: TodayChatStart, projects: readonly Project[]
 }
 
 
-const folderOf = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "");
-
 /**
- * The projects a new to-do can go to (fase 6): each one whose folder sits directly in `10 Projects/`
- * of Mijn agent, where its own list lives; never Mijn agent itself, never an archived one. Without the
- * personal brain known, every listed project (the server says no when it cannot).
+ * The projects a new to-do can go to (fase 6): every one that is not archived, beside Mijn agent (which
+ * the dialog offers itself). Whether a project has its own list is the server's to say: it refuses.
  */
-export function ownLists(projects: ReadonlyMap<string, Project>, personal: { projectId: string; path: string } | null): Project[] {
-  const home = personal ? `${folderOf(personal.path)}/10 Projects` : null;
-  return [...projects.values()].filter((project) => {
-    if (project.archivedAt !== null || project.id === personal?.projectId) return false;
-    if (home === null) return true;
-    const folder = folderOf(project.path);
-    return folder.slice(0, folder.lastIndexOf("/")) === home;
-  });
+export function addTargets(projects: ReadonlyMap<string, Project>, personalId: string | null): Project[] {
+  return [...projects.values()].filter((project) => project.archivedAt === null && project.id !== personalId);
 }
 
 /** A to-do the view holds (Start hier, the dated list, closing the day), for a card that only has its id. */
