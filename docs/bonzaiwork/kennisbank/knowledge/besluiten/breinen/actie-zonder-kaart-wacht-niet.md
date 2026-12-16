@@ -51,6 +51,11 @@ laten staan.[^contract][^uitwerking]
   vakje verandert, is een regel van het team. Bij terugzetten gelden ze voor de hele oude versie, behalve witruimte
   aan het eind van een regel: die tekst had het team zelf zo.[^action]
 
+- **De soorten en de foutcodes staan één keer**, in `@bonzaiwork/policy` (`TeamActionKind`, `TeamActionResult` en
+  `teamActionError`): de breinen, Vandaag en de demo gebruiken dezelfde. De server legt een uitkomst één keer vast als
+  status en code; wat een route zelf noemt (`todo_changed`, `note_changed`) geeft de route mee. "Staat al zo" komt als
+  uitkomst terug, niet als bijwerking op een object dat de aanroeper meegeeft (G95).[^action]
+
 ## Gevolgen
 
 - Een vakje in een bestand dat de padregel weigert (`_system/…` behalve de index, `harness/…`, een instructiebestand)
@@ -75,5 +80,5 @@ Zie [Delen met het team](../../architectuur/delen.md#acties-zonder-kaart).
 
 [^contract]: Contract van fase 6, de vaste eis, T2, T6, T7, A1 en A2.
 [^uitwerking]: Uitwerking van fase 6, §0 punt 2 en §1.
-[^afwijkingen]: Afwijkingen, P40 en G91 (fase 6).
-[^action]: `team-action.ts`: `shareToTeam`, `TEAM_ACTION_ATTEMPTS`; de titels in `packages/bonzaiwork-policy/src/team-action-titles.ts`; `CheckedNote.scope` in `share.ts`.
+[^afwijkingen]: Afwijkingen, P40 en G91 (fase 6), G95 (fase 8).
+[^action]: `team-action.ts`: `shareToTeam`, `TEAM_ACTION_ATTEMPTS`; de titels in `packages/bonzaiwork-policy/src/team-action-titles.ts`; `CheckedNote.scope` in `share.ts`; de soorten en `teamActionError` in `packages/bonzaiwork-policy/src/team-action.ts`.

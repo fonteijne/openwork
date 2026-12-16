@@ -50,8 +50,10 @@ wat er gaat: dezelfde eis als bij de deelkaart.[^contract][^afwijkingen]
 
 - De taak heeft bij het team een nieuw kenmerk; uit "Start hier" of een vastgezette plek valt hij weg.[^contract]
 - Is de eigen regel intussen veranderd, dan staat de taak bij het team en blijft de eigen regel ook staan.[^service]
-- De voorvertoning weigert niet alles wat het delen weigert: een geheim, een onzichtbaar teken of code voor Obsidian
-  in de regel komt pas na de klik aan het licht, met de reden erbij.[^afwijkingen]
+- De voorvertoning weigert al wat het delen weigert: een geheim, een onzichtbaar teken, code voor Obsidian, een pad dat
+  de padregel weigert of een te groot bestand. Ze vraagt de server (`checkToTeam`, hetzelfde als het delen, zonder te
+  versturen) en geeft dezelfde codes; dan toont de bevestiging de reden en geen knop om te delen. Alleen wat het team
+  intussen veranderde, blijkt pas bij het delen. De demo doet hetzelfde (G94).[^afwijkingen]
 - Iets nieuws rechtstreeks voor het team toevoegen kan niet: eerst eigen en dan delen, of `/delen`.[^contract]
 
 ## Niet gekozen
@@ -64,5 +66,5 @@ Zie [Persoonlijke agent](../../architectuur/persoonlijke-agent.md#een-eigen-taak
 [Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er-gaat.md).
 
 [^contract]: Contract van fase 6, T5, A5 en A6.
-[^afwijkingen]: Afwijkingen, P39 en G94 (fase 6).
-[^service]: `service.ts`: `shareLine`, `sharePreview` en `shareTodo`.
+[^afwijkingen]: Afwijkingen, P39 en G94 (fase 6; opgelost in fase 8).
+[^service]: `service.ts`: `shareLine`, `sharePreview` en `shareTodo`; `checkToTeam` in `team-action.ts` van de breinen.

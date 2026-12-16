@@ -119,8 +119,10 @@ Bij een open eigen taak uit de lijst van een project met een gedeelde laag staat
 **Wat geweigerd wordt**, bij de voorvertoning en opnieuw bij het delen: een taak die al van het team is (`not_own`), die
 bij geen project hoort (`no_project`), een project zonder gedeelde laag (`no_layer`), een afgevinkte taak (`not_open`),
 een taak die niet in `taken.md` van de werkmap staat (`not_in_list`), een taak langer dan 500 tekens (`refused_too_long`; `TODO_TEXT_MAX` in `@bonzaiwork/policy`),
-en een regel met een plaatje, een ingesloten notitie of HTML (`NOT_A_PLAIN_LINE`, ook in `@bonzaiwork/policy`), of met twee namen of twee datums (`refused_content`). Een
-geheim, een onzichtbaar teken of code voor Obsidian komt pas bij het delen zelf aan het licht. Staat er in de lijst van
+en een regel met een plaatje, een ingesloten notitie of HTML (`NOT_A_PLAIN_LINE`, ook in `@bonzaiwork/policy`), of met twee namen of twee datums (`refused_content`). Ook een
+geheim (`refused_secret`), een onzichtbaar teken (`refused_hidden_characters`), code voor Obsidian (`refused_content`), een pad dat de
+padregel weigert (`refused_path`) of een te groot bestand (`refused_too_large`) weigert al de voorvertoning: ze vraagt de server wat het
+delen zou weigeren, zonder te versturen (`checkToTeam`, G94). Staat er in de lijst van
 het team een codeblok dat niet gesloten is, dan zou de regel daarin verdwijnen; dan gaat er niets (`refused_content`).
 
 **De eigenaar** is die van de regel. Heeft de regel er geen, dan zet de server de eigen naam erbij uit de teamlijst

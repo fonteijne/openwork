@@ -327,7 +327,7 @@ ene notitie.[^action]
   gelden ze voor **de hele oude versie**, behalve witruimte aan het eind van een regel: die tekst had het team zelf
   zo (`CheckedNote.scope` in `share.ts`).[^action]
 
-De routes antwoorden met dezelfde foutcodes (`teamActionError`, en `shareFailure` in de taken): `409` met de code van
+De routes antwoorden met dezelfde foutcodes, uit één tabel (`teamActionError` in `@bonzaiwork/policy`; `shareFailure` in de taken gebruikt hem): `409` met de code van
 de route als de taak of notitie veranderd is, `503 offline`, `409 author_missing` en `no_layer`, `403 read_only` en
 `no_access`, `409 refused_secret`, `refused_hidden_characters`, `refused_too_large`, `refused_path`, `refused_content`
 of `refused`, en `502 share_failed`. Ze vragen dezelfde sleutel als het akkoord op een deelvoorstel: het token van de
@@ -345,7 +345,7 @@ een voorstel), `sync.ts` (`teamBase` en `sendToTeam`: lezen, schrijven en verstu
 en de namen van bewaarde kopieën, `keptPaths`), `plain-fs.ts` (een kopie heel of niet schrijven, de bestanden van de
 server lezen), `secrets.ts` (de patronen voor geheimen), `mcp.ts` (het hulpmiddel), `server-hooks.ts` (de routes) en
 `messages.ts` (de zinnen voor de AI), `team-action.ts` (de acties zonder kaart) en `team-history.ts` (de geschiedenissen
-en het terugzetten). `packages/bonzaiwork-policy`: `team-action-titles.ts`. `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
+en het terugzetten). `packages/bonzaiwork-policy`: `team-action.ts` (de soorten, de uitkomsten en `teamActionError`) en `team-action-titles.ts`. `packages/bonzaiwork-harness`: `harness/commands/delen.md`; `/share` is een tweede naam in het manifest,
 zonder eigen bestand. De app: `apps/bonzaiwork/src/features/brain/` (`share-card.tsx`, `share-model.ts`,
 `share-declined.ts`, `cards.tsx`) en in `apps/bonzaiwork/src/features/chat/` het meteen ophalen na `brein_delen`
 (`chat-view.tsx`, `sharesOffered` in `session-model.ts`).
@@ -385,4 +385,4 @@ Zie ook [Het projectmodel](projectmodel.md) en [Breinen](breinen.md).
 [^fase5]: Contract van fase 5, R3.
 [^contract]: Frontend-contract, de routes voor deelvoorstellen.
 [^fase6]: Contract van fase 6, de vaste eis, T2, T5, T6, T7, H3, A1 en A2.
-[^action]: `team-action.ts`: `shareToTeam` en `teamActionError`; `CheckedNote.scope` in `share.ts`; `TEAM_ACTION_TITLES` in `packages/bonzaiwork-policy/src/team-action-titles.ts`.
+[^action]: `team-action.ts`: `shareToTeam` en `teamActionError`; `CheckedNote.scope` in `share.ts`; `TEAM_ACTION_TITLES` in `packages/bonzaiwork-policy/src/team-action-titles.ts`; `TeamAction`, `TeamActionKind` en `teamActionError` in `packages/bonzaiwork-policy/src/team-action.ts`.
