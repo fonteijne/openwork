@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { HARNESS_FILES } from "@bonzaiwork/harness";
+import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
+
 import { APP_RULES } from "../src/personal.ts";
 import {
   appendsTo, noteText, notesProblems, runsInObsidian, secretIn, SHARE_LIMITS, SHARE_PATH_MAX, sharedPath, sharedPathRefusal, shareVersion, titleProblem,
@@ -13,6 +16,11 @@ const hiddenLine = (content: string): number | null => {
   const problem = noteProblem("a.md", content);
   return problem?.problem === "hidden_characters" ? problem.line : null;
 };
+
+test("/delen stelt zijn vraag met de kop uit @bonzaiwork/policy, zodat de app die kaart herkent", () => {
+  const delen = HARNESS_FILES.get("commands/delen.md") ?? "";
+  expect(delen).toContain(`met de kop "${SHARE_QUESTION_HEADER}"`);
+});
 
 // --- de padregel (R5, D6) -------------------------------------------------------------------------
 

@@ -43,7 +43,7 @@ const SHARED_NOTES = [
 ];
 const SHARE_TITLE = "Overleg 15 december";
 
-import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SERVER_ENVIRONMENT_DEFAULTS, SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const OWNER = "e2e-owner-token";
@@ -98,7 +98,7 @@ async function startLiteLLM(): Promise<{ server: Server; url: string }> {
     // Delen (fase 5): the question first, then on the answer the share tool; a path in `.opencode/` is refused.
     const shareTool = tools.find((name) => name.endsWith("brein_delen"));
     const answered = last.role === "tool" && JSON.stringify(last.content).includes("KEUZE-E2E");
-    if (userText.includes("DELEN-E2E") && tools.includes("question")) call("question", { questions: [{ question: "Wat gaat er naar het team?", header: "Naar het team van dit project", options: [{ label: "Het besluit", description: "Plan B" }, { label: "Niets", description: "Niets delen" }] }] });
+    if (userText.includes("DELEN-E2E") && tools.includes("question")) call("question", { questions: [{ question: "Wat gaat er naar het team?", header: SHARE_QUESTION_HEADER, options: [{ label: "Het besluit", description: "Plan B" }, { label: "Niets", description: "Niets delen" }] }] });
     else if (answered && shareTool) call(shareTool, { titel: SHARE_TITLE, notities: SHARED_NOTES });
     else if (userText.includes("DELENFOUT-E2E") && shareTool) call(shareTool, { titel: "Commando", notities: [{ pad: ".opencode/commands/x.md", inhoud: "# X\n" }] });
     else if ((userText.includes("droomronde") || userText.includes("DROOMLEES")) && dreamTool) call(dreamTool, {});

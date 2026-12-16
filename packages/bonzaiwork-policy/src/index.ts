@@ -163,6 +163,13 @@ export const TODO_TEXT_MAX = 500;
  */
 export const NOT_A_PLAIN_LINE = /!\[|<[A-Za-z!/?]/;
 
+/**
+ * The header of the one question `/delen` asks with the question card (delen-op-verzoek fase 5): what goes to the
+ * team. The command asks it with exactly this header (`packages/bonzaiwork-harness/harness/commands/delen.md`), so the
+ * app can tell that card from any other question.
+ */
+export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
+
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";
