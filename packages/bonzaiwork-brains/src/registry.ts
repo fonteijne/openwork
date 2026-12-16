@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { readKeptJson, type KeptJson } from "./plain-fs.ts";
@@ -53,13 +53,27 @@ function readAuthor(value: unknown): Author | null {
     ? { name: value.name, email: value.email } : null;
 }
 
+/**
+ * What the start found when `brains.json` could not be read (G82), for `GET /bonzaiwork/brains`; the app makes the
+ * sentence. `registry_restored`: it was put aside and the last good version is used, so nothing is lost.
+ * `registry_lost`: it was put aside and there was no good version: an empty start (the folders and clones are still on
+ * disk; nothing guesses which are brains). `registry_not_saved`: it could not be read or put aside; nothing changed is
+ * saved in this run (the last good version is shown when there is one).
+ */
+export type RegistryNotice = "registry_restored" | "registry_lost" | "registry_not_saved";
+
 export class BrainRegistry {
   private data: RegistryFile = { version: 1, author: null, brains: [], reads: {} };
   private writing: Promise<void> = Promise.resolve();
   /** False when `brains.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
   private writable = true;
+  /** What the start found (`RegistryNotice`); null after an ordinary start. */
+  notice: RegistryNotice | null = null;
 
   constructor(private readonly file: string) {}
+
+  /** The last version a write put down (G82): next to `brains.json`, written after it every time. */
+  private get lastGood(): string { return `${this.file}.laatste-goede`; }
 
   /**
    * `brains.json` as it was kept; one that is there but cannot be read is put aside, never written over with an empty
@@ -68,15 +82,23 @@ export class BrainRegistry {
   async load(): Promise<KeptJson<Record<string, unknown>>> {
     const kept = await readKeptJson(this.file, stampOf(Date.now(), true), isRecord);
     if (kept.kind === "stuck") this.writable = false;
-    if (kept.kind !== "read") return kept;
-    const parsed = kept.value;
+    if (kept.kind === "read") this.take(kept.value);
+    if (kept.kind === "aside" || kept.kind === "stuck") {
+      // The last good version as it is: never a guess from the folders on disk.
+      const good = await readFile(this.lastGood, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null);
+      if (isRecord(good)) this.take(good);
+      this.notice = kept.kind === "stuck" ? "registry_not_saved" : isRecord(good) ? "registry_restored" : "registry_lost";
+    }
+    return kept;
+  }
+
+  private take(parsed: Record<string, unknown>): void {
     this.data = {
       version: 1,
       author: readAuthor(parsed.author),
       brains: Array.isArray(parsed.brains) ? parsed.brains.flatMap((entry) => readRecord(entry) ?? []) : [],
       reads: readReads(parsed.reads),
     };
-    return kept;
   }
 
   get author(): Author | null { return this.data.author; }
@@ -111,7 +133,7 @@ export class BrainRegistry {
   }
 
   /**
-   * Serialized, atomic writes: a crash never leaves half a file. Each write puts down what is in
+   * Serialized, atomic writes: a crash never leaves half a file. The same version goes to the last good one (G82). Each write puts down what is in
    * memory when its turn comes, not when it was asked for: after the last write the file is what
    * memory holds, also when a write before it failed and what it held was taken out again.
    */
@@ -119,10 +141,12 @@ export class BrainRegistry {
     const run = this.writing.then(async () => {
       if (!this.writable) return;
       await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
-      const snapshot = JSON.stringify(this.data, null, 2);
-      const temporary = `${this.file}.tmp-${randomBytes(6).toString("hex")}`;
-      await writeFile(temporary, `${snapshot}\n`, { mode: 0o600 });
-      await rename(temporary, this.file);
+      const snapshot = `${JSON.stringify(this.data, null, 2)}\n`;
+      for (const target of [this.file, this.lastGood]) {
+        const temporary = `${target}.tmp-${randomBytes(6).toString("hex")}`;
+        await writeFile(temporary, snapshot, { mode: 0o600 });
+        await rename(temporary, target);
+      }
     });
     this.writing = run.catch(() => undefined);
     return run;

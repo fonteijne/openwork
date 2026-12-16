@@ -1207,7 +1207,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const brains = await Promise.all([...syncs.entries()].map(async ([workspaceId, sync]) => ({
       workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "project" ? links.get(workspaceId) ?? null : null,
     })));
-    return json({ brains });
+    // `registryNotice` (G82): what the start found when brains.json could not be read; null after an ordinary start.
+    return json({ brains, registryNotice: registry.notice });
   }
 
   /**

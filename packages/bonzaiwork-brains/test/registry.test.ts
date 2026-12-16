@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -99,9 +99,39 @@ test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met ee
   expect(loaded.kind === "aside" ? loaded.aside : "").toMatch(/\.onleesbaar-\d{8}-\d{6}$/);
   await registry.upsert(record("ws_alfa", "project"));
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_alfa" }] });
-  // Not there: nothing put aside.
+  // Without a good version to go back to, the start is empty and the status says so (G82).
+  expect(registry.notice).toBe("registry_lost");
+  // Not there: nothing put aside, an ordinary empty start.
   const fresh = new BrainRegistry(join(state, "nieuw.json"));
   expect(await fresh.load()).toEqual({ kind: "none" });
+  expect(fresh.notice).toBeNull();
+});
+
+test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brains.json onleesbaar, dan gaat de server daarmee verder en zegt de status dat", async () => {
+  const { state, file, registry } = await setup();
+  const own = record("ws_mijn", "personal");
+  const layer = record("ws_alfa", "project", { remote: "git@example.invalid:team/brein.git" });
+  await registry.setAuthor({ name: "Een collega", email: "collega@example.invalid" });
+  await registry.upsert(own);
+  await registry.upsert(layer);
+  await registry.setReads("ws_alfa", ["ws_mijn"]);
+  const broken = '{"version":1,"author":null,"brains":[{"id":"ws_mijn"';
+  await writeFile(file, broken);
+  const restarted = new BrainRegistry(file);
+  expect(await restarted.load()).toMatchObject({ kind: "aside" });
+  expect(restarted.notice).toBe("registry_restored");
+  expect(restarted.brains).toEqual([own, layer]);
+  expect(restarted.author).toEqual({ name: "Een collega", email: "collega@example.invalid" });
+  expect(restarted.reads("ws_alfa")).toEqual(["ws_mijn"]);
+  // What was unreadable stays aside, as it is; the next write puts the list down again.
+  const aside = (await readdir(state)).find((name) => name.startsWith("brains.json.onleesbaar-"));
+  expect(aside ? await readFile(join(state, aside), "utf8") : null).toBe(broken);
+  await restarted.remove("ws_alfa");
+  expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_mijn" }] });
+  // A good start says nothing.
+  const again = new BrainRegistry(file);
+  expect(await again.load()).toMatchObject({ kind: "read" });
+  expect(again.notice).toBeNull();
 });
 
 test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die looptijd niet geschreven", async () => {
@@ -112,6 +142,7 @@ test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die lo
   await writeFile(file, "{ kapot");
   const registry = new BrainRegistry(file);
   expect(await registry.load()).toMatchObject({ kind: "stuck" });
+  expect(registry.notice).toBe("registry_not_saved");
   await registry.upsert(record("ws_alfa", "project"));
   expect(await readFile(file, "utf8")).toBe("{ kapot");
   expect(registry.find("ws_alfa")).toBeDefined();

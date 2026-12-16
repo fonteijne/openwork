@@ -912,6 +912,18 @@ test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het 
   }
 }, 20_000);
 
+test("G82: een onleesbare brains.json bij het starten: de laatste goede versie, en de lijst zegt dat met een code", async () => {
+  const { host } = await personalWorld([]);
+  expect((await call("/bonzaiwork/brains")).body).toMatchObject({ registryNotice: null });
+  hooks.stop();
+  const state = join(world.root, "state-app");
+  await writeFile(join(state, "brains.json"), '{"version":1,"brains":[{"id":"ws_mi');
+  hooks = createBrainsServerHooks({ stateDirectory: state, allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await hooks.start(host);
+  const listed = await call("/bonzaiwork/brains");
+  expect(listed.body).toMatchObject({ registryNotice: "registry_restored", brains: [expect.objectContaining({ workspaceId: "ws_mijn" })] });
+}, 20_000);
+
 // --- a key of the team's server that changed (G96) ----------------------------------------
 
 /** What the status says of a server whose key changed (`errorData.hostKeys`). */
