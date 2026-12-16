@@ -1297,7 +1297,7 @@ export const copy = {
       removeAction: "Weghalen",
       removeTitle: (project: string) => `${TEAM_KNOWLEDGE_TITLE} weghalen uit ${project}?`,
       /** What goes, what stays, whether the team notices, and the way back (A22, P9). */
-      removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Later weer toevoegen kan met de link van je team.`,
+      removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Later weer toevoegen kan met de link die je van je beheerder kreeg.`,
       removed: `${TEAM_KNOWLEDGE_TITLE} weggehaald`,
       /** The state line: who the team knowledge comes from. */
       from: (names: string[]) => `van ${listNames(names)}`,

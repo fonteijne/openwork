@@ -33,8 +33,8 @@ export const sessionCopy = {
     answer: "Antwoord",
     sources: "Bronnen",
   },
-  showDocument: "Toon document",
-  hideDocument: "Verberg document",
+  showDocument: "Toon bestand",
+  hideDocument: "Verberg bestand",
   you: "Jij",
   assistant: "Bonzai",
   /** "Jij · 14:12": who said it and when. */
@@ -82,7 +82,7 @@ export const sessionCopy = {
     openLabel: (title: string) => `${title} openen naast het antwoord`,
     reveal: "Tonen in map",
     reload: "Opnieuw laden",
-    label: "Geopend document",
+    label: "Geopend bestand",
     types: {
       md: "Markdown",
       txt: "Tekst",

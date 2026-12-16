@@ -65,7 +65,7 @@ export const shellCopy = {
     menuFailed: (name: string) => `Menu van ${name}, engine gestopt`,
     menuOwnFailed: "Jouw menu, engine gestopt",
     fallbackName: "Jij",
-    agent: "Jouw agent",
+    agent: "Mijn agent",
     routines: "Routines",
     routinesCount: (count: number) => `Routines (${count} ${count === 1 ? "heeft" : "hebben"} aandacht nodig)`,
     shortcuts: "Sneltoetsen",
