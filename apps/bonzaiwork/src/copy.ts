@@ -1654,11 +1654,6 @@ export const copy = {
       restarted: "Niet gedeeld: BonzaiWork werd herstart voordat het voorstel kon gaan. Vraag de agent opnieuw te delen met /delen.",
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
-    /**
-     * Problems that are a lock, not a failure: neutral ink with a lock (A41, DESIGN.md C5, P4). Also what the rules refuse
-     * in the notes, as for a to-do on Taken: something like a password, a hidden sign, a place or a size that cannot go.
-     */
-    blocked: ["read_only", "no_access", "secret", "hidden_characters", "unsafe_path", "too_large"] as readonly string[],
     // What the server answers to a click that cannot go ahead: the sentences of SERVER_MESSAGES in live/http.ts, which the demo throws too.
     errors: {
       changed: "Dit voorstel is intussen veranderd. Bekijk het opnieuw.",

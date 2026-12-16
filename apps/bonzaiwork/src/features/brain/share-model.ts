@@ -258,8 +258,16 @@ export function shareForChat(shares: readonly ShareProposal[], chatId: string): 
   return newestOfChat(shares, chatId, (share) => share.state === "open" || share.state === "sharing");
 }
 
+/** A lock someone else can lift (A41): it holds for a newer proposal of the same chat too. */
+const LOCKS: ReadonlySet<ShareProblem> = new Set(["read_only", "no_access"]);
+/** What the rules refuse in the notes of this one proposal, as for a to-do on Taken: a newer proposal can do without it. */
+const REFUSED_BY_RULES: ReadonlySet<ShareProblem> = new Set(["secret", "hidden_characters", "unsafe_path", "too_large"]);
+
 export type ShareNotice = {
-  /** `blocked`: nothing went because of a lock someone else can lift (neutral ink with a lock, A41). */
+  /**
+   * `blocked`: nothing went, and it is no failure (neutral ink with a lock, C5): a lock someone else can lift (A41),
+   * or what the rules refuse in the notes. `problem`: something went wrong.
+   */
   tone: "done" | "waiting" | "problem" | "blocked" | "declined";
   text: string;
   /** Where the person's own copy is now, as a sentence with the moment in their own time; null when nothing was kept. */
@@ -304,7 +312,7 @@ export function shareNotice(share: ShareProposal): ShareNotice | null {
     case "conflict":
     case "failed": {
       const problem = share.outcome?.problem ?? null;
-      const blocked = problem !== null && copy.share.blocked.includes(problem);
+      const blocked = problem !== null && (LOCKS.has(problem) || REFUSED_BY_RULES.has(problem));
       return { tone: blocked ? "blocked" : "problem", text: problemText(problem, share.outcome, share.notes), kept: keptText(share.outcome), canWithdraw: false };
     }
     case "open":
@@ -333,7 +341,11 @@ export function shareLines(shares: readonly ShareProposal[], declined: readonly 
     if (share.chatId !== chatId) continue;
     const notice = shareNotice(share);
     if (!notice) continue;
-    if (notice.tone === "problem" && card && movedAt(card) > movedAt(share)) continue;
+    // An attempt that failed, or that the rules refused, is about that proposal only: a newer one takes its place (B12).
+    // A lock of the administrator holds for the newer one as well, so it stays.
+    const problem = share.outcome?.problem ?? null;
+    const replaced = notice.tone === "problem" || (problem !== null && REFUSED_BY_RULES.has(problem));
+    if (replaced && card && movedAt(card) > movedAt(share)) continue;
     lines.push({ id: share.id, at: share.at, notice, share });
   }
   for (const entry of declined) {

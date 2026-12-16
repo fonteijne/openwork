@@ -307,6 +307,20 @@ describe("shareLines en wat de server nog heeft (Y6)", () => {
   });
 });
 
+describe("shareLines na een nieuw voorstel (B12)", () => {
+  it.each(["secret", "hidden_characters", "unsafe_path", "too_large"] as const)("laat een poging die om %s geweigerd werd weg zodra er een nieuwer voorstel op de kaart staat", (problem) => {
+    const refused = share({ id: "share_000000000001", state: "failed", at: NOW - 2 * HOUR, outcome: outcome({ problem }) });
+    const newer = share({ id: "share_000000000002", state: "open", at: NOW - 1000 });
+    expect(shareLines([refused, newer], [], "c1")).toEqual([]);
+  });
+
+  it("houdt een slot van de beheerder staan: dat geldt ook voor het nieuwe voorstel", () => {
+    const locked = share({ id: "share_000000000001", state: "failed", at: NOW - 2 * HOUR, outcome: outcome({ problem: "read_only" }) });
+    const newer = share({ id: "share_000000000002", state: "open", at: NOW - 1000 });
+    expect(shareLines([locked, newer], [], "c1").map((line) => line.id)).toEqual(["share_000000000001"]);
+  });
+});
+
 describe("foldedNotes (U2)", () => {
   const long = { path: "Lang.md", content: Array.from({ length: COLLAPSE_LINES + 1 }, (_, i) => `r${i}`).join("\n"), previous: null, appends: false };
   const short = { path: "Kort.md", content: "een\n", previous: null, appends: false };
