@@ -55,8 +55,9 @@ export const teamCopy = {
 
   /** The Brein tab of a project (H1): the own work in this project, and what the team has. */
   history: {
-    own: "Eigen geschiedenis",
-    shared: "Gedeelde geschiedenis",
+    // "Geschiedenis" for the notes: yours and the team's (W21).
+    own: "Jouw geschiedenis",
+    shared: "Geschiedenis van het team",
     you: "Jij",
   },
 

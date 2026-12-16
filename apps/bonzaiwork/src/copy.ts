@@ -1140,7 +1140,7 @@ export const copy = {
       offline: (count: number) => (count ? `${count} ${count === 1 ? "wijziging" : "wijzigingen"} nog niet gedeeld` : "Geen verbinding"),
       conflict: "Actie nodig",
       read_only: "Alleen lezen",
-      local_only: "Alleen op deze laptop",
+      local_only: "Alleen op deze computer",
       error: "Actie nodig",
     },
     retry: "Opnieuw proberen",
@@ -1274,7 +1274,7 @@ export const copy = {
       /** "gedeeld met Sanne en Ahmed" after the state word; names come from the history. */
       sharedWith: (names: string[]) => `gedeeld met ${listNames(names)}`,
       sharedAlone: "nog alleen van jou",
-      localOnly: "alleen op deze laptop",
+      localOnly: "alleen op deze computer",
       updateNow: "Nu bijwerken",
       shareNow: "Wijzigingen delen",
       unsharedRow: (count: number) => (count === 1 ? "1 bestand deelt niet mee" : `${count} bestanden delen niet mee`),

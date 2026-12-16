@@ -87,6 +87,7 @@ describe("fase 7: what a history row and a status show", () => {
     expect(linkOf({ link: "https://gitlab.com/team/kennis/", remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis/");
     expect(linkOf({ link: null, remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
     expect(linkOf({ remote: null })).toBeNull();
+    expect(linkOf({ link: "git@gitlab.com:team/kennis.git", remote: "git@gitlab.com:team/kennis.git" })).toBe("https://gitlab.com/team/kennis");
   });
 
   it("offers no Opnieuw proberen to a server that presents itself differently (A24)", () => {

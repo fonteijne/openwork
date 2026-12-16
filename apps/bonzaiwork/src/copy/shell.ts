@@ -9,9 +9,10 @@ export const shellCopy = {
   forYou: "Voor jou",
   tasks: "Taken",
   projects: "Projecten",
-  recordings: "Gesprekken",
+  // A chat is a "gesprek", a recorded meeting an "opname" (W5).
+  recordings: "Opnames",
   pinned: "Vastgemaakt",
-  recentSessions: "Recente sessies",
+  recentSessions: "Recente gesprekken",
   allSessions: "Alles",
   allSessionsLabel: "Alle sessies",
   settings: "Instellingen",
@@ -21,12 +22,12 @@ export const shellCopy = {
   navLabel: "Navigatie",
   forYouBadge: (count: number) => `Voor jou, ${count} ${count === 1 ? "wacht" : "wachten"} op jou`,
   tasksBadge: (count: number) => `Taken, ${count} voor vandaag of te laat`,
-  recordingsBadge: (count: number) => `Gesprekken, ${count} te controleren`,
+  recordingsBadge: (count: number) => `Opnames, ${count} te controleren`,
   sessionsFailed: "Sessies laden lukt nu niet",
   /** Some projects' sessions did not load: the list is incomplete; `#/sessies` says which and retries. */
   sessionsPartial: "Niet alle sessies geladen",
   sessionsPartialLabel: "Niet alle sessies geladen. Bekijk alle sessies",
-  noRecentSessions: "Je sessies verschijnen hier",
+  noRecentSessions: "Je gesprekken verschijnen hier",
   /** Read after a pinned session's title (sr-only), so its status word stays in the row's name. */
   pinnedSuffix: ", vastgemaakt",
 

@@ -121,10 +121,10 @@ export function entryNotes(entry: BrainHistoryEntry): string[] {
  * shows behind "Technische details".
  */
 export function linkOf(status: Pick<BrainStatus, "link" | "remote">): string | null {
-  if (status.link) return status.link;
-  if (!status.remote) return null;
-  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/.exec(status.remote);
-  return ssh ? `https://${ssh[1]}/${ssh[2]}` : status.remote;
+  const value = status.link || status.remote;
+  if (!value) return null;
+  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/.exec(value);
+  return ssh ? `https://${ssh[1]}/${ssh[2]}` : value;
 }
 
 /**

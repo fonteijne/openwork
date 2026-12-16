@@ -11,7 +11,6 @@ import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
 import { focusCard } from "~/lib/card-keys";
-import { folderOf } from "~/lib/file-links";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
@@ -153,14 +152,12 @@ export function ChatRow(props: { project: Project; chat: Chat }) {
 // ---------------------------------------------------------------------------
 
 /**
- * The quiet line of a document card, as sketched ("Concept · Markdown"): the word of the folder the
- * file lives in ("concepten" → "Concepten", "knowledge/offertes" → "Offertes"), else "Projectmap",
- * and the type.
+ * The quiet line of a document card: when it changed, or for a file of the team that it is the team's and
+ * read only; no folder and no "Markdown" (A15, B2). Another type than a note says which.
  */
-function cardMetaParts(path: string): string[] {
-  const folder = folderOf(path).split("/").filter(Boolean).at(-1);
-  const where = folder ? folder.charAt(0).toLocaleUpperCase("nl-NL") + folder.slice(1).replace(/[-_]+/g, " ") : copy.project.files.folderRoot;
-  return [where, documentTypeLabel(path)].filter((part) => part.length > 0);
+function cardMetaParts(file: ProjectFile): string[] {
+  const where = file.layer === "shared" ? text.files.fromTeamReadOnly : copy.project.changed(relativeTime(file.updatedAt));
+  return [where, isMarkdownPath(file.path) ? "" : documentTypeLabel(file.path)].filter((part) => part.length > 0);
 }
 
 /** One document card: icon, title (the file's `# h1` for Markdown), folder · type, ↗; opens the panel. */
@@ -175,7 +172,7 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
         type="button"
         onClick={props.onOpen}
         aria-label={text.recentDocuments.open(title)}
-        title={file.path}
+        title={file.layer === "shared" ? text.files.fromTeamReadOnly : file.path}
         className={cn(
           "group flex h-full w-full min-w-0 items-center gap-3 rounded-shell px-5 py-4 text-start outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-ring",
           props.first ? "bg-sand-3 hover:bg-sand-4" : "bg-surface-soft hover:bg-hover",
@@ -185,7 +182,7 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
         <FileText className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-base font-semibold text-foreground">{title}</span>
-          <MetaLine parts={cardMetaParts(file.path)} />
+          <MetaLine parts={cardMetaParts(file)} />
         </span>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
       </button>
