@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, Ellipsis, FolderOpen, Lock, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrains, useProjects, useStatus } from "~/backend/queries";
+import { keys, useBrain, useBrains, useProjects, useProposals, useStatus } from "~/backend/queries";
 import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
@@ -25,7 +25,7 @@ import { StateRows } from "./brain-tab";
 import { BrainAttentionCard, ProposalCards } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
-import { brainChip, linkOf } from "./model";
+import { attentionKind, brainChip, linkOf } from "./model";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
 
@@ -174,9 +174,13 @@ function startChat(projectId: string) {
   focusComposer();
 }
 
+/** While a card waits for the user (the brain's own decision, a proposal), its main button wins: this one is outlined (P7). */
 function NewChatButton(props: { projectId: string }) {
+  const brain = useBrain(props.projectId);
+  const proposals = useProposals();
+  const waiting = (brain !== null && attentionKind(brain.status) !== null) || (proposals.data ?? []).length > 0;
   return (
-    <Button variant="primary" size="lg" data-testid="brain-new-chat" onClick={() => startChat(props.projectId)}>
+    <Button variant={waiting ? "secondary" : "primary"} size="lg" data-testid="brain-new-chat" onClick={() => startChat(props.projectId)}>
       <Plus />
       {copy.ui2.shell.newSession}
     </Button>

@@ -163,3 +163,11 @@ describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => 
     expect(methodName("klantmail-schrijven")).toBe("Klantmail schrijven");
   });
 });
+
+describe("de opdracht aan de agent bij Mijn agent (slotronde, review-1 rij 7)", () => {
+  it("spreekt niet van delen, een team of een project: Mijn agent deelt met niemand", () => {
+    const prompt = copy.attention.brain.askAgentPromptOwn("De zin van de server.");
+    expect(prompt).not.toMatch(/delen|deelt|team|project/i);
+    expect(prompt).toContain("De zin van de server.");
+  });
+});

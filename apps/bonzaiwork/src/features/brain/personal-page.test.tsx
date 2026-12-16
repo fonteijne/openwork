@@ -118,6 +118,8 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
       expect(card?.textContent).not.toContain("Niet gedeeld");
       const primary = card?.querySelector<HTMLButtonElement>("button.bg-primary");
       expect(primary?.textContent).toContain(copy.attention.brain.askAgent);
+      // The card's main button wins: "Nieuw gesprek" is outlined meanwhile (slotronde, review-1 rij 6).
+      expect(document.querySelector('[data-testid="brain-new-chat"]')?.className).not.toContain("bg-primary");
     } finally {
       window.history.replaceState({}, "", "/");
     }

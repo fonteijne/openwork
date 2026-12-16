@@ -400,6 +400,12 @@ export const copy = {
       repair: "Herstellen",
       askAgent: "Vraag de agent",
       askAgentTitle: "Notities herstellen",
+      /**
+       * What the app asks the agent, with the server's sentence in it for the agent (slotronde, review-1 rij 7): for
+       * Mijn agent, which shares with nobody, it speaks of keeping the notes in your own storage.
+       */
+      askAgentPromptOwn: (error: string) =>
+        `Mijn agent bewaart mijn notities niet meer in mijn eigen opslag. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en bewaart ze als alles klopt.`,
       askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
     },
     proposal: {

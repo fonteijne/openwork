@@ -117,7 +117,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   const problem = status.fixInNotes ? status.error : null;
   const stopped = stoppedSentence(status);
   const askAgent = problem
-    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: copy.attention.brain.askAgentPrompt(problem) }))
+    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: (status.kind === "personal" ? copy.attention.brain.askAgentPromptOwn : copy.attention.brain.askAgentPrompt)(problem) }))
     : null;
   return (
     <Callout
