@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 16 december 2026.
-Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd, gepusht en op 16 december 2026 vrijgegeven (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert). Fase 8 loopt. Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd, gepusht en op 16 december 2026 vrijgegeven (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert). Fase 8 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase8/`, met het advies over uitgesloten mappen) en staat bij het laatste stoppunt: de eigenaar beslist over uitgesloten mappen en krijgt de lijst van wat in de bouwomgeving niet kon. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
