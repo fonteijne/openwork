@@ -109,6 +109,30 @@ describe("Taken", () => {
     expect(setDone).toHaveBeenLastCalledWith(id, false);
   });
 
+  it("toont taken zonder datum in een eigen groep, ook een nieuwe na Toegevoegd (review-d 2)", async () => {
+    const backend = demo();
+    await render(backend);
+    const group = () => host.querySelector('[data-testid="tasks-unlisted"]');
+    expect(group()?.textContent).toContain(copy.ui2.home.tasks.unlisted);
+    expect(group()?.textContent).toContain("Hoofdstuk 3 uitlezen");
+    act(() => host.querySelector<HTMLElement>('[data-testid="tasks-add"]')?.click());
+    const input = document.querySelector<HTMLInputElement>('[data-testid="today-add-text"]');
+    if (!input) throw new Error("geen invoerveld");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    act(() => {
+      setter?.call(input, "Notities ordenen");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      document.querySelector<HTMLElement>('[data-testid="today-add-save"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(toast).toHaveBeenCalledWith(copy.today.added);
+    expect(group()?.textContent).toContain("Notities ordenen");
+    // No link to a page that shows none of them.
+    expect(group()?.querySelector("a")).toBeNull();
+  });
+
   it("is zichtbaar op slot zonder agent op de server, met de reden (P4)", async () => {
     const backend = demo();
     await render({ ...backend, capabilities: { ...backend.capabilities, today: false } });

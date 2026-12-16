@@ -71,9 +71,12 @@ export function taskCount(view: TodayView | null | undefined): number {
   return counts.late + counts.today;
 }
 
-/** Open to-dos of the person that the view does not list: without a date, or more than 30 days out. */
-export function unlistedCount(view: TodayView | null | undefined): number {
-  return activeView(view)?.unlisted.length ?? 0;
+/**
+ * The person's open to-dos that "Komt eraan" does not list (without a date, or more than 30 days out), as rows of
+ * their own group on Taken: the server sends them in `unlisted`. `date` is empty without a date.
+ */
+export function unlistedRows(view: TodayView | null | undefined): TaskRow[] {
+  return (activeView(view)?.unlisted ?? []).filter((todo) => !todo.done).map((todo) => ({ key: `unlisted:${todo.id}`, bucket: "later", date: todo.due ?? "", todo }));
 }
 
 /**

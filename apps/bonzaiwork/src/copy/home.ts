@@ -51,10 +51,8 @@ export const homeCopy = {
     nothingDated: "Geen taken met een datum in de komende 30 dagen.",
     emptyTitle: "Geen open taken",
     emptyBody: "Voeg een taak toe, of zet er een als taak in een notitie: je agent vindt hem.",
-    /** Open to-dos the view does not list (no date, or more than 30 days out). */
-    /** Open to-dos the view does not list (A57): said without "breinen", with the way to Mijn agent. */
-    undated: (count: number) => (count === 1 ? "1 taak zonder datum of verder weg staat niet in deze lijst." : `${count} taken zonder datum of verder weg staan niet in deze lijst.`),
-    openAgent: "Mijn agent openen",
+    /** The group of open to-dos without a date or more than 30 days out (A57, review-d 2): they are here too. */
+    unlisted: "Zonder datum of later",
     reopen: (text: string) => `Weer openzetten: ${text}`,
     reopened: "Weer open",
     /** A late to-do's day (B1.6). */

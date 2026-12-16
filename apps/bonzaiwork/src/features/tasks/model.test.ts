@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DayItem, Meeting, Todo, TodayView, UpcomingBucket, UpcomingRow } from "~/backend/types";
 
-import { activeView, bucketTasks, canShareTodo, layerTasks, meetingsToday, taskCount, taskCounts, taskRows, unlistedCount } from "./model";
+import { activeView, bucketTasks, canShareTodo, layerTasks, meetingsToday, taskCount, taskCounts, taskRows, unlistedRows } from "./model";
 
 const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({
   id, brainId: "p1", brainName: "Offertes", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "ik", due: "2026-12-01", dueKind: "deadline", mine: true, layer: "shared", projectId: "p1", ...extra,
@@ -50,12 +50,13 @@ describe("Taken: de teller in de zijbalk", () => {
 });
 
 describe("Taken: wat de lijst niet toont", () => {
-  it("zijn de eigen open taken die de server apart meegeeft", () => {
-    expect(unlistedCount(view([row("a", "today")], { unlisted: [todo("x", { due: null }), todo("y", { due: null })] }))).toBe(2);
+  it("zijn de eigen open taken die de server apart meegeeft, als rijen; zonder datum zonder dag", () => {
+    const rows = unlistedRows(view([row("a", "today")], { unlisted: [todo("x", { due: null }), todo("y", { due: "2027-06-01" })] }));
+    expect(rows.map((entry) => [entry.todo.id, entry.date])).toEqual([["x", ""], ["y", "2027-06-01"]]);
   });
 
-  it("is nul zonder agent", () => {
-    expect(unlistedCount(undefined)).toBe(0);
+  it("zijn er niet zonder agent", () => {
+    expect(unlistedRows(undefined)).toEqual([]);
   });
 });
 

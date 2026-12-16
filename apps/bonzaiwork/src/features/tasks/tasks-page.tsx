@@ -13,12 +13,12 @@ import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { formatTime } from "~/lib/format";
-import { href, navigate } from "~/lib/router";
+import { navigate } from "~/lib/router";
 
 import { SectionHeading } from "../home/attention-section";
 import { formatDay, todoInView } from "../today/model";
 import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
-import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
+import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedRows } from "./model";
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
 import { useTick, useTickFailure } from "./team-tick";
@@ -53,7 +53,8 @@ function TaskItem(props: {
   const failure = useTickFailure(todo.id);
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
-  const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
+  // Without a date (the group "Zonder datum of later"), the row shows none.
+  const when = !row.date ? null : waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
   const shareable = canShareTodo(todo, props.layered);
   const sending = tick?.state === "sending";
   return (
@@ -83,7 +84,7 @@ function TaskItem(props: {
       </Checkbox>
       {tick ? (
         <TeamTickState tick={tick} onUndo={() => team.undo(todo.id)} />
-      ) : (
+      ) : when === null ? null : (
         <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
           {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
           {late ? t.lateDate(when) : when}
@@ -317,10 +318,10 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
   const { view } = props;
   const layers = useMemo(() => layerTasks(view.upcoming), [view.upcoming]);
   const groups = useMemo(() => layers.flatMap((layer) => layer.groups), [layers]);
-  const keys = useMemo(() => groups.flatMap((group) => group.rows.map((row) => row.key)), [groups]);
+  const unlisted = useMemo(() => unlistedRows(view), [view]);
+  const keys = useMemo(() => [...groups.flatMap((group) => group.rows.map((row) => row.key)), ...unlisted.map((row) => row.key)], [groups, unlisted]);
   const focus = useTickFocus(keys);
   const layered = useLayeredProjects();
-  const unlisted = unlistedCount(view);
   return (
     <div className="flex flex-col gap-10">
       {view.focus ? <FocusLine focus={view.focus} projects={props.projects} todo={todoInView(view, view.focus.todoId)} /> : null}
@@ -330,31 +331,37 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
       {layers.map((layer) => (
         <LayerSection key={layer.layer} group={layer} projects={props.projects} layered={layered} startId={view.start?.todo.id ?? null} focus={focus} />
       ))}
-      {!view.start && groups.length === 0 ? (
+      {unlisted.length ? (
+        <section aria-labelledby="tasks-unlisted" className="flex flex-col gap-3" data-testid="tasks-unlisted">
+          <SectionHeading id="tasks-unlisted" title={t.unlisted} count={unlisted.length} />
+          <ul className="border-t border-border">
+            {unlisted.map((row) => (
+              <TaskItem
+                key={row.key}
+                row={row}
+                projects={props.projects}
+                layered={layered}
+                isStart={row.todo.id === view.start?.todo.id}
+                onTick={() => focus.onTick(row.key)}
+                rowRef={(element) => focus.rowRef(row.key, element)}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {!view.start && groups.length === 0 && unlisted.length === 0 ? (
         <EmptyState className="rounded-shell bg-surface-soft" icon={<ListChecks />} title={t.emptyTitle} body={t.emptyBody} />
       ) : groups.length === 0 ? (
         <p className="text-base text-muted-foreground">{t.nothingDated}</p>
       ) : null}
-      {unlisted || view.done.length ? (
-        <div className="flex flex-col gap-3">
-          {unlisted ? (
-            <p className="text-sm text-muted-foreground" data-testid="tasks-unlisted">
-              {t.undated(unlisted)}{" "}
-              <a href={href({ name: "brain" })} className="font-semibold text-electric-11 underline-offset-4 hover:underline">
-                {t.openAgent}
-              </a>
-            </p>
-          ) : null}
-          {view.done.length ? (
-            <Disclosure label={copy.today.doneToday(view.done.length)} testId="tasks-done" panelClassName="ps-0 pt-2">
-              <ul className="border-t border-border">
-                {view.done.map((entry) => (
-                  <DoneItem key={`${entry.todoId}-${entry.at}`} entry={entry} />
-                ))}
-              </ul>
-            </Disclosure>
-          ) : null}
-        </div>
+      {view.done.length ? (
+        <Disclosure label={copy.today.doneToday(view.done.length)} testId="tasks-done" panelClassName="ps-0 pt-2">
+          <ul className="border-t border-border">
+            {view.done.map((entry) => (
+              <DoneItem key={`${entry.todoId}-${entry.at}`} entry={entry} />
+            ))}
+          </ul>
+        </Disclosure>
       ) : null}
     </div>
   );
