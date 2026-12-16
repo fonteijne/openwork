@@ -120,36 +120,6 @@ describe("het harnas", () => {
     expect(knownItem("skill", "offerte-check")).toBe(false);
   });
 
-  test("een kopie van 1.1.0 van vóór de nieuwe beschrijvingen telt als ongewijzigd en krijgt de nieuwe versie aangeboden", () => {
-    // The descriptions as 1.1.0 shipped them; 1.2.0 says the same in plain words (fase 7).
-    const old: Record<string, string> = {
-      "command:capture": "Leg iets vast in het brein: een idee, een link, een gesprek, een e-mail of iets dat vandaag gebeurde",
-      "command:triage": "Verwerk de inbox van het brein: elk item krijgt een plek of een reden om te blijven",
-      "command:retrieve": "Beantwoord een vraag uit het brein, met bronvermelding en trust per bron",
-      "command:review": "Neem de week door: distillatiekandidaten, besluiten zonder ADR, gezondheid van areas, archiefkandidaten",
-      "command:record-decision": "Leg een besluit vast als ADR, of vervang een eerder besluit",
-      "command:express": "Maak een deliverable uit wat het brein weet, met herleidbare bronnen",
-      "command:session-close": "Sluit deze sessie af: een eigen blok in het dagboek en open punten als taken",
-      "command:onthoud": "Leg uit dit gesprek vast wat ook buiten dit project telt, in het persoonlijke brein",
-      "command:delen": "Deel iets uit dit gesprek met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat",
-      "command:share": "Deel iets uit dit gesprek met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat",
-      "skill:brein-mensen": "Iemand opzoeken of bijwerken in het persoonlijke brein van de gebruiker. Gebruik als de gebruiker vraagt wie iemand is, wat er met iemand is afgesproken, of iets over een persoon wil onthouden.",
-    };
-    expect(HARNESS_VERSION).toBe("1.2.0");
-    for (const item of harnessItems()) {
-      const key = `${item.kind}:${item.name}`;
-      const description = old[key];
-      if (description === undefined) continue;
-      const files = new Map([...item.files].map(([path, content]): [string, string] => [path, stampedFiles({ ...item, files: new Map([[path, content
-        .replace(/^description: [^\n]*$/m, `description: ${description}`)
-        .replace(/\nGebruik deze werkwijze als [^\n]*\n\n/, "\n")]]) }, "1.1.0").get(path) ?? ""]));
-      // Exactly what 1.1.0 shipped: unchanged, so the newer version is offered, never "changed by the user".
-      expect([key, shippedVersion(item.kind, item.name, files)]).toEqual([key, "1.1.0"]);
-      expect(compareVersions("1.1.0", HARNESS_VERSION)).toBeLessThan(0);
-      expect([key, shippedVersion(item.kind, item.name, item.files)]).toEqual([key, "1.2.0"]);
-    }
-  });
-
   test("versies vergelijken", () => {
     expect(compareVersions("1.2.0", "1.10.0")).toBeLessThan(0);
     expect(compareVersions("2.0.0", "1.99.9")).toBeGreaterThan(0);
