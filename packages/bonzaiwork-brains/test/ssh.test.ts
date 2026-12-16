@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createGit } from "../src/git.ts";
 import { remoteProblemMessage } from "../src/messages.ts";
 import { parseRemote } from "../src/remote.ts";
-import { BUNDLED_KNOWN_HOSTS, checkConnection, hostKeyChange, classifyGitError, ensureKnownHosts, sshCommand, systemSshPath, trustHostKeys, type RemoteProblem } from "../src/ssh.ts";
+import { BUNDLED_KNOWN_HOSTS, checkConnection, hostKeyChange, classifyGitError, ensureKnownHosts, scanHostKeys, sshCommand, systemSshPath, trustHostKeys, type RemoteProblem } from "../src/ssh.ts";
 import { keygen, sshdUsable, sshUser, startSshd } from "./sshd.ts";
 
 const has = (tool: string) => spawnSync("sh", ["-c", `command -v ${tool}`]).status === 0;
@@ -175,7 +175,7 @@ describe.skipIf(!sshdUsable)("tegen een echte sshd", () => {
     expect(change.known.map((line) => line.split(" ")[1])).toEqual([before]);
     // Also when the user's own known_hosts still has the old key: BonzaiWork never changes that file.
     await writeFile(options.userKnownHostsFile, await readFile(options.knownHostsFile, "utf8"));
-    await trustHostKeys(options.knownHostsFile, change.scanned?.lines ?? "");
+    await trustHostKeys(options.knownHostsFile, (await scanHostKeys(remote, options))?.lines ?? "");
     expect(await checkConnection(git, remote, options)).toEqual({ ok: true, defaultBranch: null, empty: true });
     // The old key is no longer BonzaiWork's: only the one confirmed.
     const ours = spawnSync("ssh-keygen", ["-l", "-f", options.knownHostsFile], { encoding: "utf8" }).stdout.trim().split("\n").map((line) => line.split(" ")[1]);

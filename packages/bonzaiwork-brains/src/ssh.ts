@@ -56,8 +56,18 @@ export type SshOptions = {
   connectTimeoutSeconds?: number;
 };
 
+/** The options as they are used: the environment, the ssh binary, and the user's known_hosts (as written, `~` included). */
+function resolved(options: SshOptions): { environment: NodeJS.ProcessEnv; ssh: string; userKnownHosts: string } {
+  const environment = options.environment ?? process.env;
+  return {
+    environment,
+    ssh: options.sshPath ?? systemSshPath(options.platform ?? process.platform, environment),
+    userKnownHosts: options.userKnownHostsFile ?? "~/.ssh/known_hosts",
+  };
+}
+
 export function sshArguments(options: SshOptions): string[] {
-  const user = options.userKnownHostsFile ?? "~/.ssh/known_hosts";
+  const user = resolved(options).userKnownHosts;
   return [
     "-o", "BatchMode=yes",
     "-o", "StrictHostKeyChecking=yes",
@@ -69,8 +79,7 @@ export function sshArguments(options: SshOptions): string[] {
 
 /** GIT_SSH_COMMAND for {@link createGit}. */
 export function sshCommand(options: SshOptions): string {
-  const platform = options.platform ?? process.platform;
-  const binary = (options.sshPath ?? systemSshPath(platform, options.environment ?? process.env)).replaceAll("\\", "/");
+  const binary = resolved(options).ssh.replaceAll("\\", "/");
   return [binary, ...sshArguments(options)].map(shellQuote).join(" ");
 }
 
@@ -130,9 +139,7 @@ export type ScannedHost = { lines: string; fingerprints: string[] };
 
 /** The keys an unknown host offers and their SHA256 fingerprints, for the confirmation step. */
 export async function scanHostKeys(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<ScannedHost | null> {
-  const platform = options.platform ?? process.platform;
-  const environment = options.environment ?? process.env;
-  const ssh = options.sshPath ?? systemSshPath(platform, environment);
+  const { environment, ssh } = resolved(options);
   const scan = await exec(sibling(ssh, "ssh-keyscan"), ["-T", "10", ...(remote.port ? ["-p", String(remote.port)] : []), "-t", "ed25519,ecdsa,rsa", remote.host], "", 20_000, environment);
   const lines = scan.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#")).join("\n");
   if (!lines) return null;
@@ -146,27 +153,38 @@ async function fingerprintsOf(lines: string, ssh: string, environment: NodeJS.Pr
   return keygen.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
 }
 
+/** The keys known for a server, in BonzaiWork's known_hosts and the user's (also under a hashed name), as known_hosts lines. */
+async function knownLines(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<string> {
+  const { environment, ssh, userKnownHosts } = resolved(options);
+  const home = environment.HOME ?? environment.USERPROFILE ?? homedir();
+  const files = [options.knownHostsFile, userKnownHosts.startsWith("~") ? join(home, userKnownHosts.slice(1)) : userKnownHosts];
+  const found = await Promise.all(files.map(async (file) => {
+    const listed = await exec(sibling(ssh, "ssh-keygen"), ["-F", knownHostsName(remote), "-f", file], "", 10_000, environment);
+    return listed.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#")).join("\n");
+  }));
+  return found.filter(Boolean).join("\n");
+}
+
 /**
  * A server whose key changed (`host_changed`, G96): its name as known_hosts writes it, the keys it offers now and the
- * keys known for it, in BonzaiWork's known_hosts and the user's (also under a hashed name), each as `ssh-keygen -l`
- * writes a fingerprint. `scanned`: what the scan found, null when the server offered nothing.
+ * keys known for it (`knownLines`), each as `ssh-keygen -l` writes a fingerprint.
  */
 export type HostKeys = { host: string; offered: string[]; known: string[] };
 
-export async function hostKeyChange(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<HostKeys & { scanned: ScannedHost | null }> {
-  const platform = options.platform ?? process.platform;
-  const environment = options.environment ?? process.env;
-  const ssh = options.sshPath ?? systemSshPath(platform, environment);
-  const host = knownHostsName(remote);
-  const user = options.userKnownHostsFile ?? "~/.ssh/known_hosts";
-  const home = environment.HOME ?? environment.USERPROFILE ?? homedir();
-  const files = [options.knownHostsFile, user.startsWith("~") ? join(home, user.slice(1)) : user];
-  const found = await Promise.all(files.map(async (file) => {
-    const listed = await exec(sibling(ssh, "ssh-keygen"), ["-F", host, "-f", file], "", 10_000, environment);
-    return listed.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#")).join("\n");
-  }));
-  const scanned = await scanHostKeys(remote, options);
-  return { host, offered: scanned?.fingerprints ?? [], known: await fingerprintsOf(found.filter(Boolean).join("\n"), ssh, environment), scanned };
+export async function hostKeyChange(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<HostKeys> {
+  const { environment, ssh } = resolved(options);
+  const [known, scanned] = await Promise.all([knownLines(remote, options), scanHostKeys(remote, options)]);
+  return { host: knownHostsName(remote), offered: scanned?.fingerprints ?? [], known: await fingerprintsOf(known, ssh, environment) };
+}
+
+/**
+ * BonzaiWork knows a key for this server already, in its own known_hosts or among the keys it ships (G96): then
+ * `trust-host`, which is for a server that is unknown, stores nothing; a key that changed goes through `host-key`.
+ */
+export async function hostKnown(remote: Pick<RemoteLink, "host" | "port">, file: string): Promise<boolean> {
+  const name = knownHostsName(remote);
+  const current = await readFile(file, "utf8").catch(() => "");
+  return [...current.split("\n"), ...BUNDLED_KNOWN_HOSTS].some((line) => hostsOf(line).includes(name));
 }
 
 export type RemoteProblem =
@@ -213,9 +231,7 @@ export async function checkConnection(git: Git, remote: RemoteLink, options: Ssh
 }
 
 async function keyLocked(remote: RemoteLink, options: SshOptions): Promise<boolean> {
-  const platform = options.platform ?? process.platform;
-  const environment = options.environment ?? process.env;
-  const ssh = options.sshPath ?? systemSshPath(platform, environment);
+  const { environment, ssh } = resolved(options);
   const args = ["-v", "-T", ...sshArguments(options), ...(remote.port ? ["-p", String(remote.port)] : []), `${remote.user}@${remote.host}`];
   const probe = await exec(ssh, args, "", 25_000, environment);
   // Only the pattern is used; the debug output (paths, fingerprints) is never logged.

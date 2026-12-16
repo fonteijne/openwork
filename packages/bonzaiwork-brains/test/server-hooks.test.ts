@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -940,6 +940,15 @@ test("G89: kan shares.json bij het starten niet gelezen worden, dan zegt de lijs
 }, 20_000);
 
 // --- a key of the team's server that changed (G96) ----------------------------------------
+
+test("trust-host is alleen voor een onbekende server: een server waarvan BonzaiWork al een sleutel kent, wordt geweigerd, ook een meegeleverde (G96)", async () => {
+  await personalWorld([]);
+  await appendFile(join(world.root, "state-app", "known_hosts"), "[127.0.0.1]:2 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n");
+  for (const url of ["ssh://git@127.0.0.1:2/team/brein.git", "git@github.com:team/brein.git"]) {
+    const answer = await call("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints: ["256 SHA256:iets [127.0.0.1]:2 (ED25519)"] } });
+    expect([url, answer.status, answer.body.code]).toEqual([url, 409, "host_known"]);
+  }
+}, 20_000);
 
 /** What the status says of a server whose key changed (`errorData.hostKeys`). */
 function hostKeysIn(status: unknown): { host: string; offered: string[]; known: string[] } {

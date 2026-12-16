@@ -23,7 +23,7 @@ import { NOT_SHARED_FOLDER } from "./share.ts";
 import { createSharing } from "./sharing.ts";
 import { createTeamActions } from "./team-action.ts";
 import { brainHistory, projectsOf, restoreSharedNote, type ProjectEntry, type RouteAnswer } from "./team-history.ts";
-import { checkConnection, ensureKnownHosts, hostKeyChange, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
+import { checkConnection, ensureKnownHosts, hostKeyChange, hostKnown, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
 import { isList, logKeptProblem, readKeptJson, storageCode, type StorageCode } from "./plain-fs.ts";
 import { BrainCloneError, BrainSync, PROJECT_MADE, stampOf, type Author, type BrainRecord, type BrainStatus, type OwnRecord } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
@@ -366,9 +366,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       // A key of the server that changed: what it offers now and what was known, for the user to compare (G96).
       hostKeys: async (remote) => {
         const parsed = parseRemote(remote);
-        if (!parsed.ok) return null;
-        const { host, offered, known } = await hostKeyChange(parsed.link, sshOptions);
-        return { host, offered, known };
+        return parsed.ok ? hostKeyChange(parsed.link, sshOptions) : null;
       },
       // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
       keepIn: () => (record.kind === "shared" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
@@ -944,6 +942,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const confirmed = shownFingerprints(body);
     const parsed = parseRemote(url ?? "");
     if (!parsed.ok || confirmed.length === 0) return failure(400, "invalid_body", "Send the link and the fingerprints that were shown.");
+    // Only an unknown server: a key that changed is compared with the known one, through `host-key` (G96).
+    if (await hostKnown(parsed.link, sshOptions.knownHostsFile)) return failure(409, "host_known", "BonzaiWork knows a key for this server already.");
     return await confirmHost(parsed.link, confirmed) ?? json({ ok: true });
   }
 
