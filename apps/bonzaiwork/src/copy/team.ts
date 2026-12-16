@@ -89,6 +89,8 @@ export const teamCopy = {
       refused_content: "Niet afgevinkt: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag je agent de taak aan te passen.",
       refused: "Niet afgevinkt: BonzaiWork laat deze tekst niet door naar het team. Vraag je agent de taak aan te passen.",
       share_failed: "Niet afgevinkt: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
+      refused_too_large: "Niet afgevinkt: de takenlijst van het team is te groot om aan te passen. Vraag iemand van je team de lijst kleiner te maken.",
+      refused_path: "Niet afgevinkt: deze takenlijst stuurt BonzaiWork niet naar het team. Vraag iemand van je team de taak bij het team af te vinken.",
     },
     share: {
       offline: "Niet gedeeld: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",

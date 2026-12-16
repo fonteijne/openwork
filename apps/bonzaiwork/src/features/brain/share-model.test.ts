@@ -152,6 +152,8 @@ describe("shareNotice", () => {
   it("heeft een eigen zin na een herstart, met waar de eigen kopie staat (A49, A42)", () => {
     const notice = shareNotice(share({ state: "failed", outcome: outcome({ problem: "restarted", keptIn: "Niet gedeeld/20261216-0336-12" }) }));
     expect(notice?.text).toBe(copy.share.problem.restarted);
+    // What the user can do now: no card comes back after a restart (review van App 2, rij 10).
+    expect(notice?.text).toContain("/delen");
     expect(notice?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
   });
 

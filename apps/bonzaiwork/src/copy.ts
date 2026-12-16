@@ -1529,7 +1529,7 @@ export const copy = {
       hidden_characters: (outcome: ShareProblemData) =>
         `Niet gedeeld: in ${outcome.note ?? "een notitie"} van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.`,
       /** Approved before BonzaiWork restarted, and not sent after it (A49). */
-      restarted: "Niet gedeeld: BonzaiWork werd herstart voordat het voorstel kon gaan.",
+      restarted: "Niet gedeeld: BonzaiWork werd herstart voordat het voorstel kon gaan. Vraag de agent opnieuw te delen met /delen.",
       unknown: "Delen lukte niet. Er is niets gedeeld. Probeer het opnieuw.",
     },
     /** Problems that are a lock, not a failure: neutral ink with a lock (A41, DESIGN.md C5, P4). */

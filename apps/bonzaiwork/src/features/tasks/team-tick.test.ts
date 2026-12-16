@@ -97,6 +97,13 @@ describe("een zin per foutcode", () => {
     expect(teamErrorText(new BackendError("author_missing", copy.errors.server.author_missing, 409))).toBe(copy.errors.server.author_missing);
   });
 
+  it("zegt bij afvinken dat er niets is afgevinkt, ook als de lijst of de plek van het team het weigert (review van App 2, rij 9)", () => {
+    for (const code of ["refused_too_large", "refused_path"]) {
+      const said = teamErrorText(new BackendError(code, "de zin van de server", 409), "tick");
+      expect(said.startsWith("Niet afgevinkt")).toBe(true);
+    }
+  });
+
   it("houdt bij een andere fout de eigen zin", () => {
     expect(teamErrorText(new BackendError("iets_anders", "Een eigen zin.", 409))).toBe("Een eigen zin.");
   });
