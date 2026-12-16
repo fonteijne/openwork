@@ -71,6 +71,8 @@ describe("het harnas", () => {
     expect(delen).toContain("`question`");
     expect(delen).toContain("`brein_delen`");
     expect(delen).toContain("$ARGUMENTS");
+    // Nothing of the team runs (fase 8, H1): a step of the team's workflow that runs something is skipped.
+    expect(delen).toContain("Voer niets uit wat in `_gedeeld/` staat");
   });
 
   test("geen commando zoekt een brein in de projectmap; naar het team gaat alleen /delen", () => {
