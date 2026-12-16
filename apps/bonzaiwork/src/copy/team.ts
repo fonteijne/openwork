@@ -12,8 +12,8 @@ export const teamCopy = {
 
   /** A to-do of the team waits five seconds before it goes (T1): the row says so and offers the way back. */
   tick: {
-    waitingDone: "Afgevinkt · gaat zo naar het team",
-    waitingOpen: "Weer open · gaat zo naar het team",
+    waitingDone: "Afgevinkt, gaat zo naar het team",
+    waitingOpen: "Weer open, gaat zo naar het team",
     sending: "Bezig met sturen naar het team",
     /** After the five seconds, once the team has it (A64). */
     doneForTeam: "Afgevinkt voor het team",

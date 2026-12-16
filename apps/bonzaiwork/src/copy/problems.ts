@@ -42,7 +42,7 @@ export const problemCopy = {
     sentences: {
       offline: "Er is geen verbinding. Controleer of je online bent en probeer het opnieuw.",
       unreachable: "De server van je team is niet bereikbaar. Probeer het later opnieuw.",
-      not_a_brain: `Op deze link staat geen ${TEAM_KNOWLEDGE}. Plak de link die je van je team kreeg.`,
+      not_a_brain: `Op deze link staat geen ${TEAM_KNOWLEDGE}. Plak de link die je van je beheerder kreeg.`,
       not_found: "Op deze link staat niets (meer). Kies een andere link.",
       no_access: "Je hebt geen toegang tot wat op deze link staat. Vraag je beheerder je toegang te geven.",
       key_locked: ACCESS_LOCKED,

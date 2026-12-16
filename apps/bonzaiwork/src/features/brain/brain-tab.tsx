@@ -193,7 +193,7 @@ export function StateRows(props: { brain: Brain; project: Project }) {
  * its folder, and for a shared layer the way to remove it. A shared layer's own folder is BonzaiWork's
  * and is never shown or opened.
  */
-function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
+function TechnicalDetails(props: { project: Project; brain: Brain; readOnly: boolean }) {
   const { status } = props.brain;
   const { busy, run, brains } = useBrainAction(props.brain.projectId);
   const [removing, setRemoving] = useState(false);
@@ -209,10 +209,10 @@ function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
         {/* The personal brain is not optional: the way to remove it is not offered. */}
         {shared ? (
           <Row
-            label={copy.brain.shared.remove}
+            label={copy.brain.shared.removeLabel}
             action={
               <Button variant="secondary" size="sm" disabled={props.readOnly} onClick={() => setRemoving(true)}>
-                {copy.brain.shared.remove}
+                {copy.brain.shared.removeAction}
               </Button>
             }
           />
@@ -221,7 +221,7 @@ function TechnicalDetails(props: { brain: Brain; readOnly: boolean }) {
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
-        title={copy.brain.shared.remove}
+        title={copy.brain.shared.removeTitle(props.project.name)}
         body={copy.brain.shared.removeBody}
         confirmLabel={copy.brain.shared.remove}
         busy={busy !== null}
@@ -279,7 +279,7 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         <StateRows brain={brain} project={project} />
       </div>
       {shared ? <ProjectHistories projectId={project.id} readOnly={props.readOnly} shared /> : <HistorySection projectId={project.id} readOnly={props.readOnly} restorable />}
-      <TechnicalDetails brain={brain} readOnly={props.readOnly} />
+      <TechnicalDetails project={props.project} brain={brain} readOnly={props.readOnly} />
     </>
   );
 }

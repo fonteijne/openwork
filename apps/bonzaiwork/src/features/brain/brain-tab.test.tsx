@@ -256,7 +256,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(textOf()).toContain("https://gitlab.com/bonzai-demo/offertes");
     expect(textOf()).not.toContain("git@");
     expect(textOf()).not.toMatch(/Branch|\bmain\b/);
-    expect(textOf()).toContain(copy.brain.shared.remove);
+    expect(button(copy.brain.shared.removeAction)).not.toBeNull();
     expect(textOf()).not.toContain(".bonzaiwork");
     expect(textOf()).not.toMatch(/Synchronisatie uitzetten|Delen\b.*Na elke beurt|Na elke beurt|Met de knop|Als voorstel/);
   });
@@ -266,8 +266,10 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     await render(backend, "p-offertes");
     act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
     await settle(300);
-    act(() => button(copy.brain.shared.remove)?.click());
+    act(() => button(copy.brain.shared.removeAction)?.click());
     await settle(400);
+    // The confirmation asks, naming the project (review-2 rij 31).
+    expect(textOf()).toContain(copy.brain.shared.removeTitle("Offertes 2026"));
     expect(textOf()).toContain(copy.brain.shared.removeBody);
     const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].filter((entry) => entry.textContent?.trim() === copy.brain.shared.remove).at(-1);
     act(() => confirm?.click());
@@ -469,7 +471,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => document.querySelector(`[data-testid="brain-history-own"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-own");
     expect(items.some((item) => item.textContent?.includes(copy.brain.revertTurn))).toBe(false);
-    const note = items.find((item) => item.textContent?.endsWith(copy.brain.restoreNoteNamed("").trim()));
+    const note = items.find((item) => item.textContent?.endsWith(copy.brain.restoreNoteNamed("X").split("X")[1] ?? ""));
     act(() => note?.click());
     await until(() => restore.mock.calls.length > 0);
     expect(restore.mock.calls[0]?.[0]).toBe("p-mijn-brein");

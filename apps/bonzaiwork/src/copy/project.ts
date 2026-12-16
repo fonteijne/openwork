@@ -55,10 +55,10 @@ export const projectCopy = {
     /** The pill in the project's head, next to who sees it. */
     pill: (on: boolean) => (on ? TEAM_KNOWLEDGE_TITLE : `Geen ${TEAM_KNOWLEDGE}`),
     pillLabel: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met je team. Open ${TEAM_KNOWLEDGE_TITLE}` : `Geen ${TEAM_KNOWLEDGE}. ${TEAM_KNOWLEDGE_TITLE} toevoegen`),
-    on: (project: string) => `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met het team van ${project}.`,
-    off: `Geen ${TEAM_KNOWLEDGE}: dit project ontvangt niets van een team en deelt niets.`,
+    on: (project: string) => `Ontvangt van en deelt met het team van ${project}.`,
+    off: "Dit project ontvangt niets van een team en deelt niets.",
     /** In "Nieuw project", under the choice where it starts from. */
-    newLine: `Ontvangt de ${TEAM_KNOWLEDGE} van je team en deelt er op jouw verzoek mee.`,
+    newLine: "Haalt op wat je team weet; jij kiest wat je deelt.",
     newLineEmpty: `Zonder ${TEAM_KNOWLEDGE}; die kun je later toevoegen.`,
   },
 

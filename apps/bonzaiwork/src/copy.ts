@@ -1217,7 +1217,7 @@ export const copy = {
     updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als het andere gesprek klaar is.",
     sharedDone: "Gedeeld",
     historyEmpty: "Nog geen wijzigingen.",
-    historyEmptyProject: "Nog geen wijzigingen in dit project.",
+    historyEmptyProject: "Nog geen wijzigingen in je notities van dit project.",
     unsharedReason: { not_markdown: "geen notitie", too_large: "groter dan 10 MB" },
     /** One file that does not share, with why (B1.6): "prijslijst.xlsx (geen notitie)". */
     unsharedFile: (name: string, reason: string) => `${name} (${reason})`,
@@ -1253,7 +1253,7 @@ export const copy = {
     hostCode: "Code van de server",
     /** Next to a button that waits for the link (A7): why it is off. */
     linkWaits: {
-      empty: "Plak eerst de link van je team",
+      empty: "Plak eerst de link die je van je beheerder kreeg",
       untested: "Test eerst de link: druk op Enter",
       testing: "Bezig met testen…",
       failed: "Eerst moet de link werken",
@@ -1283,6 +1283,10 @@ export const copy = {
       notAProjectFolder: `Alleen een project in Mijn agent kan ${TEAM_KNOWLEDGE} krijgen.`,
       receiveOnly: `De ${TEAM_KNOWLEDGE} ontvangt alleen; hier kun je niets naartoe sturen.`,
       remove: `${TEAM_KNOWLEDGE_TITLE} weghalen`,
+      /** The row's button; the row is labelled "Teamkennis" (S2), and the confirmation asks (review-2 rij 31). */
+      removeLabel: TEAM_KNOWLEDGE_TITLE,
+      removeAction: "Weghalen",
+      removeTitle: (project: string) => `${TEAM_KNOWLEDGE_TITLE} weghalen uit ${project}?`,
       /** What goes, what stays, whether the team notices, and the way back (A22, P9). */
       removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Later weer toevoegen kan met de link van je team.`,
       removed: `${TEAM_KNOWLEDGE_TITLE} weggehaald`,
@@ -1316,7 +1320,7 @@ export const copy = {
     privateRepoUnlinkLocked: "Kan nog niet in deze versie.",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
-    restoreNoteNamed: (note: string) => `${note} terugzetten naar vóór deze wijziging`,
+    restoreNoteNamed: (note: string) => `Notitie ${note} terugzetten naar vóór deze wijziging`,
     openChat: "Open het gesprek",
     /** A whole turn is undone, one note is put back (W13); each keeps its own word in the toast (A33, DESIGN.md C2). */
     revertTurn: "Maak deze wijziging ongedaan",
