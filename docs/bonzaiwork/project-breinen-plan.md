@@ -5,6 +5,18 @@ Status: **voorstel, alle beslissingen genomen** (B1–B6, N1–N6, I1–I3; §9)
 `packages/bonzaiwork-brains`, de UI in `apps/bonzaiwork`, meegeleverde git en
 [`brein-beheer.md`](./brein-beheer.md); de handmatige tests op macOS en Windows (fase 0 §8) staan nog open.
 
+> **Stand na delen op verzoek (16 december 2026).** Dit plan beschrijft het eerste model: een project is de repository van
+> het team, en elke beurt wordt vastgelegd en verstuurd. Dat is vervangen door
+> [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) (§3a, §9, §9a), zonder schakelaar en zonder overgang. Overtroffen
+> zijn: §1 en §4.1 (het project is de kloon), §4.3 en §4.4 (vastleggen en versturen per beurt; de modi `auto`, `manual` en
+> via voorstel), §5.1 ("het persoonlijke brein schrijft nooit naar een projectbrein"), §6 (OKF en ICM: de kennislijst,
+> "Klopt", de werkwijzen in stappen en de bijbehorende controles), §7.1 (vertrouwen per gebruiker: de kaart "Toestaan" en
+> de sparse-checkout) en de fasering in §10. Wat nog geldt: §2 en §3 (synchronisatie is code, de meegeleverde git, alleen
+> SSH, de `Stop`-hook), §4.2 (bijwerken), §4.5 (conflicten, voor het persoonlijke brein), §7.2 tot en met §7.4
+> (geheimen, de grenzen van de breinen-MCP, de AI doet geen git) en §11 (testen). Wat er nu staat: de
+> [kennisbank](./kennisbank/knowledge/architectuur/projectmodel.md), [`brein-beheer.md`](./brein-beheer.md) en de README van
+> `packages/bonzaiwork-brains`.
+
 ## 1. Het idee in één alinea
 
 Een nieuw project kan, behalve een lege map in `~/BonzaiWork/<naam>` of een bestaande map, ook een

@@ -5,6 +5,12 @@ bouwplan: wat er nu staat, wat de gevraagde wijziging raakt, een voorstel en de 
 open zijn. Er is niets gebouwd en niets gedraaid; wat alleen met een meting vast te stellen is, staat
 als **[VERIFIEER]**.
 
+> **Stand na delen op verzoek (16 december 2026).** Het persoonlijke brein is nu **verplicht** en ontstaat bij de eerste
+> start (besluit V1); het kan niet meer losgekoppeld worden. Een bestaand brein wordt geen project en er is geen overstap:
+> er waren geen breinen in gebruik. Een project is een werkmap in het persoonlijke brein. Lees hieronder wat bij de
+> loskoppel-stap en de overstap staat als achtergrond; zie [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) §3a
+> en README, D1.
+
 **Eerste stap, gebouwd:** het persoonlijke brein is los te koppelen ("Jouw brein" → Technische details →
 Loskoppelen). De map, de notities en de geschiedenis blijven; het project wordt een gewoon project; de
 globale instructies vallen terug op de app-regels; de rondes van de persoonlijke agent verdwijnen tot er
