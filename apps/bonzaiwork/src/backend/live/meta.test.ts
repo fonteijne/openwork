@@ -17,7 +17,7 @@ describe("readMeta", () => {
   });
 
   it("trims the client and treats an empty or odd one as none", () => {
-    expect(readMeta({ client: "  Bakkerij  Van Dijk " }).client).toBe("Bakkerij Van Dijk");
+    expect(readMeta({ client: "  Een  bakkerij " }).client).toBe("Een bakkerij");
     expect(readMeta({ client: "   " }).client).toBeNull();
     expect(readMeta({ client: 42 }).client).toBeNull();
   });

@@ -227,7 +227,7 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
       : state === "dromen"
         ? [
           { id: "ident-demo-user", preference: "- Werkt vier dagen; op vrijdag geen afspraken.", reason: "Zei je in de chat Weekplanning.", at: now - 6 * 60 * MIN, file: "USER.md", replaces: "- Werkt fulltime." },
-          { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in Offerte Bakker.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
+          { id: "ident-demo-soul", preference: "- Antwoord eerst, uitleg daarna; geen opsommingen tenzij gevraagd.", reason: "Vroeg je twee keer in de offerte voor de bakkerij.", at: now - 6 * 60 * MIN, file: "SOUL.md", replaces: null },
         ]
         : [],
     shares: [],

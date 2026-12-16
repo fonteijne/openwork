@@ -18,7 +18,7 @@ import { serverErrorCopy } from "./copy/server";
 import { startersCopy } from "./copy/starters";
 import { toolsCopy } from "./copy/tools";
 
-/** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
+/** "De planner", "De planner en Een collega", "De planner, Een collega en Jij". */
 /** A command with all its names: "/delen of /share" (A26). One function for every place that shows it. */
 const commandNames = (names: readonly string[]) => names.map((name) => `/${name}`).join(" of ");
 
@@ -71,7 +71,7 @@ export const copy = {
     yourBrain: "Mijn agent",
     /** Under a routine run: a chat exists to open. */
     routineChat: "routine",
-    /** A brain changed by a colleague: "Sanne: Kortingsbeleid bijgewerkt". */
+    /** A brain changed by a colleague: "Een collega: Kortingsbeleid bijgewerkt". */
     brainChange: (author: string, title: string) => `${author}: ${title}`,
     /** Toast after "Opnieuw" on a failed chat (C2). */
     retried: "Opnieuw gestart",
@@ -1336,7 +1336,7 @@ export const copy = {
     tab: {
       /** The accessible name of the tab's content. */
       label: `${TEAM_KNOWLEDGE_TITLE} van dit project`,
-      /** "gedeeld met Sanne en Ahmed" after the state word; names come from the history. */
+      /** "gedeeld met De planner en Een collega" after the state word; names come from the history. */
       sharedWith: (names: string[]) => `gedeeld met ${listNames(names)}`,
       /** The state line as one whole: the state, then who it comes from or goes to (review-b 1). */
       stateLine: (state: string, who: string) => `${state} · ${who}`,

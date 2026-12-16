@@ -1120,7 +1120,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           const controller = new AbortController();
           running.set(chatId, controller);
           try {
-            await streamText(chat, message, `Duidelijk: **${choice.toLowerCase()}**. Hier is het antwoord:\n\n---\n\nBeste mevrouw Jansen,\n\nWat vervelend dat je bestelling vijf dagen te laat kwam en de verpakking beschadigd was. Dat had niet mogen gebeuren. De vertraging kwam door een vervangende vervoerder; we hebben hem daarop aangesproken.\n\nAls goedmaker bieden we je ${choice.toLowerCase()} aan. Je hoeft daar niets voor te doen.\n\nZijn de producten zelf ook beschadigd? Stuur dan een foto, dan sturen we direct nieuwe.\n\nHartelijke groet,\n\nTeam klantenservice\n\n---`, controller.signal);
+            await streamText(chat, message, `Duidelijk: **${choice.toLowerCase()}**. Hier is het antwoord:\n\n---\n\nBeste klant,\n\nWat vervelend dat je bestelling vijf dagen te laat kwam en de verpakking beschadigd was. Dat had niet mogen gebeuren. De vertraging kwam door een vervangende vervoerder; we hebben hem daarop aangesproken.\n\nAls goedmaker bieden we je ${choice.toLowerCase()} aan. Je hoeft daar niets voor te doen.\n\nZijn de producten zelf ook beschadigd? Stuur dan een foto, dan sturen we direct nieuwe.\n\nHartelijke groet,\n\nTeam klantenservice\n\n---`, controller.signal);
           } catch {
             // Stopped by the person.
           } finally {

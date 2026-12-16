@@ -215,7 +215,7 @@ describe("dreaming", () => {
 describe("share proposals", () => {
   const wire = {
     id: "share_0123456789ab", projectId: "p1", chatId: "c1", title: "Notulen vergadering", version: "abc", at: 5, state: "open",
-    author: { name: "Anna", email: "anna@example.invalid" },
+    author: { name: "Een collega", email: "collega@example.invalid" },
     notes: [{ path: "10 Projects/Alfa/Overleg.md", content: "# Overleg\n", previous: null, appends: false }, { path: "taken.md", content: "- [ ] x\n", previous: "", appends: true }],
     outcome: null,
   };
@@ -227,7 +227,7 @@ describe("share proposals", () => {
   });
 
   it("reads an outcome with its problem, and no author as null", () => {
-    const outcome = { at: 9, commit: null, problem: "conflict", path: "taken.md", line: null, by: "Bram", keptIn: "Niet gedeeld/2026-12-15", later: true };
+    const outcome = { at: 9, commit: null, problem: "conflict", path: "taken.md", line: null, by: "Een collega", keptIn: "Niet gedeeld/2026-12-15", later: true };
     expect(readShare({ ...wire, author: null, state: "conflict", notes: [], outcome })).toMatchObject({ author: null, state: "conflict", notes: [], outcome });
     // A code the app does not know reads as unknown, never as no problem (frontend-contract).
     expect(readShare({ ...wire, state: "failed", outcome: { at: 1, problem: "nonsense" } })?.outcome).toMatchObject({ problem: "unknown", later: false, keptIn: null });

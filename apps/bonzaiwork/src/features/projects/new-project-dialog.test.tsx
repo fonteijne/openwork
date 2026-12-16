@@ -91,7 +91,7 @@ describe("Nieuw project", () => {
     const client = document.querySelector<HTMLInputElement>('[data-testid="project-client"]');
     if (!name || !client || !create) throw new Error("dialog fields missing");
     type(name, "Nieuwe huisstijl");
-    type(client, "Bakkerij Van Dijk");
+    type(client, "Een bakkerij");
     const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.project.visibility.team));
     act(() => team?.click());
     // Who sees it: one line for the choice (besluit C3).
@@ -101,7 +101,7 @@ describe("Nieuw project", () => {
     act(() => create.click());
     await settle(900);
     const made = (await backend.projects.list()).find((project) => project.name === "Nieuwe huisstijl");
-    expect(made?.client).toBe("Bakkerij Van Dijk");
+    expect(made?.client).toBe("Een bakkerij");
     expect(made?.visibility).toBe("team");
   });
 

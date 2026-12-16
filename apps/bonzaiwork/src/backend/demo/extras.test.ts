@@ -31,9 +31,9 @@ describe("demo recordings", () => {
   it("lists every recording newest first, and per project", async () => {
     const store = extras();
     const all = await store.recordings.list(null);
-    expect(all.map((entry) => entry.id)).toEqual(["rec-maandag", "rec-mertens", "rec-schermen", "rec-vandijk", "rec-webinar"]);
+    expect(all.map((entry) => entry.id)).toEqual(["rec-maandag", "rec-tegelhandel", "rec-schermen", "rec-bakkerij", "rec-webinar"]);
     expect(all.every((entry, index) => index === 0 || (all[index - 1]?.recordedAt ?? 0) >= entry.recordedAt)).toBe(true);
-    expect((await store.recordings.list("p-offertes")).map((entry) => entry.id)).toEqual(["rec-mertens", "rec-vandijk"]);
+    expect((await store.recordings.list("p-offertes")).map((entry) => entry.id)).toEqual(["rec-tegelhandel", "rec-bakkerij"]);
     expect((await store.recordings.list("p-marketing")).map((entry) => entry.id)).toEqual(["rec-webinar"]);
     // A list row carries no transcript.
     expect(Reflect.has(all[0] ?? {}, "transcript")).toBe(false);
@@ -43,7 +43,7 @@ describe("demo recordings", () => {
     const all = await extras().recordings.list(null);
     expect(all.filter((entry) => entry.status === "processing").map((entry) => entry.id)).toEqual(["rec-maandag"]);
     expect(all.find((entry) => entry.status === "processing")?.summary).toBeNull();
-    expect(all.filter((entry) => entry.status === "ready" && !entry.reviewed).map((entry) => entry.id)).toEqual(["rec-mertens"]);
+    expect(all.filter((entry) => entry.status === "ready" && !entry.reviewed).map((entry) => entry.id)).toEqual(["rec-tegelhandel"]);
     expect(all.filter((entry) => entry.projectId === null).map((entry) => entry.id)).toEqual(["rec-maandag"]);
   });
 
@@ -60,9 +60,9 @@ describe("demo recordings", () => {
 
   it("keeps a review across a reload", async () => {
     const first = extras();
-    expect(await first.recordings.setReviewed("rec-mertens", true)).toMatchObject({ id: "rec-mertens", reviewed: true });
+    expect(await first.recordings.setReviewed("rec-tegelhandel", true)).toMatchObject({ id: "rec-tegelhandel", reviewed: true });
     const reloaded = extras();
-    expect((await reloaded.recordings.get("rec-mertens")).reviewed).toBe(true);
+    expect((await reloaded.recordings.get("rec-tegelhandel")).reviewed).toBe(true);
   });
 
   it("refuses to mark a report checked while it is still processing", async () => {
@@ -102,7 +102,7 @@ describe("demo members, clients and project fields", () => {
   it("gives team projects their team and every other project the person alone", async () => {
     const store = extras();
     const team = await store.members.list("p-offertes");
-    expect(team.map((member) => member.name)).toEqual(["Jij", "Sanne de Vries", "Ahmed Yilmaz"]);
+    expect(team.map((member) => member.name)).toEqual(["Jij", "De ontwerper", "De ontwikkelaar"]);
     expect(team.filter((member) => member.you)).toHaveLength(1);
     expect((await store.members.list("p-werkplek")).map((member) => member.name)).toEqual(["Jij"]);
     expect(store.projectFields("p-offertes").visibility).toBe("private");
@@ -111,11 +111,11 @@ describe("demo members, clients and project fields", () => {
 
   it("lists known clients once, sorted, with the ones the person typed", async () => {
     const store = extras();
-    store.setProjectFields("p-service", { client: "  Atelier  Zuid " });
-    store.setProjectFields("p-finance", { client: "stichting groen dorp" });
+    store.setProjectFields("p-service", { client: "  Een  atelier " });
+    store.setProjectFields("p-finance", { client: "een stichting" });
     const clients = await store.clients.list();
-    expect(clients).toContain("Atelier Zuid");
-    expect(clients.filter((client) => client.toLowerCase() === "stichting groen dorp")).toHaveLength(1);
+    expect(clients).toContain("Een atelier");
+    expect(clients.filter((client) => client.toLowerCase() === "een stichting")).toHaveLength(1);
     expect(clients).toEqual([...clients].sort((a, b) => a.localeCompare(b, "nl", { sensitivity: "base" })));
   });
 
@@ -131,7 +131,7 @@ describe("demo members, clients and project fields", () => {
     const store = extras();
     store.forget("p-offertes");
     expect(await store.links.list("p-offertes")).toEqual([]);
-    expect((await store.recordings.list(null)).filter((entry) => entry.projectId === null).map((entry) => entry.id)).toEqual(["rec-maandag", "rec-mertens", "rec-vandijk"]);
+    expect((await store.recordings.list(null)).filter((entry) => entry.projectId === null).map((entry) => entry.id)).toEqual(["rec-maandag", "rec-tegelhandel", "rec-bakkerij"]);
   });
 });
 
@@ -147,12 +147,12 @@ describe("demo backend with extras", () => {
     const projects = await backend.projects.list();
     expect(projects.find((entry) => entry.id === "p-werkplek")).toMatchObject({ name: "Werkplek vernieuwen", client: "Een stichting", visibility: "private", pinned: true });
     expect(projects.find((entry) => entry.id === "p-offertes")).toMatchObject({ client: null, visibility: "private" });
-    expect(await backend.projects.update("p-service", { client: "Drukkerij Peters", visibility: "team" })).toMatchObject({ client: "Drukkerij Peters", visibility: "team", name: "Klantenservice" });
+    expect(await backend.projects.update("p-service", { client: "Een drukkerij", visibility: "team" })).toMatchObject({ client: "Een drukkerij", visibility: "team", name: "Klantenservice" });
     const created = await backend.projects.create({
-      name: "Nieuwe huisstijl", description: null, color: "jade", icon: "folder", instructions: null, defaultModel: null, allowedModels: null, client: "Atelier Zuid",
+      name: "Nieuwe huisstijl", description: null, color: "jade", icon: "folder", instructions: null, defaultModel: null, allowedModels: null, client: "Een atelier",
     });
-    expect(created).toMatchObject({ client: "Atelier Zuid", visibility: "private" });
-    expect(await backend.clients.list()).toContain("Atelier Zuid");
+    expect(created).toMatchObject({ client: "Een atelier", visibility: "private" });
+    expect(await backend.clients.list()).toContain("Een atelier");
   });
 
   it("seeds the sketched session: two files read, one page fetched, one document written", async () => {
@@ -185,7 +185,7 @@ describe("demo backend with extras", () => {
 
   it("titles unseeded documents like a person would, not as a lowercase file slug", () => {
     expect(demoFileContent("knowledge/offertes/kortingsbeleid.md")).toMatch(/^# Kortingsbeleid\n/);
-    expect(demoFileContent("klanten/bakkerij-van-dijk.md")).toMatch(/^# Bakkerij Van Dijk\n/);
+    expect(demoFileContent("klanten/een-bakkerij.md")).toMatch(/^# Een bakkerij\n/);
     expect(demoFileContent("notities/open_vragen.md")).toMatch(/^# Open vragen\n/);
   });
 });

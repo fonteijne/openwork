@@ -106,7 +106,7 @@ const QUOTE_TABLE = [
 ].join("\n");
 const QUOTE_TOTAL = "**Totaal:** € 2.312,50 excl. btw (€ 2.798,13 incl. btw)";
 
-/** A client the demo knows keeps its own spelling ("bakkerij van dijk" → "Bakkerij Van Dijk"). */
+/** A client the demo knows keeps its own spelling ("een bakkerij" → "Een bakkerij"). */
 function knownClient(name: string): string {
   const key = slug(name);
   return DEMO_CLIENTS.find((client) => slug(client) === key) ?? name;
@@ -114,7 +114,7 @@ function knownClient(name: string): string {
 
 /**
  * The heading of a demo file that has no seeded content, from its name: a known client keeps its own
- * spelling ("bakkerij-van-dijk.md" → "Bakkerij Van Dijk"), anything else starts with a capital
+ * spelling ("een-bakkerij.md" → "Een bakkerij"), anything else starts with a capital
  * ("kortingsbeleid.md" → "Kortingsbeleid").
  */
 export function headingFromFileName(name: string): string {
@@ -199,7 +199,7 @@ function mail(prompt: string): Plan {
             { kind: "tool", tool: "skill", input: { name: "nederlands-zakelijk" }, ms: 250 },
             {
               kind: "text",
-              text: `Hier is een voorstel (${answer.toLowerCase()}):\n\n---\n\n**Onderwerp:** ${titleFrom(prompt)}\n\n${greeting}\n\nDank voor ${formal ? "uw" : "je"} bericht. Ik kom graag bij ${you} terug op ${to}. Hieronder zet ik de belangrijkste punten op een rij:\n\n- wat we hebben afgesproken;\n- wat de volgende stap is;\n- wanneer ${you} van ons hoort.\n\nLaat ${formal ? "u" : "het"} gerust weten als er iets niet klopt.\n\nMet vriendelijke groet,\n\nSanne Bakker\n\n---\n\nZal ik hem korter maken, of een Engelse versie toevoegen?`,
+              text: `Hier is een voorstel (${answer.toLowerCase()}):\n\n---\n\n**Onderwerp:** ${titleFrom(prompt)}\n\n${greeting}\n\nDank voor ${formal ? "uw" : "je"} bericht. Ik kom graag bij ${you} terug op ${to}. Hieronder zet ik de belangrijkste punten op een rij:\n\n- wat we hebben afgesproken;\n- wat de volgende stap is;\n- wanneer ${you} van ons hoort.\n\nLaat ${formal ? "u" : "het"} gerust weten als er iets niet klopt.\n\nMet vriendelijke groet,\n\nDe accountmanager\n\n---\n\nZal ik hem korter maken, of een Engelse versie toevoegen?`,
             },
           ];
         },
@@ -221,7 +221,7 @@ function research(prompt: string, context: PlanContext): Plan {
       ...(context.hasConnection("google-drive") ? [{ kind: "tool" as const, tool: "google-drive_search_files", input: { query: "concurrentie" }, output: "2 bestanden", ms: 900 }] : []),
       {
         kind: "text",
-        text: `Dit is wat ik vond over **${topic}**:\n\n| Bureau | Diensten | Prijsindicatie | Opvallend |\n|---|---|---|---|\n| Studio Noord | Webdesign, branding | € 8.000 – € 25.000 | Werkt veel voor gemeenten |\n| Pixelwerf | Webshops (Shopify) | vanaf € 6.500 | Snelle oplevering, vaste pakketten |\n| De Bouwplaats | Maatwerk, apps | € 20.000+ | Groot team, langere doorlooptijd |\n| Lijnrecht | Webdesign, SEO | € 4.000 – € 12.000 | Sterk in lokale vindbaarheid |\n| Kade 12 | Content, campagnes | op uurbasis | Weinig techniek in huis |\n\n**Wat betekent dit voor ons?**\n\n- In het segment € 5.000 – € 15.000 zitten de meeste spelers; wij onderscheiden ons met vast onderhoud.\n- Niemand biedt een **conversiegarantie** of meetbare doelen in de offerte. Dat kan een sterk verkoopargument zijn.\n- Pixelwerf is de enige die prijzen openlijk toont; bezoekers waarderen dat.\n\nDe bedragen zijn indicaties van de websites zelf (oktober 2026). Zal ik dit uitwerken tot een positioneringsvoorstel?`,
+        text: `Dit is wat ik vond over **${topic}**:\n\n| Bureau | Diensten | Prijsindicatie | Opvallend |\n|---|---|---|---|\n| Een studio voor webdesign | Webdesign, branding | € 8.000 – € 25.000 | Werkt veel voor gemeenten |\n| Een webshopbouwer | Webshops (standaardplatform) | vanaf € 6.500 | Snelle oplevering, vaste pakketten |\n| Een groot ontwikkelbureau | Maatwerk, apps | € 20.000+ | Groot team, langere doorlooptijd |\n| Een bureau voor vindbaarheid | Webdesign, SEO | € 4.000 – € 12.000 | Sterk in lokale vindbaarheid |\n| Een contentbureau | Content, campagnes | op uurbasis | Weinig techniek in huis |\n\n**Wat betekent dit voor ons?**\n\n- In het segment € 5.000 – € 15.000 zitten de meeste spelers; wij onderscheiden ons met vast onderhoud.\n- Niemand biedt een **conversiegarantie** of meetbare doelen in de offerte. Dat kan een sterk verkoopargument zijn.\n- De webshopbouwer is de enige die prijzen openlijk toont; bezoekers waarderen dat.\n\nDe bedragen zijn indicaties van de websites zelf (oktober 2026). Zal ik dit uitwerken tot een positioneringsvoorstel?`,
       },
     ],
   };
@@ -236,7 +236,7 @@ function summary(prompt: string): Plan {
       { kind: "tool", tool: "read", input: { filePath: "notities/actiepunten.md" }, ms: 450 },
       {
         kind: "text",
-        text: "**In het kort**\n\n1. Er lopen drie trajecten; twee liggen op schema.\n2. Het grootste risico is de planning in december: twee mensen zijn dan met verlof.\n3. Er staan vier actiepunten open, waarvan één al over de deadline is (offerte Mertens opvolgen).\n4. Het budget is voor 72% besteed, in lijn met de planning.\n5. Volgende stap: een besluit over het extra webinar in januari.\n\nZal ik de open actiepunten als lijstje met eigenaar en datum klaarzetten?",
+        text: "**In het kort**\n\n1. Er lopen drie trajecten; twee liggen op schema.\n2. Het grootste risico is de planning in december: twee mensen zijn dan met verlof.\n3. Er staan vier actiepunten open, waarvan één al over de deadline is (offerte van de tegelhandel opvolgen).\n4. Het budget is voor 72% besteed, in lijn met de planning.\n5. Volgende stap: een besluit over het extra webinar in januari.\n\nZal ik de open actiepunten als lijstje met eigenaar en datum klaarzetten?",
       },
     ],
   };

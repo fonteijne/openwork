@@ -78,20 +78,20 @@ describe("Opnames", () => {
 
   it("locks the detail too, without asking the backend", async () => {
     const backend = withoutRecordings(demo());
-    await render({ ...backend, recordings: { ...backend.recordings, get: () => Promise.reject(new Error("must not be called")) } }, <RecordingDetailPage recordingId="rec-mertens" />);
+    await render({ ...backend, recordings: { ...backend.recordings, get: () => Promise.reject(new Error("must not be called")) } }, <RecordingDetailPage recordingId="rec-tegelhandel" />);
     expect(host.querySelector('[data-testid="recordings-locked"]')).not.toBeNull();
   });
 
   it("shows the report with the review action for a report to check", async () => {
-    await render(demo(), <RecordingDetailPage recordingId="rec-mertens" />);
-    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg Een tegelhandel");
+    await render(demo(), <RecordingDetailPage recordingId="rec-tegelhandel" />);
+    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg met een tegelhandel");
     expect(host.querySelector('[data-testid="recording-review"]')).not.toBeNull();
     expect(host.querySelector(".bw-prose")?.textContent).toContain("Samenvatting");
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(false);
   });
 
   it("keeps the review slot after the check: the way back sits where the button was", async () => {
-    await render(demo(), <RecordingDetailPage recordingId="rec-vandijk" />);
+    await render(demo(), <RecordingDetailPage recordingId="rec-bakkerij" />);
     expect(host.querySelector('[data-testid="recording-review"]')).toBeNull();
     expect(host.querySelector('[data-testid="recording-unreview"]')?.textContent).toContain(copy.ui2.global.recording.markUnreviewed);
   });
@@ -105,7 +105,7 @@ describe("Opnames", () => {
         list: async () => (await backend.projects.list()).map((project) => (project.id === "p-offertes" ? { ...project, archivedAt: Date.now() } : project)),
       },
     };
-    await render(archived, <RecordingDetailPage recordingId="rec-mertens" />);
+    await render(archived, <RecordingDetailPage recordingId="rec-tegelhandel" />);
     expect(host.textContent).toContain(copy.ui2.global.recording.startSessionArchived);
     expect(host.textContent).not.toContain(copy.ui2.global.recording.startSessionNeedsProject);
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(true);

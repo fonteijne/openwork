@@ -50,11 +50,11 @@ describe("MetaLine", () => {
 
 describe("initials", () => {
   it("skips Dutch particles and reads e-mail addresses", () => {
-    expect(initials("Sanne de Vries")).toBe("SV");
-    expect(initials("Robin van der Berg")).toBe("RB");
-    expect(initials("De Vries")).toBe("DV");
-    expect(initials("ahmed")).toBe("A");
-    expect(initials("mila.bakker@example.nl")).toBe("MB");
+    expect(initials("Voorbeeld de Persoon")).toBe("VP");
+    expect(initials("Voorbeeld van der Naam")).toBe("VN");
+    expect(initials("De Persoon")).toBe("DP");
+    expect(initials("collega")).toBe("C");
+    expect(initials("voor.beeld@example.nl")).toBe("VB");
     expect(initials("  ")).toBe("?");
   });
 });

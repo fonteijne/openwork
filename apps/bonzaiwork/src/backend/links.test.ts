@@ -35,8 +35,8 @@ describe("links", () => {
 
 describe("clients", () => {
   it("drops empty and duplicate clients and sorts them", () => {
-    expect(distinctClients(["Zeeman", " ", null, undefined, "Ångström", "atelier", "Atelier", "Bakkerij  Van Dijk"])).toEqual(["Ångström", "atelier", "Bakkerij Van Dijk", "Zeeman"]);
+    expect(distinctClients(["Zorginstelling", " ", null, undefined, "Één winkel", "atelier", "Atelier", "Een  bakkerij"])).toEqual(["atelier", "Een bakkerij", "Één winkel", "Zorginstelling"]);
     expect(normalizeClient("  ")).toBeNull();
-    expect(normalizeClient(" De  Linde ")).toBe("De Linde");
+    expect(normalizeClient(" Een  praktijk ")).toBe("Een praktijk");
   });
 });

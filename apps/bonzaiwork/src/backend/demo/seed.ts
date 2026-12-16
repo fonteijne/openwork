@@ -210,7 +210,7 @@ function file(path: string, bytes: number, updatedAt: number): ProjectFile {
 // Content
 // ---------------------------------------------------------------------------
 
-const OFFERTE_TEXT = `Ik heb de offerte opgesteld volgens het sjabloon en opgeslagen als **offertes/2026-031-bakkerij-van-dijk.md**.
+const OFFERTE_TEXT = `Ik heb de offerte opgesteld volgens het sjabloon en opgeslagen als **offertes/2026-031-bakkerij.md**.
 
 | Onderdeel | Aantal | Tarief | Totaal |
 |---|---|---|---|
@@ -231,7 +231,7 @@ const MAIL_TEXT = `Hier is een voorstel:
 
 **Onderwerp:** Offerte onderhoud en migratie webshop
 
-Beste Marieke,
+Beste klant,
 
 Dank voor het prettige gesprek van vorige week. Zoals beloofd stuur ik je hierbij onze offerte voor het onderhoud van jullie webshop en de verhuizing naar de nieuwe hosting.
 
@@ -245,7 +245,7 @@ De offerte is 30 dagen geldig. Heb je vragen, of wil je iets aanpassen? Bel of m
 
 Met vriendelijke groet,
 
-Sanne Bakker
+De accountmanager
 
 ---
 
@@ -255,7 +255,7 @@ const WEEK_TEXT = `**Week 44: 4 offertes verstuurd, 1 akkoord**
 
 | Klant | Bedrag (excl. btw) | Verstuurd | Status |
 |---|---|---|---|
-| Bakkerij Van Dijk | € 1.295 + € 594 p/m | ma 26 okt | Wacht op reactie |
+| Een bakkerij | € 1.295 + € 594 p/m | ma 26 okt | Wacht op reactie |
 | Een praktijk | € 3.850 | di 27 okt | **Akkoord** |
 | Een tegelhandel | € 7.200 | wo 28 okt | Wacht op reactie |
 | Een stichting | € 1.100 | wo 28 okt | Vraag over planning |
@@ -311,8 +311,8 @@ De antwoorden volgen de toon uit **huisstijl.md**: je-vorm, korte zinnen, geen v
 
 const BTW_TEXT = `De aangifte voor Q3 sluit op **€ 4.812** te betalen btw. Ik vond twee punten die je moet nakijken:
 
-1. **Factuur 2026-0412 (Drukkerij Peters)** staat dubbel in de inkoopadministratie: € 311,85 btw te veel afgetrokken.
-2. **Een buitenlandse factuur (Figma, € 540)** is geboekt met 21% btw. Dat moet *verlegd* zijn (rubriek 4b).
+1. **Factuur 2026-0412 (een drukkerij)** staat dubbel in de inkoopadministratie: € 311,85 btw te veel afgetrokken.
+2. **Een buitenlandse factuur (een ontwerpprogramma, € 540)** is geboekt met 21% btw. Dat moet *verlegd* zijn (rubriek 4b).
 
 Na correctie wordt het te betalen bedrag **€ 5.123,85**. De bestanden in de administratiemap heb ik niet aangepast. Wil je dat ik een correctielijst maak voor de boekhouder?`;
 
@@ -424,7 +424,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       keyValue: workspaceKeys ? null : "unused",
     }),
     project("p-werkplek", "Werkplek vernieuwen", now - 9 * DAY, {
-      description: "Prototype voor het nieuwe digitale werkplek-portaal van Een stichting",
+      description: "Prototype voor het nieuwe digitale werkplek-portaal van een stichting",
       color: "cyan",
       icon: "lightbulb",
       pinned: true,
@@ -437,7 +437,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       keyValue: keyless("sk-demo-brein-3b7c"),
     }),
     project("p-verhuizing", "Verhuizing kantoor", now - 400 * DAY, {
-      description: "Planning en checklist voor de verhuizing naar de Vaartsche Rijn",
+      description: "Planning en checklist voor de verhuizing naar het nieuwe pand",
       color: "sage",
       icon: "folder",
       archivedAt: now - 70 * DAY,
@@ -453,13 +453,13 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
 
   // Offertes 2026 -------------------------------------------------------------
   const offertes = "p-offertes";
-  const tVanDijk = now - 2 * DAY - 3 * HOUR;
+  const tBakkerij = now - 2 * DAY - 3 * HOUR;
   const tIndex = now - 25 * MIN;
   // The weekly routine ran this morning: a run with a chat and a preview for "Terwijl je weg was".
   const tWeek = now - 6 * HOUR - 20 * MIN;
   const tFollow = now - 5 * DAY;
   base.chats.push(
-    chat(offertes, "c-vandijk", "Offerte onderhoudscontract Bakkerij Van Dijk", tVanDijk, tVanDijk + 14 * MIN, { pinned: true, groupId: "g-nieuw" }),
+    chat(offertes, "c-bakkerij", "Offerte onderhoudscontract bakkerij", tBakkerij, tBakkerij + 14 * MIN, { pinned: true, groupId: "g-nieuw" }),
     chat(offertes, "c-index", "Prijsindexatie 2027 doorrekenen", tIndex, tIndex + 2 * MIN, { status: "waiting" }),
     chat(offertes, "c-week", "Weekoverzicht offertes, week 44", tWeek, tWeek + 3 * MIN, { routineId: "r-week" }),
     chat(offertes, "c-week-sub", "Status van offertes uit HubSpot ophalen", tWeek + 40_000, tWeek + 90_000, { parentId: "c-week", model: "claude-haiku-5-5" }),
@@ -467,22 +467,22 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   );
   base.groups[offertes] = {
     groups: [{ id: "g-nieuw", label: "Nieuwe klanten" }, { id: "g-opvolging", label: "Opvolging" }],
-    assignments: { "c-vandijk": "g-nieuw", "c-follow": "g-opvolging" },
+    assignments: { "c-bakkerij": "g-nieuw", "c-follow": "g-opvolging" },
   };
-  base.messages["c-vandijk"] = [
-    userMessage("c-vandijk", "m-vd-1", tVanDijk, "Maak een offerte voor Bakkerij Van Dijk: maandelijks onderhoud van hun webshop, 6 uur per maand, plus een eenmalige migratie naar de nieuwe hosting. Gebruik ons sjabloon."),
-    assistantMessage("c-vandijk", "m-vd-2", tVanDijk + 5_000, {
+  base.messages["c-bakkerij"] = [
+    userMessage("c-bakkerij", "m-vd-1", tBakkerij, "Maak een offerte voor de bakkerij: maandelijks onderhoud van hun webshop, 6 uur per maand, plus een eenmalige migratie naar de nieuwe hosting. Gebruik ons sjabloon."),
+    assistantMessage("c-bakkerij", "m-vd-2", tBakkerij + 5_000, {
       reasoning: "Het sjabloon en de prijslijst lezen, daarna het klantdossier voor de huidige hostingsituatie.",
       tools: [
         { tool: "read", input: { filePath: "sjablonen/sjabloon-offerte.md" }, output: "# Offerte {nummer}\n…", ms: 600 },
         { tool: "read", input: { filePath: "prijslijst-2026.md" }, output: "Uurtarief onderhoud: € 92,50\nHostingpakket Plus: € 39,00 p/m\n…", ms: 500 },
-        { tool: "read", input: { filePath: "klanten/bakkerij-van-dijk.md" }, output: "Contact: Marieke van Dijk\nWebshop: WooCommerce, PHP 7.4\n…", ms: 700 },
-        { tool: "write", input: { filePath: "offertes/2026-031-bakkerij-van-dijk.md" }, output: "Wrote 2.4 KB", ms: 1_100 },
+        { tool: "read", input: { filePath: "klanten/bakkerij.md" }, output: "Contact: de eigenaar\nWebshop: WooCommerce, PHP 7.4\n…", ms: 700 },
+        { tool: "write", input: { filePath: "offertes/2026-031-bakkerij.md" }, output: "Wrote 2.4 KB", ms: 1_100 },
       ],
       text: OFFERTE_TEXT,
     }),
-    userMessage("c-vandijk", "m-vd-3", tVanDijk + 9 * MIN, "Ja, schrijf een korte begeleidende mail aan Marieke."),
-    assistantMessage("c-vandijk", "m-vd-4", tVanDijk + 9 * MIN + 4_000, { tools: [{ tool: "skill", input: { name: "offerte-schrijven" }, ms: 300 }], text: MAIL_TEXT }),
+    userMessage("c-bakkerij", "m-vd-3", tBakkerij + 9 * MIN, "Ja, schrijf een korte begeleidende mail aan de eigenaar."),
+    assistantMessage("c-bakkerij", "m-vd-4", tBakkerij + 9 * MIN + 4_000, { tools: [{ tool: "skill", input: { name: "offerte-schrijven" }, ms: 300 }], text: MAIL_TEXT }),
   ];
   base.messages["c-index"] = [
     userMessage("c-index", "m-ix-1", tIndex, "Reken de prijslijst door met 3,8% indexatie voor 2027 en zet het resultaat in een nieuwe prijslijst."),
@@ -523,9 +523,9 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     assistantMessage("c-week", "m-wk-2", tWeek + 3_000, {
       tools: [
         { tool: "glob", input: { pattern: "offertes/2026-0*.md" }, output: "offertes/2026-028-…\noffertes/2026-029-…", ms: 300 },
-        { tool: "read", input: { filePath: "offertes/2026-031-bakkerij-van-dijk.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-031-bakkerij.md" }, ms: 400 },
         { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk-de-linde.md" }, ms: 400 },
-        { tool: "read", input: { filePath: "offertes/2026-033-tegelhandel-mertens.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-033-tegelhandel.md" }, ms: 400 },
         { tool: "task", input: { description: "Status van offertes uit HubSpot ophalen" }, output: "4 deals gevonden", ms: 48_000, child: "c-week-sub" },
       ],
       text: WEEK_TEXT,
@@ -539,7 +539,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
         { tool: "hubspot_search_deals", input: { query: "2026-031 2026-032 2026-033 2026-034" }, output: "4 deals", ms: 2_200 },
         { tool: "hubspot_get_activities", input: { dealIds: ["…"] }, output: "3 activiteiten", ms: 1_800 },
       ],
-      text: "Vier deals gevonden. De Linde staat op *Closed won*; Mertens heeft een belafspraak op vrijdag 30 oktober; Van Dijk en Groen Dorp staan op *Offerte verstuurd*.",
+      text: "Vier deals gevonden. De praktijk staat op *Closed won*; de tegelhandel heeft een belafspraak op vrijdag 30 oktober; de bakkerij en de stichting staan op *Offerte verstuurd*.",
     }),
   ];
   base.messages["c-follow"] = [
@@ -547,10 +547,10 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     assistantMessage("c-follow", "m-fo-2", tFollow + 3_500, {
       tools: [
         { tool: "grep", input: { pattern: "Status: verstuurd" }, output: "2 bestanden", ms: 300 },
-        { tool: "read", input: { filePath: "offertes/2026-024-autobedrijf-hendriks.md" }, ms: 400 },
-        { tool: "read", input: { filePath: "offertes/2026-026-kinderopvang-zonnebloem.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-024-garage.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-026-kinderopvang.md" }, ms: 400 },
       ],
-      text: "Twee offertes staan langer dan 14 dagen open:\n\n1. **Autobedrijf Hendriks** (€ 3.400, verstuurd 6 okt)\n2. **Kinderopvang De Zonnebloem** (€ 1.250, verstuurd 9 okt)\n\n**Mail aan Hendriks**\n\n> Beste Ruud, ik ben benieuwd hoe je tegen onze offerte voor de nieuwe website aankijkt. Zullen we volgende week tien minuten bellen om je vragen door te nemen?\n\n**Mail aan De Zonnebloem**\n\n> Beste Ilse, heb je de offerte voor het ouderportaal kunnen bespreken met het team? Als het helpt, kan ik de planning ook in twee fases opdelen.",
+      text: "Twee offertes staan langer dan 14 dagen open:\n\n1. **Een garage** (€ 3.400, verstuurd 6 okt)\n2. **Een kinderopvang** (€ 1.250, verstuurd 9 okt)\n\n**Mail aan de garage**\n\n> Hallo, ik ben benieuwd hoe je tegen onze offerte voor de nieuwe website aankijkt. Zullen we volgende week tien minuten bellen om je vragen door te nemen?\n\n**Mail aan de kinderopvang**\n\n> Hallo, heb je de offerte voor het ouderportaal kunnen bespreken met het team? Als het helpt, kan ik de planning ook in twee fases opdelen.",
     }),
   ];
 
@@ -563,12 +563,12 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   base.chats.push(
     chat(marketing, "c-webinar", "Webinar-uitnodiging voor klanten", tWebinar, tWebinar + 4 * MIN),
     chat(marketing, "c-news", "Nieuwsbrief november", tNews, tNews + 8 * MIN),
-    chat(marketing, "c-linkedin", "LinkedIn-posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: "gpt-5-2" }),
+    chat(marketing, "c-posts", "Posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: "gpt-5-2" }),
     chat(marketing, "c-comp", "Concurrentieanalyse webdesignbureaus Utrecht", tComp, tComp + 20_000, { status: "running" }),
     // An archived chat fills the collapsed tail of the sidebar list (brief §4).
     chat(marketing, "c-okt", "Nieuwsbrief oktober", tNews - 30 * DAY, tNews - 30 * DAY + 9 * MIN, { archived: true }),
   );
-  base.groups[marketing] = { groups: [{ id: "g-social", label: "Social" }], assignments: { "c-linkedin": "g-social" } };
+  base.groups[marketing] = { groups: [{ id: "g-social", label: "Social" }], assignments: { "c-posts": "g-social" } };
   base.messages["c-news"] = [
     userMessage("c-news", "m-nw-1", tNews, "Schrijf de nieuwsbrief voor november. Thema: webshops klaar voor de feestdagen. Verwijs naar ons webinar op 19 november."),
     assistantMessage("c-news", "m-nw-2", tNews + 3_000, {
@@ -579,9 +579,9 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       text: NEWSLETTER_TEXT,
     }),
   ];
-  base.messages["c-linkedin"] = [
-    userMessage("c-linkedin", "m-li-1", tLinked, "Maak drie LinkedIn-posts om het webinar van 19 november aan te kondigen. Kort, met een vraag aan het eind."),
-    assistantMessage("c-linkedin", "m-li-2", tLinked + 2_500, {
+  base.messages["c-posts"] = [
+    userMessage("c-posts", "m-li-1", tLinked, "Maak drie posts voor sociale media om het webinar van 19 november aan te kondigen. Kort, met een vraag aan het eind."),
+    assistantMessage("c-posts", "m-li-2", tLinked + 2_500, {
       model: "gpt-5-2",
       text: "**Post 1 (aankondiging)**\n\nVan de tien bezoekers die iets in hun winkelwagen leggen, rekenen er gemiddeld maar drie af. Op 19 november laten we in 45 minuten zien hoe je dat in december verbetert. Gratis, online, met tijd voor vragen.\n\nWat is jouw grootste afhaker in de bestelstraat?\n\n**Post 2 (een week ervoor)**\n\nNog zeven dagen tot ons webinar over conversie in de feestdagen. Eén tip alvast: zet je levertijd bovenaan je productpagina.\n\nWelke tip wil jij er nog bij hebben?\n\n**Post 3 (op de dag zelf)**\n\nVanmiddag om 15:00 live: webshops klaar voor de feestdagen. Laatste kans om je aan te melden.\n\nZien we je straks?",
     }),
@@ -685,7 +685,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     chat(werkplek, "c-vergelijk", "Huidig intranet en nieuwe werkplek vergeleken", tCompare, tCompare + 6 * MIN),
   );
   base.messages["c-schermen"] = [
-    userMessage("c-schermen", "m-sc-1", tScreens, "Wat moeten Sanne en ik maandag als eerste klikbaar maken?"),
+    userMessage("c-schermen", "m-sc-1", tScreens, "Wat moeten de ontwerper en ik maandag als eerste klikbaar maken?"),
     assistantMessage("c-schermen", "m-sc-2", tScreens + 4_000, {
       reasoning: "De kick-off en de interviews lezen, kijken wat er over het testen van prototypes bekend is, en de keuze vastleggen in een kort document.",
       tools: [
@@ -769,10 +769,10 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     file("AGENTS.md", 412, now - 30 * DAY),
     file("prijslijst-2026.md", 3_210, now - 90 * DAY),
     file("sjablonen/sjabloon-offerte.md", 2_048, now - 100 * DAY),
-    file("klanten/bakkerij-van-dijk.md", 1_380, now - 2 * DAY),
-    file("offertes/2026-031-bakkerij-van-dijk.md", 2_457, tVanDijk + 3 * MIN),
+    file("klanten/bakkerij.md", 1_380, now - 2 * DAY),
+    file("offertes/2026-031-bakkerij.md", 2_457, tBakkerij + 3 * MIN),
     file("offertes/2026-032-fysiopraktijk-de-linde.md", 2_301, now - 3 * DAY),
-    file("offertes/2026-033-tegelhandel-mertens.md", 3_880, now - 2 * DAY),
+    file("offertes/2026-033-tegelhandel.md", 3_880, now - 2 * DAY),
     file("knowledge/offertes/kortingsbeleid.md", 1_204, now - 3 * HOUR),
     file("knowledge/producten/pakketten.md", 1_870, now - DAY),
   ];

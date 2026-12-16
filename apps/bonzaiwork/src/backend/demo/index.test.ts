@@ -77,7 +77,7 @@ describe("demo chats.recent", () => {
 
   it("gives the same preview through chats.list", async () => {
     const page = await demo().chats.list("p-offertes", null);
-    expect(page.items.find((chat) => chat.id === "c-vandijk")?.preview).toMatch(/^Hier is een voorstel: Onderwerp: Offerte onderhoud en migratie webshop/);
+    expect(page.items.find((chat) => chat.id === "c-bakkerij")?.preview).toMatch(/^Hier is een voorstel: Onderwerp: Offerte onderhoud en migratie webshop/);
   });
 });
 

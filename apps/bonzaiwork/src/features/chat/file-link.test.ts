@@ -4,8 +4,8 @@ import { fileParamOf, withFileParam } from "./file-link";
 
 describe("the open file in the hash (brief §6)", () => {
   it("reads ?bestand= and leaves the route alone", () => {
-    expect(fileParamOf("#/p/p-offertes/c/c-vandijk?bestand=offertes/2026-031.md")).toBe("offertes/2026-031.md");
-    expect(fileParamOf("#/p/p-offertes/c/c-vandijk")).toBeNull();
+    expect(fileParamOf("#/p/p-offertes/c/c-bakkerij?bestand=offertes/2026-031.md")).toBe("offertes/2026-031.md");
+    expect(fileParamOf("#/p/p-offertes/c/c-bakkerij")).toBeNull();
     expect(fileParamOf("#/p/p-offertes?bestand=")).toBeNull();
     expect(fileParamOf("#/p/p-offertes?bestand=knowledge%2Fofferte%20x.md")).toBe("knowledge/offerte x.md");
   });

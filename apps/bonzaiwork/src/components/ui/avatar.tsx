@@ -1,11 +1,11 @@
 import { cn } from "~/lib/cn";
 
-/** Dutch name particles ("van", "de", "van der"): initials skip them, so "Sanne de Vries" is "SV". */
+/** Dutch name particles ("van", "de", "van der"): initials skip them, so "Voorbeeld de Persoon" is "VP". */
 const PARTICLES = new Set(["van", "de", "der", "den", "het", "ten", "ter", "te", "op", "in", "'t", "'s", "von", "da", "di", "du", "la", "le"]);
 
 /**
  * Up to two initials: the first letter of the first and of the last name part. An e-mail address
- * counts by its local part ("robin.devries@…" is "RD"); an empty name gives "?".
+ * counts by its local part ("voor.beeld@…" is "VB"); an empty name gives "?".
  */
 export function initials(name: string): string {
   const base = name.includes("@") ? (name.split("@")[0] ?? "") : name;

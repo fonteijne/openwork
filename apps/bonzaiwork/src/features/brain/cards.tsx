@@ -53,7 +53,7 @@ function useMergeWithAi(projectId: string) {
 
 /**
  * The one "Actie nodig" object (brief §8): the same Callout on Vandaag, on the Brein tab and above
- * the chat composer, with its own words for a conflict ("Jij en Sanne wijzigden hetzelfde") and for
+ * the chat composer, with its own words for a conflict ("Jij en een collega wijzigden hetzelfde") and for
  * an error ("Bijwerken is gestopt"). Nothing while the brain is fine.
  * The card is the focal element while the decision is open (T4) and names action · data · risk (P9).
  */

@@ -48,7 +48,7 @@ describe("datums en tijden", () => {
 
 describe("een afzender op een kaart", () => {
   it("toont de naam zonder spaties eromheen, of niets", () => {
-    expect(readableName(" Mila Bakker ")).toBe("Mila Bakker");
+    expect(readableName(" De marketeer ")).toBe("De marketeer");
     expect(readableName("  ")).toBeNull();
     expect(readableName("")).toBeNull();
     expect(readableName(null)).toBeNull();

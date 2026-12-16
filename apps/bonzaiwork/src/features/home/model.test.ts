@@ -71,7 +71,7 @@ describe("awayRows", () => {
     ];
     const history = [
       { brain: brain("p"), entries: [entry("mine", "Jij", now - 5, true), entry("theirs", "Een collega", now - 20), entry("earlier", "Een collega", now - 900)] },
-      { brain: brain("me", "personal"), entries: [entry("personal", "Ahmed", now - 1)] },
+      { brain: brain("me", "personal"), entries: [entry("personal", "De planner", now - 1)] },
     ];
     const rows = awayRows({ chats, history, lastSeenAt: now - 200 });
     expect(rows.map((row) => row.key)).toEqual(["chat:newer", "brain:p:theirs", "chat:new"]);

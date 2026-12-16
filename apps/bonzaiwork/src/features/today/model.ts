@@ -5,7 +5,7 @@ import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Pro
  * §4): how the world's cards join "Voor jou", and how a date and a meeting time read.
  */
 
-/** A name for a card ("van Mila Bakker"), or null when there is none. */
+/** A name for a card ("van de planner"), or null when there is none. */
 export function readableName(name: string | null): string | null {
   return name?.trim() || null;
 }
