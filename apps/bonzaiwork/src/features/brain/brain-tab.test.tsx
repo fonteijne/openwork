@@ -315,18 +315,26 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toBe(copy.brain.shared.offline("2 minuten geleden"));
   });
 
-  it("zet Nu bijwerken uit als bijwerken gestopt is of er geen verbinding is, met de reden (review-d 7)", async () => {
-    for (const [state, reason] of [["fout", copy.brain.tab.updateStopped], ["offline", copy.brain.tab.updateOffline]] as const) {
-      window.history.replaceState({}, "", `/?brein=${state}`);
-      await render(demo(), "p-offertes");
-      await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
-      const update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
-      expect(update?.disabled).toBe(true);
-      expect(update?.getAttribute("aria-description")).toBe(reason);
-      act(() => root.unmount());
-      root = createRoot(host);
-    }
+  it("zet Nu bijwerken uit als bijwerken gestopt is, met de reden; zonder verbinding blijft hij aan om het opnieuw te proberen (review-d 7, M1)", async () => {
+    window.history.replaceState({}, "", "/?brein=fout");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
+    let update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
+    expect(update?.disabled).toBe(true);
+    expect(update?.getAttribute("aria-description")).toBe(copy.brain.tab.updateStopped);
+    act(() => root.unmount());
+    root = createRoot(host);
+    window.history.replaceState({}, "", "/?brein=offline");
+    const backend = demo();
+    const prepare = vi.spyOn(backend.brains, "prepare");
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
+    update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
+    expect(update?.disabled).toBe(false);
+    act(() => update?.click());
+    await until(() => prepare.mock.calls.length > 0);
   });
+
 
   it("toont Bijwerken… terwijl het bijwerkt (schermenmaker 206)", async () => {
     window.history.replaceState({}, "", "/?brein=bezig");

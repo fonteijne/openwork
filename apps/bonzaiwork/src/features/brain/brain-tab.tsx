@@ -239,8 +239,9 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   const shared = status.kind === "project";
   const canShare = !shared && status.remote !== null && status.state !== "conflict" && status.state !== "error";
   const pendingShare = status.ahead > 0 || status.state === "offline";
-  // "Nu bijwerken" cannot help while bijwerken stopped or there is no connection: off, with why (review-d 7, P4).
-  const updateOff = status.state === "error" ? copy.brain.tab.updateStopped : status.state === "offline" ? copy.brain.tab.updateOffline : null;
+  // "Nu bijwerken" cannot help while bijwerken stopped on something someone must solve first: off, with why
+  // (review-d 7, P4). Without a connection it stays on: once it is back, it is the way to try again now (M1).
+  const updateOff = status.state === "error" ? copy.brain.tab.updateStopped : null;
   const updating = busy === "update" || status.state === "syncing";
   return (
     <>

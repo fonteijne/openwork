@@ -1350,10 +1350,9 @@ export const copy = {
       sharedAlone: "nog alleen van jou",
       localOnly: "alleen op deze computer",
       updateNow: "Nu bijwerken",
-      /** While it runs, and why it is off (review-d 7, P4): it cannot help while it stopped or has no connection. */
+      /** While it runs, and why it is off (review-d 7, P4): it cannot help while bijwerken stopped. */
       updating: "Bijwerken…",
       updateStopped: "Bijwerken is gestopt; zie de melding hierboven.",
-      updateOffline: "Geen verbinding met het team. Bijwerken gaat vanzelf verder als je weer online bent.",
       shareNow: "Wijzigingen delen",
       unsharedRow: (count: number) => (count === 1 ? "1 bestand deelt niet mee" : `${count} bestanden delen niet mee`),
     },
