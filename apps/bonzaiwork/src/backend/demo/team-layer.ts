@@ -78,5 +78,8 @@ export function restoreRefusal(history: readonly BrainHistoryEntry[], input: { c
   if (!target || !target.files.includes(input.path)) return teamError("commit_not_found");
   const seen = history.findIndex((entry) => entry.commit === input.seen);
   if (seen < 0 || history.slice(0, seen).some((entry) => entry.files.includes(input.path))) return teamError("note_changed");
+  // Like the server: a change that made the note cannot be undone, as that would remove it (A36).
+  const index = history.indexOf(target);
+  if (!history.slice(index + 1).some((entry) => entry.files.includes(input.path))) return teamError("would_remove");
   return null;
 }

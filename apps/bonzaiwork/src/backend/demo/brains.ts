@@ -66,12 +66,18 @@ export type DemoShareOffer = {
 type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number | null };
 
 type DemoBrains = {
-  version: 5;
+  /** 6: the codes as the server names them (fase 7). */
+  version: 6;
   brains: Record<string, BrainStatus & { path: string }>;
   /** Newest first; `mine` is the user's own change, as the server says it (fase 6). */
   history: Record<string, BrainHistoryEntry[]>;
   /** What the team's copy holds, per project with a shared layer (the agent reads it as `_gedeeld/<path>`). */
   layerFiles: Record<string, LayerFile[]>;
+  /**
+   * The versions the demo keeps, like the server's history (A66): per project and change, the text of each note
+   * it touched after it (null: gone). Only for changes made in the demo; a seeded change has none.
+   */
+  versions?: Record<string, Record<string, Record<string, string | null>>>;
   author: HistoryAuthor | null;
   proposals: PreferenceProposal[];
   shares: DemoShare[];
@@ -124,6 +130,9 @@ const SHARE_MS = 1000;
 const WAIT_MS = 12_000;
 const NOT_SHARED_FOLDER = "Niet gedeeld";
 
+/** The notes the team's seeded history began with. */
+const SEEDED_NOTES = ["30 Resources/Kortingsbeleid.md", "30 Resources/Pakketten.md", "30 Resources/Offertesjabloon.md"];
+
 const AGENTS_TEAM = "# Zo werkt ons team\n\n- Schrijf offertes in de u-vorm en houd ze onder twee pagina's.\n- Kortingen boven 10% gaan eerst langs het team.\n- Noteer wat je afspreekt in de map `30 Resources/`.\n";
 const INDEX_TEAM = "# Index\n\n| Onderwerp | Notitie |\n|---|---|\n| Kortingen | 30 Resources/Kortingsbeleid.md |\n| Pakketten | 30 Resources/Pakketten.md |\n";
 
@@ -170,7 +179,7 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
-    version: 5,
+    version: 6,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
@@ -186,6 +195,8 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
         { commit: "a1b2c3d", author: "Een collega", at: now - 2 * 60 * MIN, title: "Offertesjabloon bijgewerkt", chatId: null, files: ["30 Resources/Offertesjabloon.md", "_system/Index.md"], mine: false, kind: null },
         { commit: "b2c3d4e", author: "De boekhouder", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false, kind: null },
         { commit: "c3d4e5f", author: "De boekhouder", at: now - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false, kind: null },
+        // Where the team's notes began: undoing this change would remove them (A36).
+        { commit: "c0d1e2f", author: "Een collega", at: now - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], mine: false, kind: "setup" },
       ],
       [DEMO_BRAINS.service]: [
         { commit: "d4e5f6a", author: "Een collega", at: now - 40 * MIN, title: "Retourbeleid vastgelegd", chatId: null, files: ["30 Resources/Retourbeleid.md"], mine: false, kind: null },
@@ -260,7 +271,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const shareSwitch = params.get("delen");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 5;
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 6;
   const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch);
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
@@ -352,6 +363,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       : [
         { commit: "2b3c4d5", author: "De boekhouder", at: at - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false, kind: null },
         { commit: "3c4d5e6", author: "Een collega", at: at - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false, kind: null },
+        { commit: "4d5e6f7", author: "Een collega", at: at - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], mine: false, kind: "setup" },
       ];
     save();
     job.state = "done";
@@ -405,6 +417,24 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       changed = true;
     }
     if (changed) save();
+  };
+
+  /** Keeps the text of what a change touched, after it (A66). */
+  const keepVersion = (projectId: string, commit: string, texts: Record<string, string | null>) => {
+    state.versions = { ...state.versions, [projectId]: { ...state.versions?.[projectId], [commit]: texts } };
+  };
+  /**
+   * The text of a note just before `commit`, from the versions the demo kept: the newest older change that
+   * touched it and has a kept version. Undefined when the demo does not know it (a seeded change).
+   */
+  const textBefore = (projectId: string, history: readonly BrainHistoryEntry[], commit: string, path: string): string | null | undefined => {
+    const index = history.findIndex((entry) => entry.commit === commit);
+    for (const older of history.slice(index + 1)) {
+      if (!older.files.includes(path)) continue;
+      const kept = state.versions?.[projectId]?.[older.commit];
+      return kept && path in kept ? kept[path] : undefined;
+    }
+    return undefined;
   };
 
   /** The outcome of a share that did not go: where the own versions are, and what it was about. */
@@ -590,8 +620,14 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const refused = restoreRefusal(history, restore) ?? restoreSwitchError(input.search);
       if (refused) throw refused;
       if (!state.author) throw teamError("author_missing");
-      // One commit with the fixed title (T6); the demo keeps no old versions, so the note's text stays as it is.
-      const entry = teamActionEntry("note_restored", restore.path, state.author.name, Date.now());
+      // One commit with the fixed title (T6). The note gets the text it had before, when the demo kept it (A66).
+      const at = Date.now();
+      const entry = teamActionEntry("note_restored", restore.path, state.author.name, at);
+      const before = textBefore(projectId, history, restore.commit, restore.path);
+      if (typeof before === "string") {
+        state.layerFiles = { ...state.layerFiles, [projectId]: (state.layerFiles[projectId] ?? []).map((file) => (file.path === restore.path ? { ...file, content: before, updatedAt: at } : file)) };
+        keepVersion(projectId, entry.commit, { [restore.path]: before });
+      }
       state.history[projectId] = [entry, ...history];
       save();
       return { commit: entry.commit };
@@ -670,6 +706,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         }
         state.layerFiles = { ...state.layerFiles, [found.projectId]: files };
         state.history[found.projectId] = [{ commit, author: state.author.name, at, title: found.title, chatId: null, files: found.notes.map((note) => note.path), mine: true, kind: null }, ...(state.history[found.projectId] ?? [])];
+        keepVersion(found.projectId, commit, Object.fromEntries(found.notes.map((note) => [note.path, note.content])));
         // A share updates the team knowledge too: "Bijgewerkt zojuist" (A8).
         const layer = state.brains[found.projectId];
         if (layer) layer.lastSyncAt = at;

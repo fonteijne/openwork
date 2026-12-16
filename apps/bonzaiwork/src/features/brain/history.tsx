@@ -1,4 +1,4 @@
-import { Ellipsis, MessageSquare, RotateCcw } from "lucide-react";
+import { Ellipsis, Lock, MessageSquare, RotateCcw, Undo2 } from "lucide-react";
 
 import { useBrainHistory } from "~/backend/queries";
 import type { BrainHistoryEntry, BrainHistoryLayer } from "~/backend/types";
@@ -34,6 +34,8 @@ type RowProps = {
    */
   layer: BrainHistoryLayer | undefined;
   onRestoreNote: RestoreNote | null;
+  /** Whether this change made the note: going back would remove it, so the item shows with a lock (A36). */
+  madeNote: (file: string) => boolean;
 };
 
 function HistoryRow(props: RowProps) {
@@ -77,12 +79,20 @@ function HistoryRow(props: RowProps) {
             {!canRestore
               ? null
               : restorable.map((file) => (
-                  <MenuItem key={file} icon={<RotateCcw />} onClick={() => restore(file)}>
-                    {copy.brain.restoreNoteNamed(noteName(file))}
-                  </MenuItem>
+                  props.madeNote(file) ? (
+                    // Visible but off, with a lock and why (P4, C5): no confirmation that ends in a refusal (A36).
+                    <MenuItem key={file} icon={<Lock />} disabled>
+                      <span className="block truncate">{copy.brain.restoreNoteNamed(noteName(file))}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{copy.team.restore.madeIt}</span>
+                    </MenuItem>
+                  ) : (
+                    <MenuItem key={file} icon={<RotateCcw />} onClick={() => restore(file)}>
+                      {copy.brain.restoreNoteNamed(noteName(file))}
+                    </MenuItem>
+                  )
                 ))}
             {canRestore && canRevert ? (
-              <MenuItem icon={<RotateCcw />} onClick={() => void run("revert", () => brains.restore(props.projectId, entry.commit, null), copy.brain.restored)}>
+              <MenuItem icon={<Undo2 />} onClick={() => void run("revert", () => brains.restore(props.projectId, entry.commit, null), copy.brain.reverted)}>
                 {copy.brain.revertTurn}
               </MenuItem>
             ) : null}
@@ -115,7 +125,9 @@ export function HistorySection(props: {
   const recent = entries.slice(0, RECENT);
   const older = entries.slice(RECENT);
   const seen = entries[0]?.commit ?? "";
-  const row = (entry: BrainHistoryEntry) => (
+  // In the team's history: a change is the first for a note when no older change touched it (newest first).
+  const made = (index: number) => (file: string) => props.layer === "shared" && !entries.slice(index + 1).some((older) => older.files.includes(file));
+  const row = (entry: BrainHistoryEntry, index: number) => (
     <HistoryRow
       key={entry.commit}
       projectId={props.projectId}
@@ -125,6 +137,7 @@ export function HistorySection(props: {
       restorable={props.restorable}
       layer={props.layer}
       onRestoreNote={props.onRestoreNote ?? null}
+      madeNote={made(index)}
     />
   );
   return (
@@ -142,7 +155,7 @@ export function HistorySection(props: {
             {recent.map(row)}
             {older.length ? (
               <Disclosure label={copy.brain.history.older(older.length)} className="mt-1" panelClassName="ps-0">
-                {older.map(row)}
+                {older.map((entry, index) => row(entry, index + RECENT))}
               </Disclosure>
             ) : null}
           </>

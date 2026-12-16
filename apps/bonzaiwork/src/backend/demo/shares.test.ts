@@ -212,3 +212,23 @@ describe("demo: de schakelaar ?delen=", () => {
     expect(await demo.shares()).toEqual([]);
   });
 });
+
+describe("demo: versies van het team (A66)", () => {
+  it("terugzetten na een eigen deling geeft de tekst van daarvoor terug", async () => {
+    const demo = brains();
+    const path = "30 Resources/Kortingsbeleid.md";
+    const share = async (content: string) => {
+      const offered = demo.offerShare(DEMO_BRAINS.offertes, "c-versie", { title: "Versie", notes: [{ path, content }] });
+      const decided = demo.decideShare(offered.id, "accept", offered.version);
+      await settle(2_000);
+      await decided;
+    };
+    await share("# Eerste\n");
+    await share("# Tweede\n");
+    const history = await demo.history(DEMO_BRAINS.offertes, "shared");
+    const restoring = demo.restoreShared(DEMO_BRAINS.offertes, { commit: history[0]?.commit ?? "", path, seen: history[0]?.commit ?? "" });
+    await settle(2_000);
+    await restoring;
+    expect(demo.sharedContent(DEMO_BRAINS.offertes, `_gedeeld/${path}`)).toBe("# Eerste\n");
+  });
+});

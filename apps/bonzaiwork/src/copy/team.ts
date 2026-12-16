@@ -1,3 +1,5 @@
+import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
+
 /**
  * Copy for working with the team without a share card (fase 6): to-dos of the team, sharing an own
  * to-do, the two histories of a project and putting a note of the team back. Same rules as src/copy.ts:
@@ -29,29 +31,70 @@ export const teamCopy = {
     changed: "Deze taak is intussen veranderd. De lijst is bijgewerkt; bekijk hem en deel opnieuw.",
   },
 
-  /** One sentence per answer of the server that did not go ahead (uitwerking §2 and §3). */
+  /**
+   * One sentence per answer of the server that did not go ahead (uitwerking §2 and §3). The sentences that
+   * depend on what the user did start with what did not happen (A62, W10): see `refused`.
+   */
   errors: {
     todo_changed: "Deze taak is bij het team intussen veranderd. De lijst is bijgewerkt; kijk of hij nog open staat.",
     note_changed: "Iemand wijzigde deze notitie intussen. Er is niets teruggezet; bekijk eerst de nieuwste versie.",
-    offline: "Geen verbinding met het team. Er is niets gestuurd; probeer het opnieuw als je weer online bent.",
-    author_missing: "Vul eerst je naam en e-mailadres in bij Instellingen › Breinen. Die ziet je team bij wat je deelt.",
-    no_layer: "Dit project heeft geen gedeelde laag. Voeg er een toe op het tabblad Brein van het project.",
-    read_only: "Je mag niets naar het team van dit project sturen. Vraag de beheerder van het team dat aan te zetten.",
-    no_access: "BonzaiWork heeft geen toegang tot het team van dit project. Vraag de beheerder of je toegang hebt.",
-    refused_secret: "Niet gestuurd: in de tekst staat iets wat op een wachtwoord of sleutel lijkt. Haal het weg en probeer het opnieuw.",
-    refused_hidden_characters: "Niet gestuurd: in de tekst staat een teken of witruimte die je niet ziet en die BonzaiWork niet doorlaat. Haal het weg en probeer het opnieuw.",
-    refused_too_large: "Niet gestuurd: het bestand is te groot om met het team te delen.",
+    offline: "Geen verbinding met het team. Er is niets veranderd; probeer het opnieuw als je weer online bent.",
+    /** One sentence for the app and the server, naming the real place (A37, W29). */
+    author_missing: "Vul eerst je naam en e-mailadres in bij Instellingen › Mijn agent. Die ziet je team bij wat je deelt.",
+    /** One sentence for both places that ask (A61): the project has no team knowledge any more. */
+    no_layer: `Dit project is niet meer verbonden met een team: het heeft geen ${TEAM_KNOWLEDGE}. Voeg die toe bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`,
+    read_only: "Je mag niets naar het team van dit project sturen. De beheerder van het team kan dat aanzetten.",
+    no_access: "BonzaiWork heeft geen toegang tot het team van dit project. De beheerder van het team kan je toegang geven.",
+    refused_secret: "Niet gedeeld: in de tekst staat iets wat op een wachtwoord of sleutel lijkt. Haal het weg en probeer het opnieuw.",
+    refused_hidden_characters: "Niet gedeeld: in de tekst staat een teken of witruimte die je niet ziet en die BonzaiWork niet doorlaat. Haal het weg en probeer het opnieuw.",
+    refused_too_large: "Niet gedeeld: het bestand is te groot om met het team te delen.",
     refused_too_long: "Deze taak is te lang om als één regel te delen. Maak hem korter en probeer het opnieuw.",
-    refused_content: "Niet gestuurd: er staat iets in wat BonzaiWork zo niet naar het team stuurt, zoals een plaatje, een ingesloten notitie, opmaak of code. Haal het weg en probeer het opnieuw.",
+    refused_content: "Niet gedeeld: er staat iets in wat BonzaiWork zo niet naar het team stuurt, zoals een plaatje, een ingesloten notitie, opmaak of code. Haal het weg en probeer het opnieuw.",
     not_open: "Een afgevinkte taak wordt niet gedeeld. Zet hem eerst weer open.",
     not_in_list: "Deze taak staat in een andere notitie, niet in de takenlijst van het project. Zo kan hij niet gedeeld worden.",
-    refused_path: "Dit bestand stuurt BonzaiWork niet naar het team, dus dit kan hier niet. Vraag een collega het bij het team aan te passen.",
-    refused: "Niet gestuurd: BonzaiWork laat deze tekst niet door naar het team.",
+    refused_path: "Dit bestand stuurt BonzaiWork niet naar het team, dus dit kan hier niet. Vraag iemand van je team het bij het team aan te passen.",
+    refused: "Niet gedeeld: BonzaiWork laat deze tekst niet door naar het team.",
     share_failed: "Het lukte niet om dit naar het team te sturen. Er is niets veranderd; probeer het opnieuw.",
     would_remove: "Vóór deze wijziging bestond de notitie nog niet. Terugzetten zou haar weghalen, en dat kan niet.",
     commit_not_found: "Deze wijziging staat niet meer in de geschiedenis van het team, of raakte deze notitie niet. Ververs de pagina en probeer het opnieuw.",
     nothing_to_restore: "Deze notitie staat al zo bij het team. Er is niets teruggezet.",
   },
+
+  /**
+   * The same answers, said per action (A59, A62, W10): what did not happen comes first, and what the user can do
+   * there. A code without an entry here keeps its sentence from `errors`.
+   */
+  refused: {
+    tick: {
+      offline: "Niet afgevinkt: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
+      refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
+      refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",
+      refused_content: "Niet afgevinkt: in deze taak staat iets wat BonzaiWork zo niet naar het team stuurt. Vraag je agent de taak aan te passen.",
+      refused: "Niet afgevinkt: BonzaiWork laat deze tekst niet door naar het team. Vraag je agent de taak aan te passen.",
+      share_failed: "Niet afgevinkt: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
+    },
+    share: {
+      offline: "Niet gedeeld: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
+      share_failed: "Niet gedeeld: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
+    },
+    restore: {
+      offline: "Niet teruggezet: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
+      share_failed: "Niet teruggezet: het lukte niet om dit naar het team te sturen. Probeer het opnieuw.",
+      refused_secret: "Niet teruggezet: in die versie staat iets wat op een wachtwoord of sleutel lijkt.",
+    },
+  } satisfies Record<"tick" | "share" | "restore", Partial<Record<string, string>>>,
+
+  /** Codes after which trying again can help: the toast then offers it (A62). */
+  retryable: ["offline", "share_failed"] as readonly string[],
+  retry: "Opnieuw proberen",
+  /** Before anything goes to the team without a name (A37): the way to fill it in. */
+  authorFirst: "Vul eerst je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
+  authorAction: "Naam invullen",
+  /** A team to-do that the team's filter refuses: a chat with the agent to change it (A59). */
+  askAgent: "Vraag de agent",
+  askAgentTitle: "Taak aanpassen",
+  askAgentPrompt: (text: string) =>
+    `Deze taak van het team kan BonzaiWork niet afvinken, omdat er iets in staat wat zo niet naar het team gaat:\n\n${text}\n\nPas de taak in de takenlijst van het team aan, zodat ze het daarna wel kan.`,
 
   /** The Brein tab of a project (H1): the own work in this project, and what the team has. */
   history: {
@@ -65,8 +108,17 @@ export const teamCopy = {
   restore: {
     title: (note: string) => `${note} terugzetten voor het team?`,
     body: "Het team krijgt de versie van vóór deze wijziging. Iedereen in het team ziet dat jij dit deed.",
+    /** The team's to-do list by its own name (A38, W7), and what happens to the own list (besluit C2). */
+    todosTitle: "Takenlijst van het team terugzetten?",
+    todosBody:
+      "Het team krijgt de takenlijst van vóór deze wijziging: wat daarna is afgevinkt, gedeeld of weer geopend, staat weer zoals het toen stond. Een taak die je deelde, komt niet terug in je eigen lijst.",
     confirm: "Terugzetten voor het team",
     done: "Teruggezet voor het team",
+    /** A change that made the note: going back would remove it (A36). Shown on the item itself, with a lock. */
+    madeIt: "Deze wijziging maakte de notitie; terugzetten zou haar weghalen",
+    /** After someone changed the note meanwhile (A35): the note by name, and the way to the newest version. */
+    changed: (note: string) => `Niet teruggezet: iemand wijzigde ${note} intussen. Bekijk eerst de nieuwste versie.`,
+    viewNewest: "Bekijk de nieuwste versie",
   },
 
   /** Updates (U1): what changed in the team's brain, also by the user. */

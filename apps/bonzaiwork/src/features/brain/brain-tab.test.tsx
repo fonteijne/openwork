@@ -10,8 +10,12 @@ import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 
+import { toast } from "~/components/ui/toast";
+
 import { BrainTab } from "./brain-tab";
 import { fetchProblem } from "./use-add-shared";
+
+vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -431,7 +435,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => document.querySelector(`[data-testid="brain-history-own"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-own");
     expect(items.some((item) => item.textContent?.includes(copy.brain.revertTurn))).toBe(false);
-    const note = items.find((item) => item.textContent?.startsWith(copy.brain.restoreNote));
+    const note = items.find((item) => item.textContent?.startsWith(copy.brain.restoreNoteNamed("")));
     act(() => note?.click());
     await until(() => restore.mock.calls.length > 0);
     expect(restore.mock.calls[0]?.[0]).toBe("p-mijn-brein");
@@ -467,5 +471,115 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     act(() => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === copy.common.cancel)?.click());
     await settle(300);
     expect(restoreShared).not.toHaveBeenCalled();
+  });
+
+  const confirmButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === label);
+
+  it("toont terugzetten van een wijziging die de notitie maakte als uitgezet, met een slot en de reden (A36)", async () => {
+    const backend = demo();
+    const restoreShared = vi.spyOn(backend.brains, "restoreShared");
+    await render(backend, "p-service");
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Retourbeleid vastgelegd") === true);
+    // De eerste rij is Retourbeleid vastgelegd: daarvoor bestond de notitie niet.
+    const items = await openFirstRow("brain-history-shared");
+    const item = items.find((entry) => entry.textContent?.includes("Retourbeleid"));
+    expect(item?.textContent).toContain(copy.team.restore.madeIt);
+    expect(item?.getAttribute("aria-disabled") === "true" || item?.hasAttribute("data-disabled")).toBe(true);
+    act(() => item?.click());
+    await settle(300);
+    expect(textOf()).not.toContain(copy.team.restore.body);
+    expect(restoreShared).not.toHaveBeenCalled();
+  });
+
+  it("noemt de takenlijst van het team zo, en zegt wat er met je eigen lijst gebeurt (A38, C2)", async () => {
+    const backend = demo();
+    const real = backend.brains.history;
+    vi.spyOn(backend.brains, "history").mockImplementation(async (projectId, layer) =>
+      layer === "shared" && projectId === "p-service"
+        ? [
+          { commit: "t2", author: "Een collega", at: Date.now() - 1_000, title: "Taak afgevinkt", chatId: null, files: ["taken.md"], mine: false, kind: "todo_done" },
+          { commit: "t1", author: "Een collega", at: Date.now() - 9_000, title: "Taak gedeeld", chatId: null, files: ["taken.md"], mine: false, kind: "todo_shared" },
+        ]
+        : real(projectId, layer),
+    );
+    await render(backend, "p-service");
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Taak afgevinkt") === true);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((entry) => entry.textContent?.includes(copy.brain.history.todoList))?.click());
+    await until(() => textOf().includes(copy.team.restore.todosTitle));
+    expect(textOf()).toContain(copy.team.restore.todosBody);
+  });
+
+  it("vraagt zonder naam eerst de naam, vóór de klik die iets naar het team stuurt (A37)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "author").mockResolvedValue({ author: null });
+    const restoreShared = vi.spyOn(backend.brains, "restoreShared");
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
+    await until(() => textOf().includes(copy.team.authorFirst));
+    expect(confirmButton(copy.team.restore.confirm)).toBeUndefined();
+    act(() => confirmButton(copy.team.authorAction)?.click());
+    await settle(300);
+    expect(restoreShared).not.toHaveBeenCalled();
+    expect(window.location.hash).toContain("instellingen");
+  });
+
+  it("haalt na 'iemand wijzigde deze notitie intussen' de geschiedenis opnieuw op en noemt de notitie, met een weg naar de nieuwste versie (A35)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("note_changed", "x", 409));
+    const history = vi.spyOn(backend.brains, "history");
+    vi.mocked(toast).mockClear();
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
+    await until(() => textOf().includes(copy.team.restore.body));
+    const before = history.mock.calls.length;
+    act(() => confirmButton(copy.team.restore.confirm)?.click());
+    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    await until(() => history.mock.calls.length > before);
+    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    expect(sentence).toBe(copy.team.restore.changed("Offertesjabloon"));
+    expect(options?.action?.label).toBe(copy.team.restore.viewNewest);
+  });
+
+  it("zegt offline wat er niet gebeurde, met opnieuw proberen in de melding (A62)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("offline", "x", 503));
+    vi.mocked(toast).mockClear();
+    await render(backend, "p-offertes");
+    await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
+    const items = await openFirstRow("brain-history-shared");
+    act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
+    await until(() => textOf().includes(copy.team.restore.body));
+    act(() => confirmButton(copy.team.restore.confirm)?.click());
+    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    expect(sentence).toBe(copy.team.refused.restore.offline);
+    expect(options?.action?.label).toBe(copy.team.retry);
+  });
+
+  it("maakt een hele beurt ongedaan met een eigen woord, niet 'Teruggezet' (A33)", async () => {
+    const backend = demo();
+    vi.mocked(toast).mockClear();
+    window.history.replaceState({}, "", "/");
+    await render(backend, "p-mijn-brein");
+    await until(() => document.querySelector(`[aria-label="${copy.brain.history.actions}"]`) !== null);
+    const triggers = [...document.querySelectorAll<HTMLElement>(`[aria-label="${copy.brain.history.actions}"]`)];
+    let revert: HTMLElement | undefined;
+    for (const trigger of triggers) {
+      act(() => trigger.click());
+      await until(() => document.querySelectorAll('[role="menuitem"]').length > 0);
+      revert = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes(copy.brain.revertTurn));
+      if (revert) break;
+      act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      await settle(100);
+    }
+    act(() => revert?.click());
+    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(copy.brain.reverted);
+    expect(copy.brain.revertTurn).toBe("Maak deze beurt ongedaan");
   });
 });

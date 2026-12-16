@@ -2,16 +2,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useBackend } from "~/backend/context";
-import { keys, usePersonalBrain } from "~/backend/queries";
+import { keys, useBrainAuthor, usePersonalBrain } from "~/backend/queries";
 import type { BrainHistoryEntry } from "~/backend/types";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
-import { teamErrorText } from "../tasks/team-errors";
+import { navigate } from "~/lib/router";
+
+import { isNoteChanged, teamErrorToast } from "../tasks/team-errors";
 import { useBrainAction } from "./actions";
 import { HistorySection } from "./history";
-import { noteTitle } from "./model";
+import { noteName, TODO_LIST } from "./model";
 
 /** What a click on "Zet deze notitie terug" in the shared history asks before anything goes (H3). */
 type SharedRestore = { entry: BrainHistoryEntry; path: string; seen: string };
@@ -45,27 +47,40 @@ function OwnHistory(props: { projectId: string; readOnly: boolean }) {
 /**
  * The shared history of a project (H1, H3): the team's. Putting one note back is a team action: the
  * app asks first, saying that the team gets it (P8: external), and sends what the user saw on top
- * (`seen`, A3), so a change that came in since is never undone unseen.
+ * (`seen`, A3), so a change that came in since is never undone unseen. Without a name for the team the
+ * confirmation asks for it first (A37); after "someone changed it meanwhile" the history is read again (A35).
  */
 function SharedHistory(props: { projectId: string; readOnly: boolean }) {
   const backend = useBackend();
   const client = useQueryClient();
+  const author = useBrainAuthor();
   const [asking, setAsking] = useState<SharedRestore | null>(null);
   const [busy, setBusy] = useState(false);
-  const confirm = async () => {
-    if (!asking || busy) return;
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: keys.brainHistory(props.projectId) }), client.invalidateQueries({ queryKey: keys.brains })]);
+  const restore = async (target: SharedRestore) => {
     setBusy(true);
     try {
-      await backend.brains.restoreShared(props.projectId, { commit: asking.entry.commit, path: asking.path, seen: asking.seen });
+      await backend.brains.restoreShared(props.projectId, { commit: target.entry.commit, path: target.path, seen: target.seen });
       toast(copy.team.restore.done);
     } catch (failure) {
-      toast(teamErrorText(failure), { tone: "error" });
+      if (isNoteChanged(failure)) {
+        // The note by name, and the way to its newest version: the files of the project (A35).
+        toast(copy.team.restore.changed(noteName(target.path)), {
+          tone: "error",
+          action: { label: copy.team.restore.viewNewest, onClick: () => navigate({ name: "project-files", projectId: props.projectId }) },
+        });
+      } else {
+        teamErrorToast(failure, "restore", () => void restore(target));
+      }
     } finally {
       setBusy(false);
       setAsking(null);
-      await Promise.all([client.invalidateQueries({ queryKey: keys.brainHistory(props.projectId) }), client.invalidateQueries({ queryKey: keys.brains })]);
+      await refresh();
     }
   };
+  // Known before the click (A37): without a name, the main button is the way to fill it in.
+  const authorMissing = author.data !== undefined && author.data.author === null;
+  const todos = asking?.path === TODO_LIST;
   return (
     <>
       <HistorySection
@@ -81,12 +96,15 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
         onOpenChange={(open) => {
           if (!open && !busy) setAsking(null);
         }}
-        title={copy.team.restore.title(asking ? noteTitle(asking.path) : "")}
-        body={copy.team.restore.body}
-        confirmLabel={copy.team.restore.confirm}
+        title={todos ? copy.team.restore.todosTitle : copy.team.restore.title(asking ? noteName(asking.path) : "")}
+        body={authorMissing ? copy.team.authorFirst : todos ? copy.team.restore.todosBody : copy.team.restore.body}
+        confirmLabel={authorMissing ? copy.team.authorAction : copy.team.restore.confirm}
         tone="primary"
         busy={busy}
-        onConfirm={() => void confirm()}
+        onConfirm={() => {
+          if (authorMissing) navigate({ name: "settings", group: "breinen" });
+          else if (asking && !busy) void restore(asking);
+        }}
       />
     </>
   );

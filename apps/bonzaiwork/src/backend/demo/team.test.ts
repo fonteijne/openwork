@@ -181,6 +181,14 @@ describe("demo: de twee geschiedenissen en terugzetten (H1, H3)", () => {
     await expect(backend.brains.restoreShared("p-offertes", { commit: "bestaat-niet", path: "30 Resources/Kortingsbeleid.md", seen: history[0]?.commit ?? "" })).rejects.toMatchObject({ code: "commit_not_found", status: 404 });
   });
 
+  it("weigert een wijziging terug te zetten die de notitie maakte, zoals de server (A36)", async () => {
+    const backend = demo();
+    const history = await backend.brains.history("p-offertes", "shared");
+    const first = history.at(-1);
+    if (!first || !history[0]) throw new Error("seed changed");
+    await expect(backend.brains.restoreShared("p-offertes", { commit: first.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit })).rejects.toMatchObject({ code: "would_remove", status: 409 });
+  });
+
   it.each([
     ["veranderd", "note_changed", 409],
     ["offline", "offline", 503],

@@ -92,7 +92,7 @@ describe("een zin per foutcode", () => {
   });
 
   it("zegt bij een ontbrekende naam waar je naam en e-mail invult", () => {
-    expect(teamErrorText(new BackendError("author_missing", "x", 409))).toContain("Instellingen › Breinen");
+    expect(teamErrorText(new BackendError("author_missing", "x", 409))).toContain("Instellingen › Mijn agent");
   });
 
   it("houdt bij een andere fout de eigen zin", () => {

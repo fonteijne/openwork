@@ -1245,12 +1245,13 @@ export const copy = {
     privateRepoActions: "Acties voor je eigen opslag",
     privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
-    restoreNote: "Zet deze notitie terug",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
     restoreNoteNamed: (note: string) => `Zet deze notitie terug: ${note}`,
     openChat: "Open de sessie",
-    revertTurn: "Draai deze beurt terug",
+    /** A whole turn is undone, one note is put back (W13); each keeps its own word in the toast (A33, DESIGN.md C2). */
+    revertTurn: "Maak deze beurt ongedaan",
     restored: "Teruggezet",
+    reverted: "Ongedaan gemaakt",
     // Author (app settings).
     authorTitle: "Naam in de geschiedenis",
     authorName: "Naam",
