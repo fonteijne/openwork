@@ -68,6 +68,15 @@ export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; 
   return brainChip(status);
 }
 
+/**
+ * The part of a fingerprint a person compares (a line of `ssh-keygen -l`: bits, `SHA256:…`, name, kind): the code from
+ * `SHA256:` on, as an administrator passes it on. The length, the kind of key and the server's name again say nothing
+ * to compare. A line without such a code shows whole.
+ */
+export function comparableCode(line: string): string {
+  return line.split(/\s+/).find((part) => /^(SHA256|MD5):/.test(part)) ?? line;
+}
+
 /** The codes of a server (its fingerprints) under a label: here, and for an unknown server when adding (link-field). */
 export function CodeList(props: { label: string; codes: readonly string[]; testId?: string; labelClassName?: string }) {
   return (
@@ -77,7 +86,7 @@ export function CodeList(props: { label: string; codes: readonly string[]; testI
         {props.codes.map((code) => (
           <li key={code}>
             {/* Breaks only where a part is too long, never inside the server's name. */}
-            <code className="break-words font-mono text-xs text-foreground">{code}</code>
+            <code className="break-all font-mono text-xs text-foreground">{comparableCode(code)}</code>
           </li>
         ))}
       </ul>

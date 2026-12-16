@@ -362,7 +362,8 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(document.querySelector('[data-testid="brain-error"]')?.getAttribute("aria-keyshortcuts")).toBeNull();
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-open"]')?.click());
     await until(() => document.querySelector('[data-testid="host-key-offered"]') !== null);
-    expect(document.querySelector('[data-testid="host-key-offered"]')?.textContent).toContain("SHA256:Q7dKx2");
+    // Only the code to compare, from SHA256: on (ontwerpreview rij 3).
+    expect(document.querySelector('[data-testid="host-key-offered"]')?.textContent).toBe("SHA256:Q7dKx2mVb9LrT4wNc8pHs1yFe6ZuJ3aGo5iEk0tXnRw");
     expect(document.querySelector('[data-testid="host-key-known"]')?.textContent).toContain("SHA256:eUXGG");
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-confirm"]')?.click());
     await until(() => document.querySelector('[data-testid="brain-error"]') === null);
