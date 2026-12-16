@@ -207,6 +207,16 @@ test("twee projectnamen die op dezelfde map uitkomen: de tweede wordt geweigerd;
   expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "x".repeat(80) } })).status).toBe(200);
 });
 
+test("C6: naam en e-mail komen nooit uit de instellingen van git op de computer; zonder ingestelde naam geeft de server niets mee", async () => {
+  world = await createWorld();
+  await writeFile(join(world.root, ".gitconfig"), "[user]\n\tname = Een collega\n\temail = collega@example.invalid\n");
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await hooks.start(fakeHost());
+  expect((await call("/bonzaiwork/brains/settings")).body).toEqual({ author: null, suggested: null });
+  const set = await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
+  expect(set.body).toEqual({ author: { name: "Gebruiker", email: "gebruiker@example.invalid" }, suggested: null });
+});
+
 test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren kan alleen het persoonlijke brein", async () => {
   world = await createWorld();
   hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });

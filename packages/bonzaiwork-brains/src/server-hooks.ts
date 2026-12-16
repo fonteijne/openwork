@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -193,17 +192,6 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
 
 const text = (body: Record<string, unknown>, key: string): string | null => typeof body[key] === "string" ? String(body[key]).trim() : null;
 
-/** Name and e-mail from the user's own git config, as a suggestion (plan §4.1, step 6). */
-function suggestedAuthor(environment: NodeJS.ProcessEnv): Author | null {
-  const read = (key: string) => {
-    const result = spawnSync("git", ["config", "--global", "--get", key], { env: environment, encoding: "utf8", timeout: 3_000, windowsHide: true });
-    return result.status === 0 ? result.stdout.trim() : "";
-  };
-  const name = read("user.name");
-  const email = read("user.email");
-  return name && email ? { name, email } : null;
-}
-
 /**
  * Fetching a project's shared layer (`POST /:workspaceId/shared`); it registers itself when done
  * (contract B8). `cancelled`: the shared layer was taken away while it ran (`unregister`); it then
@@ -368,7 +356,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   };
   const log: Log = (level, message, fields) => host?.log(level, message, fields);
 
-  const author = (): Author => registry.author ?? suggestedAuthor(environment) ?? { name: "BonzaiWork", email: "bonzaiwork@localhost" };
+  // Never from the git config of this computer (fase 7, C6): without a set author, BonzaiWork records as itself.
+  const author = (): Author => registry.author ?? { name: "BonzaiWork", email: "bonzaiwork@localhost" };
 
   function syncFor(record: BrainRecord, checkedOut?: ReadonlyMap<string, string>): BrainSync {
     if (!git) throw new Error("brains not started");
@@ -1239,7 +1228,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
       await registry.setAuthor({ name, email });
     }
-    return json({ author: registry.author, suggested: registry.author ? null : suggestedAuthor(environment) });
+    // `suggested` stays in the answer, always null: no name is proposed from this computer (fase 7, C6; contract R9).
+    return json({ author: registry.author, suggested: null });
   }
 
   const mcpRoutes = ["POST", "GET", "DELETE"].map((method): BrainsRoute => ({
