@@ -451,6 +451,14 @@ test("de regels die schrijven in _gedeeld en in een config afsluiten, en lezen e
   for (const open of ["read:_gedeeld/*", "read:_gedeeld", "external_directory:_gedeeld/*"]) expect(resources).not.toContain(`tool.use deny ${open}`);
 }, 20_000);
 
+test("H1: een shell-commando dat _gedeeld of de map van de app noemt, is dicht; een gewoon shell-commando niet", async () => {
+  await personalWorld([]);
+  const resources = hooks.enginePolicies().map((policy) => `${policy.action} ${policy.effect} ${policy.resource}`);
+  expect(resources).toContain("tool.use deny shell:*_gedeeld*");
+  expect(resources).toContain(`tool.use deny shell:*${join(world.root, "state-app")}*`);
+  expect(resources.filter((resource) => resource.includes("shell:"))).toEqual(["tool.use deny shell:git *", "tool.use deny shell:*_gedeeld*", `tool.use deny shell:*${join(world.root, "state-app")}*`]);
+}, 20_000);
+
 test("de map van de app, met de kopieën van de skills van het team: dicht voor schrijven, lezen zonder regel; nooit een regel die de staatmap of de klonen opent (ronde 3, H1; fase 5, R12)", async () => {
   await personalWorld([]);
   const state = join(world.root, "state-app");

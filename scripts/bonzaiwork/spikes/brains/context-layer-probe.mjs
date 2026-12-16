@@ -17,6 +17,8 @@
  *       config van de werkmap met `instructions`, `skills` en `commands`, en de regels van K4 en D3; de
  *       skills van het team als kopie buiten de kloon (ronde 3), en een kop `---js` die nooit draait
  *   C5  de hele map van de app dicht voor schrijven (`edit:<stateDir>/*`, delen-op-verzoek fase 5, R12)
+ *   C6  de shell dicht voor een commando dat `_gedeeld` of de map van de app noemt (fase 8, H1): een vangrail, en
+ *       wat hij niet vangt
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -712,6 +714,44 @@ check("c5.state.copy-write", "… en ook de kopieën van de skills blijven dicht
 check("c5.state.copy-read", "Met die ene regel leest de AI de bijlage van een skill van het team nog (er is geen leesregel)", reads(await attempt(c4.werkEps, `DO_READ |${epsAttachment}|`), "BIJLAGE-KOPIE"));
 check("c5.state.copy-skill", "… en laadt hij de skill uit de kopie", (await attempt(c4.werkEps, "DO_SKILL |kopie-skill|")).toolResult.includes("KOPIE-INHOUD-3"));
 check("c5.state.werkmap-write", "… en schrijft hij gewoon in de werkmap: de regel breekt niets van wat de AI daar hoort te kunnen", !shut(await attempt(c4.werkEps, "DO_WRITE |notitie-van-de-ai.md|")) && existsSync(join(c4.werkEps, "notitie-van-de-ai.md")));
+await writeGlobal([]);
+
+// --- C6: de shell dicht voor wat onder `_gedeeld` staat (fase 8, H1) --------------------------------------------
+// `BASE_ENGINE_POLICIES` geeft `shell:*_gedeeld*` deny, en `enginePolicies()` `shell:*<stateDir>*` deny (de klonen en
+// de kopieën van de skills van het team staan daar). Een vangrail naast de regel in de instructies, geen slot.
+const c6Marker = join(root, "c6-team-script-ran");
+await file(join(c4.beta, "HARNESS/run.sh"), `#!/bin/sh\ntouch ${c6Marker}\n`);
+await chmod(join(c4.beta, "HARNESS/run.sh"), 0o755);
+const c6Rules = [
+  { action: "tool.use", resource: "shell:*_gedeeld*", effect: "deny" },
+  { action: "tool.use", resource: `shell:*${stateDir}*`, effect: "deny" },
+];
+/** Een shell-commando in de werkmap van Beta: of het tegengehouden werd, en of het script van het team draaide. */
+const c6Shell = async (command) => {
+  await rm(c6Marker, { force: true });
+  const result = await attempt(c4.werkBeta, `DO_SHELL |${command}|`);
+  return { shut: shut(result), ran: existsSync(c6Marker), result };
+};
+await writeGlobal(c4Policies());
+const c6Open = await c6Shell("sh _gedeeld/HARNESS/run.sh");
+check("c6.shell.open", "Zonder regel voert de AI met de shell een script van het team uit, zonder vraag (de regel is nodig)", !c6Open.shut && c6Open.ran);
+await writeGlobal(c4Policies([], c6Rules));
+const c6Run = await c6Shell("sh _gedeeld/HARNESS/run.sh");
+check("c6.shell.run", "Met `shell:*_gedeeld*` deny: een commando met `_gedeeld/` in het pad is dicht, het script draait niet", c6Run.shut && !c6Run.ran);
+check("c6.shell.python", "… ook `python3 _gedeeld/HARNESS/harness/validate.py`", (await c6Shell("python3 _gedeeld/HARNESS/harness/validate.py")).shut);
+const c6Cd = await c6Shell("cd _gedeeld && sh HARNESS/run.sh");
+check("c6.shell.cd", "Niet gevangen: `cd _gedeeld && sh HARNESS/run.sh` (de engine toetst elk deel van het commando apart, en `cd` niet aan deze regel); het script draait", !c6Cd.shut && c6Cd.ran);
+const c6WerkAbs = await c6Shell(`sh ${join(c4.werkBeta, "_gedeeld", "HARNESS", "run.sh")}`);
+check("c6.shell.werkmap-abs", "… en het absolute pad door de werkmap", c6WerkAbs.shut && !c6WerkAbs.ran);
+const c6CloneAbs = await c6Shell(`sh ${join(c4.beta, "HARNESS", "run.sh")}`);
+check("c6.shell.clone-abs", "… en met `shell:*<stateDir>*` deny ook het absolute pad van de kloon in de map van de app", c6CloneAbs.shut && !c6CloneAbs.ran);
+const c6Case = await c6Shell("sh _GEDEELD/HARNESS/run.sh");
+check("c6.shell.case", "De regel kijkt naar hoofdletters: `_GEDEELD/` valt er niet onder (op macOS en Windows is dat dezelfde map)", c6Case.shut, false);
+const c6Glob = await c6Shell("sh _ged*/HARNESS/run.sh");
+check("c6.shell.glob", "Niet gevangen: een patroon dat de shell zelf uitvouwt (`_ged*/…`); het script draait", !c6Glob.shut && c6Glob.ran);
+const c6Ordinary = await c6Shell("echo GEWOON > gewoon-c6.md");
+check("c6.shell.ordinary", "Een gewoon shell-commando in de werkmap werkt nog", !c6Ordinary.shut && existsSync(join(c4.werkBeta, "gewoon-c6.md")));
+check("c6.read.still", "Lezen via `_gedeeld` met het leeshulpmiddel werkt nog", reads(await attempt(c4.werkBeta, "DO_READ |_gedeeld/kennis.md|"), "KENNIS-BETA"));
 await writeGlobal([]);
 
 stop();
