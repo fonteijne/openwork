@@ -217,6 +217,12 @@ test("C6: naam en e-mail komen nooit uit de instellingen van git op de computer;
   expect((await call("/bonzaiwork/brains/settings")).body).toEqual({ author: null });
   const set = await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
   expect(set.body).toEqual({ author: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
+  // The rule of `isAuthorEmail`: one `@`, something on both sides, no spaces. A refused address changes nothing.
+  for (const email of ["a@b@c", "geen-adres", "@example.invalid", "een collega@example.invalid"]) {
+    const refused = await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Gebruiker", email } });
+    expect([refused.status, refused.body.code]).toEqual([400, "invalid_author"]);
+  }
+  expect((await call("/bonzaiwork/brains/settings")).body).toEqual({ author: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
 });
 
 test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren kan alleen het persoonlijke brein", async () => {

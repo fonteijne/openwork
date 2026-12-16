@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
-import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { isAuthorEmail, PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer, type ContextLayerResult } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
@@ -1237,7 +1237,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const body = await readBody(request);
       const name = body ? text(body, "name") : null;
       const email = body ? text(body, "email") : null;
-      if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
+      if (!name || !email || !isAuthorEmail(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
       await registry.setAuthor({ name, email });
     }
     return json({ author: registry.author });

@@ -170,6 +170,14 @@ export const NOT_A_PLAIN_LINE = /!\[|<[A-Za-z!/?]/;
  */
 export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
 
+/**
+ * The e-mail address of the author the user sets for what goes to the team: something before and after one `@`,
+ * without spaces. The server refuses anything else; the app checks the same before it sends.
+ */
+export function isAuthorEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+$/.test(value);
+}
+
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";
