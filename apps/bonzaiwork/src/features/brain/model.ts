@@ -3,7 +3,7 @@ import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
 import { pick, problemCopy } from "~/copy/problems";
 import { relativeTime } from "~/lib/format";
-import { fileName } from "~/lib/tools";
+import { fileName, isSystemFile } from "~/lib/tools";
 
 
 // ---------------------------------------------------------------------------
@@ -90,19 +90,6 @@ export function teamOf(history: readonly BrainHistoryEntry[]): string[] {
 export function noteTitle(path: string): string {
   const name = fileName(path).replace(/\.md$/i, "").replace(/[-_]+/g, " ").trim();
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : path;
-}
-
-/**
- * Files BonzaiWork and the AI keep for themselves, never notes of the user: the system folder, the instructions
- * for the AI, the agent's own files and the team's werkwijzen (A10). Paths as a brain lays them out, also under a
- * project's werkmap.
- */
-const SYSTEM_PARTS = new Set(["_system", "HARNESS", "_meta"]);
-const SYSTEM_FILES = new Set(["AGENTS.md", "USER.md", "SOUL.md"]);
-
-export function isSystemFile(path: string): boolean {
-  const parts = path.split("/");
-  return parts.some((part) => SYSTEM_PARTS.has(part)) || SYSTEM_FILES.has(parts.at(-1) ?? "");
 }
 
 /** The notes of a history entry: what the user or the agent wrote, not the files BonzaiWork keeps (A10). */

@@ -1,8 +1,7 @@
 import type { AuditEntry, BrainHistoryEntry, Chat, ProjectFile, Routine, RoutineRunStatus } from "~/backend/types";
 import { PROJECTS_FOLDER } from "~/lib/brain-paths";
 import { startOfDay } from "~/lib/format";
-
-import { isSystemFile } from "../brain/model";
+import { isSystemFile } from "~/lib/tools";
 
 /**
  * Pure helpers of the project page (spec §10.2): which documents count as recent, the short date of a

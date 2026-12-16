@@ -4,10 +4,11 @@ import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
+import { isSystemFile } from "~/lib/tools";
 
 import { mergeAliases, methodWords } from "./harness-model";
 
-import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
+import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,

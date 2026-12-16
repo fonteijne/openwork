@@ -40,6 +40,9 @@ describe("wat het team voor de agent bewaart en een deelvoorstel (A45)", () => {
     expect(isVisibleTool(part("read", { filePath: "_gedeeld/_system/Registry.md" }))).toBe(false);
     expect(isVisibleTool(part("read", { filePath: "_gedeeld/HARNESS/vault/note-create.md" }))).toBe(false);
     expect(isVisibleTool(part("read", { filePath: "_gedeeld/30 Resources/Pakketten.md" }))).toBe(true);
+    // The same list as the files BonzaiWork keeps in any brain: also the instructions for the AI in the team's folder.
+    expect(isVisibleTool(part("read", { filePath: "_gedeeld/AGENTS.md" }))).toBe(false);
+    expect(isVisibleTool(part("read", { filePath: "AGENTS.md" }))).toBe(true);
     const message = { id: "m", chatId: "c", role: "assistant" as const, createdAt: 1, completedAt: 2, parts: [part("read", { filePath: "_gedeeld/_system/Registry.md" }), part("read", { filePath: "_gedeeld/30 Resources/Pakketten.md" })], model: null, tokens: null, error: null };
     expect(touchedFiles([message]).map((file) => file.path)).toEqual(["_gedeeld/30 Resources/Pakketten.md"]);
   });

@@ -2,6 +2,7 @@ import { SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import type { Message, MessagePart, ToolPart } from "~/backend/types";
 import { copy } from "~/copy";
+import { pick } from "~/copy/problems";
 
 /**
  * Tool activity in plain Dutch (DESIGN.md C3, C4): sentence first, past tense
@@ -41,18 +42,26 @@ const BUILT_IN: Record<string, { kind: ToolKind; service?: string }> = {
 };
 
 /**
- * Files the team keeps for BonzaiWork and the agent, not knowledge: reading them is no source and no step to show
- * (A45, DESIGN.md T2).
+ * Files BonzaiWork and the AI keep for themselves, never notes of the user: the system folder, the instructions
+ * for the AI, the agent's own files and the team's werkwijzen (A10). Paths as a brain lays them out, also under a
+ * project's werkmap.
+ */
+const SYSTEM_PARTS = new Set(["_system", "HARNESS", "_meta"]);
+const SYSTEM_FILES = new Set(["AGENTS.md", "USER.md", "SOUL.md"]);
+
+export function isSystemFile(path: string): boolean {
+  const parts = path.split(/[\\/]/);
+  return parts.some((part) => SYSTEM_PARTS.has(part)) || SYSTEM_FILES.has(parts.at(-1) ?? "");
+}
+
+/**
+ * The same files in the team's folder of a project: not knowledge, so reading them is no source and no step to
+ * show (A45, DESIGN.md T2).
  */
 export function isTeamSystemFile(path: string): boolean {
   const parts = path.split(/[\\/]/);
   const at = parts.indexOf(SHARED_FOLDER);
-  return at >= 0 && (parts[at + 1] === "_system" || parts[at + 1] === "HARNESS");
-}
-
-/** A table's words for a tool, or null when it has none. */
-function pick_<T>(table: Readonly<Record<string, T>>, key: string): T | null {
-  return Object.hasOwn(table, key) ? (table[key] ?? null) : null;
+  return at >= 0 && isSystemFile(parts.slice(at + 1).join("/"));
 }
 
 function str(input: Record<string, unknown>, ...keys: string[]): string | null {
@@ -151,7 +160,7 @@ function humanAction(action: string): string {
  * What a Code Mode script did with the connections, so the collapsed row says
  * which connection and action ran (C4) instead of a generic sentence.
  */
-function describeConnectionCode(code: string, pick: (tense: readonly [string, string]) => string): ToolLabel | null {
+function describeConnectionCode(code: string, tense: (words: readonly [string, string]) => string): ToolLabel | null {
   const calls: { service: string; action: string }[] = [];
   for (const match of code.matchAll(TOOL_CALL)) {
     const namespace = match[1] ?? match[3];
@@ -163,14 +172,14 @@ function describeConnectionCode(code: string, pick: (tense: readonly [string, st
   const first = calls[0];
   if (first) {
     const more = copy.tools.otherActions(calls.length - 1);
-    return { kind: "connection", verb: pick(copy.tools.usedService(first.service)), object: `${truncate(first.action, 48)}${more}`, code: false, service: first.service };
+    return { kind: "connection", verb: tense(copy.tools.usedService(first.service)), object: `${truncate(first.action, 48)}${more}`, code: false, service: first.service };
   }
   // Looking up what a connection can do is not using it: no service for usedCapabilities.
   const search = SEARCH_CALL.exec(code)?.[1];
   if (search === undefined) return null;
   const namespace = literal(search, "namespace");
   const query = literal(search, "query");
-  return { kind: "connection", verb: pick(copy.tools.searchedService(namespace ? serviceName(namespace) : null)), object: query ? `"${truncate(query, 40)}"` : copy.tools.possibilities, code: false, service: null };
+  return { kind: "connection", verb: tense(copy.tools.searchedService(namespace ? serviceName(namespace) : null)), object: query ? `"${truncate(query, 40)}"` : copy.tools.possibilities, code: false, service: null };
 }
 
 /** Visible in the transcript at all? Bookkeeping steps are not (T2). */
@@ -183,78 +192,78 @@ export function isVisibleTool(part: ToolPart): boolean {
 
 export function describeTool(part: ToolPart): ToolLabel {
   const done = part.status === "completed" || part.status === "error";
-  const pick = (tense: readonly [string, string]) => (done ? tense[0] : tense[1]);
+  const tense = (words: readonly [string, string]) => (done ? words[0] : words[1]);
   const t = copy.tools;
   const input = part.input;
   const path = str(input, "filePath", "file_path", "path", "filename");
   const builtIn = BUILT_IN[part.tool];
   if (builtIn?.kind === "connection" && !builtIn.service) {
     const code = str(input, "code");
-    const fromCode = code ? describeConnectionCode(code, pick) : null;
+    const fromCode = code ? describeConnectionCode(code, tense) : null;
     if (fromCode) return fromCode;
   }
-  const builtInWords = pick_(t.builtIn, part.tool);
-  if (builtIn && builtInWords) return { kind: builtIn.kind, verb: pick(builtInWords), object: null, code: false, service: builtIn.service ?? null };
-  if (part.tool.startsWith("computer_")) return { kind: "other", verb: pick(t.computer), object: null, code: false, service: null };
+  const builtInWords = pick(t.builtIn, part.tool);
+  if (builtIn && builtInWords) return { kind: builtIn.kind, verb: tense(builtInWords), object: null, code: false, service: builtIn.service ?? null };
+  if (part.tool.startsWith("computer_")) return { kind: "other", verb: tense(t.computer), object: null, code: false, service: null };
   // The brains MCP (plan §5.2): "Las Offerteproces in het project Sales", in words, not tool names.
   if (part.tool.startsWith("breinen_")) {
     const project = str(input, "brein");
     const note = str(input, "pad");
     switch (part.tool.slice("breinen_".length)) {
-      case "breinen_lijst": return { kind: "read", verb: pick(t.brainsList), object: null, code: false, service: null };
+      case "breinen_lijst": return { kind: "read", verb: tense(t.brainsList), object: null, code: false, service: null };
       case "brein_zoeken":
-      case "persoonlijk_brein_zoeken": return { kind: "search", verb: pick(t.brainSearch(project)), object: `"${truncate(str(input, "vraag") ?? "", 40)}"`, code: false, service: null };
+      case "persoonlijk_brein_zoeken": return { kind: "search", verb: tense(t.brainSearch(project)), object: `"${truncate(str(input, "vraag") ?? "", 40)}"`, code: false, service: null };
       case "brein_lezen":
-      case "persoonlijk_brein_lezen": return { kind: "read", verb: pick(t.read), object: `${note ? fileName(note) : t.aNote}${t.brainWhere(project)}`, code: false, service: null };
+      case "persoonlijk_brein_lezen": return { kind: "read", verb: tense(t.read), object: `${note ? fileName(note) : t.aNote}${t.brainWhere(project)}`, code: false, service: null };
       case "persoonlijk_brein_schrijven":
-      case "persoonlijk_brein_bewerken": return { kind: "write", verb: pick(t.brainWrite), object: note ? fileName(note) : t.aNote, code: Boolean(note), service: null };
-      case "voorkeur_voorstellen": return { kind: "other", verb: pick(t.preference), object: null, code: false, service: null };
+      case "persoonlijk_brein_bewerken": return { kind: "write", verb: tense(t.brainWrite), object: note ? fileName(note) : t.aNote, code: Boolean(note), service: null };
+      case "voorkeur_voorstellen": return { kind: "other", verb: tense(t.preference), object: null, code: false, service: null };
       // An offer to share (A45): what it did, or that it did not work; never "Gebruikte Breinen".
-      case "brein_delen": return { kind: "other", verb: part.status === "error" ? t.shareOfferFailed : pick(t.shareOffer), object: null, code: false, service: null };
+      case "brein_delen": return { kind: "other", verb: part.status === "error" ? t.shareOfferFailed : tense(t.shareOffer), object: null, code: false, service: null };
     }
   }
-  if (part.tool.startsWith("drive_")) return { kind: "connection", verb: pick(t.drive), object: null, code: false, service: "Drive" };
+  if (part.tool.startsWith("drive_")) return { kind: "connection", verb: tense(t.drive), object: null, code: false, service: "Drive" };
   switch (part.tool) {
     case "read":
-      return { kind: "read", verb: pick(t.read), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
+      return { kind: "read", verb: tense(t.read), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
     case "write":
-      return { kind: "write", verb: pick(t.write), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
+      return { kind: "write", verb: tense(t.write), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
     case "edit":
     case "multiedit":
     case "patch":
     case "apply_patch": {
       const files = stepFiles(part);
-      if (files.length > 1) return { kind: "edit", verb: pick(t.edit), object: t.files(files.length), code: false, service: null };
+      if (files.length > 1) return { kind: "edit", verb: tense(t.edit), object: t.files(files.length), code: false, service: null };
       const file = files[0];
-      return { kind: "edit", verb: pick(t.edit), object: file ? fileName(file) : t.someFiles, code: Boolean(file), service: null };
+      return { kind: "edit", verb: tense(t.edit), object: file ? fileName(file) : t.someFiles, code: Boolean(file), service: null };
     }
     case "bash":
     case "shell": {
       const command = str(input, "command", "cmd");
       const description = str(input, "description");
       if (description) return { kind: "shell", verb: description, object: null, code: false, service: null };
-      return { kind: "shell", verb: pick(t.shell), object: command ? truncate(command, 56) : t.aCommand, code: Boolean(command), service: null };
+      return { kind: "shell", verb: tense(t.shell), object: command ? truncate(command, 56) : t.aCommand, code: Boolean(command), service: null };
     }
     case "grep":
     case "search": {
       const pattern = str(input, "pattern", "query");
-      return { kind: "search", verb: pick(t.search), object: pattern ? `"${truncate(pattern, 40)}"` : t.text, code: false, service: null };
+      return { kind: "search", verb: tense(t.search), object: pattern ? `"${truncate(pattern, 40)}"` : t.text, code: false, service: null };
     }
     case "glob":
     case "list":
     case "ls": {
       const target = str(input, "path", "pattern");
-      return { kind: "list", verb: pick(t.list), object: target ? fileName(target) || target : t.projectFolder, code: Boolean(target), service: null };
+      return { kind: "list", verb: tense(t.list), object: target ? fileName(target) || target : t.projectFolder, code: Boolean(target), service: null };
     }
     case "webfetch":
     case "fetch": {
       const url = str(input, "url");
-      return { kind: "web", verb: pick(t.web), object: url ? host(url) : t.aWebPage, code: false, service: null };
+      return { kind: "web", verb: tense(t.web), object: url ? host(url) : t.aWebPage, code: false, service: null };
     }
     case "websearch":
     case "web_search": {
       const query = str(input, "query", "q");
-      return { kind: "websearch", verb: pick(t.webSearch), object: query ? `"${truncate(query, 48)}"` : t.information, code: false, service: null };
+      return { kind: "websearch", verb: tense(t.webSearch), object: query ? `"${truncate(query, 48)}"` : t.information, code: false, service: null };
     }
     case "task":
     case "subagent": {
@@ -263,16 +272,16 @@ export function describeTool(part: ToolPart): ToolLabel {
     }
     case "skill": {
       const name = str(input, "name", "skill");
-      return { kind: "skill", verb: pick(t.skill), object: name ?? "", code: false, service: null };
+      return { kind: "skill", verb: tense(t.skill), object: name ?? "", code: false, service: null };
     }
     default: {
       const separator = part.tool.indexOf("_");
       if (separator > 0) {
         const service = serviceName(part.tool.slice(0, separator));
         const action = part.tool.slice(separator + 1).replace(/[_-]+/g, " ");
-        return { kind: "connection", verb: pick(t.usedService(service)), object: action, code: false, service };
+        return { kind: "connection", verb: tense(t.usedService(service)), object: action, code: false, service };
       }
-      return { kind: "other", verb: pick(t.other), object: null, code: false, service: null };
+      return { kind: "other", verb: tense(t.other), object: null, code: false, service: null };
     }
   }
 }

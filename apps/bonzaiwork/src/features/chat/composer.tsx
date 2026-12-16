@@ -17,10 +17,9 @@ import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { chordLabel } from "~/lib/platform";
 import { readLocal, writeLocal } from "~/lib/storage";
-import { fileName } from "~/lib/tools";
+import { fileName, isSystemFile } from "~/lib/tools";
 
 import { isShareCommand } from "../brain/harness-model";
-import { isSystemFile } from "../brain/model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
 

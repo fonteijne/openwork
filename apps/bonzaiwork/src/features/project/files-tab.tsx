@@ -15,9 +15,8 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { projectRelativePath } from "~/lib/file-links";
 import { relativeTime } from "~/lib/format";
-import { fileName, touchedFiles } from "~/lib/tools";
+import { fileName, isSystemFile, touchedFiles } from "~/lib/tools";
 
-import { isSystemFile } from "../brain/model";
 import { useOpenedFile, useOpenProjectFile } from "../chat/file-link";
 import { documentTitle, isMarkdownPath } from "../chat/session-model";
 import { absoluteFilePath, useFileContent } from "../chat/sidecar";
