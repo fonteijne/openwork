@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 
 import { brainPaths, HARNESS_VERSION, harnessItems, type HarnessItemKind } from "@bonzaiwork/harness";
 
-import { commandRunsShell, frontmatter, headFields } from "./trust.ts";
+import { frontmatter, headFields, othersText } from "./trust.ts";
 
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md §1.3, fase 4 PR A): the
@@ -129,36 +129,30 @@ export function withSoul(agent: string, soul: string | null): string {
  * because every chat runs in it or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): the one
  * place of that rule, with the harness and without it.
  */
-export async function personalGiven(items: readonly HarnessView[], personalByEngine: boolean): Promise<{ skills: Record<string, string>; commands: Record<string, string> }> {
+export async function personalGiven(items: readonly HarnessView[], personalByEngine: boolean, texts: ReadonlyMap<string, string> = new Map()): Promise<{ skills: Record<string, string>; commands: Record<string, string> }> {
   const skills: Record<string, string> = {};
   const commands: Record<string, string> = {};
   if (personalByEngine) return { skills, commands };
   for (const item of items) {
     if (item.kind === "skill") skills[item.name] = item.path;
-    else if (item.kind === "command") commands[item.name] = await readFile(item.path, "utf8").catch(() => "");
+    else if (item.kind === "command") commands[item.name] = texts.get(item.path) ?? await readFile(item.path, "utf8").catch(() => "");
   }
   return { skills, commands };
 }
 
 /**
- * The user's own items that go to the engine (fase 8, M1): never a command under the name of a shipped one (also a
- * second name such as `share`): a chat could write one that then stands in for `/delen` in every project; and never a
- * command that would run the shell, with the check for text of the team (`commandRunsShell`). Skills as they are.
+ * The user's own command that the server does not give the engine (fase 8, M1): one under the name of a shipped command,
+ * in any letters (also a second name such as `share`), which would stand in for `/delen` in every project; and one that
+ * does not pass the check for text of the team (`othersText`: a shell call, a reference to a file, a config variable).
  */
-async function ownUsable(items: readonly HarnessView[], shipped: ReadonlySet<string>): Promise<HarnessView[]> {
-  const usable: HarnessView[] = [];
-  for (const item of items) {
-    if (item.kind === "command" && (shipped.has(item.name) || commandRunsShell(await readFile(item.path, "utf8").catch(() => "")))) continue;
-    usable.push(item);
-  }
-  return usable;
-}
+const ownRefused = (name: string, text: string, shipped: ReadonlySet<string>): boolean => shipped.has(name.toLowerCase()) || othersText(text) !== null;
 
 /**
- * Bundled items, then the user's own (`ownUsable`): a later source wins a name clash, except a command's. `personalByEngine`: the
- * engine finds the personal brain's own skills and commands itself, because every chat runs in it
- * or below it (`engineFindsPersonal`, delen-op-verzoek fase 4): they are listed in `items`, and a
- * bundled item of the same name still makes way, but they are not linked or copied a second time.
+ * Bundled items, then the user's own: a later source wins a name clash, except where the server gives the user's own
+ * commands and refuses one (`ownRefused`). `personalByEngine`: the engine finds the personal brain's own skills and
+ * commands itself, because every chat runs in it or below it (`engineFindsPersonal`, delen-op-verzoek fase 4), and runs
+ * them whatever the server does (context-layer-probe C7): they are listed in `items` as they are, a bundled item of the
+ * same name makes way, and they are not linked or copied a second time.
  */
 export async function composeHarness(input: { stateDirectory: string; personalRoot: string | null; soul?: string | null; personalByEngine?: boolean }): Promise<ComposedHarness> {
   const root = await materializeHarness(input.stateDirectory);
@@ -174,8 +168,13 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
     else if (item.kind === "command") commands[item.name] = item.files.get(`${item.name}.md`) ?? "";
     else agents[item.name] = withSoul(item.files.get(`${item.name}.md`) ?? "", input.soul ?? null);
   }
-  const shipped = new Set(harnessItems().filter((item) => item.kind === "command").map((item) => item.name));
-  const own = input.personalRoot ? await ownUsable(await personalItems(input.personalRoot), shipped) : [];
+  const byEngine = input.personalByEngine ?? false;
+  const shipped = new Set(Object.keys(commands).map((name) => name.toLowerCase()));
+  const found = input.personalRoot ? await personalItems(input.personalRoot) : [];
+  const texts = new Map(await Promise.all(found.filter((item) => item.kind === "command").map(async (item): Promise<[string, string]> => [item.path, await readFile(item.path, "utf8").catch(() => "")])));
+  // Where the engine finds the personal brain itself, it runs the user's own command whatever the server does
+  // (context-layer-probe C7): the list says so. Elsewhere only what the server may give counts (`ownRefused`).
+  const own = byEngine ? found : found.filter((item) => item.kind !== "command" || !ownRefused(item.name, texts.get(item.path) ?? "", shipped));
   for (const view of own) {
     const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
     if (index >= 0) items.splice(index, 1);
@@ -183,7 +182,7 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
     if (view.kind === "skill") delete skills[view.name];
     else if (view.kind === "command") delete commands[view.name];
   }
-  const given = await personalGiven(own, input.personalByEngine ?? false);
+  const given = await personalGiven(own, byEngine, texts);
   Object.assign(skills, given.skills);
   Object.assign(commands, given.commands);
   items.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
