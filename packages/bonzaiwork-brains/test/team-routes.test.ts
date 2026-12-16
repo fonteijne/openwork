@@ -274,6 +274,24 @@ test("terugzetten: alleen een wijziging met één ouder die deze notitie raakte;
   expect(await onTeam()).toBe(top);
 });
 
+test("terugzetten beslist nothing_to_restore op de tekst van het team na het bijwerken, niet op een kloon die achterloopt (N3)", async () => {
+  await started();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_TWO }, "Plan bijgewerkt");
+  const [planChange] = await sharedHistory();
+  const restore = (seen: string) => call("/bonzaiwork/brains/ws_alfa/shared/restore", { method: "POST", body: { commit: planChange.commit, path: "notities/plan.md", seen } });
+  // The team put the note back meanwhile; the clone does not know yet: the note is already as it was.
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": PLAN_ONE }, "Plan terug");
+  const top = await onTeam();
+  expect(await restore(planChange.commit)).toMatchObject({ status: 409, body: { code: "nothing_to_restore" } });
+  expect(await onTeam()).toBe(top);
+  // The clone says "already so", but the team changed the note after that: that is a change, not nothing to do.
+  const [back] = await sharedHistory();
+  await commitAs("Een collega", "collega@example.invalid", { "notities/plan.md": "# Plan\n\nDerde versie.\n" }, "Nog eens");
+  const third = await onTeam();
+  expect(await restore(back.commit)).toMatchObject({ status: 409, body: { code: "note_changed" } });
+  expect(await onTeam()).toBe(third);
+});
+
 test("terugzetten toetst de hele oude versie, maar witruimte aan het eind van een regel die het team zo had houdt haar niet tegen (M3)", async () => {
   await started();
   const fake = `sk-${"NEP".repeat(10)}`;

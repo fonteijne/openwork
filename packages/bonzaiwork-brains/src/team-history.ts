@@ -73,7 +73,7 @@ export async function brainHistory(input: {
  * from the team's history (`teamVersion`), never from the request; it goes only when the team's text is still what it
  * was at the check, so a colleague who changed the note after `seen`, or pushes after the check, stops it
  * (`409 note_changed`). `commit` must be a change with one parent that changed this note, else `404 commit_not_found`
- * (M5); is the note already as it was then, `409 nothing_to_restore`. Never a whole change, never removing a file.
+ * (M5); is the team's note, brought up to date, already as it was then, `409 nothing_to_restore`. Never a whole change, never removing a file.
  * `200 {commit}`, or the error codes of an action. The layer is brought up to date once, by `share` (`shareToTeam`):
  * what a colleague sent before that is in the text `apply` compares.
  */
@@ -104,14 +104,19 @@ export async function restoreSharedNote(input: {
     case "found": break;
   }
   const { text, current, there } = version;
-  if (there && current === text) return error(409, "nothing_to_restore", "The note is already as it was before this commit.");
+  // Decided on the team's text after bringing the layer up to date, where the action is applied (N3).
+  const found = { already: false };
   const result = await input.share({
     kind: "note_restored",
     path,
     // Only on the text that was checked: anything else is a change by someone after the check.
-    apply: (now) => ((there ? current !== null && now === current : now === null) ? text : null),
+    apply: (now) => {
+      found.already = now === text;
+      return !found.already && (there ? current !== null && now === current : now === null) ? text : null;
+    },
   });
   if (result.ok) return { status: 200, body: { commit: result.commit } };
+  if (found.already && result.reason === "changed") return error(409, "nothing_to_restore", "The note is already as it was before this commit.");
   const failed = teamActionError(result, "note_changed");
   return error(failed.status, failed.code, `Not restored: ${result.reason}.`);
 }
