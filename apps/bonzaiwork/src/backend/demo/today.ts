@@ -236,10 +236,9 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     const read = parseTodoLine(line);
     if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamFailure("refused", "content");
     if (NOT_A_PLAIN_LINE.test(line)) throw teamFailure("refused", "content");
-    const switched = todoSwitchError(input.search);
-    // A refusal of the line comes already in the preview, as on the server (G94: one set of rules for both). The other
-    // switches (`?taak=offline` and the like) fail the share itself.
-    if (switched && (step === "share" || switched.code.startsWith("refused"))) throw switched;
+    // What `?taak=` asks for: in the preview only a refusal of the line, as on the server (G94).
+    const switched = todoSwitchError(input.search, step === "preview" ? "preview" : "act");
+    if (switched) throw switched;
     return { own, project, line };
   };
   /** A team action without a card: what `?taak=` asks for, else what the server checks first. */

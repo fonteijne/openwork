@@ -107,8 +107,12 @@ function hostChanged(hostKeys: HostKeys): Partial<BrainStatus> {
   return { state: "error", errorCode: "host_changed", errorData: { hostKeys }, error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." };
 }
 
-/** What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. */
-const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus> }> = {
+/**
+ * What a `?brein=` switch changes: the shared layer of "Offertes 2026" or Mijn agent itself. `server` is how the demo's
+ * server answers about a changed key (G96): it offers yet another key at the confirmation (`other_key`), or checks the
+ * keys for a few seconds first (`checking`).
+ */
+const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<BrainStatus>; server?: "other_key" | "checking" }> = {
   conflict: {
     on: "personal",
     // Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31).
@@ -116,7 +120,8 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   },
   // The same codes as the server (B1.3); `error` is the server's sentence, which the app only shows behind "Technische details".
   offline: { on: "shared", patch: { state: "offline", errorCode: "offline", error: SHARED_LAYER_MESSAGES.offline } },
-  fout: { on: "shared", patch: { state: "error", errorCode: "host_changed", error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." } },
+  // A changed key the server could not check (`errorData` stays null, G96).
+  fout: { on: "shared", patch: { ...hostChanged(DEMO_HOST_KEYS), errorData: null } },
   instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
   // Something like a password in Mijn agent's notes: the card offers "Vraag de agent" (A67, G10).
   geheim: {
@@ -128,17 +133,14 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
     },
   },
   // A server that presents itself with another key (G96): `sleutel` for the team knowledge of "Offertes 2026",
-  // `sleutel-eigen` for Mijn agent's own place online, `sleutel-anders` (the server offers yet another key at the
-  // confirmation: host_key_mismatch), `sleutel-leeg` (it offers none: nothing to confirm), `sleutel-al` (the key had not
-  // changed after all: host_not_changed), `sleutel-nagaan` (the server checks the keys for a few seconds first) and
-  // `sleutel-onbekend` (it could not check them).
+  // `sleutel-eigen` for Mijn agent's own place online, `sleutel-anders` (yet another key at the confirmation:
+  // host_key_mismatch), `sleutel-leeg` (no key offered: nothing to confirm) and `sleutel-nagaan` (the keys are checked
+  // for a few seconds first). `fout` is a change the server could not check.
   sleutel: { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
   "sleutel-eigen": { on: "personal", patch: { ...hostChanged(DEMO_HOST_KEYS), remote: "git@gitlab.com:bonzai-demo/mijn-agent.git" } },
-  "sleutel-anders": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
+  "sleutel-anders": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS), server: "other_key" },
   "sleutel-leeg": { on: "shared", patch: hostChanged({ ...DEMO_HOST_KEYS, offered: [] }) },
-  "sleutel-al": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
-  "sleutel-nagaan": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS) },
-  "sleutel-onbekend": { on: "shared", patch: { ...hostChanged(DEMO_HOST_KEYS), errorData: null } },
+  "sleutel-nagaan": { on: "shared", patch: hostChanged(DEMO_HOST_KEYS), server: "checking" },
   achter: { on: "shared", patch: { state: "behind", behind: 2 } },
   bezig: { on: "shared", patch: { state: "syncing" } },
 };
@@ -317,6 +319,7 @@ export type DemoBrainsApi = Backend["brains"] & {
 export function createDemoBrains(input: { now: number; storageKey: string; search: string; empty: boolean; projectPath: (projectId: string) => string | null }): DemoBrainsApi {
   const params = new URLSearchParams(input.search);
   const switchState = params.get("brein");
+  const server = SWITCHES[switchState ?? ""]?.server ?? null;
   const shareSwitch = params.get("delen");
   const noAuthor = params.get("taak") === "geen-auteur";
   // What the server found at its start in its own files (G82, G89); `kwijt` also starts without any brain, like the server.
@@ -360,7 +363,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const view = (projectId: string): BrainStatus => {
     const { path: _path, ...status } = brain(projectId);
     // Like the server, the keys are checked in the background first: until then `errorData` is null (G96).
-    if (switchState === "sleutel-nagaan" && status.errorCode === "host_changed" && Date.now() - input.now < HOST_CHECK_MS) return structuredClone({ ...status, errorData: null });
+    if (server === "checking" && status.errorCode === "host_changed" && Date.now() - input.now < HOST_CHECK_MS) return structuredClone({ ...status, errorData: null });
     return structuredClone(status);
   };
   /** The personal brain whose project exists (a brain without its project is not listed). */
@@ -544,7 +547,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       const host = `host:${url.split("/")[2] ?? url}`;
       // Like the server: only a server BonzaiWork has no key for yet (a second click, a second window).
-      if (state.verified[host]) throw new BackendError("host_known", copy.errors.server.host_known, 409);
+      if (state.verified[host]) throw new BackendError("host_known", copy.errors.server.refused(409), 409);
       state.verified[host] = true;
       save();
     },
@@ -557,13 +560,10 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         Object.assign(found, { state: "synced", errorCode: null, errorData: null, error: null, lastSyncAt: Date.now() });
         save();
       };
-      if (!keys || switchState === "sleutel-al") {
-        // Nothing ever happens by itself: the key had not changed, the status is read again.
-        if (keys) settle();
-        return { kind: "not_changed" };
-      }
-      // `?brein=sleutel-anders`: the server offers yet another key than the card showed; nothing changes.
-      if (switchState === "sleutel-anders" && keys.offered[0] !== DEMO_OTHER_KEY) {
+      // Nothing ever happens by itself: a key that had not changed is read again.
+      if (!keys) return { kind: "not_changed" };
+      // The server offers yet another key than the card showed; nothing changes.
+      if (server === "other_key" && keys.offered[0] !== DEMO_OTHER_KEY) {
         found.errorData = { hostKeys: { ...keys, offered: [DEMO_OTHER_KEY] } };
         save();
         return { kind: "mismatch", offered: [DEMO_OTHER_KEY] };

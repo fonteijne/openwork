@@ -58,7 +58,6 @@ export const serverErrorCopy = {
   link_empty: "Plak de link die je van je beheerder kreeg.",
   link_unsupported: "Deze link werkt niet. Plak de link die je van je beheerder kreeg; hij begint met https://",
   link_credentials: "In deze link staat een wachtwoord. Plak de link zonder wachtwoord; je beheerder kan je helpen.",
-  host_known: "BonzaiWork kent deze server al. Test de link opnieuw.",
   host_key_mismatch: "De server meldt zich nu anders dan toen je hem vertrouwde. Test de link opnieuw, en vraag je beheerder of dat klopt.",
   personal_exists: "Je hebt Mijn agent al.",
   chat_running: "Er loopt nog een gesprek. Wacht tot dat klaar is en probeer het opnieuw.",

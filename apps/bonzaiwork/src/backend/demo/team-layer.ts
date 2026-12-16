@@ -38,12 +38,16 @@ export function authorMissingError(): BackendError {
   return new BackendError("author_missing", copy.errors.server.author_missing, 409);
 }
 
-const TODO_SWITCH: Record<string, () => BackendError> = {
-  veranderd: () => teamError("todo_changed"),
-  offline: () => teamFailure("offline"),
-  "geen-auteur": authorMissingError,
-  geweigerd: () => teamFailure("refused", "secret"),
-  "geen-laag": () => teamFailure("no_layer"),
+/**
+ * `inPreview`: the share's preview refuses it already, as the server does with a refusal of the line (G94: one set of
+ * rules for both); the other switches fail the share itself.
+ */
+const TODO_SWITCH: Record<string, { error: () => BackendError; inPreview: boolean }> = {
+  veranderd: { error: () => teamError("todo_changed"), inPreview: false },
+  offline: { error: () => teamFailure("offline"), inPreview: false },
+  "geen-auteur": { error: authorMissingError, inPreview: false },
+  geweigerd: { error: () => teamFailure("refused", "secret"), inPreview: true },
+  "geen-laag": { error: () => teamFailure("no_layer"), inPreview: false },
 };
 
 const RESTORE_SWITCH: Record<string, () => BackendError> = {
@@ -51,9 +55,10 @@ const RESTORE_SWITCH: Record<string, () => BackendError> = {
   offline: () => teamFailure("offline"),
 };
 
-/** The failure `?taak=` asks for, or null. */
-export function todoSwitchError(search: string): BackendError | null {
-  return TODO_SWITCH[new URLSearchParams(search).get("taak") ?? ""]?.() ?? null;
+/** The failure `?taak=` asks for, or null; `step` "preview" only the ones the preview of a share gives already. */
+export function todoSwitchError(search: string, step: "preview" | "act" = "act"): BackendError | null {
+  const found = TODO_SWITCH[new URLSearchParams(search).get("taak") ?? ""];
+  return found && (step === "act" || found.inPreview) ? found.error() : null;
 }
 
 /** The failure `?terugzetten=` asks for, or null. */

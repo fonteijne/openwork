@@ -411,15 +411,13 @@ describe("demo: een server met een andere sleutel (G96)", () => {
     expect(await api.confirmHostKey("p-offertes", answer.offered)).toMatchObject({ kind: "confirmed" });
   });
 
-  it("?brein=sleutel-al: de sleutel was niet veranderd", async () => {
-    const api = brainsFor("?brein=sleutel-al");
-    expect(await api.confirmHostKey("p-offertes", ["x"])).toEqual({ kind: "not_changed" });
-    expect((await offertes(api))?.status.errorCode).toBeNull();
+  it("zegt bij een sleutel die niet veranderde dat er niets te bevestigen is", async () => {
+    expect(await brainsFor("").confirmHostKey("p-offertes", ["x"])).toEqual({ kind: "not_changed" });
   });
 
-  it("?brein=sleutel-leeg: niets aangeboden; ?brein=sleutel-onbekend: niet na te gaan", async () => {
+  it("?brein=sleutel-leeg: niets aangeboden; ?brein=fout: niet na te gaan", async () => {
     expect((await offertes(brainsFor("?brein=sleutel-leeg")))?.status.errorData?.hostKeys?.offered).toEqual([]);
-    expect((await offertes(brainsFor("?brein=sleutel-onbekend")))?.status.errorData).toBeNull();
+    expect((await offertes(brainsFor("?brein=fout")))?.status.errorData).toBeNull();
   });
 
   it("weigert een server te vertrouwen die al bekend is (host_known)", async () => {
