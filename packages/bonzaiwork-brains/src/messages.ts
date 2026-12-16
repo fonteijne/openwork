@@ -140,10 +140,10 @@ export const SHARE_MESSAGES = {
   proposed: (count: number, project: string) => `De deelkaart staat bij de gebruiker (${count === 1 ? "één notitie" : `${count} notities`} voor het team van ${project}). Stop nu. Schrijf niets meer en zeg niet dat het gedeeld is: dat gebeurt pas als de gebruiker klikt.`,
   noSession: "Ik weet niet uit welke chat dit komt; delen lukt nu niet.",
   // What the AI says on to the user (B1.12): the word of the app for the team's knowledge (C4), and the place as the app names it.
-  noLayer: "Dit project deelt nog geen teamkennis. Zeg de gebruiker dat hij teamkennis kan toevoegen in de instellingen van het project, bij Brein.",
+  noLayer: "Dit project deelt nog geen teamkennis. Zeg de gebruiker dat hij teamkennis kan toevoegen in de instellingen van het project, bij Teamkennis.",
   readOnly: "Op dit apparaat kun je niet delen.",
   busy: "Er wordt al iets gedeeld uit deze chat; wacht tot dat klaar is.",
-  unreadable: "De teamkennis van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij kijkt in de instellingen van het project, bij Brein.",
+  unreadable: "De teamkennis van dit project kan nu niet gelezen worden. Zeg de gebruiker dat hij kijkt in de instellingen van het project, bij Teamkennis.",
   refused: (problems: readonly string[]) => `Niet aangeboden; er staat geen kaart bij de gebruiker:\n${problems.map((problem) => `- ${problem}`).join("\n")}\nLos op wat je binnen de keuze van de gebruiker kunt oplossen en bied dan alles opnieuw aan met brein_delen; laat niets weg wat de gebruiker koos. Wat je zo niet kunt oplossen, zeg je de gebruiker in deze woorden, en dan stop je.`,
   title: {
     empty: "Geef een titel: één regel die zegt wat je deelt.",

@@ -658,7 +658,7 @@ test("wat de AI de gebruiker zegt, wijst naar de plek zoals de app hem noemt en 
   for (const sentence of [SHARE_MESSAGES.noLayer, SHARE_MESSAGES.unreadable]) {
     expect(sentence).not.toMatch(/tabblad|gedeelde laag/);
     expect(sentence).toContain("teamkennis");
-    expect(sentence).toContain("in de instellingen van het project, bij Brein");
+    expect(sentence).toContain("in de instellingen van het project, bij Teamkennis");
   }
   // A chat in a project without a layer (here: no project known for it): `brein_delen` answers with that sentence.
   const setup_ = await setup();

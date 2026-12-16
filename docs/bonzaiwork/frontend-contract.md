@@ -631,7 +631,7 @@ een uitkomst geeft de server geen zin (de app maakt ze).
 | `skipped[]` | `{ kind, name }` | Een skill of commando van het team dat niet geladen wordt. Waarom (het voert iets uit, het is geen gewone tekst, te groot of te veel, een ongeldige of bezette naam, een skill zonder `SKILL.md`) staat alleen in de log van de server, met de reden als code; de tests van `context-layer.ts` bewaken die regels |
 
 Zinnen die de AI aan de gebruiker doorgeeft (`SHARE_MESSAGES.noLayer`, `.unreadable` in `messages.ts`, B1.12) staan
-niet in de app; ze spreken van teamkennis (C4) en wijzen naar "de instellingen van het project, bij Brein".
+niet in de app; ze spreken van teamkennis (C4) en wijzen naar "de instellingen van het project, bij Teamkennis" (G107).
 
 Het persoonlijke brein met een eigen repository deelt en neemt aan volgens één regel op het pad (delen-op-verzoek
 fase 4, ronde 5): tussen de apparaten gaan alleen notities heen en weer. Niet gedeeld en niet aangenomen worden: wat
