@@ -640,7 +640,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const personal = listedPersonal();
       const own = (state.ownSkills ?? []).map((skill) => ({ kind: "skill" as const, name: skill.name, source: "personal" as const, version: null, description: skill.description }));
       // Like the server: the user's own skill wins a name clash with the bundle.
-      const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own];
+      const items = [...DEMO_HARNESS.filter((item) => !own.some((entry) => entry.kind === item.kind && entry.name === item.name)), ...own].sort(
+        (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
+      );
       return { version: DEMO_HARNESS_VERSION, items, personalId: personal };
     },
     async adoptSkill(_personalId, _fromProjectId, name, _move) {

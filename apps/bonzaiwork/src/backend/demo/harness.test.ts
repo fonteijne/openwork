@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DEMO_HARNESS, DEMO_HARNESS_VERSION, headDescription } from "./harness";
+import { headDescription } from "@bonzaiwork/harness/items";
+
+import { DEMO_HARNESS, DEMO_HARNESS_VERSION } from "./harness";
 
 const ROOT = join(__dirname, "../../../../../packages/bonzaiwork-harness");
 

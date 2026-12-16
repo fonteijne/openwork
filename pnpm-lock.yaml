@@ -332,6 +332,9 @@ importers:
       '@bonzaiwork/feedback':
         specifier: workspace:*
         version: link:../../packages/bonzaiwork-feedback
+      '@bonzaiwork/harness':
+        specifier: workspace:*
+        version: link:../../packages/bonzaiwork-harness
       '@bonzaiwork/litellm':
         specifier: workspace:*
         version: link:../../packages/bonzaiwork-litellm
