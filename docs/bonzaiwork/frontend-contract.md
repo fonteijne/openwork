@@ -569,7 +569,7 @@ alleen `error` en `offline`.
 | `conflict` | – (`conflictFiles`, `conflictBy`) | `SYNC_MESSAGES.conflict` | jij en een ander wijzigden hetzelfde; niets verloren, kies hoe verder |
 | `merging` | – (`conflictFiles`) | `SYNC_MESSAGES.merging` | beide versies staan in de notities; een chat voegt ze samen |
 | `merge_unfinished` | `count` | `SYNC_MESSAGES.mergeUnfinished(count)` | in `<count>` notities staan nog twee versies; opnieuw laten doen of zelf samenvoegen |
-| `secret` | `secrets: [{ path }]` | `SYNC_MESSAGES.secret(hits)` | niet gedeeld: pad, soort en regel van wat op een wachtwoord of sleutel lijkt; één zin bij één bestand, een eigen bij meer |
+| `secret` | `secrets: [{ path }]` | `SYNC_MESSAGES.secret(hits)` | niet gedeeld: in welke bestanden iets staat dat op een wachtwoord of sleutel lijkt; één zin bij één bestand, een eigen bij meer. De soort en de regel staan alleen in `error` en in de log |
 | `local_changes` | `paths` | `SYNC_MESSAGES.localChanges(files)` | bijwerken wacht: een lokale wijziging kan niet vastgelegd worden (alleen lezen of te groot) |
 | `not_a_file` | `paths` | `SYNC_MESSAGES.notAFile(links)` | bijwerken wacht: een notitie is een snelkoppeling geworden |
 | `incoming_refused` | `path`, `refusal` | `SYNC_MESSAGES.incomingRefused(path, refusal)` | bijwerken gestopt: wat binnenkwam (`INCOMING[refusal]`: wat en waarom) wordt niet overgenomen; bij `refusal: "excluded"` een eigen zin over een uitgesloten map |
