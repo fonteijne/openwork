@@ -1,4 +1,7 @@
-import type { ChatStatus, HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
+import { useMemo } from "react";
+
+import { useShares } from "~/backend/queries";
+import type { Chat, ChatStatus, HistoryAuthor, ShareNote, ShareProblem, ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 import { formatDateTime } from "~/lib/format";
 
@@ -222,14 +225,24 @@ function newestOfChat(shares: readonly ShareProposal[], chatId: string, test: (s
  */
 export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
 
+/** A chat by its project and its id: an id is only unique within its project (see share-declined.ts). */
+const chatKey = (projectId: string, chatId: string) => JSON.stringify([projectId, chatId]);
+
 /** The chats whose share card waits for the user's decision (A39). */
 export function chatsWithOpenShare(shares: readonly ShareProposal[]): ReadonlySet<string> {
-  return new Set(shares.filter((share) => share.state === "open").map((share) => share.chatId));
+  return new Set(shares.filter((share) => share.state === "open").map((share) => chatKey(share.projectId, share.chatId)));
 }
 
 /** A chat whose share card waits counts as waiting on the user, like a question does (A39); running or failed wins. */
-export function chatStatusWithShare(status: ChatStatus, chatId: string, waiting: ReadonlySet<string>): ChatStatus {
-  return status === "idle" && waiting.has(chatId) ? "waiting" : status;
+export function chatStatusWithShare(chat: Pick<Chat, "projectId" | "id" | "status">, waiting: ReadonlySet<string>): ChatStatus {
+  return chat.status === "idle" && waiting.has(chatKey(chat.projectId, chat.id)) ? "waiting" : chat.status;
+}
+
+/** The status of a chat as the sidebar and the chat's own header show it, with a waiting share card (A39). */
+export function useChatStatus(chat: Pick<Chat, "projectId" | "id" | "status"> | null | undefined): ChatStatus {
+  const shares = useShares();
+  const waiting = useMemo(() => chatsWithOpenShare(shares.data ?? []), [shares.data]);
+  return chat ? chatStatusWithShare(chat, waiting) : "idle";
 }
 
 /** The proposal a chat shows as a card: the newest one still waiting for the click or busy being shared. */

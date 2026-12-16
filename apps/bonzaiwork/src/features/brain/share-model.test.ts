@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shareAttention, sortAttention, type AttentionItem, type ShareProposal } from "~/backend/types";
+import { shareAttention, sortAttention, type AttentionItem, type ChatStatus, type ShareProposal } from "~/backend/types";
 import { copy } from "~/copy";
 import { formatDateTime } from "~/lib/format";
 import { attentionKey, attentionProjectId } from "../home/model";
@@ -370,11 +370,14 @@ describe("trailingWhitespace (V9)", () => {
 
 describe("een wachtende deelkaart telt als wachten op jou (A39)", () => {
   it("zet een stille chat met een open voorstel op wachten; bezig of mislukt gaat voor", () => {
-    const waiting = chatsWithOpenShare([share({ chatId: "c1", state: "open" }), share({ chatId: "c2", state: "shared" })]);
-    expect(chatStatusWithShare("idle", "c1", waiting)).toBe("waiting");
-    expect(chatStatusWithShare("idle", "c2", waiting)).toBe("idle");
-    expect(chatStatusWithShare("running", "c1", waiting)).toBe("running");
-    expect(chatStatusWithShare("failed", "c1", waiting)).toBe("failed");
+    const waiting = chatsWithOpenShare([share({ projectId: "p1", chatId: "c1", state: "open" }), share({ projectId: "p1", chatId: "c2", state: "shared" })]);
+    const chat = (id: string, status: ChatStatus, projectId = "p1") => ({ projectId, id, status });
+    expect(chatStatusWithShare(chat("c1", "idle"), waiting)).toBe("waiting");
+    expect(chatStatusWithShare(chat("c2", "idle"), waiting)).toBe("idle");
+    expect(chatStatusWithShare(chat("c1", "running"), waiting)).toBe("running");
+    expect(chatStatusWithShare(chat("c1", "failed"), waiting)).toBe("failed");
+    // The same chat id in another project does not wait (review van App 2, rij 5).
+    expect(chatStatusWithShare(chat("c1", "idle", "p2"), waiting)).toBe("idle");
   });
 });
 

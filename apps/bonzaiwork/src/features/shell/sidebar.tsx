@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Check, Folder, MessageSquare, Mic, Plus, Search, Settings, Sun, TriangleAlert } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, useAllSessions, useShares, useStatus } from "~/backend/queries";
+import { projectHasKey, useAllSessions, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { BrandMark } from "~/components/brand";
 import { Button } from "~/components/ui/button";
@@ -17,7 +17,7 @@ import { cn } from "~/lib/cn";
 import { href, isSessionRoute, type Route } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
-import { chatsWithOpenShare, chatStatusWithShare } from "../brain/share-model";
+import { useChatStatus } from "../brain/share-model";
 import { useForYouCount } from "../home/visible";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "./ui-store";
@@ -82,14 +82,12 @@ function SectionLabel(props: { children: ReactNode; action?: ReactNode; id: stri
   );
 }
 
-function sessionStatus(chat: Chat, shares: ReadonlySet<string>): ChipStatus {
-  return chatStatusWithShare(chat.status, chat.id, shares);
+/** The chat's status; a share card that waits for the decision counts as "Wacht", like a question (A39). */
+function ChatRowStatus(props: { chat: Chat }) {
+  return <RowStatus status={useChatStatus(props.chat)} />;
 }
 
 function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | null; pinned?: boolean }) {
-  // A share card that waits for the decision counts as "Wacht", like a question (A39).
-  const shares = useShares();
-  const waiting = useMemo(() => chatsWithOpenShare(shares.data ?? []), [shares.data]);
   return (
     <>
       {props.chats.map((chat) => (
@@ -100,7 +98,7 @@ function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | nul
             label={sessionTitle(chat)}
             srSuffix={props.pinned ? t.pinnedSuffix : undefined}
             active={chat.id === props.activeChatId}
-            trailing={<RowStatus status={sessionStatus(chat, waiting)} />}
+            trailing={<ChatRowStatus chat={chat} />}
           />
         </li>
       ))}

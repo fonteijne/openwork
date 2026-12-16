@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useShares, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -25,7 +25,7 @@ import { scrollBehavior } from "~/lib/use-media";
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
 import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/cards";
 import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
-import { chatsWithOpenShare, chatStatusWithShare } from "~/features/brain/share-model";
+import { useChatStatus } from "~/features/brain/share-model";
 import { BrainTurnLine } from "~/features/brain/turn-line";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
@@ -262,8 +262,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
   const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
   // A share card that waits for the decision counts as "Wacht op jou", like a question (A39).
-  const sharesQuery = useShares();
-  const waitingOnShare = useMemo(() => chatsWithOpenShare(sharesQuery.data ?? []), [sharesQuery.data]);
+  const chatStatus = useChatStatus(chat);
   // The agent offers a share and says at once that the card is ready: the card comes with the offer, not
   // seconds later with the next poll, while the person reads that it is there and finds none (U1).
   const queryClient = useQueryClient();
@@ -711,7 +710,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   </li>
                 </ol>
               </nav>
-              <StatusChip status={chatStatusWithShare(chat.status, chat.id, waitingOnShare)} pill className="shrink-0 max-sm:sr-only" />
+              <StatusChip status={chatStatus} pill className="shrink-0 max-sm:sr-only" />
               {chat.archived ? (
                 <span className="flex shrink-0 items-center gap-2" data-testid="session-archived">
                   <span className="inline-flex h-7 items-center rounded-full bg-stone-3 px-3 text-xs font-semibold text-muted-foreground">{text.archived}</span>
