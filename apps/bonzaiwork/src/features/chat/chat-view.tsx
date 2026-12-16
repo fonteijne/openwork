@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Clock, Ellipsis, RotateCcw, User, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
@@ -738,7 +738,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-stone-3 px-4 text-base font-semibold text-foreground transition-colors duration-100 hover:bg-stone-4 max-sm:w-9 max-sm:justify-center max-sm:px-0"
                 data-testid="session-visibility"
               >
-                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <Lock aria-hidden="true" className="size-4 sm:hidden" />}
+                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <User aria-hidden="true" className="size-4 sm:hidden" />}
                 <span className="max-sm:sr-only">{visibility}</span>
               </a>
               <span ref={infoAnchor} className="flex shrink-0">

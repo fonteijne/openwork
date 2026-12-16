@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
@@ -330,7 +330,7 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
       />
       {props.personal ? null : (
         <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
-          {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <Lock strokeWidth={1.5} aria-hidden="true" />}
+          {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <User strokeWidth={1.5} aria-hidden="true" />}
           <span className="truncate">{label}</span>
         </a>
       )}
