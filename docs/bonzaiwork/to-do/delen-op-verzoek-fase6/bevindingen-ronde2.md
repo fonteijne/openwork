@@ -51,3 +51,18 @@ zo heten; de laag in `team-tick.ts` die alleen de test dient.
 - De voorvertoning weigert niet alles wat het delen weigert: een geheim, een onzichtbaar teken of code voor Obsidian
   in de regel komt pas na de klik aan het licht, met de reden erbij. Het is niet onveilig; de pakketten van de taken
   en de breinen delen die regels niet (afwijkingen G94).
+
+## De controle op het geheel
+
+De controleur speelde de acties zonder kaart na tegen de echte server, met een kale repository als team, liep de demo
+headless door en draaide daarna alle controles. In orde: één commit per actie met alleen dat ene bestand, de vaste
+titel en de ingestelde auteur; de sleutel van de client wordt geweigerd; een collega ertussen geeft het vinkje en
+zijn regel, zonder dubbele regel; een eigen taak komt byte voor byte gelijk aan de voorvertoning bij het team en
+verdwijnt uit de eigen lijst; een verouderde versie stuurt niets; terugzetten in elk foutgeval; zonder verbinding
+gaat er niets en staat alles weer zoals het stond; de AI kan een taak van het team niet afvinken en zet een nieuwe
+taak in de eigen lijst van het project; wat iemand rechtstreeks in de kloon schrijft, gaat nooit mee en komt in
+`_bewaard/`. Alle tests, de e2e, de vier probes en de typechecks slaagden.
+
+Wat hij vond, gaat naar fase 7 (afwijkingen G40 en G94): de lijst Bestanden houdt op bij 1000, gemeten met 1500
+notities in één werkmap; en het contract tussen app en server en de demo zeggen dat de voorvertoning van een eigen
+taak een geheim al weigert, terwijl de server dat pas bij het delen doet.
