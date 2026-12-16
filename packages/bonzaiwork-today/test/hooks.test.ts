@@ -135,7 +135,7 @@ beforeEach(async () => {
       brains: async () => [
         ...(personal ? [{ id: "ws-mijn", name: "Mijn agent", root: join(root, "mijn"), kind: "personal" as const, excluded: [], kept: [], readOnly: false }] : []),
         // The team's clone: Vandaag only reads it.
-        { id: "ws-alfa", name: "Alfa", root: join(root, "alfa"), kind: "project" as const, excluded: [], kept: [], readOnly: true },
+        { id: "ws-alfa", name: "Alfa", root: join(root, "alfa"), kind: "shared" as const, excluded: [], kept: [], readOnly: true },
       ],
       projects: async () => [
         { id: "ws-alfa", name: "Alfa", folder: "10 Projects/Alfa", shared: true },

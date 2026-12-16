@@ -238,7 +238,7 @@ test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren 
   host.workspaceList = [{ id: "ws_mijn", path: join(world.root, "Mijn agent") }, { id: "ws_alfa", path: folder }];
   expect((await call("/bonzaiwork/brains/project-folder", { method: "POST", body: { name: "Alfa" } })).body).toMatchObject({ code: "personal_missing" });
   expect((await call("/bonzaiwork/brains/ws_alfa/shared", { method: "POST", body: { url: world.url } })).body).toMatchObject({ code: "personal_missing" });
-  for (const body of [{ jobId: "job_1" }, { kind: "project" }, {}]) {
+  for (const body of [{ jobId: "job_1" }, { kind: "shared" }, {}]) {
     const refused = await call("/bonzaiwork/brains/ws_alfa", { method: "PUT", body });
     expect(refused.status).toBe(400);
     expect(refused.body.code).toBe("invalid_body");
@@ -269,7 +269,7 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   await until(async () => (job = (await call(`/bonzaiwork/brains/jobs/${String(first.body.jobId)}`)).body).state !== "running", "job");
   expect(Object.keys(job).sort()).toEqual(["error", "jobId", "problem", "state", "status"]);
   // No trust step any more (fase 4, D6): everything the team recorded is in the clone.
-  expect(job).toMatchObject({ state: "done", error: null, problem: null, status: { kind: "project", state: "synced" } });
+  expect(job).toMatchObject({ state: "done", error: null, problem: null, status: { kind: "shared", state: "synced" } });
   expect(JSON.stringify(job.status)).not.toContain("pendingTrust");
   expect(existsSync(join(clone, "AGENTS.md"))).toBe(true);
   expect(existsSync(join(clone, "opencode.json"))).toBe(true);
@@ -491,7 +491,7 @@ test("een beurt in een werkmap komt in de geschiedenis van het persoonlijke brei
   host.titles.ses_alfa = "Notulen Alfa";
 
   const pulled = await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
-  expect(pulled.body).toMatchObject({ status: { kind: "project", state: "synced" }, personal: { kind: "personal" }, waited: "updated" });
+  expect(pulled.body).toMatchObject({ status: { kind: "shared", state: "synced" }, personal: { kind: "personal" }, waited: "updated" });
   host.running = { ws_alfa: ["ses_alfa"] };
   host.emit({ workspaceId: "ws_alfa", sessionId: "ses_alfa", state: "running" });
   await writeFile(join(folder, "kickoff.md"), "# Kickoff\n");
@@ -513,7 +513,7 @@ test("de gedeelde laag wordt vóór een beurt meteen bijgewerkt, ook als er een 
   await world.seed({ "knowledge/nieuw.md": "nieuw\n" });
   host.running = { ws_mijn: ["ses_other"] };
   const pulled = await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_mine" } });
-  expect(pulled.body).toMatchObject({ waited: "fetched", status: { kind: "project", state: "synced", behind: 0 }, personal: { kind: "personal" } });
+  expect(pulled.body).toMatchObject({ waited: "fetched", status: { kind: "shared", state: "synced", behind: 0 }, personal: { kind: "personal" } });
   expect(existsSync(join(clone, "knowledge/nieuw.md"))).toBe(true);
   // Mijn agent itself: its status is the personal brain's.
   expect((await call("/bonzaiwork/brains/ws_mijn/pull", { method: "POST", body: { sessionId: "ses_other" } })).body).toMatchObject({ status: { kind: "personal" }, personal: null });
@@ -565,7 +565,7 @@ test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repositor
   // An empty repository is set up with the template and sent: that commit is all that goes to the team.
   await project(host, "ws_beta", "Beta");
   const empty = await bareWith("leeg", null);
-  expect(await addShared("ws_beta", `file://${empty}`)).toMatchObject({ state: "done", status: { kind: "project", state: "synced" } });
+  expect(await addShared("ws_beta", `file://${empty}`)).toMatchObject({ state: "done", status: { kind: "shared", state: "synced" } });
   expect((await world.git.ok(["log", "--format=%an|%s", "main"], { cwd: empty })).trim()).toBe("Anna|Brein ingericht");
   expect((await entries("ws_beta")).map((entry) => [entry.title, entry.kind])).toEqual([["Brein ingericht", "setup"]]);
   expect(await onServer(empty, "_system/Registry.md")).toBe(true);
@@ -997,7 +997,7 @@ test.skipIf(!sshdUsable)("G96: een andere sleutel van de server stopt alles tot 
     // Confirmed: the layer is brought up to date at once.
     const confirmed = await call("/bonzaiwork/brains/ws_sales/host-key", { method: "POST", body: { fingerprints: change.offered } });
     expect(confirmed.status).toBe(200);
-    expect(confirmed.body.status).toMatchObject({ kind: "project", state: "synced", errorCode: null });
+    expect(confirmed.body.status).toMatchObject({ kind: "shared", state: "synced", errorCode: null });
 
     // Mijn agent's own repository on the same server, the same way.
     const own = join(world.root, "eigen.git");

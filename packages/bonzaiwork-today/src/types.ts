@@ -6,7 +6,7 @@
 /** `📅` a deadline or a promise of the owner; `⏳` a promise to the owner (waiting for someone). */
 export type DueKind = "deadline" | "waiting";
 
-export type BrainKind = "project" | "personal";
+export type BrainKind = "shared" | "personal";
 
 /** Fase 6 (T4): `own` stands in the personal brain (its root, or a project's werkmap); `shared` in the team's clone. */
 export type TodoLayer = "own" | "shared";

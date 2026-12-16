@@ -125,7 +125,7 @@ export function createTodayService(deps: TodayDeps) {
 
   async function scan(): Promise<Scan> {
     const [brains, projects] = await Promise.all([deps.brains(), deps.projects()]);
-    const teams: TeamMember[] = (await Promise.all(brains.filter((brain) => brain.kind === "project").map((brain) => readTeam(brain.root)))).flat();
+    const teams: TeamMember[] = (await Promise.all(brains.filter((brain) => brain.kind === "shared").map((brain) => readTeam(brain.root)))).flat();
     const handles = ownHandles({ handle: settings().handle, author: deps.author(), teams });
     const scans = await Promise.all(brains.map((brain) => scanBrain(brain, handles, projects)));
     const personal = brains.find((brain) => brain.kind === "personal");
@@ -290,7 +290,7 @@ export function createTodayService(deps: TodayDeps) {
     if (!todo.projectId) throw new TodayError(409, "no_project", "Deze taak hoort bij geen project, dus er is geen team om mee te delen.");
     const projectId = todo.projectId;
     const project = found.projects.find((entry) => entry.id === projectId);
-    const layer = found.brains.find((entry) => entry.id === projectId && entry.kind === "project");
+    const layer = found.brains.find((entry) => entry.id === projectId && entry.kind === "shared");
     if (!project?.shared || !layer) throw new TodayError(409, "no_layer", "Dit project wordt niet gedeeld met een team.");
     if (todo.done) throw new TodayError(409, "not_open", "Een afgevinkte taak wordt niet gedeeld.");
     if (todo.path !== ownListOf(project)) throw new TodayError(409, "not_in_list", "Alleen een taak uit de eigen takenlijst van het project kan zo gedeeld worden; deel de rest via /delen.");
@@ -359,7 +359,7 @@ export function createTodayService(deps: TodayDeps) {
     else deps.log("warn", "Shared to-do not taken out of the own list", { project: projectId });
     const layer = found.brains.find((entry) => entry.id === projectId);
     const handles = new Set(found.handles);
-    return { ...shared, brainName: layer?.name ?? "", brainKind: "project", mine: shared.owner ? handles.has(shared.owner) : false, layer: "shared", projectId };
+    return { ...shared, brainName: layer?.name ?? "", brainKind: "shared", mine: shared.owner ? handles.has(shared.owner) : false, layer: "shared", projectId };
   }
 
   async function startFocus(todoId: string, chatId: string | null): Promise<{ focus: Focus; chat: ChatStart }> {
@@ -508,7 +508,7 @@ export function createTodayService(deps: TodayDeps) {
       const found = await scan();
       const brain = found.brains.find((entry) => entry.id === brainId);
       if (!brain) throw new TodayError(404, "brain_not_found", "Dat brein staat niet op deze laptop.");
-      return { projectId: brain.id, title: "Taken opruimen", model: null, prompt: cleanupPrompt({ brainName: brain.name, handles: found.handles, shared: brain.kind === "project" }) };
+      return { projectId: brain.id, title: "Taken opruimen", model: null, prompt: cleanupPrompt({ brainName: brain.name, handles: found.handles, shared: brain.kind === "shared" }) };
     },
 
     // --- what only the agent's tools use ---------------------------------------------

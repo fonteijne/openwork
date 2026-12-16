@@ -308,7 +308,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function fetchQuietBrains(): Promise<void> {
     for (const [id, sync] of syncs) {
       const { kind, remote } = sync.snapshot;
-      if (kind === "project") {
+      if (kind === "shared") {
         await sync.prepareTurn().catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
         await relink(id);
         continue;
@@ -371,9 +371,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         return { host, offered, known };
       },
       // A shared layer keeps what was changed in it outside BonzaiWork in its project's werkmap (ronde 3, C1).
-      keepIn: () => (record.kind === "project" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
+      keepIn: () => (record.kind === "shared" ? host?.workspaces().find((workspace) => workspace.id === record.id)?.path ?? null : null),
       // Online again: what waited to be shared with this layer's team goes now (delen-op-verzoek fase 5, D11).
-      ...(record.kind === "project" ? { updated: () => { void sharing.retry(record.id).catch((error: unknown) => log("warn", "waiting share not retried", { brain: record.id, error: String(error) })); } } : {}),
+      ...(record.kind === "shared" ? { updated: () => { void sharing.retry(record.id).catch((error: unknown) => log("warn", "waiting share not retried", { brain: record.id, error: String(error) })); } } : {}),
     });
   }
 
@@ -601,18 +601,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const heading = /^#\s+(.+)$/m.exec(agents)?.[1]?.trim();
     const title = heading && !heading.includes("{{") && !/^agents\.md\b/i.test(heading) ? heading : null;
     const description = agents.replace(/^#\s+.+$/m, "").trim().split(/\n\s*\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
-    const werkmap = kind === "project" ? host?.workspaces().find((workspace) => workspace.id === id)?.path : undefined;
-    const name = kind === "project" ? (werkmap ? folderOf(werkmap) : null) ?? title ?? id : title ?? folderOf(path) ?? id;
+    const werkmap = kind === "shared" ? host?.workspaces().find((workspace) => workspace.id === id)?.path : undefined;
+    const name = kind === "shared" ? (werkmap ? folderOf(werkmap) : null) ?? title ?? id : title ?? folderOf(path) ?? id;
     return { id, name, description: /^[#|>]/.test(description) ? "" : description.slice(0, 300), root: path, lastSyncAt };
   }
 
   const access: PersonalAccess = {
-    teamBrains: () => Promise.all([...syncs.values()].filter((sync) => sync.snapshot.kind === "project").map(describeBrain)),
+    teamBrains: () => Promise.all([...syncs.values()].filter((sync) => sync.snapshot.kind === "shared").map(describeBrain)),
     // A shared layer before it is read: brought up to date at once, no chat writes in it (B11).
     refresh: async (id) => {
       const sync = syncs.get(id);
-      if (!sync || (sync.snapshot.kind !== "project" && (await activity.engineRunning(id))?.length)) return;
-      const updated = sync.snapshot.kind === "project" ? sync.prepareTurn().then(() => relink(id)) : sync.prepareTurn();
+      if (!sync || (sync.snapshot.kind !== "shared" && (await activity.engineRunning(id))?.length)) return;
+      const updated = sync.snapshot.kind === "shared" ? sync.prepareTurn().then(() => relink(id)) : sync.prepareTurn();
       await Promise.race([updated, new Promise((resolve) => setTimeout(resolve, 3_000))]);
     },
     root: () => personal()?.snapshot.path ?? null,
@@ -646,7 +646,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     let workspaceId = activity.workspaceOf(sessionId) ?? activity.workspaceOf(chatId);
     for (const [id, sync] of syncs) {
       if (workspaceId) break;
-      if (sync.snapshot.kind !== "project") continue;
+      if (sync.snapshot.kind !== "shared") continue;
       const live = await host?.runningSessions(id).catch(() => null);
       if (live?.includes(sessionId) || live?.includes(chatId)) workspaceId = id;
     }
@@ -656,7 +656,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /** The shared layer of a project while it is active; the same for a share proposal and an action without a card. */
   const sharedLayer = (id: string): BrainSync | null => {
     const sync = syncs.get(id);
-    return sync?.snapshot.kind === "project" ? sync : null;
+    return sync?.snapshot.kind === "shared" ? sync : null;
   };
   const readOnly = () => host?.readOnly ?? true;
 
@@ -675,7 +675,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   const sharing = createSharing({
     file: join(stateDirectory, "shares.json"),
     layer: sharedLayer,
-    registered: (id) => registry.find(id)?.kind === "project",
+    registered: (id) => registry.find(id)?.kind === "shared",
     werkmap: (id) => host?.workspaces().find((workspace) => workspace.id === id)?.path ?? null,
     author: () => registry.author,
     readOnly,
@@ -758,7 +758,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     syncs.set(record.id, sync);
     activity.refresh();
     await sync.open().catch((error: unknown) => log("warn", "Brain could not be opened", { brain: record.id, error: String(error) }));
-    if (record.kind === "project") await relink(record.id);
+    if (record.kind === "shared") await relink(record.id);
     return sync;
   }
 
@@ -796,7 +796,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return serial(id, async () => {
       const sync = syncs.get(id);
       const werkmap = host?.workspaces().find((workspace) => workspace.id === id)?.path;
-      if (sync?.snapshot.kind !== "project" || !werkmap || !LAYER_ID.test(id)) return;
+      if (sync?.snapshot.kind !== "shared" || !werkmap || !LAYER_ID.test(id)) return;
       const result = await syncContextLayer({
         werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), contextRoot, layer: id, reserved: await reservedNames(), platform,
         log: (level, message, fields) => log(level, message, { brain: id, ...fields }),
@@ -963,7 +963,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const refused = await confirmHost(parsed.link, confirmed);
     if (refused) return refused;
     log("info", "changed server key confirmed", { brain: workspaceId });
-    if (sync.snapshot.kind === "project") {
+    if (sync.snapshot.kind === "shared") {
       await sync.prepareTurn();
       await relink(workspaceId);
     } else {
@@ -1135,7 +1135,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const body = await readBody(request);
       const brains = Array.isArray(body?.brains) ? body.brains.filter((entry): entry is string => typeof entry === "string") : null;
       if (!brains) return failure(400, "invalid_body", "Send brains: workspace ids.");
-      await registry.setReads(workspaceId, brains.filter((id) => syncs.get(id)?.snapshot.kind === "project"));
+      await registry.setReads(workspaceId, brains.filter((id) => syncs.get(id)?.snapshot.kind === "shared"));
     }
     return json({ brains: registry.reads(workspaceId) });
   }
@@ -1204,7 +1204,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function list(): Promise<Response> {
     // `link`: a project's layer as last linked into its werkmap (A27, A29); null for the personal brain and before that.
     const brains = await Promise.all([...syncs.entries()].map(async ([workspaceId, sync]) => ({
-      workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "project" ? links.get(workspaceId) ?? null : null,
+      workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "shared" ? links.get(workspaceId) ?? null : null,
     })));
     // `storage` (G82, G89): what the start found in a file of the server that could not be read, as a code per file.
     const found: Array<[string, StorageCode | null]> = [["brains.json", registry.notice], ["shares.json", sharing.notice()], ["proposals.json", proposalsNotice]];
@@ -1226,7 +1226,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     // A rebuild of the engine folders happens between turns, never into one: this turn waits for it.
     await reloadFoldersWhenQuiet(sessionId);
     const found = known(workspaceId);
-    const shared = found?.snapshot.kind === "project" ? found : undefined;
+    const shared = found?.snapshot.kind === "shared" ? found : undefined;
     const own = personal();
     if (!shared && !own) return notABrain();
     // The engine does not replay events: the turn is only heard when the folder's stream is open
@@ -1276,7 +1276,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /** Sharing, resolving, restoring, linking and excluding are the personal brain's; a shared layer only receives. */
   function personalOnly(workspaceId: string, run: (sync: BrainSync) => Promise<unknown>): Promise<Response> {
-    if (known(workspaceId)?.snapshot.kind === "project") return Promise.resolve(failure(409, "receive_only", "A project's shared layer only receives."));
+    if (known(workspaceId)?.snapshot.kind === "shared") return Promise.resolve(failure(409, "receive_only", "A project's shared layer only receives."));
     return act(workspaceId, run);
   }
 
@@ -1383,7 +1383,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: async (_request, params) => {
         const sync = known(params.workspaceId);
         if (!sync) return notABrain();
-        if (sync.snapshot.kind !== "project") return failure(409, "not_shared", "Only a project's shared layer lists its files here.");
+        if (sync.snapshot.kind !== "shared") return failure(409, "not_shared", "Only a project's shared layer lists its files here.");
         if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
         return json({ files: await sharedLayerFiles(git, sync.snapshot.path) });
       },
@@ -1412,7 +1412,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/repair", auth: "host-token",
       handle: (_request, params) => act(params.workspaceId, async (sync) => {
         const status = await sync.repair();
-        if (sync.snapshot.kind === "project") await relink(params.workspaceId);
+        if (sync.snapshot.kind === "shared") await relink(params.workspaceId);
         return status;
       }),
     },
@@ -1429,7 +1429,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       handle: async (request, params) => {
         const sync = known(params.workspaceId);
         if (!sync) return notABrain();
-        if (sync.snapshot.kind === "project") return failure(409, "receive_only", "A project's shared layer only receives.");
+        if (sync.snapshot.kind === "shared") return failure(409, "receive_only", "A project's shared layer only receives.");
         if (isCloudFolder(sync.snapshot.path, home)) return failure(409, "cloud_folder", "This folder is synced by a cloud service already.");
         const body = (await readBody(request)) ?? {};
         const parsed = parseRemote(text(body, "url") ?? "");
@@ -1494,7 +1494,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     todayAccess: {
       // A shared layer only receives: its to-dos are read, never ticked here (fase 6 shows them).
       // Where BonzaiWork keeps copies (D1): a copy of `taken.md` there is no to-do of its own.
-      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "project" }))),
+      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "shared" }))),
       author,
       /** Fase 6: every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
       projects: async (): Promise<ProjectEntry[]> => projects(),

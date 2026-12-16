@@ -19,7 +19,7 @@ type RegistryFile = {
 };
 
 
-const KINDS: readonly BrainKind[] = ["project", "personal"];
+const KINDS: readonly BrainKind[] = ["shared", "personal"];
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;

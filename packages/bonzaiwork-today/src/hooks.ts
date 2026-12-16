@@ -162,7 +162,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
     // have no brain to work from, so none are made; they come with the brain and stay with it.
     if (!personal) return;
     const settings = service.settings();
-    const shared = brains.filter((brain) => brain.kind === "project").map((brain) => brain.id).sort();
+    const shared = brains.filter((brain) => brain.kind === "shared").map((brain) => brain.id).sort();
     const specs = roundSpecs(settings, timezone);
     const signature = JSON.stringify([personal.id, shared, specs.map((spec) => spec.prompt)]);
     // A round the person deleted on the Routines page comes back: turning the agent off is the way to stop it.

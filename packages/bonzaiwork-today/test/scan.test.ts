@@ -39,7 +39,7 @@ test("Vandaag volgt de koppeling _gedeeld in een werkmap niet", async () => {
   const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: [], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
   // The layer itself, read as its own brain, has its to-dos once.
-  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "project", root: clone, excluded: [], kept: [], readOnly: true }, ["anna"]);
+  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "shared", root: clone, excluded: [], kept: [], readOnly: true }, ["anna"]);
   expect(team.todos.map((todo) => todo.path).sort()).toEqual(["kennis/notitie.md", "taken.md"]);
 });
 

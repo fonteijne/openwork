@@ -20,27 +20,27 @@ import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personal
  * Two kinds (delen-op-verzoek fase 3, contract B6):
  * - `personal`: the Mijn agent folder. Recorded per turn, and shared by itself when it has its own
  *   private remote (F3); its conflicts are the user's own.
- * - `project`: the shared layer of a project, a clone in BonzaiWork's own folder that only
+ * - `shared`: the shared layer of a project, a clone in BonzaiWork's own folder that only
  *   receives. It is fetched and fast-forwarded, never recorded in and never sent from; the one
  *   exception is setting up an empty repository with the template (`clone`, B9). Everything the
  *   team recorded is in it (delen-op-verzoek fase 4, D6): the context layer (context-layer.ts)
  *   links only text out of it into the werkmap, and a link of the team never lands as a link
  *   (`core.symlinks=false`).
  */
-export type BrainKind = "project" | "personal";
+export type BrainKind = "shared" | "personal";
 export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 /** What BonzaiWork keeps per brain (userData/bonzaiwork/brains.json, never in the repo). */
 export type BrainRecord = {
   /** Workspace id: of Mijn agent (personal), or of the project's werkmap (project). Key in brains.json, reads, routines, the app's projectId. */
   id: string;
-  /** personal: recorded per turn, own remote optional (F3). project: the project's shared layer, a clone that only receives. */
+  /** personal: recorded per turn, own remote optional (F3). shared: the project's shared layer, a clone that only receives. */
   kind: BrainKind;
-  /** The git work tree. personal: the Mijn agent folder. project: `<stateDir>/shared/<id>`, never a workspace, no chat runs in it. Never overwritten. */
+  /** The git work tree. personal: the Mijn agent folder. shared: `<stateDir>/shared/<id>`, never a workspace, no chat runs in it. Never overwritten. */
   path: string;
-  /** personal: `<stateDir>/history/<id>.git` (plan §5.1.1); project: null (`<path>/.git`). */
+  /** personal: `<stateDir>/history/<id>.git` (plan §5.1.1); shared: null (`<path>/.git`). */
   gitDir: string | null;
-  /** SSH form; project: always set. personal: null is history only, nothing is ever sent (local_only). */
+  /** SSH form; shared: always set. personal: null is history only, nothing is ever sent (local_only). */
   remote: string | null;
   branch: string;
   /** origin/<branch> at the last successful sync: must stay an ancestor of HEAD (plan §7.4, laag 2). */
@@ -48,7 +48,7 @@ export type BrainRecord = {
   lastSyncAt: number | null;
   /** The .git/config BonzaiWork expects (plan §7.4, laag 4). */
   gitConfig: string | null;
-  /** Personal brain: folders the AI never reads or changes (plan §5.1.1); project: []. */
+  /** Personal brain: folders the AI never reads or changes (plan §5.1.1); shared: []. */
   excluded: string[];
 };
 
@@ -439,7 +439,7 @@ export class BrainSync {
   /** A problem only "Herstellen" lifts: guard() stops every git action until then. */
   /** The shared layer of a project: it only receives (contract B6). */
   private get receives(): boolean {
-    return this.record.kind === "project";
+    return this.record.kind === "shared";
   }
 
   private get repairable(): boolean {
@@ -2048,7 +2048,7 @@ export class BrainSync {
   /**
    * The shared layer of a project (plan §4.1; contract B9, B10): a full clone without checkout,
    * with `core.symlinks=false` (a link of the team lands as a small text file, fase 4), then the
-   * checkout of everything. Always kind "project", in a folder of BonzaiWork's own that is absent
+   * checkout of everything. Always kind "shared", in a folder of BonzaiWork's own that is absent
    * or empty.
    *
    * - A repository without `_system/Registry.md` is not a brain of the template: `not_a_brain`.
@@ -2077,7 +2077,7 @@ export class BrainSync {
       const branch = head.stdout.trim().replace(/^origin\//, "") || "main";
       const sync = new BrainSync({
         ...input,
-        record: { id: input.id, kind: "project", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
+        record: { id: input.id, kind: "shared", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
       });
       await sync.writeLocalExcludes();
       // Before anything is checked out: the team's `.gitattributes` never makes a file differ from what was recorded (S4).

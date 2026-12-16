@@ -25,7 +25,7 @@ import { isRecord, keptPaths } from "./trust.ts";
 export type SharingHost = {
   /** `<stateDir>/shares.json`. */
   file: string;
-  /** The shared layer of a project (kind `project`) while it is active, or null. */
+  /** The shared layer of a project (kind `shared`) while it is active, or null. */
   layer(workspaceId: string): BrainSync | null;
   /** Whether the project has a shared layer registered, also while it is not active (its werkmap missing for a moment). */
   registered(workspaceId: string): boolean;

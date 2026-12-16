@@ -463,11 +463,11 @@ vergrendeld met de reden (DESIGN.md P4).
 Een project is een werkmap in het persoonlijke brein (`<Mijn agent>/10 Projects/<map>/`); de app maakt hem met
 `POST project-folder` en daarna de workspace met de upstream-route `POST /workspaces/local`. Een beurt in een
 werkmap komt in de geschiedenis van het persoonlijke brein. De gedeelde laag van een project is een brein van
-soort `project`: een kloon in de eigen map van de app (`<userData>/bonzaiwork/shared/<workspaceId>/`) die alleen
+soort `shared` (tot fase 8 heette die soort `project`; G37): een kloon in de eigen map van de app (`<userData>/bonzaiwork/shared/<workspaceId>/`) die alleen
 ontvangt. Hij heeft het workspace-id van de werkmap; zijn `path` is de kloon, die de app nooit toont of opent.
 
 ```ts
-type BrainKind = "project" | "personal";
+type BrainKind = "shared" | "personal";        // G37: de gedeelde laag (teamkennis) heette eerder "project"
 type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict"
   | "read_only" | "local_only" | "error";
 type BrainStatus = {
@@ -515,7 +515,7 @@ type StatusNotice =
 | `POST /bonzaiwork/brains/project-folder` | host | `{ name, description?, instructions? }` → `{ folderPath }`: de werkmap in het persoonlijke brein, met de hub `<map>/<map>.md`, de regel in `_system/Index.md` en `AGENTS.md` (alleen wat ontbreekt; een bestaande map met dezelfde naam wordt gebruikt), vastgelegd als "Project gemaakt" (soort `project_made` in de geschiedenis; fase 7, A9; loopt er een chat in het persoonlijke brein, dan later als eigen wijziging). `400 invalid_name` (de mapnaam heeft geen letter of cijfer, of is een gereserveerde naam van Windows, ook met een extensie: `con .txt`) / `name_too_long`, `409 project_exists` (er hangt al een workspace aan die map) / `personal_missing` |
 | `POST /bonzaiwork/brains/:workspaceId/shared` | host | `{ url }` → `202 { jobId }` ("Gedeelde laag toevoegen"; een lopende job voor dit project geeft hetzelfde `jobId`). De job haalt het teambrein op in de eigen map van de app en koppelt het zelf als hij klaar is; een lege repository krijgt eerst het sjabloon ("Brein ingericht", het enige wat verstuurd wordt), een repository zonder `_system/Registry.md` mislukt met `not_a_brain`. `400 link_*`, `404 workspace_not_found`, `409 personal_missing` / `not_a_project_folder` / `already_shared` |
 | `GET /bonzaiwork/brains/jobs/:jobId` | host | `{ jobId, state: "running" \| "done" \| "failed", error, problem, status }`; `problem: "cancelled"` als de laag of het project wegging terwijl hij liep; `problem: "read_only"`: een lege plek van het team weigerde het inrichten (alleen dan verstuurt een job iets; fase 7, A14); `404 job_not_found` na een herstart. `error` is de zin van de server als terugval |
-| `PUT /bonzaiwork/brains/:workspaceId` | host | het persoonlijke brein registreren: `{ kind: "personal", excluded? }` (geschiedenis buiten de map plus sjabloon). `400 invalid_body` (een andere `kind`, ook `"project"`), `409 personal_exists` |
+| `PUT /bonzaiwork/brains/:workspaceId` | host | het persoonlijke brein registreren: `{ kind: "personal", excluded? }` (geschiedenis buiten de map plus sjabloon). `400 invalid_body` (een andere `kind`, ook `"shared"`), `409 personal_exists` |
 | `DELETE /bonzaiwork/brains/:workspaceId` | host | de gedeelde laag weghalen: eerst de link `_gedeeld` in de werkmap, dan de kloon; het project en de werkmap blijven. Een job die de laag nog ophaalt, wordt afgezegd (hij koppelt niets en ruimt zijn map op); een project zonder laag geeft gewoon `{ ok: true }`, dus de app roept dit bij elk project dat verwijderd wordt. Het persoonlijke brein is verplicht en kan niet losgekoppeld worden: `409 personal_required` |
 | `GET /bonzaiwork/brains/:workspaceId/status` | client | `BrainStatus` |
 | `GET /bonzaiwork/brains/:workspaceId/files` | client | de bestanden van de gedeelde laag van een project: `{ files: [{ path, bytes, updatedAt }] }`, met `path` relatief aan de laag (zonder `_gedeeld/`; in de werkmap staat het bestand onder `_gedeeld/<path>`, en `readFile` leest het daar) en `updatedAt` in ms. Alleen wat het team vastlegde, zoals het nu op schijf staat, zonder links te volgen; geen pad met een deel dat met een punt begint; hoogstens 1000. `404 brain_not_found` (geen laag), `409 not_shared` (het persoonlijke brein) |
@@ -548,7 +548,7 @@ app niet kent; laat hem dan alleen achter "Technische details" zien. Bestaande c
 
 `BrainStatus.errorCode`, met `errorData` en de zin in `error`. Zonder verbinding (`offline`, `unreachable`) is `state`
 `offline`; bij `read_only` is hij `read_only` (persoonlijk brein); bij `conflict`, `merging`, `merge_unfinished` en een
-`secret` tijdens samenvoegen is hij `conflict`; de rest is `error`. Een gedeelde laag (`kind: "project"`) heeft
+`secret` tijdens samenvoegen is hij `conflict`; de rest is `error`. Een gedeelde laag (`kind: "shared"`) heeft
 alleen `error` en `offline`.
 
 | `errorCode` | `errorData` | Bron van de zin in de code (`error`) | Wat de zin zegt |
@@ -672,7 +672,7 @@ Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 
 Server: `packages/bonzaiwork-today/src/hooks.ts`; UI-client: `apps/bonzaiwork/src/backend/live/today.ts`. Elke taak
 heeft `layer` (`"own"`: in het persoonlijke brein, in de wortel of in de werkmap van een project; `"shared"`: in
-`taken.md` van de gedeelde laag) en `projectId` (het project; `null`: Mijn agent zelf). Een eigen taak van een
+`taken.md` van de gedeelde laag) en `projectId` (het project; `null`: Mijn agent zelf). `brainKind` (ook in `cleanup`) is `"personal"` of `"shared"` (de gedeelde laag; tot fase 8 `"project"`, G37). Een eigen taak van een
 project staat in `10 Projects/<map>/taken.md` en heeft als `brainId` het persoonlijke brein. Alle routes behalve de
 GET vragen de sleutel van de host; `403 read_only` op een apparaat dat alleen mag lezen.
 

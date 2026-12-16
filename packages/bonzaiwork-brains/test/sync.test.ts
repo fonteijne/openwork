@@ -521,7 +521,7 @@ describe("de gedeelde laag haalt alles op wat het team vastlegde (fase 4, D6)", 
     await world.seed(team);
     const a = await world.layer("Anna");
     const status = await a.sync.status();
-    expect(status).toMatchObject({ kind: "project", state: "synced", error: null });
+    expect(status).toMatchObject({ kind: "shared", state: "synced", error: null });
     expect(Object.keys(status)).not.toContain("pendingTrust");
     for (const path of Object.keys(team)) expect(existsSync(join(a.path, path))).toBe(true);
     expect((await a.git(["config", "--get", "core.sparseCheckout"])).stdout.trim()).not.toBe("true");

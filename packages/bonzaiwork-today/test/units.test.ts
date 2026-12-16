@@ -15,7 +15,7 @@ import * as model from "../src/model.ts";
 
 const todo = (id: string, patch: Partial<Todo> = {}): Todo => ({
   layer: "shared", projectId: "b",
-  id, brainId: "b", brainName: "Sales", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "sam", due: null, dueKind: null, mine: true, ...patch,
+  id, brainId: "b", brainName: "Sales", brainKind: "shared", path: "taken.md", line: 1, text: id, done: false, owner: "sam", due: null, dueKind: null, mine: true, ...patch,
 });
 
 describe("de notatie (plan §2.1)", () => {

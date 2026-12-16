@@ -66,7 +66,7 @@ describe("projectbrein-sjabloon", () => {
   test("een lege repository wordt bij het ophalen ingericht: het hele sjabloon in één commit, en dat is het enige wat verstuurd wordt", async () => {
     world = await createWorld({ empty: true });
     const anna = await world.layer("Anna");
-    expect(await anna.sync.status()).toMatchObject({ kind: "project", state: "synced", ahead: 0, behind: 0, unshared: [] });
+    expect(await anna.sync.status()).toMatchObject({ kind: "shared", state: "synced", ahead: 0, behind: 0, unshared: [] });
     const shared = (await world.git.ok(["ls-tree", "-r", "--name-only", "-z", "main"], { cwd: world.bare })).split("\0").filter(Boolean).sort();
     expect(shared).toEqual([...starter.keys()].sort());
     expect(await world.git.ok(["show", "main:HARNESS/harness/validate.py"], { cwd: world.bare })).toBe(starter.get("HARNESS/harness/validate.py") ?? "");

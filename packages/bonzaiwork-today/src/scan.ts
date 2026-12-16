@@ -106,7 +106,7 @@ type ProjectFolder = Pick<Project, "id" | "folder">;
  * Mijn agent itself (null).
  */
 export function placeOf(brain: Pick<BrainFolder, "id" | "kind">, path: string, projects: readonly ProjectFolder[]): { layer: TodoLayer; projectId: string | null } {
-  if (brain.kind === "project") return { layer: "shared", projectId: brain.id };
+  if (brain.kind === "shared") return { layer: "shared", projectId: brain.id };
   const lower = path.toLowerCase();
   const project = projects.find((entry) => lower.startsWith(`${entry.folder.toLowerCase()}/`));
   return { layer: "own", projectId: project?.id ?? null };

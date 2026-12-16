@@ -55,7 +55,7 @@ test("een schrijfactie die mislukt terwijl een tweede in de rij staat: na afloop
   await mkdir(file);
   const away = `${state}-weg`;
   let cleared: Promise<void> | null = null;
-  const shared = registry.upsert(record("ws_alfa", "project"));
+  const shared = registry.upsert(record("ws_alfa", "shared"));
   const cleaning = shared.catch(() => {
     // As the fetch job does: the write failed, so its record goes again (and the file can be written).
     rmSync(file, { recursive: true });
@@ -79,11 +79,11 @@ test("een schrijfactie die mislukt terwijl een tweede in de rij staat: na afloop
 
 test("een record van vóór fase 4 met het veld trusted laadt gewoon; het veld valt weg en komt niet terug", async () => {
   const { state, file, registry, written } = await setup();
-  const old = { ...record("ws_laag", "project", { remote: "git@example.invalid:team/brein.git" }), trusted: { "opencode.json": "abc" } };
+  const old = { ...record("ws_laag", "shared", { remote: "git@example.invalid:team/brein.git" }), trusted: { "opencode.json": "abc" } };
   await mkdir(state, { recursive: true });
   await writeFile(file, JSON.stringify({ version: 1, author: null, brains: [old], reads: {} }));
   await registry.load();
-  expect(registry.find("ws_laag")).toEqual(record("ws_laag", "project", { remote: "git@example.invalid:team/brein.git" }));
+  expect(registry.find("ws_laag")).toEqual(record("ws_laag", "shared", { remote: "git@example.invalid:team/brein.git" }));
   await registry.setReads("ws_alfa", ["ws_laag"]);
   expect(JSON.stringify(await written())).not.toContain("trusted");
 });
@@ -97,7 +97,7 @@ test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met ee
   expect(loaded).toMatchObject({ kind: "aside" });
   expect(loaded.kind === "aside" ? await readFile(loaded.aside, "utf8") : null).toBe(broken);
   expect(loaded.kind === "aside" ? loaded.aside : "").toMatch(/\.onleesbaar-\d{8}-\d{6}$/);
-  await registry.upsert(record("ws_alfa", "project"));
+  await registry.upsert(record("ws_alfa", "shared"));
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_alfa" }] });
   // Without a good version to go back to, the start is empty and the status says so (G82).
   expect(registry.notice).toBe("lost");
@@ -110,7 +110,7 @@ test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met ee
 test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brains.json onleesbaar, dan gaat de server daarmee verder en zegt de status dat", async () => {
   const { state, file, registry } = await setup();
   const own = record("ws_mijn", "personal");
-  const layer = record("ws_alfa", "project", { remote: "git@example.invalid:team/brein.git" });
+  const layer = record("ws_alfa", "shared", { remote: "git@example.invalid:team/brein.git" });
   await registry.setAuthor({ name: "Een collega", email: "collega@example.invalid" });
   await registry.upsert(own);
   await registry.upsert(layer);
@@ -143,7 +143,7 @@ test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die lo
   const registry = new BrainRegistry(file);
   expect(await registry.load()).toMatchObject({ kind: "stuck" });
   expect(registry.notice).toBe("not_saved");
-  await registry.upsert(record("ws_alfa", "project"));
+  await registry.upsert(record("ws_alfa", "shared"));
   expect(await readFile(file, "utf8")).toBe("{ kapot");
   expect(registry.find("ws_alfa")).toBeDefined();
 });

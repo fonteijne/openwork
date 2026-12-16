@@ -12,7 +12,7 @@ import type { Author, BrainSync, TeamPath } from "./sync.ts";
 type Log = (level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>) => void;
 
 export type TeamActionsHost = {
-  /** The shared layer of a project (kind `project`) while it is active, or null. */
+  /** The shared layer of a project (kind `shared`) while it is active, or null. */
   layer(projectId: string): BrainSync | null;
   /** `registry.author`: the name and e-mail the user set, never a guess (T6). */
   author(): Author | null;

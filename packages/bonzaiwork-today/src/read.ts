@@ -108,7 +108,7 @@ export function readFocus(value: unknown): Focus | null {
   return title ? { todoId: text(value, "todoId"), title, brainId: text(value, "brainId"), chatId: text(value, "chatId"), startedAt: number(value, "startedAt") ?? Date.now() } : null;
 }
 
-const brainKind = (value: unknown): BrainKind => (value === "personal" ? "personal" : "project");
+const brainKind = (value: unknown): BrainKind => (value === "personal" ? "personal" : "shared");
 /** The layer of a to-do or a ticked entry; anything else (an older store) is the own one. */
 export const readLayer = (value: unknown): TodoLayer => (value === "shared" ? "shared" : "own");
 
