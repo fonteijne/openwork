@@ -1240,8 +1240,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       if (!name || !email || !/^[^\s@]+@[^\s@]+$/.test(email)) return failure(400, "invalid_author", "Fill in a name and an e-mail address.");
       await registry.setAuthor({ name, email });
     }
-    // `suggested` stays in the answer, always null: no name is proposed from this computer (fase 7, C6; contract R9).
-    return json({ author: registry.author, suggested: null });
+    return json({ author: registry.author });
   }
 
   const mcpRoutes = ["POST", "GET", "DELETE"].map((method): BrainsRoute => ({

@@ -212,9 +212,9 @@ test("C6: naam en e-mail komen nooit uit de instellingen van git op de computer;
   await writeFile(join(world.root, ".gitconfig"), "[user]\n\tname = Een collega\n\temail = collega@example.invalid\n");
   hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
   await hooks.start(fakeHost());
-  expect((await call("/bonzaiwork/brains/settings")).body).toEqual({ author: null, suggested: null });
+  expect((await call("/bonzaiwork/brains/settings")).body).toEqual({ author: null });
   const set = await call("/bonzaiwork/brains/settings", { method: "PUT", body: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
-  expect(set.body).toEqual({ author: { name: "Gebruiker", email: "gebruiker@example.invalid" }, suggested: null });
+  expect(set.body).toEqual({ author: { name: "Gebruiker", email: "gebruiker@example.invalid" } });
 });
 
 test("zonder persoonlijk brein: geen werkmap en geen gedeelde laag; registreren kan alleen het persoonlijke brein", async () => {
