@@ -293,7 +293,7 @@ function LockedAdd() {
   return (
     <Tooltip label={t.addLocked}>
       <span className="inline-flex">
-        <Button variant="secondary" disabled aria-describedby={reasonId} data-testid="tasks-add">
+        <Button variant="quiet" disabled aria-describedby={reasonId} data-testid="tasks-add">
           <Lock />
           {t.add}
         </Button>
@@ -422,7 +422,8 @@ export function TasksPage() {
               !available ? (
                 <LockedAdd />
               ) : showAdd ? (
-                <Button variant="primary" onClick={() => setAdding(true)} disabled={!canAdd} data-testid="tasks-add">
+                // Quiet, as on Voor jou: the card "Start hier" is what the user decides on here (P7).
+                <Button variant="quiet" onClick={() => setAdding(true)} disabled={!canAdd} data-testid="tasks-add">
                   <Plus />
                   {t.add}
                 </Button>
