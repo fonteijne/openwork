@@ -25,7 +25,7 @@ const CATALOG: { name: string; label: string; url: string }[] = [
   { name: "notion", label: "Notion", url: "https://mcp.notion.com/mcp" },
   { name: "linear", label: "Linear", url: "https://mcp.linear.app/mcp" },
   { name: "github", label: "GitHub", url: "https://api.githubcopilot.com/mcp/" },
-  { name: "atlassian", label: "Jira en Confluence", url: "https://mcp.atlassian.com/v1/sse" },
+  { name: "atlassian", label: copy.settings.connections.atlassian, url: "https://mcp.atlassian.com/v1/sse" },
   { name: "hubspot", label: "HubSpot", url: "https://mcp.hubspot.com/anthropic" },
 ];
 

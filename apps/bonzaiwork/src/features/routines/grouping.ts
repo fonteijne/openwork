@@ -1,4 +1,5 @@
 import type { Chat, Routine, RoutineRun } from "~/backend/types";
+import { copy } from "~/copy";
 import { formatDateTime, formatTime } from "~/lib/format";
 
 /**
@@ -69,12 +70,12 @@ export function groupRoutines(routines: readonly Routine[], now = Date.now()): R
 /** "vandaag om 09:00", "gisteren om 09:00", otherwise "ma 2 nov om 09:00". */
 export function whenPhrase(timestamp: number, now = Date.now()): string {
   const time = formatTime(timestamp);
-  if (sameLocalDay(timestamp, now)) return `vandaag om ${time}`;
-  if (sameLocalDay(timestamp, now - 86_400_000)) return `gisteren om ${time}`;
-  if (sameLocalDay(timestamp, now + 86_400_000)) return `morgen om ${time}`;
+  if (sameLocalDay(timestamp, now)) return copy.time.todayAt(time);
+  if (sameLocalDay(timestamp, now - 86_400_000)) return copy.time.yesterdayAt(time);
+  if (sameLocalDay(timestamp, now + 86_400_000)) return copy.time.tomorrowAt(time);
   const full = formatDateTime(timestamp);
   const split = full.lastIndexOf(" ");
-  return split > 0 ? `${full.slice(0, split)} om ${full.slice(split + 1)}` : full;
+  return split > 0 ? copy.time.dateAt(full.slice(0, split), full.slice(split + 1)) : full;
 }
 
 export type RunOutcomeStatus = "queued" | "running" | "waiting" | "done" | "failed" | "missed" | "cancelled";

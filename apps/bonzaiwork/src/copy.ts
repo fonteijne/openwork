@@ -35,6 +35,24 @@ const PROJECT_REMOVE_BODY = "De map en alle bestanden blijven op je computer sta
 export const copy = {
   appName: "BonzaiWork",
 
+  /** Moments and durations in words (lib/format.ts, routines/grouping.ts; laatste ronde, review-2 rij 7, 8). */
+  time: {
+    justNow: "zojuist",
+    /** "vandaag 09:00": a moment near now, with its time. */
+    today: (time: string) => `vandaag ${time}`,
+    tomorrow: (time: string) => `morgen ${time}`,
+    yesterday: (time: string) => `gisteren ${time}`,
+    /** "vandaag om 09:00": when a routine ran or runs. */
+    todayAt: (time: string) => `vandaag om ${time}`,
+    tomorrowAt: (time: string) => `morgen om ${time}`,
+    yesterdayAt: (time: string) => `gisteren om ${time}`,
+    dateAt: (date: string, time: string) => `${date} om ${time}`,
+    /** A duration: "8 s", "1 min 19 s", "2 u 5 min". */
+    seconds: (seconds: number) => `${seconds} s`,
+    minutes: (minutes: number, seconds: number) => (seconds ? `${minutes} min ${seconds} s` : `${minutes} min`),
+    hours: (hours: number, minutes: number) => (minutes ? `${hours} u ${minutes} min` : `${hours} u`),
+  },
+
   boot: {
     connecting: "Verbinden met je werkplek",
     unavailable: "De lokale server reageert niet",
@@ -935,6 +953,8 @@ export const copy = {
     // Linked services (W20).
     connections: {
       title: "Koppelingen",
+      /** Catalog names that are more than a product name (settings/connections.tsx). */
+      atlassian: "Jira en Confluence",
       add: "Koppeling toevoegen",
       added: "Koppeling toegevoegd",
       empty: "Nog geen koppelingen in dit project",

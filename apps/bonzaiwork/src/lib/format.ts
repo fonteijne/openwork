@@ -1,4 +1,6 @@
-/** Dutch formatting for dates, durations, tokens and money. */
+/** Dutch formatting for dates, durations, tokens and money. The words are in copy (`copy.time`). */
+
+import { copy } from "~/copy";
 
 const LOCALE = "nl-NL";
 const MINUTE = 60_000;
@@ -36,7 +38,7 @@ export function fold(text: string): string {
 export function relativeTime(timestamp: number, now = Date.now()): string {
   const diff = timestamp - now;
   const abs = Math.abs(diff);
-  if (abs < 45_000) return "zojuist";
+  if (abs < 45_000) return copy.time.justNow;
   if (abs < HOUR) return relative().format(Math.round(diff / MINUTE), "minute");
   if (abs < 6 * HOUR || startOfDay(timestamp) === startOfDay(now)) return relative().format(Math.round(diff / HOUR), "hour");
   const days = Math.round((startOfDay(timestamp) - startOfDay(now)) / DAY);
@@ -54,9 +56,9 @@ export function formatDateTime(timestamp: number): string {
 export function formatWhen(timestamp: number, now = Date.now()): string {
   const days = Math.round((startOfDay(timestamp) - startOfDay(now)) / DAY);
   const time = timeOnly().format(timestamp);
-  if (days === 0) return `vandaag ${time}`;
-  if (days === 1) return `morgen ${time}`;
-  if (days === -1) return `gisteren ${time}`;
+  if (days === 0) return copy.time.today(time);
+  if (days === 1) return copy.time.tomorrow(time);
+  if (days === -1) return copy.time.yesterday(time);
   return formatDateTime(timestamp);
 }
 
@@ -67,15 +69,10 @@ export function formatTime(timestamp: number): string {
 /** "8 s", "1 min 19 s", "2 u 5 min". */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 60) return copy.time.seconds(seconds);
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) {
-    const rest = seconds % 60;
-    return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const restMinutes = minutes % 60;
-  return restMinutes ? `${hours} u ${restMinutes} min` : `${hours} u`;
+  if (minutes < 60) return copy.time.minutes(minutes, seconds % 60);
+  return copy.time.hours(Math.floor(minutes / 60), minutes % 60);
 }
 
 /** "12,3K" for big counts, exact below 10.000. */
