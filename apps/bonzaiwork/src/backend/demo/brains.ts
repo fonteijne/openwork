@@ -1,4 +1,4 @@
-import { PROJECTS_FOLDER, SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES, type TeamActionKind } from "@bonzaiwork/policy";
 
 import {
   BackendError,
@@ -23,7 +23,7 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
 import { DEMO_HARNESS, DEMO_HARNESS_VERSION } from "./harness";
-import { authorMissingError, type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError, teamActionEntry, teamError } from "./team-layer";
+import { authorMissingError, ownHistory, restoreRefusal, restoreSwitchError, teamActionEntry } from "./team-layer";
 
 /**
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat"). The demo plays what
@@ -278,7 +278,7 @@ export type DemoBrainsApi = Backend["brains"] & {
   /** The server's "Eigen wijzigingen" in Mijn agent when a project's werkmap is made (hub and Index line). */
   recordProject(folderName: string): void;
   /** A team action without a card (fase 6): one entry in the project's shared history, with the fixed title and `mine`. */
-  recordTeamAction(projectId: string, kind: DemoTeamActionKind, path: string): void;
+  recordTeamAction(projectId: string, kind: TeamActionKind, path: string): void;
   /**
    * What the agent's `brein_delen` does: a share proposal for this chat, with the team's text now as `previous`.
    * Refuses (BackendError) when the project has no shared layer. An open proposal of the same chat is replaced.

@@ -1,4 +1,4 @@
-import { NOT_A_PLAIN_LINE, TODO_TEXT_MAX } from "@bonzaiwork/policy";
+import { NOT_A_PLAIN_LINE, TODO_TEXT_MAX, type TeamActionKind } from "@bonzaiwork/policy";
 import {
   DEFAULT_SETTINGS, MAX_SKIPS, addDays, formatTodoLine, localDate, meetingIsNear, parseTodoLine, pickStart, upcomingRows, visibleItems,
   rankTodos, unlistedTodos, type AgentRound, type DayItem, type DayPlan, type DoneEntry, type Focus, type Meeting, type SentEntry, type TodaySettings, type Todo, type TodayView,
@@ -7,7 +7,7 @@ import {
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { BackendError, type TodayBackend } from "../types";
-import { teamError, todoSwitchError, type DemoTeamActionKind } from "./team-layer";
+import { teamError, teamFailure, todoSwitchError } from "./team-layer";
 
 /**
  * Vandaag's personal agent in the browser: seeded to-dos, a mail with a draft, a promise, an
@@ -44,7 +44,7 @@ type DemoProject = { id: string; name: string; folder: string | null };
 export type DemoTodayTeam = {
   personalId: string;
   hasLayer(projectId: string): boolean;
-  record(projectId: string, kind: DemoTeamActionKind, path: string): void;
+  record(projectId: string, kind: TeamActionKind, path: string): void;
 };
 
 const HOUR = 60 * 60_000;
@@ -223,7 +223,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     if (own.projectId === null) throw new BackendError("no_project", "Een taak van Mijn agent hoort bij geen team.", 409);
     if (own.done) throw teamError("not_open");
     const project = input.projects().find((entry) => entry.id === own.projectId);
-    if (!project || !input.team.hasLayer(project.id)) throw teamError("no_layer");
+    if (!project || !input.team.hasLayer(project.id)) throw teamFailure("no_layer");
     // Only a line of the project's own list goes this way, not a box in another note.
     if (own.path !== ownPath(project)) throw teamError("not_in_list");
     // The same checks, in the same order, as the server's preview (A60, A66): the text's length, and the line read back
@@ -234,8 +234,8 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     const owner = own.owner ?? "ik";
     const line = formatTodoLine({ text: own.text, owner, due: own.due, dueKind: own.dueKind });
     const read = parseTodoLine(line);
-    if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamError("refused_content");
-    if (NOT_A_PLAIN_LINE.test(line)) throw teamError("refused_content");
+    if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamFailure("refused", "content");
+    if (NOT_A_PLAIN_LINE.test(line)) throw teamFailure("refused", "content");
     const switched = todoSwitchError(input.search);
     // A refusal of the line comes already in the preview, as on the server (G94: one set of rules for both). The other
     // switches (`?taak=offline` and the like) fail the share itself.
@@ -246,7 +246,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
   const teamCheck = (projectId: string | null) => {
     const switched = todoSwitchError(input.search);
     if (switched) throw switched;
-    if (projectId === null || !input.team.hasLayer(projectId)) throw teamError("no_layer");
+    if (projectId === null || !input.team.hasLayer(projectId)) throw teamFailure("no_layer");
   };
 
   return {

@@ -1,4 +1,4 @@
-import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+import { TEAM_ACTION_TITLES, teamActionError, type TeamActionFailure, type TeamActionKind, type TeamActionProblem } from "@bonzaiwork/policy";
 
 import { copy } from "~/copy";
 
@@ -14,16 +14,23 @@ import { BackendError, type BrainHistoryEntry } from "../types";
  * `?terugzetten=` makes putting a note of the team back fail: `veranderd`, `offline`; with `weghalen` the history does not say what a change made, so only the change that made the note is refused.
  */
 
-/** The kinds of team action; their fixed titles are the server's (`TEAM_ACTION_TITLES`, T6): never the text of the to-do. */
-export type DemoTeamActionKind = keyof typeof TEAM_ACTION_TITLES;
-
 type TeamErrorCode = keyof typeof copy.team.errors;
 
-const STATUS: Partial<Record<TeamErrorCode, number>> = { offline: 503, commit_not_found: 404, read_only: 403, no_access: 403, share_failed: 502 };
+const isTeamErrorCode = (code: string): code is TeamErrorCode => Object.hasOwn(copy.team.errors, code);
 
-/** The error the server answers with, in the app's own sentence. */
+/**
+ * A team action that did not go, as the server answers it: status and code from the one table of the server
+ * (`teamActionError` in `@bonzaiwork/policy`), in the app's own sentence.
+ */
+export function teamFailure(reason: Exclude<TeamActionFailure["reason"], "changed" | "already">, problem: TeamActionProblem | null = null): BackendError {
+  // `changed` and `already` are each route's own codes: those go through `teamError`.
+  const { status, code } = teamActionError({ ok: false, reason, problem, path: null, line: null }, { changed: "todo_changed", already: "todo_changed" });
+  return new BackendError(code, isTeamErrorCode(code) ? copy.team.errors[code] : copy.errors.server.refused(status), status);
+}
+
+/** A route's own answer (a changed to-do or note, a commit that is not there): 409, and 404 for a commit not found. */
 export function teamError(code: TeamErrorCode): BackendError {
-  return new BackendError(code, copy.team.errors[code], STATUS[code] ?? 409);
+  return new BackendError(code, copy.team.errors[code], code === "commit_not_found" ? 404 : 409);
 }
 
 /** Nothing goes to the team without a name: the server's general code, with its sentence there. */
@@ -33,15 +40,15 @@ export function authorMissingError(): BackendError {
 
 const TODO_SWITCH: Record<string, () => BackendError> = {
   veranderd: () => teamError("todo_changed"),
-  offline: () => teamError("offline"),
+  offline: () => teamFailure("offline"),
   "geen-auteur": authorMissingError,
-  geweigerd: () => teamError("refused_secret"),
-  "geen-laag": () => teamError("no_layer"),
+  geweigerd: () => teamFailure("refused", "secret"),
+  "geen-laag": () => teamFailure("no_layer"),
 };
 
-const RESTORE_SWITCH: Record<string, TeamErrorCode> = {
-  veranderd: "note_changed",
-  offline: "offline",
+const RESTORE_SWITCH: Record<string, () => BackendError> = {
+  veranderd: () => teamError("note_changed"),
+  offline: () => teamFailure("offline"),
 };
 
 /** The failure `?taak=` asks for, or null. */
@@ -51,15 +58,14 @@ export function todoSwitchError(search: string): BackendError | null {
 
 /** The failure `?terugzetten=` asks for, or null. */
 export function restoreSwitchError(search: string): BackendError | null {
-  const code = RESTORE_SWITCH[new URLSearchParams(search).get("terugzetten") ?? ""];
-  return code ? teamError(code) : null;
+  return RESTORE_SWITCH[new URLSearchParams(search).get("terugzetten") ?? ""]?.() ?? null;
 }
 
 /**
  * One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. `made`: the
  * path was not at the team before this change, so it is in `created`, as the server says it (K5).
  */
-export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number, made: boolean): BrainHistoryEntry {
+export function teamActionEntry(kind: TeamActionKind, path: string, author: string, at: number, made: boolean): BrainHistoryEntry {
   return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], created: made ? [path] : [], mine: true, kind };
 }
 
