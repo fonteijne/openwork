@@ -337,9 +337,9 @@ test("de gedeelde laag in de werkmap: gekoppeld na toevoegen, bijgewerkt vóór 
     instructions: ["_gedeeld/AGENTS.md"], skills: [join(copies, "offerte")], commands: { kort: { template: "Kort samenvatten.\n" } },
   });
   expect(await readFile(join(copies, "offerte", "SKILL.md"), "utf8")).toBe('---\nname: "offerte"\ndescription: "Een offerte maken"\n---\n\nSchrijf de offerte.\n');
-  // What the team's filter skipped goes to the app with the layer, not only to the log (fase 7, A27).
+  // What the team's filter skipped goes to the app with the layer (fase 7, A27); why stays in the log.
   const linked = await layerLink("ws_sales");
-  expect(linked).toEqual({ state: "linked", blockedBy: null, skipped: [{ kind: "skill", name: "script", reason: "not_text" }] });
+  expect(linked).toEqual({ state: "linked", blockedBy: null, skipped: [{ kind: "skill", name: "script" }] });
 
   // Before a turn: the team's new skill is there, and a link the user threw away is back.
   await world.seed({ ".opencode/skills/factuur/SKILL.md": TEAM_SKILL });

@@ -87,9 +87,7 @@ export type BrainStatus = {
   errorCode: StatusErrorCode | null;
   /** What the sentence of `errorCode` is about (per code in docs/bonzaiwork/frontend-contract.md); null without. */
   errorData: StatusErrorData | null;
-  /** Advice that blocks nothing (copies kept apart, a revert that could not be done): the server's sentences. */
-  warnings: string[];
-  /** The same advice as codes, in the same order (fase 7, B1.3). */
+  /** Advice that blocks nothing (copies kept apart, a revert that could not be done), as codes (fase 7, B1.3): the app makes the sentence. */
   notices: StatusNotice[];
   /** Personal brain: folders the AI does not open. */
   excluded: string[];
@@ -114,16 +112,14 @@ export type StatusAmount = { files: number; bytes: number };
 
 /** The data of an `errorCode`; only what that code's sentence names is there. */
 export type StatusErrorData = {
-  /** `secret`: every file, with the kind of secret and the line (null: not known). */
-  secrets?: Array<{ path: string; reason: string; line: number | null }>;
+  /** `secret`: every file with something that looks like a password or key (the kind and the line are in `error` and the log). */
+  secrets?: Array<{ path: string }>;
   /** `local_changes`, `not_a_file`: every file the update waits on. */
   paths?: string[];
   /** `incoming_refused`, `incoming_too_large`, `incoming_over_local`, `keep_unsafe_name`, `keep_folder_in_place`. */
   path?: string;
   /** `incoming_refused`: what came in (`Refusal` of trust.ts). */
   refusal?: Refusal;
-  /** `incoming_too_large`: the limit in bytes. */
-  limitBytes?: number;
   /** `merge_unfinished`: how many notes still hold two versions. */
   count?: number;
   /** `keep_too_much`: what was found, and what is kept at most. */
@@ -140,9 +136,6 @@ export type StatusErrorData = {
 export type StatusNotice =
   | { code: "kept_copies" | "kept_shared"; folder: string }
   | { code: "not_restored" | "not_reverted" | "revert_conflict" };
-
-/** A notice with the server's sentence for it. */
-type Notice = StatusNotice & { message: string };
 
 /**
  * What kind of commit a line of the history is (fase 7, B1.5, A9, A34), so that the app makes the line itself from
@@ -266,7 +259,7 @@ type Problem =
 
 /** A secret in a problem: the sentence and the files as data. */
 const secretSaid = (hits: readonly SecretHit[]): Said => ({
-  message: SYNC_MESSAGES.secret(hits), code: "secret", data: { secrets: hits.map((hit) => ({ path: hit.path, reason: hit.reason, line: hit.line ?? null })) },
+  message: SYNC_MESSAGES.secret(hits), code: "secret", data: { secrets: hits.map((hit) => ({ path: hit.path })) },
 });
 
 
@@ -373,7 +366,7 @@ export class BrainSync {
   private busy = false;
   private problem: Problem | null = null;
   private unshared: Unshared[] = [];
-  private notices: Notice[] = [];
+  private notices: StatusNotice[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryIndex = 0;
   private disposed = false;
@@ -896,7 +889,7 @@ export class BrainSync {
     if (found) {
       const limitBytes = this.options.sizeLimitBytes ?? SIZE_LIMIT;
       const said: Said = found.refusal === "too_large"
-        ? { code: "incoming_too_large", message: SYNC_MESSAGES.incomingTooLarge(found.path, limitBytes), data: { path: found.path, limitBytes } }
+        ? { code: "incoming_too_large", message: SYNC_MESSAGES.incomingTooLarge(found.path, limitBytes), data: { path: found.path } }
         : { code: "incoming_refused", message: SYNC_MESSAGES.incomingRefused(found.path, found.refusal), data: { path: found.path, refusal: found.refusal } };
       this.problem = { kind: "error", cause: "incoming", ...said };
       this.log("warn", "personal brain did not take in what came from its repository", { path: found.path, refusal: found.refusal });
@@ -1285,7 +1278,7 @@ export class BrainSync {
       await this.ok(["reset", "-q", "--hard", this.remoteRef()]);
       await this.persist({ lastSyncedRemote: await this.revParse(this.remoteRef()) });
       this.problem = null;
-      if (kept) this.notices = [...this.notices, { code: "kept_copies", folder: kept, message: SYNC_MESSAGES.keptCopies(kept) }];
+      if (kept) this.notices = [...this.notices, { code: "kept_copies", folder: kept }];
       return { branch, status: await this.statusNow() };
     });
   }
@@ -1369,7 +1362,7 @@ export class BrainSync {
       this.log("warn", "shared layer had changes of its own; a copy is kept in the werkmap before they are put back", { folder, count: contents.length });
       // Said in the status until the server stops (A28): the latest copy, relative to the werkmap; it blocks nothing.
       const shown = `${KEPT_FOLDER}/${basename(folder)}`;
-      this.notices = [...this.notices.filter((notice) => notice.code !== "kept_shared"), { code: "kept_shared", folder: shown, message: SYNC_MESSAGES.keptShared(shown) }];
+      this.notices = [...this.notices.filter((notice) => notice.code !== "kept_shared"), { code: "kept_shared", folder: shown }];
       return true;
     } catch (error) {
       this.problem = { kind: "error", cause: "local", code: "keep_failed", message: SYNC_MESSAGES.keepFailed };
@@ -1778,7 +1771,7 @@ export class BrainSync {
       const before = splitNul(await this.ok(["--literal-pathspecs", "ls-tree", "-z", `${commit}^`, "--", path]).catch(() => ""))
         .map((entry) => /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry)).find((match) => match?.[2] === path);
       if (this.refuses(path, before?.[1] ?? "100644")) {
-        this.notices = [{ code: "not_restored", message: SYNC_MESSAGES.notRestored }];
+        this.notices = [{ code: "not_restored" }];
         this.log("info", "personal brain does not put back what its rule refuses", { path });
         return this.statusNow();
       }
@@ -1807,7 +1800,7 @@ export class BrainSync {
       for (let at = 0; at + 1 < changed.length; at += 2) {
         const [source, target] = changed[at].replace(/^:/, "").split(" ");
         if ([source, target].some((mode) => mode !== "000000" && this.refuses(changed[at + 1], mode))) {
-          this.notices = [{ code: "not_reverted", message: SYNC_MESSAGES.notReverted }];
+          this.notices = [{ code: "not_reverted" }];
           this.log("info", "personal brain does not undo a turn that changed what its rule refuses", { path: changed[at + 1] });
           return this.statusNow();
         }
@@ -1816,7 +1809,7 @@ export class BrainSync {
       const reverted = await this.run(["revert", "--no-commit", commit], { config: this.author() });
       if (reverted.exitCode !== 0) {
         await this.run(["revert", "--abort"]);
-        this.notices = [{ code: "revert_conflict", message: SYNC_MESSAGES.revertConflict }];
+        this.notices = [{ code: "revert_conflict" }];
         return this.statusNow();
       }
       await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: ownMessage(`${REVERTED_PREFIX}${subject}`, "turn_reverted"), config: this.author() });
@@ -1977,8 +1970,7 @@ export class BrainSync {
       repairable: this.repairable,
       fixInNotes: problem?.kind === "error" && problem.cause === "secret",
       unshared: this.unshared,
-      warnings: this.notices.map((notice) => notice.message),
-      notices: this.notices.map(({ message: _message, ...notice }): StatusNotice => notice),
+      notices: [...this.notices],
       excluded: [...this.record.excluded],
     };
   }

@@ -488,16 +488,14 @@ type BrainStatus = {
   repairable: boolean;            // "Herstellen" zet het terug (config, remote, branch, geschiedenis)
   fixInNotes: boolean;            // de fout staat in de notities zelf (een geheim): een chat kan hem oplossen
   unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];             // advies dat niets blokkeert (Nederlands); terugval voor notices
-  notices: StatusNotice[];        // fase 7 (B1.3): hetzelfde advies als code, in dezelfde volgorde
+  notices: StatusNotice[];        // fase 7 (B1.3): advies dat niets blokkeert, als code; de app maakt de zin
   excluded: string[];             // persoonlijk brein: mappen die de AI niet opent
 };
 type StatusErrorData = {
-  secrets?: { path: string; reason: string; line: number | null }[]; // secret
+  secrets?: { path: string }[];   // secret; de soort en de regel staan alleen in error en in de log
   paths?: string[];               // local_changes, not_a_file
   path?: string;                  // incoming_*, keep_unsafe_name, keep_folder_in_place
   refusal?: "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "tools" | "excluded"; // incoming_refused
-  limitBytes?: number;            // incoming_too_large
   count?: number;                 // merge_unfinished
   found?: { files: number; bytes: number }; // keep_too_much
   limit?: { files: number; bytes: number }; // keep_too_much
@@ -509,7 +507,7 @@ type StatusNotice =
 
 | Route | Auth | Doel |
 |---|---|---|
-| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status, link }] }`; `path` van een gedeelde laag is de kloon. `link` (fase 7, A27, A29): hoe de gedeelde laag de laatste keer in de werkmap is gekoppeld, `{ state: "linked" \| "unlinked" \| "blocked", blockedBy: "link_taken" \| "config_invalid" \| null, skipped: [{ kind: "skill" \| "command", name, reason }] }`; `null` voor het persoonlijke brein en zolang er nog niet gekoppeld is. Zie "Codes voor de zinnen van de app" |
+| `GET /bonzaiwork/brains` | client | alle breinen: `{ brains: [{ workspaceId, path, status, link }] }`; `path` van een gedeelde laag is de kloon. `link` (fase 7, A27, A29): hoe de gedeelde laag de laatste keer in de werkmap is gekoppeld, `{ state: "linked" \| "unlinked" \| "blocked", blockedBy: "link_taken" \| "config_invalid" \| null, skipped: [{ kind: "skill" \| "command", name }] }`; `null` voor het persoonlijke brein en zolang er nog niet gekoppeld is. Zie "Codes voor de zinnen van de app" |
 | `POST /bonzaiwork/brains/check-remote` | host | `{ url }` → `{ ok, sshUrl, name, defaultBranch, empty }` of `{ ok: false, problem, message, host? }` ("Verbinding testen"). `problem` is de code (een `RemoteProblem`), `message` de zin van de server als terugval; zonder verbinding zegt die niets over delen (fase 7) |
 | `POST /bonzaiwork/brains/trust-host` | host | `{ url, fingerprints }`: onbekende host na bevestiging opslaan; `409` als de sleutel intussen anders is |
 | `POST /bonzaiwork/brains/project-folder` | host | `{ name, description?, instructions? }` → `{ folderPath }`: de werkmap in het persoonlijke brein, met de hub `<map>/<map>.md`, de regel in `_system/Index.md` en `AGENTS.md` (alleen wat ontbreekt; een bestaande map met dezelfde naam wordt gebruikt), vastgelegd als "Project gemaakt" (soort `project_made` in de geschiedenis; fase 7, A9; loopt er een chat in het persoonlijke brein, dan later als eigen wijziging). `400 invalid_name` (de mapnaam heeft geen letter of cijfer, of is een gereserveerde naam van Windows, ook met een extensie: `con .txt`) / `name_too_long`, `409 project_exists` (er hangt al een workspace aan die map) / `personal_missing` |
@@ -571,28 +569,28 @@ alleen `error` en `offline`.
 | `conflict` | – (`conflictFiles`, `conflictBy`) | `SYNC_MESSAGES.conflict` | jij en een ander wijzigden hetzelfde; niets verloren, kies hoe verder |
 | `merging` | – (`conflictFiles`) | `SYNC_MESSAGES.merging` | beide versies staan in de notities; een chat voegt ze samen |
 | `merge_unfinished` | `count` | `SYNC_MESSAGES.mergeUnfinished(count)` | in `<count>` notities staan nog twee versies; opnieuw laten doen of zelf samenvoegen |
-| `secret` | `secrets: [{ path, reason, line }]` | `SYNC_MESSAGES.secret(hits)` | niet gedeeld: pad, soort en regel van wat op een wachtwoord of sleutel lijkt; één zin bij één bestand, een eigen bij meer |
+| `secret` | `secrets: [{ path }]` | `SYNC_MESSAGES.secret(hits)` | niet gedeeld: pad, soort en regel van wat op een wachtwoord of sleutel lijkt; één zin bij één bestand, een eigen bij meer |
 | `local_changes` | `paths` | `SYNC_MESSAGES.localChanges(files)` | bijwerken wacht: een lokale wijziging kan niet vastgelegd worden (alleen lezen of te groot) |
 | `not_a_file` | `paths` | `SYNC_MESSAGES.notAFile(links)` | bijwerken wacht: een notitie is een snelkoppeling geworden |
 | `incoming_refused` | `path`, `refusal` | `SYNC_MESSAGES.incomingRefused(path, refusal)` | bijwerken gestopt: wat binnenkwam (`INCOMING[refusal]`: wat en waarom) wordt niet overgenomen; bij `refusal: "excluded"` een eigen zin over een uitgesloten map |
-| `incoming_too_large` | `path`, `limitBytes` | `SYNC_MESSAGES.incomingTooLarge(path, limit)` | bijwerken gestopt: een binnenkomende notitie is groter dan `limitBytes` |
+| `incoming_too_large` | `path` | `SYNC_MESSAGES.incomingTooLarge(path, limit)` | bijwerken gestopt: een binnenkomende notitie is groter dan wat BonzaiWork deelt (10 MB) |
 | `incoming_over_local` | `path` | `SYNC_MESSAGES.incomingOverLocal(path)` | bijwerken wacht: een binnenkomende notitie komt op iets dat hier niet gedeeld wordt |
 | `keep_failed` | – | `SYNC_MESSAGES.keepFailed` | bijwerken wacht: van wat buiten BonzaiWork om veranderde kon geen kopie bewaard worden in `_bewaard` |
 | `keep_too_much` | `found: { files, bytes }`, `limit: { files, bytes }` | `SYNC_MESSAGES.keepTooMuch(found, limit)` | bijwerken wacht: meer gewijzigd dan in één keer bewaard wordt; eerst kopiëren, dan de laag opnieuw toevoegen |
 | `keep_unsafe_name` | `path` | `SYNC_MESSAGES.keepUnsafeName(path)` | bijwerken wacht: een bestandsnaam die niet veilig te bewaren is |
 | `keep_folder_in_place` | `path` | `SYNC_MESSAGES.keepFolderInPlace(path)` | bijwerken wacht: een map op de plek van een bestand van het team |
 
-`BrainStatus.notices`, met de zin in `warnings` op dezelfde plek. `folder` is relatief aan het persoonlijke brein
+`BrainStatus.notices`; de server geeft er geen zin bij, de app maakt hem. `folder` is relatief aan het persoonlijke brein
 (`kept_copies`) of aan de werkmap van het project (`kept_shared`, A28: wat buiten BonzaiWork om in de kopie van het
 team gewijzigd was; de laatste kopie, tot de server stopt).
 
-| `code` | Gegevens | Bron van de zin in de code (`warnings`) | Wat de zin zegt |
+| `code` | Gegevens | – | Wat de zin zegt |
 |---|---|---|---|
-| `kept_copies` | `folder` | `SYNC_MESSAGES.keptCopies(folder)` | wat niet gedeeld kon worden, staat bewaard in `<folder>/`, alleen op deze laptop |
-| `kept_shared` | `folder` | `SYNC_MESSAGES.keptShared(folder)` | wat in de map van het team wijzigde, staat bij de eigen bestanden in `<folder>/`; de teamkennis is weer zoals het team hem deelt |
-| `not_restored` | – | `SYNC_MESSAGES.notRestored` | dit bestand wordt niet teruggezet (geen gewone notitie, niet gedeelde map of van de agent zelf) |
-| `not_reverted` | – | `SYNC_MESSAGES.notReverted` | deze beurt wordt niet teruggedraaid om hetzelfde; zet de notities een voor een terug |
-| `revert_conflict` | – | `SYNC_MESSAGES.revertConflict` | daarna is nog aan dezelfde notities gewerkt; zet ze een voor een terug |
+| `kept_copies` | `folder` | – | wat niet gedeeld kon worden, staat bewaard in `<folder>/`, alleen op deze laptop |
+| `kept_shared` | `folder` | – | wat in de map van het team wijzigde, staat bij de eigen bestanden in `<folder>/`; de teamkennis is weer zoals het team hem deelt |
+| `not_restored` | – | – | dit bestand wordt niet teruggezet (geen gewone notitie, niet gedeelde map of van de agent zelf) |
+| `not_reverted` | – | – | deze beurt wordt niet teruggedraaid om hetzelfde; zet de notities een voor een terug |
+| `revert_conflict` | – | – | daarna is nog aan dezelfde notities gewerkt; zet ze een voor een terug |
 
 De job van "Gedeelde laag toevoegen" (`problem`) en "Verbinding testen" (`problem`) hadden al een code; deze zinnen
 van de server zijn in fase 7 veranderd, de codes niet:
@@ -628,7 +626,7 @@ een uitkomst geeft de server geen zin (de app maakt ze).
 |---|---|---|
 | `blockedBy` | `link_taken` | In de werkmap staat een eigen map `_gedeeld`: de teamkennis is niet gekoppeld; de gebruiker hernoemt die map |
 | `blockedBy` | `config_invalid` | De `opencode.jsonc` van de werkmap is geen geldige JSONC: instructies, skills en commando's van het team zijn niet toegevoegd |
-| `skipped[].reason` | `runs_shell`, `reference`, `config_variable`, `not_text`, `link`, `head`, `too_large`, `too_many`, `name`, `name_taken`, `no_skill_md` | Waarom een skill of commando van het team niet geladen wordt: het voert iets uit (`runs_shell`: een shell-aanroep; `reference`: een `@`-verwijzing; `config_variable`: `{file:…}` of `{env:…}`), het is geen gewone tekst of heeft een bestand dat dat niet is (`not_text`, `link`, `head`: een kop die geen YAML is of een BOM), te groot of te veel, een ongeldige naam, een naam die al van de app of van de gebruiker is, of een skill zonder `SKILL.md` |
+| `skipped[]` | `{ kind, name }` | Een skill of commando van het team dat niet geladen wordt. Waarom (het voert iets uit, het is geen gewone tekst, te groot of te veel, een ongeldige of bezette naam, een skill zonder `SKILL.md`) staat alleen in de log van de server, met de reden als code; de tests van `context-layer.ts` bewaken die regels |
 
 Zinnen die de AI aan de gebruiker doorgeeft (`SHARE_MESSAGES.noLayer`, `.unreadable` in `messages.ts`, B1.12) staan
 niet in de app; ze spreken van teamkennis (C4) en wijzen naar "de instellingen van het project, bij Brein".
@@ -646,7 +644,7 @@ groter dan 10 MB, dan wordt er niets
 bijgewerkt en is `status.state` `"error"` met een `error` die het pad noemt ("Opnieuw proberen"; `repairable: false`).
 Dat geldt ook voor wat maar één commit lang in de privérepo stond: dan moet de privérepo terug naar een stand van
 ervoor. Er is geen kaart om het toe te staan. "Zet deze notitie terug" en "Draai deze beurt terug" zetten zoiets nooit
-op schijf: dan blijft alles zoals het is en staat er een zin in `warnings`.
+op schijf: dan blijft alles zoals het is en geeft `notices` `not_restored` of `not_reverted`.
 
 Er is geen stap om iets van het team toe te staan (delen-op-verzoek fase 4): de kloon bevat alles wat het team
 vastlegde, maar in een chat in de werkmap komt alleen tekst ervan mee (de contextlaag, `_gedeeld`): een commando of

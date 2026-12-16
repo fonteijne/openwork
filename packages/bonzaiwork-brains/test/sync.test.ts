@@ -113,9 +113,10 @@ describe("Bewaar mijn versie apart verliest niets (review #5)", () => {
     const branch = apart.branch ?? "";
     expect(await world.git.ok(["show", `${branch}:knowledge/nieuw.md`], { cwd: world.bare })).toBe("Na het conflict\n");
     expect(await world.git.ok(["show", `${branch}:knowledge/korting.md`], { cwd: world.bare })).toBe("20%\n");
-    const kept = apart.status.warnings.find((warning) => warning.includes("_bewaard/")) ?? "";
-    const folder = /(_bewaard\/[^/ ]+)\//.exec(kept)?.[1] ?? "";
-    // The same advice as a code, with the folder (fase 7, B1.3).
+    // The advice as a code, with the folder (fase 7, B1.3).
+    const [notice] = apart.status.notices;
+    const folder = notice?.code === "kept_copies" ? notice.folder : "";
+    expect(folder).toMatch(/^_bewaard\/[^/]+$/);
     expect(apart.status.notices).toEqual([{ code: "kept_copies", folder }]);
     expect(await readFile(join(b.path, folder, "knowledge/groot.md"), "utf8")).toBe("x".repeat(200));
     expect(await readFile(join(b.path, "knowledge/groot.md"), "utf8")).toBe("klein\n");
@@ -325,12 +326,9 @@ describe("wat er meegaat (persoonlijk brein)", () => {
     expect(turn).toMatchObject({ committed: false, shared: false, blockedBy: "knowledge/a.md" });
     expect(turn.status).toMatchObject({ state: "error", fixInNotes: true });
     expect(turn.status.error).toContain("2 bestanden");
-    // The code with every file, the kind and the line; never the key itself (fase 7, B1.3).
+    // The code with every file; the kind and the line are in the sentence, never the key itself (fase 7, B1.3).
     expect(turn.status.errorCode).toBe("secret");
-    expect(turn.status.errorData?.secrets).toEqual([
-      { path: "knowledge/a.md", reason: "API-sleutel", line: 3 },
-      { path: "knowledge/b.md", reason: "GitHub-token", line: 2 },
-    ]);
+    expect(turn.status.errorData?.secrets).toEqual([{ path: "knowledge/a.md" }, { path: "knowledge/b.md" }]);
     expect(JSON.stringify(turn.status.errorData)).not.toContain(key);
     expect(turn.status.error).toContain("knowledge/a.md (API-sleutel, regel 3)");
     expect(turn.status.error).toContain("knowledge/b.md (GitHub-token, regel 2)");
@@ -877,7 +875,6 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     // Said in the status, with the folder relative to the werkmap (fase 7, A28): it blocks nothing.
     const keptIn = `_bewaard/${(await kept(layer))[0]}`;
     expect(updated.notices).toEqual([{ code: "kept_shared", folder: keptIn }]);
-    expect(updated.warnings).toEqual([SYNC_MESSAGES.keptShared(keptIn)]);
     expect(await keptFile(layer, "knowledge/a.md")).toBe("mijn aantekening\n");
     // Under a name no engine reads as instructions (S6): both engines load an AGENTS.md there once the AI reads there.
     expect(await keptFile(layer, "AGENTS (bewaard).md")).toBe("# Mijn eigen versie\n");
@@ -1455,12 +1452,10 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     const now = await readFile(join(a.path, skill), "utf8");
     // The skill itself: never put back.
     const restored = await a.sync.restoreFile(later, skill);
-    expect(restored.warnings).toEqual([SYNC_MESSAGES.notRestored]);
     expect(restored.notices).toEqual([{ code: "not_restored" }]);
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     // The turn that changed both: not undone, the skill stays as it is now.
     const reverted = await a.sync.revertCommit(later);
-    expect(reverted.warnings).toEqual([SYNC_MESSAGES.notReverted]);
     expect(reverted.notices).toEqual([{ code: "not_reverted" }]);
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("daarna\n");
@@ -1471,7 +1466,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
     expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
     expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("daarna\n");
     // A note of that turn is put back as usual.
-    expect((await a.sync.restoreFile(later, "knowledge/a.md")).warnings).toEqual([]);
+    expect((await a.sync.restoreFile(later, "knowledge/a.md")).notices).toEqual([]);
     expect(await readFile(join(a.path, "knowledge/a.md"), "utf8")).toBe("eerst\n");
     expect(await readFile(join(a.path, skill), "utf8")).toBe(now);
     expect(await onServer(world, skill)).toBe("");
@@ -1566,10 +1561,10 @@ describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niet
     await a.write("Prive/geheim.md", "nieuw en prive\n");
     const [excluded] = await a.sync.history();
     expect(excluded.title).toBe("Mappen uitgesloten");
-    expect((await a.sync.revertCommit(excluded.commit)).warnings).toEqual([SYNC_MESSAGES.notReverted]);
-    expect((await a.sync.revertCommit(second)).warnings).toEqual([SYNC_MESSAGES.notReverted]);
-    expect((await a.sync.restoreFile(second, "Prive/geheim.md")).warnings).toEqual([SYNC_MESSAGES.notRestored]);
-    expect((await a.sync.restoreFile(first, "prive/GEHEIM.md")).warnings).toEqual([SYNC_MESSAGES.notRestored]);
+    expect((await a.sync.revertCommit(excluded.commit)).notices).toEqual([{ code: "not_reverted" }]);
+    expect((await a.sync.revertCommit(second)).notices).toEqual([{ code: "not_reverted" }]);
+    expect((await a.sync.restoreFile(second, "Prive/geheim.md")).notices).toEqual([{ code: "not_restored" }]);
+    expect((await a.sync.restoreFile(first, "prive/GEHEIM.md")).notices).toEqual([{ code: "not_restored" }]);
     expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nieuw en prive\n");
     await a.write("Prive/geheim.md", "nog nieuwer\n");
     await a.sync.finishTurn({ title: "t3", chatId: "s" });
@@ -2001,7 +1996,7 @@ describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
   test("een te groot bestand", async () => {
     const status = await inAndOut("Prive/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
     expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Prive/groot.md", 64));
-    expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Prive/groot.md", limitBytes: 64 } });
+    expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Prive/groot.md" } });
   }, 20_000);
 });
 

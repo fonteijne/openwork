@@ -99,7 +99,6 @@ export const SYNC_MESSAGES = {
   conflict: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt.",
   merging: "Beide versies staan in de notities; een chat voegt ze samen. Daarna deelt BonzaiWork weer.",
   mergeUnfinished: (count: number) => `In ${count === 1 ? "één notitie staan" : `${count} notities staan`} nog twee versies. Laat de AI het opnieuw doen, of voeg ze zelf samen.`,
-  revertConflict: "Deze beurt is niet zomaar terug te draaien: er is daarna nog aan dezelfde notities gewerkt. Zet de notities een voor een terug.",
   unrelatedRemote: "Deze repository is niet leeg en hoort niet bij dit brein. Kies een lege, private repository.",
   /** Status of a project's shared layer while its server does not answer (it only receives; fase 3). */
   unreachableShared: "De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is.",
@@ -116,10 +115,6 @@ export const SYNC_MESSAGES = {
   incomingTooLarge: (path: string, limit: number) => `Bijwerken gestopt: er kwam een notitie binnen in je agent die groter is dan ${megabytes(limit)} (${path}). BonzaiWork neemt die niet over, want zo grote bestanden deelt BonzaiWork ook zelf niet. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw.`,
   /** Something of the repository would land on a file of this computer that is not shared, such as one in an excluded folder (W1). */
   incomingOverLocal: (path: string) => `Bijwerken wacht: er komt een notitie binnen op een plek waar op deze computer al iets staat dat niet gedeeld wordt (${path}). Er is niets bijgewerkt en niets overschreven. Verplaats het hier naar een andere plek, of haal de notitie in je privérepo weg, en probeer het opnieuw.`,
-  /** "Zet deze notitie terug" for what the personal brain does not share (W1). */
-  notRestored: "Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, het staat in een map die niet gedeeld wordt, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is.",
-  /** "Draai deze beurt terug" for a turn that also changed what the personal brain does not share (W1). */
-  notReverted: "Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is, in een map staat die niet gedeeld wordt, of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug.",
   /** A project's shared layer was changed outside BonzaiWork and no copy could be kept in its werkmap (ronde 3, C1). */
   keepFailed: "Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw.",
   /** More was changed in a project's shared layer outside BonzaiWork than it keeps in one go (ronde 4, S4). */
@@ -128,9 +123,6 @@ export const SYNC_MESSAGES = {
   keepUnsafeName: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een bestand met een naam die BonzaiWork niet veilig kan bewaren (${path}). Er is niets weggehaald en niets bijgewerkt. Geef het in _gedeeld een naam zonder \\ of onzichtbare tekens, of haal het weg, en probeer het opnieuw.`,
   /** A folder in a project's shared layer where the team has a file (ronde 5, U6). */
   keepFolderInPlace: (path: string) => `Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (${path}). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw.`,
-  keptCopies: (folder: string) => `Wat niet gedeeld kon worden, staat bewaard in ${folder}/ (alleen op deze laptop).`,
-  /** What was changed in a project's shared layer outside BonzaiWork is kept in its werkmap (fase 7, A28). */
-  keptShared: (folder: string) => `Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden, in ${folder}/. De teamkennis is weer zoals het team hem deelt.`,
 } as const;
 
 /**

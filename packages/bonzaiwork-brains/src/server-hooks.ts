@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { HARNESS_VERSION, harnessItems } from "@bonzaiwork/harness";
 import { isAuthorEmail, PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
-import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer, type ContextLayerResult } from "./context-layer.ts";
+import { ITEM_NAME, LAYER_ID, linkInto, removeLayerCopies, sharedLayerFiles, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem } from "./context-layer.ts";
 import { createDreaming, DREAM_READ_ACTION, type DreamRoutines } from "./dream.ts";
 import { createGit, type Git } from "./git.ts";
 import { composeHarness, isTextFile, personalGiven, personalItems, type HarnessView } from "./harness.ts";
@@ -772,9 +772,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /**
    * How each project's layer was last linked into its werkmap (fase 7, A27, A29), for `GET /bonzaiwork/brains`: whether
-   * something of the user's is in the way, and what of the team's skills and commands was skipped and why.
+   * something of the user's is in the way, and which of the team's skills and commands were skipped. Why is in the log
+   * only (`syncContextLayer`): the app names no reason.
    */
-  const links = new Map<string, Pick<ContextLayerResult, "state" | "blockedBy" | "skipped">>();
+  const links = new Map<string, Pick<ContextLayerResult, "state" | "blockedBy"> & { skipped: Array<Pick<SkippedItem, "kind" | "name">> }>();
 
   /**
    * Brings a project's werkmap in line with its shared layer (context-layer.ts, K5): `_gedeeld` and
@@ -790,7 +791,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         werkmap, clone: sync.snapshot.path, sharedRoot: join(stateDirectory, "shared"), contextRoot, layer: id, reserved: await reservedNames(), platform,
         log: (level, message, fields) => log(level, message, { brain: id, ...fields }),
       });
-      links.set(id, { state: result.state, blockedBy: result.blockedBy, skipped: result.skipped });
+      links.set(id, { state: result.state, blockedBy: result.blockedBy, skipped: result.skipped.map(({ kind, name }) => ({ kind, name })) });
       if (result.state !== "linked") log("warn", "shared layer not linked into its werkmap", { brain: id, blockedBy: result.blockedBy });
     }).catch((error: unknown) => log("warn", "shared layer not linked into its werkmap", { brain: id, error: String(error) }));
   }
