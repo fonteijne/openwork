@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 16 december 2026.
-Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert) en staat bij het stoppunt: de gebruiker bevestigt de werkbesluiten van die fase (afwijkingen P44 tot en met P50). Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd, gepusht en op 16 december 2026 vrijgegeven (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert). Fase 8 loopt. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
@@ -61,6 +61,8 @@ hebt samengevoegd: daarvoor zijn de bouwers en de reviewers.
   een sessie gelezen), start dan een algemene agent met de opdracht dat bestand te lezen en te volgen.
 - Laat zoekwerk over aan een verkenner (`Explore`) en houd alleen zijn conclusie: jouw context is voor de
   regie.
+- Haal de werkmap van een subagent weg zodra zijn werk is samengevoegd (`git worktree remove`): de
+  werkmappen lopen anders op tot tientallen GB en maken de schijf vol.
 
 **Afwijkingen.** Loopt iets anders dan dit bestand of het plan zegt (een andere keuze, een stap die anders
 ging, iets wat niet kon), zet het dan in
@@ -122,6 +124,12 @@ eigen bestand komen: het drukke bestand krijgt alleen de aansluiting.
 | `apps/bonzaiwork/src/backend/live/brains.ts`, `backend/demo/brains.ts` | De echte en de nagespeelde server; elke wijziging aan een route raakt beide |
 | `apps/bonzaiwork/src/features/brain/brain-tab.tsx`, `cards.tsx` | Vrijwel elk onderdeel van een brein heeft hier een knop of kaart |
 | `PATCHES.md`, `docs/bonzaiwork/kennisbank/**` | Alleen de regie-agent (of één bouwer aan het eind van de fase) |
+
+**Beslist op 16 december 2026, einde fase 7:** de gebruiker is akkoord met fase 7. De werkbesluiten van die
+fase blijven zoals gebouwd (P44 tot en met P51 in de afwijkingen); de definitieve teksten bepaalt de
+UX-expert, met `delen-op-verzoek-fase7/teksten-voor-de-ux-expert.md` als ingang. Fase 8 neemt de punten mee
+die vóór de livegang opgelost moeten zijn (G82, G96) en de kleine punten die naar het afronden waren
+geschoven (G37, G85, G89, G94, G95, G104, G107).
 
 ## 4. Open punten vóór de start
 
