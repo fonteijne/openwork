@@ -43,7 +43,7 @@ export function useShareTodo() {
   const [busy, setBusy] = useState(false);
   // Two clicks in the same moment see the same `busy`: the ref holds the lock before React renders again.
   const sending = useRef(false);
-  const share = async (todo: Pick<Todo, "id">, version: string): Promise<{ ok: true } | { ok: false; refused: unknown }> => {
+  const share = async (todo: Pick<Todo, "id" | "text">, version: string): Promise<{ ok: true } | { ok: false; refused: unknown }> => {
     if (sending.current) return { ok: false, refused: null };
     sending.current = true;
     setBusy(true);
@@ -56,7 +56,7 @@ export function useShareTodo() {
       if (isLineRefusal(failure)) return { ok: false, refused: failure };
       // Changed here is the own line (it is not the team's yet): say so in those words.
       if (isTodoChanged(failure)) {
-        toast(copy.team.share.changed, { tone: "error" });
+        toast(copy.team.share.changed(todo.text), { tone: "error" });
         await refresh();
       } else {
         teamErrorToast(failure, "share", () => void share(todo, version));

@@ -23,6 +23,8 @@ export const teamCopy = {
     undo: "Ongedaan maken",
     /** For assistive tech, on the button. */
     undoLabel: (text: string) => `Ongedaan maken: ${text}`,
+    /** The team's to-do changed under the tick: which one, and what to do (slotronde, review-2 rij 8). */
+    changed: (text: string) => `Niet afgevinkt: '${text}' is bij het team veranderd. Kijk in de lijst of de taak nog open staat.`,
   },
 
   share: {
@@ -42,7 +44,8 @@ export const teamCopy = {
       const who = owner === null ? "" : owner.you ? (owner.name ? ` Je team ziet ${owner.handle} als ${owner.name}.` : "") : ` Bij het team blijft ${owner.handle} de eigenaar van deze taak.`;
       return `Deze taak komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.${who} Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.`;
     },
-    changed: "Niet gedeeld: deze taak is intussen veranderd. Bekijk hem en deel opnieuw.",
+    /** The own to-do changed under the click: which one, and what to do (slotronde, review-2 rij 8). */
+    changed: (text: string) => `Niet gedeeld: '${text}' is intussen veranderd. Bekijk de taak en deel opnieuw.`,
     /** A line that cannot go as it is (A60), and the title when the project lost its team knowledge (review-d 6). */
     refusedTitle: "Deze taak kan zo niet gedeeld worden",
     noLayerTitle: (project: string) => `${project} heeft geen ${TEAM_KNOWLEDGE} meer`,
@@ -92,7 +95,6 @@ export const teamCopy = {
    */
   refused: {
     tick: {
-      todo_changed: "Niet afgevinkt: iemand van je team veranderde deze taak intussen. Kijk of hij nog open staat.",
       offline: "Niet afgevinkt: geen verbinding met het team. Probeer het opnieuw als je weer online bent.",
       refused_secret: "Niet afgevinkt: in deze taak staat iets wat op een wachtwoord of sleutel lijkt. Vraag je agent de taak aan te passen.",
       refused_hidden_characters: "Niet afgevinkt: in deze taak staat een teken dat je niet ziet en dat BonzaiWork niet doorlaat. Vraag je agent de taak aan te passen.",

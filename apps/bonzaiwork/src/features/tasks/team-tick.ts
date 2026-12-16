@@ -8,7 +8,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
 import { useTodayAction } from "../today/today-action";
-import { isListStale, isRetryable, isTextRefusal, teamErrorText, useAuthorMissing } from "./team-errors";
+import { isListStale, isRetryable, isTextRefusal, isTodoChanged, teamErrorText, useAuthorMissing } from "./team-errors";
 
 /**
  * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
@@ -76,7 +76,7 @@ function failureOf(tick: TeamTick, error: unknown): TeamTickFailure {
     todoId: tick.todoId,
     text: tick.text,
     done: tick.done,
-    sentence: teamErrorText(error, "tick"),
+    sentence: isTodoChanged(error) ? copy.team.tick.changed(tick.text) : teamErrorText(error, "tick"),
     askAgent: isTextRefusal(error),
     retry: isRetryable(error),
   };

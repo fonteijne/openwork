@@ -281,7 +281,8 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     tickRow("Offerte voor de gemeente");
     await advance(TEAM_TICK_MS);
     await advance(100);
-    expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.todo_changed, expect.objectContaining({ tone: "error" }));
+    // Which to-do, by its text (slotronde, review-2 rij 8).
+    expect(toast).toHaveBeenCalledWith(copy.team.tick.changed("Offerte voor de gemeente nalopen en versturen"), expect.objectContaining({ tone: "error" }));
     // Not on a row: the row of the old id is gone once the list is read again.
     expect(host.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
     expect(toast).not.toHaveBeenCalledWith(copy.team.tick.doneForTeam);
@@ -451,7 +452,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
-    expect(toast).toHaveBeenCalledWith(copy.team.share.changed, { tone: "error" });
+    expect(toast).toHaveBeenCalledWith(copy.team.share.changed("Prijslijst 2027 bijwerken"), { tone: "error" });
     expect(view.mock.calls.length).toBeGreaterThan(before);
   });
 
