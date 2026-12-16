@@ -340,9 +340,12 @@ test("shares.json wordt bij het laden opnieuw gecontroleerd zoals bij het voorst
     logged.length = 0;
     const count = await teamCount();
     const again = await setup_.restart();
-    expect(await again.list()).toEqual([]);
-    expect(logged).toContain("a share proposal in shares.json does not pass the checks; it leaves the list (with a copy when it was approved)");
+    // Never gone without a word (G89): the card says it failed, without its notes; nothing is kept, and it lapses later.
+    expect(await again.list()).toMatchObject([{ state: "failed", notes: [], outcome: { problem: expect.any(String), keptIn: null } }]);
+    expect(logged).toContain("a share proposal in shares.json does not pass the checks; it ends as failed (with a copy when it was approved)");
     expect(await teamCount()).toBe(count);
+    setup_.tick(SHARE_KEPT_MS + 1);
+    expect(await again.list()).toEqual([]);
   }
   expect(existsSync(join(setup_.werkmap, "..", ".opencode"))).toBe(false);
 }, 20_000);
@@ -511,7 +514,7 @@ test("S1: de laag gaat weg na een herstart: een goedgekeurd voorstel eindigt als
   await keptAs(again, werkmap, "layer_gone");
 }, 20_000);
 
-test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer haalt, valt bij het laden niet zonder kopie weg; een open voorstel zonder akkoord wel", async () => {
+test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer haalt, valt bij het laden niet zonder kopie weg; een open voorstel zonder akkoord blijft als mislukt staan, zonder notities en zonder kopie (G89)", async () => {
   const { werkmap, host, restart } = await approvedThenRestarted();
   // A note this version refuses, as a stricter version of the app would: U+2800 shows nothing.
   const stored = await readFile(host.file, "utf8");
@@ -520,10 +523,10 @@ test("Z2, S1: een goedgekeurd voorstel dat de regels van deze versie niet meer h
   const [share] = await loaded.list();
   expect(share).toMatchObject({ state: "failed", outcome: { problem: "unknown", path: "notities/a.md" } });
   expect(await readFile(join(werkmap, String(share.outcome?.keptIn), "notities/a.md"), "utf8")).toBe("# Goedgekeurde⠀tekst\n");
-  // Never approved: it goes, without a copy.
+  // Never approved: no copy, but its card says it failed (G89).
   await writeFile(host.file, stored.replace("Goedgekeurde tekst", "Goedgekeurde⠀tekst").replace('"approved": true', '"approved": false'));
   const before = await filesIn(werkmap);
-  expect(await (await restart()).list()).toEqual([]);
+  expect(await (await restart()).list()).toMatchObject([{ state: "failed", notes: [], outcome: { problem: "unknown", path: "notities/a.md", keptIn: null } }]);
   expect(await filesIn(werkmap)).toEqual(before);
 }, 20_000);
 
@@ -567,7 +570,7 @@ test("S2: een regel die het team precies zo al heeft, mag een harde spatie houde
   expect(await teamFile("notities/plan.md")).toBe("# Plan\n\nBedrag: 100 euro\nEn een regel erbij.\n");
 }, 20_000);
 
-test("S3: een previous in shares.json die niet de tekst van base is, laat de kaart niet een andere vergelijking tonen: het voorstel valt bij het laden weg", async () => {
+test("S3: een previous in shares.json die niet de tekst van base is, laat de kaart niet een andere vergelijking tonen: het voorstel kan bij het laden niet meer gaan", async () => {
   const setup_ = await setup();
   await world.seed({ "notities/plan.md": "# Plan\n\nRegel 1 van een collega\nRegel 2 van een collega\nRegel 3 van een collega\n" }, "collega");
   await setup_.layer.sync.prepareTurn();
@@ -586,7 +589,7 @@ test("S3: een previous in shares.json die niet de tekst van base is, laat de kaa
   }) : []]) {
     await writeFile(setup_.host.file, JSON.stringify(change));
     const again = await setup_.restart();
-    expect(await again.list()).toEqual([]);
+    expect(await again.list()).toMatchObject([{ state: "failed", notes: [] }]);
   }
   expect(await teamFile("notities/plan.md")).toContain("Regel 1 van een collega");
 }, 20_000);
@@ -598,7 +601,7 @@ test("A1: het aantal notities is één regel, bij het voorstel en bij het laden"
   await setup_.propose("ses_1", [{ pad: "a.md", inhoud: "# A\n" }]);
   const stored: unknown = JSON.parse(await readFile(setup_.host.file, "utf8"));
   await writeFile(setup_.host.file, JSON.stringify(Array.isArray(stored) ? stored.map((share: unknown) => ({ ...Object(share), notes: [] })) : []));
-  expect(await (await setup_.restart()).list()).toEqual([]);
+  expect(await (await setup_.restart()).list()).toMatchObject([{ state: "failed", notes: [] }]);
 }, 20_000);
 
 test("een notitie van het team die geen geldige UTF-8 is, kan niet aangevuld of vervangen worden: geen kaart, en de zin zegt wat de AI kan doen (ronde 8, V2)", async () => {

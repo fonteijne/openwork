@@ -906,6 +906,10 @@ test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het 
     expect(await aside("brains.json")).toBe(brains);
     expect(await aside("proposals.json")).toBe(proposals);
     expect(logged).toEqual(expect.arrayContaining(["brains.json could not be read; it is kept aside", "proposals.json could not be read; it is kept aside"]));
+    // Not only in the log (G89): the list says so with a code, for the app.
+    const route = own.routes.find((candidate) => candidate.method === "GET" && candidate.path === "/bonzaiwork/brains");
+    const listed: unknown = await (await route?.handle(new Request("http://local/bonzaiwork/brains"), {}))?.json();
+    expect(listed).toMatchObject({ storage: [{ file: "brains.json", code: "lost" }, { file: "proposals.json", code: "kept_aside" }] });
   } finally {
     own.stop();
     await rm(root, { recursive: true, force: true });
@@ -914,14 +918,25 @@ test("R1: een brains.json of proposals.json die niet te lezen is, wordt bij het 
 
 test("G82: een onleesbare brains.json bij het starten: de laatste goede versie, en de lijst zegt dat met een code", async () => {
   const { host } = await personalWorld([]);
-  expect((await call("/bonzaiwork/brains")).body).toMatchObject({ registryNotice: null });
+  expect((await call("/bonzaiwork/brains")).body).toMatchObject({ storage: [] });
   hooks.stop();
   const state = join(world.root, "state-app");
   await writeFile(join(state, "brains.json"), '{"version":1,"brains":[{"id":"ws_mi');
   hooks = createBrainsServerHooks({ stateDirectory: state, allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
   await hooks.start(host);
   const listed = await call("/bonzaiwork/brains");
-  expect(listed.body).toMatchObject({ registryNotice: "registry_restored", brains: [expect.objectContaining({ workspaceId: "ws_mijn" })] });
+  expect(listed.body).toMatchObject({ storage: [{ file: "brains.json", code: "restored" }], brains: [expect.objectContaining({ workspaceId: "ws_mijn" })] });
+}, 20_000);
+
+test("G89: kan shares.json bij het starten niet gelezen worden, dan zegt de lijst dat er in deze looptijd niets van de deelkaarten bewaard wordt", async () => {
+  const { host } = await personalWorld([]);
+  hooks.stop();
+  const state = join(world.root, "state-app");
+  await rm(join(state, "shares.json"), { force: true });
+  await mkdir(join(state, "shares.json"));
+  hooks = createBrainsServerHooks({ stateDirectory: state, allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await hooks.start(host);
+  expect((await call("/bonzaiwork/brains")).body).toMatchObject({ storage: [{ file: "shares.json", code: "not_saved" }] });
 }, 20_000);
 
 // --- a key of the team's server that changed (G96) ----------------------------------------

@@ -24,7 +24,7 @@ import { createSharing } from "./sharing.ts";
 import { createTeamActions } from "./team-action.ts";
 import { brainHistory, projectsOf, restoreSharedNote, type ProjectEntry, type RouteAnswer } from "./team-history.ts";
 import { checkConnection, ensureKnownHosts, hostKeyChange, scanHostKeys, sshCommand, trustHostKeys, type SshOptions } from "./ssh.ts";
-import { isList, logKeptProblem, readKeptJson } from "./plain-fs.ts";
+import { isList, logKeptProblem, readKeptJson, storageCode, type StorageCode } from "./plain-fs.ts";
 import { BrainCloneError, BrainSync, PROJECT_MADE, stampOf, type Author, type BrainRecord, type BrainStatus, type OwnRecord } from "./sync.ts";
 import { isRecord, KEPT_FOLDER } from "./trust.ts";
 
@@ -552,6 +552,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /** False when `proposals.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
   let proposalsWritable = true;
+  /** What the start found when `proposals.json` could not be read (G89). */
+  let proposalsNotice: StorageCode | null = null;
 
   async function saveProposals(): Promise<void> {
     if (!proposalsWritable) return;
@@ -565,6 +567,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function loadProposals(): Promise<void> {
     const kept = await readKeptJson(proposalsFile, stampOf(Date.now(), true), isList);
     logKeptProblem("proposals.json", kept, log);
+    proposalsNotice = storageCode(kept);
     if (kept.kind === "stuck") proposalsWritable = false;
     proposals = kept.kind === "read" ? kept.value.flatMap((item: unknown): PreferenceProposal[] => {
       if (typeof item !== "object" || item === null) return [];
@@ -1203,8 +1206,10 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const brains = await Promise.all([...syncs.entries()].map(async ([workspaceId, sync]) => ({
       workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "project" ? links.get(workspaceId) ?? null : null,
     })));
-    // `registryNotice` (G82): what the start found when brains.json could not be read; null after an ordinary start.
-    return json({ brains, registryNotice: registry.notice });
+    // `storage` (G82, G89): what the start found in a file of the server that could not be read, as a code per file.
+    const found: Array<[string, StorageCode | null]> = [["brains.json", registry.notice], ["shares.json", sharing.notice()], ["proposals.json", proposalsNotice]];
+    const storage = found.flatMap(([file, code]) => (code ? [{ file, code }] : []));
+    return json({ brains, storage });
   }
 
   /**

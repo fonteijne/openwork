@@ -6,7 +6,7 @@ import { PROJECT_FOLDER_NAME_MAX } from "@bonzaiwork/policy";
 
 import type { ToolAnswer } from "./mcp.ts";
 import { SHARE_MESSAGES } from "./messages.ts";
-import { isList, logKeptProblem, plainFolder, putAside, readKeptJson, writeNewTree } from "./plain-fs.ts";
+import { isList, logKeptProblem, plainFolder, putAside, readKeptJson, storageCode, writeNewTree, type StorageCode } from "./plain-fs.ts";
 import {
   appendsTo, blobId, countProblem, NOT_SHARED_FOLDER, noteOutcome, notesProblems, noteText, SHARE_LIMITS, sharedPath, sharedPathRefusal, shareVersion,
   shareView, titleProblem, type CheckedNote, type NoteProblem, type ShareNote, type ShareFailure, type ShareOutcome, type ShareProblem, type ShareProposal,
@@ -184,6 +184,8 @@ export function createSharing(host: SharingHost) {
   let writing: Promise<void> = Promise.resolve();
   /** False when `shares.json` could not be read nor put aside at the start: it is never written over then (X3). */
   let writable = true;
+  /** What the start found when `shares.json` could not be read whole (G89): for the app, not only in the log. */
+  let notice: StorageCode | null = null;
   function save(): Promise<void> {
     if (!writable) return writing;
     const write = async () => {
@@ -208,11 +210,11 @@ export function createSharing(host: SharingHost) {
   /**
    * R14: an open proposal and an outcome go 24 hours later (an approved one through `retire`). What is still on its way
    * (sharing, waiting) stays, and so does what could not be shared and could not be kept in the werkmap either (D10):
-   * then this is the only copy.
+   * then this is the only copy. An outcome without notes (`retire` at the start, G89) has nothing to lose.
    */
   function expired(share: ShareProposal): boolean {
     if (share.state === "sharing" || share.state === "waiting") return false;
-    if ((share.state === "conflict" || share.state === "failed") && !share.outcome?.keptIn) return false;
+    if ((share.state === "conflict" || share.state === "failed") && !share.outcome?.keptIn && share.notes.length) return false;
     return now() - (share.outcome?.at ?? share.at) > SHARE_KEPT_MS;
   }
 
@@ -270,17 +272,21 @@ export function createSharing(host: SharingHost) {
    * new proposal of its chat replaced it, its layer went, or it no longer passes the rules at the start. One that can
    * still go and that the user approved (`approved`, kept in `shares.json`, also from an earlier run) never goes without
    * a copy: its version goes to the werkmap with `keep()` (without one it stays here, as with every outcome, D10) and it
-   * ends as `failed` with `why`, an outcome the user sees. Anything else goes, without a copy: one the user never
-   * approved (the card could not show it either), or an outcome that ran its time.
+   * ends as `failed` with `why`, an outcome the user sees. With `explain` (the rules at the start, G89) an open one the
+   * user never approved ends as `failed` with `why` too, without its notes and without a copy (the card could not show
+   * them as they are), so that its card does not vanish without a word; it lapses like any outcome. Anything else goes,
+   * without a copy: one the user never approved, or an outcome that ran its time.
    * Every proposal is taken off the list before anything is awaited, so that it can leave only once.
    */
-  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, ShareFailure]>): Promise<void> {
+  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, ShareFailure]>, explain = false): Promise<void> {
     const kept: ShareProposal[] = [];
     for (const [share, why] of leaving) {
       approvals.delete(share.id);
       sent.delete(share.id);
       if (share.approved && (share.state === "open" || share.state === "waiting")) {
         kept.push(put({ ...share, state: "failed", outcome: { ...outcomeOf(true), ...why } }));
+      } else if (explain && share.state === "open") {
+        put({ ...share, notes: [], state: "failed", outcome: { ...outcomeOf(false), ...why } });
       } else {
         shares = shares.filter((candidate) => candidate.id !== share.id);
       }
@@ -353,6 +359,7 @@ export function createSharing(host: SharingHost) {
       const kept = await readKeptJson(host.file, stampOf(now(), true), isList);
       shares = [];
       logKeptProblem("shares.json", kept, host.log);
+      notice = storageCode(kept);
       if (kept.kind === "stuck") writable = false;
       if (kept.kind !== "read") return;
       const read = kept.value.map(readShare).filter((share): share is ShareProposal => share !== null);
@@ -360,6 +367,7 @@ export function createSharing(host: SharingHost) {
       if (read.length < kept.value.length) {
         const aside = await putAside(host.file, stampOf(now(), true));
         logKeptProblem("shares.json", aside, host.log, { left: kept.value.length - read.length });
+        notice = storageCode(aside);
         if (aside.kind === "stuck") writable = false;
       }
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
@@ -370,8 +378,8 @@ export function createSharing(host: SharingHost) {
         const why = share.state === "open" ? failsChecks(share) : null;
         if (why) failing.push([share, why]);
       }
-      for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it leaves the list (with a copy when it was approved)", { share: share.id });
-      await retire(failing);
+      for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it ends as failed (with a copy when it was approved)", { share: share.id });
+      await retire(failing, true);
       await prune();
       await save();
     },
@@ -416,6 +424,9 @@ export function createSharing(host: SharingHost) {
       host.log("info", "share proposed", { share: proposal.id, notes: notes.length });
       return { ok: true, text: SHARE_MESSAGES.proposed(notes.length, basename(host.werkmap(workspaceId) ?? workspaceId)) };
     },
+
+    /** What the start found when `shares.json` could not be read whole (`StorageCode`); null after an ordinary start. */
+    notice: (): StorageCode | null => notice,
 
     /** Open, on its way and waiting, and what ended in the last 24 hours; of every chat. */
     async list(): Promise<ShareProposalView[]> {

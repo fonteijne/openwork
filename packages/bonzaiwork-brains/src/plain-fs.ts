@@ -163,6 +163,17 @@ export function logKeptProblem(name: string, kept: KeptJson<unknown>, log: (leve
   if (kept.kind === "stuck") log("error", `${name} could not be read, or not be put aside; it is not written in this run`, { error: kept.error, ...fields });
 }
 
+/**
+ * What the start found in a file the server keeps for itself, for the app (`GET /bonzaiwork/brains` `storage`; G82,
+ * G89): `restored` (brains.json only: the last good version is used), `lost` (brains.json only: no good version, an
+ * empty start), `kept_aside` (it could not be read and is put aside; what was in it is not in the list), `not_saved` (it
+ * could not be read or put aside: nothing that changes is saved in this run).
+ */
+export type StorageCode = "restored" | "lost" | "kept_aside" | "not_saved";
+
+/** The code for a file put aside or stuck at the start (`readKeptJson`, `putAside`); null when it was read. */
+export const storageCode = (kept: KeptJson<unknown>): StorageCode | null => (kept.kind === "aside" ? "kept_aside" : kept.kind === "stuck" ? "not_saved" : null);
+
 /** What a JSON file the server keeps for itself held at the start (`readKeptJson`). */
 export type KeptJson<T> =
   | { kind: "read"; value: T }

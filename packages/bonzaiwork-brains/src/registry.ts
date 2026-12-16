@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { readKeptJson, type KeptJson } from "./plain-fs.ts";
+import { readKeptJson, type KeptJson, type StorageCode } from "./plain-fs.ts";
 import { stampOf, type Author, type BrainKind, type BrainRecord } from "./sync.ts";
 import { isRecord } from "./trust.ts";
 
@@ -54,13 +54,13 @@ function readAuthor(value: unknown): Author | null {
 }
 
 /**
- * What the start found when `brains.json` could not be read (G82), for `GET /bonzaiwork/brains`; the app makes the
- * sentence. `registry_restored`: it was put aside and the last good version is used, so nothing is lost.
- * `registry_lost`: it was put aside and there was no good version: an empty start (the folders and clones are still on
- * disk; nothing guesses which are brains). `registry_not_saved`: it could not be read or put aside; nothing changed is
- * saved in this run (the last good version is shown when there is one).
+ * What the start found when `brains.json` could not be read (G82), for `GET /bonzaiwork/brains` (`StorageCode`); the app
+ * makes the sentence. `restored`: it was put aside and the last good version is used, so nothing is lost. `lost`: it was
+ * put aside and there was no good version: an empty start (the folders and clones are still on disk; nothing guesses
+ * which are brains). `not_saved`: it could not be read or put aside; nothing changed is saved in this run (the last good
+ * version is shown when there is one).
  */
-export type RegistryNotice = "registry_restored" | "registry_lost" | "registry_not_saved";
+export type RegistryNotice = Exclude<StorageCode, "kept_aside">;
 
 export class BrainRegistry {
   private data: RegistryFile = { version: 1, author: null, brains: [], reads: {} };
@@ -87,7 +87,7 @@ export class BrainRegistry {
       // The last good version as it is: never a guess from the folders on disk.
       const good = await readFile(this.lastGood, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null);
       if (isRecord(good)) this.take(good);
-      this.notice = kept.kind === "stuck" ? "registry_not_saved" : isRecord(good) ? "registry_restored" : "registry_lost";
+      this.notice = kept.kind === "stuck" ? "not_saved" : isRecord(good) ? "restored" : "lost";
     }
     return kept;
   }
