@@ -21,32 +21,12 @@ weg, anders kan macOS het oude icoon blijven tonen:
 
 Je projecten, sessies en key blijven bewaard: die staan niet in de app zelf.
 
-### Doen na het bijwerken: je agent schoon opzetten
+### Je persoonlijke brein maakt de app zelf
 
-Je persoonlijke brein heet nu **Agent** en begint voortaan leeg, in een map die BonzaiWork zelf maakt. Had
-je een eigen notitiemap gekoppeld (bijvoorbeeld een Obsidian-vault), dan blijft die werken zoals hij was,
-maar hij stapt niet vanzelf over. Overstappen doe je zelf, één keer:
-
-1. **Agent → Technische details → Loskoppelen.** De map blijft staan met alles erin en wordt een gewoon
-   project met de naam die het al had.
-2. **Agent → "Maak je agent".** Er komt een nieuwe map "Mijn agent" naast je projecten.
-3. **Kopieer wat mee moet** van de oude map naar "Mijn agent": `_meta/voorkeuren.md`, en als je de agent
-   op Voor jou en Taken gebruikt ook `taken.md` en `inbox.md`. Zonder deze stap is de AI je voorkeuren kwijt
-   en staan je open taken niet meer op Taken.
-
-Let op voordat je loskoppelt:
-
-- **Uitgesloten mappen gaan open.** Had je mappen uitgesloten (bijvoorbeeld `Dagboek/`), dan kan de AI
-  daar na het loskoppelen in komen als je in dat project chat. Zet ze eerst buiten de map als dat niet mag.
-- **Een gekoppelde privérepo stopt.** BonzaiWork deelt de map na het loskoppelen niet meer met die repo, en
-  houdt er geen geschiedenis meer van bij ("Zet deze notitie terug" werkt daar niet meer).
-- **De rondes van de agent** verdwijnen tot er een nieuwe agent is; hun rungeschiedenis begint
-  opnieuw.
-- Niet terwijl er een chat loopt: BonzaiWork weigert dan en zegt het.
-
-Er is geen knop die dit in één keer doet. Die is gebouwd en bewust niet meegenomen
-(fonteijne/openwork#45, gesloten): voor het huidige aantal testgebruikers woog het risico in de
-synchronisatie niet op tegen deze drie stappen. De code staat nog in die PR.
+Je persoonlijke brein heet **Agent** (het project "Mijn agent") en is verplicht: de app maakt het bij de eerste start,
+in een map die BonzaiWork zelf maakt, en het kan niet meer losgekoppeld worden. Er is geen overstap van een eigen
+notitiemap of van een oude agent: er waren geen breinen in gebruik, dus de app begint schoon. Een eigen,
+private repository voor je agent kun je achteraf koppelen.
 
 ### Nieuw
 
@@ -78,6 +58,25 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   te zien in de demo. In deze versie staan ze nog op slot, met de reden erbij: daarvoor moet de server nog
   worden uitgebreid.
 
+**Delen met je team: alleen als jij het vraagt**
+
+- **Wat je in een project doet, blijft van jou.** Elk project is een map in je persoonlijke brein ("Mijn agent"). Niets
+  gaat naar je team zonder dat jij het kiest; er wordt niet meer na elke beurt iets gedeeld.
+- **Teamkennis** is wat je team van het project weet. Je krijgt het binnen en het wordt vanzelf bijgewerkt, maar je
+  sessie schrijft er nooit in. Bij een nieuw project kies je "Leeg project" of "Van je team"; een bestaand project kan
+  achteraf "Teamkennis toevoegen". Een pil bovenin het project laat zien of het project teamkennis heeft.
+- **Delen doe je met `/delen`** (of `/share`), eventueel met een aanwijzing ("alleen de besluiten"). De agent legt je
+  voor wat er te delen is: de hele notitie, losse onderwerpen of iets anders. Op een kaart zie je precies wat er naar
+  het team gaat; pas na jouw klik op "Delen" gaat het erheen. Wat je niet koos, staat er niet in, ook niet als
+  verwijzing. Heeft een collega dezelfde notitie net eerder gewijzigd, dan gaat de jouwe niet mee en blijft je versie in
+  je project staan, bij "Niet gedeeld".
+- **Taken**: een taak van het team afvinken en een eigen taak delen kan met één knop, zonder kaart (na een korte
+  voorvertoning of bevestiging). Een nieuwe taak komt eerst in je eigen lijst.
+- **Geschiedenis en Updates**: een project heeft een eigen geschiedenis en die van het team, apart. Een notitie van het team
+  terugzetten naar een eerdere versie kan, na een bevestiging. Updates toont wat het team deelde, en van wie.
+- Skills en commando's van het team werken in je projecten mee, maar alleen als ze uit tekst bestaan: wat iets kan
+  uitvoeren laadt niet.
+
 **De agent**
 
 - **De agent op Voor jou en Taken** (staat uit tot je het aanzet, bij Instellingen → Agent (Voor jou en
@@ -92,10 +91,9 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
     een kaart die de dag afsluit.
 - **Een gedachte parkeren** kan vanaf elke pagina (sneltoets of het palet); hij komt in de inbox van je agent.
 - **Eén naam: Agent.** "Jouw brein" en "Persoonlijke agent" heten nu "Agent" (in het menu onder je naam:
-  "Jouw agent"); de instellingen voor taken, mail en de rondes heten "Agent (Voor jou en Taken)". Een gedeeld
-  projectbrein heet nog steeds "brein".
+  "Jouw agent"); de instellingen voor taken, mail en de rondes heten "Agent (Voor jou en Taken)". Het brein van het
+  team heet in de app "teamkennis".
 - **Sessies met je agent** vanaf de Agent-pagina, met een lijst van de laatste sessies.
-- **Loskoppelen.** Je agent is los te koppelen van zijn map (zie hierboven).
 
 **Sessies en projecten**
 
@@ -134,7 +132,6 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 
 ### Opgelost
 
-- De eerste beurt in een net aangemaakt brein werd niet vastgelegd of gedeeld.
 - Een brein bleef op "Actie nodig" staan nadat de fout in de notities was hersteld; er is nu "Opnieuw
   proberen", en "Herstellen" verschijnt alleen als BonzaiWork het zelf kan herstellen.
 - De melding over een geheim in een brein noemde alleen het eerste bestand; nu alle bestanden in één keer.
@@ -152,18 +149,19 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
 - **Een tabblad sluiten archiveert niets.** Archiveren doe je in het menu van de sessie (⋯ → Archiveren).
 - **De microfoon in het invoerveld doet nog niets.** Dicteren komt later.
 - **Routines en Jouw agent** staan niet meer in de zijbalk: je vindt ze in het menu onder je naam, onderin de
-  zijbalk (en via ⌘K). Routines van een project staan in het tabblad Updates, het brein van een project
-  onder Instellingen › Brein.
+  zijbalk (en via ⌘K). Routines van een project staan in het tabblad Updates, de teamkennis van een project
+  onder Instellingen › Teamkennis.
 - **Weg uit de app:** de lijst met kennis op het tabblad Brein en op de pagina Agent, de knop "Klopt" en de
   regel over wie een notitie nakeek (naast een document), de routines "Wat is er nieuw in je breinen" en
   "Wekelijks onderhoud", de knop "Brein inrichten", en de werkwijzen in stappen met hun controlekaart boven
-  het invoerveld.
+  het invoerveld. Ook weg: de keuze hoe een brein deelt (automatisch, met de knop, als voorstel), de kaart
+  "Toestaan" en het delen na elke beurt. Delen gaat nu alleen met `/delen`.
 - **Op een telefoon of smal venster** is de onderste tabbalk weg; de zijbalk schuift uit met de knop
   linksboven.
-- **Een nieuw gedeeld brein begint met het PARACODE-sjabloon** (`AGENTS.md` als router, `_system/Registry.md`,
+- **Een nieuw brein van het team begint met het PARACODE-sjabloon** (`AGENTS.md` als router, `_system/Registry.md`,
   `HARNESS/` met werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`), niet meer met
   `knowledge/` en `workflows/`.
-- **Een nieuwe agent begint met het BonzaiWork-brein** ("Maak je agent"): `AGENTS.md` als router, `SOUL.md`
+- **Je persoonlijke brein begint met het BonzaiWork-brein**: `AGENTS.md` als router, `SOUL.md`
   (wie de agent is), `USER.md` (wie jij bent; vul die zelf in), `_system/Registry.md`, `HARNESS/` met
   werkwijzen en een controlescript, mappen `00 Inbox/` tot `31 People/`. `SOUL.md` en `USER.md` gaan mee in
   elke sessie, in elk project; de AI past ze niet zelf aan. Geen `knowledge/` en geen
@@ -175,17 +173,19 @@ De app ziet er helemaal nieuw uit, gebouwd naar de nieuwe schetsen (zie
   voorstel is een kaart op Voor jou en op de pagina Agent, met wat er nu staat en wat het wordt: Bijwerken,
   Aanpassen of Weigeren. Zonder jouw klik verandert er niets. Stond je laptop 's nachts uit, dan droomt hij één
   keer zodra je BonzaiWork weer opent. De routine staat op de pagina Routines: daar kies je een ander tijdstip
-  of model (standaard `gpt-6-luna`), of pauzeer je hem. Zet je de schakelaar uit, dan verdwijnt de routine. Een agent zonder `USER.md` of `SOUL.md` (een bestaande)
-  krijgt dat bestand bij het eerste voorstel dat je accepteert. Uitzetten voor iedereen op een laptop:
+  of model (standaard `gpt-6-luna`), of pauzeer je hem. Zet je de schakelaar uit, dan verdwijnt de routine. Ontbreekt `USER.md` of `SOUL.md`, dan krijg je dat bestand
+  bij het eerste voorstel dat je accepteert. Uitzetten voor iedereen op een laptop:
   `BONZAIWORK_DREAMING=0`.
-- Een brein dat nog een oude kopie van skills of commando's in zijn repo heeft, blijft in dat project die
-  oude versie gebruiken (het project wint). Wil je de versie uit de app, haal de map `.opencode/skills` of
-  `.opencode/commands` dan zelf uit de repo.
-- Bestaande projecten houden hun naam: een al aangemaakt "Mijn brein" heet niet vanzelf "Mijn agent".
+- Staat er in de repo van je team een skill of commando met de naam van een onderdeel van BonzaiWork of van een eigen
+  skill van jou, dan wordt die van het team overgeslagen: de app en jijzelf gaan voor.
 - Je agent staat niet meer tussen de projecten in de zijbalk; hij heeft zijn eigen pagina.
-- De breinpil in de bovenbalk is weg: het brein staat onder Instellingen › Brein van het project.
+- De pil bovenin een project heet "Teamkennis" en laat zien of het project teamkennis heeft; de instellingen staan onder Instellingen › Teamkennis.
 
 ### Voor de beheerder
+
+- **De repository van een team moet leden rechtstreeks naar de standaardbranch laten pushen.** Delen gaat zonder merge
+  request. Zet geen verplichte pull request, goedkeuring, ondertekende commits of pipeline op die branch; blokkeer wel
+  force pushes en verwijderen. Zie [`brein-beheer.md`](./brein-beheer.md) §3.
 
 - **Upstream**: OpenWork `v0.18.64`, `v0.18.65` en `v0.18.66` zijn meegenomen (`main` stond op een stand
   rond `v0.18.63`).
