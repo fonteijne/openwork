@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, WifiOff } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, LoaderCircle, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useBrainHistory, useBrains, useStatus } from "~/backend/queries";
@@ -11,6 +11,7 @@ import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
+import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { formatDateTime, relativeTime } from "~/lib/format";
@@ -238,6 +239,9 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   const shared = status.kind === "project";
   const canShare = !shared && status.remote !== null && status.state !== "conflict" && status.state !== "error";
   const pendingShare = status.ahead > 0 || status.state === "offline";
+  // "Nu bijwerken" cannot help while bijwerken stopped or there is no connection: off, with why (review-d 7, P4).
+  const updateOff = status.state === "error" ? copy.brain.tab.updateStopped : status.state === "offline" ? copy.brain.tab.updateOffline : null;
+  const updating = busy === "update" || status.state === "syncing";
   return (
     <>
       <TopBar
@@ -245,10 +249,19 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
           status.remote ? (
             <>
               {/* Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist". */}
-              <Button variant="quiet" size="sm" disabled={busy !== null || status.state === "conflict" || status.state === "syncing"} onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)} data-testid="brain-update-now">
-                <ArrowDownToLine />
-                {copy.brain.tab.updateNow}
-              </Button>
+              <Tooltip label={updateOff ?? copy.brain.tab.updateNow}>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  disabled={busy !== null || status.state === "conflict" || updating || updateOff !== null}
+                  aria-description={updateOff ?? undefined}
+                  onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)}
+                  data-testid="brain-update-now"
+                >
+                  {updating ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <ArrowDownToLine />}
+                  {updating ? copy.brain.tab.updating : copy.brain.tab.updateNow}
+                </Button>
+              </Tooltip>
               {canShare && pendingShare ? (
                 <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.sharedDone)}>
                   <ArrowUpFromLine />

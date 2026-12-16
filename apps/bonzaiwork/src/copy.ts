@@ -1276,7 +1276,7 @@ export const copy = {
       receiveOnly: `De ${TEAM_KNOWLEDGE} ontvangt alleen; hier kun je niets naartoe sturen.`,
       remove: `${TEAM_KNOWLEDGE_TITLE} weghalen`,
       /** What goes, what stays, whether the team notices, and the way back (A22, P9). */
-      removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Terugzetten kan met de link van je team.`,
+      removeBody: `De kennis van je team verdwijnt uit dit project; je eigen werk blijft. Je team merkt niets. Later weer toevoegen kan met de link van je team.`,
       removed: `${TEAM_KNOWLEDGE_TITLE} weggehaald`,
       /** The state line: who the team knowledge comes from. */
       from: (names: string[]) => `van ${listNames(names)}`,
@@ -1338,6 +1338,10 @@ export const copy = {
       sharedAlone: "nog alleen van jou",
       localOnly: "alleen op deze computer",
       updateNow: "Nu bijwerken",
+      /** While it runs, and why it is off (review-d 7, P4): it cannot help while it stopped or has no connection. */
+      updating: "Bijwerken…",
+      updateStopped: "Bijwerken is gestopt; zie de melding hierboven.",
+      updateOffline: "Geen verbinding met het team. Bijwerken gaat vanzelf verder als je weer online bent.",
       shareNow: "Wijzigingen delen",
       unsharedRow: (count: number) => (count === 1 ? "1 bestand deelt niet mee" : `${count} bestanden delen niet mee`),
     },

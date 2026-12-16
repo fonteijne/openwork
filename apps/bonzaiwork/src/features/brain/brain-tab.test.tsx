@@ -316,6 +316,26 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toBe(copy.brain.shared.offline("2 minuten geleden"));
   });
 
+  it("zet Nu bijwerken uit als bijwerken gestopt is of er geen verbinding is, met de reden (review-d 7)", async () => {
+    for (const [state, reason] of [["fout", copy.brain.tab.updateStopped], ["offline", copy.brain.tab.updateOffline]] as const) {
+      window.history.replaceState({}, "", `/?brein=${state}`);
+      await render(demo(), "p-offertes");
+      await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
+      const update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
+      expect(update?.disabled).toBe(true);
+      expect(update?.getAttribute("aria-description")).toBe(reason);
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
+  it("toont Bijwerken… terwijl het bijwerkt (schermenmaker 206)", async () => {
+    window.history.replaceState({}, "", "/?brein=bezig");
+    await render(demo(), "p-offertes");
+    await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
+    expect(document.querySelector('[data-testid="brain-update-now"]')?.textContent).toBe(copy.brain.tab.updating);
+  });
+
   it("zet Nu bijwerken uit terwijl het bijwerkt, en zegt daarna Bijgewerkt zojuist (A25)", async () => {
     window.history.replaceState({}, "", "/?brein=bezig");
     await render(demo(), "p-offertes");

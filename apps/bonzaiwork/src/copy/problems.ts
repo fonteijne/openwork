@@ -86,7 +86,7 @@ export const problemCopy = {
       host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
       host_unknown: "BonzaiWork kent de server van je team op deze computer niet meer. Vraag je beheerder of het de goede is; tot dan wordt er niets bijgewerkt.",
       rejected: "Iemand anders wijzigde net iets op deze plek. Probeer het zo opnieuw.",
-      config_changed: "De instellingen van deze map zijn buiten BonzaiWork om veranderd. Herstellen zet ze terug zoals BonzaiWork ze maakte; je notities blijven staan.",
+      config_changed: "De instellingen zijn buiten BonzaiWork om veranderd. Herstellen zet ze terug; je notities blijven staan.",
       remote_changed: "Deze map wijst naar een andere plek dan waar hij vandaan kwam. Herstellen zet de plek terug; je notities blijven staan.",
       branch_changed: "Deze map staat op een andere versie dan die van je team. Herstellen zet hem terug; je notities blijven staan.",
       history_rewritten: "De geschiedenis van je team is buiten BonzaiWork om veranderd. Er is niets verstuurd; vraag je beheerder wat er gebeurde.",
