@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { SHARE_MESSAGES } from "../src/messages.ts";
 import { BRAIN_TOOLS } from "../src/mcp.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
 import { SHARE_LIMITS, SHARE_TOOL_NAME } from "../src/share.ts";
@@ -161,9 +162,9 @@ test("de AI ziet brein_delen; de chat en het project komen uit _meta, en de kaar
 test("geweigerd zonder kaart: zonder sessie (engine v1), Mijn agent, een project zonder laag, een alleen-lezen-apparaat", async () => {
   const { host } = await started();
   expect(await tool(host, OFFER, null)).toMatchObject({ isError: true, text: "Ik weet niet uit welke chat dit komt; delen lukt nu niet." });
-  expect((await tool(host, OFFER, "ses_mijn")).text).toContain("Dit project heeft geen gedeelde laag");
-  expect((await tool(host, OFFER, "ses_beta")).text).toContain("Dit project heeft geen gedeelde laag");
-  expect((await tool(host, OFFER, "ses_onbekend")).text).toContain("Dit project heeft geen gedeelde laag");
+  expect((await tool(host, OFFER, "ses_mijn")).text).toBe(SHARE_MESSAGES.noLayer);
+  expect((await tool(host, OFFER, "ses_beta")).text).toBe(SHARE_MESSAGES.noLayer);
+  expect((await tool(host, OFFER, "ses_onbekend")).text).toBe(SHARE_MESSAGES.noLayer);
   host.readOnly = true;
   expect((await tool(host, OFFER, "ses_alfa")).text).toBe("Op dit apparaat kun je niet delen.");
   expect(await shares()).toEqual([]);
