@@ -271,7 +271,7 @@ export function noteRef(path: string): string {
 }
 
 /** The sentence for a problem; a code this app does not know, or none, reads as "unknown" (never a blank). */
-export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"], notes: readonly ShareNote[] = []): string {
+export function problemText(problem: ShareProblem | null, outcome: ShareProposal["outcome"], notes: readonly ShareNote[]): string {
   const path = outcome?.path ?? null;
   // A conflict on a note that was new: the team got a note by that name, nobody changed this one.
   const isNew = problem === "conflict" && path !== null && notes.some((note) => note.path === path && note.previous === null);

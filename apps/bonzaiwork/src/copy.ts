@@ -1587,7 +1587,9 @@ export const copy = {
         `Niet gedeeld: ${outcome.by ?? "iemand van je team"} wijzigde ${outcome.note ?? "een van deze notities"} net eerder. Vraag de agent beide samen te voegen en deel opnieuw.`,
       /** The same for a note that was new: nobody changed it, the team got one by that name meanwhile (review-c 11). */
       conflictNew: (outcome: ShareProblemData) =>
-        `Niet gedeeld: bij het team staat intussen al een notitie ${outcome.note ?? ""} met deze naam. Vraag de agent beide samen te voegen en deel opnieuw.`.replace("  ", " "),
+        outcome.note
+          ? `Niet gedeeld: bij het team staat intussen al een notitie ${outcome.note} met deze naam. Vraag de agent beide samen te voegen en deel opnieuw.`
+          : "Niet gedeeld: bij het team staat intussen al een notitie met deze naam. Vraag de agent beide samen te voegen en deel opnieuw.",
       layer_gone: `Niet gedeeld: dit project heeft geen ${TEAM_KNOWLEDGE} meer.`,
       /** The sign is in the team's note (an addition to a file a colleague edited): a colleague removes it, not the agent. */
       hidden_characters: (outcome: ShareProblemData) =>
