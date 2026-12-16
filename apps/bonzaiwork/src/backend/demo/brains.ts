@@ -1,4 +1,4 @@
-import { SHARED_FOLDER, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
 
 import {
   BackendError,
@@ -205,8 +205,9 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
         { commit: "a1b2c3d", author: "Een collega", at: now - 2 * 60 * MIN, title: "Offertesjabloon bijgewerkt", chatId: null, files: ["30 Resources/Offertesjabloon.md", "_system/Index.md"], mine: false, kind: null },
         { commit: "b2c3d4e", author: "De boekhouder", at: now - 3 * 60 * MIN, title: "Kortingsbeleid bijgewerkt", chatId: null, files: ["30 Resources/Kortingsbeleid.md"], mine: false, kind: null },
         { commit: "c3d4e5f", author: "De boekhouder", at: now - 26 * 60 * MIN, title: "Pakketten bijgewerkt", chatId: null, files: ["30 Resources/Pakketten.md"], mine: false, kind: null },
+        { commit: "c4d5e6f", author: "Een collega", at: now - 2 * DAY_MS, title: TEAM_ACTION_TITLES.todo_done, chatId: null, files: ["taken.md"], mine: false, kind: "todo_done" },
         // Where the team's notes began: undoing this change would remove them (A36).
-        { commit: "c0d1e2f", author: "Een collega", at: now - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md"], mine: false, kind: "setup" },
+        { commit: "c0d1e2f", author: "Een collega", at: now - 30 * DAY_MS, title: "Brein ingericht", chatId: null, files: [...SEEDED_NOTES, "_system/Index.md", "AGENTS.md", "taken.md"], mine: false, kind: "setup" },
       ],
       [DEMO_BRAINS.service]: [
         { commit: "d4e5f6a", author: "Een collega", at: now - 40 * MIN, title: "Retourbeleid vastgelegd", chatId: null, files: ["30 Resources/Retourbeleid.md"], mine: false, kind: null },
