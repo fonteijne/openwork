@@ -435,9 +435,11 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       // The app's own folder (delen-op-verzoek fase 5, R12): the AI's tools write nothing there: not in the share
       // proposals, the preferences cards, brains.json, the clones or the copies of the team's skills (ronde 3, H1),
       // whose attachments it reads without a rule (measured, C4 `c4.state.*` and `c4.copy.*`).
-      ...absoluteFolder(stateDirectory).map((folder): EnginePolicy => ({ action: "tool.use", resource: `edit:${folder}`, effect: "deny" })),
       // The clones and the copies of the team's skills are there too: no shell command that names the folder (H1, C6).
-      ...absoluteFolder(stateDirectory).map((folder): EnginePolicy => ({ action: "tool.use", resource: `shell:*${folder.replace(/[\\/]\*$/, "")}*`, effect: "deny" })),
+      ...absoluteFolder(stateDirectory).flatMap((folder): EnginePolicy[] => [
+        { action: "tool.use", resource: `edit:${folder}`, effect: "deny" },
+        { action: "tool.use", resource: `shell:*${folder.slice(0, -2)}*`, effect: "deny" },
+      ]),
       ...folders.flatMap((folder): EnginePolicy[] => [
         { action: "tool.use", resource: `read:${escape(folder)}/*`, effect: "deny" },
         { action: "tool.use", resource: `edit:${escape(folder)}/*`, effect: "deny" },
