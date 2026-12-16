@@ -287,6 +287,41 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-1"]]);
   });
 
+  it("de wachttijd loopt niet door zolang de kaart uit beeld is gescrold; terug in beeld begint hij opnieuw (A52)", async () => {
+    let report: (inView: boolean) => void = () => undefined;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+          report = (inView) => act(() => callback([{ isIntersecting: inView }]));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const { backend, calls } = stub([share()]);
+      await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+      report(false);
+      await ready();
+      report(true);
+      // Just back in view: the wait starts now, so a click right away decides nothing.
+      await click(button(copy.share.share));
+      expect(calls.decide).toEqual([]);
+      await ready();
+      await click(button(copy.share.share));
+      expect(calls.decide).toEqual([["share_000000000001", "accept", "versie-1"]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("zet de titel in een eigen leesrichting (A52)", async () => {
+    const { backend } = stub([]);
+    await mount(backend, <ShareCard share={share({ title: "Overleg \u05e9\u05dc\u05d5\u05dd" })} projectName="Offertes 2026" />);
+    expect(document.querySelector('[data-testid="share-title"] bdi')?.textContent).toBe("Overleg \u05e9\u05dc\u05d5\u05dd");
+  });
+
   it("een nieuw voorstel met een nieuw id op dezelfde plek: zichtbaar veranderd, een klik meteen erna keurt niets goed", async () => {
     let list = [share({ id: "share_a", version: "versie-A", title: "Eerste voorstel" })];
     const { backend, calls } = stub([]);

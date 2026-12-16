@@ -8,6 +8,7 @@ import { type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backen
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Field, Input } from "~/components/ui/field";
+import { PAGE_TITLE_FOCUS } from "~/components/top-bar";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -237,8 +238,18 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
     return next;
   };
   const folded = foldedNotes(share.notes, wholes, opened);
-  // The wait counts from the moment the card can be seen: hidden before it ended, it starts over on view (Y1).
-  const visible = props.visible ?? true;
+  // The wait counts from the moment the card can be seen: hidden (the chat's Bronnen) or scrolled out of view
+  // before it ended, it starts over once it is in view again (Y1, A52).
+  const card = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const element = card.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => setOnScreen(entries.some((entry) => entry.isIntersecting)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const visible = (props.visible ?? true) && onScreen;
   useEffect(() => {
     if (!settling || !visible) return;
     const timer = setTimeout(() => setSettling(false), CHANGE_WAIT_MS);
@@ -261,7 +272,6 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
   const canDecide = share.state === "open" && !working && !settling;
   // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut (U2).
   const canShare = canDecide && authorOk && share.notes.length > 0 && folded.length === 0;
-  const card = useRef<HTMLDivElement>(null);
   const showFirstFolded = () => {
     const body = card.current?.querySelector('[data-collapsed="true"]');
     const note = body?.closest("li");
@@ -319,13 +329,16 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
       icon={<Users />}
       title={
         // Focus lands here after "Bekijken en beslissen" (Y2): by script only, never by Tab.
-        <span data-share-heading="" tabIndex={-1} className="rounded-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <span data-share-heading="" tabIndex={-1} className={PAGE_TITLE_FOCUS}>
           {copy.share.title(props.projectName)}
         </span>
       }
       state={
         <>
-          <span className="block text-foreground">{share.title}</span>
+          {/* The title in its own direction, so letters that run right to left do not turn the line around (A52). */}
+          <span className="block text-foreground" data-testid="share-title">
+            <bdi>{share.title}</bdi>
+          </span>
           {sharedWith ? <span className="block">{sharedWith}</span> : null}
           {/* What the team keeps and that nothing comes back, before the click (A54, C2, P9). */}
           <span className="block" data-testid="share-lasting">{copy.share.lasting}</span>
