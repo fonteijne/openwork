@@ -7,6 +7,15 @@ koppeling met Microsoft 365 is alleen tegen een nagebouwde tegenhanger getest, n
 (Vandaag), [`project-breinen-plan.md`](./project-breinen-plan.md) en de routines uit
 [`frontend-contract.md`](./frontend-contract.md) §5.6.
 
+**Na delen op verzoek** (16 december 2026): waar dit document "project-brein" of "gedeeld brein" zegt, is de gedeelde laag
+van het project bedoeld, in de app "teamkennis"; die ontvangt alleen. Een project is een werkmap in het persoonlijke
+brein en een taak staat **eigen** (in het persoonlijke brein of de werkmap van een project) of **van het team** (in
+`taken.md` van de gedeelde laag). Een nieuwe taak komt altijd in een eigen lijst; een taak van het team afvinken en een
+eigen taak delen gaan zonder kaart naar het team. Een wijziging buiten een chat om wordt niet meer vastgelegd en
+gedeeld "zoals de modus zegt": die modi bestaan niet meer. Zie [`kennisbank/knowledge/architectuur/persoonlijke-agent.md`](./kennisbank/knowledge/architectuur/persoonlijke-agent.md)
+("Taken op twee lagen") en §2.3 hieronder. `TodayView` heeft naast `upcoming` ("Komt eraan") de lijst `unlisted` (zonder
+datum of over meer dan 30 dagen).
+
 ## 0. Het probleem
 
 Vandaag toonde wat op je wacht **van agents** (toestemmingen, vragen, mislukte chats, routines). Wat op je
@@ -70,20 +79,23 @@ voornaam (`@sam`). Onder Instellingen → Persoonlijke agent kun je je `@naam` o
 
 `GET /bonzaiwork/today/todos` leest elke keer alle Markdown-bestanden van alle breinen: puur parsen, geen
 model. Afvinken verandert alleen dat ene vinkje en laat de rest van de regel en het bestand staan. Een
-nieuwe taak gaat naar `taken.md` in de hoofdmap van het brein. In een gedeeld brein krijgt een nieuwe taak
-jouw `@naam`, tenzij ze iemand anders noemt: zo zet je een taak bij een teamgenoot, en die ziet haar na
-het bijwerken van het brein op zijn eigen Vandaag.
+nieuwe taak gaat naar `taken.md` in een eigen lijst: in de werkmap van het project, of in de hoofdmap van het
+persoonlijke brein (Mijn agent). Een eigen taak heeft standaard geen eigenaar. Wil je haar met het team delen, dan kan
+dat met "Delen met het team": de app toont de regel precies zoals hij in `taken.md` van het team komt, en pas een klik
+daarin deelt haar (`/delen` kan het ook). Een taak van het team afvinken wacht vijf seconden met "Ongedaan maken" en gaat
+dan als één commit naar het team ("Taak afgevinkt" of "Taak weer open"); zo ziet een teamgenoot haar na het bijwerken
+van de teamkennis op zijn eigen Vandaag.
 
-Een wijziging buiten een chat om legt het brein meteen vast als eigen wijziging (`BrainSync.recordOwn`) en
-deelt haar zoals de modus van het brein zegt: automatisch deelt, handmatig wacht op "Wijzigingen delen".
-Loopt er op dat moment een chat in het brein, dan neemt het einde van die beurt de wijziging mee.
+Een eigen taak afvinken of toevoegen buiten een chat om schrijft één regel in het bestand en legt het vast in het
+persoonlijke brein; er gaat niets naar het team. Een taak langer dan 500 tekens, met een afbeelding of met HTML erin
+deelt Vandaag niet zonder `/delen`.
 
 ### 2.4 Opruiming (T9)
 
 Staan er in een brein nog taakachtige zinnen ("TODO: …", "actie: …", "nog doen: …"), dan toont Vandaag één
 regel met "Opruimen". Dat start een chat in dat brein waarin de agent eerst één overzicht geeft van oud en
-nieuw en vraagt of het zo goed is; pas na ja schrijft hij. In een gedeeld brein zegt de opdracht erbij dat
-het team het resultaat ziet.
+nieuw en vraagt of het zo goed is; pas na ja schrijft hij. Opruimen gebeurt in de eigen werkmap en het
+persoonlijke brein; de gedeelde laag wordt niet aangeraakt, en wat het team daarvan ziet is wat je zelf deelt.
 
 ## 3. Koppelingen
 
@@ -202,7 +214,7 @@ schakelaar met de stand (Werkt · Nog niet ingesteld · Werkt niet), de opdracht
 
 Aanzetten voor het eerst:
 
-1. Maak je persoonlijke brein aan (Jouw brein) als dat er nog niet is.
+1. Je persoonlijke brein bestaat al: de app maakt het bij de eerste start.
 2. Zet de schakelaar aan. Taken, "Start hier", Parkeren en "Komt eraan" werken nu, zonder koppeling.
 3. Zet Outlook-agenda en -mail aan. De opdracht staat standaard op `npx -y @softeria/ms-365-mcp-server`;
    pas hem aan als jouw server anders start, of vul het adres in van een server die al draait
@@ -228,7 +240,7 @@ apps/bonzaiwork/src/
 ```
 
 Aangepast buiten het nieuwe pakket: routines kunnen door de app zelf bijgehouden worden
-(`ensureSystem`), een brein legt een wijziging buiten een chat vast (`recordOwn`), en de composer kent
+(`ensureSystem`), een brein legt een wijziging buiten een chat vast (`recordOwn`, alleen het persoonlijke brein), en de composer kent
 "Parkeren".
 
 ## 8. De open punten van het ontwerp
@@ -236,10 +248,10 @@ Aangepast buiten het nieuwe pakket: routines kunnen door de app zelf bijgehouden
 | Vraag | Antwoord |
 |---|---|
 | Koppeling `@naam` ↔ git-auteur | `team.md` in het project-brein (§2.2). Het sjabloon voor nieuwe breinen maakt het bestand nog niet aan |
-| Doorstaat de notatie de controles? | Ja: `@naam` en de datum-emoji komen door de OKF- en geheimencontrole, ook in een concept onder `knowledge/` en met `team.md` (`packages/bonzaiwork-brains/test/todos.test.ts`) |
+| Doorstaat de notatie de controles? | Ja: `@naam` en de datum-emoji komen door de geheimencontrole en door de controles van het delen, ook met `team.md` (`packages/bonzaiwork-brains/test/todos.test.ts`). De OKF-controle bestaat niet meer in de app |
 | Lezen en schrijven apart bij MS365? | Ja, en strenger dan gevraagd: de agent bereikt de MS365-server alleen via leestools van BonzaiWork; versturen kan alleen de server, na de klik (§3) |
 | Kosten en model | `gpt-6-luna`, instelbaar. Kosten: schatting in §5, niet gemeten |
-| Twee mensen vinken dezelfde regel af | Geen conflict: git ziet twee keer dezelfde wijziging. Verschillende regels in één bestand voegen ook samen. Vinkt de één af terwijl de ander dezelfde regel herschrijft, dan volgt het bestaande conflict met "Bewaar mijn versie apart"; niets gaat verloren (zelfde testbestand) |
+| Twee mensen vinken dezelfde regel af | Geen conflict: git ziet twee keer dezelfde wijziging. Wijzigt het team `taken.md` intussen, dan leest de server het bestand opnieuw en past de actie opnieuw toe, hooguit drie keer; is de regel dan weg of staat ze al zo, dan meldt de app dat de taak veranderd is en gaat er niets verloren. Er is geen samenvoegen van een taak met een eigen versie |
 
 ## 9. Wat niet tegen het echte is getest
 
