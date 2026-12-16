@@ -299,7 +299,7 @@ function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
             )}
             {field.custom ? (
               <Input
-                aria-label={`${field.title}: ${copy.attention.question.other}`}
+                aria-label={`${field.title}: ${copy.question.other}`}
                 placeholder={copy.question.otherPlaceholder}
                 value={custom[field.key] ?? ""}
                 onChange={(event) => {

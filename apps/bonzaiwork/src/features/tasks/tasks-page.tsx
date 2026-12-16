@@ -346,7 +346,7 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
             </p>
           ) : null}
           {view.done.length ? (
-            <Disclosure label={t.doneToday(view.done.length)} testId="tasks-done" panelClassName="ps-0 pt-2">
+            <Disclosure label={copy.today.doneToday(view.done.length)} testId="tasks-done" panelClassName="ps-0 pt-2">
               <ul className="border-t border-border">
                 {view.done.map((entry) => (
                   <DoneItem key={`${entry.todoId}-${entry.at}`} entry={entry} />

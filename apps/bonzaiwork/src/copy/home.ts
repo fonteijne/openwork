@@ -55,8 +55,6 @@ export const homeCopy = {
     /** Open to-dos the view does not list (A57): said without "breinen", with the way to Mijn agent. */
     undated: (count: number) => (count === 1 ? "1 taak zonder datum of verder weg staat niet in deze lijst." : `${count} taken zonder datum of verder weg staan niet in deze lijst.`),
     openAgent: "Mijn agent openen",
-    /** The ticked to-dos of today (W9); the count follows in the same line. */
-    doneToday: (count: number) => `Afgevinkt vandaag · ${count}`,
     reopen: (text: string) => `Weer openzetten: ${text}`,
     reopened: "Weer open",
     /** A late to-do's day (B1.6). */

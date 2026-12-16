@@ -122,6 +122,7 @@ export const copy = {
     parkPlaceholder: "Wat schiet je te binnen?",
     parkRequired: "Schrijf eerst wat je wilt parkeren.",
     parkOff: "Zet eerst je agent aan (Instellingen › Agent) om gedachten te parkeren.",
+    /** The ticked to-dos of today (W9), on Vandaag and on Taken; the count follows in the same line. */
     doneToday: (count: number) => `Afgevinkt vandaag · ${count}`,
     focusMinutes: (minutes: number) => (minutes < 1 ? "net begonnen" : minutes === 1 ? "1 minuut" : `${minutes} minuten`),
     focusBreak: "tijd voor een pauze",
@@ -356,7 +357,6 @@ export const copy = {
     question: {
       answer: "Beantwoorden",
       answered: "Beantwoord",
-      other: "Anders",
     },
     chatFailed: {
       title: (reason: string) => `Mislukt: ${reason}`,
