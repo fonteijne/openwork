@@ -228,6 +228,16 @@ describe("demo: de twee geschiedenissen en terugzetten (H1, H3)", () => {
     expect((await backend.brains.history("p-offertes", "shared"))[0]?.created).toEqual([]);
   });
 
+  it("zegt niet dat een wijziging een notitie maakte die de demo niet terugschrijft (juistheid K1)", async () => {
+    const backend = demo();
+    const history = await backend.brains.history("p-offertes", "shared");
+    // The team's list lives in Vandaag, not in the layer's files, and the demo keeps no text of it from before.
+    const ticked = history.find((entry) => entry.files.includes("taken.md") && entry.kind === "todo_done");
+    if (!ticked || !history[0]) throw new Error("seed changed");
+    await backend.brains.restoreShared("p-offertes", { commit: ticked.commit, path: "taken.md", seen: history[0].commit });
+    expect((await backend.brains.history("p-offertes", "shared"))[0]?.created).toEqual([]);
+  });
+
   it("?terugzetten=weghalen zegt niet wat een wijziging maakte, en weigert alleen bij de wijziging die de notitie maakte (slotronde, review-2 rij 1)", async () => {
     const backend = demo("?terugzetten=weghalen");
     const history = await backend.brains.history("p-offertes", "shared");

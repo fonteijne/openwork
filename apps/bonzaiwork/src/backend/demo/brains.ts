@@ -623,12 +623,15 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (!state.author) throw authorMissingError();
       // One commit with the fixed title (T6). The note gets the text it had before, when the demo kept it (A66).
       const at = Date.now();
-      // A note the team no longer had comes back: this change makes it again (K5).
-      const gone = !(state.layerFiles[projectId] ?? []).some((file) => file.path === restore.path);
-      const entry = teamActionEntry("note_restored", restore.path, state.author.name, at, gone);
+      // A note the team no longer had comes back in its files, and this change makes it again (K5, juistheid K1).
+      // Without the text from before, the demo writes nothing, so it says it made nothing either.
+      const files = state.layerFiles[projectId] ?? [];
+      const gone = !files.some((file) => file.path === restore.path);
       const before = textBefore(projectId, history, restore.commit, restore.path);
+      const entry = teamActionEntry("note_restored", restore.path, state.author.name, at, gone && typeof before === "string");
       if (typeof before === "string") {
-        state.layerFiles = { ...state.layerFiles, [projectId]: (state.layerFiles[projectId] ?? []).map((file) => (file.path === restore.path ? { ...file, content: before, updatedAt: at } : file)) };
+        const next = { path: restore.path, content: before, updatedAt: at };
+        state.layerFiles = { ...state.layerFiles, [projectId]: gone ? [...files, next] : files.map((file) => (file.path === restore.path ? next : file)) };
         keepVersion(projectId, entry.commit, { [restore.path]: before });
       }
       state.history[projectId] = [entry, ...history];
