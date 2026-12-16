@@ -167,7 +167,7 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
  * no brain at all, not even the personal one (it is made by the first start, like on a real server).
  * Every other demo has the personal brain "Mijn agent" from the start; there is no demo without it.
  */
-function seed(now: number, state: string | null, empty: boolean, delen: string | null): DemoBrains {
+function seed(now: number, state: string | null, empty: boolean, delen: string | null, noAuthor: boolean): DemoBrains {
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "project", remote), ...patch });
   return {
@@ -203,8 +203,9 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
         { commit: "f6a7b8c", author: "Jij", at: now - 2 * 24 * 60 * MIN, title: "Begin geschiedenis", chatId: null, files: ["AGENTS.md", "USER.md"], created: ["AGENTS.md", "USER.md"], mine: true, kind: null },
       ],
     },
-    // The empty demo has no name yet: the app asks it once (A68, C6).
-    author: delen === "naam" || empty ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
+    // The empty demo has no name yet: the app asks it once (A68, C6). `?taak=geen-auteur` has none either, so the app
+    // shows "Naam invullen" before the click, as it does for a real server (laatste ronde, review-2 rij 4).
+    author: delen === "naam" || empty || noAuthor ? null : { name: "Jij", email: "jij@voorbeeld.nl" },
     proposals: state === "voorkeur"
       ? [{ id: "pref-demo", preference: "Samenvattingen altijd in drie punten, conclusie eerst.", reason: "Zo vroeg je het bij de klantmail.", at: now - MIN, file: null, replaces: null }]
       : state === "dromen"
@@ -265,10 +266,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const params = new URLSearchParams(input.search);
   const switchState = params.get("brein");
   const shareSwitch = params.get("delen");
-  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}`;
+  const noAuthor = params.get("taak") === "geen-auteur";
+  const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}${noAuthor ? ".geen-auteur" : ""}`;
   const stored = readLocalJson(key);
   const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 7;
-  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch);
+  const state: DemoBrains = valid(stored) ? stored : seed(input.now, switchState, input.empty, shareSwitch, noAuthor);
   const save = () => writeLocalJson(key, state);
   // In memory, like the server's: a reload loses a running fetch ("job_not_found").
   const jobs = new Map<string, Job>();

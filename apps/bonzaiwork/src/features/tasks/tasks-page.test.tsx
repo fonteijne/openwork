@@ -323,10 +323,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(setDone).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["geen-auteur", () => copy.team.tick.authorMissing(true), "team-tick-author"],
-    ["geen-laag", () => copy.team.tick.noLayer("Offertes 2026", true), "team-tick-layer"],
-  ])("zegt bij ?taak=%s wat het afvinken tegenhoudt als slot, met de knop die helpt (slotronde, review-2 rij 9, 12)", async (value, sentence, button) => {
+  it.each([["geen-laag", () => copy.team.tick.noLayer("Offertes 2026", true), "team-tick-layer"]])("zegt bij ?taak=%s wat het afvinken tegenhoudt als slot, met de knop die helpt (slotronde, review-2 rij 9, 12)", async (value, sentence, button) => {
     window.history.replaceState({}, "", `/?taak=${value}`);
     await render(demo());
     await brainsLoaded();
@@ -340,16 +337,21 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(failed?.querySelector(`[data-testid="${button}"]`)).not.toBeNull();
   });
 
-  it("zegt bij delen zonder naam bij het team dat als slot, met Naam invullen (slotronde, review-2 rij 9)", async () => {
+  it("vraagt bij ?taak=geen-auteur vooraf om een naam, bij afvinken en bij delen, in plaats van een naam te noemen die er niet is (laatste ronde, review-2 rij 4)", async () => {
     window.history.replaceState({}, "", "/?taak=geen-auteur");
-    await render(demo());
+    const backend = demo();
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
     await brainsLoaded();
-    await openShare("Prijslijst 2027");
+    tickRow("Offerte voor de gemeente");
     await act(async () => {
-      document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
-    expect(toast).toHaveBeenCalledWith(copy.team.share.authorMissing, expect.objectContaining({ tone: "blocked", action: expect.objectContaining({ label: copy.team.authorAction }) }));
+    expect(toast).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
+    expect(setDone).not.toHaveBeenCalled();
+    await openShare("Prijslijst 2027");
+    expect(document.querySelector('[data-testid="share-todo-author"]')?.textContent).toBe(copy.team.authorAction);
+    expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
   });
 
   it("biedt bij een taak die het team niet doorlaat een gesprek met de agent aan (A59)", async () => {
