@@ -172,6 +172,23 @@ test("een eigen taak delen: de voorvertoning toont de hele regel, delen met die 
   expect(field(field(shared.body, "todo"), "layer")).toBe("shared");
 }, 20_000);
 
+test("G94: de voorvertoning weigert wat het delen weigert (een geheim, een onzichtbaar teken, code voor Obsidian), met dezelfde code, vóór de klik", async () => {
+  const { team } = await started();
+  const before = team.count();
+  const cases: Array<[string, string]> = [
+    [`Token ghp_${"a1B2c3D4e5".repeat(4)} vervangen`, "refused_secret"],
+    ["Planning\u200b doorsturen", "refused_hidden_characters"],
+    ["Cijfers `$= dv.el('b', 'x')` nakijken", "refused_content"],
+  ];
+  for (const [text, code] of cases) {
+    expect((await call("POST", "/bonzaiwork/today/todos", { text, projectId: "ws_alfa" })).status).toBe(201);
+    const own = await named(text, "own");
+    const preview = await call("GET", `/bonzaiwork/today/todos/${own.id}/share`);
+    expect([text, preview.status, field(preview.body, "code")]).toEqual([text, 409, code]);
+  }
+  expect(team.count()).toBe(before);
+}, 20_000);
+
 test("de AI die in een chat van een project een taak toevoegt, schrijft in de eigen lijst van dat project en niet bij het team", async () => {
   const { host, werkmap, team } = await started();
   const before = team.count();

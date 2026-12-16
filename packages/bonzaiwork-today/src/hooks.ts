@@ -48,6 +48,8 @@ export type TeamActionResult =
   | { ok: true; commit: string }
   | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
       problem: TeamActionProblem | null; path: string | null; line: number | null };
+/** What the rules say of an action before it goes (G94): it may go now, or the refusal it would get. */
+export type TeamActionCheck = { ok: true } | Extract<TeamActionResult, { ok: false }>;
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
@@ -61,6 +63,8 @@ export type TodayBrains = {
   changed(brainId: string): Promise<void>;
   /** The one way to a project's shared layer without a card (brains `shareToTeam`). */
   share(projectId: string, action: TeamAction): Promise<TeamActionResult>;
+  /** The rules of `share` on the layer as it is, without sending (brains `checkToTeam`, G94): a preview refuses what sharing would. */
+  check(projectId: string, action: TeamAction): Promise<TeamActionCheck>;
 };
 
 type RoutineView = { system: string | null; name: string; state: AgentRound["state"]; nextRunAt: number | null; model: string | null; lastRun: { status: string; finishedAt: number | null; startedAt: number | null } | null };
@@ -149,6 +153,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
     projects: async () => (await options.brains?.projects()) ?? [],
     projectOfSession: async (sessionId) => (await options.brains?.projectOfSession(sessionId)) ?? null,
     share: (projectId, action) => options.brains ? options.brains.share(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
+    check: (projectId, action) => options.brains ? options.brains.check(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
     ms365, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
   });
 

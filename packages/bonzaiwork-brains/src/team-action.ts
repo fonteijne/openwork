@@ -1,7 +1,7 @@
 import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
 
-import { notesProblems, sharedPathRefusal, type NoteProblem, type ShareProblem } from "./share.ts";
-import type { Author, BrainSync } from "./sync.ts";
+import { notesProblems, sharedPathRefusal, type CheckedNote, type NoteProblem, type ShareProblem } from "./share.ts";
+import type { Author, BrainSync, TeamPath } from "./sync.ts";
 
 /**
  * Delen op verzoek, fase 6: the one way to a project's shared layer without a card (`shareToTeam`, kaart van
@@ -26,6 +26,9 @@ export type TeamActionResult =
   | { ok: true; commit: string }
   | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
       problem: TeamActionProblem | null; path: string | null; line: number | null };
+
+/** What the rules say of an action before it goes (G94): it may go now, or the refusal it would get. */
+export type TeamActionCheck = { ok: true } | Extract<TeamActionResult, { ok: false }>;
 
 type Log = (level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>) => void;
 
@@ -68,16 +71,52 @@ function refusalOf(problem: NoteProblem): Failure {
   }
 }
 
+/** What an action would write on the team's text now, once the rules allow it. */
+type Planned = { team: TeamPath; content: string; scope: NonNullable<CheckedNote["scope"]> };
+
+/**
+ * The one place for what an action would write and whether the rules allow it, for sharing and for its preview (G94):
+ * what the team has at the path (`teamBase`), the path rule, `apply` on the team's text, and the rules of the notes
+ * (`notesProblems`) on what would be written.
+ */
+async function plan(layer: BrainSync, action: TeamAction): Promise<Planned | Failure> {
+  const path = action.path;
+  const [team] = await layer.teamBase([path]) ?? [];
+  if (!team) return failure("failed");
+  if (team.refusal) return failure("refused", team.refusal.kind === "too_large" ? "too_large" : "unsafe_path", path);
+  if (sharedPathRefusal(path, team.base !== null)) return failure("refused", "unsafe_path", path);
+  const content = action.apply(team.previous);
+  if (content === null) return failure("changed");
+  // Only what the action adds or changes; restoring brings the whole old version back (M3).
+  const scope = action.kind === "note_restored" ? "restore" : "changes";
+  const [problem] = notesProblems([{ path, content, team: team.previous, merged: false, scope }]);
+  return problem ? refusalOf(problem) : { team, content, scope };
+}
+
 /**
  * `shareToTeam` (uitwerking §1): only the existing building blocks, in this order: read-only, the author (nothing goes
- * without one), the layer, bring it up to date, then at most three times: what the team has at the path (`teamBase`),
- * the path rule, `apply` on the team's text, the rules of the notes (`notesProblems`) on what would be written, and
- * `sendToTeam` with exactly that one note as a plain change (`appends: false`, A2): an action never merges. The team
- * changed the file meanwhile (`conflict`): read again and apply again. Offline is an answer, never a queue (T7):
- * nothing goes into the share proposals and nothing into `Niet gedeeld/`; `sendToTeam` leaves the clone as the team's.
+ * without one), the layer, bring it up to date, then at most three times: what the action would write and whether the
+ * rules allow it (`plan`), and `sendToTeam` with exactly that one note as a plain change (`appends: false`, A2): an
+ * action never merges. The team changed the file meanwhile (`conflict`): read again and apply again. Offline is an
+ * answer, never a queue (T7): nothing goes into the share proposals and nothing into `Niet gedeeld/`; `sendToTeam`
+ * leaves the clone as the team's. `checkToTeam` (G94): `plan` once on the layer as it is, without sending, so that a
+ * preview refuses what sharing would refuse, before the click.
  */
-export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectId: string, action: TeamAction): Promise<TeamActionResult> } {
+export function createTeamActions(host: TeamActionsHost): {
+  shareToTeam(projectId: string, action: TeamAction): Promise<TeamActionResult>;
+  checkToTeam(projectId: string, action: TeamAction): Promise<TeamActionCheck>;
+} {
   return {
+    async checkToTeam(projectId, action) {
+      const layer = host.layer(projectId);
+      if (!layer) return failure("no_layer");
+      const planned = await plan(layer, action);
+      if ("ok" in planned) {
+        if (planned.reason === "refused") host.log("info", "team action refused by the share rules before it went", { project: projectId, kind: action.kind, problem: planned.problem });
+        return planned;
+      }
+      return { ok: true };
+    },
     async shareToTeam(projectId, action) {
       if (host.readOnly()) return failure("read_only");
       const author = host.author();
@@ -91,19 +130,12 @@ export function createTeamActions(host: TeamActionsHost): { shareToTeam(projectI
       for (let attempt = 0; attempt < TEAM_ACTION_ATTEMPTS; attempt += 1) {
         const layer = host.layer(projectId);
         if (!layer) return failure("no_layer");
-        const [team] = await layer.teamBase([path]) ?? [];
-        if (!team) return failure("failed");
-        if (team.refusal) return failure("refused", team.refusal.kind === "too_large" ? "too_large" : "unsafe_path", path);
-        if (sharedPathRefusal(path, team.base !== null)) return failure("refused", "unsafe_path", path);
-        const content = action.apply(team.previous);
-        if (content === null) return failure("changed");
-        // Only what the action adds or changes; restoring brings the whole old version back (M3).
-        const scope = action.kind === "note_restored" ? "restore" : "changes";
-        const [problem] = notesProblems([{ path, content, team: team.previous, merged: false, scope }]);
-        if (problem) {
-          host.log("info", "team action refused by the share rules", { project: projectId, kind: action.kind, problem: problem.problem });
-          return refusalOf(problem);
+        const planned = await plan(layer, action);
+        if ("ok" in planned) {
+          if (planned.reason === "refused") host.log("info", "team action refused by the share rules", { project: projectId, kind: action.kind, problem: planned.problem });
+          return planned;
         }
+        const { team, content, scope } = planned;
         const result = await layer.sendToTeam({
           notes: [{ path, content, base: team.base, appends: false, scope }], message, author, sent, sending: (commit) => { sent.push(commit); },
         });

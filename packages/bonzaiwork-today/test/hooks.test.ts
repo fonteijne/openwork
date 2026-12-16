@@ -154,6 +154,11 @@ beforeEach(async () => {
         await write(`alfa/${action.path}`, next);
         return { ok: true, commit: "c0ffee" };
       },
+      // The rules of `share` without sending: here only `apply` on the team's text (the real rules: server-hooks' team-actions test).
+      check: async (projectId, action) => {
+        if (projectId !== "ws-alfa") return refusedBy("no_layer");
+        return action.apply(await read(`alfa/${action.path}`).catch(() => null)) === null ? refusedBy("changed") : { ok: true };
+      },
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
   });
@@ -566,9 +571,13 @@ describe("een eigen taak delen met het team (fase 6, T5, A6)", () => {
     expect(apply(null)).toBe(`# Taken\n\n${shown.line}\n`);
   });
 
-  test("eindigt de lijst van het team in een open codeblok, dan gaat er niets (409 refused_content) en blijft de eigen lijst gelijk", async () => {
+  test("eindigt de lijst van het team in een open codeblok, dan weigert de voorvertoning al (G94), en ook delen als het daarna zo werd (409 refused_content); de eigen lijst blijft gelijk", async () => {
+    const own = await todoNamed("Offerte voorbereiden");
+    const shown = await preview(own.id);
+    expect(shown.status).toBe(200);
     await write("alfa/taken.md", "# Taken\n\n```\n");
-    const { answer } = await shareNamed("Offerte voorbereiden");
+    expect(await preview(own.id)).toMatchObject({ status: 409, code: "refused_content" });
+    const answer = await call("POST", `/bonzaiwork/today/todos/${own.id}/share`, { version: shown.version });
     expect([answer.status, field(answer.body, "code")]).toEqual([409, "refused_content"]);
     expect(await read("alfa/taken.md")).toBe("# Taken\n\n```\n");
     expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(ALFA_TODOS);

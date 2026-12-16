@@ -1503,6 +1503,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         return workspaceId && projects().some((project) => project.id === workspaceId) ? workspaceId : null;
       },
       share: teamActions.shareToTeam,
+      /** G94: the rules of `share` on the layer as it is, for the preview of sharing an own to-do. */
+      check: teamActions.checkToTeam,
       /**
        * The user's own change in the personal brain: recorded now when no chat runs, else as the
        * user's own once every chat is quiet. Nothing is recorded in a shared layer.

@@ -7,7 +7,7 @@ import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
 import { formatTodoLine, isDate, ownHandles, parseTodoLine, proseLines, type TeamMember } from "./notation.ts";
 import { localDate, meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows, visibleItems } from "./rank.ts";
-import type { TeamAction, TeamActionResult } from "./hooks.ts";
+import type { TeamAction, TeamActionCheck, TeamActionResult } from "./hooks.ts";
 import {
   addTodo, appendTodoLine, lineOf, parkThought, placeOf, readInbox, readTeam, removeInboxEntry, removeTodo, scanBrain, setTodoDone, todosInText, TODO_FILE, withTodoDone,
   type BrainFolder, type InboxEntry, type TodoLine,
@@ -38,6 +38,8 @@ export type TodayDeps = {
   projectOfSession(sessionId: string): Promise<string | null>;
   /** The one way to a project's shared layer without a card (brains `shareToTeam`). */
   share(projectId: string, action: TeamAction): Promise<TeamActionResult>;
+  /** The rules of `share` without sending (brains `checkToTeam`, G94). */
+  check(projectId: string, action: TeamAction): Promise<TeamActionCheck>;
   ms365: Ms365;
   now(): number;
   /** `BONZAIWORK_TODAY=0`: the feature is off whatever the settings say. */
@@ -305,9 +307,41 @@ export function createTodayService(deps: TodayDeps) {
     return { todo, brain, found, projectId, own: lineOf(found.todos, todo), preview: { line, version } };
   }
 
-  /** `GET …/share`: the line exactly as it comes in the team's `taken.md`, and its version (A6). */
+  /**
+   * The action that puts `line` in the team's `taken.md` (T5), the same for the preview and for sharing: the line is
+   * added unless exactly that line is there already, and the text only goes when it reads that line as a to-do (a file
+   * that ends in an open code block would swallow it, N1). `sent` gets the to-do as it is read there.
+   */
+  function shareAction(projectId: string, line: string, sent: { todo: ReturnType<typeof todosInText>[number] | null }): TeamAction {
+    return {
+      kind: "todo_shared", path: TODO_FILE,
+      apply: (current) => {
+        const there = current === null ? undefined : [...proseLines(current)].find((entry) => entry.line === line);
+        const next = current !== null && there ? current : appendTodoLine(current, line);
+        const number = there?.number ?? next.split(/\r?\n/).length - 1;
+        sent.todo = todosInText(projectId, TODO_FILE, next).find((entry) => entry.line === number && formatTodoLine(entry) === line) ?? null;
+        return sent.todo ? next : null;
+      },
+    };
+  }
+
+  /** A share of an own to-do that did not go: the open code block (`shareAction`) is said as itself. */
+  function todoShareFailure(result: Extract<TeamActionResult, { ok: false }>, sent: { todo: unknown }): TodayError {
+    if (result.reason === "changed" && sent.todo === null) return new TodayError(409, "refused_content", "In de lijst van het team staat een codeblok dat niet gesloten is; daar zou de taak in verdwijnen. Er is niets gedeeld.");
+    return shareFailure(result, "Deze taak is intussen veranderd; kijk opnieuw.");
+  }
+
+  /**
+   * `GET …/share`: the line exactly as it comes in the team's `taken.md`, and its version (A6). The rules of sharing are
+   * applied to it as they stand now (G94): what sharing would refuse (a secret, a sign one cannot see, code for
+   * Obsidian), the preview refuses with the same code, before the click.
+   */
   async function sharePreview(id: string): Promise<SharePreview> {
-    return (await shareLine(id)).preview;
+    const { projectId, preview } = await shareLine(id);
+    const sent: { todo: ReturnType<typeof todosInText>[number] | null } = { todo: null };
+    const checked = await deps.check(projectId, shareAction(projectId, preview.line, sent));
+    if (!checked.ok) throw todoShareFailure(checked, sent);
+    return preview;
   }
 
   /**
@@ -320,20 +354,9 @@ export function createTodayService(deps: TodayDeps) {
   async function shareTodo(id: string, version: string): Promise<Todo> {
     const { todo, brain, found, projectId, own, preview } = await shareLine(id);
     if (version !== preview.version) throw new TodayError(409, "todo_changed", "Deze taak is intussen veranderd; kijk opnieuw.");
-    const { line } = preview;
     const sent: { todo: ReturnType<typeof todosInText>[number] | null } = { todo: null };
-    const result = await deps.share(projectId, {
-      kind: "todo_shared", path: TODO_FILE,
-      apply: (current) => {
-        const there = current === null ? undefined : [...proseLines(current)].find((entry) => entry.line === line);
-        const next = current !== null && there ? current : appendTodoLine(current, line);
-        const number = there?.number ?? next.split(/\r?\n/).length - 1;
-        sent.todo = todosInText(projectId, TODO_FILE, next).find((entry) => entry.line === number && formatTodoLine(entry) === line) ?? null;
-        return sent.todo ? next : null;
-      },
-    });
-    if (!result.ok && result.reason === "changed" && sent.todo === null) throw new TodayError(409, "refused_content", "In de lijst van het team staat een codeblok dat niet gesloten is; daar zou de taak in verdwijnen. Er is niets gedeeld.");
-    if (!result.ok) throw shareFailure(result, "Deze taak is intussen veranderd; kijk opnieuw.");
+    const result = await deps.share(projectId, shareAction(projectId, preview.line, sent));
+    if (!result.ok) throw todoShareFailure(result, sent);
     // `apply` only lets the text go with the to-do read in it, so a share that went has one.
     const shared = sent.todo;
     if (!shared) throw new TodayError(502, "share_failed", "Delen met het team lukte niet. Probeer het opnieuw.");
