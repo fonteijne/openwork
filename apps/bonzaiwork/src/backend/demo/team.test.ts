@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
+import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { copy } from "~/copy";
 
 import type { Backend, Todo } from "../types";
 import { createDemoBackend } from "./index";
-import { DEMO_TEAM_ACTION_TITLES } from "./team-layer";
 
 // The demo waits like the real app does; time runs on a ticker so the file takes a fraction of that.
 const realInterval = globalThis.setInterval;
@@ -63,10 +63,10 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     if (!todo) throw new Error("no team to-do");
     await backend.today.setDone(todo.id, true);
     const [top] = await backend.brains.history("p-offertes", "shared");
-    expect(top).toMatchObject({ title: DEMO_TEAM_ACTION_TITLES.todo_done, files: ["taken.md"], mine: true });
+    expect(top).toMatchObject({ title: TEAM_ACTION_TITLES.todo_done, files: ["taken.md"], mine: true });
     expect(top?.title).not.toContain(todo.text);
     await backend.today.setDone(todo.id, false);
-    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ title: DEMO_TEAM_ACTION_TITLES.todo_open, mine: true });
+    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ title: TEAM_ACTION_TITLES.todo_open, mine: true });
   });
 
   it("deelt een eigen taak: hij gaat naar de lijst van het team, weg uit de eigen, met een regel in de gedeelde geschiedenis", async () => {
@@ -79,7 +79,7 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     expect(shared).toMatchObject({ layer: "shared", projectId: "p-offertes", brainId: "p-offertes", path: "taken.md", text: own.text });
     expect(shared.id).not.toBe(own.id);
     expect((await todos(backend)).some((todo) => todo.id === own.id)).toBe(false);
-    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ title: DEMO_TEAM_ACTION_TITLES.todo_shared, mine: true });
+    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ title: TEAM_ACTION_TITLES.todo_shared, mine: true });
   });
 
   it("deelt alleen een eigen taak van een project met een gedeelde laag", async () => {
@@ -167,7 +167,7 @@ describe("demo: de twee geschiedenissen en terugzetten (H1, H3)", () => {
     const target = history.find((entry) => entry.files.includes("30 Resources/Kortingsbeleid.md"));
     if (!target || !history[0]) throw new Error("seed changed");
     const { commit } = await backend.brains.restoreShared("p-offertes", { commit: target.commit, path: "30 Resources/Kortingsbeleid.md", seen: history[0].commit });
-    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ commit, title: DEMO_TEAM_ACTION_TITLES.note_restored, files: ["30 Resources/Kortingsbeleid.md"], mine: true });
+    expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ commit, title: TEAM_ACTION_TITLES.note_restored, files: ["30 Resources/Kortingsbeleid.md"], mine: true });
   });
 
   it("weigert als er na wat je zag iets bij die notitie kwam (A3)", async () => {

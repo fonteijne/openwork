@@ -1,3 +1,5 @@
+import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+
 import { copy } from "~/copy";
 
 import { BackendError, type BrainHistoryEntry } from "../types";
@@ -12,15 +14,8 @@ import { BackendError, type BrainHistoryEntry } from "../types";
  * `?terugzetten=` makes putting a note of the team back fail: `veranderd`, `offline`, `weghalen`.
  */
 
-export type DemoTeamActionKind = "todo_done" | "todo_open" | "todo_shared" | "note_restored";
-
-/** The server's titles (TEAM_ACTION_TITLES): never the text of the to-do. */
-export const DEMO_TEAM_ACTION_TITLES: Record<DemoTeamActionKind, string> = {
-  todo_done: "Taak afgevinkt",
-  todo_open: "Taak weer open",
-  todo_shared: "Taak gedeeld",
-  note_restored: "Notitie teruggezet",
-};
+/** The kinds of team action; their fixed titles are the server's (`TEAM_ACTION_TITLES`, T6): never the text of the to-do. */
+export type DemoTeamActionKind = keyof typeof TEAM_ACTION_TITLES;
 
 type TeamErrorCode = keyof typeof copy.team.errors;
 
@@ -59,7 +54,7 @@ export function restoreSwitchError(search: string): BackendError | null {
 
 /** One entry in the shared history for a team action of the user: the fixed title, one path, `mine`. */
 export function teamActionEntry(kind: DemoTeamActionKind, path: string, author: string, at: number): BrainHistoryEntry {
-  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: DEMO_TEAM_ACTION_TITLES[kind], chatId: null, files: [path], mine: true };
+  return { commit: Math.random().toString(16).slice(2, 9).padEnd(7, "0"), author, at, title: TEAM_ACTION_TITLES[kind], chatId: null, files: [path], mine: true };
 }
 
 /**
