@@ -14,6 +14,7 @@ import { sessionCopy } from "./copy/session";
 import { shellCopy } from "./copy/shell";
 import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE, problemCopy } from "./copy/problems";
 import { teamCopy } from "./copy/team";
+import { serverErrorCopy } from "./copy/server";
 import { toolsCopy } from "./copy/tools";
 
 /** "Sanne", "Sanne en Ahmed", "Sanne, Ahmed en Lotte". */
@@ -1563,6 +1564,8 @@ export const copy = {
   },
 
   errors: {
+    /** Per code of the local server (B1.1). */
+    server: serverErrorCopy,
     generic: "Er ging iets mis. Probeer het opnieuw.",
     network: "De lokale server is niet bereikbaar. Controleer of BonzaiWork nog draait.",
     not_found: "Dit bestaat niet meer. Ververs de lijst.",
