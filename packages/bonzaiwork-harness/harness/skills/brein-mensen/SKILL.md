@@ -1,9 +1,11 @@
 ---
 name: brein-mensen
-description: Iemand opzoeken of bijwerken in het persoonlijke brein van de gebruiker. Gebruik als de gebruiker vraagt wie iemand is, wat er met iemand is afgesproken, of iets over een persoon wil onthouden.
+description: Iemand opzoeken of bijwerken: wie iemand is, wat je met iemand afsprak, of iets over iemand onthouden
 ---
 
 # Mensen in je brein
+
+Gebruik deze werkwijze als de gebruiker vraagt wie iemand is of wat er met iemand is afgesproken, of iets over een persoon wil onthouden. Je zoekt en schrijft dan in het persoonlijke brein van de gebruiker.
 
 Mensen staan in het persoonlijke brein in `31 People/`, één profiel per persoon of organisatie (`type: person`). Het sjabloon is `_system/templates/Person.md`; `_system/Registry.md` bepaalt de velden.
 

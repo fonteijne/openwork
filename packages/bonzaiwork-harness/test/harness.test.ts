@@ -48,6 +48,12 @@ describe("het harnas", () => {
     expect(manifest.version).toBe(HARNESS_VERSION);
   });
 
+  test("de beschrijving van elke meegeleverde skill en elk commando is in gewone woorden: geen map, geen brein, geen begrip uit git of de bouw", () => {
+    for (const item of harnessItems().filter((entry) => entry.kind !== "agent")) {
+      expect([item.name, item.description]).not.toEqual([item.name, expect.stringMatching(/brein|\b\d\d [A-Z]|`|\/|\b(?:git|commit|ADR|inbox|deliverable|sessie|vault|HARNESS)\b/i)]);
+    }
+  });
+
   test("/delen en /share zijn één tekst onder twee namen", () => {
     const delen = HARNESS_FILES.get("commands/delen.md");
     expect(delen).toBeDefined();

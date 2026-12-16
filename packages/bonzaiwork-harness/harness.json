@@ -58,7 +58,7 @@
     "skill:brein-mensen": {
       "versions": {
         "1.0.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc",
-        "1.1.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc"
+        "1.1.0": "702357b8f54b4a36d1ff53a4620d19985367f39a709ce06fb213da65105d047b"
       }
     },
     "command:delen": {
