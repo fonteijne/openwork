@@ -15,7 +15,7 @@ sources:
   - id: bouwplan
     resource: ../../../../to-do/delen-op-verzoek-bouwplan.md
     title: "Delen op verzoek: het bouwplan"
-generated: {by: claude-fable-5-2, at: 2026-12-15T16:13:54.482Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Delen pas als alles op de kaart gezien is

@@ -13,7 +13,7 @@ sources:
   - id: problems
     resource: ../../../../../apps/bonzaiwork/src/copy/problems.ts
     title: "copy/problems.ts, TEAM_KNOWLEDGE"
-generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Teamkennis

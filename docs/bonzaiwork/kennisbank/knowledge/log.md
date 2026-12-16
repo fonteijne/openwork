@@ -1,12 +1,24 @@
 # Logboek
 
 ## 2026-12-16
-* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [De vijf seconden bij een taak van het team lopen in de app](besluiten/breinen/vijf-seconden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Delen met het team](architectuur/delen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Persoonlijke agent](architectuur/persoonlijke-agent.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Teamkennis](begrippen/teamkennis.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](besluiten/breinen/actie-zonder-kaart-wacht-niet.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Alleen de gebruiker geeft akkoord, met het token van de host](besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Delen pas als alles op de kaart gezien is](besluiten/breinen/delen-pas-na-alles-gezien.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Een eigen taak delen toont eerst de hele regel, en de klik geldt voor precies die regel](besluiten/breinen/eigen-taak-delen-met-voorvertoning.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De lijst van breinen komt terug uit de laatste goede versie, nooit uit een gok](besluiten/breinen/lijst-van-breinen-herstellen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon](besluiten/breinen/persoonlijk-brein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Een nieuw projectbrein begint met het PARACODE-sjabloon](besluiten/breinen/projectbrein-sjabloon.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De gebruiker bevestigt een nieuwe sleutel van de server in de app, met de vingerafdruk die hij zag](besluiten/breinen/sleutel-van-de-server-bevestigen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Uitgesloten mappen: advies is één vaste privémap, de eigenaar heeft nog niet beslist](besluiten/breinen/uitgesloten-mappen-een-vaste-privemap.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [De vijf seconden bij een taak van het team lopen in de app](besluiten/breinen/vijf-seconden-in-de-app.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -38,9 +50,6 @@
 * **Deprecation**: [Een brein is altijd een eigen project](besluiten/breinen/een-brein-een-eigen-project.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Het persoonlijke brein schrijft nooit naar het brein van het team, behalve via delen](besluiten/breinen/persoonlijk-en-teambrein-schrijven-alleen-via-delen.md) - sessie op worktree-agent-a4db95726ef2bdd90
 * **Creation**: [Een project staat in het persoonlijke brein, in precies één map](besluiten/breinen/project-staat-in-het-persoonlijke-brein.md) - sessie op worktree-agent-a4db95726ef2bdd90
-* **Creation**: [Het projectmodel](architectuur/projectmodel.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Update**: [Brein](begrippen/brein.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Chat](begrippen/chat.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Gesprek](begrippen/gesprek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Key](begrippen/key.md) - sessie op claude/laughing-thompson-1ta5vn
@@ -86,11 +95,8 @@
 * **Creation**: [Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden](besluiten/functies/woorden-in-de-app.md) - sessie op worktree-agent-a69d266bc0ace08c3
 * **Creation**: [De demo en de tests noemen geen personen of organisaties, alleen rollen en soorten](besluiten/platform/demo-zonder-namen-van-personen.md) - sessie op worktree-agent-a69d266bc0ace08c3
 * **Creation**: [Een eigen reviewer voor ontwerp en teksten, met beelden als invoer, en elke ronde een nieuwe](besluiten/platform/ontwerp-teksten-review.md) - sessie op worktree-agent-a69d266bc0ace08c3
-* **Creation**: [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](besluiten/breinen/actie-zonder-kaart-wacht-niet.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [De AI deelt niets zonder kaart](besluiten/breinen/ai-deelt-niets-zonder-kaart.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Alleen de gebruiker geeft akkoord, met het token van de host](besluiten/breinen/alleen-de-gebruiker-geeft-akkoord.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Alles of niets bij een conflict, behalve voor taken, hubs en de index](besluiten/breinen/alles-of-niets-bij-conflict.md) - sessie op claude/laughing-thompson-1ta5vn
-* **Creation**: [Een eigen taak delen toont eerst de hele regel, en de klik geldt voor precies die regel](besluiten/breinen/eigen-taak-delen-met-voorvertoning.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Niets wat gedeeld wordt kan bij een collega als instructie, skill of code tellen](besluiten/breinen/regel-voor-paden-en-inhoud.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Updates toont van het brein alleen wat het team heeft, en "van jou" volgt uit het e-mailadres](besluiten/breinen/updates-toont-wat-gedeeld-is.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Taken als Markdown-checkbox in de breinen](besluiten/functies/taken-als-checkbox.md) - sessie op claude/laughing-thompson-1ta5vn

@@ -12,7 +12,7 @@ sources:
   - id: plan
     resource: ../../../../to-do/delen-op-verzoek.md
     title: "Delen op verzoek: van altijd synchroniseren naar /delen"
-generated: {by: claude-sonnet-5-5, at: 2026-12-16T21:30:02.000Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Uitgesloten mappen: advies is één vaste privémap, de eigenaar heeft nog niet beslist

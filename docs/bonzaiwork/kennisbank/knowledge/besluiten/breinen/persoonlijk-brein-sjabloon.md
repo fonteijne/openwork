@@ -18,7 +18,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon

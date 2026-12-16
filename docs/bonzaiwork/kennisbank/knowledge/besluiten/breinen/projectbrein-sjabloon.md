@@ -19,7 +19,7 @@ sources:
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 ---
 # Een nieuw projectbrein begint met het PARACODE-sjabloon
 

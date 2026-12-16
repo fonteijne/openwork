@@ -12,7 +12,7 @@ sources:
   - id: contract
     resource: ../../../../frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-sonnet-5-5, at: 2026-12-16T21:30:02.000Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # De lijst van breinen komt terug uit de laatste goede versie, nooit uit een gok

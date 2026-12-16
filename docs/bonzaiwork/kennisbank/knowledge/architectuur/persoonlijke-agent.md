@@ -35,7 +35,7 @@ sources:
   - id: tick
     resource: ../../../../../apps/bonzaiwork/src/features/tasks/tick.ts
     title: "De vijf seconden in de app"
-generated: {by: claude-fable-5-2, at: 2026-12-16T21:15:53.320Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Persoonlijke agent

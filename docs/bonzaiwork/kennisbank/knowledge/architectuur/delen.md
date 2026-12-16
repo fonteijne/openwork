@@ -41,7 +41,7 @@ sources:
   - id: policy
     resource: ../../../../../packages/bonzaiwork-policy/src/index.ts
     title: "@bonzaiwork/policy"
-generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Delen met het team
