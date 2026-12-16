@@ -612,7 +612,7 @@ van de server zijn in fase 7 veranderd, de codes niet:
 | `own` | persoonlijk brein | Eigen wijzigingen (een eigen wijziging buiten een chat: Obsidian, Vandaag, een eigen skill) |
 | `project_made` | persoonlijk brein | Project gemaakt (A9) |
 | `note_restored` | persoonlijk brein | `<notitie> teruggezet` (A34; was "Teruggezet: <pad>"); het pad staat in `files` |
-| `turn_reverted` | persoonlijk brein | `Teruggedraaid: <titel van de beurt>` |
+| `turn_reverted` | persoonlijk brein | `<titel van de beurt>`: de titel van de beurt die teruggedraaid is, zonder voorvoegsel. De commit zelf heet `Teruggedraaid: <titel van de beurt>`; de server haalt dat voorvoegsel weg, de app knipt niets |
 | `setup` | gedeelde laag | Brein ingericht |
 | `todo_done` | gedeelde laag | Taak afgevinkt |
 | `todo_open` | gedeelde laag | Taak weer open |

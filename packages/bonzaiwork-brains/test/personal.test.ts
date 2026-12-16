@@ -359,7 +359,8 @@ describe("het persoonlijke brein in de server", () => {
     // The kind of each line (fase 7, B1.5): a turn of a chat has none, BonzaiWork's own commits have theirs.
     const kinds = (await call("GET", "/bonzaiwork/brains/:workspaceId/history", { workspaceId: "ws_mijn" })).body.entries
       .map((entry: { title: string; kind: unknown }) => [entry.title, entry.kind]);
-    expect(kinds[0]).toEqual(["Teruggedraaid: Klantmail schrijven", "turn_reverted"]);
+    // An undone turn: the title of that turn, without the "Teruggedraaid: " of the commit (fase 7); the kind says it was undone.
+    expect(kinds[0]).toEqual(["Klantmail schrijven", "turn_reverted"]);
     expect(kinds).toContainEqual(["Klantmail schrijven", null]);
   });
   test("een tweede apparaat haalt een persoonlijk brein van het echte sjabloon op, met eigen skills en commando's die via de app zijn gemaakt en op het eerste apparaat blijven (fase 4, ronde 5)", async () => {

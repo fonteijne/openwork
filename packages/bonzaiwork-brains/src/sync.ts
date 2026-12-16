@@ -156,6 +156,10 @@ type Notice = StatusNotice & { message: string };
  */
 export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
 
+/**
+ * A line of "Geschiedenis". `title`: the commit's title; for `turn_reverted` the title of the turn that was undone, without
+ * the prefix the commit has (`REVERTED_PREFIX`).
+ */
 export type HistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; kind: HistoryKind | null };
 
 const PERSONAL_KINDS: readonly HistoryKind[] = ["own", "project_made", "note_restored", "turn_reverted"];
@@ -181,6 +185,12 @@ export const PROJECT_MADE: OwnRecord = { title: "Project gemaakt", kind: "projec
 
 /** The first commit of an empty place, set up with the template: its fixed title in the team's history. */
 const SETUP_TITLE = "Brein ingericht";
+
+/**
+ * The start of the title of a commit that undid a turn ("Draai deze beurt terug"): `Teruggedraaid: <title of the turn>`.
+ * Only here: the history takes it off again, so the app gets the title of the turn and names the line itself.
+ */
+const REVERTED_PREFIX = "Teruggedraaid: ";
 
 /** A commit message of the personal brain with its kind as a trailer, after "Via BonzaiWork". */
 const ownMessage = (title: string, kind: HistoryKind): string => `${title}\n\nVia BonzaiWork\n\nBonzaiWork-Kind: ${kind}\n`;
@@ -1807,7 +1817,7 @@ export class BrainSync {
         this.notices = [{ code: "revert_conflict", message: SYNC_MESSAGES.revertConflict }];
         return this.statusNow();
       }
-      await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: ownMessage(`Teruggedraaid: ${subject}`, "turn_reverted"), config: this.author() });
+      await this.ok(["commit", "-q", "--no-verify", "-F", "-"], { input: ownMessage(`${REVERTED_PREFIX}${subject}`, "turn_reverted"), config: this.author() });
       await this.push();
       return this.statusNow();
     });
@@ -1866,7 +1876,9 @@ export class BrainSync {
       const [commit, author, email, at, title, chat, kind] = header.split("\x1f");
       const files = rest.join("\n").split("\n").filter(Boolean);
       const chatId = chat?.trim() || null;
-      return { commit, author, email, at: Number(at) * 1000, title, chatId, files, kind: chatId ? null : historyKind({ title, trailer: kind?.trim() || null, receives: this.receives }) };
+      const entryKind = chatId ? null : historyKind({ title, trailer: kind?.trim() || null, receives: this.receives });
+      const shown = entryKind === "turn_reverted" && title.startsWith(REVERTED_PREFIX) ? title.slice(REVERTED_PREFIX.length) : title;
+      return { commit, author, email, at: Number(at) * 1000, title: shown, chatId, files, kind: entryKind };
     });
   }
 
