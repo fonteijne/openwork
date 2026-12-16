@@ -49,11 +49,11 @@ function TaskItem(props: {
   rowRef: (element: HTMLLIElement | null) => void;
 }) {
   const action = useTodayAction();
-  const team = useTick(action);
+  const ticking = useTick(action);
   const [asking, setAsking] = useState(false);
   const { row } = props;
   const { todo } = row;
-  const tick = team.ticks[todo.id] ?? null;
+  const tick = ticking.ticks[todo.id] ?? null;
   const failure = useTickFailure(todo.id);
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
@@ -67,7 +67,7 @@ function TaskItem(props: {
         checked={tick?.done ?? false}
         disabled={action.busy || sending}
         // The row leaves the list: an own one at once, one of the team once it is sent; then focus moves on (S5, B2).
-        onCheckedChange={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
+        onCheckedChange={() => ticking.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
         label={copy.today.checkOff(todo.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
@@ -93,7 +93,7 @@ function TaskItem(props: {
         </span>
       </Checkbox>
       {tick ? (
-        <TeamTickState tick={tick} onUndo={() => team.undo(todo.id)} />
+        <TeamTickState tick={tick} onUndo={() => ticking.undo(todo.id)} />
       ) : when === null ? null : (
         <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
           {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
@@ -115,8 +115,8 @@ function TaskItem(props: {
           className="basis-full ps-8"
           failure={failure}
           projectId={todo.projectId}
-          onRetry={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
-          onDismiss={() => team.dismiss(todo.id)}
+          onRetry={() => ticking.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
+          onDismiss={() => ticking.dismiss(todo.id)}
         />
       ) : null}
       {shareable ? (
@@ -226,9 +226,9 @@ function useTickFocus(keys: readonly string[]) {
 
 function DoneItem(props: { entry: DoneEntry }) {
   const action = useTodayAction();
-  const team = useTick(action);
+  const ticking = useTick(action);
   const { entry } = props;
-  const tick = team.ticks[entry.todoId] ?? null;
+  const tick = ticking.ticks[entry.todoId] ?? null;
   const failure = useTickFailure(entry.todoId);
   // Open again: the row shows it at once; for the team it goes after five seconds (T1).
   const open = tick !== null && !tick.done;
@@ -237,7 +237,7 @@ function DoneItem(props: { entry: DoneEntry }) {
       <Checkbox
         checked={!open}
         disabled={action.busy || tick?.state === "sending"}
-        onCheckedChange={() => team.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)}
+        onCheckedChange={() => ticking.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)}
         label={t.reopen(entry.text)}
         className="min-w-0 flex-1 px-0 text-base"
       >
@@ -247,9 +247,9 @@ function DoneItem(props: { entry: DoneEntry }) {
         </span>
       </Checkbox>
       {tick ? (
-        <TeamTickState tick={tick} onUndo={() => team.undo(entry.todoId)} />
+        <TeamTickState tick={tick} onUndo={() => ticking.undo(entry.todoId)} />
       ) : failure ? (
-        <TeamTickFailed failure={failure} projectId={null} onRetry={() => team.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)} onDismiss={() => team.dismiss(entry.todoId)} />
+        <TeamTickFailed failure={failure} projectId={null} onRetry={() => ticking.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)} onDismiss={() => ticking.dismiss(entry.todoId)} />
       ) : (
         <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>
       )}

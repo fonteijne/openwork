@@ -11,7 +11,7 @@ import type { useTodayAction } from "../today/today-action";
 import { isListStale, isRetryable, isTextRefusal, isTodoChanged, tickFailureText, useAuthorMissing } from "./team-errors";
 
 /**
- * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
+ * Ticking a to-do (`useTick`, any to-do) and the wait of a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
  * and only after five seconds does the app ask the server. One store for the whole app, outside any
  * page: opening another page does not stop the wait, and Taken and Vandaag show the same state. Closing
  * the app within the five seconds sends nothing, so the to-do is open again next time.

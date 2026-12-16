@@ -9,7 +9,7 @@ import { copy } from "~/copy";
 
 import { isLineRefusal, isTodoChanged, teamErrorToast } from "./team-errors";
 
-/** The projects with a shared layer, from the brains list (a layer is a brain of kind `project`). */
+/** The projects with a shared layer, from the brains list (a layer is a brain of kind `shared`). */
 export function useLayeredProjects(): ReadonlySet<string> {
   const brains = useBrains();
   return useMemo(() => new Set((brains.data ?? []).filter((brain) => brain.status.kind === "shared").map((brain) => brain.projectId)), [brains.data]);
