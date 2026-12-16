@@ -293,13 +293,14 @@ function otherBrain(prompt: string): Plan {
     title: titleFrom(prompt),
     steps: [
       { kind: "tool", tool: "breinen_breinen_lijst", input: {}, output: "- Klantenservice: retouren, klachten en de toon van onze antwoorden.", ms: 400 },
-      { kind: "text", text: `Het brein ${brain} heeft het retourbeleid. Mag ik daar kijken?` },
+      { kind: "text", text: `Het project ${brain} heeft het retourbeleid. Mag ik daar kijken?` },
       {
-        kind: "tool", tool: "breinen_brein_lezen", input: { brein: brain, pad: "knowledge/beleid/retouren.md" },
-        output: "Retouren binnen 30 dagen, op kosten van de klant tenzij het product defect is.", ms: 600,
+        // The same note as the team knowledge of Klantenservice has (schermenmaker 224, 225): one answer about returns.
+        kind: "tool", tool: "breinen_brein_lezen", input: { brein: brain, pad: "30 Resources/Retourbeleid.md" },
+        output: "Klanten mogen binnen 30 dagen retourneren. Het retourlabel is gratis.", ms: 600,
         permission: { action: "breinen_brein_lezen", resources: ["*"] },
       },
-      { kind: "text", text: `Volgens het brein ${brain} (\`knowledge/beleid/retouren.md\`): retouren binnen 30 dagen, op kosten van de klant, behalve bij een defect. Zal ik dat in de offertevoorwaarden van dit project zetten?` },
+      { kind: "text", text: `Volgens het retourbeleid van ${brain}: klanten mogen binnen 30 dagen retourneren, en het retourlabel is gratis. Zal ik dat in de offertevoorwaarden van dit project zetten?` },
     ],
   };
 }
