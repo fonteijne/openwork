@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { cleanupPrompt, startPrompt } from "./agent.ts";
 import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
-import { formatTodoLine, isDate, ownHandles, proseLines, type TeamMember } from "./notation.ts";
+import { formatTodoLine, isDate, ownHandles, parseTodoLine, proseLines, type TeamMember } from "./notation.ts";
 import { localDate, meetingIsNear, pickStart, rankTodos, upcomingRows, visibleItems } from "./rank.ts";
 import type { TeamAction, TeamActionResult } from "./hooks.ts";
 import {
@@ -295,6 +295,11 @@ export function createTodayService(deps: TodayDeps) {
     const mine = new Set(ownHandles({ handle: settings().handle, author: deps.author(), teams: team }));
     const owner = todo.owner ?? team.find((member) => mine.has(member.handle))?.handle ?? null;
     const line = formatTodoLine({ text: todo.text, owner, due: todo.due, dueKind: todo.dueKind, done: false });
+    // Made again, the line has to say what it says here: a second name or date would move and change its meaning (N1).
+    const read = parseTodoLine(line);
+    if (read?.text !== todo.text || read.owner !== owner || read.due !== todo.due || read.dueKind !== todo.dueKind) {
+      throw new TodayError(409, "refused_content", "In deze taak staan twee namen of twee datums; bij het team zou ze iets anders zeggen. Pas de taak aan of deel haar via /delen.");
+    }
     if (NOT_A_PLAIN_LINE.test(line)) throw new TodayError(409, "refused_content", "Hier staat een plaatje, een ingesloten notitie of HTML in; deel dit via /delen.");
     const version = createHash("sha256").update(JSON.stringify([projectId, todo.path, line])).digest("hex");
     return { todo, brain, found, projectId, own: lineOf(found.todos, todo), preview: { line, version } };
@@ -308,36 +313,34 @@ export function createTodayService(deps: TodayDeps) {
   /**
    * T5, A6: an own to-do of a project goes to the team's `taken.md`, only when the line made from disk now still has
    * the `version` the user saw. Nothing from the request goes along but that version. The line is added unless exactly
-   * that line is there already; the text that goes must read it as a to-do (a file that ends in an open code block
-   * would swallow it), else nothing goes. After it is there, the own line goes, only when it is still the line read.
+   * that line is there already. Before anything goes, the text that would go must read it as a to-do (a file that ends
+   * in an open code block would swallow it), else nothing goes (N1). After it is there, the own line goes, only when it
+   * is still the line read.
    */
   async function shareTodo(id: string, version: string): Promise<Todo> {
     const { todo, brain, found, projectId, own, preview } = await shareLine(id);
     if (version !== preview.version) throw new TodayError(409, "todo_changed", "Deze taak is intussen veranderd; kijk opnieuw.");
     const { line } = preview;
-    const sent: { text: string | null; swallowed: boolean } = { text: null, swallowed: false };
+    const sent: { todo: ReturnType<typeof todosInText>[number] | null } = { todo: null };
     const result = await deps.share(projectId, {
       kind: "todo_shared", path: TODO_FILE,
       apply: (current) => {
-        if (current !== null && [...proseLines(current)].some((entry) => entry.line === line)) {
-          sent.text = current;
-          return current;
-        }
-        const next = appendTodoLine(current, line);
-        const number = next.split("\n").length - 1;
-        sent.swallowed = ![...proseLines(next)].some((entry) => entry.number === number && entry.line === line);
-        sent.text = sent.swallowed ? null : next;
-        return sent.text;
+        const there = current === null ? undefined : [...proseLines(current)].find((entry) => entry.line === line);
+        const next = current !== null && there ? current : appendTodoLine(current, line);
+        const number = there?.number ?? next.split(/\r?\n/).length - 1;
+        sent.todo = todosInText(projectId, TODO_FILE, next).find((entry) => entry.line === number && formatTodoLine(entry) === line) ?? null;
+        return sent.todo ? next : null;
       },
     });
-    if (!result.ok && result.reason === "changed" && sent.swallowed) throw new TodayError(409, "refused_content", "In de lijst van het team staat een codeblok dat niet gesloten is; daar zou de taak in verdwijnen. Er is niets gedeeld.");
+    if (!result.ok && result.reason === "changed" && sent.todo === null) throw new TodayError(409, "refused_content", "In de lijst van het team staat een codeblok dat niet gesloten is; daar zou de taak in verdwijnen. Er is niets gedeeld.");
     if (!result.ok) throw shareFailure(result, "Deze taak is intussen veranderd; kijk opnieuw.");
+    // `apply` only lets the text go with the to-do read in it, so a share that went has one.
+    const shared = sent.todo;
+    if (!shared) throw new TodayError(502, "share_failed", "Delen met het team lukte niet. Probeer het opnieuw.");
     if (await removeTodo(brain, todo.path, own)) await deps.changed(brain.id);
     else deps.log("warn", "Shared to-do not taken out of the own list", { project: projectId });
     const layer = found.brains.find((entry) => entry.id === projectId);
     const handles = new Set(found.handles);
-    const shared = (sent.text === null ? [] : todosInText(projectId, TODO_FILE, sent.text)).find((entry) => formatTodoLine(entry) === line);
-    if (!shared) throw new TodayError(502, "share_failed", "De taak is gedeeld, maar staat niet in de lijst van het team; kijk opnieuw.");
     return { ...shared, brainName: layer?.name ?? "", brainKind: "project", mine: shared.owner ? handles.has(shared.owner) : false, layer: "shared", projectId };
   }
 

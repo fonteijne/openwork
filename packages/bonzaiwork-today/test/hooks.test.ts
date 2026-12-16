@@ -609,6 +609,24 @@ describe("een eigen taak delen met het team (fase 6, T5, A6)", () => {
     expect(shares).toEqual([]);
   });
 
+  test("een regel die opgebouwd iets anders zegt (twee namen of twee datums), weigeren de voorvertoning en het delen met refused_content, zonder share", async () => {
+    const list = "# Taken\n\n- [ ] @collega vraag @gebruiker om review\n- [ ] Termijn 📅 2026-12-01 verschoven naar 📅 2026-12-20\n- [ ] Bellen 📅 2026-12-20 en mailen\n";
+    await write("mijn/10 Projects/Alfa/taken.md", list);
+    for (const text of ["vraag @gebruiker om review", "Termijn verschoven naar 📅 2026-12-20"]) {
+      const id = (await todoNamed(text)).id;
+      expect([text, (await preview(id)).code]).toEqual([text, "refused_content"]);
+      const answer = await call("POST", `/bonzaiwork/today/todos/${id}/share`, { version: "0".repeat(64) });
+      expect([text, answer.status, field(answer.body, "code")]).toEqual([text, 409, "refused_content"]);
+    }
+    expect(shares).toEqual([]);
+    expect(await read("alfa/taken.md")).toBe(TEAM_TODOS);
+    expect(await read("mijn/10 Projects/Alfa/taken.md")).toBe(list);
+    // Only the place of the date changes: the team reads the same text, owner and date.
+    const { shown, answer } = await shareNamed("Bellen en mailen");
+    expect(shown.line).toBe("- [ ] Bellen en mailen @gebruiker 📅 2026-12-20");
+    expect(answer.status).toBe(200);
+  });
+
   test("delen laat de laatste regel van het team zoals hij was: witruimte aan het eind en het regeleinde \\r\\n blijven", async () => {
     const team = "# Taken\r\n\r\n- [ ] Laatste van het team @collega  \r\n\r\n";
     await write("alfa/taken.md", team);
