@@ -103,8 +103,16 @@ const DEMO_HOST_KEYS: HostKeys = {
 /** What the server offers at the confirmation with `?brein=sleutel-anders`: not what the card showed. */
 const DEMO_OTHER_KEY = "256 SHA256:Hb3nV8qLw2YtR6sKd9mPf1cXz4uEa7gJo0iTk5yNrWe gitlab.com (ED25519)";
 
+/**
+ * The server's own sentence for `host_changed` (`remoteProblemMessage` in packages/bonzaiwork-brains/src/messages.ts,
+ * which needs Node, so it is copied here word for word; brains.test.ts keeps them equal). The app shows it behind
+ * "Technische details" only.
+ */
+export const SERVER_HOST_CHANGED =
+  "De server van dit brein meldt zich met een andere sleutel dan eerst. Bijwerken is gestopt tot je de nieuwe vingerafdruk controleert en bevestigt; vraag je beheerder of hij klopt.";
+
 function hostChanged(hostKeys: HostKeys): Partial<BrainStatus> {
-  return { state: "error", errorCode: "host_changed", errorData: { hostKeys }, error: "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt." };
+  return { state: "error", errorCode: "host_changed", errorData: { hostKeys }, error: SERVER_HOST_CHANGED };
 }
 
 /**

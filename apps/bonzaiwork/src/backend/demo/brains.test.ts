@@ -1,9 +1,11 @@
 import { SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendError } from "../types";
 import { createDemoBackend } from "./index";
-import { createDemoBrains } from "./brains";
+import { createDemoBrains, SERVER_HOST_CHANGED } from "./brains";
 
 // The demo waits like the real app does (a fetch takes seconds). Time runs on a ticker, so the file takes
 // a fraction of that: the timers the demo sets fire as soon as their virtual moment is there.
@@ -424,5 +426,12 @@ describe("demo: een server met een andere sleutel (G96)", () => {
     const api = brainsFor("");
     await api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"]);
     await expect(api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"])).rejects.toMatchObject({ code: "host_known", status: 409 });
+  });
+});
+
+describe("demo: de zin van de server bij een andere sleutel (ontwerpreview rij 1)", () => {
+  it("is letterlijk de zin van de server", () => {
+    const server = readFileSync(fileURLToPath(new URL("../../../../../packages/bonzaiwork-brains/src/messages.ts", import.meta.url)), "utf8");
+    expect(server).toContain(`return "${SERVER_HOST_CHANGED}";`);
   });
 });
