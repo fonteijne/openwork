@@ -124,7 +124,7 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
     on: "personal",
     patch: {
       state: "error", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", fixInNotes: true, errorCode: "secret",
-      errorData: { secrets: [{ path: "30 Resources/Klantmails.md", reason: "een sleutel", line: 4 }] },
+      errorData: { secrets: [{ path: "30 Resources/Klantmails.md" }] },
       error: "Niet gedeeld: 30 Resources/Klantmails.md (een sleutel, regel 4) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.",
     },
   },
@@ -176,7 +176,7 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
   return {
     path, kind, state: remote ? "synced" : "local_only", remote, branch: "main", ahead: 0, behind: 0,
     lastSyncAt: now - 2 * MIN, conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null,
-    repairable: false, fixInNotes: false, unshared: [], warnings: [], notices: [], excluded: [],
+    repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [],
   };
 }
 

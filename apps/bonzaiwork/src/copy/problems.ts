@@ -110,8 +110,11 @@ export const problemCopy = {
     incoming_too_large: (note: string) => `Bijwerken gestopt: van een ander apparaat kwam ${note} binnen, en die is te groot. Er is niets verloren. Zet je eigen opslag terug naar de stand van daarvoor en probeer het opnieuw.`,
     incoming_over_local: (note: string) => `Bijwerken wacht: ${note} komt binnen op een plek waar hier al iets anders staat. Er is niets overschreven. Verplaats wat hier staat en probeer het opnieuw.`,
     keep_failed: `Bijwerken wacht: wat je in de map van het team wijzigde, kon BonzaiWork niet bewaren bij je eigen bestanden. Er is niets weggehaald. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.`,
+    /** Too many files, or (`keep_too_much_size`) too much at once: the server's data says which (`found`, `limit`). */
     keep_too_much: (files: number, limit: number) =>
       `Bijwerken wacht: in de map van het team is meer gewijzigd dan BonzaiWork in één keer bewaart (${files} bestanden, hoogstens ${limit}). Er is niets weggehaald. Kopieer wat je wilt houden naar je eigen bestanden, haal de ${TEAM_KNOWLEDGE} weg en voeg die opnieuw toe.`,
+    keep_too_much_size: (size: string, limit: string) =>
+      `Bijwerken wacht: in de map van het team is meer gewijzigd dan BonzaiWork in één keer bewaart (${size}, hoogstens ${limit}). Er is niets weggehaald. Kopieer wat je wilt houden naar je eigen bestanden, haal de ${TEAM_KNOWLEDGE} weg en voeg die opnieuw toe.`,
     keep_unsafe_name: (note: string) => `Bijwerken wacht: in de map van het team staat ${note}, met een naam die BonzaiWork niet veilig kan bewaren. Geef het een andere naam of haal het weg, en probeer het opnieuw.`,
     keep_folder_in_place: (note: string) => `Bijwerken wacht: in de map van het team staat een map op de plek van ${note}. Verplaats die map naar je eigen bestanden en probeer het opnieuw.`,
   },

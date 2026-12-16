@@ -12,7 +12,7 @@ import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, en
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "project", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
-  conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], warnings: [], notices: [], excluded: [],
+  conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [],
   ...patch,
 });
 
@@ -101,6 +101,9 @@ describe("fase 7: what a history row and a status show", () => {
 
   it("puts the server's data in its places, a note by its name (B1.3)", () => {
     expect(stoppedSentence({ errorCode: "keep_too_much", errorData: { found: { files: 900, bytes: 1 }, limit: { files: 500, bytes: 2 } }, error: "x" }).sentence).toBe(problemCopy.statusWithData.keep_too_much(900, 500));
+    // Not too many files but too much: the size, never "10 bestanden, hoogstens 500".
+    const size = stoppedSentence({ errorCode: "keep_too_much", errorData: { found: { files: 10, bytes: 60 * 1024 * 1024 }, limit: { files: 500, bytes: 50 * 1024 * 1024 } }, error: "x" }).sentence;
+    expect(size).toBe(problemCopy.statusWithData.keep_too_much_size("60 MB", "50 MB"));
     expect(stoppedSentence({ errorCode: "local_changes", errorData: { paths: ["30 Resources/prijslijst.md"] }, error: "x" }).sentence).toBe(problemCopy.statusWithData.local_changes("Prijslijst"));
     expect(stoppedSentence({ errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "excluded" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_excluded("B"));
     // Without its data the general sentence, never a sentence with a hole in it.

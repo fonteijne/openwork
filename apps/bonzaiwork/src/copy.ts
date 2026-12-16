@@ -1266,8 +1266,11 @@ export const copy = {
       /** No connection (A23): the last update, and that it goes on by itself. */
       offline: (when: string | null) =>
         when ? `Geen verbinding. Laatst bijgewerkt ${when}. Bijwerken gaat vanzelf verder als je weer online bent.` : "Geen verbinding. Bijwerken gaat vanzelf verder als je weer online bent.",
-      /** What the team's filter does not load, because it runs something (A27, P16). */
-      skipped: (count: number) => (count === 1 ? "1 werkwijze van je team laadt BonzaiWork niet, omdat ze iets uitvoert" : `${count} werkwijzen van je team laadt BonzaiWork niet, omdat ze iets uitvoeren`),
+      /** What the team's filter does not load (A27, P16): for many reasons, so the sentence names none; the names are behind Technische details. */
+      skipped: (count: number) =>
+        count === 1
+          ? "1 werkwijze van je team laadt BonzaiWork niet, omdat ze niet voldoet aan wat BonzaiWork van een werkwijze vraagt. Iemand van je team kan haar aanpassen."
+          : `${count} werkwijzen van je team laadt BonzaiWork niet, omdat ze niet voldoen aan wat BonzaiWork van een werkwijze vraagt. Iemand van je team kan ze aanpassen.`,
     },
     personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
     excluded: "Uitgesloten mappen",

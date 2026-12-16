@@ -2,7 +2,7 @@ import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
 import { pick, problemCopy } from "~/copy/problems";
-import { relativeTime } from "~/lib/format";
+import { formatBytes, relativeTime } from "~/lib/format";
 import { fileName, isSystemFile } from "~/lib/tools";
 
 
@@ -180,7 +180,9 @@ function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData">):
     case "keep_failed":
       return sentences.keep_failed;
     case "keep_too_much":
-      return data.found && data.limit ? sentences.keep_too_much(data.found.files, data.limit.files) : null;
+      if (!data.found || !data.limit) return null;
+      // Like the server: the files when there are too many, else the size.
+      return data.found.files > data.limit.files ? sentences.keep_too_much(data.found.files, data.limit.files) : sentences.keep_too_much_size(formatBytes(data.found.bytes), formatBytes(data.limit.bytes));
     case "keep_unsafe_name":
       return first ? sentences.keep_unsafe_name(first) : null;
     case "keep_folder_in_place":

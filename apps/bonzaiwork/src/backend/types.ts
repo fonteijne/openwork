@@ -507,8 +507,6 @@ export type BrainStatus = {
    * (its header cannot be read, such as `---yaml` or a mark before it) or `runs_code` (it runs something).
    */
   unshared: { path: string; reason: UnsharedReason }[];
-  /** The server's sentences for `notices`: only a fall-back behind "Technische details". */
-  warnings: string[];
   /** Advice that blocks nothing, as codes (B1.3): the app says each in its own sentence. */
   notices: BrainNotice[];
   excluded: string[];
@@ -516,11 +514,10 @@ export type BrainStatus = {
 
 /** The data of a status's `errorCode` (frontend-contract, "Codes voor de zinnen van de app"). */
 export type BrainErrorData = {
-  secrets?: { path: string; reason: string; line: number | null }[];
+  secrets?: { path: string }[];
   paths?: string[];
   path?: string;
   refusal?: string;
-  limitBytes?: number;
   count?: number;
   found?: { files: number; bytes: number };
   limit?: { files: number; bytes: number };
@@ -531,9 +528,6 @@ export type BrainNotice =
   | { code: "kept_copies" | "kept_shared"; folder: string }
   | { code: "not_restored" | "not_reverted" | "revert_conflict" };
 
-/** Why a werkwijze of the team is not loaded (A27): it runs something, is no plain text, too large or too many, or its name. */
-export type SkippedReason = "runs_shell" | "reference" | "config_variable" | "not_text" | "link" | "head" | "too_large" | "too_many" | "name" | "name_taken" | "no_skill_md";
-
 /**
  * How the team knowledge was last linked into the werkmap (A27, A29); null for Mijn agent and before the first link.
  * `blockedBy`: why it is not linked (`link_taken`: an own folder `_gedeeld` is in the way) or not wholly
@@ -542,7 +536,8 @@ export type SkippedReason = "runs_shell" | "reference" | "config_variable" | "no
 export type BrainLink = {
   state: "linked" | "unlinked" | "blocked";
   blockedBy: "link_taken" | "config_invalid" | null;
-  skipped: { kind: "skill" | "command"; name: string; reason: SkippedReason }[];
+  /** The werkwijzen of the team that are not loaded (A27), by name; why is the server's, behind its log. */
+  skipped: { kind: "skill" | "command"; name: string }[];
 };
 
 export type HarnessItemKind = "skill" | "command" | "agent";

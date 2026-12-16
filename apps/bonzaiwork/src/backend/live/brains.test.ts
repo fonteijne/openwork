@@ -36,7 +36,6 @@ describe("brain status", () => {
       repairable: false,
       fixInNotes: false,
       unshared: [],
-      warnings: [],
       notices: [],
       excluded: ["Dagboek"],
     });
@@ -46,7 +45,7 @@ describe("brain status", () => {
     const status = readBrainStatus({
       state: "error", kind: "project", errorCode: "keep_too_much", error: "De zin van de server.",
       errorData: { found: { files: 900, bytes: 10 }, limit: { files: 500, bytes: 20 }, unknown: 1 },
-      warnings: ["Een zin."], notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }, { code: "not_restored" }, { code: "nonsense" }, { code: "kept_copies" }],
+      notices: [{ code: "kept_shared", folder: "_bewaard/20261216-0336" }, { code: "not_restored" }, { code: "nonsense" }, { code: "kept_copies" }],
     });
     expect(status).toMatchObject({
       errorCode: "keep_too_much", error: "De zin van de server.",
@@ -59,13 +58,13 @@ describe("brain status", () => {
     const { brains } = client({
       "/bonzaiwork/brains": {
         brains: [
-          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "x", name: "y", reason: "runs_shell" }] } },
+          { workspaceId: "w1", path: "/a", status: { state: "synced", kind: "project" }, link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }, { kind: "x", name: "y" }] } },
           { workspaceId: "w2", path: "/b", status: { state: "synced", kind: "personal" }, link: null },
         ],
       },
     });
     expect(await brains.list()).toMatchObject([
-      { projectId: "w1", link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy", reason: "runs_shell" }] } },
+      { projectId: "w1", link: { state: "blocked", blockedBy: "link_taken", skipped: [{ kind: "skill", name: "deploy" }] } },
       { projectId: "w2", link: null },
     ]);
   });

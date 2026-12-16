@@ -24,7 +24,6 @@ import {
   type ShareProblem,
   type ShareProposal,
   type ShareState,
-  type SkippedReason,
   type UnsharedReason,
 } from "../types";
 
@@ -66,7 +65,6 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
       const reason = UNSHARED_REASONS.find((entry) => entry === str(item, "reason")) ?? "not_markdown";
       return path ? [{ path, reason }] : [];
     }),
-    warnings: strings(field(value, "warnings")),
     notices: list(value, "notices").flatMap(readNotice),
     excluded: strings(field(value, "excluded")),
   };
@@ -82,7 +80,7 @@ function readErrorData(value: unknown): BrainErrorData | null {
   const data: BrainErrorData = {};
   const secrets = list(value, "secrets").flatMap((item) => {
     const path = str(item, "path");
-    return path ? [{ path, reason: str(item, "reason") ?? "", line: num(item, "line") ?? null }] : [];
+    return path ? [{ path }] : [];
   });
   if (secrets.length) data.secrets = secrets;
   const paths = strings(field(value, "paths"));
@@ -91,8 +89,6 @@ function readErrorData(value: unknown): BrainErrorData | null {
   if (path) data.path = path;
   const refusal = str(value, "refusal");
   if (refusal) data.refusal = refusal;
-  const limitBytes = num(value, "limitBytes");
-  if (limitBytes !== undefined) data.limitBytes = limitBytes;
   const count = num(value, "count");
   if (count !== undefined) data.count = count;
   const found = amount("found");
@@ -110,8 +106,6 @@ function readNotice(value: unknown): BrainNotice[] {
   return [];
 }
 
-const SKIPPED_REASONS: readonly SkippedReason[] = ["runs_shell", "reference", "config_variable", "not_text", "link", "head", "too_large", "too_many", "name", "name_taken", "no_skill_md"];
-
 /** How the team knowledge is linked into the werkmap (A27, A29); null for Mijn agent and before the first link. */
 export function readBrainLink(value: unknown): BrainLink | null {
   if (!rec(value)) return null;
@@ -123,8 +117,7 @@ export function readBrainLink(value: unknown): BrainLink | null {
     skipped: list(value, "skipped").flatMap((item) => {
       const kind = str(item, "kind");
       const name = str(item, "name");
-      const reason = SKIPPED_REASONS.find((entry) => entry === str(item, "reason"));
-      return (kind === "skill" || kind === "command") && name && reason ? [{ kind, name, reason }] : [];
+      return (kind === "skill" || kind === "command") && name ? [{ kind, name }] : [];
     }),
   };
 }

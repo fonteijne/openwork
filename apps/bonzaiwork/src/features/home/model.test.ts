@@ -43,7 +43,6 @@ const brain = (projectId: string, kind: "project" | "personal" = "project"): Bra
     repairable: false,
     fixInNotes: false,
     unshared: [],
-    warnings: [],
     notices: [],
     excluded: [],
   },
