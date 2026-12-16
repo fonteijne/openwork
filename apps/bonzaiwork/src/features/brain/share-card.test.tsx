@@ -322,6 +322,18 @@ describe("wat getoond is, is waar het akkoord over gaat (B3)", () => {
     expect(document.querySelector('[data-testid="share-title"] bdi')?.textContent).toBe("Overleg \u05e9\u05dc\u05d5\u05dd");
   });
 
+  it("zet Delen vooraf op slot met de reden als de teamkennis alleen te lezen is (slotronde, review-2 rij 7)", async () => {
+    const { backend, calls } = stub([share()]);
+    const real = backend.brains.list;
+    vi.spyOn(backend.brains, "list").mockImplementation(async () => (await real()).map((brain) => (brain.projectId === "p-offertes" ? { ...brain, status: { ...brain.status, state: "read_only" } } : brain)));
+    await mount(backend, <ChatShareCard projectId="p-offertes" projectName="Offertes 2026" chatId="c1" />);
+    await ready();
+    expect(document.querySelector('[data-testid="share-locked"]')?.textContent).toBe(copy.share.lockedReadOnly);
+    expect(button(copy.share.share)?.disabled).toBe(true);
+    await click(button(copy.share.share));
+    expect(calls.decide).toEqual([]);
+  });
+
   it("een nieuw voorstel met een nieuw id op dezelfde plek: zichtbaar veranderd, een klik meteen erna keurt niets goed", async () => {
     let list = [share({ id: "share_a", version: "versie-A", title: "Eerste voorstel" })];
     const { backend, calls } = stub([]);

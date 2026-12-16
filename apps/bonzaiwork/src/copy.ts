@@ -1527,6 +1527,12 @@ export const copy = {
     showChanges: "Alleen wijzigingen tonen",
     showAll: "Alles tonen",
     showLess: "Minder tonen",
+    /**
+     * Next to "Delen" when the app knows before the click that the team will refuse (slotronde, review-2 rij 7): the
+     * team knowledge is read-only or there is no access. A lock, and who can change it (P4, C5).
+     */
+    lockedReadOnly: "Je mag niets delen met het team van dit project. De beheerder van het team kan dat aanzetten.",
+    lockedNoAccess: "BonzaiWork heeft geen toegang tot het team van dit project. De beheerder van het team kan je toegang geven.",
     /** Next to "Delen" while a note is still folded: the click goes to the first one (U2). */
     viewFirst: (count: number) => `Bekijk eerst alle notities: nog ${count} ingeklapt`,
     share: "Delen",

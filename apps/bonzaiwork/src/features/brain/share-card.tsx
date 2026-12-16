@@ -3,7 +3,7 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode }
 import { Ban, Check, CircleAlert, CloudOff, LoaderCircle, Lock, RefreshCw, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { ATTENTION_KEYS, keys, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
+import { ATTENTION_KEYS, keys, useBrain, useBrainAuthor, useRefresh, useShares } from "~/backend/queries";
 import { type HistoryAuthor, type ShareNote, type ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -273,7 +273,10 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
   const working = busy || share.state === "sharing";
   const canDecide = share.state === "open" && !working && !settling;
   // Nothing goes that was not opened to the end: a folded note keeps "Delen" shut (U2).
-  const canShare = canDecide && authorOk && share.notes.length > 0 && folded.length === 0;
+  // Known before the click from the state of the team knowledge: the team will refuse, so "Delen" is locked (P4).
+  const layer = useBrain(share.projectId);
+  const locked = layer?.status.state === "read_only" ? copy.share.lockedReadOnly : layer?.status.errorCode === "no_access" ? copy.share.lockedNoAccess : null;
+  const canShare = canDecide && authorOk && share.notes.length > 0 && folded.length === 0 && locked === null;
   const showFirstFolded = () => {
     const body = card.current?.querySelector('[data-collapsed="true"]');
     const note = body?.closest("li");
@@ -360,7 +363,12 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
             <Button variant="ghost" disabled={!canDecide} onClick={() => void decide("reject")}>
               {copy.share.reject}
             </Button>
-            {folded.length ? (
+            {locked ? (
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0" data-testid="share-locked">
+                <Lock aria-hidden="true" />
+                {locked}
+              </span>
+            ) : folded.length ? (
               <Button id={hintId} variant="quiet" size="sm" onClick={showFirstFolded}>
                 {copy.share.viewFirst(folded.length)}
               </Button>
