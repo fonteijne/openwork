@@ -12,6 +12,9 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: bouwplan
+    resource: ../../../../to-do/delen-op-verzoek-bouwplan.md
+    title: "Delen op verzoek: het bouwplan"
 generated: {by: claude-fable-5-2, at: 2026-12-16T02:54:20.553Z}
 status: draft
 ---
@@ -40,11 +43,13 @@ voorstel opleveren.[^afwijkingen]
 - **Bekende grens (G63):** het token van de desktop-app staat in een bestand dat elk programma van dezelfde gebruiker kan
   lezen. Een AI die de shell gebruikt, kan daarmee zelf akkoord geven op een voorstel, of buiten BonzaiWork om naar
   het team versturen. De kaart beschermt tegen de hulpmiddelen van de AI en tegen tekst van het team die de AI iets
-  laat aanbieden, niet tegen een AI die de shell misbruikt. Dit is niet opgelost; het wordt aan de gebruiker voorgelegd bij het
-  stoppunt van de fase.[^afwijkingen]
+  laat aanbieden, niet tegen een AI die de shell misbruikt. Dit is niet opgelost. De gebruiker zag de bekende grenzen bij het stoppunt van fase 5 (15 december 2026) en gaf de
+  fase vrij.[^bouwplan] Dezelfde grens geldt voor de bevestiging van een veranderde sleutel van de server
+  ([hier](sleutel-van-de-server-bevestigen.md)).[^afwijkingen]
 - Dezelfde grens geldt voor [Alleen de gebruiker verstuurt](../functies/alleen-gebruiker-verstuurt.md) en voor de regels
   van de engine in het algemeen: ze zijn een vangrail, geen slot.
 
 Zie [Delen met het team](../../architectuur/delen.md).
 
-[^afwijkingen]: Afwijkingen, G63 (fase 5); plan §3.
+[^afwijkingen]: Afwijkingen, G63 (fase 5), G113 (fase 8); plan §3.
+[^bouwplan]: Bouwplan §2, "Beslist op 15 december 2026, einde fase 5".
