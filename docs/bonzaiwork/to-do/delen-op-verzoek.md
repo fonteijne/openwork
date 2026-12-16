@@ -1,8 +1,13 @@
 # Delen op verzoek: van altijd synchroniseren naar `/delen`
 
-Stand: 14 december 2026. Er is niets van gebouwd. De richting is besloten: het model uit §3a, als
-vervanging en zonder schakelaar (§9). De getallen bij "Omvang" zijn schattingen uit het lezen van de
-code, geen metingen. Wat nog gemeten moet worden, staat als **[VERIFIEER]**.
+**Gebouwd in december 2026** (fase 0 tot en met 8 van het bouwplan). Het besluit staat in de kennisbank
+([`delen-op-verzoek`](../kennisbank/knowledge/besluiten/breinen/delen-op-verzoek.md)) en in de
+[README](../README.md) onder "Genomen beslissingen" (D1). Wat anders liep dan dit plan zegt en wat er nog open
+staat, staat in de afwijkingen; wat de eigenaar nog beslist, staat bij het laatste stoppunt in het bouwplan (§2).
+
+De tekst hieronder is het plan van 14 december 2026, van vóór de bouw, en is daarna niet bijgewerkt. De getallen
+bij "Omvang" zijn schattingen uit het lezen van de code, geen metingen. Wat toen nog gemeten moest worden, staat
+als **[VERIFIEER]**.
 
 In welke volgorde het gebouwd wordt, en door welke subagents, staat in
 [`delen-op-verzoek-bouwplan.md`](./delen-op-verzoek-bouwplan.md). Wat tijdens de bouw anders liep dan dit

@@ -17,4 +17,4 @@ Zo werkt deze map:
 
 | Plan | Waarover | Vastgelegd |
 |---|---|---|
-| [Delen op verzoek](delen-op-verzoek.md) | Een projectbrein niet meer na elke beurt vastleggen en versturen, maar delen met `/delen`: de gebruiker kiest wat er naar het team gaat. Met de [metingen](delen-op-verzoek-metingen.md) voor het omgekeerde model, het [bouwplan in fasen](delen-op-verzoek-bouwplan.md) voor een regie-agent met subagents, en de [afwijkingen tijdens de bouw](delen-op-verzoek-afwijkingen.md) | 11 december 2026 |
+| [Delen op verzoek](delen-op-verzoek.md) | **Gebouwd in december 2026.** Een projectbrein niet meer na elke beurt vastleggen en versturen, maar delen met `/delen`: de gebruiker kiest wat er naar het team gaat. De bestanden blijven hier staan omdat de kennisbank ernaar verwijst: het plan, de [metingen](delen-op-verzoek-metingen.md), het [bouwplan in fasen](delen-op-verzoek-bouwplan.md) en de [afwijkingen tijdens de bouw](delen-op-verzoek-afwijkingen.md). In de afwijkingen staat wat er nog open is; begin daar als je er iets van oppakt | 11 december 2026 |
