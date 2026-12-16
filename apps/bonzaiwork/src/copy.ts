@@ -1263,12 +1263,10 @@ export const copy = {
       setUp: `${TEAM_KNOWLEDGE_TITLE} inrichten`,
       settingUp: "Inrichten…",
       setUpDone: `${TEAM_KNOWLEDGE_TITLE} ingericht`,
-      /** The new-project window once the project stands and only the fetch is left (A1). */
-      fetchTitle: (project: string) => `${TEAM_KNOWLEDGE_TITLE} ophalen voor ${project}`,
-      fetchAgain: "Opnieuw ophalen",
+      /** The new-project window once the project stands and only adding the team knowledge is left (A1): its title. */
+      standsWithout: (project: string) => `${project} staat klaar, zonder ${TEAM_KNOWLEDGE}`,
+      addAgain: "Opnieuw toevoegen",
       setUpAgain: "Opnieuw inrichten",
-      fetchingAgain: "Ophalen…",
-      standsWithout: (project: string) => `${project} staat klaar, zonder ${TEAM_KNOWLEDGE}. Je kunt die later toevoegen.`,
       // Why a fetch failed: per code in copy/problems.ts (B1.3, B1.4).
       problems: problemCopy.fetch,
       // What the server refuses about the team knowledge (also SERVER_MESSAGES in live/http.ts).

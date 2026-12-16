@@ -292,16 +292,15 @@ describe("Nieuw project, van je team", { timeout: 30_000 }, () => {
     await until(asked);
   });
 
-  it("na een mislukte poging wordt het venster 'Teamkennis ophalen voor <naam>': het project staat als tekst, de link kan nog, en er komt geen tweede project", async () => {
+  it("na een mislukte poging wordt het venster '<naam> staat klaar, zonder teamkennis': het project staat als tekst, de link kan nog, en er komt geen tweede project", async () => {
     const backend = demo();
     await render(backend);
     await fromTeam(SSH("mislukt"));
     act(() => create()?.click());
     await until(() => alertText().includes(copy.brain.shared.problems.sentences.offline));
     // A1: title, main button and close name what is left to do; one line with where the project stands.
-    expect(textOf()).toContain(copy.brain.shared.fetchTitle("mislukt"));
-    expect(document.querySelector('[data-testid="new-project-stands"]')?.textContent).toBe(copy.brain.shared.standsWithout("mislukt"));
-    expect(create()?.textContent).toBe(copy.brain.shared.fetchAgain);
+    expect(textOf()).toContain(copy.brain.shared.standsWithout("mislukt"));
+    expect(create()?.textContent).toBe(copy.brain.shared.addAgain);
     expect([...document.querySelectorAll("button")].some((button) => button.textContent === copy.ui2.global.newProject.close)).toBe(true);
     // What the project is, is plain text now: no fields that cannot change, no sentence about the form.
     expect(document.querySelector('[data-testid="project-name"]')).toBeNull();

@@ -46,7 +46,7 @@ export const problemCopy = {
     general: "De link testen lukte niet. Probeer het opnieuw.",
   },
 
-  /** Why fetching or setting up the team knowledge failed (a job's `problem`). */
+  /** Why adding or setting up the team knowledge failed (a job's `problem`): one verb, toevoegen, everywhere (C2). */
   fetch: {
     sentences: {
       offline: "Er is geen verbinding. Controleer of je online bent en probeer het opnieuw.",
@@ -61,20 +61,11 @@ export const problemCopy = {
       host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt.",
       rejected: "Iemand anders wijzigde net iets bij je team. Probeer het zo opnieuw.",
       ssh_missing: MISSING_PART,
-      cancelled: `Het ophalen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
-      /** The server restarted halfway (`job_not_found`): its job is gone. */
-      interrupted: "Het ophalen werd onderbroken. Probeer het opnieuw.",
-    } satisfies Record<string, string>,
-    general: "Ophalen lukte niet. Probeer het opnieuw.",
-    /**
-     * The same, said for "Teamkennis toevoegen" in a project's settings, whose verb is toevoegen (C2); "Nieuw
-     * project" keeps ophalen. Codes without an entry here keep their sentence above.
-     */
-    add: {
-      interrupted: `Het toevoegen werd onderbroken. Klik nog eens op ${TEAM_KNOWLEDGE_TITLE} toevoegen.`,
       cancelled: `Het toevoegen is gestopt: de ${TEAM_KNOWLEDGE} of het project werd intussen weggehaald.`,
-      general: "Toevoegen lukte niet. Probeer het opnieuw.",
-    },
+      /** The server restarted halfway (`job_not_found`): its job is gone. */
+      interrupted: "Het toevoegen werd onderbroken. Probeer het opnieuw.",
+    } satisfies Record<string, string>,
+    general: "Toevoegen lukte niet. Probeer het opnieuw.",
   },
 
   /**

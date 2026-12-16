@@ -51,7 +51,7 @@ function Shell(props: { children: React.ReactNode }) {
 function AddShared(props: { project: Project; readOnly: boolean }) {
   const [check, setCheck] = useState<RemoteCheck | null>(null);
   const [linkState, setLinkState] = useState<LinkState>("empty");
-  const added = useAddShared(props.project.id, "add");
+  const added = useAddShared(props.project.id);
   const ok = check?.ok ? check : null;
   // An empty place is set up, not fetched (A4): the button, its busy word and the toast say so.
   const empty = ok?.empty ?? false;

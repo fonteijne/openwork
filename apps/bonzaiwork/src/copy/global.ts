@@ -93,8 +93,6 @@ export const globalCopy = {
     /** Made from a team: what came with it (A5, C2); an empty place was set up. */
     createdWithKnowledge: `Project gemaakt, met ${TEAM_KNOWLEDGE}`,
     createdSetUp: `Project gemaakt, ${TEAM_KNOWLEDGE} ingericht`,
-    /** After a failed fetch the project stood: the next try only fetched. */
-    fetched: `${TEAM_KNOWLEDGE_TITLE} opgehaald`,
     /** Beside the button while the link that failed is still the one in the field (A3): only another link helps. */
     otherLink: "Test eerst een andere link",
     /** What is fixed once the project stands, as plain text (A1). */

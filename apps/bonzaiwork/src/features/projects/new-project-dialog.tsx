@@ -59,7 +59,7 @@ function FixedProject(props: { project: Project }) {
  * needs its own key or no key is linked yet, its field stays in view. Lands on the project with the composer
  * focused, or, from a team, on its Teamkennis group. From a team the project is made first and the team
  * knowledge fetched after, all as one action "Project maken…" with the form as it stands (P11). Only when the
- * fetch failed does the window turn into "Teamkennis ophalen voor <naam>" (A1): what the project is shows as
+ * fetch failed does the window turn into "<naam> staat klaar, zonder teamkennis" (A1): what the project is shows as
  * text, the link that failed stays in its field, and the next try fetches only (delen-op-verzoek fase 3, weg
  * b). One verb in the button, while busy and in the toast (A5, C2).
  */
@@ -84,7 +84,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
   // The link in the field, kept when the window turns, so the one that failed stays in view (P11).
   const [link, setLink] = useState("");
   const running = useRef(false);
-  const shared = useAddShared(null, "fetch");
+  const shared = useAddShared(null);
   const { reset, abandon } = draft;
   const { stopWaiting } = shared;
   const { open, onOpenChange } = props;
@@ -151,7 +151,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       setMade(null);
       props.onOpenChange(false);
       // What the action did, in its own words (A5, C2).
-      toast(!ok ? t.created : retry ? (ok.empty ? copy.brain.shared.setUpDone : t.fetched) : ok.empty ? t.createdSetUp : t.createdWithKnowledge);
+      toast(!ok ? t.created : retry ? (ok.empty ? copy.brain.shared.setUpDone : copy.brain.shared.added) : ok.empty ? t.createdSetUp : t.createdWithKnowledge);
       if (ok) {
         // From a team it opens on its Teamkennis group, where its state shows (brief §8).
         navigate({ name: "project-brain", projectId: project.id });
@@ -182,8 +182,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
 
   const primaryLabel = retry
     ? busy
-      ? empty ? copy.brain.shared.settingUp : copy.brain.shared.fetchingAgain
-      : empty ? copy.brain.shared.setUpAgain : copy.brain.shared.fetchAgain
+      ? empty ? copy.brain.shared.settingUp : copy.brain.shared.adding
+      : empty ? copy.brain.shared.setUpAgain : copy.brain.shared.addAgain
     : busy ? t.creating : t.create;
 
   const linkField = (
@@ -211,7 +211,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       variant="hero"
       size="xl"
       // Only the title (A70, DESIGN.md P2): no breadcrumb and no description above the fields.
-      title={made && retry ? copy.brain.shared.fetchTitle(made.name) : t.title}
+      title={made && retry ? copy.brain.shared.standsWithout(made.name) : t.title}
       initialFocus={draft.nameInput}
       footer={
         <>
@@ -239,10 +239,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       >
         {made && retry ? (
           <>
-            {/* The fetch failed and the project stands: one line with where it stands, what it is as text, and the link (A1). */}
-            <p className="text-base text-foreground" role="status" data-testid="new-project-stands">
-              {copy.brain.shared.standsWithout(made.name)}
-            </p>
+            {/* Adding failed and the project stands: the title says so (P2), what it is as text, and the link (A1). */}
             <FixedProject project={made} />
             {linkField}
           </>
