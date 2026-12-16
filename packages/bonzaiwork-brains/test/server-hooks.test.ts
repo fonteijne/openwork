@@ -950,6 +950,34 @@ test("trust-host is alleen voor een onbekende server: een server waarvan BonzaiW
   }
 }, 20_000);
 
+test.skipIf(!sshdUsable)("trust-host weigert ook een server die alleen de known_hosts van de gebruiker kent, ook onder een gehashte naam: een andere sleutel gaat dan alleen via host-key (G96)", async () => {
+  const keys = await mkdtemp(join(tmpdir(), "bonzaiwork-g96-user-"));
+  const port = 26_000 + Math.floor(Math.random() * 2000);
+  let sshd: { stop(): Promise<void> } | undefined;
+  try {
+    for (const name of ["a", "b", "id"]) keygen(join(keys, name));
+    const userKnownHostsFile = join(keys, "user_known_hosts");
+    // The user's own file knows the server with key A, under a hashed name, as `HashKnownHosts yes` writes it.
+    sshd = await startSshd({ port, hostKey: join(keys, "a"), authorizedKeys: join(keys, "id.pub"), pidFile: join(keys, "sshd.pid") });
+    await writeFile(userKnownHostsFile, `${spawnSync("ssh-keyscan", ["-H", "-p", String(port), "-t", "ed25519", "127.0.0.1"], { encoding: "utf8" }).stdout}`);
+    expect(await readFile(userKnownHostsFile, "utf8")).toMatch(/^\|1\|/);
+    await sshd.stop();
+    sshd = await startSshd({ port, hostKey: join(keys, "b"), authorizedKeys: join(keys, "id.pub"), pidFile: join(keys, "sshd.pid") });
+    await personalWorld([], { ssh: { userKnownHostsFile, extraOptions: ["-o", "IdentitiesOnly=yes", "-i", join(keys, "id")] } });
+    const url = `ssh://${sshUser()}@127.0.0.1:${port}${world.bare}`;
+    expect((await call("/bonzaiwork/brains/check-remote", { method: "POST", body: { url } })).body).toMatchObject({ ok: false, problem: "host_changed" });
+    const offered = spawnSync("ssh-keyscan", ["-p", String(port), "-t", "ed25519", "127.0.0.1"], { encoding: "utf8" }).stdout;
+    const fingerprints = spawnSync("ssh-keygen", ["-l", "-f", "-"], { input: offered, encoding: "utf8" }).stdout.trim().split("\n");
+    const answer = await call("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints } });
+    expect([answer.status, answer.body.code]).toEqual([409, "host_known"]);
+    // Nothing was stored: the server is still not accepted.
+    expect((await call("/bonzaiwork/brains/check-remote", { method: "POST", body: { url } })).body).toMatchObject({ ok: false, problem: "host_changed" });
+  } finally {
+    await sshd?.stop();
+    await rm(keys, { recursive: true, force: true });
+  }
+}, 60_000);
+
 /** What the status says of a server whose key changed (`errorData.hostKeys`). */
 function hostKeysIn(status: unknown): { host: string; offered: string[]; known: string[] } {
   const data: unknown = isRecord(status) ? status.errorData : null;

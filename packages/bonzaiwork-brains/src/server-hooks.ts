@@ -954,7 +954,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     const parsed = parseRemote(url ?? "");
     if (!parsed.ok || confirmed.length === 0) return failure(400, "invalid_body", "Send the link and the fingerprints that were shown.");
     // Only an unknown server: a key that changed is compared with the known one, through `host-key` (G96).
-    if (await hostKnown(parsed.link, sshOptions.knownHostsFile)) return failure(409, "host_known", "BonzaiWork knows a key for this server already.");
+    if (await hostKnown(parsed.link, sshOptions)) return failure(409, "host_known", "BonzaiWork knows a key for this server already.");
     return await confirmHost(parsed.link, confirmed) ?? json({ ok: true });
   }
 

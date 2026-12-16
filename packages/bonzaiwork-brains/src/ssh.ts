@@ -178,13 +178,13 @@ export async function hostKeyChange(remote: Pick<RemoteLink, "host" | "port">, o
 }
 
 /**
- * BonzaiWork knows a key for this server already, in its own known_hosts or among the keys it ships (G96): then
- * `trust-host`, which is for a server that is unknown, stores nothing; a key that changed goes through `host-key`.
+ * A key for this server is known already, to ssh as BonzaiWork runs it (G96): in BonzaiWork's own known_hosts or the
+ * user's, also under a hashed name (`knownLines`, the same as `host-key` compares with), or among the keys it ships.
+ * Then `trust-host`, which is for a server that is unknown, stores nothing; a key that changed goes through `host-key`.
  */
-export async function hostKnown(remote: Pick<RemoteLink, "host" | "port">, file: string): Promise<boolean> {
+export async function hostKnown(remote: Pick<RemoteLink, "host" | "port">, options: SshOptions): Promise<boolean> {
   const name = knownHostsName(remote);
-  const current = await readFile(file, "utf8").catch(() => "");
-  return [...current.split("\n"), ...BUNDLED_KNOWN_HOSTS].some((line) => hostsOf(line).includes(name));
+  return BUNDLED_KNOWN_HOSTS.some((line) => hostsOf(line).includes(name)) || (await knownLines(remote, options)) !== "";
 }
 
 export type RemoteProblem =
