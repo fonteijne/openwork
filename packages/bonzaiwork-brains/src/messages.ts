@@ -136,12 +136,6 @@ export const SYNC_MESSAGES = {
  */
 const NOT_AT_ONCE = "Zeg de gebruiker dat het niet in één keer past: hij kiest minder, of deelt in twee keer, de tweede keer pas als hij over de eerste kaart besliste. Bied niet zelf een deel aan: een nieuw voorstel vervangt de kaart die nu open staat in deze chat.";
 
-/** "de derde notitie": the place of a note in a proposal (at most `SHARE_LIMITS.notes`, 20), as a word. */
-const ORDINALS = [
-  "eerste", "tweede", "derde", "vierde", "vijfde", "zesde", "zevende", "achtste", "negende", "tiende",
-  "elfde", "twaalfde", "dertiende", "veertiende", "vijftiende", "zestiende", "zeventiende", "achttiende", "negentiende", "twintigste",
-];
-
 export const SHARE_MESSAGES = {
   proposed: (count: number, project: string) => `De deelkaart staat bij de gebruiker (${count === 1 ? "één notitie" : `${count} notities`} voor het team van ${project}). Stop nu. Schrijf niets meer en zeg niet dat het gedeeld is: dat gebeurt pas als de gebruiker klikt.`,
   noSession: "Ik weet niet uit welke chat dit komt; delen lukt nu niet.",
@@ -170,10 +164,10 @@ export const SHARE_MESSAGES = {
   whitespace: (path: string, line: number) => `In ${path} (regel ${line}) staat witruimte aan het eind van de regel, of een spatie die geen gewone spatie is: op de kaart is die niet te zien. Haal de witruimte aan het eind van de regel weg, gebruik gewone spaties, en bied opnieuw aan.`,
   hiddenCharacters: (path: string, line: number) => `In ${path} (regel ${line}) staat een onzichtbaar teken, of een teken dat de leesrichting omdraait: op de kaart ziet de tekst er dan anders uit dan wat er naar het team gaat. Haal dat teken weg en bied opnieuw aan.`,
   /**
-   * Never the path itself: that would repeat the key (S2). Which note it is, by its place in the proposal (1 for the
-   * first), so that the AI knows which path to change (ronde 8, V14).
+   * Never the path itself: that would repeat the key (S2). Which note it is, by its place in the proposal as the AI
+   * offered it (1 for the first), so that the AI knows which path to change (ronde 8, V14; G85, G89).
    */
-  pathSecret: (position: number) => `Het pad van de ${ORDINALS[position - 1] ?? `${position}e`} notitie lijkt op een wachtwoord of sleutel te bevatten; het pad komt in de geschiedenis van het team. Kies een andere naam.`,
+  pathSecret: (position: number) => `Het pad van notitie ${position} lijkt op een wachtwoord of sleutel te bevatten; het pad komt in de geschiedenis van het team. Kies een andere naam.`,
   path: {
     hidden_characters: (path: string) => `Het pad ${JSON.stringify(path)} bevat een onzichtbaar teken, of een teken dat de leesrichting omdraait. Haal dat teken weg en bied opnieuw aan.`,
     form: (path: string) => `${path} is geen geldig pad: mappen en een naam gescheiden door /, zonder lege delen, . of .., en geen naam die op een spatie eindigt.`,

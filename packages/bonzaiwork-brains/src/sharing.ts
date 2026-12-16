@@ -107,21 +107,25 @@ function teamSentence(path: string, refusal: TeamRefusal): string {
   return refusal.kind === "near_name" ? SHARE_MESSAGES.team.near_name(path, refusal.existing) : SHARE_MESSAGES.team[refusal.kind](path);
 }
 
-/** What the AI offered, read without trusting its shape: the title, the notes (path without `_gedeeld/`, text as it goes), or what is wrong with the offer itself. */
-function readOffer(args: Record<string, unknown>): { title: string; notes: Array<{ path: string; content: string }>; problems: string[] } {
+/**
+ * What the AI offered, read without trusting its shape: the title, the notes (path without `_gedeeld/`, text as it goes,
+ * and `position`: its place in what the AI offered, 1 for the first, also when one before it was malformed; G89), or
+ * what is wrong with the offer itself.
+ */
+function readOffer(args: Record<string, unknown>): { title: string; notes: Array<{ path: string; content: string; position: number }>; problems: string[] } {
   const problems: string[] = [];
   const title = typeof args.titel === "string" ? args.titel.trim() : "";
   const titled = titleProblem(title);
   if (titled) problems.push(titled === "too_long" ? SHARE_MESSAGES.title.too_long(SHARE_LIMITS.titleChars) : SHARE_MESSAGES.title[titled]);
   const given = Array.isArray(args.notities) ? args.notities : [];
   if (countProblem(given.length)) problems.push(SHARE_MESSAGES.count(given.length, SHARE_LIMITS.notes));
-  const notes: Array<{ path: string; content: string }> = [];
-  for (const item of given.slice(0, SHARE_LIMITS.notes)) {
+  const notes: Array<{ path: string; content: string; position: number }> = [];
+  for (const [at, item] of given.slice(0, SHARE_LIMITS.notes).entries()) {
     if (!isRecord(item) || typeof item.pad !== "string" || typeof item.inhoud !== "string") {
       if (!problems.includes(SHARE_MESSAGES.shape)) problems.push(SHARE_MESSAGES.shape);
       continue;
     }
-    notes.push({ path: sharedPath(item.pad.trim()), content: noteText(item.inhoud, null) });
+    notes.push({ path: sharedPath(item.pad.trim()), content: noteText(item.inhoud, null), position: at + 1 });
   }
   return { title, notes, problems };
 }
@@ -381,7 +385,7 @@ export function createSharing(host: SharingHost) {
       const layer = workspaceId ? host.layer(workspaceId) : null;
       if (!workspaceId || !layer) return refuse(SHARE_MESSAGES.noLayer);
       const offer = readOffer(args);
-      const position = (path: string) => offer.notes.findIndex((note) => note.path === path) + 1;
+      const position = (path: string) => offer.notes.find((note) => note.path === path)?.position ?? 0;
       // Before a path goes to git: the path rule as it holds for any path (a name the team has may stay, B6; A3). What
       // passes it is checked once, below, against the team and on the text as it goes; every problem is said at once.
       const early = offer.notes.map((note) => sharedPathRefusal(note.path, true));
@@ -391,8 +395,8 @@ export function createSharing(host: SharingHost) {
       await host.refresh(workspaceId);
       const team = passed.length ? await layer.teamBase(passed.map((note) => note.path)) : [];
       if (!team) return refuse(SHARE_MESSAGES.unreadable);
-      const notes: ShareNote[] = passed.flatMap((note, at) => (team[at].refusal ? [] : [{
-        ...note, content: noteText(note.content, team[at].previous), base: team[at].base, previous: team[at].previous, appends: appendsTo(note.path),
+      const notes: ShareNote[] = passed.flatMap(({ path, content }, at) => (team[at].refusal ? [] : [{
+        path, content: noteText(content, team[at].previous), base: team[at].base, previous: team[at].previous, appends: appendsTo(path),
       }]));
       const problems = [
         ...offer.problems,

@@ -75,7 +75,7 @@ async function setup(options: { offline?: () => boolean; werkmap?: boolean; push
       await sharing.load();
       return sharing;
     },
-    propose: (chat: string, notes: Array<{ pad: string; inhoud: string }>) => made().propose(chat, { titel: "Gedeeld", notities: notes }),
+    propose: (chat: string, notes: Array<Record<string, unknown>>) => made().propose(chat, { titel: "Gedeeld", notities: notes }),
     decide: async (decision: "accept" | "reject", at = 0) => {
       const share = (await made().list())[at];
       return made().decide(share.id, decision, share.version);
@@ -416,8 +416,13 @@ test("de zin over een sleutel in een pad zegt welke notitie het is, zonder het p
     { pad: "notities/a.md", inhoud: "# A\n" }, { pad: "notities/b.md", inhoud: "# B\n" }, { pad: `notities/${token}.md`, inhoud: "# C\n" },
   ]);
   expect(refused.ok).toBe(false);
-  expect(refused.text).toContain("Het pad van de derde notitie lijkt op een wachtwoord of sleutel te bevatten");
+  expect(refused.text).toContain("Het pad van notitie 3 lijkt op een wachtwoord of sleutel te bevatten");
   expect(refused.text).not.toContain(token);
+  // Counted as the AI offered them, also when one before it was malformed (G89).
+  const malformed = await setup_.propose("ses_1", [
+    { pad: "notities/a.md" }, { pad: "notities/b.md", inhoud: "# B\n" }, { pad: `notities/${token}.md`, inhoud: "# C\n" },
+  ]);
+  expect(malformed.text).toContain("Het pad van notitie 3 lijkt op een wachtwoord of sleutel te bevatten");
 }, 20_000);
 
 test("de zin over een onzichtbaar teken wijst alleen naar het team als het in een regel van het team staat (X6)", async () => {
