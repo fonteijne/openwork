@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
+
 import { cleanupPrompt, startPrompt } from "./agent.ts";
 import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
@@ -15,9 +17,6 @@ import {
   MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DueKind, type Focus, type Meeting, type PlanBlock, type Project,
   type SharePreview, type StartReason, type TodaySettings, type Todo, type TodayView,
 } from "./types.ts";
-
-/** The link in a project's werkmap to its shared layer: `SHARED_FOLDER` of `@bonzaiwork/policy`, which this package does not depend on. */
-const SHARED_FOLDER = "_gedeeld";
 
 /**
  * Everything Vandaag does, for the routes and for the agent's tools alike (plan §2–§5): the index

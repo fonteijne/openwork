@@ -20,6 +20,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test"
   },
+  "dependencies": {
+    "@bonzaiwork/policy": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "bun-types": "^1.3.13",

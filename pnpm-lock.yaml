@@ -1744,6 +1744,10 @@ importers:
         version: 5.9.3
 
   packages/bonzaiwork-today:
+    dependencies:
+      '@bonzaiwork/policy':
+        specifier: workspace:*
+        version: link:../bonzaiwork-policy
     devDependencies:
       '@types/node':
         specifier: ^22.10.2
