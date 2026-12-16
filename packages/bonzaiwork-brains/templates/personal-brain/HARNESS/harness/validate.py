@@ -210,6 +210,12 @@ def validate_schema(schema):
             raise SystemExit("error: route_rules.%s must contain exactly one shared fallback" % note_type)
 
 
+# What BonzaiWork keeps next to a project's notes in its working folder: instruction files, the task list, and the
+# folders of kept copies and of the team's read-only copy. They are not notes and carry no head.
+NOT_NOTES = {"agents.md", "claude.md", "context.md", "taken.md"}
+NOT_NOTE_FOLDERS = {"_bewaard", "_gedeeld"}
+
+
 def _read_records(root, schema, report):
     records = []
     try:
@@ -222,13 +228,15 @@ def _read_records(root, schema, report):
             report.error(folder_path, "content folder missing")
             continue
         for dirpath, dirnames, filenames in os.walk(folder_path):
-            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            dirnames[:] = sorted(
+                d for d in dirnames if not d.startswith(".") and d.casefold() not in NOT_NOTE_FOLDERS
+            )
             rel_to_root = os.path.relpath(dirpath, folder_path)
             depth = 0 if rel_to_root == "." else len(rel_to_root.split(os.sep))
             if depth > max_depth:
                 report.error(dirpath, "nested path exceeds Registry max_nested_depth (%d)" % max_depth)
             for name in sorted(filenames):
-                if not name.endswith(".md"):
+                if not name.endswith(".md") or name.casefold() in NOT_NOTES:
                     continue
                 path = os.path.join(dirpath, name)
                 record = {
