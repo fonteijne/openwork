@@ -398,8 +398,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
     if (!element || view !== "answer" || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     const target = held(element);
-    // A held goal stays while its element is where it was put (a reflow, the browser keeping its place).
-    if (target && Math.abs(target.getBoundingClientRect().top - element.getBoundingClientRect().top - QUESTION_OFFSET_PX) < 2) {
+    // A held goal stays while its element is where it was put (a reflow, the browser keeping its place), also when
+    // the chat is too short to put it there: then the end holds it lower (A52).
+    const below = target ? target.getBoundingClientRect().top - element.getBoundingClientRect().top - QUESTION_OFFSET_PX : 0;
+    const clamped = element.scrollTop >= element.scrollHeight - element.clientHeight - 1 && below > 0;
+    if (target && (Math.abs(below) < 2 || clamped)) {
       if (goal.current === "question" && atBottom) goal.current = "follow";
       // Placed at the question or the card: the rest is below on purpose, the jump waits until the person scrolls.
       setShowJump(false);
@@ -408,9 +411,12 @@ export function SessionView(props: { project: Project; chatId: string }) {
     goal.current = atBottom ? "follow" : "free";
     offerJump(!atBottom);
   };
-  /** The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its place. */
+  /**
+   * The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its place, also before it is
+   * placed (a chat that opens without messages yet), so loading it later does not move the page (A52).
+   */
   const released = () => {
-    if (goal.current === "card" || goal.current === "question") goal.current = "free";
+    if (goal.current === "card" || goal.current === "question" || goal.current === "open") goal.current = "free";
   };
 
   const changeView = (next: View) => {
@@ -426,7 +432,14 @@ export function SessionView(props: { project: Project; chatId: string }) {
   /** The chat's share card appeared (a new proposal) or went: an appearing one is placed (V4). */
   const onShareCard = (card: HTMLElement | null) => {
     shareCard.current = card;
-    if (!card) return;
+    if (!card) {
+      // Focus on the card (its heading after "Bekijken en beslissen", or a button) goes with it: to the composer,
+      // never to the page itself (A52).
+      queueMicrotask(() => {
+        if (document.activeElement === null || document.activeElement === document.body) composer.current?.focus();
+      });
+      return;
+    }
     goal.current = "open";
     place.current();
   };

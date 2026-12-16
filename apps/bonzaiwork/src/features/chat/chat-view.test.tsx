@@ -512,3 +512,130 @@ describe("de wachttijd en de focus bij Bekijken en beslissen (Y1, Y2)", { timeou
     }
   });
 });
+
+/**
+ * A short chat: the scroll area holds `end()` px and cannot scroll past its end, as in a browser; the card stands
+ * 900 px down, lower than the area can bring to its top.
+ */
+function shortPage(initialEnd: number) {
+  let end = initialEnd;
+  let top = 0;
+  const isArea = (element: Element) => element.getAttribute("data-testid") === "chat-scroller";
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (isArea(this)) return DOMRect.fromRect({ x: 0, y: 100, width: 800, height: 600 });
+    const isCard = this.querySelector(':scope > [data-testid="share-card"]') || this.getAttribute("data-testid") === "share-card";
+    const at = isCard ? 900 : this.getAttribute("data-role") === "user" ? 500 : null;
+    return DOMRect.fromRect({ x: 0, y: at === null ? 0 : 100 + at - top, width: 800, height: 10 });
+  });
+  const height = vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+    return isArea(this) ? end : 0;
+  });
+  const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return isArea(this) ? 600 : 0;
+  });
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+  Object.defineProperty(Element.prototype, "scrollTop", {
+    configurable: true,
+    get(this: Element) {
+      return isArea(this) ? top : (original?.get?.call(this) ?? 0);
+    },
+    set(this: Element, value: number) {
+      if (isArea(this)) top = Math.max(0, Math.min(value, end - 600));
+      else original?.set?.call(this, value);
+    },
+  });
+  return {
+    grow(to: number) {
+      end = to;
+    },
+    mockRestore() {
+      rect.mockRestore();
+      height.mockRestore();
+      client.mockRestore();
+      if (original) Object.defineProperty(Element.prototype, "scrollTop", original);
+    },
+  };
+}
+
+describe("de kaart en het scrollen, in randgevallen (A52)", { timeout: 30_000 }, () => {
+  it("een kaart aan het eind van een korte chat houdt haar plaats bij het uitklappen", async () => {
+    const page = shortPage(1200);
+    // A ResizeObserver the test calls when the chat grew, as a browser does after layout.
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      await render([open({ notes: [LONG] })]);
+      await until(() => card() !== null);
+      await answerReady();
+      await settle(200);
+      // The chat cannot bring the card to its top: the end holds it lower.
+      expect(scroller()?.scrollTop).toBe(600);
+      // The browser reports the scroll that placed it.
+      await act(async () => {
+        scroller()?.dispatchEvent(new Event("scroll"));
+      });
+      await settle(CHANGE_WAIT_MS + 50);
+      const more = buttonNamed(copy.share.showAll);
+      await act(async () => {
+        more?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      });
+      await press(more);
+      // The note opened: the chat is longer now, and the card stays where the person was reading.
+      page.grow(3000);
+      await act(async () => {
+        for (const reflow of observers) reflow();
+      });
+      await settle(200);
+      expect(scroller()?.scrollTop).toBe(600);
+    } finally {
+      page.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("scrollen terwijl de chat nog zonder berichten opent, telt: de chat springt daarna niet naar de kaart", async () => {
+    const rect = scrollingPage();
+    try {
+      await render([open()], { messagesAfter: 800 });
+      await until(() => scroller() !== null);
+      const area = scroller();
+      if (!area) throw new Error("geen scroller");
+      await act(async () => {
+        area.scrollTop = 120;
+        area.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+      });
+      await answerReady();
+      await until(() => card() !== null);
+      await settle(300);
+      expect(area.scrollTop).toBe(120);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("Bekijken en beslissen, en de kaart verdwijnt daarna: de focus gaat naar het invoerveld, niet naar de pagina", async () => {
+    const shares: ShareProposal[] = [open()];
+    const { refreshShares } = await render(shares);
+    await until(() => card() !== null);
+    await answerReady();
+    await press(tab(copy.ui2.session.tabs.sources));
+    await press(buttonNamed(copy.share.review));
+    expect(document.activeElement).toBe(card()?.querySelector("[data-share-heading]"));
+    // Decided elsewhere: the card goes, with the focus on it.
+    shares.length = 0;
+    await refreshShares();
+    await settle(100);
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="composer-input"]'));
+  });
+});
