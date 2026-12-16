@@ -1,4 +1,8 @@
 import type { HarnessItem } from "~/backend/types";
+import { copy } from "~/copy";
+import { pick } from "~/copy/problems";
+
+import { humanize } from "../settings/shared";
 
 /**
  * Commands of BonzaiWork that are one command with two names (plan §3, P37): `/delen` and `/share`. Both stay
@@ -24,4 +28,14 @@ export function mergeAliases(items: readonly HarnessItem[]): HarnessEntry[] {
     target.names.push(entry.name);
     return false;
   });
+}
+
+/**
+ * The name and the description a person reads for a werkwijze (B1.11): BonzaiWork's own ones in the app's words,
+ * by their name (an alias by the name it stands for); anything else as it is, its name made readable.
+ */
+export function methodWords(item: { name: string; description: string; source: "bundled" | "personal" }): { name: string; description: string } {
+  const key = COMMAND_ALIASES[item.name] ?? item.name;
+  const bundled = item.source === "bundled" ? pick(copy.starters.bundled, key) : null;
+  return bundled ?? { name: humanize(item.name), description: item.description };
 }

@@ -5,7 +5,7 @@ import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 
-import { mergeAliases } from "./harness-model";
+import { mergeAliases, methodWords } from "./harness-model";
 
 import { attentionKind, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, isSystemFile, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
@@ -124,5 +124,14 @@ describe("one werkwijze with two names (A26)", () => {
     const merged = mergeAliases([item("delen"), item("share"), item("capture"), item("share", "skill")]);
     expect(merged.map((entry) => [entry.name, entry.names])).toEqual([["delen", ["delen", "share"]], ["capture", ["capture"]], ["share", ["share"]]]);
     expect(copy.brain.harness.kinds.command(["delen", "share"])).toBe("/delen of /share");
+  });
+});
+
+describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => {
+  it("geeft een meegeleverde werkwijze een Nederlandse naam en beschrijving; een eigen blijft zoals hij is", () => {
+    expect(methodWords({ name: "capture", description: "Iets vastleggen in de inbox van het brein", source: "bundled" })).toEqual(copy.starters.bundled.capture);
+    expect(methodWords({ name: "record-decision", description: "Een besluit vastleggen als ADR", source: "bundled" }).description).not.toContain("ADR");
+    expect(methodWords({ name: "share", description: "x", source: "bundled" })).toEqual(copy.starters.bundled.delen);
+    expect(methodWords({ name: "capture", description: "Mijn eigen", source: "personal" })).toEqual({ name: "Capture", description: "Mijn eigen" });
   });
 });

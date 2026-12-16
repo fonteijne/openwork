@@ -15,7 +15,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 
-import { mergeAliases } from "../brain/harness-model";
+import { mergeAliases, methodWords } from "../brain/harness-model";
 import { attempt, humanize, NAME_PATTERN, slugify } from "./shared";
 
 export type MethodScope = "project" | "global";
@@ -41,8 +41,10 @@ function harnessMethods(items: readonly HarnessItem[]): Method[] {
   // `/delen` and `/share` are one werkwijze with two names (A26).
   return mergeAliases(items).flatMap<Method>((item) => {
     const origin: Origin = { source: item.source, version: item.version };
-    if (item.kind === "skill") return [{ kind: "skill", title: humanize(item.name), when: item.description, slug: item.name, error: null, skill: { name: item.name, description: item.description, scope: "global", error: null }, origin }];
-    if (item.kind === "command") return [{ kind: "command", title: humanize(item.name), when: item.description, slug: item.name, error: null, command: { name: item.name, description: item.description || null, template: "", scope: "global" }, origin, names: item.names }];
+    // BonzaiWork's own werkwijzen in the app's words (B1.11).
+    const words = methodWords(item);
+    if (item.kind === "skill") return [{ kind: "skill", title: words.name, when: words.description, slug: item.name, error: null, skill: { name: item.name, description: item.description, scope: "global", error: null }, origin }];
+    if (item.kind === "command") return [{ kind: "command", title: words.name, when: words.description, slug: item.name, error: null, command: { name: item.name, description: item.description || null, template: "", scope: "global" }, origin, names: item.names }];
     return [];
   }).sort((a, b) => a.title.localeCompare(b.title, "nl"));
 }

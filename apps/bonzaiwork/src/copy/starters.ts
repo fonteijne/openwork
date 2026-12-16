@@ -51,4 +51,20 @@ export const startersCopy = {
       prompt: "Zet de openstaande posten van deze maand op een rij, markeer wat nog ontbreekt en maak een lijst van wat de boekhouder nodig heeft.",
     },
   },
+  /**
+   * The werkwijzen BonzaiWork ships, by their command or skill name (B1.11): a Dutch name and what it does, in the
+   * words of the woordenlijst. The command itself stays as it is to type; whether it gets a Dutch name of its own
+   * is the UX expert's call.
+   */
+  bundled: {
+    capture: { name: "Vastleggen", description: "Iets vastleggen om later uit te werken" },
+    triage: { name: "Ordenen", description: "Wat je vastlegde uitwerken en op de goede plek zetten" },
+    retrieve: { name: "Opzoeken", description: "Een vraag beantwoorden uit je notities, met waar het staat" },
+    review: { name: "Nalopen", description: "Je notities nalopen op wat verouderd is of nergens bij hoort" },
+    "record-decision": { name: "Besluit vastleggen", description: "Een besluit vastleggen, met waarom en wie het nam" },
+    express: { name: "Schrijven", description: "Een stuk schrijven uit wat je notities weten" },
+    "session-close": { name: "Gesprek afsluiten", description: "Dit gesprek afsluiten: wat er gebeurde, de taken en wat nog open staat" },
+    onthoud: { name: "Onthouden", description: "Vastleggen uit dit gesprek wat ook buiten dit project telt" },
+    delen: { name: "Delen", description: "Iets uit dit gesprek delen met het team van dit project; jij kiest wat er gaat en ziet het voordat het gaat" },
+  } satisfies Record<string, { name: string; description: string }>,
 } as const;
