@@ -25,6 +25,7 @@ import { readLocal, writeLocal } from "~/lib/storage";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { attentionProjectId } from "../home/model";
+import { visibilityLabel } from "../project/frame";
 import { useUi } from "../shell/ui-store";
 
 type Sort = "activity" | "name";
@@ -199,13 +200,13 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
   return <span className="truncate">{summary.lastActivityAt ? copy.projects.activity(chats, relativeTime(Math.min(summary.lastActivityAt, props.now), props.now)) : chats}</span>;
 }
 
-/** "Bakkerij Van Dijk · Projectteam · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
+/** "Een klant · Met je team · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
 function MetaRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
   const { project } = props;
   return (
     <MetaLine
       className="text-muted-foreground"
-      parts={[project.client, copy.ui2.global.projects.visibility[project.visibility], <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
+      parts={[project.client, visibilityLabel(project.visibility), <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
     />
   );
 }

@@ -20,6 +20,7 @@ import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
 
+import { visibilityLabel } from "../project/frame";
 import { useUi } from "../shell/ui-store";
 import { ClientField } from "./client-field";
 import { KeyField, NameField, StarterField, focusComposerWhenReady, useProjectDraft } from "./project-form";
@@ -35,7 +36,7 @@ function FixedProject(props: { project: Project }) {
   const { project } = props;
   const rows: Array<[string, string]> = [[t.fixed.name, project.name]];
   if (project.client) rows.push([t.fixed.client, project.client]);
-  rows.push([visibilityText.label, project.visibility === "team" ? visibilityText.team : visibilityText.private]);
+  rows.push([visibilityText.label, visibilityLabel(project.visibility)]);
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-base" data-testid="new-project-fixed">
       {rows.map(([label, value]) => (
@@ -267,8 +268,8 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
                 labelledBy="new-project-visibility"
                 disabled={busy}
                 items={[
-                  { value: "private", label: t.private },
-                  { value: "team", label: t.team, lockedReason: sharing ? undefined : t.teamLocked },
+                  { value: "private", label: visibilityText.private },
+                  { value: "team", label: visibilityText.team, lockedReason: sharing ? undefined : visibilityText.locked },
                 ]}
               />
               <p className="text-sm text-muted-foreground" aria-live="polite">

@@ -92,7 +92,7 @@ describe("Nieuw project", () => {
     if (!name || !client || !create) throw new Error("dialog fields missing");
     type(name, "Nieuwe huisstijl");
     type(client, "Bakkerij Van Dijk");
-    const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.global.newProject.team));
+    const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.project.visibility.team));
     act(() => team?.click());
     // Who sees it: one line for the choice (besluit C3).
     expect(document.body.textContent).toContain(copy.ui2.project.visibility.teamBody);
@@ -107,9 +107,9 @@ describe("Nieuw project", () => {
 
   it("locks Met je team with the reason where the server cannot share, in the demo too (P4, besluit C3)", async () => {
     await render(demo());
-    const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.global.newProject.team));
+    const team = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((radio) => radio.textContent?.includes(copy.ui2.project.visibility.team));
     expect(team?.hasAttribute("data-disabled")).toBe(true);
-    expect(document.body.textContent).toContain(copy.ui2.global.newProject.teamLocked);
+    expect(document.body.textContent).toContain(copy.ui2.project.visibility.locked);
     expect(document.body.textContent).toContain(copy.ui2.project.visibility.privateBody);
   });
 

@@ -65,7 +65,7 @@ describe("Instellingen, groep Project", () => {
     expect(text).not.toContain(copy.projects.removeConfirm);
     expect(text).not.toContain(copy.projects.archive);
     expect(text).not.toContain(copy.ui2.project.visibility.label);
-    expect(text).not.toContain(copy.ui2.project.visibility.share);
+    expect(text).not.toContain(copy.ui2.project.visibility.team);
   });
 
   it("laat bij een gewoon project weghalen, archiveren en delen staan", async () => {

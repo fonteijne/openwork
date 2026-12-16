@@ -71,7 +71,7 @@ describe("demo recordings", () => {
 
   it("links a recording to a project and takes over its visibility", async () => {
     const store = extras();
-    expect(await store.recordings.assign("rec-maandag", "p-offertes")).toMatchObject({ projectId: "p-offertes", visibility: "team" });
+    expect(await store.recordings.assign("rec-maandag", "p-offertes")).toMatchObject({ projectId: "p-offertes", visibility: "private" });
     expect((await store.recordings.list("p-offertes")).map((entry) => entry.id)).toContain("rec-maandag");
     expect(await store.recordings.assign("rec-maandag", null)).toMatchObject({ projectId: null, visibility: "private" });
     await expect(store.recordings.assign("rec-maandag", "p-weg")).rejects.toBeInstanceOf(BackendError);
@@ -105,7 +105,7 @@ describe("demo members, clients and project fields", () => {
     expect(team.map((member) => member.name)).toEqual(["Jij", "Sanne de Vries", "Ahmed Yilmaz"]);
     expect(team.filter((member) => member.you)).toHaveLength(1);
     expect((await store.members.list("p-werkplek")).map((member) => member.name)).toEqual(["Jij"]);
-    expect(store.projectFields("p-offertes").visibility).toBe("team");
+    expect(store.projectFields("p-offertes").visibility).toBe("private");
     expect(store.projectFields("onbekend")).toEqual({ client: null, visibility: "private" });
   });
 
@@ -146,7 +146,7 @@ describe("demo backend with extras", () => {
     const backend = demo();
     const projects = await backend.projects.list();
     expect(projects.find((entry) => entry.id === "p-werkplek")).toMatchObject({ name: "Werkplek vernieuwen", client: "Stichting Groen Dorp", visibility: "private", pinned: true });
-    expect(projects.find((entry) => entry.id === "p-offertes")).toMatchObject({ client: null, visibility: "team" });
+    expect(projects.find((entry) => entry.id === "p-offertes")).toMatchObject({ client: null, visibility: "private" });
     expect(await backend.projects.update("p-service", { client: "Drukkerij Peters", visibility: "team" })).toMatchObject({ client: "Drukkerij Peters", visibility: "team", name: "Klantenservice" });
     const created = await backend.projects.create({
       name: "Nieuwe huisstijl", description: null, color: "jade", icon: "folder", instructions: null, defaultModel: null, allowedModels: null, client: "Atelier Zuid",

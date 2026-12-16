@@ -27,6 +27,7 @@ import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/ca
 import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
 import { useChatStatus } from "~/features/brain/share-model";
 import { BrainTurnLine } from "~/features/brain/turn-line";
+import { visibilityLabel } from "../project/frame";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
 import { useTabs } from "../shell/tabs-store";
@@ -667,7 +668,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const permission = permissions?.[0];
   const question = questions?.[0];
   const decisionPending = permission ? "permission" : question ? "question" : false;
-  const visibility = project.visibility === "team" ? text.visibility.team : text.visibility.private;
+  const visibility = visibilityLabel(project.visibility);
   const inlinePanel = wide;
   const messagesLoading = (!entry || entry.state === "loading") && !messages.length;
   const messagesFailed = entry?.state === "error";

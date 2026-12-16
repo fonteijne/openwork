@@ -33,19 +33,19 @@ export const projectCopy = {
 
   /**
    * Who sees a project's gesprekken and bestanden (besluit C3): one of two things, each with its own name and
-   * one line. The other is the team knowledge (`teamKnowledge`). "Alleen jij" / "Projectteam" (row meta),
-   * "Met je team" (the choice; never "delen", which is for what goes to the team: W10).
+   * one line. The other is the team knowledge (`teamKnowledge`). "Alleen jij" / "Met je team": one name in every
+   * row, pill and choice (never "delen", which is for what goes to the team: W10).
    */
   visibility: {
     private: "Alleen jij",
-    team: "Projectteam",
-    share: "Met je team",
+    team: "Met je team",
     label: "Wie ziet dit project",
     changed: "Aangepast wie dit project ziet",
     restored: "Teruggezet wie dit project ziet",
-    sharingLocked: "Een project met je team kan nog niet in deze versie van de app. Je project blijft van jou alleen.",
+    /** Why "Met je team" is locked: one sentence in every place that offers it (P4). */
+    locked: "Samen in een project werken kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
     privateBody: "Je gesprekken en bestanden ziet alleen jij.",
-    teamBody: "Je gesprekken en bestanden ziet iedereen in het projectteam.",
+    teamBody: "Je gesprekken en bestanden ziet iedereen in het team van het project.",
   },
 
   /** The other of the two things (besluit C3): where shared notes go, and what comes in from the team. */

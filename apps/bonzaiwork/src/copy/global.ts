@@ -69,11 +69,6 @@ export const globalCopy = {
     loadFailed: "De opname laden lukt nu niet",
   },
 
-  /** Projecten (#/projecten). */
-  projects: {
-    visibility: { private: "Alleen jij", team: "Projectteam" },
-  },
-
   /** Nieuw project, sketch 05. */
   newProject: {
     /** The way in is "Nieuw project"; the action inside is "Project maken" (A5, A70, W15). */
@@ -85,9 +80,6 @@ export const globalCopy = {
     clientsLabel: "Bekende klanten",
     // Who sees it and where it starts from: two things, each with its own name and one line (besluit C3).
     visibility: "Wie ziet dit project",
-    private: "Alleen jij",
-    team: "Met je team",
-    teamLocked: "Een project met je team kan nog niet in deze versie. Je beheerder zet dit aan zodra de server het ondersteunt.",
     more: "Meer opties",
     source: "Begin vanuit",
     cancel: "Annuleren",

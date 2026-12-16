@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Lock, Users } from "lucide-react";
+import { User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useClients, useStatus } from "~/backend/queries";
@@ -50,8 +50,9 @@ export function VisibilityPills(props: { project: Project; size?: "md" | "lg"; l
       size={props.size}
       disabled={readOnly}
       items={[
-        { value: "private", label: text.visibility.private, icon: <Lock /> },
-        { value: "team", label: text.visibility.share, icon: <Users />, lockedReason: backend.capabilities.sharing ? undefined : text.visibility.sharingLocked },
+        // A lock means blocked (C5): "Alleen jij" gets a person, not a lock.
+        { value: "private", label: text.visibility.private, icon: <User /> },
+        { value: "team", label: text.visibility.team, icon: <Users />, lockedReason: backend.capabilities.sharing ? undefined : text.visibility.locked },
       ]}
       className="py-1"
     />

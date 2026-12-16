@@ -26,7 +26,7 @@ const DAY = 24 * HOUR;
 type ProjectFields = { client: string | null; visibility: ProjectVisibility };
 
 export type DemoExtras = {
-  version: 1;
+  version: 2;
   projects: Record<string, ProjectFields>;
   members: Record<string, Member[]>;
   links: Record<string, ProjectLink[]>;
@@ -353,16 +353,17 @@ function recording(spec: RecordingDetail): RecordingDetail {
 // ---------------------------------------------------------------------------
 
 export function createExtrasSeed(now: number, options: { empty: boolean }): DemoExtras {
-  if (options.empty) return { version: 1, projects: {}, members: {}, links: {}, recordings: [] };
+  if (options.empty) return { version: 2, projects: {}, members: {}, links: {}, recordings: [] };
   const sanne: Member = { id: "m-sanne", name: "Sanne de Vries", email: "sanne@voorbeeld.nl", role: "member", you: false };
   const ahmed: Member = { id: "m-ahmed", name: "Ahmed Yilmaz", email: "ahmed@voorbeeld.nl", role: "member", you: false };
   const mila: Member = { id: "m-mila", name: "Mila Bakker", email: "mila@voorbeeld.nl", role: "member", you: false };
   const robin: Member = { id: "m-robin", name: "Robin de Vries", email: null, role: "member", you: false };
   return {
-    version: 1,
+    version: 2,
     projects: {
-      "p-offertes": { client: null, visibility: "team" },
-      "p-marketing": { client: null, visibility: "team" },
+      // A project with the team cannot be made in this version (A69): the demo shows none.
+      "p-offertes": { client: null, visibility: "private" },
+      "p-marketing": { client: null, visibility: "private" },
       "p-service": { client: null, visibility: "private" },
       "p-finance": { client: null, visibility: "private" },
       "p-website": { client: "Fysiopraktijk De Linde", visibility: "private" },
@@ -410,7 +411,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         title: "Prijsoverleg Tegelhandel Mertens",
         recordedAt: now - DAY - 2 * HOUR,
         participants: ["Jij", "Ahmed Yilmaz", "Petra Mertens"],
-        visibility: "team",
+        visibility: "private",
         status: "ready",
         summary: REPORT_MERTENS,
         reviewed: false,
@@ -436,7 +437,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         title: "Intake Bakkerij Van Dijk",
         recordedAt: now - 6 * DAY - 5 * HOUR,
         participants: ["Jij", "Marieke van Dijk"],
-        visibility: "team",
+        visibility: "private",
         status: "ready",
         summary: REPORT_VAN_DIJK,
         reviewed: true,
@@ -449,7 +450,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         title: "Brainstorm webinar november",
         recordedAt: now - 9 * DAY - HOUR,
         participants: ["Jij", "Mila Bakker", "Robin de Vries"],
-        visibility: "team",
+        visibility: "private",
         status: "ready",
         summary: REPORT_WEBINAR,
         reviewed: true,
@@ -470,7 +471,7 @@ function isExtras(value: unknown): value is DemoExtras {
     const found: unknown = Reflect.get(value, key);
     return typeof found === "object" && found !== null && !Array.isArray(found);
   });
-  return Reflect.get(value, "version") === 1 && objects && Array.isArray(Reflect.get(value, "recordings"));
+  return Reflect.get(value, "version") === 2 && objects && Array.isArray(Reflect.get(value, "recordings"));
 }
 
 export type DemoExtrasStore = Pick<Backend, "recordings" | "members" | "links" | "clients"> & {

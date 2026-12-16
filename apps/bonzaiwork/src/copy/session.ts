@@ -11,8 +11,6 @@ export const sessionCopy = {
   renameLabel: "Naam van het gesprek",
   /** Who can see the session: the project's visibility; the chip opens the Leden tab. */
   visibility: {
-    private: "Alleen jij",
-    team: "Projectteam",
     hint: "Wie dit kan zien: bekijk de leden van het project",
   },
   archived: "Gearchiveerd",

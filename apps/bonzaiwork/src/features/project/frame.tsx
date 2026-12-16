@@ -23,7 +23,7 @@ export const PROJECT_COLUMN = "mx-auto w-full max-w-[64rem] px-4 sm:px-8";
 /** The tabs of a project that Mijn agent does not have: it is yours alone and keeps no links (A19). */
 export const PERSONAL_HIDDEN_TABS: readonly ProjectTab[] = ["members", "links"];
 
-/** "Alleen jij" / "Projectteam": the word a row or pill shows for who sees the project. */
+/** "Alleen jij" / "Met je team": the word a row, pill or choice shows for who sees the project. */
 export function visibilityLabel(visibility: ProjectVisibility): string {
   return visibility === "team" ? text.visibility.team : text.visibility.private;
 }
