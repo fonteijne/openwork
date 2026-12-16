@@ -1462,7 +1462,7 @@ export const copy = {
       const parts = [
         spaces ? (spaces === 1 ? "1 spatie" : `${spaces} spaties`) : null,
         tabs ? (tabs === 1 ? "1 tab" : `${tabs} tabs`) : null,
-        other ? (other === 1 ? "1 bijzondere spatie" : `${other} bijzondere spaties`) : null,
+        other ? (other === 1 ? "1 ander soort spatie" : `${other} andere soorten spaties`) : null,
       ].filter((part) => part !== null);
       const last = parts.pop();
       return `eindigt op ${parts.length ? `${parts.join(", ")} en ${last}` : last}`;

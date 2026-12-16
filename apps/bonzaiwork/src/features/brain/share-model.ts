@@ -113,7 +113,11 @@ function diffMiddle(a: Line[], b: Line[]): DiffLine[] {
  * `body + trailing` is the line as it is; `spaces`, `tabs` and `other` count what is in `trailing`.
  */
 export function trailingWhitespace(text: string): { body: string; trailing: string; spaces: number; tabs: number; other: number } {
-  const trailing = /\s*$/.exec(text)?.[0] ?? "";
+  // From the end, one character at a time: a pattern like /\s*$/ tries again at every white space in the line, and
+  // a line with a long stretch of white space in the middle took seconds (A52).
+  let start = text.length;
+  while (start > 0 && /\s/.test(text.charAt(start - 1))) start -= 1;
+  const trailing = text.slice(start);
   const spaces = trailing.split(" ").length - 1;
   const tabs = trailing.split("\t").length - 1;
   return { body: text.slice(0, text.length - trailing.length), trailing, spaces, tabs, other: trailing.length - spaces - tabs };

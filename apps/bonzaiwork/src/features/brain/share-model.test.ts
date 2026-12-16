@@ -348,6 +348,11 @@ describe("trailingWhitespace (V9)", () => {
     }
     expect(trailingWhitespace("Gemengd \t ")).toEqual({ body: "Gemengd", trailing: " \t ", spaces: 2, tabs: 1, other: 0 });
     expect(trailingWhitespace("Geen")).toEqual({ body: "Geen", trailing: "", spaces: 0, tabs: 0, other: 0 });
+    // A long stretch of white space in the middle of a line is read once, not again from every position (A52).
+    const long = `a${" ".repeat(200_000)}b `;
+    const started = performance.now();
+    expect(trailingWhitespace(long)).toMatchObject({ trailing: " ", spaces: 1 });
+    expect(performance.now() - started).toBeLessThan(100);
   });
 
   it("markeert elke witruimte aan het eind, ook een harde spatie of een andere (Y8)", () => {
@@ -365,8 +370,8 @@ describe("trailingWhitespace (V9)", () => {
   it("noemt wat er aan het eind staat", () => {
     expect(copy.share.trailing(2, 0, 0)).toBe("eindigt op 2 spaties");
     expect(copy.share.trailing(1, 1, 0)).toBe("eindigt op 1 spatie en 1 tab");
-    expect(copy.share.trailing(0, 0, 1)).toBe("eindigt op 1 bijzondere spatie");
-    expect(copy.share.trailing(1, 1, 2)).toBe("eindigt op 1 spatie, 1 tab en 2 bijzondere spaties");
+    expect(copy.share.trailing(0, 0, 1)).toBe("eindigt op 1 ander soort spatie");
+    expect(copy.share.trailing(1, 1, 2)).toBe("eindigt op 1 spatie, 1 tab en 2 andere soorten spaties");
   });
 });
 
