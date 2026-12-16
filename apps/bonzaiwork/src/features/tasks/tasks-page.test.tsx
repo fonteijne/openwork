@@ -358,6 +358,21 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(view.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it("stuurt bij twee klikken in hetzelfde ogenblik op Delen met het team één verzoek (B1)", async () => {
+    const backend = demo();
+    const share = vi.spyOn(backend.today, "shareTodo");
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    await act(async () => {
+      const button = document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]');
+      button?.click();
+      button?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(share).toHaveBeenCalledTimes(1);
+  });
+
   it("laat Klaar op Start hier ook vijf seconden wachten, in dezelfde stand als de rij in de lijst", async () => {
     const backend = demo();
     const setDone = vi.spyOn(backend.today, "setDone");

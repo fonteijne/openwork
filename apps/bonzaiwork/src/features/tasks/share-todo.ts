@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useBackend } from "~/backend/context";
 import { useBrains, useRefreshToday } from "~/backend/queries";
@@ -40,8 +40,11 @@ export function useShareTodo() {
   const backend = useBackend();
   const refresh = useRefreshToday();
   const [busy, setBusy] = useState(false);
+  // Two clicks in the same moment see the same `busy`: the ref holds the lock before React renders again.
+  const sending = useRef(false);
   const share = async (todo: Pick<Todo, "id">, version: string): Promise<boolean> => {
-    if (busy) return false;
+    if (sending.current) return false;
+    sending.current = true;
     setBusy(true);
     try {
       await backend.today.shareTodo(todo.id, version);
@@ -54,6 +57,7 @@ export function useShareTodo() {
       if (isTodoChanged(failure)) await refresh();
       return false;
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
