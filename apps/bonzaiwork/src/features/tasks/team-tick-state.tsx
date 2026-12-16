@@ -9,7 +9,7 @@ import { navigate } from "~/lib/router";
 
 import { useStartChat } from "../brain/start-chat";
 import { useAuthorMissing } from "./team-errors";
-import type { TeamTick, TeamTickFailure } from "./team-tick";
+import type { TeamTick, TeamTickFailure } from "./tick";
 
 /**
  * In place of a to-do's date or its "Klaar" while a tick of the team waits (T1): what happens, and

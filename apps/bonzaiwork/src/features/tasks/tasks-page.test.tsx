@@ -14,7 +14,7 @@ import { copy } from "~/copy";
 import { toast } from "~/components/ui/toast";
 
 import { TasksPage } from "./tasks-page";
-import { dismissTeamTickFailure, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
+import { dismissTeamTickFailure, TEAM_TICK_MS, useTickStore, undoTeamTick } from "./tick";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -50,7 +50,7 @@ beforeEach(() => {
 afterEach(async () => {
   act(() => root.unmount());
   host.remove();
-  for (const id of Object.keys(teamTicks())) undoTeamTick(id);
+  for (const id of Object.keys(useTickStore.getState().ticks)) undoTeamTick(id);
   // A failure stays until its row is closed: close those of every to-do the demo has.
   const view = await demo().today.view();
   for (const row of view.upcoming) if (row.kind === "todo") dismissTeamTickFailure(row.todo.id);

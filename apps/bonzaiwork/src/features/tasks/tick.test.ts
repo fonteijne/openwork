@@ -4,7 +4,7 @@ import { BackendError } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { isListStale, isTodoChanged, teamErrorText, tickFailureText } from "./team-errors";
-import { startTeamTick, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
+import { startTeamTick, TEAM_TICK_MS, useTickStore, undoTeamTick } from "./tick";
 
 const flush = async () => {
   for (let index = 0; index < 5; index += 1) await Promise.resolve();
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const id of Object.keys(teamTicks())) undoTeamTick(id);
+  for (const id of Object.keys(useTickStore.getState().ticks)) undoTeamTick(id);
   vi.useRealTimers();
 });
 
@@ -27,7 +27,7 @@ describe("een taak van het team afvinken: vijf seconden (T1)", () => {
   it("toont de nieuwe stand meteen, zonder de server te vragen", () => {
     const run = effects();
     startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
-    expect(teamTicks().t1).toMatchObject({ done: true, state: "waiting" });
+    expect(useTickStore.getState().ticks.t1).toMatchObject({ done: true, state: "waiting" });
     expect(run.send).not.toHaveBeenCalled();
   });
 
@@ -39,7 +39,7 @@ describe("een taak van het team afvinken: vijf seconden (T1)", () => {
     vi.advanceTimersByTime(TEAM_TICK_MS * 2);
     await flush();
     expect(run.send).not.toHaveBeenCalled();
-    expect(teamTicks().t1).toBeUndefined();
+    expect(useTickStore.getState().ticks.t1).toBeUndefined();
   });
 
   it("vraagt de server na vijf seconden precies één keer, ook bij een tweede klik", async () => {
@@ -54,7 +54,7 @@ describe("een taak van het team afvinken: vijf seconden (T1)", () => {
     await flush();
     expect(run.send).toHaveBeenCalledTimes(1);
     expect(run.sent).toHaveBeenCalledTimes(1);
-    expect(teamTicks().t1).toBeUndefined();
+    expect(useTickStore.getState().ticks.t1).toBeUndefined();
   });
 
   it("kan niet meer terug zodra hij gestuurd wordt", async () => {
@@ -63,11 +63,11 @@ describe("een taak van het team afvinken: vijf seconden (T1)", () => {
     startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
     vi.advanceTimersByTime(TEAM_TICK_MS);
     await flush();
-    expect(teamTicks().t1?.state).toBe("sending");
+    expect(useTickStore.getState().ticks.t1?.state).toBe("sending");
     expect(undoTeamTick("t1")).toBe(false);
     release();
     await flush();
-    expect(teamTicks().t1).toBeUndefined();
+    expect(useTickStore.getState().ticks.t1).toBeUndefined();
   });
 
   it("zet de taak bij een fout terug zoals hij stond, en zegt dan waarom", async () => {
@@ -76,7 +76,7 @@ describe("een taak van het team afvinken: vijf seconden (T1)", () => {
     const run = effects(async () => {
       throw failure;
     });
-    run.failed.mockImplementation(() => void order.push(teamTicks().t1 ? "nog afgevinkt" : "terug"));
+    run.failed.mockImplementation(() => void order.push(useTickStore.getState().ticks.t1 ? "nog afgevinkt" : "terug"));
     startTeamTick({ todoId: "t1", text: "Offerte nalopen", done: true }, run);
     vi.advanceTimersByTime(TEAM_TICK_MS);
     await flush();

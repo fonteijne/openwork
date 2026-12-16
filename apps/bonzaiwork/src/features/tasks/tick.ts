@@ -7,7 +7,7 @@ import { BackendError, type TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
-import { useTodayAction } from "../today/today-action";
+import type { useTodayAction } from "../today/today-action";
 import { isListStale, isRetryable, isTextRefusal, isTodoChanged, tickFailureText, useAuthorMissing } from "./team-errors";
 
 /**
@@ -37,7 +37,8 @@ type Effects = {
   failed: (error: unknown) => Promise<void> | void;
 };
 
-const useTickStore = create<{ ticks: Record<string, TeamTick>; failures: Record<string, TeamTickFailure> }>(() => ({ ticks: {}, failures: {} }));
+/** The ticks that wait or are being sent, and the ones that did not go: one store for the whole app. */
+export const useTickStore = create<{ ticks: Record<string, TeamTick>; failures: Record<string, TeamTickFailure> }>(() => ({ ticks: {}, failures: {} }));
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 /** How many rows on screen can say why a tick of this to-do did not go (Taken, Klaar, Start hier, the focus line). */
 const rows = new Map<string, number>();
@@ -147,24 +148,20 @@ export function undoTeamTick(todoId: string): boolean {
   return true;
 }
 
-export function teamTicks(): Readonly<Record<string, TeamTick>> {
-  return useTickStore.getState().ticks;
-}
-
 /**
  * The one way to tick a to-do, from every place that can (Taken, Klaar vandaag, Start hier, the focus
  * line; A2). It chooses by the to-do's group: an own to-do goes at once; one of the team, or one whose
  * group is not known (`null`: a to-do the overview does not hold), waits five seconds. A click while it
  * waits is the way back. What the closure holds (the backend, the query client) outlives the page.
  * `onLeave` runs right before the row can leave the list: at once for an own to-do, for one of the team
- * the moment it is sent. `act` and `busy` are the card's one action (`useTodayAction`), shared with it.
+ * the moment it is sent. `action` is the one action of the place that ticks (`useTodayAction`): an own to-do goes
+ * through it, so its busy flag covers the tick too.
  */
-export function useTick() {
+export function useTick(action: ReturnType<typeof useTodayAction>) {
   const backend = useBackend();
   const refresh = useRefreshToday();
   const ticks = useTickStore((state) => state.ticks);
   const author = useAuthorMissing();
-  const { busy, act } = useTodayAction();
   const toastFor = (done: boolean) => (done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
   // Once it went, the toast says the team knows it now (A64).
   const toastForTeam = (done: boolean) => (done ? copy.team.tick.doneForTeam : copy.team.tick.reopenedForTeam);
@@ -176,7 +173,7 @@ export function useTick() {
     }
     if (todo.layer === "own") {
       onLeave?.();
-      void act(() => backend.today.setDone(todo.todoId, done), toastFor(done));
+      void action.act(() => backend.today.setDone(todo.todoId, done), toastFor(done));
       return;
     }
     // Without a name the team would refuse it: ask for the name before the five seconds start (A37).
@@ -202,5 +199,5 @@ export function useTick() {
       },
     );
   };
-  return { ticks, busy, act, tick, undo: undoTeamTick, dismiss: dismissTeamTickFailure };
+  return { ticks, tick, undo: undoTeamTick, dismiss: dismissTeamTickFailure };
 }

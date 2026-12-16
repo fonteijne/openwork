@@ -22,7 +22,7 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { useTick, useTickFailure } from "../tasks/team-tick";
+import { useTick, useTickFailure } from "../tasks/tick";
 import { TeamTickFailed, TeamTickState } from "../tasks/team-tick-state";
 import { useTodayAction } from "./today-action";
 import { addTargets, FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
@@ -84,11 +84,12 @@ export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Pro
  * `layer` null is a to-do the overview does not hold, and waits like one of the team (A1).
  */
 function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }) {
-  const ticking = useTick();
+  const action = useTodayAction();
+  const ticking = useTick(action);
   const tick = ticking.ticks[todo.todoId] ?? null;
   const failure = useTickFailure(todo.todoId);
   const done = () => ticking.tick(todo, true);
-  return { busy: ticking.busy, act: ticking.act, tick, failure, done, undo: () => ticking.undo(todo.todoId), dismiss: () => ticking.dismiss(todo.todoId) };
+  return { busy: action.busy, act: action.act, tick, failure, done, undo: () => ticking.undo(todo.todoId), dismiss: () => ticking.dismiss(todo.todoId) };
 }
 
 // ---------------------------------------------------------------------------

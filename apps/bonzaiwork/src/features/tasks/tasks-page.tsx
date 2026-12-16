@@ -18,10 +18,11 @@ import { navigate } from "~/lib/router";
 import { SectionHeading } from "../home/attention-section";
 import { formatDay, todoInView } from "../today/model";
 import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
+import { useTodayAction } from "../today/today-action";
 import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedRows } from "./model";
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
-import { useTick, useTickFailure } from "./team-tick";
+import { useTick, useTickFailure } from "./tick";
 import { TeamTickFailed, TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
@@ -47,7 +48,8 @@ function TaskItem(props: {
   onTick: () => void;
   rowRef: (element: HTMLLIElement | null) => void;
 }) {
-  const team = useTick();
+  const action = useTodayAction();
+  const team = useTick(action);
   const [asking, setAsking] = useState(false);
   const { row } = props;
   const { todo } = row;
@@ -63,7 +65,7 @@ function TaskItem(props: {
     <li ref={props.rowRef} className={ROW} data-testid="task-row" data-layer={todo.layer}>
       <Checkbox
         checked={tick?.done ?? false}
-        disabled={team.busy || sending}
+        disabled={action.busy || sending}
         // The row leaves the list: an own one at once, one of the team once it is sent; then focus moves on (S5, B2).
         onCheckedChange={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
         label={copy.today.checkOff(todo.text)}
@@ -223,7 +225,8 @@ function useTickFocus(keys: readonly string[]) {
 }
 
 function DoneItem(props: { entry: DoneEntry }) {
-  const team = useTick();
+  const action = useTodayAction();
+  const team = useTick(action);
   const { entry } = props;
   const tick = team.ticks[entry.todoId] ?? null;
   const failure = useTickFailure(entry.todoId);
@@ -233,7 +236,7 @@ function DoneItem(props: { entry: DoneEntry }) {
     <li className={ROW} data-testid="task-done-row" data-layer={entry.layer}>
       <Checkbox
         checked={!open}
-        disabled={team.busy || tick?.state === "sending"}
+        disabled={action.busy || tick?.state === "sending"}
         onCheckedChange={() => team.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)}
         label={t.reopen(entry.text)}
         className="min-w-0 flex-1 px-0 text-base"
