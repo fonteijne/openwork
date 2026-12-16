@@ -184,7 +184,7 @@ export function createSharing(host: SharingHost) {
   let writing: Promise<void> = Promise.resolve();
   /** False when `shares.json` could not be read nor put aside at the start: it is never written over then (X3). */
   let writable = true;
-  /** What the start found when `shares.json` could not be read whole (G89): for the app, not only in the log. */
+  /** What the start found when `shares.json` could not be read whole (G89; `StorageCode`): for the app, not only in the log. */
   let notice: StorageCode | null = null;
   function save(): Promise<void> {
     if (!writable) return writing;
@@ -426,7 +426,7 @@ export function createSharing(host: SharingHost) {
       return { ok: true, text: SHARE_MESSAGES.proposed(notes.length, basename(host.werkmap(workspaceId) ?? workspaceId)) };
     },
 
-    /** What the start found when `shares.json` could not be read whole (`StorageCode`); null after an ordinary start. */
+    /** What the start found (see `notice` above); null after an ordinary start. */
     notice: (): StorageCode | null => notice,
 
     /** Open, on its way and waiting, and what ended in the last 24 hours; of every chat. */

@@ -309,8 +309,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     for (const [id, sync] of syncs) {
       const { kind, remote } = sync.snapshot;
       if (kind === "shared") {
-        await sync.prepareTurn().catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
-        await relink(id);
+        await updateLayer(id, sync).catch((error: unknown) => log("warn", "periodic update of a shared layer failed", { brain: id, error: String(error) }));
         continue;
       }
       if (!remote || (await activity.engineRunning(id))?.length) continue;
@@ -550,8 +549,8 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   /** False when `proposals.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
   let proposalsWritable = true;
-  /** What the start found when `proposals.json` could not be read (G89). */
-  let proposalsNotice: StorageCode | null = null;
+  /** What the start found when `proposals.json` could not be read (G89; `StorageCode`). */
+  let proposalsFound: StorageCode | null = null;
 
   async function saveProposals(): Promise<void> {
     if (!proposalsWritable) return;
@@ -565,7 +564,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   async function loadProposals(): Promise<void> {
     const kept = await readKeptJson(proposalsFile, stampOf(Date.now(), true), isList);
     logKeptProblem("proposals.json", kept, log);
-    proposalsNotice = storageCode(kept);
+    proposalsFound = storageCode(kept);
     if (kept.kind === "stuck") proposalsWritable = false;
     proposals = kept.kind === "read" ? kept.value.flatMap((item: unknown): PreferenceProposal[] => {
       if (typeof item !== "object" || item === null) return [];
@@ -610,7 +609,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     refresh: async (id) => {
       const sync = syncs.get(id);
       if (!sync || (sync.snapshot.kind !== "shared" && (await activity.engineRunning(id))?.length)) return;
-      const updated = sync.snapshot.kind === "shared" ? sync.prepareTurn().then(() => relink(id)) : sync.prepareTurn();
+      const updated = sync.snapshot.kind === "shared" ? updateLayer(id, sync) : sync.prepareTurn();
       await Promise.race([updated, new Promise((resolve) => setTimeout(resolve, 3_000))]);
     },
     root: () => personal()?.snapshot.path ?? null,
@@ -784,6 +783,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
    * only (`syncContextLayer`): the app names no reason.
    */
   const links = new Map<string, Pick<ContextLayerResult, "state" | "blockedBy"> & { skipped: Array<Pick<SkippedItem, "kind" | "name">> }>();
+
+  /**
+   * A shared layer brought up to the team's version at once (no chat writes in it, B11) and linked again into its
+   * werkmap (`relink`), also when updating failed: the one way a layer is brought up to date.
+   */
+  async function updateLayer(id: string, sync: BrainSync): Promise<BrainStatus> {
+    try {
+      return await sync.prepareTurn();
+    } finally {
+      await relink(id);
+    }
+  }
 
   /**
    * Brings a project's werkmap in line with its shared layer (context-layer.ts, K5): `_gedeeld` and
@@ -964,8 +975,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (refused) return refused;
     log("info", "changed server key confirmed", { brain: workspaceId });
     if (sync.snapshot.kind === "shared") {
-      await sync.prepareTurn();
-      await relink(workspaceId);
+      await updateLayer(workspaceId, sync);
     } else {
       await sync.fetchOnly();
       if (!chatsWriteIn(sync.snapshot)) await sync.share();
@@ -1207,7 +1217,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       workspaceId, path: sync.snapshot.path, status: await sync.status(), link: sync.snapshot.kind === "shared" ? links.get(workspaceId) ?? null : null,
     })));
     // `storage` (G82, G89): what the start found in a file of the server that could not be read, as a code per file.
-    const found: Array<[string, StorageCode | null]> = [["brains.json", registry.notice], ["shares.json", sharing.notice()], ["proposals.json", proposalsNotice]];
+    const found: Array<[string, StorageCode | null]> = [["brains.json", registry.notice()], ["shares.json", sharing.notice()], ["proposals.json", proposalsFound]];
     const storage = found.flatMap(([file, code]) => (code ? [{ file, code }] : []));
     return json({ brains, storage });
   }
@@ -1247,7 +1257,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       })
         : own.prepareTurn();
     // Linked again within the wait, before the turn: the team's new skill counts in this turn.
-    const sharedWork = shared ? shared.prepareTurn().then(async (status) => { await relink(workspaceId); return status; }) : Promise.resolve(null);
+    const sharedWork = shared ? updateLayer(workspaceId, shared) : Promise.resolve(null);
     const both = Promise.all([sharedWork, personalWork]);
     const timeout = new Promise<null>((resolve) => setTimeout(() => { late = true; resolve(null); }, prepareTimeoutMs));
     const [done, heard] = await Promise.all([Promise.race([both, timeout]), following]);

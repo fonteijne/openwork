@@ -53,13 +53,7 @@ function readAuthor(value: unknown): Author | null {
     ? { name: value.name, email: value.email } : null;
 }
 
-/**
- * What the start found when `brains.json` could not be read (G82), for `GET /bonzaiwork/brains` (`StorageCode`); the app
- * makes the sentence. `restored`: it was put aside and the last good version is used, so nothing is lost. `lost`: it was
- * put aside and there was no good version: an empty start (the folders and clones are still on disk; nothing guesses
- * which are brains). `not_saved`: it could not be read or put aside; nothing changed is saved in this run (the last good
- * version is shown when there is one).
- */
+/** What the start found when `brains.json` could not be read (G82; `StorageCode` says what each code means). */
 export type RegistryNotice = Exclude<StorageCode, "kept_aside">;
 
 export class BrainRegistry {
@@ -67,8 +61,7 @@ export class BrainRegistry {
   private writing: Promise<void> = Promise.resolve();
   /** False when `brains.json` could not be read nor put aside at the start: it is never written over then (ronde 7, R1). */
   private writable = true;
-  /** What the start found (`RegistryNotice`); null after an ordinary start. */
-  notice: RegistryNotice | null = null;
+  private found: RegistryNotice | null = null;
 
   constructor(private readonly file: string) {}
 
@@ -87,10 +80,10 @@ export class BrainRegistry {
       // The last good version as it is: never a guess from the folders on disk.
       const good = await readFile(this.lastGood, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null);
       if (isRecord(good)) this.take(good);
-      this.notice = kept.kind === "stuck" ? "not_saved" : isRecord(good) ? "restored" : "lost";
+      this.found = kept.kind === "stuck" ? "not_saved" : isRecord(good) ? "restored" : "lost";
       // Put down at once (the unreadable one is aside): a start before the next change finds it, and that change never
       // writes an empty list over the last good version.
-      if (this.notice === "restored") await this.flush().catch(() => undefined);
+      if (this.found === "restored") await this.flush().catch(() => undefined);
     }
     return kept;
   }
@@ -103,6 +96,9 @@ export class BrainRegistry {
       reads: readReads(parsed.reads),
     };
   }
+
+  /** What the start found (`RegistryNotice`); null after an ordinary start. */
+  notice(): RegistryNotice | null { return this.found; }
 
   get author(): Author | null { return this.data.author; }
   get brains(): readonly BrainRecord[] { return this.data.brains; }

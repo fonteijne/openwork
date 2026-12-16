@@ -100,11 +100,11 @@ test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met ee
   await registry.upsert(record("ws_alfa", "shared"));
   expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({ brains: [{ id: "ws_alfa" }] });
   // Without a good version to go back to, the start is empty and the status says so (G82).
-  expect(registry.notice).toBe("lost");
+  expect(registry.notice()).toBe("lost");
   // Not there: nothing put aside, an ordinary empty start.
   const fresh = new BrainRegistry(join(state, "nieuw.json"));
   expect(await fresh.load()).toEqual({ kind: "none" });
-  expect(fresh.notice).toBeNull();
+  expect(fresh.notice()).toBeNull();
 });
 
 test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brains.json onleesbaar, dan gaat de server daarmee verder en zegt de status dat", async () => {
@@ -119,7 +119,7 @@ test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brain
   await writeFile(file, broken);
   const restarted = new BrainRegistry(file);
   expect(await restarted.load()).toMatchObject({ kind: "aside" });
-  expect(restarted.notice).toBe("restored");
+  expect(restarted.notice()).toBe("restored");
   expect(restarted.brains).toEqual([own, layer]);
   expect(restarted.author).toEqual({ name: "Een collega", email: "collega@example.invalid" });
   expect(restarted.reads("ws_alfa")).toEqual(["ws_mijn"]);
@@ -131,7 +131,7 @@ test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brain
   // A good start says nothing.
   const again = new BrainRegistry(file);
   expect(await again.load()).toMatchObject({ kind: "read" });
-  expect(again.notice).toBeNull();
+  expect(again.notice()).toBeNull();
 });
 
 test("G82: na het terugvallen op de laatste goede versie start de app nog eens zonder schrijfactie ertussen: de breinen zijn er nog", async () => {
@@ -143,7 +143,7 @@ test("G82: na het terugvallen op de laatste goede versie start de app nog eens z
   await writeFile(file, '{"version":1,"brains":[{"id"');
   const first = new BrainRegistry(file);
   await first.load();
-  expect(first.notice).toBe("restored");
+  expect(first.notice()).toBe("restored");
   // Closed before anything changed, and started again.
   const second = new BrainRegistry(file);
   expect(await second.load()).toMatchObject({ kind: "read" });
@@ -164,7 +164,7 @@ test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die lo
   await writeFile(file, "{ kapot");
   const registry = new BrainRegistry(file);
   expect(await registry.load()).toMatchObject({ kind: "stuck" });
-  expect(registry.notice).toBe("not_saved");
+  expect(registry.notice()).toBe("not_saved");
   await registry.upsert(record("ws_alfa", "shared"));
   expect(await readFile(file, "utf8")).toBe("{ kapot");
   expect(registry.find("ws_alfa")).toBeDefined();
