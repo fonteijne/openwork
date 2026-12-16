@@ -185,7 +185,7 @@ async function openShare(text: string) {
     rowOf(text)?.querySelector<HTMLElement>('[data-testid="task-share"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, 150));
   });
-  for (let index = 0; index < 40 && !document.querySelector('[data-testid="share-todo-line"], [data-testid="share-todo-refused"]'); index += 1) {
+  for (let index = 0; index < 40 && !document.querySelector('[data-testid="share-todo-line"], [data-refused="true"]'); index += 1) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
@@ -424,8 +424,8 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     });
     expect(share).toHaveBeenCalledTimes(1);
     // In the words of sharing, with the same button as when ticking (review-d 5).
-    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.refused.share.refused_secret);
-    expect(document.body.textContent).toContain(copy.team.share.refusedTitle);
+    // The sentence is the title, once (slotronde, review-2 rij 11).
+    expect(document.body.textContent).toContain(copy.team.refused.share.refused_secret);
     expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
     expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.askAgent);
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
@@ -594,7 +594,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
     // A title for this cause, naming the project; no way through the menus, as the button is there (review-d 6).
-    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.share.noLayer);
+    expect(document.querySelector('[data-refused="true"]')).not.toBeNull();
     expect(document.body.textContent).toContain(copy.team.share.noLayerTitle("Offertes 2026"));
     expect(document.querySelector('[data-testid="share-todo-layer"]')?.textContent).toBe(copy.brain.shared.add);
   });

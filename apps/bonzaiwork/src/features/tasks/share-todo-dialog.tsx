@@ -79,7 +79,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
       onOpenChange={(open) => {
         if (!open && !sharing.busy) close();
       }}
-      title={noLayer ? copy.team.share.noLayerTitle(props.project) : refusal ? copy.team.share.refusedTitle : copy.team.share.confirmTitle(props.project)}
+      title={noLayer ? copy.team.share.noLayerTitle(props.project) : refusal ? teamErrorText(refusal, "share") : copy.team.share.confirmTitle(props.project)}
       size="lg"
       footer={
         <>
@@ -105,7 +105,7 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
         </>
       }
     >
-      <div className="flex flex-col gap-3" data-testid="share-todo-dialog">
+      <div className="flex flex-col gap-3" data-testid="share-todo-dialog" data-refused={refusal ? "true" : undefined}>
         {preview.isLoading ? (
           <Skeleton className="h-10 w-full" />
         ) : ready ? (
@@ -127,10 +127,6 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
               </p>
             ) : null}
           </>
-        ) : refusal ? (
-          <p className="text-sm text-foreground" role="alert" data-testid="share-todo-refused">
-            {noLayer ? copy.team.share.noLayer : teamErrorText(refusal, "share")}
-          </p>
         ) : null}
       </div>
     </Dialog>

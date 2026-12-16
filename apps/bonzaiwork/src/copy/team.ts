@@ -52,9 +52,7 @@ export const teamCopy = {
     /** No name for the team yet: a lock, with "Naam invullen" (slotronde, review-2 rij 9). */
     authorMissing: "Niet gedeeld: je team ziet nog geen naam van je.",
     /** A line that cannot go as it is (A60), and the title when the project lost its team knowledge (review-d 6). */
-    refusedTitle: "Deze taak kan zo niet gedeeld worden",
     noLayerTitle: (project: string) => `${project} heeft geen ${TEAM_KNOWLEDGE} meer`,
-    noLayer: `Voeg de ${TEAM_KNOWLEDGE} opnieuw toe; daarna kun je deze taak delen.`,
   },
 
   /**
