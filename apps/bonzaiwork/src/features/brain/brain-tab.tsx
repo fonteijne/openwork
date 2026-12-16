@@ -249,20 +249,19 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
         actions={
           status.remote ? (
             <>
-              {/* Why it is off, in sight: a disabled button shows no tooltip (P4). */}
-              {updateOff ? (
-                <span className="text-xs text-muted-foreground" data-testid="brain-update-why">
-                  {updateOff}
-                </span>
-              ) : null}
               {/* Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist". */}
               <Tooltip label={updateOff ?? copy.brain.tab.updateNow}>
                 <Button
                   variant="quiet"
                   size="sm"
-                  disabled={busy !== null || status.state === "conflict" || updating || updateOff !== null}
+                  // Stopped: on slot but still reachable, so hover and focus show why (P4); a disabled button shows no tooltip.
+                  disabled={busy !== null || status.state === "conflict" || updating}
+                  aria-disabled={updateOff !== null ? true : undefined}
+                  className={updateOff !== null ? "cursor-not-allowed text-subtle-foreground hover:bg-transparent" : undefined}
                   aria-description={updateOff ?? undefined}
-                  onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)}
+                  onClick={() => {
+                    if (updateOff === null) void run("update", () => brains.prepare(project.id, ""), copy.brain.updated);
+                  }}
                   data-testid="brain-update-now"
                 >
                   {updating ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <ArrowDownToLine />}

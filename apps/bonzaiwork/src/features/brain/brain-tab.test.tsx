@@ -415,13 +415,18 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
 
   it("zet Nu bijwerken uit als bijwerken gestopt is, met de reden; zonder verbinding blijft hij aan om het opnieuw te proberen (review-d 7, M1)", async () => {
     window.history.replaceState({}, "", "/?brein=fout");
-    await render(demo(), "p-offertes");
+    const backendStopped = demo();
+    await render(backendStopped, "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
     let update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
-    expect(update?.disabled).toBe(true);
+    // On slot, but reachable: hover and focus show why, which a disabled button never does (P4).
+    expect(update?.getAttribute("aria-disabled")).toBe("true");
+    expect(update?.disabled).toBe(false);
     expect(update?.getAttribute("aria-description")).toBe(copy.brain.tab.updateStopped);
-    // The reason in sight beside it: a disabled button shows no tooltip (P4).
-    expect(document.querySelector('[data-testid="brain-update-why"]')?.textContent).toBe(copy.brain.tab.updateStopped);
+    const stoppedPrepare = vi.spyOn(backendStopped.brains, "prepare");
+    act(() => update?.click());
+    await settle(50);
+    expect(stoppedPrepare).not.toHaveBeenCalled();
     act(() => root.unmount());
     root = createRoot(host);
     window.history.replaceState({}, "", "/?brein=offline");
