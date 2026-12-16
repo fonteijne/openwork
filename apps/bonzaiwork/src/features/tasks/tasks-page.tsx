@@ -41,6 +41,8 @@ function TaskItem(props: {
   layered: ReadonlySet<string>;
   /** This to-do is also the "Start hier" card above the buckets. */
   isStart: boolean;
+  /** In a group that mixes own to-dos and the team's ("Zonder datum of later"): one of the team says so (K4). */
+  markTeam?: boolean;
   /** Right before the row can leave (an own tick at once, one of the team once it is sent): the list moves focus on once it left (S5, B2). */
   onTick: () => void;
   rowRef: (element: HTMLLIElement | null) => void;
@@ -72,6 +74,12 @@ function TaskItem(props: {
           <MetaLine
             parts={[
               <BrainName key="brain" todo={todo} projects={props.projects} tone="inherit" />,
+              props.markTeam && todo.layer === "shared" ? (
+                <span key="team" className="inline-flex items-center gap-1" data-testid="task-team">
+                  <Users aria-hidden="true" className="size-3" />
+                  {t.teamTask}
+                </span>
+              ) : null,
               props.isStart ? (
                 <span key="start" className="inline-flex items-center gap-1">
                   <Flag aria-hidden="true" className="size-3" />
@@ -342,6 +350,7 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
                 projects={props.projects}
                 layered={layered}
                 isStart={row.todo.id === view.start?.todo.id}
+                markTeam
                 onTick={() => focus.onTick(row.key)}
                 rowRef={(element) => focus.rowRef(row.key, element)}
               />

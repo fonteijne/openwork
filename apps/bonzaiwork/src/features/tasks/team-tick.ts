@@ -101,7 +101,13 @@ async function finish(todoId: string, effects: Effects) {
     // another id once the list is read again (`todo_changed`, `todo_not_found`) or the user is on another page
     // now, a toast says it. Stale lists are read again by the caller.
     if (isListStale(error) || !rows.has(todoId)) {
-      const again = () => startTeamTick({ todoId: tick.todoId, text: tick.text, done: tick.done }, effects);
+      // No row shows a wait with "Ongedaan maken" here, so trying again from the toast sends at once (K3): the person
+      // just chose it, on the same to-do.
+      const again = () => {
+        if (useTickStore.getState().ticks[tick.todoId]) return;
+        put({ todoId: tick.todoId, text: tick.text, done: tick.done, state: "waiting" });
+        void finish(tick.todoId, effects);
+      };
       toast(failure.sentence, { tone: "error", action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
     } else {
       fail(failure);

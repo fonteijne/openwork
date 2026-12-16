@@ -133,6 +133,19 @@ describe("Taken", () => {
     expect(group()?.querySelector("a")).toBeNull();
   });
 
+  it("zegt in de groep zonder datum welke taak van het team is (K4)", async () => {
+    const backend = demo();
+    const view = await backend.today.view();
+    const own = view.unlisted[0];
+    if (!own) throw new Error("seed changed");
+    const team = { ...own, id: "t-team-zonder-datum", text: "Draaiboek nalopen", layer: "shared" as const };
+    vi.spyOn(backend.today, "view").mockResolvedValue({ ...view, unlisted: [own, team] });
+    await render(backend);
+    const rows = [...host.querySelectorAll<HTMLElement>('[data-testid="tasks-unlisted"] [data-testid="task-row"]')];
+    expect(rows.find((row) => row.textContent?.includes("Draaiboek nalopen"))?.querySelector('[data-testid="task-team"]')?.textContent).toBe(copy.ui2.home.tasks.teamTask);
+    expect(rows.find((row) => row.textContent?.includes(own.text))?.querySelector('[data-testid="task-team"]')).toBeNull();
+  });
+
   it("is zichtbaar op slot zonder agent op de server, met de reden (P4)", async () => {
     const backend = demo();
     await render({ ...backend, capabilities: { ...backend.capabilities, today: false } });
@@ -300,6 +313,12 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await advance(TEAM_TICK_MS);
     await advance(100);
     expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.offline, expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
+    // Trying again from the toast sends at once: no wait that no row shows (K3).
+    const setDone = vi.spyOn(backend.today, "setDone");
+    const call = vi.mocked(toast).mock.calls.find(([text]) => text === copy.team.refused.tick.offline);
+    act(() => call?.[1]?.action?.onClick());
+    await advance(10);
+    expect(setDone).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -308,6 +327,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
   ])("zegt bij ?taak=%s wat het afvinken tegenhoudt als slot, met de knop die helpt (slotronde, review-2 rij 9, 12)", async (value, sentence, button) => {
     window.history.replaceState({}, "", `/?taak=${value}`);
     await render(demo());
+    await brainsLoaded();
     fakeClock();
     tickRow("Offerte voor de gemeente");
     await advance(TEAM_TICK_MS);
