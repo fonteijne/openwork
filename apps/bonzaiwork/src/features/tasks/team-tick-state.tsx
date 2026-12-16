@@ -1,7 +1,8 @@
-import { Lock, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { useProject } from "~/backend/queries";
 import { Button } from "~/components/ui/button";
+import { Locked } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
@@ -52,9 +53,8 @@ export function TeamTickFailed(props: { failure: TeamTickFailure; projectId: str
   const sentence = authorMissing ? copy.team.tick.authorMissing : noLayer && project ? copy.team.tick.noLayer(project.name) : failure.sentence;
   return (
     <span className={cn("inline-flex min-w-0 shrink flex-wrap items-center gap-x-2 gap-y-1 text-sm", props.className)} data-testid="team-tick-failed" data-locked={locked ? "true" : undefined}>
-      <span role="alert" className={cn("inline-flex min-w-0 items-center gap-1.5", locked ? "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0" : "text-destructive-foreground")}>
-        {locked ? <Lock aria-hidden="true" /> : null}
-        {sentence}
+      <span role="alert" className={cn("inline-flex min-w-0 items-center", !locked && "text-destructive-foreground")}>
+        {locked ? <Locked className="text-sm">{sentence}</Locked> : sentence}
       </span>
       {authorMissing ? (
         <Button variant="link" size="sm" onClick={author.fillIn} data-testid="team-tick-author">
