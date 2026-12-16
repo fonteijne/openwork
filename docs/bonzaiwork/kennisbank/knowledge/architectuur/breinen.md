@@ -26,6 +26,9 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: contract
+    resource: ../../../frontend-contract.md
+    title: "Frontend-contract: werkwijzen van Mijn agent"
 generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
@@ -118,6 +121,15 @@ de chat de map van dat project in het persoonlijke brein (`10 Projects/<project>
 team: daar leest de AI alleen, en naar het team gaat iets alleen met `/delen`. `/onthoud` legt vast in het persoonlijke
 brein en schrijft niets in `_gedeeld/`.[^afwijkingen]
 
+**Eigen commando's** (fase 8, G116). Een eigen commando neemt de naam van een meegeleverd commando niet over, in welke
+letters ook, ook niet een tweede naam als `share`. Het gaat ook door dezelfde controle als tekst van het team
+([Alleen tekst uit de gedeelde laag](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)): een shell-aanroep,
+een verwijzing met `@`, `{file:…}` of `{env:…}` houdt het buiten. Wat dat niet doorstaat, geeft de server niet aan de
+engine en staat niet in de lijst van werkwijzen (`ownRefused` in `harness.ts`). Zo kan een eigen commando `/delen` niet
+vervangen. In de thuismap is het anders: daar laadt de engine de eigen commando's zelf, en wint een eigen commando
+nog steeds van een meegeleverd commando met dezelfde naam (gemeten, probe C7). De lijst toont dan wat de engine doet:
+het eigen commando staat erin, het meegeleverde met die naam niet.[^afwijkingen][^contract]
+
 `/share` is een tweede naam van `/delen`: alleen `harness/commands/delen.md` staat op schijf, en het manifest
 (`scripts/manifest.mjs`) geeft dezelfde tekst ook als `commands/share.md`, met een eigen regel in `harness.json`. Een
 test eist dat beide gelijk zijn. Hoe `/delen` werkt: [Delen met het team](delen.md).[^afwijkingen]
@@ -129,6 +141,33 @@ kopie van 1.1.0 telt dus als ongewijzigd en krijgt de nieuwe versie aangeboden, 
 test bouwt de bestanden van 1.1.0 na en bewijst dat. De app geeft alleen een eigen Nederlandse naam aan wat geen gewoon
 Nederlands woord heet ([Werkwijze](../begrippen/werkwijze.md)).[^werkwijze]
 
+## De hulpmiddelen van het persoonlijke brein
+
+De AI leest en schrijft in het persoonlijke brein met `persoonlijk_brein_lezen`, `_schrijven` en `_bewerken` (`mcp.ts`),
+alleen Markdown. Het pad gaat door `brainPath` (`personal.ts`). Voor schrijven en bewerken geldt sinds fase 8
+(G116):[^afwijkingen]
+
+- **Niet in een map van de engine** (`.opencode`, `.claude`, `.agents`), op welke diepte ook en hoe het pad ook is
+  geschreven (hoofdletters, een korte naam van Windows).
+- **Niet in een instructiebestand** dat een engine laadt (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`), op welke diepte ook.
+  Alleen de `AGENTS.md` in de wortel komt door dit pad; de hulpmiddelen weigeren hem daarna met een eigen zin, net als
+  `_meta/voorkeuren.md`, `SOUL.md` en `USER.md`: die stelt de AI voor met `voorkeur_voorstellen` en `identiteit_voorstellen`.
+- **Niet in een map `_gedeeld`**, op welke diepte ook, ook als die er nog niet is: een eigen map met die naam zou de
+  koppeling naar het team in de weg staan, en `/delen` zou haar als teamkennis lezen.
+
+Zo kan een chat geen commando, skill of instructie neerzetten die in elk project meetelt. **Wat blijft:**[^afwijkingen]
+
+- Ligt het persoonlijke brein in de thuismap (de standaard), dan laadt de engine `.opencode/` van dat brein zelf. Een
+  eigen commando met de naam van een meegeleverd commando wint daar nog ([hierboven](#de-bonzaiwork-onderdelen-en-eigen-skills)).
+- Het **gewone schrijfhulpmiddel van de engine** en de shell kunnen nog in `.opencode/` en in een `AGENTS.md` van een
+  werkmap schrijven (G56). Dat afsluiten sluit ook het maken van eigen werkwijzen in een gesprek af. Of dat mag
+  blijven, is een vraag aan de eigenaar.
+- Een naam met een letterteken dat op een ander lijkt, en een eigen skill met de naam van een commando, worden niet
+  geweigerd.
+
+Twee grenzen zijn nog open: [een blijvende instructie in de werkwijzen via tekst die de AI stuurt](../besluiten/breinen/werkwijzen-via-tekst-van-de-ai.md)
+en [code voor Obsidian die buiten BonzaiWork om bij het team komt](../besluiten/breinen/obsidian-code-buiten-bonzaiwork-om.md).
+
 ## Besluiten
 
 - [Synchronisatie is code, geen instructie](../besluiten/breinen/sync-is-code.md)
@@ -137,6 +176,7 @@ Nederlands woord heet ([Werkwijze](../begrippen/werkwijze.md)).[^werkwijze]
 - [Per beurt vastleggen en versturen](../besluiten/breinen/per-beurt-vastleggen.md) (deels vervangen: geldt nog voor het persoonlijke brein)
 - [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](../besluiten/breinen/delen-op-verzoek.md) (besloten; gebouwd t/m fase 7)
 - [Delen met het team](delen.md) en [De lektoets](lektoets.md)
+- [Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md), met sinds fase 8 de regel dat de AI niets uitvoert wat van het team komt
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Modi per brein](../besluiten/breinen/modi-per-brein.md) (vervangen)
 - [Een brein is altijd een eigen project](../besluiten/breinen/een-brein-een-eigen-project.md) (vervangen)
@@ -157,4 +197,5 @@ Nederlands woord heet ([Werkwijze](../begrippen/werkwijze.md)).[^werkwijze]
 [^werkwijze]: `packages/bonzaiwork-harness/harness.json` (versie 1.2.0) en `test/harness.test.ts`.
 [^harnas]: Plan BonzaiWork-onderdelen, fase 4 §4.1.
 [^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
-[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P20 (fase 4) en G62 (fase 5).
+[^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P20 (fase 4), G62 (fase 5) en G56, G116, G117 en G118 (fase 8).
+[^contract]: Frontend-contract, bij `HarnessInfo` (fase 8, M1).

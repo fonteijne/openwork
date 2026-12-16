@@ -184,6 +184,11 @@ lezen, de lijst opvragen en zoeken in de gedeelde laag van een ander project via
 Mijn agent kan de engine niet afsluiten: de zoekhulpmiddelen toetsen de regel op het patroon, niet op het pad. De
 regels zijn een vangrail: de shell gaat erlangs, en de bestandsroutes van upstream volgen een koppeling.[^afwijkingen]
 
+Sinds fase 8 (G115) is ook een shell-commando dicht waarin `_gedeeld` of de map van de app voorkomt, zodat de AI niets uitvoert
+wat van het team komt. Dat is een vangrail naast de regel in de instructies van elke chat, geen slot: hij vangt niet
+`cd _gedeeld && …`, niet hoofdletters op een schijf zonder hoofdletterverschil (macOS, Windows) en niet een patroon dat de
+shell zelf uitvouwt ([Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).[^afwijkingen]
+
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
 (`location.directory`), op de precieze map en niet op een voorvoegsel. Een lopende chat waarvan de thuismap
@@ -287,7 +292,7 @@ leest.[^feedback]
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5), G82, G89, G95, G96, G113 (fase 8).
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5), G82, G89, G95, G96, G113 en G115 (fase 8).
 [^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag; alinea "Acties zonder kaart".
 [^fase7]: Fase 7, besluiten van de regie, ronde 3a (de server geeft bij elke toestand een code), en afwijkingen B32.
 [^contract]: Frontend-contract §7.5, "Codes voor de zinnen van de app (fase 7, B1.3)" en de routes voor geschiedenis en taken.
