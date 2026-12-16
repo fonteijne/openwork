@@ -2,7 +2,9 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { createTeamActions, TEAM_ACTION_ATTEMPTS, type TeamAction } from "../src/team-action.ts";
+import type { TeamAction } from "@bonzaiwork/policy";
+
+import { createTeamActions, TEAM_ACTION_ATTEMPTS } from "../src/team-action.ts";
 import { restoreSharedNote } from "../src/team-history.ts";
 import type { Author } from "../src/sync.ts";
 import { createWorld, fail, failing, type Device, type World } from "./world.ts";
@@ -25,15 +27,15 @@ const teamFile = async (path: string) => {
 const clean = async (layer: Device) => (await layer.git(["status", "--porcelain", "--untracked-files=all"])).stdout === "";
 const head = async (layer: Device) => (await layer.git(["rev-parse", "HEAD"])).stdout.trim();
 
-/** Ticks the open to-do with exactly this text; null when there is none (gone, or ticked already). Counts its calls. */
+/** Ticks the open to-do with exactly this text; `changed` when there is none (gone, or ticked already). Counts its calls. */
 function tick(text: string, before: (call: number) => void = () => {}): TeamAction["apply"] & { calls: number } {
-  const apply = Object.assign((current: string | null): string | null => {
+  const apply = Object.assign((current: string | null): ReturnType<TeamAction["apply"]> => {
     apply.calls += 1;
     before(apply.calls);
-    if (current === null) return null;
+    if (current === null) return { skip: "changed" };
     const lines = current.split("\n");
     const at = lines.indexOf(`- [ ] ${text}`);
-    if (at < 0) return null;
+    if (at < 0) return { skip: "changed" };
     lines[at] = `- [x] ${text}`;
     return lines.join("\n");
   }, { calls: 0 });
@@ -99,7 +101,7 @@ test("afvinken: precies één commit met één pad, de vaste titel, de ingesteld
   expect(await clean(layer)).toBe(true);
   expect(await head(layer)).toBe(await onTeam());
   // Every kind has its own fixed title.
-  expect((await team.shareToTeam("alfa", { kind: "todo_open", path: "taken.md", apply: (current) => current?.replace("- [x] Alfa", "- [ ] Alfa") ?? null })).ok).toBe(true);
+  expect((await team.shareToTeam("alfa", { kind: "todo_open", path: "taken.md", apply: (current) => current?.replace("- [x] Alfa", "- [ ] Alfa") ?? { skip: "changed" } })).ok).toBe(true);
   expect((await world.git.ok(["log", "-1", "--format=%s", "main"], { cwd: world.bare })).trim()).toBe("Taak weer open");
 }, 20_000);
 
@@ -244,7 +246,7 @@ async function tickIn(content: string) {
   const before = await teamCount();
   const result = await actions(layer).shareToTeam("alfa", {
     kind: "todo_done", path: "taken.md",
-    apply: (current) => (current === null ? null : current.replace(/- \[ \]/, "- [x]")),
+    apply: (current) => (current === null ? { skip: "changed" } : current.replace(/- \[ \]/, "- [x]")),
   });
   return { result, after: await teamFile("taken.md"), commits: (await teamCount()) - before };
 }

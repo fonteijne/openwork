@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER, type TeamActionSkip } from "@bonzaiwork/policy";
 
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
@@ -55,6 +55,8 @@ const field = (value: unknown, key: string): unknown => (typeof value === "objec
 /** A JSON answer as a record, for its keys. */
 const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value)) : {});
 const refusedBy = (reason: Extract<TeamActionResult, { ok: false }>["reason"], problem: Extract<TeamActionResult, { ok: false }>["problem"] = null): TeamActionResult => ({ ok: false, reason, problem, path: null, line: problem ? 3 : null });
+/** What the brains make of a skip of `apply` (`plan` in packages/bonzaiwork-brains/src/team-action.ts). */
+const skipped = (next: TeamActionSkip): TeamActionResult => (next.skip === "content" ? { ok: false, reason: "refused", problem: "content", path: "taken.md", line: null } : refusedBy(next.skip));
 
 async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   const route = hooks.routes.find((entry) => entry.method === method && new RegExp(`^${entry.path.replace(/:[A-Za-z]+/g, "([^/]+)")}$`).test(path));
@@ -150,14 +152,15 @@ beforeEach(async () => {
         if (action.path.startsWith("_system/")) return { ok: false, reason: "refused", problem: "unsafe_path", path: action.path, line: null };
         const current = await read(`alfa/${action.path}`).catch(() => null);
         const next = action.apply(current);
-        if (next === null) return refusedBy("changed");
+        if (typeof next !== "string") return skipped(next);
         await write(`alfa/${action.path}`, next);
         return { ok: true, commit: "c0ffee" };
       },
       // The rules of `share` without sending: here only `apply` on the team's text (the real rules: server-hooks' team-actions test).
       check: async (projectId, action) => {
         if (projectId !== "ws-alfa") return refusedBy("no_layer");
-        return action.apply(await read(`alfa/${action.path}`).catch(() => null)) === null ? refusedBy("changed") : { ok: true };
+        const next = action.apply(await read(`alfa/${action.path}`).catch(() => null));
+        return typeof next === "string" ? { ok: true } : skipped(next);
       },
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
@@ -427,12 +430,12 @@ describe("een taak van het team afvinken (fase 6, T2, A1, A2)", () => {
     const later = TEAM_TODOS.replace("# Taken\n\n", "# Taken\n\n- [ ] Nieuwe taak @collega\n- [ ] Nog een\n").replaceAll("\n", "\r\n");
     const ticked = apply(later);
     expect(ticked).toBe(later.replace("- [ ] Website nalopen", "- [x] Website nalopen"));
-    expect(ticked?.split("\r\n")).toHaveLength(later.split("\r\n").length);
+    expect(typeof ticked === "string" ? ticked.split("\r\n") : []).toHaveLength(later.split("\r\n").length);
     // Gone, already ticked, or no file: nothing to do.
-    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen\n", ""))).toBeNull();
-    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen", "- [x] Website nalopen"))).toBeNull();
-    expect(apply(null)).toBeNull();
-    expect(apply("")).toBeNull();
+    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen\n", ""))).toEqual({ skip: "changed" });
+    expect(apply(TEAM_TODOS.replace("- [ ] Website nalopen", "- [x] Website nalopen"))).toEqual({ skip: "changed" });
+    expect(apply(null)).toEqual({ skip: "changed" });
+    expect(apply("")).toEqual({ skip: "changed" });
   });
 
   test("is de regel intussen weg of al afgevinkt, dan 409 todo_changed en blijft alles zoals het was", async () => {
@@ -478,13 +481,13 @@ describe("een taak van het team afvinken (fase 6, T2, A1, A2)", () => {
     await write("alfa/taken.md", "# Taken\n\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n");
     const shown = await todoNamed("Factuur betalen");
     const head = "# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [ ] Factuur betalen @gebruiker 📅 2026-12-20\n";
-    const sent: { text: string | null } = { text: null };
-    teamAnswer = (action) => { sent.text = action.apply(head); return sent.text === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" }; };
+    const sent: { text: string | TeamActionSkip | null } = { text: null };
+    teamAnswer = (action) => { sent.text = action.apply(head); return typeof sent.text !== "string" ? refusedBy("changed") : { ok: true, commit: "c0ffee" }; };
     expect((await call("POST", `/bonzaiwork/today/todos/${shown.id}/done`, { done: true })).status).toBe(200);
     expect(sent.text).toBe("# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n- [x] Factuur betalen @gebruiker 📅 2026-12-20\n");
     // The team has only the colleague's line with this text: the to-do changed, nothing is ticked.
     const other = "# Taken\n\n- [ ] Factuur betalen @collega 📅 2026-12-01\n";
-    teamAnswer = (action) => (action.apply(other) === null ? refusedBy("changed") : { ok: true, commit: "c0ffee" });
+    teamAnswer = (action) => (typeof action.apply(other) !== "string" ? refusedBy("changed") : { ok: true, commit: "c0ffee" });
     expect(field((await call("POST", `/bonzaiwork/today/todos/${shown.id}/done`, { done: true })).body, "code")).toBe("todo_changed");
   });
 

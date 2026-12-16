@@ -181,3 +181,4 @@ export function isAuthorEmail(value: string): boolean {
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";
+export { teamActionError, type TeamAction, type TeamActionCheck, type TeamActionFailure, type TeamActionKind, type TeamActionProblem, type TeamActionResult, type TeamActionSkip } from "./team-action.ts";

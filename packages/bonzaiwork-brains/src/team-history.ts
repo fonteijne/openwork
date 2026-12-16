@@ -1,10 +1,9 @@
 import { basename } from "node:path";
 
-import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, teamActionError, type TeamAction, type TeamActionResult } from "@bonzaiwork/policy";
 
 import { LAYER_ID } from "./context-layer.ts";
 import type { Author, BrainHistoryEntry, BrainSync, HistoryEntry } from "./sync.ts";
-import { teamActionError, type TeamAction, type TeamActionResult } from "./team-action.ts";
 import { normalPath } from "./trust.ts";
 
 /**
@@ -106,18 +105,16 @@ export async function restoreSharedNote(input: {
   }
   const { text, current, there } = version;
   // Decided on the team's text after bringing the layer up to date, where the action is applied (N3).
-  const found = { already: false };
   const result = await input.share({
     kind: "note_restored",
     path,
     // Only on the text that was checked: anything else is a change by someone after the check.
     apply: (now) => {
-      found.already = now === text;
-      return !found.already && (there ? current !== null && now === current : now === null) ? text : null;
+      if (now === text) return { skip: "already" };
+      return (there ? current !== null && now === current : now === null) ? text : { skip: "changed" };
     },
   });
   if (result.ok) return { status: 200, body: { commit: result.commit } };
-  if (found.already && result.reason === "changed") return error(409, "nothing_to_restore", "The note is already as it was before this commit.");
-  const failed = teamActionError(result, "note_changed");
+  const failed = teamActionError(result, { changed: "note_changed", already: "nothing_to_restore" });
   return error(failed.status, failed.code, `Not restored: ${result.reason}.`);
 }

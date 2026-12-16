@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 
-import { NOT_A_PLAIN_LINE, SHARED_FOLDER, TODO_TEXT_MAX } from "@bonzaiwork/policy";
+import { NOT_A_PLAIN_LINE, SHARED_FOLDER, teamActionError, TODO_TEXT_MAX, type TeamAction, type TeamActionCheck, type TeamActionFailure, type TeamActionResult } from "@bonzaiwork/policy";
 
 import { cleanupPrompt, startPrompt } from "./agent.ts";
 import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
 import { openableLink } from "./link.ts";
 import { formatTodoLine, isDate, ownHandles, parseTodoLine, proseLines, type TeamMember } from "./notation.ts";
 import { localDate, meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows, visibleItems } from "./rank.ts";
-import type { TeamAction, TeamActionCheck, TeamActionResult } from "./hooks.ts";
 import {
   addTodo, appendTodoLine, lineOf, parkThought, placeOf, readInbox, readTeam, removeInboxEntry, removeTodo, scanBrain, setTodoDone, todosInText, TODO_FILE, withTodoDone,
   type BrainFolder, type InboxEntry, type TodoLine,
@@ -69,32 +68,35 @@ const ownListOf = (project: Pick<Project, "folder">): string => `${project.folde
 
 type Scan = { brains: BrainFolder[]; projects: Project[]; todos: Todo[]; handles: string[]; cleanup: CleanupCandidate[]; inbox: InboxEntry[] };
 
+/** The sentence of the server per code of a failed action (the app has its own, `copy.team.errors`): a fallback. */
+const SHARE_SENTENCES: Record<string, (where: string) => string> = {
+  todo_changed: () => "Deze taak is intussen veranderd; kijk opnieuw.",
+  offline: () => "Er is geen verbinding met het team. Er is niets gedeeld; probeer het straks opnieuw.",
+  author_missing: () => "Vul eerst je naam en e-mailadres in bij Instellingen › Mijn agent; zonder die gaat er niets naar het team.",
+  no_layer: () => "Dit project wordt niet gedeeld met een team.",
+  read_only: () => "Dit apparaat is alleen-lezen.",
+  no_access: () => "Je hebt geen schrijfrechten op het brein van het team.",
+  refused_secret: (where) => `Dit lijkt een geheim te bevatten${where}. Er is niets gedeeld.`,
+  refused_hidden_characters: (where) => `Hier staan onzichtbare tekens in${where}. Er is niets gedeeld.`,
+  refused_too_large: () => "Het bestand is te groot om te delen. Er is niets gedeeld.",
+  refused_content: () => "Hier staat code, een plaatje of HTML in, of de lijst van het team eindigt in een codeblok dat niet gesloten is; zo gaat het niet naar het team. Er is niets gedeeld.",
+  refused_path: () => "Dit bestand kan niet via BonzaiWork naar het team; pas het aan in het brein van het team zelf.",
+  refused: () => "Het delen werd geweigerd. Er is niets gedeeld.",
+  share_failed: () => "Delen met het team lukte niet. Probeer het opnieuw.",
+};
+
 /**
- * The answer to a failed action on the shared layer (uitwerking §2, "Foutcodes van het delen"). The same table stands
- * for the brains' routes in packages/bonzaiwork-brains/src/team-action.ts (`teamActionError`); change both together.
+ * The answer to a failed action on the shared layer (uitwerking §2, "Foutcodes van het delen"): the status and code from
+ * the one table (`teamActionError`, also the brains' routes), with the server's sentence. For a to-do, "changed" and
+ * "already so" are both `todo_changed` (the app fetches the list again).
  */
-function shareFailure(result: Extract<TeamActionResult, { ok: false }>, changed: string): TodayError {
-  switch (result.reason) {
-    case "changed": return new TodayError(409, "todo_changed", changed);
-    case "offline": return new TodayError(503, "offline", "Er is geen verbinding met het team. Er is niets gedeeld; probeer het straks opnieuw.");
-    case "author_missing": return new TodayError(409, "author_missing", "Vul eerst je naam en e-mailadres in bij Instellingen; zonder die gaat er niets naar het team.");
-    case "no_layer": return new TodayError(409, "no_layer", "Dit project wordt niet gedeeld met een team.");
-    case "read_only": return new TodayError(403, "read_only", "Dit apparaat is alleen-lezen.");
-    case "no_access": return new TodayError(403, "no_access", "Je hebt geen schrijfrechten op het brein van het team.");
-    case "refused": {
-      const where = result.line ? ` (regel ${result.line})` : "";
-      switch (result.problem) {
-        case "secret": return new TodayError(409, "refused_secret", `Dit lijkt een geheim te bevatten${where}. Er is niets gedeeld.`);
-        case "hidden_characters": return new TodayError(409, "refused_hidden_characters", `Hier staan onzichtbare tekens in${where}. Er is niets gedeeld.`);
-        case "too_large": return new TodayError(409, "refused_too_large", "Het bestand is te groot om te delen. Er is niets gedeeld.");
-        case "content": return new TodayError(409, "refused_content", "Hier staat code, een plaatje of HTML in; zo gaat het niet naar het team. Er is niets gedeeld.");
-        case "unsafe_path": return new TodayError(409, "refused_path", "Dit bestand kan niet via BonzaiWork naar het team; pas het aan in het brein van het team zelf.");
-        default: return new TodayError(409, "refused", "Het delen werd geweigerd. Er is niets gedeeld.");
-      }
-    }
-    case "failed": return new TodayError(502, "share_failed", "Delen met het team lukte niet. Probeer het opnieuw.");
-  }
+function shareFailure(result: TeamActionFailure): TodayError {
+  const { status, code } = teamActionError(result, { changed: "todo_changed", already: "todo_changed" });
+  return new TodayError(status, code, (SHARE_SENTENCES[code] ?? SHARE_SENTENCES.refused)(result.line ? ` (regel ${result.line})` : ""));
 }
+
+/** An action that cannot have failed, but where TypeScript cannot see it: the general failure, without its own sentence. */
+const UNSEEN: TeamActionFailure = { ok: false, reason: "failed", problem: null, path: null, line: null };
 
 export function createTodayService(deps: TodayDeps) {
   const { store } = deps;
@@ -259,9 +261,9 @@ export function createTodayService(deps: TodayDeps) {
       if (!todo.projectId) throw new TodayError(409, "no_layer", "Dit project wordt niet gedeeld met een team.");
       const result = await deps.share(todo.projectId, {
         kind: done ? "todo_done" : "todo_open", path: todo.path,
-        apply: (current) => (current === null ? null : withTodoDone(current, line, done)),
+        apply: (current) => (current === null ? null : withTodoDone(current, line, done)) ?? { skip: "changed" },
       });
-      if (!result.ok) throw shareFailure(result, "Deze taak is intussen veranderd; kijk opnieuw.");
+      if (!result.ok) throw shareFailure(result);
     } else if (todo.done !== done) {
       const written = await setTodoDone(brain, todo.path, line, done);
       if (!written.ok) throw new TodayError(409, written.reason, written.reason === "read_only" ? "Dit brein is alleen-lezen." : "Deze taak is intussen veranderd; kijk opnieuw.");
@@ -310,7 +312,7 @@ export function createTodayService(deps: TodayDeps) {
   /**
    * The action that puts `line` in the team's `taken.md` (T5), the same for the preview and for sharing: the line is
    * added unless exactly that line is there already, and the text only goes when it reads that line as a to-do (a file
-   * that ends in an open code block would swallow it, N1). `sent` gets the to-do as it is read there.
+   * that ends in an open code block would swallow it, N1: `content`). `sent` gets the to-do as it is read there.
    */
   function shareAction(projectId: string, line: string, sent: { todo: ReturnType<typeof todosInText>[number] | null }): TeamAction {
     return {
@@ -320,15 +322,9 @@ export function createTodayService(deps: TodayDeps) {
         const next = current !== null && there ? current : appendTodoLine(current, line);
         const number = there?.number ?? next.split(/\r?\n/).length - 1;
         sent.todo = todosInText(projectId, TODO_FILE, next).find((entry) => entry.line === number && formatTodoLine(entry) === line) ?? null;
-        return sent.todo ? next : null;
+        return sent.todo ? next : { skip: "content" };
       },
     };
-  }
-
-  /** A share of an own to-do that did not go: the open code block (`shareAction`) is said as itself. */
-  function todoShareFailure(result: Extract<TeamActionResult, { ok: false }>, sent: { todo: unknown }): TodayError {
-    if (result.reason === "changed" && sent.todo === null) return new TodayError(409, "refused_content", "In de lijst van het team staat een codeblok dat niet gesloten is; daar zou de taak in verdwijnen. Er is niets gedeeld.");
-    return shareFailure(result, "Deze taak is intussen veranderd; kijk opnieuw.");
   }
 
   /**
@@ -340,7 +336,7 @@ export function createTodayService(deps: TodayDeps) {
     const { projectId, preview } = await shareLine(id);
     const sent: { todo: ReturnType<typeof todosInText>[number] | null } = { todo: null };
     const checked = await deps.check(projectId, shareAction(projectId, preview.line, sent));
-    if (!checked.ok) throw todoShareFailure(checked, sent);
+    if (!checked.ok) throw shareFailure(checked);
     return preview;
   }
 
@@ -356,10 +352,9 @@ export function createTodayService(deps: TodayDeps) {
     if (version !== preview.version) throw new TodayError(409, "todo_changed", "Deze taak is intussen veranderd; kijk opnieuw.");
     const sent: { todo: ReturnType<typeof todosInText>[number] | null } = { todo: null };
     const result = await deps.share(projectId, shareAction(projectId, preview.line, sent));
-    if (!result.ok) throw todoShareFailure(result, sent);
-    // `apply` only lets the text go with the to-do read in it, so a share that went has one.
-    const shared = sent.todo;
-    if (!shared) throw new TodayError(502, "share_failed", "Delen met het team lukte niet. Probeer het opnieuw.");
+    // `apply` only lets the text go with the to-do read in it, so a share that went has one (`UNSEEN` for TypeScript).
+    const shared = result.ok ? sent.todo : null;
+    if (!shared) throw shareFailure(result.ok ? UNSEEN : result);
     if (await removeTodo(brain, todo.path, own)) await deps.changed(brain.id);
     else deps.log("warn", "Shared to-do not taken out of the own list", { project: projectId });
     const layer = found.brains.find((entry) => entry.id === projectId);

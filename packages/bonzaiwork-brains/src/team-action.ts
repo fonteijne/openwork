@@ -1,35 +1,14 @@
-import { TEAM_ACTION_TITLES } from "@bonzaiwork/policy";
+import { TEAM_ACTION_TITLES, type TeamAction, type TeamActionCheck, type TeamActionFailure, type TeamActionProblem, type TeamActionResult } from "@bonzaiwork/policy";
 
-import { notesProblems, sharedPathRefusal, type CheckedNote, type NoteProblem, type ShareProblem } from "./share.ts";
+import { noteOutcome, notesProblems, sharedPathRefusal, type CheckedNote, type NoteProblem, type ShareProblem } from "./share.ts";
 import type { Author, BrainSync, TeamPath } from "./sync.ts";
 
 /**
  * Delen op verzoek, fase 6: the one way to a project's shared layer without a card (`shareToTeam`, kaart van
  * fase 5, D15). A to-do ticked or opened again, an own to-do shared, a note restored: the caller names only the
  * kind of action, the path and `apply`, which is server code; no text from a request goes to the team, and the
- * title of the commit is fixed per kind (`TEAM_ACTION_TITLES`, T6). Vandaag has the same types a second time
- * (packages/bonzaiwork-today/src/hooks.ts); the typecheck of packages/bonzaiwork-server-hooks holds them together.
+ * title of the commit is fixed per kind (`TEAM_ACTION_TITLES`, T6). The types are Vandaag's too (`@bonzaiwork/policy`).
  */
-export type TeamActionKind = "todo_done" | "todo_open" | "todo_shared" | "note_restored";
-export type TeamAction = {
-  kind: TeamActionKind;
-  /** Path in the shared layer, with "/". */
-  path: string;
-  /**
-   * Makes the new text from the team's text now (null: the file is not there). Server code, pure and synchronous.
-   * Called again on every re-read. null back: nothing to do (the line is gone, it is already so) → "changed".
-   */
-  apply(current: string | null): string | null;
-};
-export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "content" | "other";
-export type TeamActionResult =
-  | { ok: true; commit: string }
-  | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
-      problem: TeamActionProblem | null; path: string | null; line: number | null };
-
-/** What the rules say of an action before it goes (G94): it may go now, or the refusal it would get. */
-export type TeamActionCheck = { ok: true } | Extract<TeamActionResult, { ok: false }>;
-
 type Log = (level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>) => void;
 
 export type TeamActionsHost = {
@@ -46,7 +25,7 @@ export type TeamActionsHost = {
 /** How often an action reads the team's text again and applies itself again when the team changed the file (A2). */
 export const TEAM_ACTION_ATTEMPTS = 3;
 
-type Failure = Extract<TeamActionResult, { ok: false }>;
+type Failure = TeamActionFailure;
 const failure = (reason: Failure["reason"], problem: TeamActionProblem | null = null, path: string | null = null, line: number | null = null): Failure => ({ ok: false, reason, problem, path, line });
 
 /** A problem of `sendToTeam` as the problem of an action: the four the app names, anything else `other`. */
@@ -54,21 +33,16 @@ const problemOf = (problem: ShareProblem): TeamActionProblem =>
   problem === "secret" || problem === "hidden_characters" || problem === "too_large" || problem === "unsafe_path" ? problem : "other";
 
 /**
- * What the rules of the notes found in what an action would write, as the app hears it (M3): an invisible sign or
- * whitespace the user cannot see is `hidden_characters` with its line, code for Obsidian is `content`, a key in a path
- * is a secret without saying where.
+ * What the rules of the notes found in what an action would write, as the app hears it (M3): as on a card
+ * (`noteOutcome`, the one translation; a key in a path is a secret without saying where), except where an action
+ * deliberately says more: an invisible sign or whitespace the user cannot see is `hidden_characters` with its line,
+ * also in an own line (on a card only in a line of the team), and code for Obsidian is `content`.
  */
 function refusalOf(problem: NoteProblem): Failure {
-  switch (problem.problem) {
-    case "hidden_characters":
-    case "whitespace": return failure("refused", "hidden_characters", problem.path, problem.line);
-    case "secret": return failure("refused", "secret", problem.path, problem.line);
-    case "obsidian": return failure("refused", "content", problem.path);
-    case "too_large": return failure("refused", "too_large", problem.path);
-    case "total": return failure("refused", "too_large");
-    case "unsafe_path": return problem.refusal === "secret" ? failure("refused", "secret") : failure("refused", "unsafe_path", problem.path);
-    case "spelling": return failure("refused", "unsafe_path", problem.path);
-  }
+  if (problem.problem === "hidden_characters" || problem.problem === "whitespace") return failure("refused", "hidden_characters", problem.path, problem.line);
+  if (problem.problem === "obsidian") return failure("refused", "content", problem.path);
+  const outcome = noteOutcome(problem);
+  return failure("refused", problemOf(outcome.problem), outcome.path, outcome.line);
 }
 
 /** What an action would write on the team's text now, once the rules allow it. */
@@ -86,7 +60,7 @@ async function plan(layer: BrainSync, action: TeamAction): Promise<Planned | Fai
   if (team.refusal) return failure("refused", team.refusal.kind === "too_large" ? "too_large" : "unsafe_path", path);
   if (sharedPathRefusal(path, team.base !== null)) return failure("refused", "unsafe_path", path);
   const content = action.apply(team.previous);
-  if (content === null) return failure("changed");
+  if (typeof content !== "string") return content.skip === "content" ? failure("refused", "content", path) : failure(content.skip);
   // Only what the action adds or changes; restoring brings the whole old version back (M3).
   const scope = action.kind === "note_restored" ? "restore" : "changes";
   const [problem] = notesProblems([{ path, content, team: team.previous, merged: false, scope }]);
@@ -154,28 +128,4 @@ export function createTeamActions(host: TeamActionsHost): {
       return failure("changed");
     },
   };
-}
-
-/**
- * What an action's result is for a route (uitwerking §2, "Foutcodes van het delen"); `changed` is the route's own code.
- * The same table stands for Vandaag in packages/bonzaiwork-today/src/service.ts (`shareFailure`); change both together.
- */
-export function teamActionError(result: Failure, changed: string): { status: number; code: string } {
-  switch (result.reason) {
-    case "changed": return { status: 409, code: changed };
-    case "offline": return { status: 503, code: "offline" };
-    case "author_missing": return { status: 409, code: "author_missing" };
-    case "no_layer": return { status: 409, code: "no_layer" };
-    case "read_only": return { status: 403, code: "read_only" };
-    case "no_access": return { status: 403, code: "no_access" };
-    case "refused": {
-      const code = result.problem === "secret" ? "refused_secret"
-        : result.problem === "hidden_characters" ? "refused_hidden_characters"
-          : result.problem === "too_large" ? "refused_too_large"
-            : result.problem === "unsafe_path" ? "refused_path"
-              : result.problem === "content" ? "refused_content" : "refused";
-      return { status: 409, code };
-    }
-    case "failed": return { status: 502, code: "share_failed" };
-  }
 }

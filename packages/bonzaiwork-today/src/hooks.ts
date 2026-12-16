@@ -9,6 +9,7 @@ import type { BrainFolder } from "./scan.ts";
 import { createTodayService, TodayError, type Author, type TodayService } from "./service.ts";
 import { TodayStore } from "./store.ts";
 import type { AgentRound, BrainKind, Project } from "./types.ts";
+import type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
 
 /**
  * openwork-server hooks for Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md). The host type
@@ -27,29 +28,8 @@ export type TodayHost = {
 export type TodayRoute = { method: string; path: string; auth: "none" | "client" | "host-token"; handle: (request: Request, params: Record<string, string>) => Promise<Response> };
 export type TodayPermission = { action: string; resource: string; effect: "allow" | "deny" | "ask" };
 
-/**
- * An action on a project's shared layer without a card (fase 6): a to-do ticked or opened again, an own to-do shared,
- * a note restored. Structurally the same as `TeamAction` in packages/bonzaiwork-brains/src/team-action.ts: the
- * packages do not import each other, and the typecheck of packages/bonzaiwork-server-hooks holds them together.
- */
-export type TeamActionKind = "todo_done" | "todo_open" | "todo_shared" | "note_restored";
-export type TeamAction = {
-  kind: TeamActionKind;
-  /** Path in the shared layer, with "/". */
-  path: string;
-  /**
-   * Makes the new text from the team's text now (null: the file is not there). Server code, pure and synchronous.
-   * Called again on every re-read. null back: nothing to do (the line is gone, it is already so) → "changed".
-   */
-  apply(current: string | null): string | null;
-};
-export type TeamActionProblem = "secret" | "hidden_characters" | "too_large" | "unsafe_path" | "content" | "other";
-export type TeamActionResult =
-  | { ok: true; commit: string }
-  | { ok: false; reason: "changed" | "offline" | "author_missing" | "no_layer" | "read_only" | "no_access" | "refused" | "failed";
-      problem: TeamActionProblem | null; path: string | null; line: number | null };
-/** What the rules say of an action before it goes (G94): it may go now, or the refusal it would get. */
-export type TeamActionCheck = { ok: true } | Extract<TeamActionResult, { ok: false }>;
+/** An action on a project's shared layer without a card (fase 6): the types are the brains' too (`@bonzaiwork/policy`). */
+export type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
