@@ -134,6 +134,28 @@ test("G82: elke geslaagde schrijfactie bewaart de laatste goede versie; is brain
   expect(again.notice).toBeNull();
 });
 
+test("G82: na het terugvallen op de laatste goede versie start de app nog eens zonder schrijfactie ertussen: de breinen zijn er nog", async () => {
+  const { file, registry } = await setup();
+  const own = record("ws_mijn", "personal");
+  const layer = record("ws_alfa", "shared", { remote: "git@example.invalid:team/brein.git" });
+  await registry.upsert(own);
+  await registry.upsert(layer);
+  await writeFile(file, '{"version":1,"brains":[{"id"');
+  const first = new BrainRegistry(file);
+  await first.load();
+  expect(first.notice).toBe("restored");
+  // Closed before anything changed, and started again.
+  const second = new BrainRegistry(file);
+  expect(await second.load()).toMatchObject({ kind: "read" });
+  expect(second.brains).toEqual([own, layer]);
+  // A write then keeps them, in brains.json and in the last good version.
+  await second.setReads("ws_alfa", ["ws_mijn"]);
+  const third = new BrainRegistry(file);
+  await third.load();
+  expect(third.brains).toEqual([own, layer]);
+  expect(JSON.parse(await readFile(`${file}.laatste-goede`, "utf8"))).toMatchObject({ brains: [{ id: "ws_mijn" }, { id: "ws_alfa" }] });
+});
+
 test("R1: kan een onleesbare brains.json ook niet opzij, dan wordt hij in die looptijd niet geschreven", async () => {
   const { state } = await setup();
   await mkdir(state, { recursive: true });

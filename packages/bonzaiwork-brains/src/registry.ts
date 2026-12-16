@@ -88,6 +88,9 @@ export class BrainRegistry {
       const good = await readFile(this.lastGood, "utf8").then((raw): unknown => JSON.parse(raw)).catch(() => null);
       if (isRecord(good)) this.take(good);
       this.notice = kept.kind === "stuck" ? "not_saved" : isRecord(good) ? "restored" : "lost";
+      // Put down at once (the unreadable one is aside): a start before the next change finds it, and that change never
+      // writes an empty list over the last good version.
+      if (this.notice === "restored") await this.flush().catch(() => undefined);
     }
     return kept;
   }
@@ -133,9 +136,9 @@ export class BrainRegistry {
   }
 
   /**
-   * Serialized, atomic writes: a crash never leaves half a file. The same version goes to the last good one (G82). Each write puts down what is in
-   * memory when its turn comes, not when it was asked for: after the last write the file is what
-   * memory holds, also when a write before it failed and what it held was taken out again.
+   * Serialized, atomic writes: a crash never leaves half a file. The same version goes to the last good one (G82).
+   * Each write puts down what is in memory when its turn comes, not when it was asked for: after the last write the file
+   * is what memory holds, also when a write before it failed and what it held was taken out again.
    */
   private flush(): Promise<void> {
     const run = this.writing.then(async () => {
