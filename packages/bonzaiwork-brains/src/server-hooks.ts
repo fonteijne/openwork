@@ -771,16 +771,16 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   /**
-   * Brings a project's werkmap in line with its shared layer (context-layer.ts, K5): `_gedeeld` and
-   * the three keys of its config. Read at the moment it runs: a layer that is gone by then is not
-   * linked again. Never throws; what it did is logged.
-   */
-  /**
    * How each project's layer was last linked into its werkmap (fase 7, A27, A29), for `GET /bonzaiwork/brains`: whether
    * something of the user's is in the way, and what of the team's skills and commands was skipped and why.
    */
   const links = new Map<string, Pick<ContextLayerResult, "state" | "blockedBy" | "skipped">>();
 
+  /**
+   * Brings a project's werkmap in line with its shared layer (context-layer.ts, K5): `_gedeeld` and
+   * the three keys of its config. Read at the moment it runs: a layer that is gone by then is not
+   * linked again. Never throws; what it did is logged.
+   */
   function relink(id: string): Promise<void> {
     return serial(id, async () => {
       const sync = syncs.get(id);
