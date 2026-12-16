@@ -256,12 +256,13 @@ export function createSharing(host: SharingHost) {
 
   /**
    * A proposal that ended without going (`retire`, `settle`; its outcome is in the list already): the user's version
-   * goes to the werkmap with `keep()`, and its outcome says where.
+   * goes to the werkmap with `keep()`, and its outcome says where. Returns that folder (null: not kept).
    */
-  async function keepVersion(share: ShareProposal): Promise<ShareProposal | null> {
+  async function keepVersion(share: ShareProposal): Promise<string | null> {
     const keptIn = await keep(share);
     const current = find(share.id);
-    return current?.outcome ? put({ ...current, outcome: { ...current.outcome, keptIn } }) : current ?? null;
+    if (current?.outcome) put({ ...current, outcome: { ...current.outcome, keptIn } });
+    return keptIn;
   }
 
   /**
@@ -285,7 +286,7 @@ export function createSharing(host: SharingHost) {
       }
     }
     for (const share of kept) {
-      const keptIn = (await keepVersion(share))?.outcome?.keptIn ?? null;
+      const keptIn = await keepVersion(share);
       host.log("warn", "an approved share proposal could not go; the user's version is kept", { share: share.id, problem: share.outcome?.problem ?? null, keptIn });
     }
   }
@@ -299,8 +300,10 @@ export function createSharing(host: SharingHost) {
     sent.delete(id);
     const outcome = outcomeOf(later);
     if (done.state === "shared") return put({ ...share, state: "shared", outcome: { ...outcome, commit: done.commit } });
-    if (done.state === "conflict") return keepVersion(put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: done.path, by: done.by } }));
-    return keepVersion(put({ ...share, state: "failed", outcome: { ...outcome, problem: done.problem, path: done.path, line: done.line } }));
+    await keepVersion(done.state === "conflict"
+      ? put({ ...share, state: "conflict", outcome: { ...outcome, problem: "conflict", path: done.path, by: done.by } })
+      : put({ ...share, state: "failed", outcome: { ...outcome, problem: done.problem, path: done.path, line: done.line } }));
+    return find(id) ?? null;
   }
 
   /**
@@ -356,11 +359,8 @@ export function createSharing(host: SharingHost) {
       // What this version cannot read is left out of the list; the file as it was goes aside first, never written over (ronde 8, V8).
       if (read.length < kept.value.length) {
         const aside = await putAside(host.file, stampOf(now(), true));
-        if (aside.kind === "aside") host.log("warn", "shares.json held proposals this version cannot read; it is kept aside", { file: aside.aside, left: kept.value.length - read.length });
-        else {
-          writable = false;
-          host.log("error", "shares.json held proposals this version cannot read, and could not be put aside; it is not written in this run", { error: aside.error });
-        }
+        logKeptProblem("shares.json", aside, host.log, { left: kept.value.length - read.length });
+        if (aside.kind === "stuck") writable = false;
       }
       const reopened = (share: ShareProposal): ShareProposal => (share.state === "sharing" || share.state === "waiting" ? { ...share, state: "open", at: now() } : share);
       shares = read.map(reopened);

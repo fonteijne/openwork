@@ -23,17 +23,24 @@ afterEach(async () => {
   await world?.dispose();
 });
 
-type FakeHost = BrainsHost & { workspaceList: Array<{ id: string; path: string }>; mcp: Record<string, Record<string, unknown> | null>; emit(activity: SessionActivity): void; parents: Record<string, string> };
+type FakeHost = BrainsHost & {
+  workspaceList: Array<{ id: string; path: string }>; mcp: Record<string, Record<string, unknown> | null>; emit(activity: SessionActivity): void; parents: Record<string, string>;
+  /** How often the server asked for the workspaces. */
+  asked: number;
+};
 
 function fakeHost(): FakeHost {
   const listeners = new Set<(activity: SessionActivity) => void>();
   /** The chats that run per workspace, as the events said: what the engine would answer (ronde 8, V6). */
   const running = new Map<string, Set<string>>();
   const host: FakeHost = {
-    port: 4242, engineConfigDirectory: "/engine/config", readOnly: false, mcp: {}, workspaceList: [], parents: {},
+    port: 4242, engineConfigDirectory: "/engine/config", readOnly: false, mcp: {}, workspaceList: [], parents: {}, asked: 0,
     updateEngineMcp: async (servers) => { Object.assign(host.mcp, servers); return true; },
     setEngineGlobalContext: async () => {},
-    workspaces: () => host.workspaceList,
+    workspaces: () => {
+      host.asked += 1;
+      return host.workspaceList;
+    },
     reloadEngineProviders: async () => {},
     onSessionActivity: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     runningSessions: async (workspaceId) => [...running.get(workspaceId) ?? []],
@@ -87,6 +94,18 @@ async function tool(host: FakeHost, args: Record<string, unknown>, session: stri
   return { status: response.status, text, isError: typeof result === "object" && result !== null && Reflect.get(result, "isError") === true };
 }
 
+/** The brains as the app lists them, as one text to look for a path in. */
+const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
+
+/** Waits until a push hangs on `hang` (the fake git marks it with `hanging`). */
+const pushHangs = () => until(() => existsSync(join(world.root, "hanging")), "a push hangs");
+
+/** Waits for several rounds of `reconcile` (each asks the host for the workspaces), instead of a fixed time. */
+const rounds = async (host: FakeHost, count = 5) => {
+  const from = host.asked;
+  await until(() => host.asked >= from + count, "rounds of reconcile");
+};
+
 const shares = async (): Promise<Array<Record<string, unknown>>> => {
   const listed = (await call("/bonzaiwork/brains/shares")).body.shares;
   return Array.isArray(listed) ? listed : [];
@@ -105,7 +124,7 @@ async function started(options: { author?: boolean; reconcileEveryMs?: number; f
   const bin = join(world.root, "bin");
   await mkdir(bin, { recursive: true });
   const real = Bun.which("git") ?? "git";
-  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\n  if [ "$arg" = push ]; then while [ -e "${join(world.root, "hang")}" ]; do sleep 0.05; done; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
+  await writeFile(join(bin, "git"), `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = push ] && [ -e "${join(world.root, "offline")}" ]; then echo "ssh: Could not resolve hostname example.invalid: Name or service not known" >&2; exit 128; fi\n  if [ "$arg" = push ]; then while [ -e "${join(world.root, "hang")}" ]; do touch "${join(world.root, "hanging")}"; sleep 0.05; done; fi\ndone\nexec "${real}" "$@"\n`, { mode: 0o755 });
   hooks = createBrainsServerHooks({
     stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: world.root },
     ...(options.reconcileEveryMs ? { reconcileEveryMs: options.reconcileEveryMs } : {}),
@@ -408,7 +427,6 @@ test("een geheim in de titel, twee schrijfwijzen van één map, een onzichtbaar 
 
 test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is: open en wachtende voorstellen blijven, en wat wacht gaat later alsnog (X2)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
-  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   await writeFile(join(world.root, "offline"), "");
   expect((await tool(host, OFFER, "ses_alfa")).text).toContain("De deelkaart staat");
   expect((await tool(host, { titel: "Nog open", notities: [{ pad: "b.md", inhoud: "# B\n" }] }, "ses_alfa2")).text).toContain("De deelkaart staat");
@@ -430,7 +448,6 @@ test("de werkmap ontbreekt even in de lijst terwijl de laag nog geregistreerd is
 
 test("een klik op Delen terwijl de laag geregistreerd is maar even niet actief: het voorstel wacht en gaat zodra de laag terug is (ronde 8, V13)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50, fetchEveryMs: 100 });
-  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   expect((await tool(host, OFFER, "ses_alfa")).text).toContain("De deelkaart staat");
   const [share] = await shares();
   const list = host.workspaceList;
@@ -445,18 +462,17 @@ test("een klik op Delen terwijl de laag geregistreerd is maar even niet actief: 
 
 test("reconcile wacht niet op een lopende verzending van een laag die wegging, en start die laag pas opnieuw als de verzending klaar is (X2)", async () => {
   const { host, personal, clone } = await started({ reconcileEveryMs: 50 });
-  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   await tool(host, OFFER, "ses_alfa");
   const [share] = await shares();
   await writeFile(join(world.root, "hang"), "");
   const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
-  await Bun.sleep(300);
+  await pushHangs();
   const list = host.workspaceList;
   host.workspaceList = list.filter((workspace) => workspace.id !== "ws_alfa" && workspace.id !== "ws_mijn");
   await until(async () => !(await listed()).includes(personal) && !(await listed()).includes(clone), "both stop");
   host.workspaceList = list;
   await until(async () => (await listed()).includes(personal), "the personal brain is back while the share still runs");
-  await Bun.sleep(300);
+  await rounds(host);
   // Never two of one layer at once: the layer comes back once what ran in its queue is done.
   expect(await listed()).not.toContain(clone);
   await rm(join(world.root, "hang"));
@@ -466,38 +482,36 @@ test("reconcile wacht niet op een lopende verzending van een laag die wegging, e
 
 test("reconcile start een laag die wordt losgekoppeld niet opnieuw terwijl het loskoppelen op een verzending wacht (ronde 8, V11)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50 });
-  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   await tool(host, OFFER, "ses_alfa");
   const [share] = await shares();
   await writeFile(join(world.root, "hang"), "");
   const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
-  await Bun.sleep(300);
+  await pushHangs();
   const removing = call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" });
   await until(async () => !(await listed()).includes(clone), "the layer is taken away");
   // Several rounds of reconcile while the werkmap is still listed: none starts the layer again.
-  await Bun.sleep(400);
+  await rounds(host);
   expect(await listed()).not.toContain(clone);
   await rm(join(world.root, "hang"));
   await sending;
   expect((await removing).status).toBe(200);
-  await Bun.sleep(200);
+  await rounds(host);
   expect(await listed()).not.toContain(clone);
   expect(existsSync(clone)).toBe(false);
 }, 20_000);
 
 test("loskoppelen terwijl een laag die wegging nog op de achtergrond een verzending afmaakt: de kloon blijft tot die klaar is (ronde 7, Z5)", async () => {
   const { host, clone } = await started({ reconcileEveryMs: 50 });
-  const listed = async () => JSON.stringify((await call("/bonzaiwork/brains")).body);
   await tool(host, OFFER, "ses_alfa");
   const [share] = await shares();
   await writeFile(join(world.root, "hang"), "");
   const sending = call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } });
-  await Bun.sleep(300);
+  await pushHangs();
   host.workspaceList = host.workspaceList.filter((workspace) => workspace.id !== "ws_alfa");
   await until(async () => !(await listed()).includes(clone), "the layer is closing in the background");
   let unregistered = false;
   const removing = call("/bonzaiwork/brains/ws_alfa", { method: "DELETE" }).then((answer) => { unregistered = true; return answer; });
-  await Bun.sleep(400);
+  await rounds(host);
   // git still works in the clone: it is not taken away under it.
   expect(unregistered).toBe(false);
   expect(existsSync(join(clone, ".git"))).toBe(true);

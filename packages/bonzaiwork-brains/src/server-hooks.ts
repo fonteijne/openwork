@@ -1161,6 +1161,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   /**
    * The shared layer goes (contract B7): the clone is deleted; the project and its werkmap stay. The
    * personal brain is required (delen-op-verzoek V1): every chat works from it, so it is refused.
+   * Meanwhile `reconcile` leaves the layer alone (`unregistering`, ronde 8 V11).
    */
   async function unregister(workspaceId: string): Promise<Response> {
     const sync = known(workspaceId);
@@ -1169,37 +1170,32 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       const userMessage = "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee.";
       return failure(409, "personal_required", "The personal brain cannot be disconnected.", { userMessage });
     }
-    // A job that fetches this layer registers nothing any more and clears its own folder; one that
-    // is registering already is waited for, and then taken away like any layer.
     unregistering.add(workspaceId);
     try {
-      return await takeAway(workspaceId);
+      // A job that fetches this layer registers nothing any more and clears its own folder; one that
+      // is registering already is waited for, and then taken away like any layer.
+      const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
+      for (const job of fetching) job.cancelled = true;
+      // A job that did not register (or could not) clears its own folder.
+      const clearing = (await Promise.all(fetching.map((job) => job.registering?.then(() => true, () => false) ?? false))).includes(false);
+      const found = known(workspaceId);
+      syncs.delete(workspaceId);
+      // What runs in the layer's queue (sharing above all) finishes first (R15); nothing new starts there. Also when
+      // `reconcile` took it away already and closes it in the background (ronde 7, Z5): git may still work in the clone.
+      await found?.close();
+      await closing.get(workspaceId);
+      await registry.remove(workspaceId);
+      await sharing.layerGone(workspaceId);
+      // Only BonzaiWork's own folder is deleted, never a folder an older version registered. The link
+      // in the werkmap goes first, with `unlink`: the clone is never deleted through it.
+      if (LAYER_ID.test(workspaceId)) await unlinkLayer(workspaceId);
+      if (LAYER_ID.test(workspaceId) && !clearing) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
+      activity.refresh();
+      await refreshPolicies();
+      return json({ ok: true });
     } finally {
       unregistering.delete(workspaceId);
     }
-  }
-
-  /** `unregister` once it is allowed, while `reconcile` leaves the layer alone. */
-  async function takeAway(workspaceId: string): Promise<Response> {
-    const fetching = [...jobs.values()].filter((job) => job.workspaceId === workspaceId && job.state === "running");
-    for (const job of fetching) job.cancelled = true;
-    // A job that did not register (or could not) clears its own folder.
-    const clearing = (await Promise.all(fetching.map((job) => job.registering?.then(() => true, () => false) ?? false))).includes(false);
-    const found = known(workspaceId);
-    syncs.delete(workspaceId);
-    // What runs in the layer's queue (sharing above all) finishes first (R15); nothing new starts there. Also when
-    // `reconcile` took it away already and closes it in the background (ronde 7, Z5): git may still work in the clone.
-    await found?.close();
-    await closing.get(workspaceId);
-    await registry.remove(workspaceId);
-    await sharing.layerGone(workspaceId);
-    // Only BonzaiWork's own folder is deleted, never a folder an older version registered. The link
-    // in the werkmap goes first, with `unlink`: the clone is never deleted through it.
-    if (LAYER_ID.test(workspaceId)) await unlinkLayer(workspaceId);
-    if (LAYER_ID.test(workspaceId) && !clearing) await rm(sharedFolder(workspaceId), { recursive: true, force: true });
-    activity.refresh();
-    await refreshPolicies();
-    return json({ ok: true });
   }
 
   async function list(): Promise<Response> {
