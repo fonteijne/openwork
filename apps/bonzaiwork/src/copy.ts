@@ -123,7 +123,7 @@ export const copy = {
     parkTitle: "Gedachte parkeren",
     parkPlaceholder: "Wat schiet je te binnen?",
     parkRequired: "Schrijf eerst wat je wilt parkeren.",
-    parkOff: "Zet eerst je agent aan (Instellingen › Agent) om gedachten te parkeren.",
+    parkOff: "Zet eerst je agent aan (Instellingen › Voor jou en Taken) om gedachten te parkeren.",
     /** The ticked to-dos of today (W9), on Vandaag and on Taken; the count follows in the same line. */
     doneToday: (count: number) => `Afgevinkt vandaag · ${count}`,
     focusMinutes: (minutes: number) => (minutes < 1 ? "net begonnen" : minutes === 1 ? "1 minuut" : `${minutes} minuten`),
@@ -201,7 +201,7 @@ export const copy = {
       source: { mail: "uit mail", notes: "uit je notities" },
     },
     settings: {
-      group: "Agent (Voor jou en Taken)",
+      group: "Voor jou en Taken",
       enable: "Je agent werkt op Voor jou en Taken",
       onPage: "Taken, mail en de dagelijkse rondes",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
@@ -285,7 +285,7 @@ export const copy = {
     appSettingsGroups: {
       toegang: "Toegang",
       weergave: "Weergave",
-      agent: "Agent (Voor jou en Taken)",
+      agent: "Voor jou en Taken",
       breinen: "Mijn agent",
       alle: "Alle projecten",
       technisch: "Technisch",
@@ -753,7 +753,7 @@ export const copy = {
     /** The four groups of the project settings and the six of the app settings (brief §3). */
     groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: TEAM_KNOWLEDGE_TITLE, technisch: "Technisch" },
     groupsLabel: "Instellingen van dit project",
-    appGroups: { toegang: "Toegang", weergave: "Weergave", agent: "Agent (Voor jou en Taken)", breinen: "Mijn agent", alle: "Voor alle projecten", technisch: "Technisch" },
+    appGroups: { toegang: "Toegang", weergave: "Weergave", agent: "Voor jou en Taken", breinen: "Mijn agent", alle: "Voor alle projecten", technisch: "Technisch" },
     appGroupsLabel: "App-instellingen",
     keyAttention: "Geen toegangscode gekoppeld",
     // Overzicht: one row per concern, the current state right, the group as link (S2, P1).
@@ -850,6 +850,8 @@ export const copy = {
         express: "Schrijven",
         "session-close": "Gesprek afsluiten",
         "brein-mensen": "Mensen",
+        /** The agent itself, among the werkwijzen: what it keeps, not a second "Agent" (review-c 3). */
+        agent: "Wat je agent bijhoudt",
       } satisfies Record<string, string>,
       title: "Werkwijzen",
       new: "Nieuwe werkwijze",
@@ -1417,11 +1419,10 @@ export const copy = {
     // The BonzaiWork-onderdelen (brein-harnas-plan): what counts in every project. No "harnas" in view (C3).
     harness: {
       title: "Werkwijzen",
-      intro: "Wat in elk project meetelt: van BonzaiWork, en van jou.",
       fromBonzai: (version: string | null) => (version ? `Van BonzaiWork ${version}` : "Van BonzaiWork"),
       fromYou: "Van jou",
       /** How it starts; a command with two names shows both, "/delen of /share" (A26). */
-      kinds: { skill: "Agent kiest zelf", command: commandNames, agent: "Agent" },
+      kinds: { skill: "Agent kiest zelf", command: commandNames, agent: "Altijd aan" },
       newSkill: "Nieuwe werkwijze",
       edit: "Bewerken",
       remove: "Verwijderen",

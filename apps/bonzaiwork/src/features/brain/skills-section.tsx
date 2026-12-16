@@ -56,7 +56,6 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
         <Skeleton className="my-3 h-4 w-48" />
       ) : (
         <>
-          <p className="py-2 text-xs text-muted-foreground">{copy.brain.harness.intro}</p>
           <ul className="flex flex-col" data-testid="brain-skills-own">
             {own.length ? (
               own.map((item) => (

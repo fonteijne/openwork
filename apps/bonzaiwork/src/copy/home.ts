@@ -59,7 +59,7 @@ export const homeCopy = {
     lateDate: (day: string) => `${day} · te laat`,
     /** Agent off: an empty state that says where to turn it on (P4). */
     offTitle: "Je agent staat uit",
-    offBody: "Taken komen uit je notities en je projecten, en je agent houdt ze bij. Zet hem aan in Instellingen › Agent.",
+    offBody: "Taken komen uit je notities en je projecten, en je agent houdt ze bij. Zet hem aan in Instellingen › Voor jou en Taken.",
     offAction: "Agent instellen",
     /** Turned off for this installation: the person cannot change it. */
     killedTitle: "Taken staan uit voor deze installatie",

@@ -377,7 +377,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     expect(copy.brain.shared.removeBody).toMatch(/verdwijnt uit dit project/);
     expect(copy.brain.shared.removeBody).toMatch(/je eigen werk blijft/);
     expect(copy.brain.shared.removeBody).toMatch(/Je team merkt niets/);
-    expect(copy.brain.shared.removeBody).toMatch(/Terugzetten kan/);
+    expect(copy.brain.shared.removeBody).toMatch(/Later weer toevoegen kan/);
   });
 
   it("vraagt om niets te vertrouwen: de laag van het team staat er gewoon, zonder kaart Toestaan", async () => {
