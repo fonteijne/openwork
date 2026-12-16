@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bundledGit, createGit } from "../src/git.ts";
-import { SYNC_MESSAGES } from "../src/messages.ts";
+import { checkProblemMessage, fetchProblemMessage, remoteProblemMessage, SYNC_MESSAGES } from "../src/messages.ts";
 import { scanForSecrets } from "../src/secrets.ts";
 import { commandReferences, commandRunsShell, configVariable, normalPath, personalRefuses, unsafePath, withLocalExcludes } from "../src/trust.ts";
 
@@ -258,5 +258,38 @@ describe("paden op Windows (docs/bonzaiwork/windows.md)", () => {
     // Elsewhere case counts and a backslash is part of a name.
     expect(samePath("/Users/anna/Sales", "/users/anna/Sales", "darwin")).toBe(false);
     expect(samePath("/home/anna/Sales/", "/home/anna/Sales", "linux")).toBe(true);
+  });
+});
+
+describe("zinnen van de server die bij hun plek passen (fase 7, B1.3, A14)", () => {
+  const problems = ["host_unknown", "host_changed", "no_access", "key_locked", "not_found", "read_only", "rejected", "unreachable", "offline", "ssh_missing", "unknown"] as const;
+
+  test("bijwerken heet bijwerken, niet synchroniseren, en geen zin verwijst naar een logboek", () => {
+    const sentences = [
+      ...problems.flatMap((problem) => [remoteProblemMessage(problem, "darwin"), fetchProblemMessage(problem, "darwin"), checkProblemMessage(problem, "darwin")]),
+      SYNC_MESSAGES.configChanged, SYNC_MESSAGES.remoteChanged, SYNC_MESSAGES.branchChanged,
+    ];
+    for (const sentence of sentences) expect(sentence).not.toMatch(/synchronis|logboek/i);
+    expect(remoteProblemMessage("host_changed", "darwin")).toContain("Bijwerken is gestopt");
+    expect(SYNC_MESSAGES.configChanged).toContain("Bijwerken is gestopt");
+  });
+
+  test("een lege plek van het team die het versturen weigert bij het inrichten: een eigen zin, niet over je wijzigingen (A14)", () => {
+    expect(fetchProblemMessage("read_only", "darwin")).toBe("De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.");
+  });
+
+  test("ophalen dat op een onbekende fout mislukt, zegt ophalen", () => {
+    expect(fetchProblemMessage("unknown", "darwin")).toBe("Ophalen lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.");
+  });
+
+  test("het testen van een link zonder verbinding zegt niets over delen", () => {
+    expect(checkProblemMessage("offline", "darwin")).toBe(fetchProblemMessage("offline", "darwin"));
+    expect(checkProblemMessage("unreachable", "darwin")).toBe(fetchProblemMessage("unreachable", "darwin"));
+    // Reading a link never sends: what only a send gives (`read_only`, `rejected`) is not tested here.
+    for (const problem of problems.filter((found) => found !== "read_only" && found !== "rejected")) {
+      expect(checkProblemMessage(problem, "darwin")).not.toMatch(/gedeeld|wijzigingen/);
+    }
+    expect(checkProblemMessage("unknown", "darwin")).toBe("De link testen lukte niet. Controleer de link en probeer het opnieuw.");
+    expect(checkProblemMessage("no_access", "darwin")).toBe(remoteProblemMessage("no_access", "darwin"));
   });
 });

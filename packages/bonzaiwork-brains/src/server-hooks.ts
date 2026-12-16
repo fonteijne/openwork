@@ -15,7 +15,7 @@ import { composeInstructions, engineFindsPersonal, IDENTITY_FILES, isCloudFolder
 import { answerBrainReads } from "./answers.ts";
 import { comparablePath, createBrainActivity, type QuietTurn } from "./brain-activity.ts";
 import { applyTemplate } from "./template.ts";
-import { remoteProblemMessage } from "./messages.ts";
+import { checkProblemMessage, fetchProblemMessage } from "./messages.ts";
 import { dateIn, makeProjectFolder, PROJECTS_FOLDER } from "./project-folder.ts";
 import { BrainRegistry } from "./registry.ts";
 import { parseRemote } from "./remote.ts";
@@ -895,7 +895,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (check.ok) return json({ ok: true, sshUrl: parsed.link.sshUrl, name: parsed.link.name, defaultBranch: check.defaultBranch, empty: check.empty });
     log("info", "Brain connection check failed", { problem: check.problem, detail: check.detail });
     return json({
-      ok: false, sshUrl: parsed.link.sshUrl, name: parsed.link.name, problem: check.problem, message: remoteProblemMessage(check.problem, platform),
+      ok: false, sshUrl: parsed.link.sshUrl, name: parsed.link.name, problem: check.problem, message: checkProblemMessage(check.problem, platform),
       ...(check.host ? { host: { name: parsed.link.host, port: parsed.link.port, fingerprints: check.host.fingerprints } } : {}),
     });
   }
@@ -1059,7 +1059,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         job.state = "failed";
         job.problem = job.cancelled ? "cancelled" : error instanceof BrainCloneError ? error.problem : "unknown";
         // The sentence for this failed fetch (the app shows it); a cancelled one the app says itself.
-        job.error = job.cancelled ? null : error instanceof BrainCloneError ? error.message : remoteProblemMessage("unknown", platform);
+        job.error = job.cancelled ? null : error instanceof BrainCloneError ? error.message : fetchProblemMessage("unknown", platform);
         if (!job.cancelled && !(error instanceof BrainCloneError)) log("error", "shared layer not added", { brain: workspaceId, error: String(error) });
       }
       end();

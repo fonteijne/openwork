@@ -34,7 +34,7 @@ export function remoteProblemMessage(problem: RemoteProblem, platform: NodeJS.Pl
     case "host_unknown":
       return "De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem.";
     case "host_changed":
-      return "De server van dit brein meldt zich anders dan eerst. Synchroniseren is gestopt; vraag je beheerder of dit klopt.";
+      return "De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt.";
     case "no_access":
       return "Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat.";
     case "key_locked":
@@ -56,17 +56,31 @@ export function remoteProblemMessage(problem: RemoteProblem, platform: NodeJS.Pl
         ? "SSH ontbreekt op deze computer. Zet 'OpenSSH-client' aan via Instellingen > Optionele onderdelen."
         : "SSH ontbreekt op deze computer. Installeer de OpenSSH-client.";
     case "unknown":
-      return "Synchroniseren lukte niet. Probeer het opnieuw; blijft het misgaan, kijk dan in het logboek.";
+      return "Bijwerken lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.";
   }
 }
 
 /**
  * Why fetching a project's shared layer failed (a job's `error`, contract B8): it only receives, so
  * no connection is not about sharing. The sentences the demo gives too are in `@bonzaiwork/policy`.
+ * A job only sends when it sets up an empty place with the template: `read_only` is that place
+ * refusing it (fase 7, A14), never "your changes".
  */
 export function fetchProblemMessage(problem: RemoteProblem, platform: NodeJS.Platform = process.platform): string {
   if (problem === "offline") return SHARED_LAYER_MESSAGES.fetchOffline;
   if (problem === "unreachable") return SHARED_LAYER_MESSAGES.fetchUnreachable;
+  if (problem === "read_only") return "De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.";
+  if (problem === "unknown") return "Ophalen lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.";
+  return remoteProblemMessage(problem, platform);
+}
+
+/**
+ * Why testing a link failed (`POST /bonzaiwork/brains/check-remote`, `message`; fase 7, B1.3): nothing is shared or
+ * fetched yet, so no connection is said as when fetching, and nothing about changes.
+ */
+export function checkProblemMessage(problem: RemoteProblem, platform: NodeJS.Platform = process.platform): string {
+  if (problem === "offline" || problem === "unreachable") return fetchProblemMessage(problem, platform);
+  if (problem === "unknown") return "De link testen lukte niet. Controleer de link en probeer het opnieuw.";
   return remoteProblemMessage(problem, platform);
 }
 
@@ -78,9 +92,9 @@ export const SYNC_MESSAGES = {
       ? `Niet gedeeld: ${named[0]} lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.`
       : `Niet gedeeld: ${hits.length} bestanden lijken een wachtwoord of sleutel te bevatten: ${named.join("; ")}. Haal ze weg en probeer opnieuw.`;
   },
-  configChanged: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Synchroniseren is gestopt; kies Herstellen.",
-  remoteChanged: "Dit brein wijst naar een andere plek dan waar je het vandaan haalde. Synchroniseren is gestopt; kies Herstellen.",
-  branchChanged: "Dit brein staat op een andere versie dan de gedeelde. Synchroniseren is gestopt; kies Herstellen.",
+  configChanged: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen.",
+  remoteChanged: "Dit brein wijst naar een andere plek dan waar je het vandaan haalde. Bijwerken is gestopt; kies Herstellen.",
+  branchChanged: "Dit brein staat op een andere versie dan de gedeelde. Bijwerken is gestopt; kies Herstellen.",
   historyRewritten: "De gedeelde geschiedenis van dit brein is buiten BonzaiWork om herschreven. Er is niets verstuurd; vraag de beheerder wat er gebeurde.",
   conflict: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt.",
   merging: "Beide versies staan in de notities; een chat voegt ze samen. Daarna deelt BonzaiWork weer.",

@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -551,6 +551,19 @@ test("ophalen: alleen voor een werkmap direct in 10 Projects; een lege repositor
   expect((await world.git.ok(["log", "--format=%an|%s", "main"], { cwd: empty })).trim()).toBe("Anna|Brein ingericht");
   expect(await onServer(empty, "_system/Registry.md")).toBe(true);
   expect(existsSync(join(personal, "10 Projects", "Beta", "Beta.md"))).toBe(true);
+});
+
+test("een lege repository die het versturen weigert: de job zegt dat de plek van het team BonzaiWork niet laat schrijven (fase 7, A14)", async () => {
+  const { host } = await personalWorld([]);
+  await project(host, "ws_alfa", "Alfa");
+  const empty = await bareWith("weigert", null);
+  const hook = join(empty, "hooks", "pre-receive");
+  await writeFile(hook, "#!/bin/sh\necho 'schrijven mag niet' >&2\nexit 1\n");
+  await chmod(hook, 0o755);
+  expect(await addShared("ws_alfa", `file://${empty}`)).toMatchObject({
+    state: "failed", problem: "read_only", error: "De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten.", status: null,
+  });
+  expect(existsSync(join(world.root, "state-app", "shared", "ws_alfa"))).toBe(false);
 });
 
 /** The shared layer of a project is in brains.json. */

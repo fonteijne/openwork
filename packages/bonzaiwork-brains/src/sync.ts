@@ -2011,7 +2011,7 @@ export class BrainSync {
         await input.git.ok(["symbolic-ref", "HEAD", `refs/heads/${branch}`], base);
         const template = await applyTemplate(input.path, "project");
         const recorded = await sync.commit(setupMessage("Brein ingericht", template.template), template.written);
-        if (!recorded.committed) throw new BrainCloneError("unknown", remoteProblemMessage("unknown", input.platform));
+        if (!recorded.committed) throw new BrainCloneError("unknown", fetchProblemMessage("unknown", input.platform));
         // The same way to the team as sharing (R18).
         const pushed = await sync.pushToTeam((await input.git.ok(["rev-parse", "HEAD"], base)).trim());
         if (!pushed.pushed) {
@@ -2026,7 +2026,7 @@ export class BrainSync {
       await rm(input.path, { recursive: true, force: true });
       if (error instanceof BrainCloneError) throw error;
       if (error instanceof GitError) input.log?.("error", "brain clone setup failed", { stderr: error.result.stderr.trim().slice(-500) });
-      throw new BrainCloneError("unknown", remoteProblemMessage("unknown", input.platform));
+      throw new BrainCloneError("unknown", fetchProblemMessage("unknown", input.platform));
     }
   }
 }
