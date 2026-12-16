@@ -21,7 +21,7 @@ sources:
   - id: policy
     resource: ../../../../../../packages/bonzaiwork-policy/src/index.ts
     title: "@bonzaiwork/policy"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # De naam en het e-mailadres staan op de kaart, zonder stille terugval
@@ -51,7 +51,7 @@ voorstel meer (het veld `suggested` is uit het antwoord) en leest de server die 
 vast als BonzaiWork zelf, en delen weigert (`author_missing`). De app vraagt naam en e-mailadres één keer, en keurt het
 adres met dezelfde regel als de server (`isAuthorEmail` in `@bonzaiwork/policy`: iets voor en na één `@`, zonder
 spaties). Het team ziet deze naam blijvend; een voorstel uit de computer is vaak niet de naam die iemand het team wil laten
-zien. De gebruiker bevestigt dit bij het stoppunt van fase 7.[^fase7][^hooks][^policy]
+zien. De eigenaar bevestigde dit op 16 december 2026.[^fase7][^hooks][^policy]
 
 ## Niet gekozen
 

@@ -24,7 +24,7 @@ sources:
   - id: project
     resource: ../../../../../../apps/bonzaiwork/src/copy/project.ts
     title: "copy/project.ts"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Eén begrip Agent
@@ -50,7 +50,7 @@ rondes). "Brein" blijft de naam voor een git-repo met kennis; het brein van het 
   geschiedenis en de pagina met gesprekken en bestanden (het project Mijn agent) heten allebei Mijn agent en wijzen naar
   elkaar ("Voorkeuren en werkwijzen", "Gesprekken en bestanden"). De tweede toont geen onderdelen die alleen bij een
   project horen: geen klant, geen tabbladen Leden en Links, geen andere projecten, geen werkwijzen van een project, geen
-  knop "Nieuw project" en geen groep Teamkennis. De gebruiker bevestigt dit bij het stoppunt van fase 7; de
+  knop "Nieuw project" en geen groep Teamkennis. De eigenaar bevestigde dit op 16 december 2026; de
   werklijst noemt als alternatief één pagina met tabbladen, groot werk dat na de MVP bezien wordt.[^fase7][^afwijkingen][^project]
 - Op de pagina Mijn agent betekent "agent" één ding: het tabblad en de kop van de dagelijkse agent heten Voor jou en
   Taken, en de agent zelf staat bij de werkwijzen als "Wat je agent bijhoudt".[^project]

@@ -13,7 +13,7 @@ sources:
   - id: problems
     resource: ../../../../../apps/bonzaiwork/src/copy/problems.ts
     title: "copy/problems.ts, TEAM_KNOWLEDGE"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Teamkennis
@@ -22,8 +22,8 @@ Het woord dat de gebruiker leest voor het [brein](brein.md) van het team dat een
 inhoudsopgave, de takenlijst en de werkwijzen van het team. Een project heeft teamkennis of niet ("Geen teamkennis"); met
 teamkennis ontvangt het van het team en deelt het er op verzoek mee ([Delen met het team](../architectuur/delen.md)).[^besluiten]
 
-- Het woord staat op één plek, `TEAM_KNOWLEDGE` in `copy/problems.ts`, en is een werkbesluit van fase 7 dat de gebruiker
-  bij het stoppunt bevestigt ([Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md)).[^problems][^afwijkingen]
+- Het woord staat op één plek, `TEAM_KNOWLEDGE` in `copy/problems.ts`, en is een werkbesluit van fase 7 dat de eigenaar op
+  16 december 2026 bevestigde als werkwoord, tot de UX-expert het definitieve woord kiest ([Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md)).[^problems][^afwijkingen]
 - In code, tools, plannen en documenten, en in de map `_gedeeld/` van een werkmap, heet het nog **gedeelde laag**
   (`kind: "project"`).[^afwijkingen]
 - Niet hetzelfde als wie een project ziet: dat is "Alleen jij" of "Met je team" ([Wie een project ziet en de teamkennis

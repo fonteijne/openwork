@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden"
-description: "In de app heet de kennis van het team teamkennis (één constante), een chat met de agent een gesprek, een opgenomen vergadering een opname en een skill of commando een werkwijze; elke tekst die een gebruiker ziet staat in copy.ts of copy/. In code, plan en de map _gedeeld/ blijft het oude woord. Teamkennis is een werkbesluit van fase 7: de gebruiker bevestigt het bij het stoppunt."
+description: "In de app heet de kennis van het team teamkennis (één constante), een chat met de agent een gesprek, een opgenomen vergadering een opname en een skill of commando een werkwijze; elke tekst die een gebruiker ziet staat in copy.ts of copy/. In code, plan en de map _gedeeld/ blijft het oude woord. Teamkennis is een werkbesluit van fase 7, op 16 december 2026 door de eigenaar bevestigd als werkwoord tot de UX-expert het definitieve woord kiest."
 tags: [ui, copy, begrippen, teamkennis]
 decision_id: delen-op-verzoek/P47
 decision_status: voorlopig
@@ -24,7 +24,7 @@ sources:
   - id: router
     resource: ../../../../../../apps/bonzaiwork/src/lib/router.ts
     title: "router.ts"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden
@@ -54,8 +54,8 @@ gelijk te trekken, en de definitieve teksten zijn van een UX-expert.[^besluiten]
 
 - De demo en de tests spreken dezelfde woorden.
 - Dit besluit vervangt [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](sessie-en-gesprek.md).
-- De UX-expert of de gebruiker kiest het definitieve woord voor teamkennis; "teambrein" is het alternatief dat bij het
-  stoppunt voorligt. Het wijzigt dan op één plek.[^afwijkingen]
+- De eigenaar bevestigde op 16 december 2026 "teamkennis" als werkwoord. De UX-expert of de eigenaar kiest het definitieve
+  woord; "teambrein" is het alternatief. Het wijzigt dan op één plek.[^afwijkingen]
 - Zie de begrippen [Teamkennis](../../begrippen/teamkennis.md), [Gesprek](../../begrippen/gesprek.md),
   [Opname](../../begrippen/opname.md) en [Werkwijze](../../begrippen/werkwijze.md).
 
