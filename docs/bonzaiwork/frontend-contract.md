@@ -551,59 +551,59 @@ app niet kent; laat hem dan alleen achter "Technische details" zien. Bestaande c
 `secret` tijdens samenvoegen is hij `conflict`; de rest is `error`. Een gedeelde laag (`kind: "project"`) heeft
 alleen `error` en `offline`.
 
-| `errorCode` | `errorData` | Zin van de server nu (`error`) |
-|---|---|---|
-| `host_unknown` | – | De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem. |
-| `host_changed` | – | De server van dit brein meldt zich anders dan eerst. Bijwerken is gestopt; vraag je beheerder of dit klopt. |
-| `no_access` | – | Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat. |
-| `key_locked` | – | Je SSH-sleutel is vergrendeld. Ontgrendel hem in je sleutelhanger of voeg hem toe met ssh-add. (Windows: Je SSH-sleutel is vergrendeld. Zet in Services de 'OpenSSH Authentication Agent' aan en voeg je sleutel toe met ssh-add.) |
-| `not_found` | – | Dit brein bestaat niet (meer) op deze plek. Controleer de link. |
-| `read_only` | – | Je kunt dit brein lezen maar niet wijzigen. Je wijzigingen blijven op deze laptop; vraag de beheerder om schrijfrechten. |
-| `rejected` | – | Iemand anders deelde net een wijziging. Probeer het zo opnieuw. |
-| `ssh_missing` | – | SSH ontbreekt op deze computer. Installeer de OpenSSH-client. (Windows: SSH ontbreekt op deze computer. Zet 'OpenSSH-client' aan via Instellingen > Optionele onderdelen.) |
-| `unknown` | – | Bijwerken lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder. |
-| `offline` | – | persoonlijk brein: Geen verbinding. Je wijzigingen worden gedeeld zodra je weer online bent. Gedeelde laag: Geen verbinding. De gedeelde laag wordt bijgewerkt zodra je weer online bent. |
-| `unreachable` | – | persoonlijk brein: De server van dit brein is niet bereikbaar. Je wijzigingen worden gedeeld zodra hij terug is. Gedeelde laag: De server van dit brein is niet bereikbaar. De gedeelde laag wordt bijgewerkt zodra hij terug is. |
-| `config_changed` | – | De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen. |
-| `remote_changed` | – | Dit brein wijst naar een andere plek dan waar je het vandaan haalde. Bijwerken is gestopt; kies Herstellen. |
-| `branch_changed` | – | Dit brein staat op een andere versie dan de gedeelde. Bijwerken is gestopt; kies Herstellen. |
-| `history_rewritten` | – | De gedeelde geschiedenis van dit brein is buiten BonzaiWork om herschreven. Er is niets verstuurd; vraag de beheerder wat er gebeurde. |
-| `conflict` | – (`conflictFiles`, `conflictBy`) | Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt. |
-| `merging` | – (`conflictFiles`) | Beide versies staan in de notities; een chat voegt ze samen. Daarna deelt BonzaiWork weer. |
-| `merge_unfinished` | `count` | In <count> notities staan nog twee versies. Laat de AI het opnieuw doen, of voeg ze zelf samen. |
-| `secret` | `secrets: [{ path, reason, line }]` | Niet gedeeld: <path> (<reason>, regel <line>) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw. (bij meer bestanden: "Niet gedeeld: <n> bestanden lijken …: <path> (<reason>, regel <line>); …") |
-| `local_changes` | `paths` | Bijwerken wacht: <pad> is hier gewijzigd en kan niet vastgelegd worden (alleen lezen, of groter dan 10 MB). Zet de wijziging terug of bewaar het bestand elders. |
-| `not_a_file` | `paths` | Bijwerken wacht: <pad> is hier geen gewone notitie meer maar een snelkoppeling, en die deelt BonzaiWork niet. Maak er weer een gewone notitie van, of haal de snelkoppeling weg, en probeer het opnieuw. |
-| `incoming_refused` | `path`, `refusal` | Bijwerken gestopt: er kwam <wat> binnen in je agent (<path>). BonzaiWork neemt dat niet over, <waarom>. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw. (bij `refusal: "excluded"` een eigen zin: Bijwerken gestopt: op een ander apparaat is een notitie gemaakt of gewijzigd in een map die je op dit apparaat hebt uitgesloten (<path>). BonzaiWork neemt die hier niet over, want wat in een uitgesloten map staat, gaat niet heen en weer. Er is niets bijgewerkt en niets verloren. Wil je die map op dit apparaat toch delen, haal hem dan weg bij Uitgesloten mappen. Wil je hem nergens delen, sluit dezelfde map dan ook uit op het andere apparaat en deel daar. Probeer het daarna opnieuw.) |
-| `incoming_too_large` | `path`, `limitBytes` | Bijwerken gestopt: er kwam een notitie binnen in je agent die groter is dan <limitBytes> (<path>). BonzaiWork neemt die niet over, want zo grote bestanden deelt BonzaiWork ook zelf niet. Er is niets bijgewerkt en niets verloren. Alleen weghalen helpt niet, want het staat ook in de geschiedenis: zet je privérepo terug naar de stand van vóór dit bestand en probeer het opnieuw. |
-| `incoming_over_local` | `path` | Bijwerken wacht: er komt een notitie binnen op een plek waar op deze computer al iets staat dat niet gedeeld wordt (<path>). Er is niets bijgewerkt en niets overschreven. Verplaats het hier naar een andere plek, of haal de notitie in je privérepo weg, en probeer het opnieuw. |
-| `keep_failed` | – | Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om iets gewijzigd, en daar kon geen kopie van bewaard worden in de map _bewaard van het project. Er is niets weggehaald. Zorg dat de projectmap er is en dat er niets anders _bewaard heet, en probeer het opnieuw. |
-| `keep_too_much` | `found: { files, bytes }`, `limit: { files, bytes }` | Bijwerken wacht: in de gedeelde laag is buiten BonzaiWork om meer gewijzigd dan BonzaiWork in één keer bewaart (<found.files> bestanden; hoogstens <limit.files> bestanden). Er is niets weggehaald en niets bijgewerkt. Kopieer eerst wat je wilt houden uit _gedeeld naar je eigen map. Haal daarna de gedeelde laag weg bij het project en voeg hem opnieuw toe: dan staat er weer precies wat het team deelt. |
-| `keep_unsafe_name` | `path` | Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een bestand met een naam die BonzaiWork niet veilig kan bewaren (<path>). Er is niets weggehaald en niets bijgewerkt. Geef het in _gedeeld een naam zonder \ of onzichtbare tekens, of haal het weg, en probeer het opnieuw. |
-| `keep_folder_in_place` | `path` | Bijwerken wacht: in de gedeelde laag staat buiten BonzaiWork om een map op de plek van een bestand van het team (<path>). Er is niets weggehaald en niets bijgewerkt. Verplaats die map uit _gedeeld naar je eigen map, of haal hem weg, en probeer het opnieuw. |
+| `errorCode` | `errorData` | Bron van de zin in de code (`error`) | Wat de zin zegt |
+|---|---|---|---|
+| `host_unknown` | – | `remoteProblemMessage("host_unknown")` | de server is nog onbekend; vingerafdruk controleren en bevestigen |
+| `host_changed` | – | `remoteProblemMessage("host_changed")` | de server meldt zich anders; bijwerken gestopt, vraag de beheerder |
+| `no_access` | – | `remoteProblemMessage("no_access")` | geen toegang; vraag de beheerder, controleer de SSH-sleutel |
+| `key_locked` | – | `remoteProblemMessage("key_locked")` | de SSH-sleutel is vergrendeld; per platform een andere uitleg (Windows: Services) |
+| `not_found` | – | `remoteProblemMessage("not_found")` | het brein bestaat daar niet (meer); controleer de link |
+| `read_only` | – | `remoteProblemMessage("read_only")` | lezen kan, wijzigen niet; vraag om schrijfrechten |
+| `rejected` | – | `remoteProblemMessage("rejected")` | iemand deelde net; probeer het zo opnieuw |
+| `ssh_missing` | – | `remoteProblemMessage("ssh_missing")` | SSH ontbreekt; per platform een andere uitleg (Windows: Optionele onderdelen) |
+| `unknown` | – | `remoteProblemMessage("unknown")` | bijwerken lukte niet; opnieuw proberen, anders de beheerder |
+| `offline` | – | persoonlijk brein: `remoteProblemMessage("offline")`; gedeelde laag: `SHARED_LAYER_MESSAGES.offline` (`@bonzaiwork/policy`) | geen verbinding; het wordt gedeeld of bijgewerkt zodra je online bent |
+| `unreachable` | – | persoonlijk brein: `remoteProblemMessage("unreachable")`; gedeelde laag: `SYNC_MESSAGES.unreachableShared` | de server is niet bereikbaar; het gaat verder zodra hij terug is |
+| `config_changed` | – | `SYNC_MESSAGES.configChanged` | instellingen buiten BonzaiWork om veranderd; bijwerken gestopt, kies Herstellen |
+| `remote_changed` | – | `SYNC_MESSAGES.remoteChanged` | het brein wijst naar een andere plek; bijwerken gestopt, kies Herstellen |
+| `branch_changed` | – | `SYNC_MESSAGES.branchChanged` | het brein staat op een andere versie; bijwerken gestopt, kies Herstellen |
+| `history_rewritten` | – | `SYNC_MESSAGES.historyRewritten` | de gedeelde geschiedenis is herschreven; niets verstuurd, vraag de beheerder |
+| `conflict` | – (`conflictFiles`, `conflictBy`) | `SYNC_MESSAGES.conflict` | jij en een ander wijzigden hetzelfde; niets verloren, kies hoe verder |
+| `merging` | – (`conflictFiles`) | `SYNC_MESSAGES.merging` | beide versies staan in de notities; een chat voegt ze samen |
+| `merge_unfinished` | `count` | `SYNC_MESSAGES.mergeUnfinished(count)` | in `<count>` notities staan nog twee versies; opnieuw laten doen of zelf samenvoegen |
+| `secret` | `secrets: [{ path, reason, line }]` | `SYNC_MESSAGES.secret(hits)` | niet gedeeld: pad, soort en regel van wat op een wachtwoord of sleutel lijkt; één zin bij één bestand, een eigen bij meer |
+| `local_changes` | `paths` | `SYNC_MESSAGES.localChanges(files)` | bijwerken wacht: een lokale wijziging kan niet vastgelegd worden (alleen lezen of te groot) |
+| `not_a_file` | `paths` | `SYNC_MESSAGES.notAFile(links)` | bijwerken wacht: een notitie is een snelkoppeling geworden |
+| `incoming_refused` | `path`, `refusal` | `SYNC_MESSAGES.incomingRefused(path, refusal)` | bijwerken gestopt: wat binnenkwam (`INCOMING[refusal]`: wat en waarom) wordt niet overgenomen; bij `refusal: "excluded"` een eigen zin over een uitgesloten map |
+| `incoming_too_large` | `path`, `limitBytes` | `SYNC_MESSAGES.incomingTooLarge(path, limit)` | bijwerken gestopt: een binnenkomende notitie is groter dan `limitBytes` |
+| `incoming_over_local` | `path` | `SYNC_MESSAGES.incomingOverLocal(path)` | bijwerken wacht: een binnenkomende notitie komt op iets dat hier niet gedeeld wordt |
+| `keep_failed` | – | `SYNC_MESSAGES.keepFailed` | bijwerken wacht: van wat buiten BonzaiWork om veranderde kon geen kopie bewaard worden in `_bewaard` |
+| `keep_too_much` | `found: { files, bytes }`, `limit: { files, bytes }` | `SYNC_MESSAGES.keepTooMuch(found, limit)` | bijwerken wacht: meer gewijzigd dan in één keer bewaard wordt; eerst kopiëren, dan de laag opnieuw toevoegen |
+| `keep_unsafe_name` | `path` | `SYNC_MESSAGES.keepUnsafeName(path)` | bijwerken wacht: een bestandsnaam die niet veilig te bewaren is |
+| `keep_folder_in_place` | `path` | `SYNC_MESSAGES.keepFolderInPlace(path)` | bijwerken wacht: een map op de plek van een bestand van het team |
 
 `BrainStatus.notices`, met de zin in `warnings` op dezelfde plek. `folder` is relatief aan het persoonlijke brein
 (`kept_copies`) of aan de werkmap van het project (`kept_shared`, A28: wat buiten BonzaiWork om in de kopie van het
 team gewijzigd was; de laatste kopie, tot de server stopt).
 
-| `code` | Gegevens | Zin van de server nu (`warnings`) |
-|---|---|---|
-| `kept_copies` | `folder` | Wat niet gedeeld kon worden, staat bewaard in <folder>/ (alleen op deze laptop). |
-| `kept_shared` | `folder` | Wat je in de map van het team wijzigde, staat bewaard bij je eigen bestanden, in <folder>/. De teamkennis is weer zoals het team hem deelt. |
-| `not_restored` | – | Dit bestand zet BonzaiWork niet terug: het is geen gewone notitie, het staat in een map die niet gedeeld wordt, of het hoort bij je agent zelf (een skill, commando of instelling), en dat blijft zoals het op deze computer is. |
-| `not_reverted` | – | Deze beurt draait BonzaiWork niet terug: hij veranderde ook iets dat geen gewone notitie is, in een map staat die niet gedeeld wordt, of bij je agent zelf hoort, en dat blijft zoals het op deze computer is. Zet de notities een voor een terug. |
-| `revert_conflict` | – | Deze beurt is niet zomaar terug te draaien: er is daarna nog aan dezelfde notities gewerkt. Zet de notities een voor een terug. |
+| `code` | Gegevens | Bron van de zin in de code (`warnings`) | Wat de zin zegt |
+|---|---|---|---|
+| `kept_copies` | `folder` | `SYNC_MESSAGES.keptCopies(folder)` | wat niet gedeeld kon worden, staat bewaard in `<folder>/`, alleen op deze laptop |
+| `kept_shared` | `folder` | `SYNC_MESSAGES.keptShared(folder)` | wat in de map van het team wijzigde, staat bij de eigen bestanden in `<folder>/`; de teamkennis is weer zoals het team hem deelt |
+| `not_restored` | – | `SYNC_MESSAGES.notRestored` | dit bestand wordt niet teruggezet (geen gewone notitie, niet gedeelde map of van de agent zelf) |
+| `not_reverted` | – | `SYNC_MESSAGES.notReverted` | deze beurt wordt niet teruggedraaid om hetzelfde; zet de notities een voor een terug |
+| `revert_conflict` | – | `SYNC_MESSAGES.revertConflict` | daarna is nog aan dezelfde notities gewerkt; zet ze een voor een terug |
 
 De job van "Gedeelde laag toevoegen" (`problem`) en "Verbinding testen" (`problem`) hadden al een code; deze zinnen
 van de server zijn in fase 7 veranderd, de codes niet:
 
-| Route en veld | Code | Zin van de server nu |
-|---|---|---|
-| `jobs/:jobId` `problem` | `read_only` | De plek van je team laat BonzaiWork niet schrijven; vraag je beheerder om schrijfrechten. (A14: een lege plek die het inrichten weigert) |
-| `jobs/:jobId` `problem` | `unknown` | Ophalen lukte niet. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder. |
-| `check-remote` `problem` | `offline` | Er is geen verbinding. Controleer of je online bent. |
-| `check-remote` `problem` | `unreachable` | De server van dit brein is niet bereikbaar. |
-| `check-remote` `problem` | `unknown` | De link testen lukte niet. Controleer de link en probeer het opnieuw. |
+| Route en veld | Code | Bron van de zin in de code | Wat de zin zegt |
+|---|---|---|---|
+| `jobs/:jobId` `problem` | `read_only` | `fetchProblemMessage("read_only")` | de plek van het team laat BonzaiWork niet schrijven (A14: een lege plek die het inrichten weigert) |
+| `jobs/:jobId` `problem` | `unknown` | `fetchProblemMessage("unknown")` | ophalen lukte niet; opnieuw proberen, anders de beheerder |
+| `check-remote` `problem` | `offline` | `checkProblemMessage("offline")` (`fetchProblemMessage`, `SHARED_LAYER_MESSAGES.fetchOffline`) | geen verbinding; controleer of je online bent |
+| `check-remote` `problem` | `unreachable` | `checkProblemMessage("unreachable")` (`SHARED_LAYER_MESSAGES.fetchUnreachable`) | de server is niet bereikbaar |
+| `check-remote` `problem` | `unknown` | `checkProblemMessage("unknown")` | de link testen lukte niet; controleer de link |
 
 `history` `kind` (B1.5, A9, A34). Persoonlijk brein: uit wat BonzaiWork zelf in de vastlegging zet (een vastlegging
 van vóór fase 7 heeft geen soort). Gedeelde laag: uit de vaste titels; wat naar het team gaat, is niet veranderd.
