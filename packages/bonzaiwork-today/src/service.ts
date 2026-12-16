@@ -66,6 +66,9 @@ const MEETINGS_EVERY_MS = 5 * 60_000;
 const MEETING_HORIZON_MS = 8 * 24 * 60 * 60_000;
 const OFF: ConnectorStatus = { state: "off", detail: null, checkedAt: null };
 
+/** The own list of a project: `taken.md` in its werkmap in the personal brain (T4, A6). */
+const ownListOf = (project: Pick<Project, "folder">): string => `${project.folder}/${TODO_FILE}`;
+
 type Scan = { brains: BrainFolder[]; projects: Project[]; todos: Todo[]; handles: string[]; cleanup: CleanupCandidate[]; inbox: InboxEntry[] };
 
 /**
@@ -234,9 +237,9 @@ export function createTodayService(deps: TodayDeps) {
     const found = await scan();
     const personal = found.brains.find((brain) => brain.kind === "personal");
     const project = input.projectId && input.projectId !== personal?.id ? found.projects.find((entry) => entry.id === input.projectId) : null;
-    if (project === undefined) throw new TodayError(404, "project_not_found", "Dat project staat niet op deze laptop.");
+    if (project === undefined) throw new TodayError(404, "project_not_found", "Dit project heeft geen eigen takenlijst in Mijn agent.");
     if (!personal) throw new TodayError(409, "no_personal_brain", "Je agent is er nog niet, dus er is nog geen plek voor deze taak.");
-    const file = project ? `${project.folder.replace(/\/+$/, "")}/${TODO_FILE}` : TODO_FILE;
+    const file = project ? ownListOf(project) : TODO_FILE;
     const written = await addTodo(personal, { text, owner: input.owner?.trim() || null, due: input.due, dueKind: input.due ? input.dueKind ?? "deadline" : null }, file);
     if (!written.ok) throw new TodayError(409, written.reason, written.reason === "read_only" ? "Dit brein is alleen-lezen." : "De taak kon niet worden opgeslagen.");
     await deps.changed(personal.id);
@@ -289,7 +292,7 @@ export function createTodayService(deps: TodayDeps) {
     const layer = found.brains.find((entry) => entry.id === projectId && entry.kind === "project");
     if (!project?.shared || !layer) throw new TodayError(409, "no_layer", "Dit project wordt niet gedeeld met een team.");
     if (todo.done) throw new TodayError(409, "not_open", "Een afgevinkte taak wordt niet gedeeld.");
-    if (todo.path !== `${project.folder.replace(/\/+$/, "")}/${TODO_FILE}`) throw new TodayError(409, "not_in_list", "Alleen een taak uit de eigen takenlijst van het project kan zo gedeeld worden; deel de rest via /delen.");
+    if (todo.path !== ownListOf(project)) throw new TodayError(409, "not_in_list", "Alleen een taak uit de eigen takenlijst van het project kan zo gedeeld worden; deel de rest via /delen.");
     if (todo.text.length > TODO_TEXT_MAX) throw new TodayError(409, "refused_too_long", "Deze taak is te lang om zo te delen; deel haar via /delen.");
     const team = await readTeam(layer.root);
     const mine = new Set(ownHandles({ handle: settings().handle, author: deps.author(), teams: team }));
@@ -347,7 +350,7 @@ export function createTodayService(deps: TodayDeps) {
   async function startFocus(todoId: string, chatId: string | null): Promise<{ focus: Focus; chat: ChatStart }> {
     const { todo, found } = await findTodo(todoId);
     // The chat runs in the project's werkmap: an own to-do of a project is named from there (K1).
-    const folder = todo.layer === "own" ? found.projects.find((entry) => entry.id === todo.projectId)?.folder.replace(/\/+$/, "") : undefined;
+    const folder = todo.layer === "own" ? found.projects.find((entry) => entry.id === todo.projectId)?.folder : undefined;
     const path = folder && todo.path.startsWith(`${folder}/`) ? todo.path.slice(folder.length + 1) : todo.path;
     const step = store.state.steps[todoId];
     const focus: Focus = store.state.focus?.todoId === todoId

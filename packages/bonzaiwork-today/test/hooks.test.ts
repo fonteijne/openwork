@@ -293,7 +293,8 @@ describe("taken over de breinen (plan §2)", () => {
     expect(shares).toEqual([]);
     expect(changed).toEqual(["ws-mijn", "ws-mijn", "ws-mijn", "ws-mijn"]);
 
-    expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", projectId: "ws-onbekend" })).body).toMatchObject({ code: "project_not_found" });
+    // A project without a werkmap in Mijn agent: the sentence says that, not that it is not on this laptop (N5).
+    expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", projectId: "ws-onbekend" })).body).toMatchObject({ code: "project_not_found", userMessage: "Dit project heeft geen eigen takenlijst in Mijn agent." });
     expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", projectId: "ws-onbekend" })).status).toBe(404);
     expect((await call("POST", "/bonzaiwork/today/todos", { text: "x", due: "morgen" })).status).toBe(400);
     expect((await call("POST", "/bonzaiwork/today/todos", { text: "  " })).body).toMatchObject({ code: "invalid_todo" });
