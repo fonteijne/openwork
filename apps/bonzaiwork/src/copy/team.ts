@@ -123,7 +123,7 @@ export const teamCopy = {
    * Before anything goes to the team without a name (A37, A46): the short sentence beside the button that fills it
    * in. The code `author_missing` has its sentence in `copy.errors.server`.
    */
-  authorFirst: "Vul eerst je naam en e-mailadres in. Die ziet je team bij wat je deelt.",
+  authorFirst: "Vul eerst je naam en e-mailadres in. Die ziet je team bij wat je deelt of terugzet.",
   authorAction: "Naam invullen",
   /** A to-do the team's filter refuses, when ticking or sharing it: a chat with the agent to change it (A59, A60). */
   askAgent: "Vraag de agent",

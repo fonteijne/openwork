@@ -421,7 +421,7 @@ describe("Project · Brein van Mijn agent", { timeout: 30_000 }, () => {
     // De ander is de gebruiker zelf op een ander apparaat: geen collega, en de notitie bij haar naam (A31).
     expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).toContain(copy.attention.brain.conflict);
     expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).not.toMatch(/collega|\.md/);
-    expect(copy.brain.keptApart("Klantmails")).toBe("Je versie staat apart als 'Klantmails (jouw versie)'. Je agent gebruikt weer de andere versie.");
+    expect(copy.brain.keptApart("Klantmails")).toBe("Je eigen kopie staat apart als 'Klantmails (jouw versie)'. Je agent werkt verder met de versie van je andere apparaat.");
   });
 });
 
@@ -459,7 +459,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => document.querySelector(`[data-testid="brain-history-own"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-own");
     expect(items.some((item) => item.textContent?.includes(copy.brain.revertTurn))).toBe(false);
-    const note = items.find((item) => item.textContent?.startsWith(copy.brain.restoreNoteNamed("")));
+    const note = items.find((item) => item.textContent?.endsWith(copy.brain.restoreNoteNamed("").trim()));
     act(() => note?.click());
     await until(() => restore.mock.calls.length > 0);
     expect(restore.mock.calls[0]?.[0]).toBe("p-mijn-brein");

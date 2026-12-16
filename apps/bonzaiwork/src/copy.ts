@@ -204,7 +204,7 @@ export const copy = {
       group: "Voor jou en Taken",
       enable: "Je agent werkt op Voor jou en Taken",
       onPage: "Taken, mail en de dagelijkse rondes",
-      killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
+      killed: "Uitgezet door je beheerder; alleen die kan het aanzetten.",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
       sources: "Koppelingen",
       calendar: "Outlook-agenda",
@@ -217,7 +217,7 @@ export const copy = {
       commandEmpty: "Niet ingesteld",
       model: "Model voor de rondes",
       modelRequired: "Vul de naam van een model in.",
-      handle: `Jouw @naam in de ${TEAM_KNOWLEDGE} van je teams`,
+      handle: "Je naam in taken van het team",
       handleFound: (names: string) => `Herkend als ${names}`,
       handleEmpty: "Uit team.md of je naam",
       hours: "Werktijd",
@@ -353,8 +353,8 @@ export const copy = {
       deny: "Weigeren",
       allowed: "Toegestaan",
       denied: "Geweigerd",
-      reversible: "terug te draaien",
-      notReversible: "niet terug te draaien",
+      reversible: "ongedaan te maken",
+      notReversible: "niet ongedaan te maken",
     },
     question: {
       answer: "Beantwoorden",
@@ -492,7 +492,7 @@ export const copy = {
     nameTaken: "Er is al een project met deze naam, misschien bij de gearchiveerde. Kies een andere naam.",
     // Where a new project starts from: in view, above the link (G31).
     sourceNew: "Leeg project",
-    sourceTeam: "Van je team",
+    sourceTeam: `Met ${TEAM_KNOWLEDGE}`,
     team: {
       empty: `Op deze link staat nog niets. BonzaiWork richt er de ${TEAM_KNOWLEDGE} in.`,
     },
@@ -1178,7 +1178,7 @@ export const copy = {
       group: "Dromen",
       enable: "Je agent droomt 's nachts",
       about: "Elke nacht leest je agent de gesprekken van die dag, in al je projecten. Wat daaruit blijkt over jou en over hoe je agent moet werken, komt als voorstel op Voor jou. Pas na jouw klik staat het in USER.md of SOUL.md.",
-      killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
+      killed: "Uitgezet door je beheerder; alleen die kan het aanzetten.",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
       read: "Gelezen",
       readUntil: (when: string) => `Gesprekken tot ${when}`,
@@ -1224,8 +1224,8 @@ export const copy = {
     mergeChatTitle: "Versies samenvoegen",
     mergingTitle: "Beide versies staan in de notities",
     /** After "Bewaar mijn versie apart": where the own version is, and which one the agent uses (A31). */
-    keptApart: (note: string) => `Je versie staat apart als '${note} (jouw versie)'. Je agent gebruikt weer de andere versie.`,
-    keptApartAll: "Je versie staat apart, met '(jouw versie)' achter de naam. Je agent gebruikt weer de andere versie.",
+    keptApart: (note: string) => `Je eigen kopie staat apart als '${note} (jouw versie)'. Je agent werkt verder met de versie van je andere apparaat.`,
+    keptApartAll: "Je eigen kopie staat apart, met '(jouw versie)' achter de naam. Je agent werkt verder met de versie van je andere apparaat.",
     // Preference card (§7.3).
     proposalTitle: "Toevoegen aan je voorkeuren",
     proposalAdd: "Toevoegen",
@@ -1247,7 +1247,7 @@ export const copy = {
       empty: "Plak eerst de link van je team",
       untested: "Test eerst de link: druk op Enter",
       testing: "Bezig met testen…",
-      failed: "De link werkt nog niet",
+      failed: "Eerst moet de link werken",
       host: "Vertrouw eerst de server",
     },
     // Settings (§8.2).
@@ -1308,14 +1308,14 @@ export const copy = {
     privateRepoUnlinkLocked: "Ontkoppelen kan nog niet in deze versie",
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
-    restoreNoteNamed: (note: string) => `Zet deze notitie terug: ${note}`,
+    restoreNoteNamed: (note: string) => `${note} terugzetten naar vóór deze wijziging`,
     openChat: "Open het gesprek",
     /** A whole turn is undone, one note is put back (W13); each keeps its own word in the toast (A33, DESIGN.md C2). */
     revertTurn: "Maak deze wijziging ongedaan",
     restored: "Teruggezet",
     reverted: "Ongedaan gemaakt",
     // Author (app settings).
-    authorTitle: "Naam in de geschiedenis",
+    authorTitle: "Naam die je team ziet",
     authorName: "Naam",
     authorEmail: "E-mail",
     authorSaved: "Opgeslagen",
@@ -1355,7 +1355,7 @@ export const copy = {
       label: "Actie nodig",
       openBrain: `${TEAM_KNOWLEDGE_TITLE} openen`,
       openPersonal: "Mijn agent openen",
-      conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`} · er is niets verloren · gesprekken werken gewoon door`,
+      conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`}. Er is niets verloren en je gesprekken werken gewoon door.`,
       mergingState: "Beide versies staan in de notities · nog samen te voegen",
       merging: "Samenvoegen gestart",
       repairing: "Hersteld",
@@ -1548,7 +1548,7 @@ export const copy = {
         `Niet gedeeld: in ${outcome.note ?? "een notitie"} staat iets wat op een wachtwoord of sleutel lijkt. Vraag de agent het weg te halen en deel opnieuw.`,
       not_clean: `Niet gedeeld: de ${TEAM_KNOWLEDGE} van dit project kon niet worden bijgewerkt. Kijk bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`,
       /** A lock, not a failure (A41, DESIGN.md C5): who can change it. */
-      read_only: "Niet gedeeld: je mag niet rechtstreeks naar het team van dit project delen. De beheerder van het team kan dat aanzetten.",
+      read_only: "Niet gedeeld: je mag niets delen met het team van dit project. De beheerder van het team kan dat aanzetten.",
       no_access: "Niet gedeeld: BonzaiWork heeft geen toegang tot het team van dit project. De beheerder van het team kan je toegang geven.",
       /** No button to let the agent merge (besluit C7): the sentence says what to do. */
       conflict: (outcome: ShareProblemData) =>

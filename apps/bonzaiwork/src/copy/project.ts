@@ -58,8 +58,8 @@ export const projectCopy = {
     on: (project: string) => `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met het team van ${project}.`,
     off: `Geen ${TEAM_KNOWLEDGE}: dit project ontvangt niets van een team en deelt niets.`,
     /** In "Nieuw project", under the choice where it starts from. */
-    newLine: `Van je team: dit project ontvangt de ${TEAM_KNOWLEDGE} van je team en deelt er op jouw verzoek mee.`,
-    newLineEmpty: `Leeg project: zonder ${TEAM_KNOWLEDGE}. Je kunt die later toevoegen.`,
+    newLine: `Ontvangt de ${TEAM_KNOWLEDGE} van je team en deelt er op jouw verzoek mee.`,
+    newLineEmpty: `Zonder ${TEAM_KNOWLEDGE}; die kun je later toevoegen.`,
   },
 
   /** The question the newest session left open, as a link under the pills. */
@@ -162,7 +162,7 @@ export const projectCopy = {
     youMarker: "jij",
     roles: { owner: "Eigenaar", member: "Lid" },
     add: "Teamleden uitnodigen",
-    addLocked: "Teamleden uitnodigen kan nog niet in deze versie van de app.",
+    addLocked: "Kan nog niet in deze versie",
     lockedMark: "Vergrendeld",
     loadFailed: "Leden laden lukt nu niet.",
     retry: "Opnieuw proberen",

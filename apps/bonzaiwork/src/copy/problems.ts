@@ -21,7 +21,7 @@ export function pick<T>(table: Readonly<Record<string, T>>, code: string | null 
   return code !== null && code !== undefined && Object.hasOwn(table, code) ? (table[code] ?? null) : null;
 }
 
-const ACCESS_LOCKED = "Je toegang tot de server van je team staat op slot op deze computer. Ontgrendel hem, of vraag je beheerder om hulp.";
+const ACCESS_LOCKED = "Je toegang tot de server van je team staat op slot op deze computer. Vraag je beheerder om je toegang te ontgrendelen.";
 const MISSING_PART = "Op deze computer ontbreekt een onderdeel waarmee BonzaiWork de server van je team bereikt. Vraag je beheerder om hulp.";
 
 export const problemCopy = {
