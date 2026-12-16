@@ -463,11 +463,11 @@ vergrendeld met de reden (DESIGN.md P4).
 Een project is een werkmap in het persoonlijke brein (`<Mijn agent>/10 Projects/<map>/`); de app maakt hem met
 `POST project-folder` en daarna de workspace met de upstream-route `POST /workspaces/local`. Een beurt in een
 werkmap komt in de geschiedenis van het persoonlijke brein. De gedeelde laag van een project is een brein van
-soort `shared` (tot fase 8 heette die soort `project`; G37): een kloon in de eigen map van de app (`<userData>/bonzaiwork/shared/<workspaceId>/`) die alleen
+soort `shared`: een kloon in de eigen map van de app (`<userData>/bonzaiwork/shared/<workspaceId>/`) die alleen
 ontvangt. Hij heeft het workspace-id van de werkmap; zijn `path` is de kloon, die de app nooit toont of opent.
 
 ```ts
-type BrainKind = "shared" | "personal";        // G37: de gedeelde laag (teamkennis) heette eerder "project"
+type BrainKind = "shared" | "personal";
 type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict"
   | "read_only" | "local_only" | "error";
 type BrainStatus = {
@@ -672,7 +672,7 @@ Schermafbeeldingen: `screenshots/brein-*.png`. Beheer van een gedeeld brein:
 
 Server: `packages/bonzaiwork-today/src/hooks.ts`; UI-client: `apps/bonzaiwork/src/backend/live/today.ts`. Elke taak
 heeft `layer` (`"own"`: in het persoonlijke brein, in de wortel of in de werkmap van een project; `"shared"`: in
-`taken.md` van de gedeelde laag) en `projectId` (het project; `null`: Mijn agent zelf). `brainKind` (ook in `cleanup`) is `"personal"` of `"shared"` (de gedeelde laag; tot fase 8 `"project"`, G37). Een eigen taak van een
+`taken.md` van de gedeelde laag) en `projectId` (het project; `null`: Mijn agent zelf). `brainKind` (ook in `cleanup`) is `"personal"` of `"shared"` (de gedeelde laag). Een eigen taak van een
 project staat in `10 Projects/<map>/taken.md` en heeft als `brainId` het persoonlijke brein. Alle routes behalve de
 GET vragen de sleutel van de host; `403 read_only` op een apparaat dat alleen mag lezen.
 

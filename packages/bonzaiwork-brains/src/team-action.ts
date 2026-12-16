@@ -25,8 +25,7 @@ export type TeamActionsHost = {
 /** How often an action reads the team's text again and applies itself again when the team changed the file (A2). */
 export const TEAM_ACTION_ATTEMPTS = 3;
 
-type Failure = TeamActionFailure;
-const failure = (reason: Failure["reason"], problem: TeamActionProblem | null = null, path: string | null = null, line: number | null = null): Failure => ({ ok: false, reason, problem, path, line });
+const failure = (reason: TeamActionFailure["reason"], problem: TeamActionProblem | null = null, path: string | null = null, line: number | null = null): TeamActionFailure => ({ ok: false, reason, problem, path, line });
 
 /** A problem of `sendToTeam` as the problem of an action: the four the app names, anything else `other`. */
 const problemOf = (problem: ShareProblem): TeamActionProblem =>
@@ -38,7 +37,7 @@ const problemOf = (problem: ShareProblem): TeamActionProblem =>
  * deliberately says more: an invisible sign or whitespace the user cannot see is `hidden_characters` with its line,
  * also in an own line (on a card only in a line of the team), and code for Obsidian is `content`.
  */
-function refusalOf(problem: NoteProblem): Failure {
+function refusalOf(problem: NoteProblem): TeamActionFailure {
   if (problem.problem === "hidden_characters" || problem.problem === "whitespace") return failure("refused", "hidden_characters", problem.path, problem.line);
   if (problem.problem === "obsidian") return failure("refused", "content", problem.path);
   const outcome = noteOutcome(problem);
@@ -53,7 +52,7 @@ type Planned = { team: TeamPath; content: string; scope: NonNullable<CheckedNote
  * what the team has at the path (`teamBase`), the path rule, `apply` on the team's text, and the rules of the notes
  * (`notesProblems`) on what would be written.
  */
-async function plan(layer: BrainSync, action: TeamAction): Promise<Planned | Failure> {
+async function plan(layer: BrainSync, action: TeamAction): Promise<Planned | TeamActionFailure> {
   const path = action.path;
   const [team] = await layer.teamBase([path]) ?? [];
   if (!team) return failure("failed");

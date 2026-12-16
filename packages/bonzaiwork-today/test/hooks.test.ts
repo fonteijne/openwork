@@ -4,12 +4,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { PROJECTS_FOLDER, SHARED_FOLDER, type TeamActionSkip } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER, type TeamAction, type TeamActionResult, type TeamActionSkip } from "@bonzaiwork/policy";
 
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
 import { TODAY_TOOLS } from "../src/mcp.ts";
-import { createTodayHooks, type TeamAction, type TeamActionResult, type TodayHooks, type TodayHost } from "../src/hooks.ts";
+import { createTodayHooks, type TodayHooks, type TodayHost } from "../src/hooks.ts";
 import { readView } from "../src/read.ts";
 import { TEAM_TODO_REFUSAL } from "../src/service.ts";
 import type { Todo, TodayView } from "../src/types.ts";

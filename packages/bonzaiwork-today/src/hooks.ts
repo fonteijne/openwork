@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
+
 import { AGENT_PREFIX, roundSpecs, type RoundSpec } from "./agent.ts";
 import { createMs365, type Ms365 } from "./connectors.ts";
 import { ASKING_TOOLS, handleTodayMcp, MCP_SERVER_NAME } from "./mcp.ts";
@@ -9,7 +11,6 @@ import type { BrainFolder } from "./scan.ts";
 import { createTodayService, TodayError, type Author, type TodayService } from "./service.ts";
 import { TodayStore } from "./store.ts";
 import type { AgentRound, BrainKind, Project } from "./types.ts";
-import type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
 
 /**
  * openwork-server hooks for Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md). The host type
@@ -27,9 +28,6 @@ export type TodayHost = {
 
 export type TodayRoute = { method: string; path: string; auth: "none" | "client" | "host-token"; handle: (request: Request, params: Record<string, string>) => Promise<Response> };
 export type TodayPermission = { action: string; resource: string; effect: "allow" | "deny" | "ask" };
-
-/** An action on a project's shared layer without a card (fase 6): the types are the brains' too (`@bonzaiwork/policy`). */
-export type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {

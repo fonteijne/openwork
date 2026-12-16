@@ -272,21 +272,17 @@ export function createSharing(host: SharingHost) {
    * new proposal of its chat replaced it, its layer went, or it no longer passes the rules at the start. One that can
    * still go and that the user approved (`approved`, kept in `shares.json`, also from an earlier run) never goes without
    * a copy: its version goes to the werkmap with `keep()` (without one it stays here, as with every outcome, D10) and it
-   * ends as `failed` with `why`, an outcome the user sees. With `explain` (the rules at the start, G89) an open one the
-   * user never approved ends as `failed` with `why` too, without its notes and without a copy (the card could not show
-   * them as they are), so that its card does not vanish without a word; it lapses like any outcome. Anything else goes,
-   * without a copy: one the user never approved, or an outcome that ran its time.
+   * ends as `failed` with `why`, an outcome the user sees. Anything else goes, without a copy: one the user never
+   * approved, or an outcome that ran its time.
    * Every proposal is taken off the list before anything is awaited, so that it can leave only once.
    */
-  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, ShareFailure]>, explain = false): Promise<void> {
+  async function retire(leaving: ReadonlyArray<readonly [ShareProposal, ShareFailure]>): Promise<void> {
     const kept: ShareProposal[] = [];
     for (const [share, why] of leaving) {
       approvals.delete(share.id);
       sent.delete(share.id);
       if (share.approved && (share.state === "open" || share.state === "waiting")) {
         kept.push(put({ ...share, state: "failed", outcome: { ...outcomeOf(true), ...why } }));
-      } else if (explain && share.state === "open") {
-        put({ ...share, notes: [], state: "failed", outcome: { ...outcomeOf(false), ...why } });
       } else {
         shares = shares.filter((candidate) => candidate.id !== share.id);
       }
@@ -379,7 +375,12 @@ export function createSharing(host: SharingHost) {
         if (why) failing.push([share, why]);
       }
       for (const [share] of failing) host.log("warn", "a share proposal in shares.json does not pass the checks; it ends as failed (with a copy when it was approved)", { share: share.id });
-      await retire(failing, true);
+      // One the user never approved does not vanish without a word either (G89): it ends as `failed` with `why`, without
+      // its notes and without a copy (the card could not show them as they are), and lapses like any outcome.
+      for (const [share, why] of failing) {
+        if (!share.approved) put({ ...share, notes: [], state: "failed", outcome: { ...outcomeOf(false), ...why } });
+      }
+      await retire(failing.filter(([share]) => share.approved));
       await prune();
       await save();
     },
