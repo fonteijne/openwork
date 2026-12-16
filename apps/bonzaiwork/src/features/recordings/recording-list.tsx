@@ -39,13 +39,10 @@ export function recordingMeta(recording: Recording, projectName: string | null |
  */
 export function RecordingsLocked(props: { className?: string }) {
   return (
-    <div className={cn("flex flex-col items-start gap-3 rounded-shell bg-surface-soft px-6 py-6", props.className)} data-testid="recordings-locked">
-      <span className="flex items-center gap-2 text-lg font-semibold text-foreground">
-        <Lock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        {t.locked}
-      </span>
-      <p className="max-w-prose text-base text-muted-foreground">{t.lockedBody}</p>
-    </div>
+    <p className={cn("flex items-center gap-2 rounded-shell bg-surface-soft px-6 py-6 text-base text-foreground", props.className)} data-testid="recordings-locked">
+      <Lock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {t.locked}
+    </p>
   );
 }
 

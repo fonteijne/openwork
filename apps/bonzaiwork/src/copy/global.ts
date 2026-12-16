@@ -26,9 +26,8 @@ export const globalCopy = {
     failed: "Opnames laden lukt nu niet",
     failedBody: "Controleer of BonzaiWork nog draait en probeer het opnieuw.",
     retry: "Opnieuw proberen",
-    /** P4: visible, with a lock, why, and where it changes. */
-    locked: "Opnemen kan nog niet in deze versie",
-    lockedBody: "Zodra je server opnames ondersteunt, zie je hier je opnames met verslag en transcript. Vraag je beheerder wanneer dit komt.",
+    /** One line with the lock (P2, P4): what is not there yet, and who to ask. */
+    locked: "Opnemen kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
   },
 
   recording: {
