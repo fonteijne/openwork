@@ -387,6 +387,9 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     await render(demo(), "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.nothingOffered("gitlab.com"));
+    // The line above follows the card: a lock with who solves it, not a red "Actie nodig" (C5).
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toContain(copy.brain.states.waitsForAdmin);
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).not.toContain(copy.brain.states.error);
     expect(document.querySelector('[data-testid="host-key-open"]')).toBeNull();
   });
 
@@ -415,18 +418,13 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
 
   it("zet Nu bijwerken uit als bijwerken gestopt is, met de reden; zonder verbinding blijft hij aan om het opnieuw te proberen (review-d 7, M1)", async () => {
     window.history.replaceState({}, "", "/?brein=fout");
-    const backendStopped = demo();
-    await render(backendStopped, "p-offertes");
+    await render(demo(), "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-update-now"]') !== null);
     let update = document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]');
-    // On slot, but reachable: hover and focus show why, which a disabled button never does (P4).
-    expect(update?.getAttribute("aria-disabled")).toBe("true");
-    expect(update?.disabled).toBe(false);
-    expect(update?.getAttribute("aria-description")).toBe(copy.brain.tab.updateStopped);
-    const stoppedPrepare = vi.spyOn(backendStopped.brains, "prepare");
-    act(() => update?.click());
-    await settle(50);
-    expect(stoppedPrepare).not.toHaveBeenCalled();
+    // Locked like every locked button: a lock, the reason in the tooltip and for screen readers (P4).
+    expect(update?.disabled).toBe(true);
+    expect(update?.querySelector("svg.lucide-lock")).not.toBeNull();
+    expect(document.getElementById(update?.getAttribute("aria-describedby") ?? "")?.textContent).toBe(copy.brain.tab.updateStopped);
     act(() => root.unmount());
     root = createRoot(host);
     window.history.replaceState({}, "", "/?brein=offline");

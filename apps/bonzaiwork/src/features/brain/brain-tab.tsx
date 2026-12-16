@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, BookOpen, LoaderCircle, WifiOff } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, BookOpen, LoaderCircle, Lock, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useBrainHistory, useBrains, useStatus } from "~/backend/queries";
@@ -23,7 +23,8 @@ import { useBrainAction } from "./actions";
 import { BrainAttentionCard } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField, linkWaitReason, type LinkState } from "./link-field";
-import { brainChip, linkOf, teamOf } from "./model";
+import { useBrainChip } from "./host-key";
+import { linkOf, teamOf } from "./model";
 import { ProblemLine } from "./problem-line";
 import { ProjectHistories } from "./project-history";
 import { useAddShared } from "./use-add-shared";
@@ -102,7 +103,7 @@ function AddShared(props: { project: Project; readOnly: boolean }) {
 function StateLine(props: { brain: Brain }) {
   const history = useBrainHistory(props.brain.projectId);
   const team = useMemo(() => teamOf(history.data ?? []), [history.data]);
-  const chip = brainChip(props.brain.status);
+  const chip = useBrainChip(props.brain.status);
   const { status } = props.brain;
   // Without a connection the team knowledge says when it was last updated and that it goes on by itself (A23).
   if (status.kind === "shared" && status.state === "offline") {
@@ -243,31 +244,42 @@ function BrainOverview(props: { project: Project; brain: Brain; readOnly: boolea
   // (review-d 7, P4). Without a connection it stays on: once it is back, it is the way to try again now (M1).
   const updateOff = status.state === "error" ? copy.brain.tab.updateStopped : null;
   const updating = busy === "update" || status.state === "syncing";
+  const updateWhyId = useId();
   return (
     <>
       <TopBar
         actions={
           status.remote ? (
             <>
-              {/* Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist". */}
-              <Tooltip label={updateOff ?? copy.brain.tab.updateNow}>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  // Stopped: on slot but still reachable, so hover and focus show why (P4); a disabled button shows no tooltip.
-                  disabled={busy !== null || status.state === "conflict" || updating}
-                  aria-disabled={updateOff !== null ? true : undefined}
-                  className={updateOff !== null ? "cursor-not-allowed text-subtle-foreground hover:bg-transparent" : undefined}
-                  aria-description={updateOff ?? undefined}
-                  onClick={() => {
-                    if (updateOff === null) void run("update", () => brains.prepare(project.id, ""), copy.brain.updated);
-                  }}
-                  data-testid="brain-update-now"
-                >
-                  {updating ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <ArrowDownToLine />}
-                  {updating ? copy.brain.tab.updating : copy.brain.tab.updateNow}
-                </Button>
-              </Tooltip>
+              {updateOff !== null ? (
+                // Stopped: locked like every locked button in the app, a lock in its place (P4, as "Taak toevoegen"); a
+                // disabled button takes no pointer events, so the wrapper carries the tooltip and the description the reason.
+                <Tooltip label={updateOff}>
+                  <span className="inline-flex">
+                    <Button variant="quiet" size="sm" disabled aria-describedby={updateWhyId} data-testid="brain-update-now">
+                      <Lock />
+                      {copy.brain.tab.updateNow}
+                    </Button>
+                    <span id={updateWhyId} className="sr-only">
+                      {updateOff}
+                    </span>
+                  </span>
+                </Tooltip>
+              ) : (
+                // Off while it is already being brought up to date (A25); afterwards the state line says "Bijgewerkt zojuist".
+                <Tooltip label={copy.brain.tab.updateNow}>
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={busy !== null || status.state === "conflict" || updating}
+                    onClick={() => void run("update", () => brains.prepare(project.id, ""), copy.brain.updated)}
+                    data-testid="brain-update-now"
+                  >
+                    {updating ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <ArrowDownToLine />}
+                    {updating ? copy.brain.tab.updating : copy.brain.tab.updateNow}
+                  </Button>
+                </Tooltip>
+              )}
               {canShare && pendingShare ? (
                 <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => void run("share", () => brains.share(project.id), copy.brain.keptOwn)}>
                   <ArrowUpFromLine />

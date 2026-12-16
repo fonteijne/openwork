@@ -1238,6 +1238,9 @@ export const copy = {
       read_only: "Alleen lezen",
       local_only: "Alleen op deze computer",
       error: "Actie nodig",
+      /** A server with another code that nobody here can confirm (G96): the administrator first, or it is being checked. */
+      waitsForAdmin: "Wacht op je beheerder",
+      checking: "Wordt nagekeken",
     },
     retry: "Opnieuw proberen",
     updated: "Bijgewerkt",

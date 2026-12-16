@@ -5,12 +5,15 @@ import { ShieldQuestion } from "lucide-react";
 import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
 import type { BrainList, BrainStatus, HostKeys } from "~/backend/types";
+import type { ChipStatus } from "~/components/ui/chip";
 import { Button } from "~/components/ui/button";
 import { Dialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
+
+import { brainChip } from "./model";
 
 /** How long the app waits for the server's check of the keys before it says the sentence without codes (G96). */
 export const HOST_CHECK_WAIT_MS = 60_000;
@@ -49,6 +52,20 @@ export function useHostChange(status: BrainStatus | null): { sentence: string; k
       : { sentence: text.nothingOffered(hostKeys.host), keys: null, mode: "nothing" };
   }
   return gaveUp ? { sentence: problemCopy.status.sentences.host_changed, keys: null, mode: "unknown" } : { sentence: text.checking, keys: null, mode: "checking" };
+}
+
+/**
+ * The state as a chip, following the card (G96): a changed key that nobody here can confirm is a lock with who solves
+ * it, and one that is being checked is no failure either; everything else as `brainChip` says.
+ */
+export function useBrainChip(status: BrainStatus): { status: ChipStatus; label: string };
+export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; label: string } | null;
+export function useBrainChip(status: BrainStatus | null): { status: ChipStatus; label: string } | null {
+  const host = useHostChange(status);
+  if (!status) return null;
+  if (host?.mode === "nothing" || host?.mode === "unknown") return { status: "locked", label: copy.brain.states.waitsForAdmin };
+  if (host?.mode === "checking") return { status: "idle", label: copy.brain.states.checking };
+  return brainChip(status);
 }
 
 /** The codes of a server (its fingerprints) under a label: here, and for an unknown server when adding (link-field). */

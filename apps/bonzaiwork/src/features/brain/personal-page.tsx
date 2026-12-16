@@ -25,7 +25,8 @@ import { StateRows } from "./brain-tab";
 import { BrainAttentionCard, ProposalCards } from "./cards";
 import { HistorySection } from "./history";
 import { BrainLinkField } from "./link-field";
-import { attentionKind, brainChip, linkOf } from "./model";
+import { useBrainChip } from "./host-key";
+import { attentionKind, linkOf } from "./model";
 import { BrainPageSections, BrainSection } from "./section";
 import { SkillsSection } from "./skills-section";
 
@@ -232,7 +233,7 @@ function ChatsSection(props: { project: Project }) {
 function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly: boolean }) {
   const { brain } = props;
   const backend = useBackend();
-  const chip = brainChip(brain.status);
+  const chip = useBrainChip(brain.status);
   return (
     <>
       <div className="flex flex-col gap-4">

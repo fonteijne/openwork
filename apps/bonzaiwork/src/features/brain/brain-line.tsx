@@ -8,7 +8,7 @@ import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { href } from "~/lib/router";
 
-import { brainChip } from "./model";
+import { useBrainChip } from "./host-key";
 
 /**
  * The brain's state as one line for the Details column (brief §6: "Brein · bijgewerkt 2 min"):
@@ -19,8 +19,8 @@ import { brainChip } from "./model";
 export function BrainLine(props: { projectId: string; className?: string }) {
   const backend = useBackend();
   const brain = useBrain(props.projectId);
+  const chip = useBrainChip(brain?.status ?? null);
   if (!backend.capabilities.brains) return <Locked className={props.className}>{copy.brain.locked}</Locked>;
-  const chip = brain ? brainChip(brain.status) : null;
   return (
     <a
       href={href({ name: "project-brain", projectId: props.projectId })}
