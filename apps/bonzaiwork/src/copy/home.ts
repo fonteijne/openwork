@@ -15,7 +15,7 @@ export const homeCopy = {
     searchProject: "Zoek een project",
     noProjectMatch: "Geen project met deze naam",
     current: "Gekozen",
-    noProjects: "Een sessie hoort bij een project. Maak eerst een project aan.",
+    noProjects: "Een gesprek hoort bij een project. Maak eerst een project aan.",
     newProject: "Nieuw project",
     /** The attention cards: the page is "Voor jou", so the section says what the cards are. */
     waiting: "Wacht op jou",
@@ -33,7 +33,7 @@ export const homeCopy = {
     /** `/today` failed: the agent's sections are missing, not off. */
     agentFailed: "Je agent laden lukt nu niet: Start hier, je taken en je dag ontbreken.",
     /** The recent sessions failed: "Bezig" and "Terwijl je weg was" are missing. */
-    recentFailed: "Je recente sessies laden lukt nu niet.",
+    recentFailed: "Je recente gesprekken laden lukt nu niet.",
     retry: "Opnieuw proberen",
   },
 

@@ -30,7 +30,7 @@ export function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} en ${names.at(-1) ?? ""}`;
 }
 
-const PROJECT_REMOVE_BODY = "De map en alle bestanden blijven op je computer staan. Sessies en routines van dit project zie je hier niet meer.";
+const PROJECT_REMOVE_BODY = "De map en alle bestanden blijven op je computer staan. Gesprekken en routines van dit project zie je hier niet meer.";
 
 export const copy = {
   appName: "BonzaiWork",
@@ -47,7 +47,7 @@ export const copy = {
   nav: {
     projects: "Projecten",
     search: "Zoeken",
-    searchHint: "Zoek projecten, sessies en acties",
+    searchHint: "Zoek projecten, gesprekken en acties",
     back: "Terug",
   },
 
@@ -61,9 +61,11 @@ export const copy = {
     nothingWaiting: "Niets wacht op je",
     nothingWaitingNext: (when: string) => `Niets wacht op je · volgende routine ${when}`,
     /** The agent wants to read another brain (brains plan §5.2); the engine names no file. */
-    brainRead: "Een ander brein lezen",
+    brainRead: "Een ander project lezen",
     openRoutine: "Routine openen",
-    openBrain: "Brein openen",
+    /** The way to the brain that stopped: the team knowledge of a project, or Mijn agent (W1, W3). */
+    openBrain: `${TEAM_KNOWLEDGE_TITLE} openen`,
+    openPersonal: "Mijn agent openen",
     yourBrain: "Mijn agent",
     /** Under a routine run: a chat exists to open. */
     routineChat: "routine",
@@ -110,7 +112,7 @@ export const copy = {
     due: (date: string) => `vóór ${date}`,
     waitingUntil: (date: string) => `wacht tot ${date}`,
     parked: (count: number) => (count === 1 ? "1 geparkeerd" : `${count} geparkeerd`),
-    noKey: "Dit project heeft nog geen key of model; koppel er een om te starten.",
+    noKey: "Dit project heeft nog geen toegangscode of model; koppel er een om te starten.",
     focus: (title: string) => `Je was bezig met ${title}`,
     focusStop: "Stoppen",
     focusStopped: "Gestopt",
@@ -140,7 +142,7 @@ export const copy = {
     added: "Toegevoegd",
     add: {
       what: "Wat moet er gebeuren?",
-      brain: "Brein",
+      brain: "Project",
       personalBrain: "Mijn agent",
       date: "Datum",
       save: "Toevoegen",
@@ -201,7 +203,7 @@ export const copy = {
       onPage: "Taken, mail en de dagelijkse rondes",
       killed: "Uitgezet voor deze installatie · je beheerder zet dit aan",
       unavailable: "Nog niet in deze versie · werk BonzaiWork bij",
-      sources: "Bronnen",
+      sources: "Koppelingen",
       calendar: "Outlook-agenda",
       mail: "Outlook-mail",
       states: { off: "Uit", ok: "Werkt", not_configured: "Nog niet ingesteld", error: "Werkt niet" },
@@ -212,7 +214,7 @@ export const copy = {
       commandEmpty: "Niet ingesteld",
       model: "Model voor de rondes",
       modelRequired: "Vul de naam van een model in.",
-      handle: "Jouw @naam in gedeelde breinen",
+      handle: `Jouw @naam in de ${TEAM_KNOWLEDGE} van je teams`,
       handleFound: (names: string) => `Herkend als ${names}`,
       handleEmpty: "Uit team.md of je naam",
       hours: "Werktijd",
@@ -236,7 +238,7 @@ export const copy = {
     allProjects: "Alle projecten",
     newProject: "Nieuw project",
     status: {
-      locked: "Geen key",
+      locked: "Geen toegangscode",
       idle: "Klaar",
       /** The sidebar's short form: the project name keeps its room in the 256px column. */
       waitingShort: "Wacht",
@@ -281,7 +283,7 @@ export const copy = {
       toegang: "Toegang",
       weergave: "Weergave",
       agent: "Agent (Voor jou en Taken)",
-      breinen: "Breinen",
+      breinen: "Mijn agent",
       alle: "Alle projecten",
       technisch: "Technisch",
     },
@@ -358,22 +360,22 @@ export const copy = {
     },
     chatFailed: {
       title: (reason: string) => `Mislukt: ${reason}`,
-      retry: "Opnieuw",
+      retry: "Opnieuw proberen",
       /** The failure in the user's words after "Mislukt: " (T2, C6); never a vendor name (C3). */
       reason: {
-        key_missing: "dit project heeft nog geen key",
-        key_rejected: "de key van dit project is geweigerd",
-        budget_exceeded: "het budget van de key is op",
+        key_missing: "dit project heeft nog geen toegangscode",
+        key_rejected: "de toegangscode van dit project is geweigerd",
+        budget_exceeded: "het budget van de toegangscode is op",
         rate_limited: "te veel verzoeken tegelijk",
         litellm_unreachable: "de AI-dienst is niet bereikbaar",
-        model_unavailable: "het model is niet beschikbaar voor deze key",
+        model_unavailable: "het model is niet beschikbaar voor deze toegangscode",
         unknown: "het antwoord is mislukt",
       } satisfies Record<ChatErrorKind, string>,
       /** The fix next to "Opnieuw", where one exists (C6: what happened + the next action). */
       fix: {
-        key_missing: "Key koppelen",
-        key_rejected: "Key vervangen",
-        budget_exceeded: "Key bekijken",
+        key_missing: "Toegangscode koppelen",
+        key_rejected: "Toegangscode vervangen",
+        budget_exceeded: "Toegangscode bekijken",
         model_unavailable: "Ander model kiezen",
         rate_limited: null,
         litellm_unreachable: null,
@@ -387,7 +389,7 @@ export const copy = {
       runNow: "Nu uitvoeren",
       started: "Gestart",
       chooseModel: "Kies model",
-      linkKey: "Key koppelen",
+      linkKey: "Toegangscode koppelen",
     },
     brain: {
       /** Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31). */
@@ -395,7 +397,7 @@ export const copy = {
       error: "Bijwerken is gestopt",
       repair: "Herstellen",
       askAgent: "Vraag de agent",
-      askAgentTitle: "Brein herstellen",
+      askAgentTitle: "Notities herstellen",
       askAgentPrompt: (error: string) => `Het brein van dit project deelt niet meer. BonzaiWork meldt: "${error}"\n\nHerstel dit in de genoemde bestanden. Pas alleen aan wat nodig is en verwijder niets. Zeg daarna kort wat je veranderde. BonzaiWork controleert de notities opnieuw zodra je klaar bent en deelt het brein als alles klopt.`,
     },
     proposal: {
@@ -426,15 +428,15 @@ export const copy = {
   },
 
   keys: {
-    link: "Key koppelen",
-    unlinked: "Key ontkoppeld",
-    linkedToast: "Key gekoppeld",
-    show: "Key tonen",
-    hide: "Key verbergen",
-    projectMissing: "Dit project heeft nog geen key",
-    userMissing: "Er is nog geen key gekoppeld",
-    confirmUnlink: "Key ontkoppelen?",
-    confirmUnlinkBody: "Sessies en routines in dit project stoppen tot je een nieuwe key koppelt.",
+    link: "Toegangscode koppelen",
+    unlinked: "Toegangscode ontkoppeld",
+    linkedToast: "Toegangscode gekoppeld",
+    show: "Toegangscode tonen",
+    hide: "Toegangscode verbergen",
+    projectMissing: "Dit project heeft nog geen toegangscode",
+    userMissing: "Er is nog geen toegangscode gekoppeld",
+    confirmUnlink: "Toegangscode ontkoppelen?",
+    confirmUnlinkBody: "Gesprekken en routines in dit project stoppen tot je een nieuwe toegangscode koppelt.",
   },
 
   projects: {
@@ -460,8 +462,8 @@ export const copy = {
     removeBodyFor: (shared: boolean) => (shared ? `${PROJECT_REMOVE_BODY} De gedeelde laag van je team gaat van deze computer af. Bij je team verandert er niets.` : PROJECT_REMOVE_BODY),
     removeConfirm: "Uit BonzaiWork halen",
     removed: "Project uit BonzaiWork gehaald",
-    chats: (count: number) => (count === 1 ? "1 sessie" : `${count} sessies`),
-    noChats: "Nog geen sessies",
+    chats: (count: number) => (count === 1 ? "1 gesprek" : `${count} gesprekken`),
+    noChats: "Nog geen gesprekken",
     rowActions: "Projectacties",
     /** "4 sessies · 23 minuten geleden": the second line when nothing needs the person. */
     activity: (chats: string, when: string) => `${chats} · ${when}`,
@@ -548,7 +550,7 @@ export const copy = {
     groupName: "Naam van de groep",
     renameGroup: "Groep hernoemen",
     removeGroup: "Groep verwijderen",
-    removeGroupBody: "De sessies in deze groep blijven bestaan, zonder groep.",
+    removeGroupBody: "De gesprekken in deze groep blijven bestaan, zonder groep.",
     moveTo: "Verplaatsen naar groep",
     noGroup: "Geen groep",
     routineChat: "Gestart door een routine",
@@ -560,30 +562,31 @@ export const copy = {
   chat: {
     modelsMissing: "Er staat geen model aan in dit project",
     modelsPick: "Modellen kiezen",
-    actions: "Sessieacties",
+    actions: "Acties voor dit gesprek",
     rename: "Naam wijzigen",
     renamed: "Naam gewijzigd",
     pin: "Vastmaken",
     unpin: "Losmaken",
     archive: "Archiveren",
-    archived: "Sessie gearchiveerd",
+    archived: "Gesprek gearchiveerd",
     unarchive: "Terugzetten",
-    restored: "Sessie teruggezet",
+    restored: "Gesprek teruggezet",
     fork: "Kopie maken om verder te gaan",
     forked: "Kopie gemaakt",
     remove: "Verwijderen",
-    removeTitle: "Sessie verwijderen?",
-    removeBody: "Deze sessie en alle berichten verdwijnen definitief. Bestanden in de projectmap blijven staan.",
-    removeConfirm: "Sessie verwijderen",
-    removed: "Sessie verwijderd",
+    removeTitle: "Gesprek verwijderen?",
+    removeBody: "Dit gesprek en alle berichten verdwijnen definitief. Bestanden in de projectmap blijven staan.",
+    removeConfirm: "Gesprek verwijderen",
+    removed: "Gesprek verwijderd",
     composerPlaceholder: "Vraag iets of geef een opdracht",
     send: "Versturen",
     stop: "Stoppen",
     removeAttachment: (name: string) => `${name} verwijderen`,
     dropHere: "Laat los om toe te voegen aan je bericht",
     commandHint: "Kies met ↑↓, bevestig met ⏎",
-    skillBadge: "Skill",
-    commandBadge: "Commando",
+    /** In the slash menu (W19): how a werkwijze starts. */
+    skillBadge: "Agent kiest zelf",
+    commandBadge: "Jij typt hem",
     thinking: "Aan het denken",
     thought: "Nagedacht",
     technicalDetails: "Technische details",
@@ -591,19 +594,19 @@ export const copy = {
     output: "Uitvoer",
     forkFromHere: "Vanaf hier verder in een kopie",
     revertToHere: "Terugdraaien tot hier",
-    revertedBanner: "Een deel van deze sessie is teruggedraaid, inclusief bestandswijzigingen.",
+    revertedBanner: "Een deel van dit gesprek is teruggedraaid, inclusief bestandswijzigingen.",
     restore: "Herstellen",
     restored2: "Hersteld",
     reverted: "Teruggedraaid",
     jumpToLatest: "Naar nieuwste bericht",
     openSubtask: "Deeltaak openen",
-    loadFailed: "Deze sessie kon niet worden geladen.",
+    loadFailed: "Dit gesprek kon niet worden geladen.",
     sendFailed: "Je bericht is niet verstuurd.",
     /** The toast: that it did not go, and why (B1.6). */
     sendFailedWith: (reason: string) => `Je bericht is niet verstuurd. ${reason}`,
     /** On the failed-send toast of a first message: the same text and attachments again (C2). */
     resend: "Opnieuw versturen",
-    newChatFailed: "De sessie kon niet worden gestart.",
+    newChatFailed: "Het gesprek kon niet worden gestart.",
     retry: "Opnieuw proberen",
     reconnecting: "Verbinding herstellen…",
     /** One spoken sentence per turn change (a hidden live region; WCAG 4.1.3). */
@@ -625,7 +628,7 @@ export const copy = {
       /** `/delen` in a project without team knowledge (A40): why, and the way to add it. */
       shareLocked: "Dit project deelt nog niets met een team",
       shareLockedAction: `${TEAM_KNOWLEDGE_TITLE} toevoegen`,
-      noSkills: "Geen skills of commando's in dit project",
+      noSkills: "Geen werkwijzen in dit project",
       queued: "Wordt verstuurd zodra de agent klaar is",
       cancelQueued: "Annuleren",
     },
@@ -663,7 +666,7 @@ export const copy = {
       locked: "Ontgrendel het bestand en probeer het opnieuw",
       missing: "Controleer of het bestand nog bestaat",
       access: "Geef BonzaiWork toegang tot deze map",
-      signIn: (service: string | null) => (service ? `Log opnieuw in bij ${service}` : "Log opnieuw in bij de connectie"),
+      signIn: (service: string | null) => (service ? `Log opnieuw in bij ${service}` : "Log opnieuw in bij de koppeling"),
       timeout: "Probeer het later opnieuw",
       tooLarge: "Kies een kleiner bestand of een deel ervan",
     },
@@ -681,8 +684,8 @@ export const copy = {
       webfetch: "Een webpagina openen",
       websearch: "Op het web zoeken",
       external_directory: "Buiten de projectmap werken",
-      skill: "Een skill gebruiken",
-      mcp: "Een connectie gebruiken",
+      skill: "Een werkwijze gebruiken",
+      mcp: "Een koppeling gebruiken",
       task: "Een deeltaak starten",
       doom_loop: "Dezelfde stap blijven herhalen",
       gmail_create_draft_with_attachments: "Een concept met bijlagen maken in Gmail",
@@ -721,13 +724,14 @@ export const copy = {
     },
     runModeUnsupported: "Met de huidige engine vraagt de agent zelf per actie om toestemming. Een vaste werkwijze per project kan nog niet.",
     foldersUnsupported: "Met de huidige engine kan de agent ook buiten de projectmap lezen en schrijven. Een lijst met toegestane mappen werkt nog niet.",
+    // The tab with the name for the team and Mijn agent (W29).
     appSections: {
-      brains: "Breinen",
+      brains: "Mijn agent",
     },
     themes: { system: "Systeem", light: "Licht", dark: "Donker" },
     languageValue: "Nederlands",
     languageLocked: "Meer talen volgen later",
-    envHint: "Bijvoorbeeld tokens voor connecties. Waarden blijven op deze computer en zijn hier niet zichtbaar.",
+    envHint: "Bijvoorbeeld tokens voor koppelingen. Waarden blijven op deze computer en zijn hier niet zichtbaar.",
     envEmpty: "Nog geen variabelen",
     envKey: "Naam",
     /** An example name for a variable (B1.9). */
@@ -741,19 +745,19 @@ export const copy = {
     updates: "Updates",
     updatesLocked: "Automatisch bijwerken komt met de eerste ondertekende release",
     demoReset: "Demo opnieuw beginnen",
-    demoResetBody: "Alle voorbeeldprojecten, sessies en routines gaan terug naar de beginstand.",
+    demoResetBody: "Alle voorbeeldprojecten, gesprekken en routines gaan terug naar de beginstand.",
     readOnly: "Dit apparaat is alleen-lezen. Vraag de beheerder van deze computer om toegang.",
     /** The four groups of the project settings and the six of the app settings (brief §3). */
     groups: { project: "Project", agent: "Agent", toegang: "Toegang", brein: TEAM_KNOWLEDGE_TITLE, technisch: "Technisch" },
     groupsLabel: "Instellingen van dit project",
-    appGroups: { toegang: "Toegang", weergave: "Weergave", agent: "Agent (Voor jou en Taken)", breinen: "Breinen", alle: "Voor alle projecten", technisch: "Technisch" },
+    appGroups: { toegang: "Toegang", weergave: "Weergave", agent: "Agent (Voor jou en Taken)", breinen: "Mijn agent", alle: "Voor alle projecten", technisch: "Technisch" },
     appGroupsLabel: "App-instellingen",
-    keyAttention: "Geen key gekoppeld",
+    keyAttention: "Geen toegangscode gekoppeld",
     // Overzicht: one row per concern, the current state right, the group as link (S2, P1).
     overview: "Overzicht",
     overviewOpen: (group: string) => `${group} openen`,
     overviewRows: {
-      key: "Key",
+      key: "Toegangscode",
       usage: "Verbruik",
       runMode: "Wat de agent zelf mag",
       connections: "Koppelingen",
@@ -766,12 +770,8 @@ export const copy = {
     none: "Nog geen",
     lines: (count: number) => (count === 1 ? "1 regel" : `${count} regels`),
     changes: (count: number) => (count === 1 ? "1 wijziging" : `${count} wijzigingen`),
-    methodsCount: (skills: number, commands: number) => {
-      const parts: string[] = [];
-      if (skills) parts.push(skills === 1 ? "1 skill" : `${skills} skills`);
-      if (commands) parts.push(commands === 1 ? "1 commando" : `${commands} commando's`);
-      return parts.join(", ");
-    },
+    /** One count of werkwijzen (W19): how they start does not matter here. */
+    methodsCount: (skills: number, commands: number) => (skills + commands === 0 ? "" : skills + commands === 1 ? "1 werkwijze" : `${skills + commands} werkwijzen`),
     connectionsSummary: (connected: number, attention: number) => {
       const parts: string[] = [];
       if (connected) parts.push(connected === 1 ? "1 verbonden" : `${connected} verbonden`);
@@ -804,7 +804,7 @@ export const copy = {
     // Agent
     instructions: {
       title: "Instructies",
-      placeholder: "Wat moet de agent in elke sessie van dit project weten? Bijvoorbeeld: schrijf in de u-vorm, noem bedragen inclusief btw.",
+      placeholder: "Wat moet de agent in elk gesprek van dit project weten? Bijvoorbeeld: schrijf in de u-vorm, noem bedragen inclusief btw.",
       savedJustNow: "Opgeslagen zojuist",
       saving: "Opslaan…",
       unsaved: "Nog niet opgeslagen",
@@ -822,12 +822,12 @@ export const copy = {
       some: (chosen: number, total: number) => `${chosen} van ${total}`,
       none: "Geen",
       choose: "Kiezen",
-      allOfKey: "Alle modellen van de key",
+      allOfKey: "Alle modellen van de toegangscode",
       preferred: "Voorkeur",
       preferredOn: "Voorkeursmodellen aan",
       preferredDone: "Voorkeursmodellen aangezet",
-      noneHint: "Zet minstens één model aan om sessies te starten",
-      empty: "Deze key biedt nog geen modellen",
+      noneHint: "Zet minstens één model aan om gesprekken te starten",
+      empty: "Deze toegangscode biedt nog geen modellen",
       recheck: "Opnieuw controleren",
       rechecked: "Modellen opnieuw gecontroleerd",
       idLabel: (id: string) => `Technische naam: ${id}`,
@@ -835,8 +835,8 @@ export const copy = {
     methods: {
       title: "Werkwijzen",
       new: "Nieuwe werkwijze",
-      newSkill: "Skill: de agent kiest zelf wanneer",
-      newCommand: "Commando: jij typt /naam",
+      newSkill: "Werkwijze die de agent zelf kiest",
+      newCommand: "Werkwijze die jij typt met /naam",
       skillChip: "Agent kiest zelf",
       commandChip: commandNames,
       empty: "Nog geen werkwijzen in dit project",
@@ -845,8 +845,8 @@ export const copy = {
       readOnly: "Bewerken kan per project; hier zie je wat in alle projecten geldt",
       edit: "Bewerken",
       delete: "Verwijderen",
-      skillTitle: "Nieuwe skill",
-      commandTitle: "Nieuw commando",
+      skillTitle: "Nieuwe werkwijze",
+      commandTitle: "Nieuwe werkwijze om te typen",
       titleLabel: "Titel",
       titlePlaceholder: "Bijvoorbeeld Offerte schrijven",
       titleRequired: "Geef de werkwijze een titel.",
@@ -856,34 +856,34 @@ export const copy = {
       steps: "Stappen",
       stepsStarter: "1. Eerste stap\n2. Tweede stap\n",
       template: "Opdracht",
-      templateHint: "$ARGUMENTS wordt vervangen door wat je na het commando typt",
-      templateRequired: "Schrijf de opdracht van het commando.",
-      typed: (slug: string) => `Je typt /${slug} in de sessie`,
+      templateHint: "$ARGUMENTS wordt vervangen door wat je na /naam typt",
+      templateRequired: "Schrijf de opdracht van de werkwijze.",
+      typed: (slug: string) => `Je typt /${slug} in het gesprek`,
       saved: "Werkwijze opgeslagen",
       removeTitle: (title: string) => `${title} verwijderen?`,
-      removeBody: "De werkwijze verdwijnt uit dit project. Sessies die haar gebruikten blijven staan.",
+      removeBody: "De werkwijze verdwijnt uit dit project. Gesprekken die haar gebruikten blijven staan.",
       removed: "Werkwijze verwijderd",
     },
     // Toegang
     key: {
-      title: "Key",
-      label: "Key",
+      title: "Toegangscode",
+      label: "Toegangscode",
       placeholder: "sk-…",
-      link: "Key koppelen",
+      link: "Toegangscode koppelen",
       linked: (hint: string) => `Gekoppeld ${hint}`,
-      missing: "Geen key",
+      missing: "Geen toegangscode",
       replace: "Vervangen",
       unlink: "Ontkoppelen",
-      personal: "Persoonlijke key",
+      personal: "Persoonlijke toegangscode",
       personalOpen: "App-instellingen openen",
-      where: "Je kreeg de key van je beheerder",
-      more: "Meer bij de key",
+      where: "Je kreeg de toegangscode van je beheerder",
+      more: "Meer bij de toegangscode",
     },
     usage: {
       title: "Verbruik",
       thisMonth: "Deze maand",
       of: (spend: string, budget: string) => `${spend} van ${budget}`,
-      locked: "Verbruik per project komt beschikbaar zodra de app het bij de key kan opvragen",
+      locked: "Verbruik per project komt beschikbaar zodra de app het bij de toegangscode kan opvragen",
     },
     runMode: {
       title: "Wat de agent zelf mag",
@@ -950,8 +950,8 @@ export const copy = {
     app: {
       title: "Instellingen",
       access: "Toegang",
-      projectKeys: "Keys per project",
-      projectKeyOpen: (project: string) => `Key van ${project}`,
+      projectKeys: "Toegangscodes per project",
+      projectKeyOpen: (project: string) => `Toegangscode van ${project}`,
       appearance: "Weergave",
       theme: "Thema",
       language: "Taal",
@@ -988,7 +988,7 @@ export const copy = {
     and: "en",
     timezone: "Tijdzone",
     brains: "Projecten die deze routine zonder vragen mag lezen",
-    brainsHint: "Alleen lezen. Andere breinen vraagt de routine eerst aan jou, en dan wacht hij.",
+    brainsHint: "Alleen lezen. Andere projecten vraagt de routine eerst aan jou, en dan wacht hij.",
     never: "Nog niet gedraaid",
     paused: "Gepauzeerd",
     runNow: "Nu uitvoeren",
@@ -1002,10 +1002,10 @@ export const copy = {
     edit: "Bewerken",
     remove: "Verwijderen",
     removeTitle: (name: string) => `Routine ${name} verwijderen?`,
-    removeBody: "De routine en haar historie verdwijnen. Sessies die ze maakte blijven in het project staan.",
+    removeBody: "De routine en haar historie verdwijnen. Gesprekken die ze maakte blijven in het project staan.",
     removed: "Routine verwijderd",
     historyEmpty: "Deze routine heeft nog niet gedraaid",
-    openChat: "Sessie openen",
+    openChat: "Gesprek openen",
     needsAttention: "Heeft aandacht nodig",
     triggers: { scheduled: "Gepland", manual: "Handmatig", recovery: "Ingehaald" },
     runStatus: {
@@ -1076,9 +1076,9 @@ export const copy = {
     bug: "Er gaat iets mis",
     idea: "Ik heb een idee",
     bugLabel: "Wat ging er mis?",
-    bugPlaceholder: "Bijvoorbeeld: ik klikte op Versturen en de sessie bleef hangen.",
+    bugPlaceholder: "Bijvoorbeeld: ik klikte op Versturen en het gesprek bleef hangen.",
     ideaLabel: "Wat zou je willen?",
-    ideaPlaceholder: "Bijvoorbeeld: een knop om een sessie als PDF te bewaren.",
+    ideaPlaceholder: "Bijvoorbeeld: een knop om een gesprek als PDF te bewaren.",
     attachTitle: "Meesturen",
     screenshot: "Screenshot meesturen",
     screenshotAlt: "Screenshot van BonzaiWork",
@@ -1101,7 +1101,7 @@ export const copy = {
   palette: {
     goSettings: "Naar instellingen",
     toggleTheme: "Thema wisselen",
-    placeholder: "Zoek een sessie, project of actie, of typ wat je wilt doen",
+    placeholder: "Zoek een gesprek, project of actie, of typ wat je wilt doen",
     groups: {
       waiting: "Wacht op jou",
       busy: "Bezig",
@@ -1113,11 +1113,11 @@ export const copy = {
       actions: "Acties",
     },
     /** The typed intent when nothing matched: ⏎ starts a session with the query as its first message. */
-    startChat: (project: string) => `Begin een sessie in ${project}:`,
+    startChat: (project: string) => `Begin een gesprek in ${project}:`,
     /** Read to assistive tech on that row: "Begin een sessie in Offertes 2026: <query>". */
-    startChatLabel: (project: string, query: string) => `Begin een sessie in ${project}: ${query}`,
+    startChatLabel: (project: string, query: string) => `Begin een gesprek in ${project}: ${query}`,
     /** The intent row while the session is being made. */
-    starting: "Sessie wordt gestart",
+    starting: "Gesprek wordt gestart",
     /** State words on rows. */
     state: {
       question: "Vraag",
@@ -1129,7 +1129,7 @@ export const copy = {
     crumb: (parts: readonly string[]) => parts.join(" › "),
     /** Words a settings group answers to, so "connecties" finds Toegang. */
     settingsKeywords: {
-      toegang: ["key", "connecties", "toegang", "uitvoermodus", "mappen"],
+      toegang: ["toegangscode", "key", "koppelingen", "connecties", "toegang", "uitvoermodus", "mappen"],
       weergave: ["thema", "donker", "licht", "lettergrootte", "weergave"],
       agent: ["agent", "persoonlijke agent", "taken", "outlook", "mail", "dagplan", "rondes"],
       breinen: ["brein", "breinen", "kennis", "team"],
@@ -1185,7 +1185,7 @@ export const copy = {
     retry: "Opnieuw proberen",
     updated: "Bijgewerkt",
     updateSlow: "Bijwerken duurt even; het gaat op de achtergrond door.",
-    updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als de andere sessie klaar is.",
+    updateLater: "Nieuwe wijzigingen opgehaald. De map wordt bijgewerkt als het andere gesprek klaar is.",
     sharedDone: "Gedeeld",
     historyEmpty: "Nog geen wijzigingen.",
     historyEmptyProject: "Nog geen wijzigingen in dit project.",
@@ -1283,7 +1283,7 @@ export const copy = {
     privateRepoCloud: "Deze map synchroniseert al via een clouddienst",
     /** The menu item for one note (B1.6): one sentence with a place for its name. */
     restoreNoteNamed: (note: string) => `Zet deze notitie terug: ${note}`,
-    openChat: "Open de sessie",
+    openChat: "Open het gesprek",
     /** A whole turn is undone, one note is put back (W13); each keeps its own word in the toast (A33, DESIGN.md C2). */
     revertTurn: "Maak deze beurt ongedaan",
     restored: "Teruggezet",
@@ -1300,13 +1300,13 @@ export const copy = {
     personalOpen: "Openen",
     personalName: "Mijn agent",
     // Reading another brain (§5.2).
-    readTitle: (brain: string) => `Mag BonzaiWork in het brein ${brain} kijken?`,
+    readTitle: (brain: string) => `Mag BonzaiWork in het project ${brain} kijken?`,
     readBody: "Alleen lezen. Wat de AI gebruikt, komt met de bron erbij in dit project.",
-    readAlways: "Altijd in deze sessie",
-    reads: "Breinen die dit project zonder vragen mag raadplegen",
+    readAlways: "Altijd in dit gesprek",
+    reads: "Projecten die dit project zonder vragen mag raadplegen",
     readsHint: "Alleen lezen, met de bron erbij. Andere projecten vraagt de agent eerst aan jou.",
-    otherBrain: "een ander brein",
-    locked: "Breinen hebben een nieuwere versie van de app nodig.",
+    otherBrain: "een ander project",
+    locked: "Deze onderdelen hebben een nieuwere versie van de app nodig.",
     tab: {
       /** The accessible name of the tab's content. */
       label: `${TEAM_KNOWLEDGE_TITLE} van dit project`,
@@ -1321,8 +1321,9 @@ export const copy = {
     attention: {
       /** Names the card for assistive tech. */
       label: "Actie nodig",
-      openBrain: "Brein openen",
-      conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`} · er is niets verloren · sessies werken gewoon door`,
+      openBrain: `${TEAM_KNOWLEDGE_TITLE} openen`,
+      openPersonal: "Mijn agent openen",
+      conflictState: (files: number) => `${files === 1 ? "1 notitie" : `${files} notities`} · er is niets verloren · gesprekken werken gewoon door`,
       mergingState: "Beide versies staan in de notities · nog samen te voegen",
       merging: "Samenvoegen gestart",
       repairing: "Hersteld",
@@ -1585,13 +1586,13 @@ export const copy = {
     not_found: "Dit bestaat niet meer. Ververs de lijst.",
     /** The turn's failure as a sentence with its fix (T2, C3: never a routing name). */
     chat: {
-      key_missing: { text: "Dit project heeft nog geen key", action: "Key koppelen" },
-      key_rejected: { text: "De key van dit project is geweigerd", action: "Key vervangen" },
-      budget_exceeded: { text: "Het budget van de key is op", action: "Budget verhogen" },
-      rate_limited: { text: "De server krijgt even te veel verzoeken", action: "Opnieuw" },
-      litellm_unreachable: { text: "De server is niet bereikbaar", action: "Opnieuw" },
-      model_unavailable: { text: "Dit model is niet beschikbaar voor deze key", action: "Ander model kiezen" },
-      unknown: { text: "Het antwoord is mislukt", action: "Opnieuw" },
+      key_missing: { text: "Dit project heeft nog geen toegangscode", action: "Toegangscode koppelen" },
+      key_rejected: { text: "De toegangscode van dit project is geweigerd", action: "Toegangscode vervangen" },
+      budget_exceeded: { text: "Het budget van de toegangscode is op", action: "Budget verhogen" },
+      rate_limited: { text: "De server krijgt even te veel verzoeken", action: "Opnieuw proberen" },
+      litellm_unreachable: { text: "De server is niet bereikbaar", action: "Opnieuw proberen" },
+      model_unavailable: { text: "Dit model is niet beschikbaar voor deze toegangscode", action: "Ander model kiezen" },
+      unknown: { text: "Het antwoord is mislukt", action: "Opnieuw proberen" },
     } satisfies Record<ChatErrorKind, { text: string; action: string }>,
   },
 

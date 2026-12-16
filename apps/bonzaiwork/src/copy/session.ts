@@ -6,10 +6,10 @@
 import { FROM_TEAM_READ_ONLY } from "./problems";
 
 export const sessionCopy = {
-  untitled: "Nieuwe sessie",
+  untitled: "Nieuw gesprek",
   breadcrumb: "Waar je bent",
   renameHint: "Dubbelklik om de naam te wijzigen",
-  renameLabel: "Naam van de sessie",
+  renameLabel: "Naam van het gesprek",
   /** Who can see the session: the project's visibility; the chip opens the Leden tab. */
   visibility: {
     private: "Alleen jij",
@@ -20,19 +20,19 @@ export const sessionCopy = {
   unarchive: "Terugzetten",
   /** The session is not (or no longer) in the project. */
   missing: {
-    title: "Deze sessie bestaat niet meer",
+    title: "Dit gesprek bestaat niet meer",
     body: "Misschien is ze verwijderd of naar een ander project verplaatst.",
     toProject: "Naar het project",
     closeTab: "Tab sluiten",
   },
   /** The project's sessions did not load: nothing is known about this one yet. */
   loadFailed: {
-    title: "De sessies van dit project konden niet laden",
+    title: "De gesprekken van dit project konden niet laden",
     body: "Controleer de verbinding en probeer het opnieuw.",
     retry: "Opnieuw proberen",
   },
   tabs: {
-    label: "Onderdelen van de sessie",
+    label: "Onderdelen van het gesprek",
     answer: "Antwoord",
     sources: "Bronnen",
   },
@@ -43,7 +43,7 @@ export const sessionCopy = {
   /** "Jij · 14:12": who said it and when. */
   meta: (who: string, time: string) => `${who} · ${time}`,
   menu: {
-    label: "Sessieacties",
+    label: "Acties voor dit gesprek",
     model: "Model",
     agent: "Werkwijze",
     runMode: "Uitvoermodus",
@@ -51,12 +51,12 @@ export const sessionCopy = {
     runModeChanged: (mode: string) => `Uitvoermodus voor het hele project: ${mode}`,
     runModeLocked: "Uitvoermodus kun je hier niet wijzigen.",
     /** Model and werkwijze picked here hold for this session on this device (no server route stores them yet). */
-    deviceOnly: "Voor deze sessie, op dit apparaat",
+    deviceOnly: "Voor dit gesprek, op dit apparaat",
     noModels: "Geen modellen beschikbaar",
-    info: "Sessie-info",
+    info: "Over dit gesprek",
   },
   info: {
-    title: "Sessie-info",
+    title: "Over dit gesprek",
     status: "Status",
     model: "Model",
     started: "Gestart",
@@ -98,31 +98,31 @@ export const sessionCopy = {
       pptx: "PowerPoint",
       html: "Webpagina",
     },
-    delivered: "Wat deze sessie opleverde",
+    delivered: "Wat dit gesprek opleverde",
   },
   groupPlaceholder: "Bijv. Nieuwe klanten",
   sources: {
     title: "Bronnen bij dit antwoord",
     subtitle: "Bekijk waarop Bonzai de uitwerking heeft gebaseerd.",
-    empty: "Bij deze sessie zijn geen bronnen gebruikt.",
+    empty: "Bij dit gesprek zijn geen bronnen gebruikt.",
     kinds: {
-      file: "Projectdocument",
+      file: "Bestand",
       web: "Webpagina",
-      brain: "Brein",
+      brain: "Project",
     },
-    openDocument: "Open document",
+    openDocument: "Open notitie",
     openPage: "Open webpagina",
-    readFile: "Gelezen in deze sessie.",
-    wroteFile: "Geschreven of aangepast in deze sessie.",
+    readFile: "Gelezen in dit gesprek.",
+    wroteFile: "Geschreven of aangepast in dit gesprek.",
     searched: (query: string) => `Gezocht op het web naar ${query}.`,
-    fromBrain: (brain: string | null) => (brain ? `Uit het brein ${brain}.` : "Uit je persoonlijke brein."),
+    fromBrain: (brain: string | null) => (brain ? `Uit het project ${brain}.` : "Uit Mijn agent."),
     webSearch: "Zoekopdracht op het web",
   },
   composer: {
     placeholder: "Stel een vervolgvraag…",
     plus: "Toevoegen",
     addFile: "Bestand toevoegen",
-    useSkill: "Skill gebruiken",
+    useSkill: "Werkwijze gebruiken",
     mention: "Voeg context toe met @",
     mentionTitle: "Bestanden in dit project",
     noFiles: "Geen bestanden gevonden",

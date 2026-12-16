@@ -60,7 +60,7 @@ export function titleFrom(prompt: string): string {
   // Never cut in the middle of a phrase: a title does not end on "en", "voor" or "de" (A50).
   while (words.length > 1 && DANGLING.test(words.at(-1) ?? "")) words.pop();
   const title = words.join(" ").replace(/[,:;]$/, "");
-  if (!title) return "Nieuwe sessie";
+  if (!title) return "Nieuw gesprek";
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 

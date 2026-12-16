@@ -560,7 +560,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const chat: Chat = {
       id: newId("c"),
       projectId,
-      title: title ?? "Nieuwe sessie",
+      title: title ?? copy.ui2.session.untitled,
       untitled: !title,
       createdAt: now,
       updatedAt: now,

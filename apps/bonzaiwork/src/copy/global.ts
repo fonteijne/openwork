@@ -42,13 +42,13 @@ export const globalCopy = {
     assignNone: "Geen project",
     assigned: (name: string) => `Gekoppeld aan ${name}`,
     unassigned: "Losgekoppeld van het project",
-    startSession: "Start een sessie hierover",
+    startSession: "Start een gesprek hierover",
     startSessionNeedsProject: "Koppel het gesprek eerst aan een project",
     startSessionNeedsReport: "Wacht tot het verslag klaar is",
-    startSessionBlocked: "Dit project kan nog geen sessies starten: koppel eerst een key in Instellingen → Toegang",
+    startSessionBlocked: "Dit project kan nog geen gesprekken starten: koppel eerst een toegangscode in Instellingen → Toegang",
     startSessionNeedsModel: "Dit project heeft nog geen model: kies er een in de projectinstellingen onder Agent",
     startSessionArchived: "Het gekoppelde project is gearchiveerd: zet het terug of koppel het gesprek aan een ander project",
-    startFailed: "De sessie starten lukte niet.",
+    startFailed: "Het gesprek starten lukte niet.",
     /** "Gesprek: …" unless the meeting's own title already says so ("Gesprek met Sanne …"). */
     sessionTitle: (title: string) => (/^gesprek\b/i.test(title.trim()) ? title.trim() : `Gesprek: ${title.trim()}`),
     /** The first message of a session started from a recording; the report goes along as a Markdown file. */

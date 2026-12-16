@@ -66,7 +66,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   const { status } = brain;
   const kind = attentionKind(status);
   if (!kind) return null;
-  const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{copy.brain.attention.openBrain}</a>;
+  const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{status.kind === "personal" ? copy.brain.attention.openPersonal : copy.brain.attention.openBrain}</a>;
   const disabled = busy !== null;
 
   if (kind === "conflict") {

@@ -526,7 +526,7 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
       state={<Context project={project} at={item.at} extra={sentence} />}
       actions={
         <a href={target} className={linkClass(props.isFocal)}>
-          {copy.home.openBrain}
+          {props.brain?.status.kind === "personal" ? copy.home.openPersonal : copy.home.openBrain}
           <Kbd>⏎</Kbd>
         </a>
       }
