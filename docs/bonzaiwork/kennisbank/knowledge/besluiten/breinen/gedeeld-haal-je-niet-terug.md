@@ -1,10 +1,10 @@
 ---
 type: Decision
 title: "Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf"
-description: "Een gedeelde eigen taak komt niet terug in de eigen lijst en een gedeelde notitie gaat bij het team niet weg. De deelkaart en de bevestiging bij een taak zeggen dat vooraf, en wat wel kan. Werkbesluit van fase 7: de gebruiker bevestigt het bij het stoppunt."
+description: "Een gedeelde eigen taak komt niet terug in de eigen lijst en een gedeelde notitie gaat bij het team niet weg. De deelkaart en de bevestiging bij een taak zeggen dat vooraf, en wat wel kan. Werkbesluit van fase 7, op 16 december 2026 door de eigenaar bevestigd."
 tags: [breinen, delen, terugzetten, teksten]
 decision_id: delen-op-verzoek/P45
-decision_status: voorlopig
+decision_status: genomen
 sources:
   - id: besluiten
     resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
@@ -21,7 +21,7 @@ sources:
   - id: team
     resource: ../../../../../../apps/bonzaiwork/src/copy/team.ts
     title: "copy/team.ts"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Wat gedeeld is, haal je niet terug, en de app zegt dat vooraf
@@ -45,7 +45,7 @@ tester van fase 7 liep hier vast, en de reviewers wilden op de kaart zeggen of i
 ## Gevolgen
 
 - De zin staat in de tekstbestanden (`copy.share.lasting` en `copy/team.ts`).[^copy][^team]
-- De gebruiker bevestigt of wijzigt dit bij het stoppunt van fase 7.[^afwijkingen]
+- Bevestigd door de eigenaar op 16 december 2026: blijft zoals gebouwd.[^afwijkingen]
 
 ## Niet gekozen
 

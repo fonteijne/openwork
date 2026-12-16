@@ -1,10 +1,10 @@
 ---
 type: Decision
 title: "Geen knop \"Laat de agent samenvoegen\" bij een conflict na delen"
-description: "Bij een deelvoorstel dat niet gedeeld kon worden omdat het team er intussen iets anders van maakte, blijft de zin dat de gebruiker de agent kan vragen beide samen te voegen; er komt geen knop. Werkbesluit van fase 7: de gebruiker bevestigt het bij het stoppunt."
+description: "Bij een deelvoorstel dat niet gedeeld kon worden omdat het team er intussen iets anders van maakte, blijft de zin dat de gebruiker de agent kan vragen beide samen te voegen; er komt geen knop. Werkbesluit van fase 7, op 16 december 2026 door de eigenaar bevestigd."
 tags: [breinen, delen, conflict, teksten]
 decision_id: delen-op-verzoek/P50
-decision_status: voorlopig
+decision_status: genomen
 sources:
   - id: besluiten
     resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
@@ -15,7 +15,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Geen knop "Laat de agent samenvoegen" bij een conflict na delen
@@ -36,7 +36,7 @@ er gaat niets naar het team als een collega een van de notities wijzigde.
 - Een conflict op een nieuwe notitie zegt dat het team er intussen een met die naam heeft; de eigen versie staat bewaard
   in de werkmap.
 - Hulp bij samenvoegen valt na de MVP.[^afwijkingen]
-- De gebruiker bevestigt of wijzigt dit bij het stoppunt van fase 7.
+- Bevestigd door de eigenaar op 16 december 2026: blijft zoals gebouwd.[^afwijkingen]
 
 ## Niet gekozen
 

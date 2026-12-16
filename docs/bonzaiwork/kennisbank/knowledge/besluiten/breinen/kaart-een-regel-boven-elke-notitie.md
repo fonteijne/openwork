@@ -1,10 +1,10 @@
 ---
 type: Decision
 title: "Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven"
-description: "Boven elke notitie op de deelkaart staat één regel die zegt wat het is en waar het bij het team komt, met het pad klein eronder; er komt geen tweede, opgemaakte weergave. Werkbesluit van fase 7: de gebruiker bevestigt het bij het stoppunt."
+description: "Boven elke notitie op de deelkaart staat één regel die zegt wat het is en waar het bij het team komt, met het pad klein eronder; er komt geen tweede, opgemaakte weergave. Werkbesluit van fase 7, op 16 december 2026 door de eigenaar bevestigd."
 tags: [breinen, delen, kaart, teksten]
 decision_id: delen-op-verzoek/P44
-decision_status: voorlopig
+decision_status: genomen
 sources:
   - id: besluiten
     resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
@@ -18,7 +18,7 @@ sources:
   - id: copy
     resource: ../../../../../../apps/bonzaiwork/src/copy.ts
     title: "copy.ts, share.noteWhat"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Op de deelkaart houdt de letterlijke tekst het enige blok, met één regel in gewone woorden erboven
@@ -43,7 +43,7 @@ ziet, is wat er gaat ([Wat op de kaart staat, is wat er gaat](kaart-toont-wat-er
   aanpassen zonder code.[^copy]
 - De regel zegt niets over wat er gaat; dat doet alleen de tekst eronder. Een fout in de regel kan dus niet veranderen wat
   er naar het team gaat.
-- De gebruiker bevestigt of wijzigt dit bij het stoppunt van fase 7.[^afwijkingen]
+- Bevestigd door de eigenaar op 16 december 2026: blijft zoals gebouwd.[^afwijkingen]
 
 ## Niet gekozen
 

@@ -1,10 +1,10 @@
 ---
 type: Decision
 title: "Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam"
-description: "Wie de gesprekken en bestanden van een project ziet (Alleen jij of Met je team) en waar gedeelde notities heen gaan (de teamkennis) heten elk anders en hebben elk één regel uitleg. 'Met je team' staat overal op slot. Werkbesluit van fase 7: de gebruiker bevestigt het bij het stoppunt."
+description: "Wie de gesprekken en bestanden van een project ziet (Alleen jij of Met je team) en waar gedeelde notities heen gaan (de teamkennis) heten elk anders en hebben elk één regel uitleg. 'Met je team' staat overal op slot. Werkbesluit van fase 7, op 16 december 2026 door de eigenaar bevestigd."
 tags: [breinen, delen, projecten, teksten]
 decision_id: delen-op-verzoek/P46
-decision_status: voorlopig
+decision_status: genomen
 sources:
   - id: besluiten
     resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
@@ -18,7 +18,7 @@ sources:
   - id: project
     resource: ../../../../../../apps/bonzaiwork/src/copy/project.ts
     title: "copy/project.ts, visibility en teamKnowledge"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-code, at: 2026-12-16T20:14:01.642Z}
 status: draft
 ---
 # Wie een project ziet en de teamkennis zijn twee dingen, elk met een eigen naam
@@ -43,7 +43,7 @@ met team" op slot; alleen de demo liet het aanzetten, met een team waarvan de ge
 
 - Gesprekken zijn in het nieuwe model altijd privé; de keuze die in beeld stond, deed live niets.[^werklijst]
 - Nieuw project, Leden en de kop gebruiken dezelfde twee namen ([De BonzaiWork-app](../../architectuur/ui-app.md)).
-- De gebruiker kiest bij het stoppunt van fase 7: zo houden, of de keuze weghalen tot uitnodigen bestaat.[^afwijkingen]
+- De eigenaar koos op 16 december 2026 voor zo houden; de keuze weghalen tot uitnodigen bestaat is niet nodig.[^afwijkingen]
 
 ## Niet gekozen
 
