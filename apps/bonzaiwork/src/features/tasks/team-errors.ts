@@ -26,10 +26,22 @@ export function teamErrorText(error: unknown, action?: TeamAction): string {
   return errorText(error);
 }
 
+const has = (codes: ReadonlySet<string>, error: unknown) => error instanceof BackendError && codes.has(error.code);
+
+/** Codes where the team's filter refused the text: the agent can change the to-do (A59). */
+const TEXT_REFUSALS: ReadonlySet<string> = new Set(["refused_secret", "refused_hidden_characters", "refused_content", "refused"]);
+/** Codes where a line cannot go to the team as it is: the share dialog says why and offers to change it (A60). */
+const LINE_REFUSALS: ReadonlySet<string> = new Set([...TEXT_REFUSALS, "refused_too_long", "not_in_list", "not_open", "no_layer"]);
+/** Codes after which trying again can help (A62). */
+const RETRYABLE: ReadonlySet<string> = new Set(["offline", "share_failed"]);
+
+export const isTextRefusal = (error: unknown): boolean => has(TEXT_REFUSALS, error);
+export const isLineRefusal = (error: unknown): boolean => has(LINE_REFUSALS, error);
+export const isRetryable = (error: unknown): boolean => has(RETRYABLE, error);
+
 /** The failure as a toast, with "Opnieuw proberen" when trying again can help (A62). */
 export function teamErrorToast(error: unknown, action: TeamAction, again?: () => void): void {
-  const retryable = error instanceof BackendError && copy.team.retryable.includes(error.code);
-  toast(teamErrorText(error, action), { tone: "error", action: retryable && again ? { label: copy.team.retry, onClick: again } : undefined });
+  toast(teamErrorText(error, action), { tone: "error", action: isRetryable(error) && again ? { label: copy.team.retry, onClick: again } : undefined });
 }
 
 /** The team's list changed under the click: the app reads it again (uitwerking §5). */

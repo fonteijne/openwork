@@ -3,11 +3,11 @@ import { useMemo, useRef, useState } from "react";
 
 import { useBackend } from "~/backend/context";
 import { useBrains, useRefreshToday } from "~/backend/queries";
-import { BackendError, type Todo } from "~/backend/types";
+import type { Todo } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
-import { isTodoChanged, teamErrorToast } from "./team-errors";
+import { isLineRefusal, isTodoChanged, teamErrorToast } from "./team-errors";
 
 /** The projects with a shared layer, from the brains list (a layer is a brain of kind `project`). */
 export function useLayeredProjects(): ReadonlySet<string> {
@@ -29,13 +29,6 @@ export function useSharePreview(todoId: string | null) {
     staleTime: 0,
     gcTime: 0,
   });
-}
-
-/** Codes where the line itself cannot go as it is: the dialog says why and offers to change the to-do (A60). */
-const REFUSALS = new Set(["refused_secret", "refused_hidden_characters", "refused_too_long", "refused_content", "refused", "not_in_list", "not_open", "no_layer"]);
-
-export function isShareRefusal(error: unknown): boolean {
-  return error instanceof BackendError && REFUSALS.has(error.code);
 }
 
 /**
@@ -60,7 +53,7 @@ export function useShareTodo() {
       await refresh();
       return { ok: true };
     } catch (failure) {
-      if (isShareRefusal(failure)) return { ok: false, refused: failure };
+      if (isLineRefusal(failure)) return { ok: false, refused: failure };
       // Changed here is the own line (it is not the team's yet): say so in those words.
       if (isTodoChanged(failure)) {
         toast(copy.team.share.changed, { tone: "error" });

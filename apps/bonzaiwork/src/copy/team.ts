@@ -103,8 +103,6 @@ export const teamCopy = {
     },
   } satisfies Record<"tick" | "share" | "restore", Partial<Record<string, string>>>,
 
-  /** Codes after which trying again can help: the toast then offers it (A62). */
-  retryable: ["offline", "share_failed"] as readonly string[],
   retry: "Opnieuw proberen",
   /**
    * Before anything goes to the team without a name (A37, A46): the short sentence beside the button that fills it

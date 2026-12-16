@@ -3,12 +3,12 @@ import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
 import { useRefreshToday } from "~/backend/queries";
-import { BackendError, type TodoLayer } from "~/backend/types";
+import type { TodoLayer } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
 import { useTodayAction } from "../today/today-action";
-import { isListStale, teamErrorText, useAuthorMissing } from "./team-errors";
+import { isListStale, isRetryable, isTextRefusal, teamErrorText, useAuthorMissing } from "./team-errors";
 
 /**
  * Ticking a to-do of the team (fase 6, T1): the row shows the new state at once, with "Ongedaan maken",
@@ -71,18 +71,14 @@ export function dismissTeamTickFailure(todoId: string) {
   useTickStore.setState((state) => ({ failures: Object.fromEntries(Object.entries(state.failures).filter(([id]) => id !== todoId)) }));
 }
 
-/** Codes where the team's filter refused the text: the agent can change the to-do (A59). */
-const REFUSED = new Set(["refused_secret", "refused_hidden_characters", "refused_content", "refused"]);
-
 function failureOf(tick: TeamTick, error: unknown): TeamTickFailure {
-  const code = error instanceof BackendError ? error.code : null;
   return {
     todoId: tick.todoId,
     text: tick.text,
     done: tick.done,
     sentence: teamErrorText(error, "tick"),
-    askAgent: code !== null && REFUSED.has(code),
-    retry: code !== null && copy.team.retryable.includes(code),
+    askAgent: isTextRefusal(error),
+    retry: isRetryable(error),
   };
 }
 
