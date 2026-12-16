@@ -28,7 +28,7 @@ import {
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, startModel, useAttention, useProjects, useRecentChats, useRefreshAttention, useRoutines, useStatus } from "~/backend/queries";
-import type { AttentionItem, Chat, Project, Routine } from "~/backend/types";
+import type { AttentionItem, Project, Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Command, CommandFooter, CommandGroup, CommandInput, CommandItem, CommandList } from "~/components/ui/command";

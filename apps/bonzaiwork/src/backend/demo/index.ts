@@ -32,7 +32,7 @@ import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, writeLocalJso
 import { createDemoToday } from "./today";
 import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
-import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, titleFrom, type Step } from "./replies";
+import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
@@ -66,8 +66,6 @@ const CAPABILITIES: Capabilities = {
   links: "server",
   harness: true,
 };
-
-const MIN = 60_000;
 
 /** The text of a message's text parts. */
 const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");

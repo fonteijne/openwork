@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
+import type { Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 
 import { attentionKey, awayRows, lastUserText, nextRoutine } from "./model";
 

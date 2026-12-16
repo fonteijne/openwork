@@ -42,7 +42,7 @@ import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
 import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { copy } from "~/copy";
-import { readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
+import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
  * The live backend: the local OpenWork server the desktop shell starts, its
