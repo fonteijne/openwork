@@ -1,12 +1,6 @@
 # Teksten van BonzaiWork: wat de UX-expert en de eigenaar nu moeten weten
 
-Nagekeken op commit `a46278b54`. Er loopt nog een laatste kleine ronde aan de app. Wat die verandert staat hier niet
-als gedaan; waar het raakt, staat erbij dat het nog loopt. Die ronde doet onder meer: het knopje "Delen" onder het
-invoerveld alleen waar delen kan, de opdracht "Vraag de agent" bij iets als een wachtwoord zonder de zin van de server,
-de melding "bewaard in je eigen opslag" op Mijn agent, een nieuwe naam voor de groep taken zonder datum, de demo
-zonder naam bij "Naam invullen", dezelfde zin bij "Ontkoppelen", de woorden voor tijd ("zojuist", "gisteren") in de
-tekstbestanden, "Alles tonen" tegenover "Hele notitie tonen", "de link van je team" tegenover "de link die je van je
-beheerder kreeg", en het woord "brein" in de opdracht die de app aan de agent geeft.
+Nagekeken op commit `a4b9898ca`. De laatste ronde aan de app is verwerkt.
 
 Wie de teksten naloopt, doet dat zonder code te lezen. De eigenaar vindt in deel 3 de besluiten die nog bij hem liggen.
 
@@ -45,12 +39,12 @@ laatste kolom zegt waar het op één plek vastligt, of waar nog een afwijking st
 
 | Woord | Wat het betekent | Verving | Waar het vastligt, en wat er nog afwijkt |
 |---|---|---|---|
-| teamkennis | Wat een project van zijn team ontvangt en waarin gedeeld wordt | gedeelde laag, brein, teambrein, gedeelde map, plek | De constante `TEAM_KNOWLEDGE` (en `TEAM_KNOWLEDGE_TITLE` aan het begin van een zin) in `copy/problems.ts`; wijzig je die, dan volgt elke zin. Nog afwijkend: "deze plek" in een paar zinnen over toegang (`copy/problems.ts`), "Het brein van dit project" in de opdracht die de app aan de agent geeft (loopt in de laatste ronde), en de instellingen van een project zeggen in de zinnen van de server "bij Brein" (zie deel 4) |
-| Mijn agent | De persoonlijke agent en zijn pagina | persoonlijk brein, persoonlijke agent | Geen constante. In een zin "je agent". Nog afwijkend: "Jouw agent" in het gebruikersmenu (`copy/shell.ts`) en "Je agent" als kop van de rij op Mijn agent (`copy.ts`) |
+| teamkennis | Wat een project van zijn team ontvangt en waarin gedeeld wordt | gedeelde laag, brein, teambrein, gedeelde map, plek | De constante `TEAM_KNOWLEDGE` (en `TEAM_KNOWLEDGE_TITLE` aan het begin van een zin) in `copy/problems.ts`; wijzig je die, dan volgt elke zin. De zinnen over toegang zeggen nu "via deze link" en "op deze link" in plaats van "deze plek" (`copy/problems.ts`), en de opdracht die de app aan de agent geeft zegt "het team" en geen "brein" meer (`attention.brain.askAgentPrompt` in `copy.ts`). Nog afwijkend: de instellingen van een project heten in de zinnen van de server "bij Brein" (zie deel 4), en bij Eigen opslag staat "deze plek" nog voor de opslag zelf (`copy.ts`) |
+| Mijn agent | De persoonlijke agent en zijn pagina | persoonlijk brein, persoonlijke agent | Geen constante. In een zin "je agent". Het gebruikersmenu zegt nu "Mijn agent" (`copy/shell.ts`). Nog afwijkend: "Je agent" als kop van de rij op Mijn agent (`personal.label` in `copy.ts`) |
 | de agent | De helper die het werk doet | de AI, Bonzai, AI-engine | Geen constante. Nog afwijkend: de afzender in het gesprek heet nog "Bonzai" (`copy/session.ts`) |
 | gesprek | Een chat met de agent | sessie, chat, beurt | Geen constante; "Nieuw gesprek", tabblad Gesprekken, "Open gesprekken". In beeld komt "sessie" niet meer voor |
 | opname | Een opgenomen vergadering | gesprek (in de zijbalk) | Geen constante; "Opnames", ook in het adres |
-| notitie, bestand | Notitie is wat de agent schrijft en wat gedeeld wordt; bestand is de rest | document | Geen constante. Nog afwijkend: "Toon document" en "Verberg document" in de kop van een gesprek (`copy/session.ts`) |
+| notitie, bestand | Notitie is wat de agent schrijft en wat gedeeld wordt; bestand is de rest | document | Geen constante. De kop van een gesprek zegt nu "Toon bestand" en "Verberg bestand", en het paneel heet "Geopend bestand" (`copy/session.ts`). In de tekstbestanden staat "document" alleen nog in opmerkingen |
 | takenlijst | De lijst met taken van het team | "Taken" als notitie | `share.noteRef.todos` en `brain.history.todoList` in `copy.ts` |
 | afvinken, afgevinkt | Een taak als gedaan markeren | klaar, afgerond | `today.done` en `today.doneToast` in `copy.ts` |
 | delen | Alles wat naar het team gaat | sturen, versturen, Share | `share` in `copy.ts` en `team.share` in `copy/team.ts`. Wie een project ziet heet bewust niet "delen" |
@@ -68,7 +62,9 @@ laatste kolom zegt waar het op één plek vastligt, of waar nog een afwijking st
 | toevoegen, inrichten, bijwerken | Teamkennis toevoegen; bij een lege plek inrichten; daarna bijwerken | ophalen, synchroniseren | `brain.shared` in `copy.ts` en `fetch` en `status` in `copy/problems.ts` |
 | Project maken | Een project beginnen | Begin, Maak een project aan, Project aanmaken | `newProject.create`, `creating`, `created` in `copy/global.ts` ("Nieuw project" blijft de ingang) |
 | Opnieuw proberen | Dezelfde actie nog eens | Opnieuw | Op ongeveer twintig plekken, steeds die twee woorden. "Opnieuw testen", "Opnieuw toevoegen" en "Opnieuw inrichten" zijn andere handelingen |
-| de link die je van je beheerder kreeg | Wie de link naar teamkennis geeft | de link van je team | Meestal gelijk; "de link van je team" staat nog in de tekst bij Teamkennis weghalen (`brain.shared.removeBody`; loopt in de laatste ronde) |
+| de link die je van je beheerder kreeg | Wie de link naar teamkennis geeft | de link van je team | Overal gelijk. Ook de tekst bij Teamkennis weghalen zegt het nu zo (`brain.shared.removeBody` in `copy.ts`); "de link van je team" staat nergens meer |
+| Zonder datum of over meer dan 30 dagen | De groep open taken zonder datum, of met een datum verder weg dan 30 dagen | Zonder datum of later | `unlisted` in `copy/home.ts`; "Later" heeft zo één betekenis |
+| Alles tonen, Hele notitie tonen | Alles tonen klapt een ingeklapte notitie op de deelkaart open; Hele notitie tonen laat bij één notitie ook de regels zien die niet veranderden | (niets) | `share.showAll` en `share.showWhole` in `copy.ts`. Nog afwijkend: twee namen voor "toon meer", elk met een eigen tegenhanger ("Minder tonen", "Alleen wijzigingen tonen"). De ronde veranderde ze niet; de UX-expert beslist |
 | AI voor dit project | Welk model een project gebruikt | Standaardmodel, Eerste beschikbare model | `newProject.model` in `copy.ts`. Het woord "model" staat nog op de plekken waar je modellen aan- of uitzet; de UX-expert kan het houden of vervangen |
 | server vertrouwen | Een nieuwe server van het team accepteren | vingerafdruk klopt | `brain.hostConfirm` en `brain.host` in `copy.ts`; de code zelf staat achter "Technische details" |
 
@@ -83,7 +79,7 @@ worden omgedraaid. De eigenaar bevestigt of wijzigt ze bij het stoppunt van fase
 | C2 Wat gedeeld is, haal je niet terug | De deelkaart en de bevestiging bij een taak zeggen vooraf dat terughalen niet kan, en wat wel kan: later aanpassen, een notitie terugzetten naar een eerdere versie | Een actie "Terug naar mijn lijst" voor een taak, of "Weghalen bij het team" voor een notitie. Beide horen na de MVP | De tester liep hierop vast, voordat de zin er stond. In de drie laatste rondes geen rij meer over |
 | C3 Wie het project ziet en waar gedeelde notities heen gaan | Twee dingen met elk een eigen naam en één regel: "Alleen jij" / "Met je team" (staat op slot) en "Teamkennis". De kop toont beide. De demo laat de keuze niet meer aanzetten, en heeft geen project of opname met het team meer | Het advies van de werklijst: de keuze weghalen tot uitnodigen bestaat. De regie koos bewust voor houden met slot, omdat weghalen een zichtbare verandering is | In de laatste ronden kwam er geen rij meer over de twee namen en het slot ("Alleen jij" heeft een persoon als pictogram). Open bleef de reden: die staat alleen in een tooltip, en de zin "Je gesprekken en bestanden ziet alleen jij" zegt niet dat wat je deelt naar het team gaat |
 | C4 Het woord "teamkennis" | Overal "teamkennis", uit één constante. "Met teamkennis" noemt waar een nieuw project vandaan komt | "teambrein" (sluit aan bij "brein" elders), of "kennis van je team" (lang, maar gewoon) | In de laatste rondes hielden de reviewers het woord aan in hun lijst "woorden voor hetzelfde". In de eerste ronde had één reviewer "teambrein" gesuggereerd |
-| C5 Mijn agent houdt twee pagina's | Eén naam, verwijzingen over en weer ("Voorkeuren en werkwijzen", "Gesprekken en bestanden"), zonder projectonderdelen. De groep "Agent (Voor jou en Taken)" heet nu "Voor jou en Taken" | Eén pagina met tabbladen (groot werk) | De reviewers vonden dat "agent" op één pagina drie dingen betekende; dat is verholpen. Open: de afzender in het gesprek heet nog "Bonzai", en op Mijn agent staat de werkwijze "Delen" terwijl Mijn agent met niemand deelt |
+| C5 Mijn agent houdt twee pagina's | Eén naam, verwijzingen over en weer ("Voorkeuren en werkwijzen", "Gesprekken en bestanden"), zonder projectonderdelen. De groep "Agent (Voor jou en Taken)" heet nu "Voor jou en Taken" | Eén pagina met tabbladen (groot werk) | De reviewers vonden dat "agent" op één pagina drie dingen betekende; dat is verholpen. Open: de afzender in het gesprek heet nog "Bonzai", en in de lijst met werkwijzen op Mijn agent staat nog "Delen" terwijl Mijn agent met niemand deelt (in een gesprek en onder het invoerveld is het weg) |
 | C6 Naam en e-mail niet vooraf invullen | De app vraagt ze één keer; er komt geen voorstel meer uit de instellingen van git op de computer. De deelkaart vraagt ze op de kaart zelf | Een voorstel tonen als "nog niet bewaard", of de naam van een account (dat er niet is) | Een leeg naamveld zegt nu wat er nodig is; de reviewers hadden daar geen rij meer over. Bij het terugzetten en bij een taak stuurt "Naam invullen" naar Instellingen, en terug moet de gebruiker zelf (deel 5) |
 | C7 Geen knop "Laat de agent samenvoegen" na delen | De zin blijft: "Vraag de agent beide samen te voegen en deel opnieuw." Let op: bij een conflict tussen twee apparaten van Mijn agent bestaat wel een knop "Laat de agent het samenvoegen"; die hoort bij iets anders | Een knop die een gesprek met die opdracht start | Een reviewer vroeg om de knop; daarna geen rij meer. Bij een wachtwoord in een notitie bestaat de knop "Vraag de agent" wel, maar op de deelkaart nog niet (deel 5) |
 
@@ -100,9 +96,10 @@ Wat de reviewers tot het eind "moet" bleven noemen, en wat de regie bewust liet 
 - **De opdracht die de app of de server namens de gebruiker in het gesprek zet, met een pad erin.** Bij "Start" bij
   een taak, "Taak aanpassen" en "Vraag de agent" bij iets als een wachtwoord verschijnt de opdracht als bericht van
   de gebruiker, soms met een pad en soms met de zin van de server. Het bleef omdat de agent die tekst nodig heeft om
-  het goed te doen. De laatste ronde haalt de zin van de server en het woord "brein" uit de opdracht bij een
-  wachtwoord; het pad blijft erin. De oplossing is een korte regel voor de gebruiker met de opdracht voor de agent
-  eronder; die bouw is niet gedaan.
+  het goed te doen. Bij een wachtwoord staat in de opdracht nu geen zin van de server en geen woord "brein" meer; de
+  opdracht noemt de notities met hun pad, en dat blijft. Bij een ander probleem in de notities staat de zin van de
+  server er nog wel in (`attention.brain.askAgentPrompt` in `copy.ts`). De oplossing
+  is een korte regel voor de gebruiker met de opdracht voor de agent eronder; die bouw is niet gedaan.
 
 ## 4. Teksten die niet in de tekstbestanden van de app staan
 
@@ -111,18 +108,19 @@ Wat de reviewers tot het eind "moet" bleven noemen, en wat de regie bewust liet 
 | `packages/bonzaiwork-brains/src/messages.ts` (de zinnen bij elke toestand van de teamkennis) en de zinnen in `packages/bonzaiwork-today/src/hooks.ts` en `packages/bonzaiwork-brains/src/server-hooks.ts` (veld `userMessage`) | De app kiest eerst zijn eigen zin op de foutcode (`copy/problems.ts` en `copy/server.ts`). De zin van de server staat alleen als terugval, voor een code die de app niet kent, en achter "Technische details" bij een fout in een gesprek. Die zinnen bevatten nog woorden als "SSH-sleutel", "ssh-add", "sleutelhanger", "brein", "Synchroniseren" en paden | Alleen wie code aanpast. Wil de UX-expert dat die woorden veranderen, dan kan dat in dat bestand, zonder de app te raken |
 | De zinnen die de server de agent geeft (`SHARE_MESSAGES` in `messages.ts`) en de opdracht `delen` | De agent geeft ze in zijn eigen woorden door aan de gebruiker, bijvoorbeeld "bij Brein" in de instellingen van het project. Dat tabblad heet in de app "Teamkennis". Ze staan bewust niet in de tekstbestanden: de agent leest ze | Wie code aanpast; de UX-expert levert de woorden. Aanpassen van "bij Brein" naar "bij Teamkennis" is een kleine wijziging |
 | De beschrijvingen van de meegeleverde werkwijzen: de kop (`description:`) van elk bestand in `packages/bonzaiwork-harness/harness/commands/`, `harness/agents/agent.md` en `harness/skills/brein-mensen/SKILL.md` | Op Mijn agent en bij Instellingen staat de beschrijving letterlijk onder de naam van de werkwijze. De demo leest ze uit dezelfde bestanden. Bekend: de beschrijving van de agent zelf begint met een halve zin ("Je agent. Weet wat ...") | Wie het bestand aanpast; één regel per werkwijze. De namen ("Vastleggen", "Ordenen") staan wel in de tekstbestanden, bij `settings.methods.names` in `copy.ts` |
-| De opdrachten aan de agent die als bericht van de gebruiker in beeld komen: `startPrompt` en `cleanupPrompt` in `packages/bonzaiwork-today/src/agent.ts`, en de opdrachten `askAgentPrompt` en `changeTodoPrompt` in de tekstbestanden | "Start" bij een taak en "Opruimen" op Voor jou zetten een lang bericht in het gesprek, met de taak, het pad en uitleg voor de agent. De opdrachten van "Vraag de agent" staan wel in de tekstbestanden, maar bevatten de zin van de server | De opdrachten in `agent.ts`: wie code aanpast. De andere: de UX-expert, maar de agent heeft de inhoud nodig (zie deel 3) |
+| De opdrachten aan de agent die als bericht van de gebruiker in beeld komen: `startPrompt` en `cleanupPrompt` in `packages/bonzaiwork-today/src/agent.ts`, en de opdrachten `askAgentPrompt` en `changeTodoPrompt` in de tekstbestanden | "Start" bij een taak en "Opruimen" op Voor jou zetten een lang bericht in het gesprek, met de taak, het pad en uitleg voor de agent. De opdrachten van "Vraag de agent" staan wel in de tekstbestanden; bij een wachtwoord bevatten ze de zin van de server niet meer, bij een ander probleem in de notities nog wel | De opdrachten in `agent.ts`: wie code aanpast. De andere: de UX-expert, maar de agent heeft de inhoud nodig (zie deel 3) |
 | De namen en opdrachten van de dagelijkse rondes van de agent (`agent.ts`): "Agent: ochtend", "Agent: tussendoor", "Agent: avond" | Ze staan in de lijst met routines; de namen worden niet vertaald. Valt onder routines (deel 6) | Wie code aanpast |
 | De vaste titels van wijzigingen die de server maakt, in `packages/bonzaiwork-policy/src/team-action-titles.ts` en `packages/bonzaiwork-brains/src/sync.ts` ("Taak gedeeld", "Notitie teruggezet", "Eigen wijzigingen") | De app toont de titel van de wijziging letterlijk, behalve waar ze de soort herkent en zelf een regel maakt (`brain.history.kinds`). Titels van gesprekken en van wat de gebruiker deelde blijven letterlijk | De regels in `copy.ts` door de UX-expert; de vaste titels wie code aanpast |
 | De zin van een planning, `apps/bonzaiwork/src/lib/schedule.ts` ("Elke werkdag om 09:00", "Eenmalig op ... om ...", "tussen ... en ...", "op werkdagen") | Op de pagina Routines en in het venster van een routine. Alleen "Elke ... uur" staat in de tekstbestanden (`routines.everyHours`); de rest wordt in de code uit stukken gezet. Het blijft zo, tot de routines aan de beurt komen | Wie code aanpast |
-| De woorden voor tijd in `apps/bonzaiwork/src/lib/format.ts` ("zojuist", "gisteren", "vandaag") en de eenheden van een duur | Overal waar een tijd staat. Verhuist in de laatste ronde naar de tekstbestanden | Na die ronde de UX-expert |
+| De woorden voor tijd en duur ("zojuist", "vandaag", "morgen", "gisteren", "om", "8 s", "1 min 19 s", "2 u 5 min"). Ze staan nu in `time` in `copy.ts`; `lib/format.ts` en `features/routines/grouping.ts` halen ze daar | Overal waar een tijd staat. "5 minuten geleden" en een datum als "12 okt" maakt de browser zelf in het Nederlands; die staan niet in de tekstbestanden | De UX-expert, voor de woorden in `time`. De rest alleen wie code aanpast |
 | De antwoorden van de agent in de demo (`apps/bonzaiwork/src/backend/demo/replies.ts`, onder meer "Uit je vraag:", "Uit het gesprek:") | Alleen in de demo, als antwoord van de AI. In de echte app schrijft de AI zelf | Niemand: geen tekst van de app |
 
 ## 5. Voorstellen van de reviewers die niet gedaan zijn
 
 Dit zijn de rijen "kan" uit de drie laatste rondes die vragen om een nieuw scherm, een nieuwe actie of een andere
 indeling, of waarvan ik niet kon nagaan of ze zijn gedaan. Wat de opdrachten van de regie wel laten doen (woorden en
-zinnen) en wat de laatste ronde nog doet, staat hier niet. Rijen met "(nagaan)" heb ik in de tekstbestanden of de code
+zinnen) staat hier niet. De laatste ronde bouwde van deze lijst niets helemaal; één punt is voor een deel gedaan
+(zie "Mijn agent"). Rijen met "(nagaan)" heb ik in de tekstbestanden of de code
 niet kunnen terugvinden als gedaan, maar ook niet kunnen aanwijzen als bewust overgeslagen.
 
 **Eerste start en Nieuw project**
@@ -144,7 +142,9 @@ niet kunnen terugvinden als gedaan, maar ook niet kunnen aanwijzen als bewust ov
 
 **Instellingen en Mijn agent**
 - Toon op de rijen van de werkwijzen geen versienummer ("Van BonzaiWork 1.1.0"); alleen "Van jou" als iets afwijkt. Zet de beschrijving in een tooltip of uitklaprij, zodat een rij uit naam en start bestaat.
-- Laat op Mijn agent de werkwijze "Delen" weg, of zeg erbij dat ze alleen werkt in een project met teamkennis.
+- Laat in de lijst met werkwijzen op Mijn agent "Delen" weg, of zeg erbij dat ze alleen werkt in een project met
+  teamkennis. Gedaan is alleen: in een gesprek op Mijn agent staat `/delen` niet meer in het `/`-menu en niet onder
+  het invoerveld (`share-command.ts`). In de lijst op Mijn agent staat de werkwijze nog.
 - Geef "Onthoud" een Nederlandse naam zoals de andere werkwijzen ("Onthouden voor alle projecten") en een beschrijving die niet "vastleggen" zegt.
 - Toon bij "Eigen opslag" na het koppelen alleen de naam en de plek; de uitleg wie de notities ziet hoort bij het moment van koppelen.
 - Zeg naast de uitgezette knop "Koppelen" waarom hij uit staat ("Plak eerst de link naar je eigen opslag").
