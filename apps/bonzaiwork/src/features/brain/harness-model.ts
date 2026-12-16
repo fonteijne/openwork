@@ -1,14 +1,24 @@
+import { HARNESS_ALIASES } from "@bonzaiwork/harness/items";
+
 import type { HarnessItem } from "~/backend/types";
 import { copy } from "~/copy";
 import { pick } from "~/lib/pick";
 
 import { humanize } from "../settings/shared";
 
+const commandName = (path: string): string | null => /^commands\/([^/]+)\.md$/.exec(path)?.[1] ?? null;
+
 /**
- * Commands of BonzaiWork that are one command with two names (plan §3, P37): `/delen` and `/share`. Both stay
- * to type; the lists show them as one werkwijze with both names (A26).
+ * Commands of BonzaiWork that are one command with two names (plan §3, P37): `/delen` and `/share`, from the
+ * harness's own list of second names (`HARNESS_ALIASES`). Both stay to type; the lists show them as one werkwijze
+ * with both names (A26).
  */
-const COMMAND_ALIASES: Readonly<Record<string, string>> = { share: "delen" };
+const COMMAND_ALIASES: Readonly<Record<string, string>> = Object.fromEntries(
+  [...HARNESS_ALIASES].flatMap(([alias, source]) => {
+    const [second, main] = [commandName(alias), commandName(source)];
+    return second && main ? [[second, main]] : [];
+  }),
+);
 
 /** The share command under either of its names (`/delen`, `/share`). */
 export function isShareCommand(name: string): boolean {
