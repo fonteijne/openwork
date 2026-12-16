@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { SHARED_FOLDER } from "@bonzaiwork/policy";
+import { NOT_A_PLAIN_LINE, SHARED_FOLDER, TODO_TEXT_MAX } from "@bonzaiwork/policy";
 
 import { cleanupPrompt, startPrompt } from "./agent.ts";
 import { ConnectorError, type MailSummary, type Ms365 } from "./connectors.ts";
@@ -57,12 +57,6 @@ export class TodayError extends Error {
     super(message);
   }
 }
-
-/** The longest text of a to-do: what `add` keeps, so also what the AI can add (`taak_toevoegen`). */
-const TODO_TEXT_MAX = 500;
-
-/** What cannot be shared as a to-do without a card (A6): an image or an embedded note (`![`), or HTML. */
-const NOT_A_PLAIN_LINE = /!\[|<[A-Za-z!/?]/;
 
 const MEETINGS_EVERY_MS = 5 * 60_000;
 const MEETING_HORIZON_MS = 8 * 24 * 60 * 60_000;

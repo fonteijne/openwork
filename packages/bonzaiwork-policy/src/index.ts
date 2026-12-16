@@ -151,6 +151,18 @@ export const SHARED_FOLDER = "_gedeeld";
  */
 export const PROJECTS_FOLDER = "10 Projects";
 
+/**
+ * The longest text of a to-do: what Vandaag keeps when it adds one (so also what the AI can add), and the longest it
+ * shares with the team without `/delen`.
+ */
+export const TODO_TEXT_MAX = 500;
+
+/**
+ * A to-do line that is more than plain text: an image or an embedded note (`![`), or HTML (`<` and a letter, `!`, `/`
+ * or `?`). Vandaag does not share such a line without `/delen`.
+ */
+export const NOT_A_PLAIN_LINE = /!\[|<[A-Za-z!/?]/;
+
 export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
 export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
 export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";

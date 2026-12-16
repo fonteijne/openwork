@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { isAllowedProvider, liteLLMProviderEntry, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, SERVER_ENVIRONMENT_DEFAULTS, TEAM_ACTION_TITLES, trimTrailingSlashes } from "../src/index.ts";
+import { isAllowedProvider, liteLLMProviderEntry, NOT_A_PLAIN_LINE, pickDefaultModel, PREFERRED_MODEL_IDS, readPreferredModels, readSettings, SERVER_ENVIRONMENT_DEFAULTS, TEAM_ACTION_TITLES, TODO_TEXT_MAX, trimTrailingSlashes } from "../src/index.ts";
 
 describe("provider policy", () => {
   test("only litellm is allowed", () => {
@@ -68,4 +68,10 @@ describe("provider policy", () => {
 
 test("de vaste titels van een actie zonder kaart staan op één plek, voor de server en de demo (fase 6, T6)", () => {
   expect(TEAM_ACTION_TITLES).toEqual({ todo_done: "Taak afgevinkt", todo_open: "Taak weer open", todo_shared: "Taak gedeeld", note_restored: "Notitie teruggezet" });
+});
+
+test("een taak is hooguit 500 tekens, en een plaatje, een ingesloten notitie of HTML is geen gewone regel", () => {
+  expect(TODO_TEXT_MAX).toBe(500);
+  for (const line of ["- [ ] Zie ![[schets.png]]", "- [ ] <b>Vet</b>", "- [ ] <!-- x -->", "- [ ] </div>", "- [ ] <?php"]) expect(NOT_A_PLAIN_LINE.test(line)).toBe(true);
+  for (const line of ["- [ ] Prijs < 10 euro", "- [ ] 3<4", "- [ ] Zie [[Plan]]", "- [ ] Wauw!"]) expect(NOT_A_PLAIN_LINE.test(line)).toBe(false);
 });
