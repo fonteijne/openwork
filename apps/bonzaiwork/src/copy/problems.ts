@@ -65,7 +65,7 @@ export const problemCopy = {
    */
   status: {
     sentences: {
-      host_changed: "De server van je team meldt zich anders dan eerst. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
+      host_changed: "De server meldt zich met een andere code dan BonzaiWork kende. Vraag je beheerder of dat klopt; tot dan wordt er niets bijgewerkt.",
       host_unknown: "BonzaiWork kent de server van je team op deze computer niet meer. Vraag je beheerder of het de goede is; tot dan wordt er niets bijgewerkt.",
       /** Usually someone else was first; it can also last (the server keeps refusing): then the administrator helps. */
       rejected: "De wijziging werd net geweigerd, meestal omdat iemand anders tegelijk iets wijzigde. Opnieuw proberen helpt meestal; blijft het misgaan, vraag dan je beheerder om hulp.",
