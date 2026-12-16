@@ -14,7 +14,7 @@ import { copy } from "~/copy";
 import { toast } from "~/components/ui/toast";
 
 import { TasksPage } from "./tasks-page";
-import { dismissTeamTickFailure, TEAM_TICK_MS, teamTickFailures, teamTicks, undoTeamTick } from "./team-tick";
+import { dismissTeamTickFailure, TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -47,11 +47,14 @@ beforeEach(() => {
   root = createRoot(host);
 });
 
-afterEach(() => {
+afterEach(async () => {
   act(() => root.unmount());
   host.remove();
   for (const id of Object.keys(teamTicks())) undoTeamTick(id);
-  for (const id of Object.keys(teamTickFailures())) dismissTeamTickFailure(id);
+  // A failure stays until its row is closed: close those of every to-do the demo has.
+  const view = await demo().today.view();
+  for (const row of view.upcoming) if (row.kind === "todo") dismissTeamTickFailure(row.todo.id);
+  for (const entry of view.done) dismissTeamTickFailure(entry.todoId);
   vi.useRealTimers();
   vi.mocked(toast).mockClear();
   window.history.replaceState({}, "", "/");
@@ -244,6 +247,34 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]')).not.toBeNull();
     act(() => failed?.querySelector<HTMLElement>('[data-testid="team-tick-dismiss"]')?.click());
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
+  });
+
+  it("zegt het in een melding als de taak bij het team veranderde: de rij heeft daarna een ander id (review van App 2, rij 3)", async () => {
+    window.history.replaceState({}, "", "/?taak=veranderd");
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    expect(toast).toHaveBeenCalledWith(copy.team.errors.todo_changed, expect.objectContaining({ tone: "error" }));
+    // Not on a row: the row of the old id is gone once the list is read again.
+    expect(host.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
+    expect(toast).not.toHaveBeenCalledWith(copy.team.tick.doneForTeam);
+  });
+
+  it("zegt het in een melding als je binnen de vijf seconden naar een andere pagina ging (review van App 2, rij 3)", async () => {
+    window.history.replaceState({}, "", "/?taak=offline");
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(1_000);
+    // Another page: Taken is gone, and no row can say why.
+    act(() => root.render(<p>Een andere pagina</p>));
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    expect(toast).toHaveBeenCalledWith(copy.team.refused.tick.offline, expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
   });
 
   it("biedt bij een taak die het team niet doorlaat een gesprek met de agent aan (A59)", async () => {

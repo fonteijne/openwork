@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 
 import { useBackend } from "~/backend/context";
@@ -38,6 +39,24 @@ type Effects = {
 
 const useTickStore = create<{ ticks: Record<string, TeamTick>; failures: Record<string, TeamTickFailure> }>(() => ({ ticks: {}, failures: {} }));
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** How many rows on screen can say why a tick of this to-do did not go (Taken, Klaar, Start hier, the focus line). */
+const rows = new Map<string, number>();
+
+/**
+ * Why a tick of this to-do did not go, for the row that shows it (A58). While the row is on screen it counts as a
+ * place that can say it; a failure without such a place becomes a toast (see `finish`).
+ */
+export function useTickFailure(todoId: string): TeamTickFailure | null {
+  useEffect(() => {
+    rows.set(todoId, (rows.get(todoId) ?? 0) + 1);
+    return () => {
+      const left = (rows.get(todoId) ?? 1) - 1;
+      if (left > 0) rows.set(todoId, left);
+      else rows.delete(todoId);
+    };
+  }, [todoId]);
+  return useTickStore((state) => state.failures[todoId] ?? null);
+}
 
 function put(tick: TeamTick) {
   useTickStore.setState((state) => ({ ticks: { ...state.ticks, [tick.todoId]: tick } }));
@@ -80,8 +99,16 @@ async function finish(todoId: string, effects: Effects) {
     await effects.send();
   } catch (error) {
     drop(todoId);
-    // The row says why until the user closes it (A58); stale lists are read again by the caller.
-    fail(failureOf(tick, error));
+    const failure = failureOf(tick, error);
+    // The row says why until the user closes it (A58). Never silent: when no row can say it, because the to-do has
+    // another id once the list is read again (`todo_changed`, `todo_not_found`) or the user is on another page
+    // now, a toast says it. Stale lists are read again by the caller.
+    if (isListStale(error) || !rows.has(todoId)) {
+      const again = () => startTeamTick({ todoId: tick.todoId, text: tick.text, done: tick.done }, effects);
+      toast(failure.sentence, { tone: "error", action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
+    } else {
+      fail(failure);
+    }
     await effects.failed(error);
     return;
   }
@@ -117,10 +144,6 @@ export function teamTicks(): Readonly<Record<string, TeamTick>> {
   return useTickStore.getState().ticks;
 }
 
-export function teamTickFailures(): Readonly<Record<string, TeamTickFailure>> {
-  return useTickStore.getState().failures;
-}
-
 /**
  * The one way to tick a to-do, from every place that can (Taken, Klaar vandaag, Start hier, the focus
  * line; A2). It chooses by the to-do's group: an own to-do goes at once; one of the team, or one whose
@@ -133,7 +156,6 @@ export function useTick() {
   const backend = useBackend();
   const refresh = useRefreshToday();
   const ticks = useTickStore((state) => state.ticks);
-  const failures = useTickStore((state) => state.failures);
   const author = useAuthorMissing();
   const { busy, act } = useTodayAction();
   const toastFor = (done: boolean) => (done ? copy.today.doneToast : copy.ui2.home.tasks.reopened);
@@ -173,5 +195,5 @@ export function useTick() {
       },
     );
   };
-  return { ticks, failures, busy, act, tick, undo: undoTeamTick, dismiss: dismissTeamTickFailure };
+  return { ticks, busy, act, tick, undo: undoTeamTick, dismiss: dismissTeamTickFailure };
 }

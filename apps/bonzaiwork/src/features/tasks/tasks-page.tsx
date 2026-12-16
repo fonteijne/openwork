@@ -21,7 +21,7 @@ import { AddTodoDialog, BrainName, DayCloseCard, dayCloseShown, FocusLine, Start
 import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow, unlistedCount } from "./model";
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
-import { useTick } from "./team-tick";
+import { useTick, useTickFailure } from "./team-tick";
 import { TeamTickFailed, TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
@@ -50,7 +50,7 @@ function TaskItem(props: {
   const { row } = props;
   const { todo } = row;
   const tick = team.ticks[todo.id] ?? null;
-  const failure = team.failures[todo.id] ?? null;
+  const failure = useTickFailure(todo.id);
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
   const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
@@ -217,7 +217,7 @@ function DoneItem(props: { entry: DoneEntry }) {
   const team = useTick();
   const { entry } = props;
   const tick = team.ticks[entry.todoId] ?? null;
-  const failure = team.failures[entry.todoId] ?? null;
+  const failure = useTickFailure(entry.todoId);
   // Open again: the row shows it at once; for the team it goes after five seconds (T1).
   const open = tick !== null && !tick.done;
   return (
