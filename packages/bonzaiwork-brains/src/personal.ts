@@ -3,7 +3,7 @@ import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
-import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
+import { ALWAYS_EXCLUDED_FOLDERS, ENGINE_FOLDERS, INSTRUCTION_NAMES, pathKey } from "./trust.ts";
 
 /**
  * The personal brain (plan §5.1): one per user, a folder that stays where it
@@ -109,9 +109,12 @@ export type PathCheck = { ok: true; path: string; absolute: string } | { ok: fal
 /**
  * A path the brain tools may use (plan §7.3): Markdown only, inside the
  * brain, not through a link that points outside, never `.git`, the inbox or
- * an excluded folder.
+ * an excluded folder. To write or edit (`write`, fase 8 M1): nothing in a folder of the engine (`.opencode`,
+ * `.claude`, `.agents`) and no file an engine loads as instructions (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`), at any
+ * depth and however written (`pathKey`: case, short names): a chat would bring a command, skill or instruction into
+ * every project. Only the `AGENTS.md` at the root passes here; the tools refuse it with their own sentence.
  */
-export async function brainPath(root: string, requested: string, excluded: readonly string[]): Promise<PathCheck> {
+export async function brainPath(root: string, requested: string, excluded: readonly string[], write = false): Promise<PathCheck> {
   const cleaned = requested.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
   if (!cleaned || isAbsolute(cleaned) || /^[a-z]:/i.test(cleaned)) return { ok: false, reason: "Gebruik een pad binnen het brein, bijvoorbeeld _system/Index.md." };
   const path = posix.normalize(cleaned);
@@ -124,6 +127,11 @@ export async function brainPath(root: string, requested: string, excluded: reado
     || `/${path.toLowerCase()}`.includes("/.opencode/openwork/inbox/")
     || blocked.some((folder) => folder && (path.toLowerCase() === folder || path.toLowerCase().startsWith(`${folder}/`)))) {
     return { ok: false, reason: "Deze map is uitgesloten; daar lees of schrijf je niet." };
+  }
+  const keys = pathKey(path).split("/");
+  const rootAgents = keys.length === 1 && keys[0] === "agents.md";
+  if (write && (keys.some((key) => ENGINE_FOLDERS.includes(key)) || (INSTRUCTION_NAMES.includes(keys[keys.length - 1] ?? "") && !rootAgents))) {
+    return { ok: false, reason: "Hier schrijf je niet: instellingen, skills, commando's en instructies voor de AI past alleen de gebruiker zelf aan." };
   }
   const base = await realpath(root);
   const absolute = join(base, ...segments);

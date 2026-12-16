@@ -227,7 +227,7 @@ export function othersText(text: string): TextRisk | null {
 export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "excluded" | "tools";
 
 /** The folders the engine reads skills, commands, agents, plugins and settings from. */
-const ENGINE_FOLDERS = [".opencode", ".claude", ".agents"];
+export const ENGINE_FOLDERS = [".opencode", ".claude", ".agents"];
 
 /**
  * A part of a path the way a file system may read it: case does not count (macOS, Windows), Windows

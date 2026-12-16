@@ -248,7 +248,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     await access.propose(next, text("reden").trim().slice(0, 1000) || null, { file, replaces: old });
     return ok(`Het voorstel voor ${file} staat bij de gebruiker. Schrijf ${file} niet zelf.`);
   }
-  const checked = await brainPath(root, text("pad"), access.excluded());
+  const checked = await brainPath(root, text("pad"), access.excluded(), name !== "persoonlijk_brein_lezen");
   if (!checked.ok) return refuse(checked.reason);
   const current = await readFile(checked.absolute, "utf8").catch(() => null);
   if (name === "persoonlijk_brein_lezen") {

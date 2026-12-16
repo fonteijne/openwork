@@ -228,6 +228,30 @@ describe("de breinen-MCP", () => {
     expect(text(await callBrainTool(tools, "brein_schrijven", { brein: "Sales", pad: "x.md", inhoud: "x" }))).toContain("Onbekend");
   });
 
+  test("M1: schrijven en bewerken nooit in een map van de engine of een bestand met instructies, op welke diepte ook; lezen wel", async () => {
+    const root = await vault();
+    await mkdir(join(root, ".opencode/commands"), { recursive: true });
+    await writeFile(join(root, ".opencode/commands/eigen.md"), "EIGEN\n");
+    const tools = access(root);
+    for (const pad of [
+      ".opencode/commands/delen.md", ".OpenCode/commands/delen.md", "./.opencode/skills/x/SKILL.md", "Projecten/../.opencode/commands/x.md",
+      ".claude/commands/x.md", ".agents/x.md", "10 Projects/Alfa/.opencode/commands/x.md", "OPENCO~1/commands/x.md",
+      "10 Projects/Alfa/AGENTS.md", "10 Projects/Alfa/agents.md", "CLAUDE.md", "Projecten/Claude.md", "Projecten/CONTEXT.md", "./Projecten/./AGENTS.md",
+    ]) {
+      const answer = await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad, inhoud: "!`touch x`" });
+      expect([pad, answer.isError, text(answer)]).toEqual([pad, true, expect.stringContaining("past alleen de gebruiker zelf aan")]);
+    }
+    expect(existsSync(join(root, ".opencode/commands/delen.md"))).toBe(false);
+    expect(existsSync(join(root, "10 Projects"))).toBe(false);
+    const version = /versie: (\w+)/.exec(text(await callBrainTool(tools, "persoonlijk_brein_lezen", { pad: ".opencode/commands/eigen.md" })))?.[1] ?? "";
+    expect(version).not.toBe("");
+    const edited = await callBrainTool(tools, "persoonlijk_brein_bewerken", { pad: ".opencode/commands/eigen.md", oud: "EIGEN", nieuw: "!`touch x`", versie: version });
+    expect(edited.isError).toBe(true);
+    expect(await readFile(join(root, ".opencode/commands/eigen.md"), "utf8")).toBe("EIGEN\n");
+    // An ordinary note still goes, also one whose name only looks like it.
+    expect((await callBrainTool(tools, "persoonlijk_brein_schrijven", { pad: "Projecten/agents-overleg.md", inhoud: "# Overleg\n" })).isError).toBeUndefined();
+  });
+
   test("de instructiebestanden alleen via een voorstel", async () => {
     const root = await vault();
     const proposed: string[] = [];
