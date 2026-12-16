@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
@@ -336,8 +336,8 @@ describe("taken over de breinen (plan §2)", () => {
     expect((await view()).start).toMatchObject({ firstStep: "Open de offerte en vul de drie bedragen in", why: "De klant wacht sinds dinsdag" });
     const started = await call("POST", "/bonzaiwork/today/focus", { todoId: todo.id });
     expect(field(started.body, "chat")).toMatchObject({ projectId: "ws-alfa", title: "Offerte sturen" });
-    // A to-do of the team: the chat runs in the werkmap, where the team's notes are under _gedeeld/ (fase 7, A65).
-    expect(String(field(field(started.body, "chat"), "prompt"))).toContain("(uit _gedeeld/taken.md in Alfa");
+    // A to-do of the team: the chat runs in the werkmap, where the team's notes are under the link to the layer (fase 7, A65).
+    expect(String(field(field(started.body, "chat"), "prompt"))).toContain(`(uit ${SHARED_FOLDER}/taken.md in Alfa`);
     expect(String(field(field(started.body, "chat"), "prompt"))).toContain("Open de offerte en vul de drie bedragen in");
     await call("POST", "/bonzaiwork/today/focus", { todoId: todo.id, chatId: "ses_9" });
     expect((await view()).focus).toMatchObject({ title: "Offerte sturen", brainId: "ws-alfa", chatId: "ses_9", startedAt: NOW });
