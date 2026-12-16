@@ -48,7 +48,7 @@ export type DemoTodayTeam = {
 
 const HOUR = 60 * 60_000;
 const TODO_FILE = "taken.md";
-/** The longest line the demo shares as one to-do (the server has its own limit). */
+/** The longest text of a to-do the server shares as one line (TODO_TEXT_MAX in packages/bonzaiwork-today, not exported). */
 const MAX_SHARED_LINE = 500;
 
 /** A version of a line: the same line gives the same version, another line another. */
@@ -222,11 +222,16 @@ export function createDemoToday(input: { storageKey: string; search: string; now
     if (!project || !input.team.hasLayer(project.id)) throw teamError("no_layer");
     // Only a line of the project's own list goes this way, not a box in another note.
     if (own.path !== ownPath(project)) throw teamError("not_in_list");
-    const line = formatTodoLine({ text: own.text, owner: own.owner ?? "ik", due: own.due, dueKind: own.dueKind ?? "deadline" });
-    const switched = todoSwitchError(input.search);
-    if (step === "preview" && switched?.code === "refused_secret") throw switched;
-    if (line.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
+    // The same checks, in the same order, as the server's preview (A60, A66): the text's length, and the line read back
+    // saying what it says here (a second name or date would move). A secret is only refused when it is shared.
+    if (own.text.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
+    const owner = own.owner ?? "ik";
+    const dueKind = own.dueKind ?? "deadline";
+    const line = formatTodoLine({ text: own.text, owner, due: own.due, dueKind });
+    const read = parseTodoLine(line);
+    if (read?.text !== own.text || read.owner !== owner || read.due !== own.due) throw teamError("refused_content");
     if (/!\[|<[a-z!/]/i.test(line)) throw teamError("refused_content");
+    const switched = todoSwitchError(input.search);
     // The layer is checked above; what is left of the server's first checks is what `?taak=` asks for.
     if (step === "share" && switched) throw switched;
     return { own, project, line };

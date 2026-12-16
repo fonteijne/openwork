@@ -26,6 +26,9 @@ export const homeCopy = {
     tasksLate: (count: number) => `${count} te laat`,
     tasksToday: (count: number) => `${count} voor vandaag`,
     openTasks: "Naar Taken",
+    /** The line's name for assistive tech, in one sentence (B1.6). */
+    tasksLineLabel: (group: string, late: number, today: number) =>
+      `${group}: ${[late ? `${late} te laat` : null, today ? `${today} voor vandaag` : null].filter((part) => part !== null).join(", ")}. Naar Taken`,
     attentionFailed: "Wat op je wacht laden lukt nu niet.",
     /** `/today` failed: the agent's sections are missing, not off. */
     agentFailed: "Je agent laden lukt nu niet: Start hier, je taken en je dag ontbreken.",
@@ -47,17 +50,20 @@ export const homeCopy = {
     retry: "Opnieuw proberen",
     nothingDated: "Geen taken met een datum in de komende 30 dagen.",
     emptyTitle: "Geen open taken",
-    emptyBody: "Voeg een taak toe, of zet er een als checkbox in een brein: je agent vindt hem.",
+    emptyBody: "Voeg een taak toe, of zet er een als taak in een notitie: je agent vindt hem.",
     /** Open to-dos the view does not list (no date, or more than 30 days out). */
-    undated: (count: number) => (count === 1 ? "1 taak zonder datum of verder weg staat in je breinen." : `${count} taken zonder datum of verder weg staan in je breinen.`),
-    openAgent: "Agent openen",
-    doneToday: "Klaar vandaag",
+    /** Open to-dos the view does not list (A57): said without "breinen", with the way to Mijn agent. */
+    undated: (count: number) => (count === 1 ? "1 taak zonder datum of verder weg staat niet in deze lijst." : `${count} taken zonder datum of verder weg staan niet in deze lijst.`),
+    openAgent: "Mijn agent openen",
+    /** The ticked to-dos of today (W9); the count follows in the same line. */
+    doneToday: (count: number) => `Afgevinkt vandaag · ${count}`,
     reopen: (text: string) => `Weer openzetten: ${text}`,
     reopened: "Weer open",
-    lateSuffix: "te laat",
+    /** A late to-do's day (B1.6). */
+    lateDate: (day: string) => `${day} · te laat`,
     /** Agent off: an empty state that says where to turn it on (P4). */
     offTitle: "Je agent staat uit",
-    offBody: "Taken komen uit je breinen en worden bijgehouden door je persoonlijke agent. Zet hem aan in Instellingen › Agent.",
+    offBody: "Taken komen uit je notities en je projecten, en je agent houdt ze bij. Zet hem aan in Instellingen › Agent.",
     offAction: "Agent instellen",
     /** Turned off for this installation: the person cannot change it. */
     killedTitle: "Taken staan uit voor deze installatie",

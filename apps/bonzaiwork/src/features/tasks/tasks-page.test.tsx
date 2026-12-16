@@ -14,7 +14,7 @@ import { copy } from "~/copy";
 import { toast } from "~/components/ui/toast";
 
 import { TasksPage } from "./tasks-page";
-import { TEAM_TICK_MS, teamTicks, undoTeamTick } from "./team-tick";
+import { dismissTeamTickFailure, TEAM_TICK_MS, teamTickFailures, teamTicks, undoTeamTick } from "./team-tick";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -51,6 +51,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   for (const id of Object.keys(teamTicks())) undoTeamTick(id);
+  for (const id of Object.keys(teamTickFailures())) dismissTeamTickFailure(id);
   vi.useRealTimers();
   vi.mocked(toast).mockClear();
   window.history.replaceState({}, "", "/");
@@ -233,9 +234,56 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     tickRow("Offerte voor de gemeente");
     await advance(TEAM_TICK_MS);
     await advance(100);
-    expect(toast).toHaveBeenCalledWith(copy.team.errors.offline, { tone: "error" });
     expect(boxOf("Offerte voor de gemeente")?.getAttribute("aria-checked")).toBe("false");
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-state"]')).toBeNull();
+    // De fout staat in de rij zelf, per handeling, met opnieuw proberen, tot je hem sluit (A58, A62).
+    const failed = rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]');
+    expect(failed?.textContent).toContain(copy.team.refused.tick.offline);
+    expect(failed?.querySelector('[data-testid="team-tick-retry"]')).not.toBeNull();
+    await advance(TEAM_TICK_MS * 3);
+    expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]')).not.toBeNull();
+    act(() => failed?.querySelector<HTMLElement>('[data-testid="team-tick-dismiss"]')?.click());
+    expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
+  });
+
+  it("biedt bij een taak die het team niet doorlaat een gesprek met de agent aan (A59)", async () => {
+    window.history.replaceState({}, "", "/?taak=geweigerd");
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(100);
+    const failed = rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-failed"]');
+    expect(failed?.textContent).toContain(copy.team.refused.tick.refused_secret);
+    expect(failed?.querySelector('[data-testid="team-tick-ask"]')?.textContent).toBe(copy.team.askAgent);
+  });
+
+  it("zegt na de vijf seconden dat het team het nu weet (A64)", async () => {
+    const backend = demo();
+    await render(backend);
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    await advance(TEAM_TICK_MS);
+    await advance(200);
+    expect(toast).toHaveBeenCalledWith(copy.team.tick.doneForTeam);
+  });
+
+  it("vraagt zonder naam eerst de naam, vóór de vijf seconden (A37)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "author").mockResolvedValue({ author: null });
+    const setDone = vi.spyOn(backend.today, "setDone");
+    await render(backend);
+    // The name is known before the click: wait until the settings are read.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    fakeClock();
+    tickRow("Offerte voor de gemeente");
+    expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-state"]')).toBeNull();
+    expect(toast).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
+    await advance(TEAM_TICK_MS * 2);
+    expect(setDone).not.toHaveBeenCalled();
   });
 
   it("toont bij Delen met het team eerst de hele regel, ook lang, met eigenaar en datum; zonder klik gaat er niets", async () => {
@@ -276,17 +324,46 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("shared");
   });
 
-  it("heeft bij een geweigerde regel geen knop om te delen, en zegt waarom", async () => {
+  it("zegt bij een geweigerde regel in titel en tekst dat de taak zo niet gedeeld kan worden, met Taak aanpassen (A60)", async () => {
     window.history.replaceState({}, "", "/?taak=geweigerd");
     const backend = demo();
     const share = vi.spyOn(backend.today, "shareTodo");
     await render(backend);
     await brainsLoaded();
     await openShare("Prijslijst 2027");
+    // Like the server: the preview shows the line; the secret is refused when it is shared.
+    const confirm = document.querySelector<HTMLButtonElement>('[data-testid="share-todo-confirm"]');
+    expect(confirm).not.toBeNull();
+    await act(async () => {
+      confirm?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(share).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.refused_secret);
+    expect(document.body.textContent).toContain(copy.team.share.refusedTitle);
     expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
-    expect(share).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="share-todo-change"]')?.textContent).toBe(copy.team.share.change);
     expect(rowOf("Prijslijst 2027")?.getAttribute("data-layer")).toBe("own");
+  });
+
+  it("zegt in de bevestiging hoe het team de eigenaar ziet en dat terughalen niet kan (C1, C2)", async () => {
+    const backend = demo();
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    const state = document.querySelector('[data-testid="share-todo-state"]')?.textContent ?? "";
+    expect(state).toContain(copy.team.share.owner("@ik", "Jij"));
+    expect(state).toContain(copy.team.share.lasting);
+  });
+
+  it("vraagt zonder naam eerst de naam, in plaats van te delen (A37)", async () => {
+    const backend = demo();
+    vi.spyOn(backend.brains, "author").mockResolvedValue({ author: null });
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    expect(document.querySelector('[data-testid="share-todo-confirm"]')).toBeNull();
+    expect(document.querySelector('[data-testid="share-todo-author"]')?.textContent).toBe(copy.team.authorAction);
   });
 
   it("haalt de lijst opnieuw op als de regel intussen veranderde, en zegt dat", async () => {
@@ -387,5 +464,34 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     act(() => card?.querySelector<HTMLElement>('[data-testid="team-tick-undo"]')?.click());
     await advance(TEAM_TICK_MS * 2);
     expect(setDone).not.toHaveBeenCalled();
+  });
+
+  it("heeft geen los getal bij Start hier, en heet afvinken overal Afvinken, met de groep bij een taak van het team (A55, A56)", async () => {
+    await render(demo());
+    const heading = host.querySelector("#home-start")?.parentElement;
+    expect(heading?.textContent?.replace(copy.today.startHere, "")).not.toMatch(/^\s*\d/);
+    const card = host.querySelector<HTMLElement>('[data-testid="today-start"]');
+    expect([...(card?.querySelectorAll("button") ?? [])].some((button) => button.textContent === "Afvinken")).toBe(true);
+    expect(card?.textContent).toContain("taak van het team");
+  });
+
+  it("toont bij delen het woord naast het pictogram, zodat het als knop leest (A63)", async () => {
+    await render(demo());
+    await brainsLoaded();
+    expect(rowOf("Prijslijst 2027")?.querySelector('[data-testid="task-share"]')?.textContent).toBe(copy.team.share.short);
+  });
+
+  it("zegt zonder teamkennis in één zin dat het project niet meer met een team verbonden is, met de weg erheen (A61)", async () => {
+    window.history.replaceState({}, "", "/?taak=geen-laag");
+    const backend = demo();
+    await render(backend);
+    await brainsLoaded();
+    await openShare("Prijslijst 2027");
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>('[data-testid="share-todo-confirm"]')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(document.querySelector('[data-testid="share-todo-refused"]')?.textContent).toBe(copy.team.errors.no_layer);
+    expect(document.querySelector('[data-testid="share-todo-layer"]')?.textContent).toBe(copy.brain.shared.add);
   });
 });

@@ -22,7 +22,7 @@ import { canShareTodo, type LayerGroup, layerTasks, type TaskGroup, type TaskRow
 import { useLayeredProjects } from "./share-todo";
 import { ShareTodoDialog } from "./share-todo-dialog";
 import { useTick } from "./team-tick";
-import { TeamTickState } from "./team-tick-state";
+import { TeamTickFailed, TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
 
@@ -50,6 +50,7 @@ function TaskItem(props: {
   const { row } = props;
   const { todo } = row;
   const tick = team.ticks[todo.id] ?? null;
+  const failure = team.failures[todo.id] ?? null;
   const late = row.bucket === "late";
   const waiting = todo.dueKind === "waiting";
   const when = waiting ? copy.today.waitingUntil(formatDay(row.date)) : formatDay(row.date);
@@ -82,22 +83,25 @@ function TaskItem(props: {
       </Checkbox>
       {tick ? (
         <TeamTickState tick={tick} onUndo={() => team.undo(todo.id)} />
+      ) : failure ? (
+        <TeamTickFailed
+          failure={failure}
+          projectId={todo.projectId}
+          onRetry={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
+          onDismiss={() => team.dismiss(todo.id)}
+        />
       ) : (
         <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
           {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
-          {late ? `${when} · ${t.lateSuffix}` : when}
+          {late ? t.lateDate(when) : when}
         </span>
       )}
       {shareable ? (
+        // A button that reads as one, with its word beside the icon (A63): the icon alone read as "already shared".
         <Tooltip label={copy.team.share.action}>
-          <Button
-            variant="quiet"
-            size="icon-sm"
-            aria-label={copy.team.share.actionLabel(todo.text)}
-            onClick={() => setAsking(true)}
-            data-testid="task-share"
-          >
+          <Button variant="quiet" size="sm" aria-label={copy.team.share.actionLabel(todo.text)} onClick={() => setAsking(true)} data-testid="task-share">
             <Users />
+            {copy.team.share.short}
           </Button>
         </Tooltip>
       ) : null}
@@ -210,6 +214,7 @@ function DoneItem(props: { entry: DoneEntry }) {
   const team = useTick();
   const { entry } = props;
   const tick = team.ticks[entry.todoId] ?? null;
+  const failure = team.failures[entry.todoId] ?? null;
   // Open again: the row shows it at once; for the team it goes after five seconds (T1).
   const open = tick !== null && !tick.done;
   return (
@@ -226,7 +231,13 @@ function DoneItem(props: { entry: DoneEntry }) {
           <MetaLine parts={[entry.brainName]} />
         </span>
       </Checkbox>
-      {tick ? <TeamTickState tick={tick} onUndo={() => team.undo(entry.todoId)} /> : <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>}
+      {tick ? (
+        <TeamTickState tick={tick} onUndo={() => team.undo(entry.todoId)} />
+      ) : failure ? (
+        <TeamTickFailed failure={failure} projectId={null} onRetry={() => team.tick({ todoId: entry.todoId, text: entry.text, layer: entry.layer }, false)} onDismiss={() => team.dismiss(entry.todoId)} />
+      ) : (
+        <span className="shrink-0 text-sm tabular-nums text-subtle-foreground">{formatTime(entry.at)}</span>
+      )}
     </li>
   );
 }
@@ -312,7 +323,7 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
       {view.focus ? <FocusLine focus={view.focus} projects={props.projects} todo={todoInView(view, view.focus.todoId)} /> : null}
       {/* "Taak toevoegen" in the header is the page's one filled primary; the cards use ring buttons here (P7). */}
       {dayCloseShown(view.close, view.done) ? <DayCloseCard close={view.close} done={view.done} isFocal={false} /> : null}
-      {view.start ? <StartSection view={view} projects={props.projects} isFocal={false} showAdd={false} showCount={false} /> : null}
+      {view.start ? <StartSection view={view} projects={props.projects} isFocal={false} showAdd={false} /> : null}
       {layers.map((layer) => (
         <LayerSection key={layer.layer} group={layer} projects={props.projects} layered={layered} startId={view.start?.todo.id ?? null} focus={focus} />
       ))}
@@ -332,7 +343,7 @@ function TaskList(props: { view: TodayView; projects: ReadonlyMap<string, Projec
             </p>
           ) : null}
           {view.done.length ? (
-            <Disclosure label={`${t.doneToday} · ${view.done.length}`} testId="tasks-done" panelClassName="ps-0 pt-2">
+            <Disclosure label={t.doneToday(view.done.length)} testId="tasks-done" panelClassName="ps-0 pt-2">
               <ul className="border-t border-border">
                 {view.done.map((entry) => (
                   <DoneItem key={`${entry.todoId}-${entry.at}`} entry={entry} />

@@ -1,46 +1,103 @@
-import type { Todo } from "~/backend/types";
+import { useState } from "react";
+
+import { useBrainAuthor } from "~/backend/queries";
+import { BackendError, type Todo } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
+import { navigate } from "~/lib/router";
 
 import { VERBATIM_TEXT } from "../brain/share-card";
+import { useStartChat } from "../brain/start-chat";
 import { useSharePreview, useShareTodo } from "./share-todo";
 import { teamErrorText } from "./team-errors";
 
+const isNoLayer = (error: unknown) => error instanceof BackendError && error.code === "no_layer";
+
+/** The owner the line names ("@ik"), so the dialog can say how the team sees it (besluit C1). */
+export function ownerHandle(line: string): string | null {
+  return /(^|\s)(@[^\s]+)/.exec(line)?.[2] ?? null;
+}
+
+/** "Taak aanpassen" (A60): a chat with the agent about this to-do, in its project. */
+function ChangeTodo(props: { todo: Todo; projectId: string; onDone: () => void }) {
+  const start = useStartChat(props.projectId);
+  return (
+    <Button
+      variant="primary"
+      size="lg"
+      onClick={() => {
+        props.onDone();
+        void start({ title: copy.team.share.changeTitle, prompt: copy.team.share.changePrompt(props.todo.text) });
+      }}
+      data-testid="share-todo-change"
+    >
+      {copy.team.share.change}
+    </Button>
+  );
+}
+
 /**
  * The confirmation before an own to-do goes to the team (T5): the whole line, character for character and
- * never cut off (the list cuts the text and leaves the owner out), with where it goes (P9). Only its button
- * sends, with the version of what it showed. A line that cannot go says why and has no button to share.
+ * never cut off (the list cuts the text and leaves the owner out), with where it goes, how the team sees the
+ * owner (C1) and that it does not come back (C2), in the state line (P9). Only its button sends, with the
+ * version of what it showed. Without a name for the team the button asks for it first (A37). A line that cannot
+ * go says so in title and text, with the way to change it (A60).
  */
 export function ShareTodoDialog(props: { todo: Todo | null; project: string; onClose: () => void }) {
   const preview = useSharePreview(props.todo?.id ?? null);
   const sharing = useShareTodo();
+  const author = useBrainAuthor();
+  const [refused, setRefused] = useState<unknown>(null);
   const { todo } = props;
-  const ready = preview.data ?? null;
-  const confirm = async () => {
-    if (!todo || !ready) return;
-    await sharing.share(todo, ready.version);
+  const ready = refused === null ? (preview.data ?? null) : null;
+  const refusal = refused ?? (preview.isError ? preview.error : null);
+  const authorMissing = author.data !== undefined && author.data.author === null;
+  const close = () => {
+    setRefused(null);
     props.onClose();
   };
+  const confirm = async () => {
+    if (!todo || !ready) return;
+    const result = await sharing.share(todo, ready.version);
+    if (!result.ok && result.refused !== null) {
+      setRefused(result.refused);
+      return;
+    }
+    close();
+  };
+  const handle = ready ? ownerHandle(ready.line) : null;
+  const name = author.data?.author?.name ?? null;
   return (
     <Dialog
       open={todo !== null}
       onOpenChange={(open) => {
-        if (!open && !sharing.busy) props.onClose();
+        if (!open && !sharing.busy) close();
       }}
-      title={copy.team.share.confirmTitle(props.project)}
+      title={refusal ? copy.team.share.refusedTitle : copy.team.share.confirmTitle(props.project)}
       size="lg"
       footer={
         <>
-          <Button variant="outline" size="lg" onClick={props.onClose} disabled={sharing.busy}>
+          <Button variant="outline" size="lg" onClick={close} disabled={sharing.busy}>
             {ready ? copy.common.cancel : copy.common.close}
           </Button>
-          {ready ? (
+          {ready && authorMissing ? (
+            <Button variant="primary" size="lg" onClick={() => navigate({ name: "settings", group: "breinen" })} data-testid="share-todo-author">
+              {copy.team.authorAction}
+            </Button>
+          ) : ready ? (
             <Button variant="primary" size="lg" onClick={() => void confirm()} disabled={sharing.busy} data-testid="share-todo-confirm">
               {copy.team.share.action}
             </Button>
+          ) : refusal && todo?.projectId && isNoLayer(refusal) ? (
+            // The project lost its team knowledge: the way back to it (A61).
+            <Button variant="primary" size="lg" onClick={() => todo.projectId && navigate({ name: "project-settings", projectId: todo.projectId, group: "brein" })} data-testid="share-todo-layer">
+              {copy.brain.shared.add}
+            </Button>
+          ) : refusal && todo?.projectId ? (
+            <ChangeTodo todo={todo} projectId={todo.projectId} onDone={close} />
           ) : null}
         </>
       }
@@ -58,11 +115,19 @@ export function ShareTodoDialog(props: { todo: Todo | null; project: string; onC
             >
               {ready.line}
             </div>
-            <p className="text-sm text-muted-foreground">{copy.team.share.confirmState}</p>
+            <p className="text-sm text-muted-foreground" data-testid="share-todo-state">
+              {copy.team.share.confirmState}
+              {handle && name ? ` ${copy.team.share.owner(handle, name)}` : ""} {copy.team.share.lasting}
+            </p>
+            {authorMissing ? (
+              <p className="text-sm text-foreground" data-testid="share-todo-author-first">
+                {copy.team.authorFirst}
+              </p>
+            ) : null}
           </>
-        ) : preview.error ? (
+        ) : refusal ? (
           <p className="text-sm text-foreground" role="alert" data-testid="share-todo-refused">
-            {teamErrorText(preview.error)}
+            {teamErrorText(refusal, "share")}
           </p>
         ) : null}
       </div>

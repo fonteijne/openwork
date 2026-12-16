@@ -130,9 +130,8 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     if (!team || !own) throw new Error("seed changed");
     const before = await backend.brains.history("p-offertes", "shared");
     await expect(backend.today.setDone(team.id, true)).rejects.toMatchObject({ code, status, message: copy.team.errors[code as keyof typeof copy.team.errors] });
-    // `geweigerd` already refuses the preview; every other switch lets it through and fails the share.
-    if (value === "geweigerd") await expect(backend.today.shareTodoPreview(own.id)).rejects.toMatchObject({ code, status });
-    else await expect(backend.today.shareTodo(own.id, (await backend.today.shareTodoPreview(own.id)).version)).rejects.toMatchObject({ code, status });
+    // Like the server, the preview lets a secret through: it is refused when it is shared (A60). Every switch fails the share.
+    await expect(backend.today.shareTodo(own.id, (await backend.today.shareTodoPreview(own.id)).version)).rejects.toMatchObject({ code, status });
     expect((await teamTodo(backend))?.id).toBe(team.id);
     expect((await ownTodoOf(backend, "p-offertes"))?.id).toBe(own.id);
     expect(await backend.brains.history("p-offertes", "shared")).toEqual(before);

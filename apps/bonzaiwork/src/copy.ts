@@ -80,8 +80,15 @@ export const copy = {
     startHere: "Start hier",
     start: "Start",
     started: "Gestart",
-    done: "Klaar",
+    /** Ticking a to-do: one word everywhere (A56, W9). */
+    done: "Afvinken",
     doneToast: "Afgevinkt",
+    /**
+     * The state line of "Start hier" in one sentence (B1.6): where it stands, whether it is a to-do of the team
+     * (ticking it goes to the team, A56), why this one, and when it is due.
+     */
+    startState: (where: string, team: boolean, why: string, due: string | null) =>
+      [team ? `${where}, taak van het team` : where, why, due].filter((part) => part !== null).join(" · "),
     notNow: "Niet nu",
     nothingOpen: "Geen open taken voor jou",
     firstStep: (step: string) => `Eerste stap: ${step}`,
@@ -108,15 +115,18 @@ export const copy = {
     parkPlaceholder: "Wat schiet je te binnen?",
     parkRequired: "Schrijf eerst wat je wilt parkeren.",
     parkOff: "Zet eerst je agent aan (Instellingen › Agent) om gedachten te parkeren.",
-    doneToday: (count: number) => `${count} afgerond vandaag`,
+    doneToday: (count: number) => `Afgevinkt vandaag · ${count}`,
     focusMinutes: (minutes: number) => (minutes < 1 ? "net begonnen" : minutes === 1 ? "1 minuut" : `${minutes} minuten`),
     focusBreak: "tijd voor een pauze",
+    /** Past a block of work (B1.6). */
+    focusOver: (minutes: number) => `${minutes === 1 ? "1 minuut" : `${minutes} minuten`} · tijd voor een pauze`,
     sentToday: (count: number) => `Vandaag verstuurd · ${count}`,
     sentTo: (source: string, name: string) => `${source} aan ${name}`,
     close: {
       title: "Dag afsluiten",
-      done: (count: number) => (count === 0 ? "Niets afgevinkt" : count === 1 ? "1 taak afgerond" : `${count} taken afgerond`),
-      carries: (count: number) => (count === 0 ? "niets schuift door" : count === 1 ? "1 schuift door naar morgen" : `${count} schuiven door naar morgen`),
+      /** The card's state line in one place (B1.6). */
+      state: (done: number, carries: number) =>
+        `${done === 0 ? "Niets afgevinkt" : done === 1 ? "1 taak afgevinkt" : `${done} taken afgevinkt`} · ${carries === 0 ? "niets schuift door" : carries === 1 ? "1 schuift door naar morgen" : `${carries} schuiven door naar morgen`}`,
       tomorrow: "Morgen begin je met",
       button: "Dag afsluiten",
       closed: "Dag afgesloten",

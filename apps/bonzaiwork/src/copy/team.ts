@@ -15,6 +15,11 @@ export const teamCopy = {
     waitingDone: "Afgevinkt · gaat zo naar het team",
     waitingOpen: "Weer open · gaat zo naar het team",
     sending: "Bezig met sturen naar het team",
+    /** After the five seconds, once the team has it (A64). */
+    doneForTeam: "Afgevinkt voor het team",
+    reopenedForTeam: "Weer open voor het team",
+    /** Closes the line that says why it did not go (A58). */
+    dismiss: "Sluiten",
     undo: "Ongedaan maken",
     /** For assistive tech, on the button. */
     undoLabel: (text: string) => `Ongedaan maken: ${text}`,
@@ -22,6 +27,8 @@ export const teamCopy = {
 
   share: {
     action: "Delen met het team",
+    /** The word beside the icon on a row (A63). */
+    short: "Delen",
     actionLabel: (text: string) => `Delen met het team: ${text}`,
     done: "Gedeeld met het team",
     /** The confirmation shows the whole line as it goes (P9): where to, what, who sees it. */
@@ -29,6 +36,16 @@ export const teamCopy = {
     confirmState: "Deze regel komt in de takenlijst van het team; iedereen in het team ziet hem. Uit je eigen lijst gaat hij weg.",
     lineLabel: "De regel zoals het team hem krijgt",
     changed: "Deze taak is intussen veranderd. De lijst is bijgewerkt; bekijk hem en deel opnieuw.",
+    /** How the team sees the owner the line names (besluit C1). */
+    owner: (handle: string, name: string) => `Je team ziet ${handle} als ${name}.`,
+    /** That it does not come back, and what can (besluit C2). */
+    lasting: "Terughalen naar je eigen lijst kan niet; bij het team kun je de taak later aanpassen of afvinken.",
+    /** A line that cannot go as it is (A60): title, and the way to change the to-do. */
+    refusedTitle: "Deze taak kan zo niet gedeeld worden",
+    change: "Taak aanpassen",
+    changeTitle: "Taak aanpassen",
+    changePrompt: (text: string) =>
+      `Deze taak kan BonzaiWork zo niet met het team delen:\n\n${text}\n\nPas de taak in de eigen takenlijst van dit project aan, zodat ze wel gedeeld kan worden.`,
   },
 
   /**

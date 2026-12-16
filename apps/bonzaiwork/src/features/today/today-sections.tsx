@@ -23,7 +23,7 @@ import { href, navigate } from "~/lib/router";
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
 import { useTick } from "../tasks/team-tick";
-import { TeamTickState } from "../tasks/team-tick-state";
+import { TeamTickFailed, TeamTickState } from "../tasks/team-tick-state";
 import { useTodayAction } from "./today-action";
 import { addTargets, FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
 
@@ -78,8 +78,9 @@ export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Pro
 function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }) {
   const ticking = useTick();
   const tick = ticking.ticks[todo.todoId] ?? null;
+  const failure = ticking.failures[todo.todoId] ?? null;
   const done = () => ticking.tick(todo, true);
-  return { busy: ticking.busy, act: ticking.act, tick, done, undo: () => ticking.undo(todo.todoId) };
+  return { busy: ticking.busy, act: ticking.act, tick, failure, done, undo: () => ticking.undo(todo.todoId), dismiss: () => ticking.dismiss(todo.todoId) };
 }
 
 // ---------------------------------------------------------------------------
@@ -89,7 +90,7 @@ function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }
 export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project>; /** The to-do of the focus, when the list still has it: its group decides how "Klaar" goes. */ todo?: Todo | null }) {
   const backend = useBackend();
   const { focus } = props;
-  const { busy, act, tick, done, undo } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? null });
+  const { busy, act, tick, failure, done, undo, dismiss } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? null });
   const project = focus.brainId ? props.projects.get(focus.brainId) : undefined;
   // How long already: time is hard to feel, so the line shows it and says when a block is over.
   const [now, setNow] = useState(() => Date.now());
@@ -104,7 +105,7 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
       {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" /> : null}
       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{copy.today.focus(focus.title)}</span>
       <span className={cn("shrink-0 text-sm tabular-nums", over ? "font-medium text-warning-foreground" : "text-muted-foreground")} data-testid="today-focus-time">
-        {over ? `${copy.today.focusMinutes(minutes)} · ${copy.today.focusBreak}` : copy.today.focusMinutes(minutes)}
+        {over ? copy.today.focusOver(minutes) : copy.today.focusMinutes(minutes)}
       </span>
       {project && focus.chatId ? (
         <a href={href({ name: "project", projectId: project.id, chatId: focus.chatId })} className="font-medium text-foreground underline underline-offset-2">
@@ -113,6 +114,8 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
       ) : null}
       {focus.todoId && tick ? (
         <TeamTickState tick={tick} onUndo={undo} />
+      ) : focus.todoId && failure ? (
+        <TeamTickFailed failure={failure} projectId={props.todo?.projectId ?? null} onRetry={done} onDismiss={dismiss} />
       ) : focus.todoId ? (
         <Button variant="secondary" size="sm" disabled={busy} onClick={done}>
           {copy.today.done}
@@ -274,7 +277,10 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       toast(copy.today.started);
       navigate({ name: "project", projectId: started.project.id, chatId: started.chatId });
     });
-  const { busy, act, tick, done, undo } = useDone({ todoId: todo.id, text: todo.text, layer: todo.layer });
+  const { busy, act, tick, failure, done, undo, dismiss } = useDone({ todoId: todo.id, text: todo.text, layer: todo.layer });
+  const project = todo.projectId === null ? undefined : props.projects.get(todo.projectId);
+  const where = project?.name ?? (todo.projectId === null ? copy.today.add.personalBrain : todo.brainName);
+  const due = todo.due ? (todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(todo.due)) : copy.today.due(formatDay(todo.due))) : null;
   const skip = props.start.skipsLeft > 0 && !tick ? () => void act(() => backend.today.skip(todo.id)) : undefined;
 
   return (
@@ -290,8 +296,9 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       title={todo.text}
       state={
         <>
-          <BrainName todo={todo} projects={props.projects} /> · {props.start.why ?? copy.today.reasons[props.start.reason]}
-          {todo.due ? <span className="whitespace-nowrap"> · {todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(todo.due)) : copy.today.due(formatDay(todo.due))}</span> : null}
+          {/* One line from the copy (B1.6); a to-do of the team says so, as ticking it goes to the team (A56). */}
+          {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
+          {copy.today.startState(where, todo.layer === "shared", props.start.why ?? copy.today.reasons[props.start.reason], due)}
           {props.start.firstStep ? <span className="mt-1 block text-foreground">{copy.today.firstStep(props.start.firstStep)}</span> : null}
         </>
       }
@@ -303,6 +310,8 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
           </Button>
           {tick ? (
             <TeamTickState tick={tick} onUndo={undo} />
+          ) : failure ? (
+            <TeamTickFailed failure={failure} projectId={todo.projectId} onRetry={done} onDismiss={dismiss} />
           ) : (
             <Button variant="secondary" disabled={busy} onClick={done}>
               {copy.today.done}
@@ -330,8 +339,6 @@ export function StartSection(props: {
   isFocal: boolean;
   /** Off on Taken, where "Taak toevoegen" stands in the page header. */
   showAdd?: boolean;
-  /** Off on Taken, where the buckets below carry their own counts. */
-  showCount?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const { view } = props;
@@ -340,7 +347,6 @@ export function StartSection(props: {
       <SectionHeading
         id="home-start"
         title={copy.today.startHere}
-        count={props.showCount === false ? undefined : view.counts.mine || undefined}
         trailing={
           <>
             {view.done.length ? (
@@ -403,7 +409,7 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
       label={copy.today.close.title}
       icon={<MoonStar />}
       title={copy.today.close.title}
-      state={`${copy.today.close.done(props.done.length)} · ${copy.today.close.carries(close.open.length)}`}
+      state={copy.today.close.state(props.done.length, close.open.length)}
       actions={
         <Button variant={props.isFocal ? "primary" : "secondary"} disabled={busy} onClick={finish} data-testid="today-close-button">
           {copy.today.close.button}

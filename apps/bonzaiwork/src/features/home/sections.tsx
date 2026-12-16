@@ -222,11 +222,10 @@ function MeetingRow(props: { meeting: Meeting }) {
 
 /** One line per group (eigen, team; fase 6): how many are late and due today, a link to Taken. */
 function TasksLine(props: { layer: TodoLayer; late: number; today: number }) {
-  const parts = [props.late ? t.tasksLate(props.late) : null, props.today ? t.tasksToday(props.today) : null];
   const title = copy.team.groups[props.layer];
   return (
     <li>
-      <a href={href({ name: "tasks" })} className={cn(ROW, LINK_ROW, "px-1")} aria-label={`${title}: ${parts.filter(Boolean).join(", ")}. ${t.openTasks}`} data-testid="home-tasks-line" data-layer={props.layer}>
+      <a href={href({ name: "tasks" })} className={cn(ROW, LINK_ROW, "px-1")} aria-label={t.tasksLineLabel(title, props.late, props.today)} data-testid="home-tasks-line" data-layer={props.layer}>
         <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium text-foreground">{title}</span>
