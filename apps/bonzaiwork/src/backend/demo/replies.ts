@@ -50,7 +50,7 @@ export type PlanContext = {
 
 const LEADING = /^(?:kun je|kan je|wil je|zou je|graag|help me( met)?|ik wil( graag)?|maak|schrijf|zoek|geef|zet|reken|werk|bedenk|controleer|stel|vat)\s+/i;
 const ARTICLES = /^(?:een|de|het|even|alvast|mij|me)\s+/i;
-const DANGLING = /^(?:en|of|maar|voor|van|met|aan|op|in|om|over|naar|bij|tot|de|het|een|die|dat|dan|als|te)$/i;
+const DANGLING = /^(?:en|of|maar|voor|van|met|aan|op|in|om|over|naar|bij|tot|uit|de|het|een|die|dat|dan|als|te)$/i;
 
 /** A short chat title from the first message, like the engine's titler. */
 export function titleFrom(prompt: string): string {

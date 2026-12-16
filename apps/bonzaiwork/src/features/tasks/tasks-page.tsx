@@ -26,7 +26,7 @@ import { TeamTickFailed, TeamTickState } from "./team-tick-state";
 
 const t = copy.ui2.home.tasks;
 
-const ROW = "flex min-h-14 items-center gap-3 border-b border-border py-2";
+const ROW = "flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2";
 /** A tick that is older than this no longer moves focus when its row leaves (a later poll, not the tick). */
 const TICK_FOCUS_MS = 5_000;
 
@@ -83,13 +83,6 @@ function TaskItem(props: {
       </Checkbox>
       {tick ? (
         <TeamTickState tick={tick} onUndo={() => team.undo(todo.id)} />
-      ) : failure ? (
-        <TeamTickFailed
-          failure={failure}
-          projectId={todo.projectId}
-          onRetry={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
-          onDismiss={() => team.dismiss(todo.id)}
-        />
       ) : (
         <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm", late ? "font-medium text-warning-foreground" : "text-subtle-foreground")}>
           {waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : null}
@@ -104,6 +97,16 @@ function TaskItem(props: {
             {copy.team.share.short}
           </Button>
         </Tooltip>
+      ) : null}
+      {/* Why the tick did not go, on a line of its own under the to-do, until it is closed (A58). */}
+      {failure ? (
+        <TeamTickFailed
+          className="basis-full ps-8"
+          failure={failure}
+          projectId={todo.projectId}
+          onRetry={() => team.tick({ todoId: todo.id, text: todo.text, layer: todo.layer }, true, props.onTick)}
+          onDismiss={() => team.dismiss(todo.id)}
+        />
       ) : null}
       {shareable ? (
         <ShareTodoDialog

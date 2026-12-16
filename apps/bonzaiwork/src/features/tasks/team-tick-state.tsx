@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { copy } from "~/copy";
+import { cn } from "~/lib/cn";
 
 import { useStartChat } from "../brain/start-chat";
 import type { TeamTick, TeamTickFailure } from "./team-tick";
@@ -37,10 +38,10 @@ function AskAgent(props: { projectId: string; text: string }) {
  * Why a tick of the team did not go, in the row itself until the user closes it (A58, T2): the sentence of what
  * did not happen, and what helps: the agent for a text the team refuses (A59), or trying again (A62).
  */
-export function TeamTickFailed(props: { failure: TeamTickFailure; projectId: string | null; onRetry: () => void; onDismiss: () => void }) {
+export function TeamTickFailed(props: { failure: TeamTickFailure; projectId: string | null; onRetry: () => void; onDismiss: () => void; className?: string }) {
   const { failure } = props;
   return (
-    <span className="inline-flex min-w-0 shrink flex-wrap items-center justify-end gap-x-2 gap-y-1 text-sm" data-testid="team-tick-failed">
+    <span className={cn("inline-flex min-w-0 shrink flex-wrap items-center gap-x-2 gap-y-1 text-sm", props.className)} data-testid="team-tick-failed">
       <span role="alert" className="min-w-0 text-destructive-foreground">
         {failure.sentence}
       </span>

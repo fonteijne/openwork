@@ -322,7 +322,7 @@ describe("de regel na het delen noemt de notities (U5)", () => {
 
   it("noemt één of twee notities bij naam, zonder map en zonder .md", () => {
     expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Gedeeld met het team: 2026-12-15 Overleg lancering");
-    expect(text("a/Overleg.md", "_system/Index.md")).toBe("Gedeeld met het team: Overleg en Index");
+    expect(text("a/Overleg.md", "_system/Index.md")).toBe("Gedeeld met het team: Overleg en de inhoudsopgave");
   });
 
   it("noemt bij meer dan twee de eerste twee en hoeveel er nog meer zijn", () => {
@@ -375,5 +375,12 @@ describe("een wachtende deelkaart telt als wachten op jou (A39)", () => {
     expect(chatStatusWithShare("idle", "c2", waiting)).toBe("idle");
     expect(chatStatusWithShare("running", "c1", waiting)).toBe("running");
     expect(chatStatusWithShare("failed", "c1", waiting)).toBe("failed");
+  });
+});
+
+describe("de regel na delen noemt de inhoudsopgave zo (W27)", () => {
+  it("noemt _system/Index.md de inhoudsopgave, niet Index", () => {
+    const notice = shareNotice(share({ state: "shared", notes: [{ path: "a/Overleg.md", content: "x\n", previous: null, appends: false }, { path: "_system/Index.md", content: "x\n", previous: "", appends: true }] }));
+    expect(notice?.text).toBe(copy.share.done(["Overleg", copy.share.noteRef.index]));
   });
 });

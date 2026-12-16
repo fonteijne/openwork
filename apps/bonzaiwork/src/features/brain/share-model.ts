@@ -274,7 +274,8 @@ export function keptText(outcome: ShareProposal["outcome"]): string | null {
 export function shareNotice(share: ShareProposal): ShareNotice | null {
   switch (share.state) {
     case "shared":
-      return { tone: "done", text: copy.share.done(share.notes.map((note) => sharedNoteName(note.path))), kept: null, canWithdraw: false };
+      // The team's table of contents and to-do list by what they are, not by their file (W27, W7).
+      return { tone: "done", text: copy.share.done(share.notes.map((note) => (note.path === TEAM_INDEX || note.path === TODO_LIST ? noteRef(note.path) : sharedNoteName(note.path)))), kept: null, canWithdraw: false };
     case "waiting":
       return { tone: "waiting", text: copy.share.waiting[share.waitingFor ?? "connection"], kept: null, canWithdraw: true };
     case "conflict":
