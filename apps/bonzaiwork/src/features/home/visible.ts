@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { create } from "zustand";
 
-import { useAttention, useToday } from "~/backend/queries";
+import { useAttention, useBrainStorage, useToday } from "~/backend/queries";
 import type { AttentionItem, Project } from "~/backend/types";
 
 import { useSidebarProjects } from "../projects/use-listed-projects";
 import { withWorld } from "../today/model";
 import { attentionKey, attentionProjectId } from "./model";
-import { forgetStorageSeen, storageSeen } from "./storage-seen";
+import { forgetStorageSeen, storageKey, storageSeen } from "./storage-seen";
 
 /** A card that was answered stays gone until the poll agrees, or for this long when it does not. */
 const HIDE_MS = 20_000;
@@ -42,10 +42,12 @@ export function useVisibleAttention(items: readonly AttentionItem[] | undefined,
     });
   }, [items, projects, hidden]);
 
-  // A closed notice the server no longer lists is forgotten: the same trouble after a later start is said again.
+  // A closed notice the server no longer lists is forgotten: the same trouble after a later start is said again. Only
+  // from an answer of the brains list itself: a poll that failed keeps the last answer, and so forgets nothing (M2).
+  const storage = useBrainStorage().data;
   useEffect(() => {
-    if (items) forgetStorageSeen(new Set(items.flatMap((item) => (item.kind === "storage" ? [attentionKey(item)] : []))));
-  }, [items]);
+    if (storage) forgetStorageSeen(new Set(storage.map(storageKey)));
+  }, [storage]);
 
   // A hidden key the poll no longer carries can be forgotten.
   useEffect(() => {

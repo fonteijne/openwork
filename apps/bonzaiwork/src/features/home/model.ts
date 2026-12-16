@@ -1,6 +1,8 @@
 import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 import { readLocal, writeLocal } from "~/lib/storage";
 
+import { storageKey } from "./storage-seen";
+
 /**
  * The pure part of Vandaag (brief §5): which project a new chat starts in, how a card is keyed,
  * what "Terwijl je weg was" lists and since when. No React, so it tests in node.
@@ -35,7 +37,7 @@ export function attentionKey(item: AttentionItem): string {
     case "world":
       return `world:${item.item.key}`;
     case "storage":
-      return `storage:${item.notice.file}:${item.notice.code}`;
+      return storageKey(item.notice);
   }
 }
 
