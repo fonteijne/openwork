@@ -205,7 +205,8 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     if (!personal && !project) throw new BackendError("project_not_found", "Dit project staat niet in Mijn agent.", 404);
     const parsed = parseTodoLine(formatTodoLine({ text, owner: null, due, dueKind: waiting ? "waiting" : "deadline" }));
     if (!parsed) throw new BackendError("invalid_todo", "Een taak heeft tekst nodig.", 400);
-    const todo = ownTodo(input.team, `t-${Date.now().toString(36)}`, project, parsed);
+    // Two in the same millisecond still get their own id.
+    const todo = ownTodo(input.team, `t-${Date.now().toString(36)}-${state.todos.length}`, project, parsed);
     state.todos = [...state.todos, todo];
     save();
     return todo;
@@ -226,11 +227,12 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     // The same checks, in the same order, as the server's preview (A60, A66): the text's length, and the line read back
     // saying what it says here (a second name or date would move). A secret is only refused when it is shared.
     if (own.text.length > MAX_SHARED_LINE) throw teamError("refused_too_long");
+    // Like the server: an owner the to-do has stays; else your handle in the team (the demo's team knows you as @ik).
+    // The kind of date stays as it is, and is read back too.
     const owner = own.owner ?? "ik";
-    const dueKind = own.dueKind ?? "deadline";
-    const line = formatTodoLine({ text: own.text, owner, due: own.due, dueKind });
+    const line = formatTodoLine({ text: own.text, owner, due: own.due, dueKind: own.dueKind });
     const read = parseTodoLine(line);
-    if (read?.text !== own.text || read.owner !== owner || read.due !== own.due) throw teamError("refused_content");
+    if (read?.text !== own.text || read.owner !== owner || read.due !== own.due || read.dueKind !== own.dueKind) throw teamError("refused_content");
     if (/!\[|<[a-z!/]/i.test(line)) throw teamError("refused_content");
     const switched = todoSwitchError(input.search);
     // The layer is checked above; what is left of the server's first checks is what `?taak=` asks for.

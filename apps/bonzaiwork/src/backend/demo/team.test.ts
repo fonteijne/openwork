@@ -82,6 +82,15 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     expect((await backend.brains.history("p-offertes", "shared"))[0]).toMatchObject({ title: TEAM_ACTION_TITLES.todo_shared, mine: true });
   });
 
+  it("maakt de regel zoals de server: een eigenaar en het soort datum van de taak blijven (review van App 2, rij 7)", async () => {
+    const backend = demo();
+    const waiting = await backend.today.addTodo({ text: "Antwoord afwachten @collega ⏳ 2026-12-20", projectId: "p-offertes", due: null });
+    expect(waiting).toMatchObject({ owner: "collega", due: "2026-12-20", dueKind: "waiting" });
+    expect((await backend.today.shareTodoPreview(waiting.id)).line).toBe("- [ ] Antwoord afwachten @collega ⏳ 2026-12-20");
+    const undated = await backend.today.addTodo({ text: "Notities ordenen", projectId: "p-offertes", due: null });
+    expect((await backend.today.shareTodoPreview(undated.id)).line).toBe("- [ ] Notities ordenen @ik");
+  });
+
   it("deelt alleen een eigen taak van een project met een gedeelde laag", async () => {
     const backend = demo();
     const team = await teamTodo(backend);
