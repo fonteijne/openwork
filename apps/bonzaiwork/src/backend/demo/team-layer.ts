@@ -17,21 +17,26 @@ import { BackendError, type BrainHistoryEntry } from "../types";
 /** The kinds of team action; their fixed titles are the server's (`TEAM_ACTION_TITLES`, T6): never the text of the to-do. */
 export type DemoTeamActionKind = keyof typeof TEAM_ACTION_TITLES;
 
-type TeamErrorCode = keyof typeof copy.team.errors | "author_missing";
+type TeamErrorCode = keyof typeof copy.team.errors;
 
 const STATUS: Partial<Record<TeamErrorCode, number>> = { offline: 503, commit_not_found: 404, read_only: 403, no_access: 403, share_failed: 502 };
 
 /** The error the server answers with, in the app's own sentence. */
 export function teamError(code: TeamErrorCode): BackendError {
-  return new BackendError(code, code === "author_missing" ? copy.errors.server.author_missing : copy.team.errors[code], STATUS[code] ?? 409);
+  return new BackendError(code, copy.team.errors[code], STATUS[code] ?? 409);
 }
 
-const TODO_SWITCH: Record<string, TeamErrorCode> = {
-  veranderd: "todo_changed",
-  offline: "offline",
-  "geen-auteur": "author_missing",
-  geweigerd: "refused_secret",
-  "geen-laag": "no_layer",
+/** Nothing goes to the team without a name: the server's general code, with its sentence there. */
+export function authorMissingError(): BackendError {
+  return new BackendError("author_missing", copy.errors.server.author_missing, 409);
+}
+
+const TODO_SWITCH: Record<string, () => BackendError> = {
+  veranderd: () => teamError("todo_changed"),
+  offline: () => teamError("offline"),
+  "geen-auteur": authorMissingError,
+  geweigerd: () => teamError("refused_secret"),
+  "geen-laag": () => teamError("no_layer"),
 };
 
 const RESTORE_SWITCH: Record<string, TeamErrorCode> = {
@@ -41,8 +46,7 @@ const RESTORE_SWITCH: Record<string, TeamErrorCode> = {
 
 /** The failure `?taak=` asks for, or null. */
 export function todoSwitchError(search: string): BackendError | null {
-  const code = TODO_SWITCH[new URLSearchParams(search).get("taak") ?? ""];
-  return code ? teamError(code) : null;
+  return TODO_SWITCH[new URLSearchParams(search).get("taak") ?? ""]?.() ?? null;
 }
 
 /** The failure `?terugzetten=` asks for, or null. */

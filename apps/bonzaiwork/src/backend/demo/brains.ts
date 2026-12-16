@@ -21,7 +21,7 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 import { DEMO_PERSONAL_PATH, DEMO_STATE_DIR } from "./seed";
 import { DEMO_HARNESS, DEMO_HARNESS_VERSION } from "./harness";
-import { type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError, teamActionEntry, teamError } from "./team-layer";
+import { authorMissingError, type DemoTeamActionKind, ownHistory, restoreRefusal, restoreSwitchError, teamActionEntry, teamError } from "./team-layer";
 
 /**
  * Brains in the demo (brains plan §8.2: "een voorbeeldbrein in elke staat"). The demo plays what
@@ -616,7 +616,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const history = state.history[projectId] ?? [];
       const refused = restoreRefusal(history, restore) ?? restoreSwitchError(input.search);
       if (refused) throw refused;
-      if (!state.author) throw teamError("author_missing");
+      if (!state.author) throw authorMissingError();
       // One commit with the fixed title (T6). The note gets the text it had before, when the demo kept it (A66).
       const at = Date.now();
       // A note the team no longer had comes back: this change makes it again (K5).
