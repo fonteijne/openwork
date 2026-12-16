@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { builtinModules } from "node:module";
+import { dirname, join } from "node:path";
 
 import { roundSpecs } from "../src/agent.ts";
 import { parseEvents, parseMails, splitCommand } from "../src/connectors.ts";
@@ -8,6 +11,7 @@ import { meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows } from
 import { todoId } from "../src/scan.ts";
 import { parseState, readSettings } from "../src/store.ts";
 import { DEFAULT_SETTINGS, type Meeting, type Todo } from "../src/types.ts";
+import * as model from "../src/model.ts";
 
 const todo = (id: string, patch: Partial<Todo> = {}): Todo => ({
   layer: "shared", projectId: "b",
@@ -195,4 +199,20 @@ describe("een link op een kaart", () => {
     expect(openableLink(" https://outlook.example/mail/1 ")).toBe("https://outlook.example/mail/1");
     for (const dead of ["msteams://l/chat/0/0", "C1", "#sales", "", null, "javascript:alert(1)"]) expect(openableLink(dead)).toBeNull();
   });
+});
+
+test("model.ts, wat de app en haar demo laden, gebruikt geen Node: geen enkel bestand dat het binnenhaalt importeert een ingebouwde module", () => {
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, specifier = ""] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
+      if (specifier.startsWith(".")) visit(join(dirname(file), specifier));
+      else expect([file, specifier.startsWith("node:") || builtinModules.includes(specifier)]).toEqual([file, false]);
+    }
+  };
+  visit(join(import.meta.dir, "../src/model.ts"));
+  expect(seen.size).toBeGreaterThan(1);
+  // The demo makes its "not in Komt eraan" with the server's own function.
+  expect(model.unlistedTodos).toBe(unlistedTodos);
 });
