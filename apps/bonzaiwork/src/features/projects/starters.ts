@@ -1,3 +1,5 @@
+import { copy } from "~/copy";
+
 import type { Look } from "./look";
 
 /**
@@ -15,47 +17,13 @@ export type Starter = {
   instructions: string;
 };
 
+const words = copy.starters.projects;
+
 export const STARTERS: readonly Starter[] = [
-  {
-    id: "offertes",
-    name: "Offertes",
-    look: { icon: "briefcase", color: "jade" },
-    instructions: [
-      "Dit project gaat over offertes en prijsvoorstellen voor klanten.",
-      "Schrijf zakelijk en in de u-vorm. Noem bedragen exclusief btw en rond af op hele euro's.",
-      "Bewaar elke offerte als een eigen Markdown-bestand met de klantnaam en de datum in de bestandsnaam.",
-    ].join("\n"),
-  },
-  {
-    id: "klantenservice",
-    name: "Klantenservice",
-    look: { icon: "users", color: "blue" },
-    instructions: [
-      "Dit project gaat over antwoorden op klantvragen en klachten.",
-      "Schrijf vriendelijk, kort en concreet. Benoem eerst wat de klant krijgt, dan wat we van de klant nodig hebben.",
-      "Beloof nooit een korting of vergoeding zonder dat ik dat heb goedgekeurd.",
-    ].join("\n"),
-  },
-  {
-    id: "marketing",
-    name: "Marketing",
-    look: { icon: "megaphone", color: "violet" },
-    instructions: [
-      "Dit project gaat over nieuwsbrieven, social posts en campagnes.",
-      "Schrijf in de je-vorm, actief en zonder jargon. Houd posts onder de 280 tekens, tenzij ik anders vraag.",
-      "Geef bij elke tekst twee varianten: een korte en een langere.",
-    ].join("\n"),
-  },
-  {
-    id: "financien",
-    name: "Financiën",
-    look: { icon: "chart", color: "amber" },
-    instructions: [
-      "Dit project gaat over facturen, btw-aangiftes en de maandafsluiting.",
-      "Werk met bedragen in euro's en noem altijd of een bedrag inclusief of exclusief btw is.",
-      "Zet bij elke berekening de bron (bestand en regel) erbij, zodat ik het kan controleren.",
-    ].join("\n"),
-  },
+  { id: "offertes", ...words.offertes, look: { icon: "briefcase", color: "jade" } },
+  { id: "klantenservice", ...words.klantenservice, look: { icon: "users", color: "blue" } },
+  { id: "marketing", ...words.marketing, look: { icon: "megaphone", color: "violet" } },
+  { id: "financien", ...words.financien, look: { icon: "chart", color: "amber" } },
 ];
 
 export function starterById(id: string | null): Starter | null {

@@ -18,14 +18,12 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { APP_SETTINGS_GROUPS, href, navigate, type AppSettingsGroup } from "~/lib/router";
-import { readLocal, writeLocal } from "~/lib/storage";
 import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 
 import { DreamingSection } from "../brain/dreaming-settings";
-import { BrainsAppSection } from "../brain/personal-setup";
+import { BrainsAppSection } from "../brain/brains-section";
 import { AgentAppSection } from "../today/agent-settings";
-import { DEFAULT_FOLDER_KEY, FALLBACK_FOLDER } from "../projects/new-project-dialog";
-import { attempt, InlineTextRow, KeyForm } from "./shared";
+import { attempt, KeyForm } from "./shared";
 import { MethodsSection } from "./werkwijzen";
 
 // ---------------------------------------------------------------------------
@@ -126,12 +124,12 @@ function AccessGroup() {
 }
 
 // ---------------------------------------------------------------------------
-// Weergave: theme, language (locked), the default folder for new projects
+// Weergave: theme, language (locked). The folder of Mijn agent is chosen once, on the first start: no row
+// here, which only counted then and said otherwise (A20, beslist 15 december).
 // ---------------------------------------------------------------------------
 
 function AppearanceGroup() {
   const theme = useTheme();
-  const [folder, setFolder] = useState(() => readLocal(DEFAULT_FOLDER_KEY) ?? FALLBACK_FOLDER);
   return (
     <Section title={copy.settings.app.appearance}>
       <Row
@@ -147,17 +145,6 @@ function AppearanceGroup() {
         }
       />
       <Row label={copy.settings.app.language} value={copy.settings.languageValue} action={<Locked>{copy.settings.languageLocked}</Locked>} />
-      <InlineTextRow
-        label={copy.settings.app.defaultFolder}
-        value={folder}
-        placeholder={FALLBACK_FOLDER}
-        onSave={async (next) => {
-          const trimmed = next.trim() || FALLBACK_FOLDER;
-          writeLocal(DEFAULT_FOLDER_KEY, trimmed !== FALLBACK_FOLDER ? trimmed : null);
-          setFolder(trimmed);
-          toast(copy.settings.app.defaultFolderSaved);
-        }}
-      />
     </Section>
   );
 }
@@ -213,7 +200,7 @@ function EnvSection() {
               <Button
                 variant="quiet"
                 size="icon-sm"
-                aria-label={`${entry.key} ${copy.settings.delete}`}
+                aria-label={copy.settings.deleteEntry(entry.key)}
                 onClick={() =>
                   void attempt(async () => {
                     await backend.settings.removeEnv(entry.key);
@@ -245,7 +232,7 @@ function EnvSection() {
         }
       >
         <div className="flex flex-col gap-4">
-          <Field label={copy.settings.envKey}>{(id) => <Input id={id} value={name} onChange={(event) => setName(event.target.value.toUpperCase())} className="font-mono" placeholder="BIJV_API_TOKEN" />}</Field>
+          <Field label={copy.settings.envKey}>{(id) => <Input id={id} value={name} onChange={(event) => setName(event.target.value.toUpperCase())} className="font-mono" placeholder={copy.settings.envKeyPlaceholder} />}</Field>
           <Field label={copy.settings.envValue} error={error}>
             {(id, describedBy) => <SecretInput ref={setField} id={id} describedBy={describedBy} onSubmit={() => void save()} />}
           </Field>
@@ -285,7 +272,7 @@ function TechnicalGroup() {
           <ConfirmDialog
             open={confirming}
             onOpenChange={setConfirming}
-            title={`${copy.settings.demoReset}?`}
+            title={copy.settings.demoResetTitle}
             body={copy.settings.demoResetBody}
             confirmLabel={copy.settings.demoReset}
             tone="primary"

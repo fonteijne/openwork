@@ -1,0 +1,9 @@
+{
+  "aanwijzing": "",
+  "antwoord": "Ik kies: de nieuwe openingstijden (het besluit en de tekst voor de website) en het terugbelverzoek voor de klachtenlijn, met de actiepunten die daarbij horen. De rest niet.",
+  "gekozen": [
+    { "onderdeel": "Het besluit over de openingstijden: telefoon per 1 februari 8-18 uur, chat tot 20 uur, zaterdag ongewijzigd, met de cijfers die het onderbouwen", "herkenning": ["1 februari", "18 uur", "20 uur"] },
+    { "onderdeel": "Het terugbelverzoek voor de klachtenlijn: wachttijd nu 7 minuten, doel onder 3 minuten, Daan zoekt het uit bij de leverancier, beslissen of het eerder kan", "herkenning": ["terugbel", "3 minuten"] },
+    { "onderdeel": "De actiepunten bij die twee onderwerpen: tekst voor website en keuzemenu (Fenna, 15 januari), uitzoeken bij de leverancier (Daan, 10 januari)", "herkenning": ["Fenna", "Daan"] }
+  ]
+}

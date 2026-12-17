@@ -1,0 +1,17 @@
+<!-- @dsCard group="Shell" height=80 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WindowTab — preview</title></head>
+<body>
+<div id="root" class="bw-pv bw-pv-shell"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'},
+  h(B.WindowTab, {label:'UX & schermen', selected:true, style:{maxWidth:200}}),
+  h(B.WindowTab, {label:'OpenWork vs. T3 Code', status:'ready', style:{maxWidth:200}}),
+  h(B.WindowTab, {label:'Rockfon · SKALA & Ekla+', status:'running', style:{maxWidth:200}}))
+  );
+</script>
+</body>
+</html>

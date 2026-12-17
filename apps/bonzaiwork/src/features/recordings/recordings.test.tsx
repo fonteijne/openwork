@@ -17,7 +17,11 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 let host: HTMLElement;
 let root: Root;
 
-const demo = () => createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+/** The recordings screens themselves: the demo has them off like the real app (A69), these tests turn them on. */
+const demo = () => {
+  const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+  return { ...backend, capabilities: { ...backend.capabilities, recordings: true } };
+};
 const withoutRecordings = (backend: Backend): Backend => ({ ...backend, capabilities: { ...backend.capabilities, recordings: false } });
 
 async function render(backend: Backend, node: ReactNode) {
@@ -47,12 +51,12 @@ afterEach(() => {
   host.remove();
 });
 
-describe("Gesprekken", () => {
+describe("Opnames", () => {
   it("lists every recording across projects with its state and links to the detail", async () => {
     await render(demo(), <RecordingList projectId={null} />);
     const rows = [...host.querySelectorAll<HTMLAnchorElement>('[data-testid="recording-row"]')];
     expect(rows.length).toBe(5);
-    expect(rows[0]?.getAttribute("href")).toMatch(/^#\/gesprekken\//);
+    expect(rows[0]?.getAttribute("href")).toMatch(/^#\/opnames\//);
     expect(host.textContent).toContain(copy.ui2.global.recordings.status.processing);
     expect(host.textContent).toContain(copy.ui2.global.recordings.status.review);
     expect(host.textContent).toContain(copy.ui2.global.recordings.noProject);
@@ -74,20 +78,20 @@ describe("Gesprekken", () => {
 
   it("locks the detail too, without asking the backend", async () => {
     const backend = withoutRecordings(demo());
-    await render({ ...backend, recordings: { ...backend.recordings, get: () => Promise.reject(new Error("must not be called")) } }, <RecordingDetailPage recordingId="rec-mertens" />);
+    await render({ ...backend, recordings: { ...backend.recordings, get: () => Promise.reject(new Error("must not be called")) } }, <RecordingDetailPage recordingId="rec-tegelhandel" />);
     expect(host.querySelector('[data-testid="recordings-locked"]')).not.toBeNull();
   });
 
   it("shows the report with the review action for a report to check", async () => {
-    await render(demo(), <RecordingDetailPage recordingId="rec-mertens" />);
-    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg Tegelhandel Mertens");
+    await render(demo(), <RecordingDetailPage recordingId="rec-tegelhandel" />);
+    expect(host.querySelector("h1")?.textContent).toBe("Prijsoverleg met een tegelhandel");
     expect(host.querySelector('[data-testid="recording-review"]')).not.toBeNull();
     expect(host.querySelector(".bw-prose")?.textContent).toContain("Samenvatting");
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(false);
   });
 
   it("keeps the review slot after the check: the way back sits where the button was", async () => {
-    await render(demo(), <RecordingDetailPage recordingId="rec-vandijk" />);
+    await render(demo(), <RecordingDetailPage recordingId="rec-bakkerij" />);
     expect(host.querySelector('[data-testid="recording-review"]')).toBeNull();
     expect(host.querySelector('[data-testid="recording-unreview"]')?.textContent).toContain(copy.ui2.global.recording.markUnreviewed);
   });
@@ -101,15 +105,15 @@ describe("Gesprekken", () => {
         list: async () => (await backend.projects.list()).map((project) => (project.id === "p-offertes" ? { ...project, archivedAt: Date.now() } : project)),
       },
     };
-    await render(archived, <RecordingDetailPage recordingId="rec-mertens" />);
+    await render(archived, <RecordingDetailPage recordingId="rec-tegelhandel" />);
     expect(host.textContent).toContain(copy.ui2.global.recording.startSessionArchived);
     expect(host.textContent).not.toContain(copy.ui2.global.recording.startSessionNeedsProject);
     expect(host.querySelector('[data-testid="recording-start-session"]')?.hasAttribute("disabled")).toBe(true);
   });
 
-  it("does not double the word Gesprek in the started session's title", () => {
-    expect(copy.ui2.global.recording.sessionTitle("Gesprek met Sanne over de schermen")).toBe("Gesprek met Sanne over de schermen");
-    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg Tegelhandel")).toBe("Gesprek: Prijsoverleg Tegelhandel");
+  it("does not double the word Opname in the started session's title", () => {
+    expect(copy.ui2.global.recording.sessionTitle("Opname van het weekoverleg")).toBe("Opname van het weekoverleg");
+    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg met een klant")).toBe("Opname: Prijsoverleg met een klant");
   });
 
   it("cannot start a session from a recording without a project", async () => {

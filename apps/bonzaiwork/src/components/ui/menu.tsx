@@ -58,13 +58,33 @@ export function Menu(props: { trigger: React.ReactElement<Record<string, unknown
   );
 }
 
-export function MenuItem(props: { icon?: ReactNode; children: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; shortcut?: string; checked?: boolean }) {
+/**
+ * `reason`: why an item is off, in readable ink and wrapping, under its label (P4, V1): only the label is dimmed,
+ * never the reason, which is what the person needs to read.
+ */
+export function MenuItem(props: { icon?: ReactNode; children: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; shortcut?: string; checked?: boolean; reason?: ReactNode }) {
   const MenuPrimitive = primitives.get();
   if (!MenuPrimitive) return null;
   return (
-    <MenuPrimitive.Item className={cn(ITEM, props.danger && "text-destructive-foreground [&_svg]:text-destructive-foreground")} onClick={props.onClick} disabled={props.disabled}>
+    <MenuPrimitive.Item
+      className={cn(
+        ITEM,
+        // A reason is a second line: the item grows, and only the label dims, never the reason.
+        props.reason !== undefined && "h-auto items-start py-1.5 pointer-coarse:h-auto data-[disabled]:opacity-100 [&_svg]:mt-0.5",
+        props.danger && "text-destructive-foreground [&_svg]:text-destructive-foreground",
+      )}
+      onClick={props.onClick}
+      disabled={props.disabled}
+    >
       {props.icon}
-      <span className="min-w-0 flex-1 truncate">{props.children}</span>
+      {props.reason !== undefined ? (
+        <span className="flex min-w-0 max-w-80 flex-1 flex-col gap-0.5">
+          <span className={cn(props.disabled && "opacity-55")}>{props.children}</span>
+          <span className="text-xs text-muted-foreground">{props.reason}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{props.children}</span>
+      )}
       {props.checked ? <Check /> : null}
       {props.shortcut ? <kbd className="font-sans text-xs text-subtle-foreground">{props.shortcut}</kbd> : null}
     </MenuPrimitive.Item>

@@ -16,8 +16,8 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 type MessageItem = Extract<DayItem, { kind: "message" }>;
 
 const withReply: MessageItem = {
-  kind: "message", key: "mail:1", source: "mail", title: "Offerte akkoord?", from: "Robin de Vries", at: Date.now() - 44 * 60_000,
-  why: "Robin wacht op je akkoord voor de offerte", link: null, reply: { via: "mail", messageId: "1" },
+  kind: "message", key: "mail:1", source: "mail", title: "Offerte akkoord?", from: "Een klant", at: Date.now() - 44 * 60_000,
+  why: "De klant wacht op je akkoord voor de offerte", link: null, reply: { via: "mail", messageId: "1" },
   draft: "Ja, akkoord. Ik stuur hem vandaag.",
 };
 const withoutReply: MessageItem = { ...withReply, key: "mail:2", reply: null, draft: null };

@@ -2,6 +2,11 @@
 
 Bij: [`project-breinen-plan.md`](./project-breinen-plan.md) §10, fase 0. Stand 2026-10-30.
 
+> **Na delen op verzoek (16 december 2026).** De metingen over git, ssh, de engine en de hooks gelden nog. Wat dit
+> document concludeert voor het model van het eerste plan (delen per beurt, de sparse-checkout voor vertrouwen) is
+> vervangen door [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md); de metingen die daarbij hoorden staan in
+> [`to-do/delen-op-verzoek-metingen.md`](./to-do/delen-op-verzoek-metingen.md).
+
 Gemeten in een Linux-container met de gepinde engine **OpenCode v2.0.26** (`constants.json`), **dugite
 3.3.2** (git 2.56.0) en OpenSSH 9.6. Wat alleen op een Mac of Windows-pc te testen is, staat in §8 als
 handmatige test; dat is in deze fase **niet** gedaan.

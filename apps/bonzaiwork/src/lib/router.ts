@@ -26,9 +26,9 @@ export type Route =
   | { name: "home" }
   /** `#/taken` */
   | { name: "tasks" }
-  /** `#/gesprekken`: recorded meetings. */
+  /** `#/opnames`: recorded meetings. */
   | { name: "recordings" }
-  /** `#/gesprekken/:id` */
+  /** `#/opnames/:id` */
   | { name: "recording"; recordingId: string }
   /** `#/sessies`: the full session history across projects. */
   | { name: "sessions" }
@@ -91,9 +91,9 @@ export function href(route: Route): string {
     case "tasks":
       return "#/taken";
     case "recordings":
-      return "#/gesprekken";
+      return "#/opnames";
     case "recording":
-      return `#/gesprekken/${enc(route.recordingId)}`;
+      return `#/opnames/${enc(route.recordingId)}`;
     case "sessions":
       return "#/sessies";
     case "new-session":
@@ -105,7 +105,7 @@ export function href(route: Route): string {
     case "project":
       return route.chatId ? `#/p/${enc(route.projectId)}/c/${enc(route.chatId)}` : `#/p/${enc(route.projectId)}`;
     case "project-recordings":
-      return `#/p/${enc(route.projectId)}/gesprekken`;
+      return `#/p/${enc(route.projectId)}/opnames`;
     case "project-files":
       return `#/p/${enc(route.projectId)}/bestanden`;
     case "project-updates":
@@ -153,7 +153,7 @@ function parseProject(projectId: string, third: string | undefined, fourth: stri
       return { name: "project", projectId, chatId: null };
     case "c":
       return fourth ? { name: "project", projectId, chatId: fourth } : { name: "not-found" };
-    case "gesprekken":
+    case "opnames":
       return { name: "project-recordings", projectId };
     case "bestanden":
       return { name: "project-files", projectId };
@@ -191,7 +191,7 @@ export function parse(hash: string): Route {
   const [first, second, third, fourth] = parts;
   if (first === undefined || first === "vandaag" || first === "voor-jou") return { name: "home" };
   if (first === "taken") return { name: "tasks" };
-  if (first === "gesprekken") return second ? { name: "recording", recordingId: second } : { name: "recordings" };
+  if (first === "opnames") return second ? { name: "recording", recordingId: second } : { name: "recordings" };
   if (first === "sessies") return { name: "sessions" };
   if (first === "nieuw") return { name: "new-session", projectId: second ?? null };
   if (first === "projecten") return { name: "projects" };

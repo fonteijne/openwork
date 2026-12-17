@@ -4,7 +4,9 @@ import { dirname, join, posix } from "node:path";
 
 import { DREAM_NAME, DREAM_READ_TOOL } from "./dream.ts";
 import { brainPath, IDENTITY_FILES, INSTRUCTION_FILES, type IdentityFile } from "./personal.ts";
-import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
+import { SHARE_MESSAGES } from "./messages.ts";
+import { SHARE_LIMITS, SHARE_TOOL, SHARE_TOOL_NAME } from "./share.ts";
+import { ALWAYS_EXCLUDED_FOLDERS, pathIs } from "./trust.ts";
 
 /**
  * The local MCP server "breinen" (plan §5.2, §7.3), for the engine only:
@@ -12,14 +14,14 @@ import { ALWAYS_EXCLUDED_FOLDERS } from "./trust.ts";
  * and never in its instructions. Other brains on this laptop are read-only;
  * brein_zoeken and brein_lezen ask the user first (engine `ask` rule). The
  * instructions change only through a card: voorkeur_voorstellen for a
- * preference, identiteit_voorstellen for `USER.md` and `SOUL.md`.
+ * preference, identiteit_voorstellen for `USER.md` and `SOUL.md`. Nothing goes to a team but through a
+ * card too: brein_delen offers notes, the user decides (sharing.ts).
  */
 export type TeamBrain = { id: string; name: string; description: string; root: string; lastSyncAt: number | null };
 
 export type PersonalAccess = {
   /** The personal brain's folder, or null when there is none yet. */
   root(): string | null;
-  excluded(): readonly string[];
   /** A tool changed this file: the next quiet moment records it as the AI's. */
   wrote(path: string): void;
   /** A card for the user: a preference, or with `target` a change to `USER.md` or `SOUL.md`. */
@@ -30,7 +32,15 @@ export type PersonalAccess = {
   teamBrains(): Promise<TeamBrain[]>;
   /** Brings a brain up to date before it is read, when it is quiet; never waits long. */
   refresh(id: string): Promise<void>;
+  /**
+   * `brein_delen` (delen-op-verzoek fase 5): a share card in the calling chat. `sessionId` is the chat the engine
+   * says calls (`_meta`), never an argument of the AI; null when the engine does not say.
+   */
+  share(sessionId: string | null, args: Record<string, unknown>): Promise<ToolAnswer>;
 };
+
+/** What a tool behind a card answers the AI: done, or refused with a sentence. */
+export type ToolAnswer = { ok: boolean; text: string };
 
 type Json = Record<string, unknown>;
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
@@ -46,7 +56,7 @@ export const BRAIN_TOOLS = [
   {
     name: "persoonlijk_brein_lezen",
     description: "Lees één Markdown-bestand uit het persoonlijke brein van de gebruiker. Geeft de inhoud en de versie die je meegeeft bij bewerken.",
-    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of knowledge/index.md)" } }, required: ["pad"] },
+    inputSchema: { type: "object", properties: { pad: { ...str, description: "Pad binnen het persoonlijke brein, zoals de AGENTS.md van dat brein het noemt (bijvoorbeeld USER.md of _system/Index.md)" } }, required: ["pad"] },
   },
   {
     name: "persoonlijk_brein_zoeken",
@@ -70,7 +80,7 @@ export const BRAIN_TOOLS = [
   },
   {
     name: "brein_zoeken",
-    description: "Zoek in een ander gedeeld brein (alleen lezen). Volgt knowledge/index.md en zoekt daarna op woorden. Gebruik wat je vindt in het huidige project, met de bron erbij.",
+    description: "Zoek in een ander gedeeld brein (alleen lezen). Begint bij _system/Index.md, de inhoudsopgave van het brein, en zoekt daarna op woorden. Gebruik wat je vindt in het huidige project, met de bron erbij.",
     inputSchema: { type: "object", properties: { brein: { ...str, description: "Naam van het brein uit breinen_lijst" }, vraag: str }, required: ["brein", "vraag"] },
   },
   {
@@ -102,6 +112,7 @@ export const BRAIN_TOOLS = [
     description: `Alleen voor de droomronde ("${DREAM_NAME}"): de chats van de gebruiker sinds de vorige droomronde, in alle projecten, met wat de gebruiker en de AI schreven. Werkt niet in een andere chat.`,
     inputSchema: { type: "object", properties: {} },
   },
+  SHARE_TOOL,
 ];
 
 export function contentVersion(content: string): string {
@@ -112,17 +123,17 @@ const ok = (text: string): ToolResult => ({ content: [{ type: "text", text }] })
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
 /** The instruction files go into every chat: only the user changes them (plan §7.3). */
+/** One of the files that go into every chat, however the path writes it (`pathIs`: case, a short name of Windows). */
 function isInstructionFile(path: string): boolean {
-  const lower = path.toLowerCase();
-  return INSTRUCTION_FILES.some((file) => file.toLowerCase() === lower);
+  return INSTRUCTION_FILES.some((file) => pathIs(path, file));
 }
 
-const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => file.toLowerCase() === path.trim().toLowerCase()) ?? null;
+const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => pathIs(path.trim(), file)) ?? null;
 
-async function search(root: string, excluded: readonly string[], query: string): Promise<string> {
+async function search(root: string, query: string): Promise<string> {
   const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 1);
   if (!terms.length) return "Geef een paar woorden om op te zoeken.";
-  const skip = new Set([...ALWAYS_EXCLUDED_FOLDERS, ...excluded].map((folder) => folder.toLowerCase()));
+  const skip = new Set(ALWAYS_EXCLUDED_FOLDERS);
   const hits: Array<{ path: string; score: number; title: string; fragment: string }> = [];
   let seen = 0;
   async function walk(relative: string): Promise<void> {
@@ -159,14 +170,17 @@ async function search(root: string, excluded: readonly string[], query: string):
     .map((hit) => `- ${hit.title} (\`${hit.path}\`): …${hit.fragment}…`).join("\n");
 }
 
-/** A brain by name, folder or a clear part of either. */
+/**
+ * A brain by its name or a clear part of it. A shared layer is named after its project's werkmap
+ * (`describeBrain`); its clone's folder is a technical one and never matches (delen-op-verzoek fase 3).
+ */
 export function findBrain(brains: TeamBrain[], wanted: string): TeamBrain | null {
   const key = wanted.trim().toLowerCase().replace(/[-_]?brein$/, "").trim();
   if (!key) return null;
-  const names = (brain: TeamBrain) => [brain.name, posix.basename(brain.root.replace(/\\/g, "/"))].map((name) => name.toLowerCase());
-  const exact = brains.filter((brain) => names(brain).some((name) => name === key || name.replace(/[-_]?brein$/, "").trim() === key));
+  const name = (brain: TeamBrain) => brain.name.toLowerCase();
+  const exact = brains.filter((brain) => name(brain) === key || name(brain).replace(/[-_]?brein$/, "").trim() === key);
   if (exact.length === 1) return exact[0] ?? null;
-  const partial = brains.filter((brain) => names(brain).some((name) => name.includes(key)));
+  const partial = brains.filter((brain) => name(brain).includes(key));
   return partial.length === 1 ? partial[0] ?? null : null;
 }
 
@@ -181,11 +195,11 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
   await access.refresh(brain.id).catch(() => undefined);
   if (name === "brein_zoeken") {
     const query = text("vraag");
-    const index = await readFile(join(brain.root, "knowledge", "index.md"), "utf8").catch(() => null);
-    const found = await search(brain.root, [], query);
-    return ok(`Brein ${brain.name}${index ? ` (begin bij knowledge/index.md)` : ""}:\n${found}`);
+    const index = await readFile(join(brain.root, "_system", "Index.md"), "utf8").catch(() => null);
+    const found = await search(brain.root, query);
+    return ok(`Brein ${brain.name}${index ? ` (begin bij _system/Index.md)` : ""}:\n${found}`);
   }
-  const checked = await brainPath(brain.root, text("pad"), []);
+  const checked = await brainPath(brain.root, text("pad"));
   if (!checked.ok) return refuse(checked.reason);
   const content = await readFile(checked.absolute, "utf8").catch(() => null);
   if (content === null) return refuse(`${checked.path} bestaat niet in ${brain.name}.`);
@@ -195,16 +209,23 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
 
 const TEAM_TOOLS = new Set(["breinen_lijst", "brein_zoeken", "brein_lezen"]);
 
-export async function callBrainTool(access: PersonalAccess, name: string, args: Json): Promise<ToolResult> {
+/** The chat that calls, as the engine sends it in `params._meta` (engine v2; v1 sends none, measured in fase 5). */
+export type ToolCall = { sessionId: string | null };
+
+export async function callBrainTool(access: PersonalAccess, name: string, args: Json, call: ToolCall = { sessionId: null }): Promise<ToolResult> {
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]) : "");
   if (TEAM_TOOLS.has(name)) return teamTool(access, name, text);
+  if (name === SHARE_TOOL_NAME) {
+    const answer = await access.share(call.sessionId, args);
+    return answer.ok ? ok(answer.text) : refuse(answer.text);
+  }
   if (name === DREAM_READ_TOOL) {
     const read = access.dreamChats ? await access.dreamChats() : { ok: false as const, reason: "Dromen is er niet op deze laptop." };
     return read.ok ? ok(read.text) : refuse(read.reason);
   }
   const root = access.root();
-  if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan op de pagina Agent.");
-  if (name === "persoonlijk_brein_zoeken") return ok(await search(root, access.excluded(), text("vraag")));
+  if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan bij Mijn agent.");
+  if (name === "persoonlijk_brein_zoeken") return ok(await search(root, text("vraag")));
   if (name === "voorkeur_voorstellen") {
     const preference = text("voorkeur").trim();
     if (!preference) return refuse("Geef de voorkeur in één zin.");
@@ -226,7 +247,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     await access.propose(next, text("reden").trim().slice(0, 1000) || null, { file, replaces: old });
     return ok(`Het voorstel voor ${file} staat bij de gebruiker. Schrijf ${file} niet zelf.`);
   }
-  const checked = await brainPath(root, text("pad"), access.excluded());
+  const checked = await brainPath(root, text("pad"), name !== "persoonlijk_brein_lezen");
   if (!checked.ok) return refuse(checked.reason);
   const current = await readFile(checked.absolute, "utf8").catch(() => null);
   if (name === "persoonlijk_brein_lezen") {
@@ -268,14 +289,39 @@ function tokenMatches(header: string | null, token: string): boolean {
 const rpc = (id: unknown, result: unknown) => ({ jsonrpc: "2.0", id, result });
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
+/** The body as text, read up to `limit` bytes and no further: null when there is more. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** MCP over HTTP (JSON-RPC in a POST, a JSON answer): enough for the engine's client. */
 export async function handleMcpRequest(request: Request, token: string, access: PersonalAccess): Promise<Response> {
   if (!tokenMatches(request.headers.get("authorization"), token)) return new Response("Unauthorized", { status: 401 });
   if (request.method === "GET") return new Response(null, { status: 405, headers: { allow: "POST" } });
   if (request.method === "DELETE") return new Response(null, { status: 204 });
   if (request.method !== "POST") return new Response(null, { status: 405 });
+  // A share proposal is the largest thing that comes in (fase 5, R3): anything larger is not read further than the
+  // limit, and gets a sentence the AI can act on (B10); the engine shows the body of a refused request to the AI.
+  const tooLarge = () => Response.json(rpcError(null, -32600, SHARE_MESSAGES.request(SHARE_LIMITS.requestBytes)), { status: 413 });
+  if (Number(request.headers.get("content-length") ?? 0) > SHARE_LIMITS.requestBytes) return tooLarge();
+  const raw = await readLimited(request, SHARE_LIMITS.requestBytes);
+  if (raw === null) return tooLarge();
   let body: unknown;
-  try { body = JSON.parse(await request.text()); } catch { return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 }); }
+  try { body = JSON.parse(raw); } catch { return Response.json(rpcError(null, -32700, "Parse error"), { status: 400 }); }
   const messages = Array.isArray(body) ? body : [body];
   const answers: unknown[] = [];
   for (const message of messages) {
@@ -295,8 +341,11 @@ export async function handleMcpRequest(request: Request, token: string, access: 
     } else if (method === "tools/call") {
       const name = typeof paramRecord.name === "string" ? paramRecord.name : "";
       const args: Json = typeof paramRecord.arguments === "object" && paramRecord.arguments !== null ? Object.fromEntries(Object.entries(paramRecord.arguments)) : {};
+      // Outside the arguments: the AI cannot set it (delen-op-verzoek fase 5, D1).
+      const meta: unknown = paramRecord._meta;
+      const session: unknown = typeof meta === "object" && meta !== null ? Reflect.get(meta, "ai.opencode/sessionID") : null;
       try {
-        answers.push(rpc(id, await callBrainTool(access, name, args)));
+        answers.push(rpc(id, await callBrainTool(access, name, args, { sessionId: typeof session === "string" && session ? session : null })));
       } catch (error) {
         answers.push(rpc(id, refuse(`Dat lukte niet: ${error instanceof Error ? error.message : String(error)}`)));
       }

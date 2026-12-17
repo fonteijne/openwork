@@ -1,5 +1,5 @@
 # Mappen
 
-* [Breinen](breinen/index.md) - 13 concepten
-* [Functies](functies/index.md) - 12 concepten
-* [Platform](platform/index.md) - 21 concepten
+* [Breinen](breinen/index.md) - 49 concepten
+* [Functies](functies/index.md) - 13 concepten
+* [Platform](platform/index.md) - 24 concepten

@@ -9,7 +9,7 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-code, at: 2026-12-05T12:19:47.133Z}
+generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
 status: draft
 ---
 # Voorkeuren alleen via een voorstelkaart
@@ -35,5 +35,7 @@ die bestanden doet, gaat gewoon mee.[^breinen]
   wordt, elke nacht gevuld door de droom ([S4](dromen.md)).
 - `edit:_meta/voorkeuren.md` kan als deny in de engine; `edit:AGENTS.md` niet, omdat dat elk `AGENTS.md`
   in elk project zou dichtzetten. Bash blijft een omweg.[^breinen]
+
+De deelkaart van [Delen met het team](../../architectuur/delen.md) bouwt hierop voort: de AI stelt voor, de gebruiker klikt, de server schrijft.
 
 [^breinen]: Breinenplan §7.3.

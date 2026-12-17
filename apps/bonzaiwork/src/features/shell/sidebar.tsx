@@ -17,6 +17,7 @@ import { cn } from "~/lib/cn";
 import { href, isSessionRoute, type Route } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
+import { useChatStatus } from "../brain/share-model";
 import { useForYouCount } from "../home/visible";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "./ui-store";
@@ -81,8 +82,9 @@ function SectionLabel(props: { children: ReactNode; action?: ReactNode; id: stri
   );
 }
 
-function sessionStatus(chat: Chat): ChipStatus {
-  return chat.status === "running" || chat.status === "waiting" || chat.status === "failed" ? chat.status : "idle";
+/** The chat's status; a share card that waits for the decision counts as "Wacht", like a question (A39). */
+function ChatRowStatus(props: { chat: Chat }) {
+  return <RowStatus status={useChatStatus(props.chat)} />;
 }
 
 function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | null; pinned?: boolean }) {
@@ -96,7 +98,7 @@ function SessionRows(props: { chats: readonly Chat[]; activeChatId: string | nul
             label={sessionTitle(chat)}
             srSuffix={props.pinned ? t.pinnedSuffix : undefined}
             active={chat.id === props.activeChatId}
-            trailing={<RowStatus status={sessionStatus(chat)} />}
+            trailing={<ChatRowStatus chat={chat} />}
           />
         </li>
       ))}

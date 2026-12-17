@@ -14,7 +14,7 @@ describe("markdownLinkTarget", () => {
   it("opens absolute paths and file URLs inside the project folder", () => {
     expect(markdownLinkTarget("/Users/sam/Brain/Notes/Plan.md", ROOT)).toBe("Notes/Plan.md");
     expect(markdownLinkTarget("file:///Users/sam/Brain/Notes/Plan%20B.md", ROOT)).toBe("Notes/Plan B.md");
-    expect(markdownLinkTarget("file:///C:/Users/Sam/Brain/Notes/Plan.md", "C:\\Users\\sam\\Brain")).toBe("Notes/Plan.md");
+    expect(markdownLinkTarget("file:///C:/Users/voorbeeld/Brain/Notes/Plan.md", "C:\\Users\\voorbeeld\\Brain")).toBe("Notes/Plan.md");
     expect(markdownLinkTarget("C:\\Users\\sam\\Brain\\Notes\\Plan.md", "C:\\Users\\sam\\Brain")).toBe("Notes/Plan.md");
   });
 

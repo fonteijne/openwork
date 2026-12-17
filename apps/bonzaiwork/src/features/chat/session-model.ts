@@ -32,11 +32,18 @@ export function isMarkdownPath(path: string): boolean {
 }
 
 const LEADING_H1 = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/;
+/** A block of fields at the very top of a note ("---", "type: meeting", "---"): data for tools, not text to read. */
+const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+
+/** The Markdown without its block of fields at the top; the reading view never shows those (A16). */
+export function withoutFrontmatter(content: string): string {
+  return content.replace(FRONTMATTER, "");
+}
 
 /** The text of a Markdown document's first line when that line is an `# h1`; null otherwise. */
 export function leadingHeading(content: string | null | undefined): string | null {
   if (!content) return null;
-  const match = LEADING_H1.exec(content);
+  const match = LEADING_H1.exec(withoutFrontmatter(content));
   const title = match?.[1]?.replace(/[*_`]/g, "").trim();
   return title ? title : null;
 }
@@ -48,7 +55,8 @@ export function documentTitle(path: string, content: string | null | undefined):
 
 /** The Markdown without its leading `# h1` (the panel shows that line as its own big title). */
 export function withoutLeadingHeading(content: string): string {
-  return LEADING_H1.test(content) ? content.replace(LEADING_H1, "").replace(/^\s+/, "") : content;
+  const body = withoutFrontmatter(content);
+  return LEADING_H1.test(body) ? body.replace(LEADING_H1, "").replace(/^\s+/, "") : body;
 }
 
 /**
@@ -151,6 +159,14 @@ function text(input: Record<string, unknown>, ...keys: string[]): string | null 
 }
 
 const BRAIN_READS = new Set(["breinen_brein_lezen", "breinen_persoonlijk_brein_lezen"]);
+
+/** The engine's name for `brein_delen`: a finished call has put a share proposal for this chat on the server. */
+const SHARE_TOOL = "breinen_brein_delen";
+
+/** How many share proposals the agent made in these messages: one per finished `brein_delen` call (U1). */
+export function sharesOffered(messages: readonly Message[]): number {
+  return messages.reduce((count, message) => count + message.parts.filter((part) => part.type === "tool" && part.tool === SHARE_TOOL && part.status === "completed").length, 0);
+}
 
 /** Only a real web address opens in the browser. */
 function webUrl(value: string | null): string | null {
@@ -279,12 +295,6 @@ export function mentionFiles(files: readonly ProjectFile[], query: string, max =
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
-
-/** "Sanne de Vries" → "Sanne": the meta line above a question says the first name only. */
-export function firstName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0];
-  return first ? first : null;
-}
 
 /** Long questions step down from the 32px heading to 20px so they stay readable (spec §10.1). */
 export const LONG_QUESTION = 140;

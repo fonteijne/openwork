@@ -1,5 +1,5 @@
 import { useToday } from "~/backend/queries";
-import type { DayItem, Meeting, Todo, TodayView, UpcomingBucket, UpcomingRow } from "~/backend/types";
+import type { DayItem, Meeting, Todo, TodayView, TodoLayer, UpcomingBucket, UpcomingRow } from "~/backend/types";
 
 /**
  * The pure part of Taken (`#/taken`, spec §10.3): the agent's dated to-dos in four buckets, the
@@ -28,19 +28,37 @@ export function bucketTasks(upcoming: readonly UpcomingRow[]): TaskGroup[] {
   return TASK_BUCKETS.map((bucket) => ({ bucket, rows: rows.filter((row) => row.bucket === bucket) })).filter((group) => group.rows.length > 0);
 }
 
-/** The view, when the agent is on and can run; null otherwise (off, blocked, not loaded). */
-export function activeView(view: TodayView | null | undefined): TodayView | null {
-  return view && view.enabled && !view.blocked ? view : null;
+/** The two groups on Taken and Vandaag (fase 6): the own list first, then the team's. */
+export const TASK_LAYERS: readonly TodoLayer[] = ["own", "shared"];
+
+export type LayerGroup = { layer: TodoLayer; groups: TaskGroup[] };
+
+/** The to-dos per group (eigen, team), each in its buckets; a group without to-dos is left out. */
+export function layerTasks(upcoming: readonly UpcomingRow[]): LayerGroup[] {
+  return TASK_LAYERS.map((layer) => ({ layer, groups: bucketTasks(upcoming.filter((row) => row.kind === "todo" && row.todo.layer === layer)) })).filter((group) => group.groups.length > 0);
 }
 
-/** How many of the person's to-dos are late and due today. */
-export function taskCounts(view: TodayView | null | undefined): { late: number; today: number } {
+/**
+ * Where "Delen met het team" may stand (T5): an open own to-do of a project that has a shared layer.
+ * `layered` holds the projects with a shared layer, as the brains list says.
+ */
+export function canShareTodo(todo: Todo, layered: ReadonlySet<string>): boolean {
+  return todo.layer === "own" && !todo.done && todo.projectId !== null && layered.has(todo.projectId);
+}
+
+/** The view, when the agent is on and can run; null otherwise (off, not loaded). */
+export function activeView(view: TodayView | null | undefined): TodayView | null {
+  return view && view.enabled ? view : null;
+}
+
+/** How many of the person's to-dos are late and due today; with `layer`, only those of that group. */
+export function taskCounts(view: TodayView | null | undefined, layer?: TodoLayer): { late: number; today: number } {
   const active = activeView(view);
   if (!active) return { late: 0, today: 0 };
   let late = 0;
   let today = 0;
   for (const row of taskRows(active.upcoming)) {
-    if (!row.todo.mine) continue;
+    if (!row.todo.mine || (layer && row.todo.layer !== layer)) continue;
     if (row.bucket === "late") late += 1;
     else if (row.bucket === "today") today += 1;
   }
@@ -54,14 +72,11 @@ export function taskCount(view: TodayView | null | undefined): number {
 }
 
 /**
- * Open to-dos of the person that the view does not list: without a date, or more than 30 days out
- * (the server only sends dated rows). Never below zero.
+ * The person's open to-dos that "Komt eraan" does not list (without a date, or more than 30 days out), as rows of
+ * their own group on Taken: the server sends them in `unlisted`. `date` is empty without a date.
  */
-export function unlistedCount(view: TodayView | null | undefined): number {
-  const active = activeView(view);
-  if (!active) return 0;
-  const listed = taskRows(active.upcoming).filter((row) => row.todo.mine).length;
-  return Math.max(0, active.counts.mine - listed);
+export function unlistedRows(view: TodayView | null | undefined): TaskRow[] {
+  return (activeView(view)?.unlisted ?? []).map((todo) => ({ key: `unlisted:${todo.id}`, bucket: "later", date: todo.due ?? "", todo }));
 }
 
 /**

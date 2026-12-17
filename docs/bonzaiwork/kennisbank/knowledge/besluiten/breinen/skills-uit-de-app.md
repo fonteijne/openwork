@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Skills komen uit de app"
-description: "De OKF- en ICM-skills en de commando's levert de app via de config-map van de engine; een brein krijgt geen kopie en het persoonlijke brein begint schoon."
+description: "Skills en commando's levert de app via de config-map van de engine; een brein krijgt geen kopie en het persoonlijke brein begint schoon."
 tags: [breinen, skills]
 decision_id: readme/S1
 decision_status: genomen
@@ -15,14 +15,14 @@ sources:
   - id: lagen
     resource: ../../references/skills-in-drie-lagen.md
     title: "Plan: skills in drie lagen"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T17:03:37.145Z}
 status: draft
 ---
 # Skills komen uit de app
 
 ## Context
 
-Skills waren kopieën in elk brein die nooit meer bijwerkten: een verbeterde `okf-ingest` in een nieuwe
+Skills waren kopieën in elk brein die nooit meer bijwerkten: een verbeterde skill in een nieuwe
 build bereikte geen bestaand brein. De globale skills waren wat er toevallig in de map van het persoonlijke
 brein stond, en een bestaande notitiemap paste niet in OKF.[^herzien]
 

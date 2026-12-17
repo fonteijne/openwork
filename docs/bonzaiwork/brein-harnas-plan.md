@@ -10,6 +10,15 @@ Status: **beslissingen H1–H7 genomen (09-11-2026); fase 0, 1 en 2 gebouwd in f
 > landen de unieke delen in kleine PR's (fase 4); PR A (de BonzaiWork-onderdelen en skills in drie lagen) is gebouwd. Namen uit fase 1–2 ("Jouw brein", agent "Brein",
 > "harnas") heten sinds fase 3 "Agent"/"Mijn agent", agent "Agent" en "BonzaiWork-onderdelen" (P3).
 
+>
+> **Stand na delen op verzoek (16 december 2026).** PR A staat, met de versie 1.1.0. PR B (de kaart die een verouderde
+> kopie van een onderdeel aanbiedt) en PR C (skills van je team in een eigen repo met `harness.json`) zijn niet gebouwd in
+> deze vorm: skills en commando's van het team komen uit de gedeelde laag van een project, alleen als ze uit tekst bestaan
+> (zie [`brein-beheer.md`](./brein-beheer.md)), en er is geen versiebeheer voor. PR D (de overstap van een oud persoonlijk
+> brein) komt er niet: het persoonlijke brein is verplicht en er waren geen breinen in gebruik. De OKF/ICM-onderdelen
+> waar dit plan op voortbouwt zijn uit de app. Zie README, P1, en
+> [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) §9a.
+
 BonzaiWork heeft nu **projectbreinen** (teamrepo's via SSH, OKF/ICM, sync per beurt) en één **persoonlijk brein**
 ("Jouw brein", `kind: "personal"`), waarvan `AGENTS.md` + `_meta/voorkeuren.md` en `.opencode/skills/` in elke chat
 meetellen via `<OPENCODE_CONFIG_DIR>/AGENTS.md` en een junction `<OPENCODE_CONFIG_DIR>/skills`

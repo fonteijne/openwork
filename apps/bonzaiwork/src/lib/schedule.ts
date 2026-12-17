@@ -1,4 +1,5 @@
 import type { RoutineSchedule } from "~/backend/types";
+import { copy } from "~/copy";
 
 /**
  * Routine schedules: next occurrences and a plain-Dutch description.
@@ -198,7 +199,7 @@ export function describeSchedule(schedule: RoutineSchedule, deviceZone = localTi
   }
   if (schedule.kind === "daily") return `Elke dag om ${clock(schedule.hour, schedule.minute)}${zone}`;
   if (schedule.kind === "weekly") return `${capitalize(daysPhrase(schedule.daysOfWeek))} om ${clock(schedule.hour, schedule.minute)}${zone}`;
-  const every = schedule.everyHours === 1 ? "Elk uur" : `Elke ${schedule.everyHours} uur`;
+  const every = copy.routines.everyHours(schedule.everyHours);
   const window = schedule.startHour === 0 && schedule.endHour === 24 ? "" : ` tussen ${clock(schedule.startHour)} en ${clock(schedule.endHour)}`;
   const phrase = daysPhrase(schedule.daysOfWeek);
   const days = phrase === "elke dag" ? "" : phrase === "elke werkdag" ? " op werkdagen" : ` op ${phrase.replace(/^elke? /, "")}`;

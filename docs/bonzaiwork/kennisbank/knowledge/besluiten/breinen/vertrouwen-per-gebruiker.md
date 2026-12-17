@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Vertrouwen per gebruiker"
-description: "Wat een gedeeld brein kan uitvoeren (MCP's, plugins, agents, commando's met shell, scripts) laadt pas na akkoord van elke gebruiker zelf."
+description: "Vervangen door delen op verzoek (fase 4): er is geen vraag om vertrouwen meer; uit de gedeelde laag laadt alleen tekst."
 tags: [breinen, beveiliging]
 decision_id: project-breinen/B5
 decision_status: genomen
@@ -12,10 +12,19 @@ sources:
   - id: fase0
     resource: ../../references/project-breinen-fase0.md
     title: "Project-breinen: fase 0"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
-status: draft
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+generated: {by: claude-fable-5-2, at: 2026-12-15T07:26:35.068Z}
+status: deprecated
 ---
 # Vertrouwen per gebruiker
+
+> **Vervangen** door [Uit de gedeelde laag laadt alleen tekst](alleen-tekst-uit-de-gedeelde-laag.md), gebouwd in
+> fase 4 van [Delen op verzoek](delen-op-verzoek.md) (§9a N). De kaart "Toestaan", de toestand `needs_trust`, de
+> sparse-checkout en de route zijn weg, ook voor het persoonlijke brein met een eigen repository. De app koppelt uit
+> de gedeelde laag alleen skills en commando's die uit tekst bestaan; wat iets kan uitvoeren laadt niet.[^plan]
+> Wat hieronder staat is de oude stand.
 
 ## Context
 
@@ -40,5 +49,6 @@ Een gedeelde repo is invoer van anderen die op ieders laptop draait. Fase 0 mat:
 
 Zie [Breinen](../../architectuur/breinen.md).
 
+[^plan]: Plan delen op verzoek, §9a (N).
 [^breinen]: Breinenplan §7.1.
 [^fase0]: Fase 0 §6.

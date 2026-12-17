@@ -37,10 +37,10 @@ describe("withSession", () => {
   });
 
   it("takes the store's title and status for a known session", () => {
-    const next = withSession(page([chat("a"), chat("b")]), chat("b", { title: "Offerte Jansen", status: "running", updatedAt: 5_000 }));
+    const next = withSession(page([chat("a"), chat("b")]), chat("b", { title: "Offerte voor een klant", status: "running", updatedAt: 5_000 }));
     expect(next?.items.map((item) => [item.id, item.title, item.status])).toEqual([
       ["a", "Sessie a", "idle"],
-      ["b", "Offerte Jansen", "running"],
+      ["b", "Offerte voor een klant", "running"],
     ]);
   });
 

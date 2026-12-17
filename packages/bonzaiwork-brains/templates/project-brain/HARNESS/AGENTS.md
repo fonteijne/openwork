@@ -10,6 +10,6 @@
 - A workflow may propose promotion, acceptance, deletion, or publication; it must name the human approval gate before acting.
 - Verify changes using checks independent of the action. Structural validation does not prove truth, consent, or authorization.
 - Fail loudly when owner, scope, evidence, or route is unresolved. Never silently route to a shared fallback.
-- GitLab branches and merge requests provide asynchronous review. Reconcile conflicts explicitly.
+- Sharing is on request: a member chooses what goes and confirms it, and it is sent straight to the default branch. Reconcile conflicts explicitly; never last-write-wins. The AI does not run git.
 
 Read `MAP.md` to select an available route. For changes to the system itself, read `../ARCHITECTURE.md` and the Registry before changing schema-dependent workflows, templates, or tests.

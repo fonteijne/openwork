@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./items": {
+      "types": "./src/items.ts",
+      "default": "./src/items.ts"
     }
   },
   "files": [

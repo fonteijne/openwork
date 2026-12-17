@@ -2,13 +2,15 @@ import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import type { TeamAction, TeamActionCheck, TeamActionResult } from "@bonzaiwork/policy";
+
 import { AGENT_PREFIX, roundSpecs, type RoundSpec } from "./agent.ts";
 import { createMs365, type Ms365 } from "./connectors.ts";
 import { ASKING_TOOLS, handleTodayMcp, MCP_SERVER_NAME } from "./mcp.ts";
 import type { BrainFolder } from "./scan.ts";
 import { createTodayService, TodayError, type Author, type TodayService } from "./service.ts";
 import { TodayStore } from "./store.ts";
-import type { AgentRound, BrainKind } from "./types.ts";
+import type { AgentRound, BrainKind, Project } from "./types.ts";
 
 /**
  * openwork-server hooks for Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md). The host type
@@ -29,11 +31,18 @@ export type TodayPermission = { action: string; resource: string; effect: "allow
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
-  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; readOnly: boolean }>>;
+  /** A shared layer keeps `readOnly: true`. */
+  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; kept: readonly string[]; readOnly: boolean }>>;
+  /** Every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
+  projects(): Promise<Project[]>;
+  /** The project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
+  projectOfSession(sessionId: string): Promise<string | null>;
   author(): Author | null;
   changed(brainId: string): Promise<void>;
-  /** Whether a personal brain is connected; null while the brains are still starting. */
-  personalConnected?(): boolean | null;
+  /** The one way to a project's shared layer without a card (brains `shareToTeam`). */
+  share(projectId: string, action: TeamAction): Promise<TeamActionResult>;
+  /** The rules of `share` on the layer as it is, without sending (brains `checkToTeam`, G94): a preview refuses what sharing would. */
+  check(projectId: string, action: TeamAction): Promise<TeamActionCheck>;
 };
 
 type RoutineView = { system: string | null; name: string; state: AgentRound["state"]; nextRunAt: number | null; model: string | null; lastRun: { status: string; finishedAt: number | null; startedAt: number | null } | null };
@@ -106,7 +115,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const ms365 = options.ms365 ?? createMs365({ command: () => store.state.settings.ms365Command, environment, platform: options.platform });
 
   async function brainFolders(): Promise<BrainFolder[]> {
-    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, excluded: brain.excluded, readOnly: brain.readOnly }));
+    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, kept: brain.kept, readOnly: brain.readOnly }));
   }
 
   function rounds(): AgentRound[] {
@@ -119,6 +128,10 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const service: TodayService = createTodayService({
     store, brains: brainFolders, author: () => options.brains?.author() ?? null,
     changed: async (id) => { await options.brains?.changed(id); },
+    projects: async () => (await options.brains?.projects()) ?? [],
+    projectOfSession: async (sessionId) => (await options.brains?.projectOfSession(sessionId)) ?? null,
+    share: (projectId, action) => options.brains ? options.brains.share(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
+    check: (projectId, action) => options.brains ? options.brains.check(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
     ms365, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
   });
 
@@ -143,17 +156,11 @@ export function createTodayHooks(options: TodayOptions = {}) {
       roundsSignature = "off";
       return;
     }
-    if (!personal) {
-      // Disconnected: the rounds have no brain to work from, so they go; they come back with a brain.
-      // Not known yet (the brains are still starting): what exists stays as it is.
-      if (options.brains?.personalConnected?.() === false && roundsSignature !== "none") {
-        await routines.removeSystem(AGENT_PREFIX);
-        roundsSignature = "none";
-      }
-      return;
-    }
+    // No personal brain yet (before the first start, or the brains are still starting): the rounds
+    // have no brain to work from, so none are made; they come with the brain and stay with it.
+    if (!personal) return;
     const settings = service.settings();
-    const shared = brains.filter((brain) => brain.kind === "project").map((brain) => brain.id).sort();
+    const shared = brains.filter((brain) => brain.kind === "shared").map((brain) => brain.id).sort();
     const specs = roundSpecs(settings, timezone);
     const signature = JSON.stringify([personal.id, shared, specs.map((spec) => spec.prompt)]);
     // A round the person deleted on the Routines page comes back: turning the agent off is the way to stop it.
@@ -216,12 +223,24 @@ export function createTodayHooks(options: TodayOptions = {}) {
       handle: async (request) => {
         needsOn();
         const body = await readBody(request);
-        return json({ todo: await service.add({ text: text(body, "text") ?? "", brain: text(body, "brainId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
+        return json({ todo: await service.add({ text: text(body, "text") ?? "", projectId: text(body, "projectId"), owner: text(body, "owner"), due: text(body, "due"), dueKind: body.waiting === true ? "waiting" : "deadline" }) }, 201);
       },
     },
     {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/done", auth: "host-token",
       handle: async (request, params) => { needsOn(); return json({ todo: await service.setDone(params.todoId ?? "", (await readBody(request)).done !== false) }); },
+    },
+    // Fase 6, T5, A6: first the whole line as it comes in the team's `taken.md` with its version; the share names
+    // that version and goes only while the line is still so. The answer is the to-do as it stands at the team.
+    { method: "GET", path: "/bonzaiwork/today/todos/:todoId/share", auth: "client", handle: async (_request, params) => { needsOn(); return json(await service.sharePreview(params.todoId ?? "")); } },
+    {
+      method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token",
+      handle: async (request, params) => {
+        needsOn();
+        const version = text(await readBody(request), "version");
+        if (!version) throw new TodayError(400, "invalid_body", "Stuur de versie van de regel mee.");
+        return json({ todo: await service.shareTodo(params.todoId ?? "", version) });
+      },
     },
     { method: "POST", path: "/bonzaiwork/today/todos/:todoId/skip", auth: "host-token", handle: async (_request, params) => { needsOn(); await service.skip(params.todoId ?? ""); return json({ ok: true }); } },
     { method: "POST", path: "/bonzaiwork/today/park", auth: "host-token", handle: async (request) => { needsOn(); return json({ entry: await service.park(text(await readBody(request), "text") ?? "") }, 201); } },

@@ -14,10 +14,11 @@ import { copy } from "~/copy";
 
 import { attempt, humanize } from "../settings/shared";
 import { SkillEditor } from "../settings/werkwijzen";
+import { mergeAliases, methodName, type HarnessEntry } from "./harness-model";
 
 /** What a harness item's chip says: how it starts (the agent picks it, you type /naam, or it is an agent). */
-export function harnessKindChip(item: HarnessItem) {
-  if (item.kind === "command") return <Chip mono>{copy.brain.harness.kinds.command(item.name)}</Chip>;
+export function harnessKindChip(item: HarnessEntry) {
+  if (item.kind === "command") return <Chip mono>{copy.brain.harness.kinds.command(item.names)}</Chip>;
   return <Chip>{item.kind === "agent" ? copy.brain.harness.kinds.agent : copy.brain.harness.kinds.skill}</Chip>;
 }
 
@@ -34,8 +35,9 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<HarnessItem | null>(null);
   const items = harness.data?.items ?? [];
-  const bundled = items.filter((item) => item.source !== "personal");
-  const own = items.filter((item) => item.source === "personal");
+  // `/delen` and `/share` are one werkwijze with two names (A26).
+  const bundled = mergeAliases(items.filter((item) => item.source !== "personal"));
+  const own = mergeAliases(items.filter((item) => item.source === "personal"));
   const refresh = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: keys.harness }), client.invalidateQueries({ queryKey: ["config"] }), client.invalidateQueries({ queryKey: keys.brains })]);
   };
@@ -54,7 +56,6 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
         <Skeleton className="my-3 h-4 w-48" />
       ) : (
         <>
-          <p className="py-2 text-xs text-muted-foreground">{copy.brain.harness.intro}</p>
           <ul className="flex flex-col" data-testid="brain-skills-own">
             {own.length ? (
               own.map((item) => (
@@ -101,7 +102,7 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
             {bundled.map((item) => (
               <li key={`${item.kind}:${item.name}`}>
                 <Row
-                  label={humanize(item.name)}
+                  label={methodName(item.name)}
                   hint={item.description || undefined}
                   value={
                     <span className="flex items-center gap-1.5">

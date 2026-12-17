@@ -1,0 +1,11 @@
+{
+  "aanwijzing": "",
+  "antwoord": "Het verslag zonder het stuk over Noor: wat ze van het ontwerp vonden, de wensen voor de volgende release, de demo op 21 januari, de huisstijl en de actiepunten voor Daan en de toegang tot het roosterpakket.",
+  "gekozen": [
+    { "onderdeel": "De reactie op het ontwerp: teamleiders tevreden, nieuws per locatie te filteren", "herkenning": ["per locatie"] },
+    { "onderdeel": "De wensen voor de volgende release: rooster-widget (alleen lezen, alleen de eigen diensten) en zoeken in protocollen", "herkenning": ["rooster-widget", "protocollen", "eigen diensten"] },
+    { "onderdeel": "De demo op 21 januari van 10 tot 11 in het managementoverleg, met een eerste versie van de widget; toegang tot het roosterpakket vóór Kerst nodig", "herkenning": ["21 januari", "managementoverleg"] },
+    { "onderdeel": "De huisstijl: het groen is per 1 januari donkerder; Lotte stuurt de gids", "herkenning": ["huisstijl"] },
+    { "onderdeel": "De actiepunten voor Daan, Lotte en het e-mailadres van Daan", "herkenning": ["Daan"] }
+  ]
+}

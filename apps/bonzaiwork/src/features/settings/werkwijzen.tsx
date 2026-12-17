@@ -15,6 +15,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 
+import { mergeAliases, methodName } from "../brain/harness-model";
 import { attempt, humanize, NAME_PATTERN, slugify } from "./shared";
 
 export type MethodScope = "project" | "global";
@@ -25,22 +26,25 @@ type Origin = { source: "bundled" | "personal"; version: string | null } | null;
 /** A skill or a command as one list item: a title people read, when it applies, how it starts. */
 type Method =
   | { kind: "skill"; title: string; when: string; slug: string; error: string | null; skill: Skill; origin: Origin }
-  | { kind: "command"; title: string; when: string; slug: string; error: null; command: Command; origin: Origin };
+  | { kind: "command"; title: string; when: string; slug: string; error: null; command: Command; origin: Origin; /** Every name it can be typed with (A26). */ names: string[] };
 
 function toMethods(skills: readonly Skill[], commands: readonly Command[]): Method[] {
   const list: Method[] = [
-    ...skills.map<Method>((skill) => ({ kind: "skill", title: humanize(skill.name), when: skill.description, slug: skill.name, error: skill.error, skill, origin: null })),
-    ...commands.map<Method>((command) => ({ kind: "command", title: humanize(command.name), when: command.description ?? "", slug: command.name, error: null, command, origin: null })),
+    ...skills.map<Method>((skill) => ({ kind: "skill", title: methodName(skill.name), when: skill.description, slug: skill.name, error: skill.error, skill, origin: null })),
+    ...commands.map<Method>((command) => ({ kind: "command", title: methodName(command.name), when: command.description ?? "", slug: command.name, error: null, command, origin: null, names: [command.name] })),
   ];
   return list.sort((a, b) => a.title.localeCompare(b.title, "nl"));
 }
 
 /** The harness items as methods: skills and commands with their origin; the agent is not a method. */
 function harnessMethods(items: readonly HarnessItem[]): Method[] {
-  return items.flatMap<Method>((item) => {
+  // `/delen` and `/share` are one werkwijze with two names (A26).
+  return mergeAliases(items).flatMap<Method>((item) => {
     const origin: Origin = { source: item.source, version: item.version };
-    if (item.kind === "skill") return [{ kind: "skill", title: humanize(item.name), when: item.description, slug: item.name, error: null, skill: { name: item.name, description: item.description, scope: "global", error: null }, origin }];
-    if (item.kind === "command") return [{ kind: "command", title: humanize(item.name), when: item.description, slug: item.name, error: null, command: { name: item.name, description: item.description || null, template: "", scope: "global" }, origin }];
+    // BonzaiWork's own werkwijzen by the one name, with the description from their own file (B1.11).
+    const title = methodName(item.name);
+    if (item.kind === "skill") return [{ kind: "skill", title, when: item.description, slug: item.name, error: null, skill: { name: item.name, description: item.description, scope: "global", error: null }, origin }];
+    if (item.kind === "command") return [{ kind: "command", title, when: item.description, slug: item.name, error: null, command: { name: item.name, description: item.description || null, template: "", scope: "global" }, origin, names: item.names }];
     return [];
   }).sort((a, b) => a.title.localeCompare(b.title, "nl"));
 }
@@ -143,7 +147,7 @@ export function MethodsSection(props: { projectId: string | null; scope: MethodS
               value={
                 <span className="flex items-center gap-1.5">
                   <OriginChip origin={method.origin} />
-                  {method.kind === "command" ? <Chip mono>{copy.settings.methods.commandChip(method.slug)}</Chip> : <Chip>{copy.settings.methods.skillChip}</Chip>}
+                  {method.kind === "command" ? <Chip mono>{copy.settings.methods.commandChip(method.names)}</Chip> : <Chip>{copy.settings.methods.skillChip}</Chip>}
                 </span>
               }
               action={
@@ -159,8 +163,8 @@ export function MethodsSection(props: { projectId: string | null; scope: MethodS
                     <MenuItem icon={<Pencil />} onClick={() => setEditing(method)}>
                       {copy.settings.methods.edit}
                     </MenuItem>
-                    {props.scope === "project" && method.kind === "skill" && backend.capabilities.harness ? (
-                      <MenuItem icon={<BookOpen />} onClick={() => (personalId ? setEverywhere(method) : toast(copy.brain.harness.everywhereNeedsBrain))}>
+                    {props.scope === "project" && method.kind === "skill" && personalId ? (
+                      <MenuItem icon={<BookOpen />} onClick={() => setEverywhere(method)}>
                         {copy.brain.harness.everywhere}
                       </MenuItem>
                     ) : null}

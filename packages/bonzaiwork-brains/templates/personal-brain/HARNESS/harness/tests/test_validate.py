@@ -90,6 +90,22 @@ class ValidatorRoutingTests(unittest.TestCase):
         )
         self.assertEqual([], self.errors())
 
+    def test_the_apps_own_files_in_a_working_folder_are_not_notes(self):
+        # BonzaiWork keeps instructions, a task list and kept copies next to a project's notes.
+        self.add_project("Atlas")
+        self.write("10 Projects/Atlas/AGENTS.md", "Plain instructions, no head.\n")
+        self.write("10 Projects/Atlas/Sub/claude.md", "Plain instructions, no head.\n")
+        self.write("10 Projects/Atlas/taken.md", "- [ ] a task\n")
+        self.write("10 Projects/Atlas/_bewaard/20261216/AGENTS (bewaard).md", "A kept copy.\n")
+        self.write("10 Projects/Atlas/_gedeeld/notes.md", "The team's copy.\n")
+        self.write("10 Projects/Atlas/.opencode/openwork/inbox/chat.md", "A chat note.\n")
+        self.assertEqual([], self.errors())
+
+    def test_a_note_without_a_head_in_a_working_folder_is_still_an_error(self):
+        self.add_project("Atlas")
+        self.write("10 Projects/Atlas/Minutes.md", "No head.\n")
+        self.assertTrue(any("missing frontmatter" in error for error in self.errors()))
+
     def test_unresolved_owner_cannot_fall_back_to_shared_route(self):
         self.write(
             "01 Journal/Meetings/2026-11-02 Meeting - Orphan.md",

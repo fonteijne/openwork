@@ -14,7 +14,7 @@ import {
 
 /**
  * What the v2 screens need beyond DemoState: per project a client and a visibility, the team
- * (Leden), links, and recorded meetings (Gesprekken) with a report and a transcript. It keeps its
+ * (Leden), links, and recorded meetings (Opnames) with a report and a transcript. It keeps its
  * own localStorage key, so the main demo state keeps its version. `?demo=leeg` starts empty.
  * Names are the demo's own fictional people and companies (repository confidentiality rule).
  */
@@ -26,7 +26,7 @@ const DAY = 24 * HOUR;
 type ProjectFields = { client: string | null; visibility: ProjectVisibility };
 
 export type DemoExtras = {
-  version: 1;
+  version: 2;
   projects: Record<string, ProjectFields>;
   members: Record<string, Member[]>;
   links: Record<string, ProjectLink[]>;
@@ -40,13 +40,13 @@ const DEFAULT_FIELDS: ProjectFields = { client: null, visibility: "private" };
 
 /** Clients the demo's offers, chats and files already mention, for the "Klant" suggestions. */
 export const DEMO_CLIENTS = [
-  "Bakkerij Van Dijk",
-  "Fysiopraktijk De Linde",
-  "Tegelhandel Mertens",
-  "Stichting Groen Dorp",
-  "Autobedrijf Hendriks",
-  "Kinderopvang De Zonnebloem",
-  "Drukkerij Peters",
+  "Een bakkerij",
+  "Een praktijk",
+  "Een tegelhandel",
+  "Een stichting",
+  "Een garage",
+  "Een kinderopvang",
+  "Een drukkerij",
 ];
 
 // ---------------------------------------------------------------------------
@@ -87,17 +87,17 @@ Een prototype waarmee we drie routes kunnen testen: je eigen werk terugvinden, e
   "notities/kickoff-werkplek.md": `# Kick-off nieuwe werkplek
 
 **Datum:** maandag 23 november
-**Aanwezig:** Sanne de Vries, Ahmed Yilmaz, jij
+**Aanwezig:** de ontwerper, de ontwikkelaar, jij
 
 ## Doel
 
-Medewerkers van Stichting Groen Dorp vinden hun werk nu op vier plekken. De nieuwe werkplek brengt dat samen op één plek.
+Medewerkers van Een stichting vinden hun werk nu op vier plekken. De nieuwe werkplek brengt dat samen op één plek.
 
 ## Afspraken
 
 - Eerst een klikbaar prototype, pas daarna techniek kiezen.
 - Testen met zes medewerkers van verschillende afdelingen.
-- Sanne maakt de schermen, Ahmed regelt de testpersonen.
+- De ontwerper maakt de schermen, de ontwikkelaar regelt de testpersonen.
 `,
   "onderzoek/interviews-medewerkers.md": `# Interviews medewerkers
 
@@ -146,131 +146,131 @@ function transcript(rows: readonly (readonly [string, string])[], startAt = 4): 
   });
 }
 
-const INTAKE_VAN_DIJK = transcript([
-  ["Jij", "Fijn dat je tijd hebt, Marieke. Zullen we beginnen met hoe de webshop nu draait?"],
-  ["Marieke van Dijk", "Ja. Hij werkt, maar hij is traag, vooral op zaterdagochtend als iedereen taart bestelt."],
+const INTAKE_BAKKERIJ = transcript([
+  ["Jij", "Fijn dat je tijd hebt. Zullen we beginnen met hoe de webshop nu draait?"],
+  ["De eigenaar", "Ja. Hij werkt, maar hij is traag, vooral op zaterdagochtend als iedereen taart bestelt."],
   ["Jij", "Hoeveel bestellingen komen er dan ongeveer binnen?"],
-  ["Marieke van Dijk", "Op een gewone zaterdag zo'n zestig. Rond feestdagen het dubbele."],
+  ["De eigenaar", "Op een gewone zaterdag zo'n zestig. Rond feestdagen het dubbele."],
   ["Jij", "En wie doet nu het onderhoud?"],
-  ["Marieke van Dijk", "Mijn neef deed het, maar die heeft er geen tijd meer voor. Updates blijven liggen."],
+  ["De eigenaar", "Mijn neef deed het, maar die heeft er geen tijd meer voor. Updates blijven liggen."],
   ["Jij", "Dat zie ik ook: de shop draait nog op een oude PHP-versie. Dat moet sowieso eerst."],
-  ["Marieke van Dijk", "Is dat veel werk?"],
+  ["De eigenaar", "Is dat veel werk?"],
   ["Jij", "Het is goed te doen, maar de productfoto's moeten mee. Hoeveel zijn het er?"],
-  ["Marieke van Dijk", "Ruim tweeduizend, schat ik. Van elke taart een paar."],
+  ["De eigenaar", "Ruim tweeduizend, schat ik. Van elke taart een paar."],
   ["Jij", "Dan reken ik op een eenmalige migratie van ongeveer twee dagen."],
-  ["Marieke van Dijk", "Kan dat buiten de ochtenden? Dan is het hier het drukst."],
+  ["De eigenaar", "Kan dat buiten de ochtenden? Dan is het hier het drukst."],
   ["Jij", "Ja, we plannen het op een maandagmiddag. Dan merkt niemand het."],
-  ["Marieke van Dijk", "Mooi. En daarna? Ik wil niet weer met achterstallige updates zitten."],
+  ["De eigenaar", "Mooi. En daarna? Ik wil niet weer met achterstallige updates zitten."],
   ["Jij", "Daarvoor stel ik een onderhoudscontract voor: een vast aantal uren per maand."],
-  ["Marieke van Dijk", "Hoeveel uur denk je?"],
+  ["De eigenaar", "Hoeveel uur denk je?"],
   ["Jij", "Zes uur per maand is voor een shop van deze grootte genoeg. Dan zit de maandelijkse controle van de bestelstraat erbij."],
-  ["Marieke van Dijk", "En de hosting?"],
+  ["De eigenaar", "En de hosting?"],
   ["Jij", "Het pakket Plus. Dat kan de drukte op zaterdag aan."],
-  ["Marieke van Dijk", "Wat is de opzegtermijn?"],
+  ["De eigenaar", "Wat is de opzegtermijn?"],
   ["Jij", "Eén maand, na een looptijd van twaalf maanden."],
-  ["Marieke van Dijk", "Dat klinkt redelijk. Stuur je het op papier?"],
+  ["De eigenaar", "Dat klinkt redelijk. Stuur je het op papier?"],
   ["Jij", "Ik stuur je deze week een offerte, met de bedragen exclusief en inclusief btw."],
-  ["Marieke van Dijk", "Graag. Dan bespreek ik het met mijn compagnon."],
+  ["De eigenaar", "Graag. Dan bespreek ik het met mijn compagnon."],
 ]);
 
-const PRICES_MERTENS = transcript([
-  ["Petra Mertens", "We hebben de offerte gelezen. Het bedrag is hoger dan we hadden verwacht."],
+const PRICES_TEGELHANDEL = transcript([
+  ["De klant", "We hebben de offerte gelezen. Het bedrag is hoger dan we hadden verwacht."],
   ["Jij", "Dat begrijp ik. Zullen we per onderdeel kijken waar het zit?"],
-  ["Petra Mertens", "Graag. Vooral de koppeling met ons voorraadsysteem schrok ons af."],
-  ["Ahmed Yilmaz", "Die koppeling is het grootste deel, ongeveer de helft van het bedrag."],
-  ["Petra Mertens", "Waarom is dat zo veel werk?"],
-  ["Ahmed Yilmaz", "Jullie voorraadsysteem heeft geen moderne koppeling. We moeten elke nacht een bestand ophalen en omzetten."],
+  ["De klant", "Graag. Vooral de koppeling met ons voorraadsysteem schrok ons af."],
+  ["De ontwikkelaar", "Die koppeling is het grootste deel, ongeveer de helft van het bedrag."],
+  ["De klant", "Waarom is dat zo veel werk?"],
+  ["De ontwikkelaar", "Jullie voorraadsysteem heeft geen moderne koppeling. We moeten elke nacht een bestand ophalen en omzetten."],
   ["Jij", "We kunnen het ook in twee stappen doen: eerst de nieuwe webshop, later de koppeling."],
-  ["Petra Mertens", "Wat betekent dat voor de voorraad in de shop?"],
-  ["Ahmed Yilmaz", "Dan zet iemand bij jullie de voorraad een keer per week met de hand bij. Voor de tegels die op bestelling komen maakt dat weinig uit."],
-  ["Petra Mertens", "Dat kan, voor het eerste halfjaar."],
+  ["De klant", "Wat betekent dat voor de voorraad in de shop?"],
+  ["De ontwikkelaar", "Dan zet iemand bij jullie de voorraad een keer per week met de hand bij. Voor de tegels die op bestelling komen maakt dat weinig uit."],
+  ["De klant", "Dat kan, voor het eerste halfjaar."],
   ["Jij", "Dan komt de eerste stap uit op ongeveer vierduizend euro in plaats van zevenduizend tweehonderd."],
-  ["Petra Mertens", "Dat past beter in het budget van dit jaar."],
+  ["De klant", "Dat past beter in het budget van dit jaar."],
   ["Jij", "En de koppeling nemen we op in de begroting van volgend jaar."],
-  ["Petra Mertens", "Hoe zit het met de showroomfoto's? Die willen we graag groter in beeld."],
-  ["Ahmed Yilmaz", "Dat zit al in de offerte. We maken een galerij per collectie."],
-  ["Petra Mertens", "Goed. En de planning?"],
+  ["De klant", "Hoe zit het met de showroomfoto's? Die willen we graag groter in beeld."],
+  ["De ontwikkelaar", "Dat zit al in de offerte. We maken een galerij per collectie."],
+  ["De klant", "Goed. En de planning?"],
   ["Jij", "Als we voor half december akkoord hebben, staat de shop eind februari online."],
-  ["Petra Mertens", "Februari is prima. Dan begint ons voorjaarsseizoen."],
+  ["De klant", "Februari is prima. Dan begint ons voorjaarsseizoen."],
   ["Jij", "Ik pas de offerte aan en stuur hem morgen opnieuw."],
-  ["Petra Mertens", "Zet er de twee stappen apart in, dan kan ik het intern uitleggen."],
-  ["Ahmed Yilmaz", "Doen we. Ik zet er ook bij wat de handmatige voorraad per week kost aan tijd."],
-  ["Petra Mertens", "Dank jullie wel. Dan hoor ik het morgen."],
+  ["De klant", "Zet er de twee stappen apart in, dan kan ik het intern uitleggen."],
+  ["De ontwikkelaar", "Doen we. Ik zet er ook bij wat de handmatige voorraad per week kost aan tijd."],
+  ["De klant", "Dank jullie wel. Dan hoor ik het morgen."],
 ]);
 
 const WEBINAR_BRAINSTORM = transcript([
-  ["Mila Bakker", "Het webinar staat op 19 november. We hebben nog geen titel en geen opbouw."],
-  ["Robin de Vries", "Ik zou het kort houden. Drie tips, een voorbeeld en tijd voor vragen."],
+  ["De marketeer", "Het webinar staat op 19 november. We hebben nog geen titel en geen opbouw."],
+  ["De contentmaker", "Ik zou het kort houden. Drie tips, een voorbeeld en tijd voor vragen."],
   ["Jij", "Eens. Welke drie tips?"],
-  ["Mila Bakker", "Mobiel afrekenen, levertijden duidelijk tonen en snellere foto's."],
-  ["Robin de Vries", "Die laatste is technisch. Kunnen we die laten zien zonder jargon?"],
+  ["De marketeer", "Mobiel afrekenen, levertijden duidelijk tonen en snellere foto's."],
+  ["De contentmaker", "Die laatste is technisch. Kunnen we die laten zien zonder jargon?"],
   ["Jij", "Met een voor-en-na van een echte productpagina. Dan zie je het verschil meteen."],
-  ["Mila Bakker", "Dan hebben we toestemming nodig van een klant."],
-  ["Jij", "Bakkerij Van Dijk wil vast meedoen, hun shop is net vernieuwd."],
-  ["Robin de Vries", "Hoe lang wordt het?"],
-  ["Mila Bakker", "Vijfenveertig minuten, waarvan een kwartier vragen."],
+  ["De marketeer", "Dan hebben we toestemming nodig van een klant."],
+  ["Jij", "De bakkerij wil vast meedoen, hun shop is net vernieuwd."],
+  ["De contentmaker", "Hoe lang wordt het?"],
+  ["De marketeer", "Vijfenveertig minuten, waarvan een kwartier vragen."],
   ["Jij", "En de titel? Iets met de feestdagen."],
-  ["Robin de Vries", "Webshops klaar voor de feestdagen."],
-  ["Mila Bakker", "Kort en duidelijk. Die nemen we."],
+  ["De contentmaker", "Webshops klaar voor de feestdagen."],
+  ["De marketeer", "Kort en duidelijk. Die nemen we."],
   ["Jij", "Wie stuurt de uitnodigingen?"],
-  ["Mila Bakker", "Ik maak de mail voor bestaande klanten, Robin de posts op LinkedIn."],
-  ["Robin de Vries", "Drie posts: een aankondiging, een herinnering en een op de dag zelf."],
+  ["De marketeer", "Ik maak de mail voor bestaande klanten, de contentmaker de posts op sociale media."],
+  ["De contentmaker", "Drie posts: een aankondiging, een herinnering en een op de dag zelf."],
   ["Jij", "En na afloop sturen we de opname naar iedereen die zich aanmeldde."],
-  ["Mila Bakker", "Dan moet de opname wel binnen een dag klaar zijn."],
-  ["Robin de Vries", "Dat regel ik met de software die we al hebben."],
+  ["De marketeer", "Dan moet de opname wel binnen een dag klaar zijn."],
+  ["De contentmaker", "Dat regel ik met de software die we al hebben."],
   ["Jij", "Mooi. Dan zetten we de taken in het projectbord."],
 ]);
 
 const MONDAY_TEAM = transcript([
-  ["Sanne de Vries", "Goedemorgen. Zullen we de week even doorlopen?"],
-  ["Ahmed Yilmaz", "Bij mij staan twee offertes open die op een reactie wachten."],
-  ["Jij", "Mertens en Groen Dorp?"],
-  ["Ahmed Yilmaz", "Ja. Mertens krijgt vandaag de aangepaste versie."],
-  ["Sanne de Vries", "Ik werk aan het prototype voor de nieuwe werkplek. Woensdag zijn de eerste schermen klikbaar."],
+  ["De ontwerper", "Goedemorgen. Zullen we de week even doorlopen?"],
+  ["De ontwikkelaar", "Bij mij staan twee offertes open die op een reactie wachten."],
+  ["Jij", "De tegelhandel en de stichting?"],
+  ["De ontwikkelaar", "Ja. De tegelhandel krijgt vandaag de aangepaste versie."],
+  ["De ontwerper", "Ik werk aan het prototype voor de nieuwe werkplek. Woensdag zijn de eerste schermen klikbaar."],
   ["Jij", "Wanneer is de test met medewerkers?"],
-  ["Sanne de Vries", "Volgende week woensdag. Ahmed zoekt nog twee mensen van de administratie."],
-  ["Ahmed Yilmaz", "Ik heb er één. De tweede bel ik vanmiddag."],
+  ["De ontwerper", "Volgende week woensdag. De ontwikkelaar zoekt nog twee mensen van de administratie."],
+  ["De ontwikkelaar", "Ik heb er één. De tweede bel ik vanmiddag."],
   ["Jij", "Dan de facturen van oktober: daar staan er nog drie open."],
-  ["Sanne de Vries", "Die van Drukkerij Peters is betaald, zag ik vanochtend."],
+  ["De ontwerper", "Die van de drukkerij is betaald, zag ik vanochtend."],
   ["Jij", "Dan zijn het er nog twee. Ik stuur een herinnering."],
-  ["Ahmed Yilmaz", "En de nieuwsbrief?"],
+  ["De ontwikkelaar", "En de nieuwsbrief?"],
   ["Jij", "Die gaat donderdag de deur uit."],
-  ["Sanne de Vries", "Verder niets van mij. Fijne week."],
-  ["Ahmed Yilmaz", "Jij ook."],
+  ["De ontwerper", "Verder niets van mij. Fijne week."],
+  ["De ontwikkelaar", "Jij ook."],
   ["Jij", "Dank jullie. Tot vrijdag."],
-  ["Sanne de Vries", "Zet jij de afspraken in het verslag?"],
+  ["De ontwerper", "Zet jij de afspraken in het verslag?"],
   ["Jij", "Doe ik, zodra het klaar is."],
-  ["Ahmed Yilmaz", "Prima."],
-  ["Sanne de Vries", "Tot later."],
+  ["De ontwikkelaar", "Prima."],
+  ["De ontwerper", "Tot later."],
 ]);
 
 const SCREENS_TALK = transcript([
-  ["Jij", "Sanne, je hebt de interviews teruggeluisterd. Wat viel je op?"],
-  ["Sanne de Vries", "Dat niemand de startpagina gebruikt. Iedereen gaat meteen naar zijn mail."],
+  ["Jij", "Je hebt de interviews teruggeluisterd. Wat viel je op?"],
+  ["De ontwerper", "Dat niemand de startpagina gebruikt. Iedereen gaat meteen naar zijn mail."],
   ["Jij", "Dus beginnen met een nieuwe startpagina heeft weinig zin."],
-  ["Sanne de Vries", "Precies. Ik zou eerst de routes testen die mensen elke dag lopen."],
+  ["De ontwerper", "Precies. Ik zou eerst de routes testen die mensen elke dag lopen."],
   ["Jij", "Welke zijn dat?"],
-  ["Sanne de Vries", "Je eigen werk terugvinden, een aanvraag doen bij facilitair en een document delen met je team."],
+  ["De ontwerper", "Je eigen werk terugvinden, een aanvraag doen bij facilitair en een document delen met je team."],
   ["Jij", "Die drie kunnen we in een week klikbaar maken?"],
-  ["Sanne de Vries", "Als we de rest bewust laten liggen, ja."],
+  ["De ontwerper", "Als we de rest bewust laten liggen, ja."],
   ["Jij", "Wat laten we dan liggen?"],
-  ["Sanne de Vries", "Een persoonlijke startpagina, een eigen zoekmachine en rechten per afdeling."],
+  ["De ontwerper", "Een persoonlijke startpagina, een eigen zoekmachine en rechten per afdeling."],
   ["Jij", "Die zoekmachine wilde de directie juist graag."],
-  ["Sanne de Vries", "Die kan later. De bestaande zoekfunctie is voor de test goed genoeg."],
+  ["De ontwerper", "Die kan later. De bestaande zoekfunctie is voor de test goed genoeg."],
   ["Jij", "En delen? Mensen zijn bang dat alles voor iedereen zichtbaar wordt."],
-  ["Sanne de Vries", "Daarom deel je in de eerste versie alleen met je eigen team. Niets gaat automatisch naar de hele organisatie."],
+  ["De ontwerper", "Daarom deel je in de eerste versie alleen met je eigen team. Niets gaat automatisch naar de hele organisatie."],
   ["Jij", "Dat schrijf ik op als bewuste keuze."],
-  ["Sanne de Vries", "Graag. Dan hoeven we het in de test niet uit te leggen."],
+  ["De ontwerper", "Graag. Dan hoeven we het in de test niet uit te leggen."],
   ["Jij", "Hoe meten we of het werkt?"],
-  ["Sanne de Vries", "Tijd per route, waar mensen terugklikken, en of ze weten waar hun aanvraag staat."],
+  ["De ontwerper", "Tijd per route, waar mensen terugklikken, en of ze weten waar hun aanvraag staat."],
   ["Jij", "Dan maak ik daar een kort document van, zodat we maandag kunnen beginnen."],
-  ["Sanne de Vries", "Top. Ik begin met het overzichtsscherm."],
-  ["Jij", "En ik plan de test met Ahmed."],
+  ["De ontwerper", "Top. Ik begin met het overzichtsscherm."],
+  ["Jij", "En ik plan de test met de ontwikkelaar."],
 ]);
 
-const REPORT_VAN_DIJK = `## Samenvatting
+const REPORT_BAKKERIJ = `## Samenvatting
 
-Bakkerij Van Dijk wil van de trage, verouderde webshop af en zoekt iemand die het onderhoud overneemt. Marieke van Dijk bespreekt de offerte met haar compagnon.
+De bakkerij wil van de trage, verouderde webshop af en zoekt iemand die het onderhoud overneemt. De eigenaar bespreekt de offerte met haar compagnon.
 
 ## Afspraken
 
@@ -288,20 +288,20 @@ Bakkerij Van Dijk wil van de trage, verouderde webshop af en zoekt iemand die he
 
 - Hoeveel productfoto's precies meegaan (schatting: ruim 2.000).`;
 
-const REPORT_MERTENS = `## Samenvatting
+const REPORT_TEGELHANDEL = `## Samenvatting
 
-Tegelhandel Mertens vindt de offerte van € 7.200 te hoog. De koppeling met het voorraadsysteem is ongeveer de helft van het bedrag.
+De tegelhandel vindt de offerte van € 7.200 te hoog. De koppeling met het voorraadsysteem is ongeveer de helft van het bedrag.
 
 ## Besluiten
 
 - Het project gaat in **twee stappen**: eerst de nieuwe webshop (± € 4.000), de koppeling volgend jaar.
-- Tot die tijd zet Mertens de voorraad wekelijks met de hand bij.
+- Tot die tijd zet de tegelhandel de voorraad wekelijks met de hand bij.
 - De showroomfoto's krijgen een galerij per collectie.
 
 ## Actiepunten
 
 1. Offerte aanpassen met beide stappen apart (**jij**, morgen).
-2. Inschatting maken van de handmatige voorraadtijd per week (**Ahmed Yilmaz**).
+2. Inschatting maken van de handmatige voorraadtijd per week (**de ontwikkelaar**).
 
 ## Planning
 
@@ -319,9 +319,9 @@ Opbouw en taakverdeling voor het webinar van 19 november.
 
 ## Actiepunten
 
-1. Uitnodiging voor bestaande klanten (**Mila Bakker**).
-2. Drie LinkedIn-posts: aankondiging, herinnering, op de dag zelf (**Robin de Vries**).
-3. Bakkerij Van Dijk vragen of hun productpagina als voorbeeld mag (**jij**).`;
+1. Uitnodiging voor bestaande klanten (**de marketeer**).
+2. Drie posts op sociale media: aankondiging, herinnering, op de dag zelf (**de contentmaker**).
+3. De bakkerij vragen of hun productpagina als voorbeeld mag (**jij**).`;
 
 const REPORT_SCREENS = `## Samenvatting
 
@@ -336,8 +336,8 @@ De startpagina van het intranet wordt bijna niet gebruikt. Daarom test het proto
 ## Actiepunten
 
 1. Kort scherm-PRD schrijven zodat het team maandag kan beginnen (**jij**).
-2. Overzichtsscherm ontwerpen (**Sanne de Vries**).
-3. Test met zes medewerkers plannen (**jij** met **Ahmed Yilmaz**).`;
+2. Overzichtsscherm ontwerpen (**de ontwerper**).
+3. Test met zes medewerkers plannen (**jij** met **de ontwikkelaar**).`;
 
 /**
  * A meeting lasts as long as a real one (25 to 60 minutes); the transcript holds its opening
@@ -353,26 +353,27 @@ function recording(spec: RecordingDetail): RecordingDetail {
 // ---------------------------------------------------------------------------
 
 export function createExtrasSeed(now: number, options: { empty: boolean }): DemoExtras {
-  if (options.empty) return { version: 1, projects: {}, members: {}, links: {}, recordings: [] };
-  const sanne: Member = { id: "m-sanne", name: "Sanne de Vries", email: "sanne@voorbeeld.nl", role: "member", you: false };
-  const ahmed: Member = { id: "m-ahmed", name: "Ahmed Yilmaz", email: "ahmed@voorbeeld.nl", role: "member", you: false };
-  const mila: Member = { id: "m-mila", name: "Mila Bakker", email: "mila@voorbeeld.nl", role: "member", you: false };
-  const robin: Member = { id: "m-robin", name: "Robin de Vries", email: null, role: "member", you: false };
+  if (options.empty) return { version: 2, projects: {}, members: {}, links: {}, recordings: [] };
+  const ontwerper: Member = { id: "m-ontwerper", name: "De ontwerper", email: "ontwerper@voorbeeld.nl", role: "member", you: false };
+  const ontwikkelaar: Member = { id: "m-ontwikkelaar", name: "De ontwikkelaar", email: "ontwikkelaar@voorbeeld.nl", role: "member", you: false };
+  const marketeer: Member = { id: "m-marketeer", name: "De marketeer", email: "marketeer@voorbeeld.nl", role: "member", you: false };
+  const contentmaker: Member = { id: "m-contentmaker", name: "De contentmaker", email: null, role: "member", you: false };
   return {
-    version: 1,
+    version: 2,
     projects: {
-      "p-offertes": { client: null, visibility: "team" },
-      "p-marketing": { client: null, visibility: "team" },
+      // A project with the team cannot be made in this version (A69): the demo shows none.
+      "p-offertes": { client: null, visibility: "private" },
+      "p-marketing": { client: null, visibility: "private" },
       "p-service": { client: null, visibility: "private" },
       "p-finance": { client: null, visibility: "private" },
-      "p-website": { client: "Fysiopraktijk De Linde", visibility: "private" },
-      "p-werkplek": { client: "Stichting Groen Dorp", visibility: "private" },
+      "p-website": { client: "Een praktijk", visibility: "private" },
+      "p-werkplek": { client: "Een stichting", visibility: "private" },
       "p-mijn-brein": { client: null, visibility: "private" },
       "p-verhuizing": { client: null, visibility: "private" },
     },
     members: {
-      "p-offertes": [DEMO_YOU, sanne, ahmed],
-      "p-marketing": [DEMO_YOU, mila, robin],
+      "p-offertes": [DEMO_YOU, ontwerper, ontwikkelaar],
+      "p-marketing": [DEMO_YOU, marketeer, contentmaker],
     },
     links: {
       "p-offertes": [
@@ -396,7 +397,7 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         projectId: null,
         title: "Teamoverleg maandag",
         recordedAt: now - 40 * MIN,
-        participants: ["Jij", "Sanne de Vries", "Ahmed Yilmaz"],
+        participants: ["Jij", "De ontwerper", "De ontwikkelaar"],
         visibility: "private",
         status: "processing",
         summary: null,
@@ -405,24 +406,24 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         durationSeconds: 1960,
       }),
       recording({
-        id: "rec-mertens",
+        id: "rec-tegelhandel",
         projectId: "p-offertes",
-        title: "Prijsoverleg Tegelhandel Mertens",
+        title: "Prijsoverleg met een tegelhandel",
         recordedAt: now - DAY - 2 * HOUR,
-        participants: ["Jij", "Ahmed Yilmaz", "Petra Mertens"],
-        visibility: "team",
+        participants: ["Jij", "De ontwikkelaar", "De klant"],
+        visibility: "private",
         status: "ready",
-        summary: REPORT_MERTENS,
+        summary: REPORT_TEGELHANDEL,
         reviewed: false,
-        transcript: PRICES_MERTENS,
+        transcript: PRICES_TEGELHANDEL,
         durationSeconds: 2835,
       }),
       recording({
         id: "rec-schermen",
         projectId: "p-werkplek",
-        title: "Gesprek met Sanne over de eerste schermen",
+        title: "Gesprek met de ontwerper over de eerste schermen",
         recordedAt: now - 4 * DAY - 3 * HOUR,
-        participants: ["Jij", "Sanne de Vries"],
+        participants: ["Jij", "De ontwerper"],
         visibility: "private",
         status: "ready",
         summary: REPORT_SCREENS,
@@ -431,16 +432,16 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         durationSeconds: 1730,
       }),
       recording({
-        id: "rec-vandijk",
+        id: "rec-bakkerij",
         projectId: "p-offertes",
-        title: "Intake Bakkerij Van Dijk",
+        title: "Intake bakkerij",
         recordedAt: now - 6 * DAY - 5 * HOUR,
-        participants: ["Jij", "Marieke van Dijk"],
-        visibility: "team",
+        participants: ["Jij", "De eigenaar"],
+        visibility: "private",
         status: "ready",
-        summary: REPORT_VAN_DIJK,
+        summary: REPORT_BAKKERIJ,
         reviewed: true,
-        transcript: INTAKE_VAN_DIJK,
+        transcript: INTAKE_BAKKERIJ,
         durationSeconds: 2465,
       }),
       recording({
@@ -448,8 +449,8 @@ export function createExtrasSeed(now: number, options: { empty: boolean }): Demo
         projectId: "p-marketing",
         title: "Brainstorm webinar november",
         recordedAt: now - 9 * DAY - HOUR,
-        participants: ["Jij", "Mila Bakker", "Robin de Vries"],
-        visibility: "team",
+        participants: ["Jij", "De marketeer", "De contentmaker"],
+        visibility: "private",
         status: "ready",
         summary: REPORT_WEBINAR,
         reviewed: true,
@@ -470,7 +471,7 @@ function isExtras(value: unknown): value is DemoExtras {
     const found: unknown = Reflect.get(value, key);
     return typeof found === "object" && found !== null && !Array.isArray(found);
   });
-  return Reflect.get(value, "version") === 1 && objects && Array.isArray(Reflect.get(value, "recordings"));
+  return Reflect.get(value, "version") === 2 && objects && Array.isArray(Reflect.get(value, "recordings"));
 }
 
 export type DemoExtrasStore = Pick<Backend, "recordings" | "members" | "links" | "clients"> & {

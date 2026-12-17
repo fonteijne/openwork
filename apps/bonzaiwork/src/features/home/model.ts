@@ -1,6 +1,8 @@
 import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 import { readLocal, writeLocal } from "~/lib/storage";
 
+import { storageKey } from "./storage-seen";
+
 /**
  * The pure part of Vandaag (brief §5): which project a new chat starts in, how a card is keyed,
  * what "Terwijl je weg was" lists and since when. No React, so it tests in node.
@@ -29,13 +31,19 @@ export function attentionKey(item: AttentionItem): string {
       return `brain:${item.projectId}:${item.state}`;
     case "proposal":
       return `proposal:${item.proposal.id}`;
+    case "share":
+      // The state is part of the key: a proposal that ends after waiting is a new card, not the answered one.
+      return `share:${item.share.id}:${item.share.state}`;
     case "world":
       return `world:${item.item.key}`;
+    case "storage":
+      return storageKey(item.notice);
   }
 }
 
 export function attentionProjectId(item: AttentionItem): string | null {
-  return item.kind === "proposal" || item.kind === "world" ? null : item.projectId;
+  if (item.kind === "share") return item.share.projectId;
+  return item.kind === "proposal" || item.kind === "world" || item.kind === "storage" ? null : item.projectId;
 }
 
 /** Since when "Terwijl je weg was" counts on this device; a first visit looks back one day. */
@@ -54,19 +62,20 @@ export type AwayRow =
 
 /**
  * What happened since `lastSeenAt`: chats that finished (not the ones still running, waiting or
- * failed: those are in Bezig and Voor jou) and brain changes by colleagues, newest first.
+ * failed: those are in Bezig and Voor jou) and brain changes by colleagues, newest first. What the
+ * person shared themselves (`mine`) is no news to them, whatever name it carries.
  */
-export function awayRows(input: { chats: readonly Chat[]; history: readonly { brain: Brain; entries: readonly BrainHistoryEntry[] }[]; lastSeenAt: number; ownAuthor: string | null; limit?: number }): AwayRow[] {
+export function awayRows(input: { chats: readonly Chat[]; history: readonly { brain: Brain; entries: readonly BrainHistoryEntry[] }[]; lastSeenAt: number; limit?: number }): AwayRow[] {
   const rows: AwayRow[] = [];
   for (const chat of input.chats) {
     if (chat.parentId || chat.archived || chat.status !== "idle" || chat.updatedAt <= input.lastSeenAt) continue;
     rows.push({ kind: "chat", key: `chat:${chat.id}`, projectId: chat.projectId, chat, at: chat.updatedAt });
   }
   for (const { brain, entries } of input.history) {
-    if (brain.status.kind !== "project") continue;
+    if (brain.status.kind !== "shared") continue;
     for (const entry of entries) {
       if (entry.at <= input.lastSeenAt) continue;
-      if (entry.author === "Jij" || (input.ownAuthor !== null && entry.author === input.ownAuthor)) continue;
+      if (entry.mine) continue;
       rows.push({ kind: "brain", key: `brain:${brain.projectId}:${entry.commit}`, projectId: brain.projectId, entry, at: entry.at });
     }
   }

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowDown, ArrowUpRight, Clock, Ellipsis, Lock, RotateCcw, Users, WifiOff, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUpRight, Clock, Ellipsis, RotateCcw, User, Users, WifiOff, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectModels, startModel, useAgents, useBrainAuthor, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -17,12 +18,16 @@ import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
+import { inView, SCROLLER, scrollToTop } from "~/lib/scroller";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
-import { BrainCards } from "~/features/brain/cards";
+import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/cards";
+import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
+import { useChatStatus } from "~/features/brain/share-model";
 import { BrainTurnLine } from "~/features/brain/turn-line";
+import { visibilityLabel } from "../project/frame";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
 import { useTabs } from "../shell/tabs-store";
@@ -35,7 +40,7 @@ import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import { SessionInfo } from "./session-info";
-import { deliveredDocuments, effectiveChoice, firstName, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, type SessionChoice } from "./session-model";
+import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
 import { SourcesView } from "./sources-view";
 
@@ -60,6 +65,36 @@ function toItems(messages: Message[]): Item[] {
   }
   return items;
 }
+
+/** The items before message `id` (an undo hides it and all after it): the first items, the turn it stands in cut short. */
+function itemsBefore(items: readonly Item[], id: string): Item[] {
+  const out: Item[] = [];
+  for (const item of items) {
+    if (item.kind === "user") {
+      if (item.message.id === id) break;
+      out.push(item);
+      continue;
+    }
+    const at = item.messages.findIndex((message) => message.id === id);
+    if (at < 0) {
+      out.push(item);
+      continue;
+    }
+    if (at > 0) out.push({ ...item, messages: item.messages.slice(0, at) });
+    break;
+  }
+  return out;
+}
+
+/**
+ * Where the answer stands (see `place`):
+ * - `open`: the next layout of the loaded answer places it, once it has loaded.
+ * - `card`: held at the top of the share card through reflows, until the person scrolls.
+ * - `question`: held at the last question through reflows, until the person scrolls.
+ * - `follow`: at the end while it grows.
+ * - `free`: where the person scrolled; "Naar nieuwste bericht" is offered when the end is out of view.
+ */
+type Goal = "open" | "card" | "question" | "follow" | "free";
 
 const EMPTY: Message[] = [];
 
@@ -150,7 +185,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const refreshSessions = useRefreshSessions();
   const status = useStatus();
   const agents = useAgents(props.project.id);
-  const author = useBrainAuthor();
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
@@ -170,11 +204,12 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const content = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const infoAnchor = useRef<HTMLSpanElement>(null);
-  const stick = useRef(true);
-  /** The next layout of a loaded answer places it: a finished session at its last question, a running one at the end. */
-  const anchor = useRef(true);
-  /** Placed at the last question and not scrolled by the person since: no "Naar nieuwste bericht" yet. */
-  const placed = useRef(false);
+  /** Where the answer stands now and on its next layout: see `place`. The view is mounted once per chat, so this starts at "open". */
+  const goal = useRef<Goal>("open");
+  /** "Bekijken en beslissen" was pressed: placing the card puts focus on its heading too, once (Y2). */
+  const focusCard = useRef(false);
+  /** The chat's share card, while it has one (V3, V4). */
+  const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 1100);
@@ -202,10 +237,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const openFile = useOpenProjectFile(project, props.chatId);
   const opened = useOpenedFile(project.id);
 
+  // The view is mounted per chat (`key` in project-page): where the answer stands starts over with the
+  // refs themselves. Resetting it here, after the share card's layout effect, undid the card's place (Y3).
   useEffect(() => {
-    stick.current = true;
-    anchor.current = true;
-    placed.current = false;
     searchedPages.current = 0;
     setSearchFailed(false);
     setShowJump(false);
@@ -217,8 +251,25 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const messages = entry?.list ?? EMPTY;
   const revertAt = chat?.revertMessageId ? messages.findIndex((message) => message.id === chat.revertMessageId) : -1;
   const visible = revertAt >= 0 ? messages.slice(0, revertAt) : messages;
-  const items = useMemo(() => toItems(visible), [visible]);
+  // An undo hides everything from one question on: the items on screen are the first ones of all (A2).
+  const allItems = useMemo(() => toItems(messages), [messages]);
+  const revertId = revertAt >= 0 ? (chat?.revertMessageId ?? null) : null;
+  const items = useMemo(() => (revertId ? itemsBefore(allItems, revertId) : allItems), [allItems, revertId]);
   const running = chat?.status === "running" || chat?.status === "waiting";
+  // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
+  // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
+  const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
+  const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
+  const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
+  // A share card that waits for the decision counts as "Wacht op jou", like a question (A39).
+  const chatStatus = useChatStatus(chat);
+  // The agent offers a share and says at once that the card is ready: the card comes with the offer, not
+  // seconds later with the next poll, while the person reads that it is there and finds none (U1).
+  const queryClient = useQueryClient();
+  const offered = useMemo(() => sharesOffered(messages), [messages]);
+  useEffect(() => {
+    if (offered > 0) void queryClient.invalidateQueries({ queryKey: keys.shares });
+  }, [queryClient, offered]);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   const awaitingFirstStep = running && lastItem?.kind === "user";
@@ -237,7 +288,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const finishedTurns = useMemo(() => items.flatMap((item) => (item.kind === "turn" && item.key !== liveTurn ? [item.messages] : [])), [items, liveTurn]);
   const documentPath = useMemo(() => latestDocument(finishedTurns, project.path), [finishedTurns, project.path]);
   const drafts = useMemo(() => new Set(deliveredDocuments(visible, project.path)), [visible, project.path]);
-  const authorName = firstName(author.data?.author?.name) ?? text.you;
   const title = chat ? sessionTitle(chat) : null;
 
   // The tab in the bar follows a rename made elsewhere (the engine titles a new session after its first answer).
@@ -269,33 +319,56 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const loaded = entry?.state === "ready" && items.length > 0;
   /**
-   * Where the answer stands: a finished session opens at its last question (sketch 04), a running one
-   * follows the end while it streams, unless the person scrolled up to read.
+   * "Naar nieuwste bericht" floats over the end of the scroll area: while the share card is in view it
+   * would lie over the card's text and catch clicks meant for it, so it waits until the card is out of view (V7).
+   */
+  const offerJump = (wanted: boolean) => {
+    const element = scroller.current;
+    const card = shareCard.current;
+    setShowJump(wanted && !(element && card?.isConnected && inView(element, card)));
+  };
+  /** The element a held goal keeps at the top: the share card, or the last question. */
+  const held = (element: HTMLElement): Element | null => {
+    if (goal.current === "card") return shareCard.current?.isConnected ? shareCard.current : null;
+    if (goal.current !== "question") return null;
+    const questions = element.querySelectorAll('[data-role="user"]');
+    return questions[questions.length - 1] ?? null;
+  };
+  /**
+   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat), on the way
+   * back to Antwoord and when a share card appears; once the answer has loaded it becomes:
+   * - `card` while the chat has a share card: its top is what the person reads first, whatever loaded first (V4, Y3, Y4);
+   * - else `question` for a finished chat (sketch 04), `follow` for a running one.
+   * A sent question follows the end (Y5). A held goal (`card`, `question`) keeps its element at the top
+   * through reflows until the person scrolls; the question gives way to `follow` once the end is in view.
+   * Only the chat's own scroll moves, never the app around it (V1).
    */
   const place = useRef<() => void>(() => undefined);
   place.current = () => {
     const element = scroller.current;
     if (!element || view !== "answer") return;
     const atBottom = () => element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-    if (anchor.current) {
+    if (goal.current === "open") {
       if (!loaded) return;
-      anchor.current = false;
-      placed.current = !running;
+      goal.current = shareCard.current?.isConnected ? "card" : running ? "follow" : "question";
+      const card = goal.current === "card" ? shareCard.current : null;
+      // "Bekijken en beslissen" leaves focus on a line that is gone: it goes to the card's heading (Y2).
+      if (card && focusCard.current) card.querySelector<HTMLElement>("[data-share-heading]")?.focus({ preventScroll: true });
+      focusCard.current = false;
     }
-    if (placed.current) {
-      const questions = element.querySelectorAll('[data-role="user"]');
-      const last = questions[questions.length - 1];
-      if (last) {
-        element.scrollTop = Math.max(0, last.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop - QUESTION_OFFSET_PX);
-        stick.current = atBottom();
-        if (stick.current) placed.current = false;
+    if (goal.current === "card" || goal.current === "question") {
+      const target = held(element);
+      if (target) {
+        scrollToTop(element, target, QUESTION_OFFSET_PX);
+        if (goal.current === "question" && atBottom()) goal.current = "follow";
         setShowJump(false);
         return;
       }
-      placed.current = false;
+      // The card went (decided, here or elsewhere): the page stays where it is, or follows a running answer.
+      goal.current = goal.current === "question" || running ? "follow" : "free";
     }
-    if (stick.current) element.scrollTop = element.scrollHeight;
-    else setShowJump(!atBottom());
+    if (goal.current === "follow") element.scrollTop = element.scrollHeight;
+    else offerJump(!atBottom());
   };
 
   useLayoutEffect(() => {
@@ -321,34 +394,62 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const onScroll = () => {
     const element = scroller.current;
-    if (!element || view !== "answer") return;
+    if (!element || view !== "answer" || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-    stick.current = atBottom;
-    if (atBottom) placed.current = false;
-    // Placed at the question: the rest of the answer is below on purpose, the jump waits until the person scrolls.
-    setShowJump(!atBottom && !placed.current);
+    const target = held(element);
+    // A held goal stays while its element is where it was put (a reflow, the browser keeping its place), also when
+    // the chat is too short to put it there: then the end holds it lower (A52).
+    const below = target ? target.getBoundingClientRect().top - element.getBoundingClientRect().top - QUESTION_OFFSET_PX : 0;
+    const clamped = element.scrollTop >= element.scrollHeight - element.clientHeight - 1 && below > 0;
+    if (target && (Math.abs(below) < 2 || clamped)) {
+      if (goal.current === "question" && atBottom) goal.current = "follow";
+      // Placed at the question or the card: the rest is below on purpose, the jump waits until the person scrolls.
+      setShowJump(false);
+      return;
+    }
+    goal.current = atBottom ? "follow" : "free";
+    offerJump(!atBottom);
   };
-  /** The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its opening place. */
+  /**
+   * The person scrolls (wheel, touch, keys, scrollbar): the answer no longer keeps its place, also before it is
+   * placed (a chat that opens without messages yet), so loading it later does not move the page (A52).
+   */
   const released = () => {
-    placed.current = false;
+    if (goal.current === "card" || goal.current === "question" || goal.current === "open") goal.current = "free";
   };
 
   const changeView = (next: View) => {
-    if (next === "answer") {
-      anchor.current = true;
-      stick.current = true;
-    }
+    if (next === "answer") goal.current = "open";
     setShowJump(false);
     setView(next);
+  };
+  /** From Bronnen to the share card: Antwoord, at the card's top, with focus on its heading (V3, Y2). */
+  const showShareCard = () => {
+    focusCard.current = true;
+    changeView("answer");
+  };
+  /** The chat's share card appeared (a new proposal) or went: an appearing one is placed (V4). */
+  const onShareCard = (card: HTMLElement | null) => {
+    shareCard.current = card;
+    if (!card) {
+      // Focus on the card (its heading after "Bekijken en beslissen", or a button) goes with it: to the composer,
+      // never to the page itself (A52).
+      queueMicrotask(() => {
+        if (document.activeElement === null || document.activeElement === document.body) composer.current?.focus();
+      });
+      return;
+    }
+    goal.current = "open";
+    place.current();
   };
 
   const send = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => {
       if (!model) return false;
       const local = runtime.addLocalMessage(props.chatId, input.command ? `/${input.command} ${input.text}`.trim() : input.text, input.attachments);
-      stick.current = true;
-      placed.current = false;
-      // A question asked from Bronnen is answered in Antwoord.
+      // The answer to it is followed, also when asked from Bronnen and a card was still to be shown (Y5).
+      goal.current = "follow";
+      focusCard.current = false;
       setView("answer");
       try {
         await backend.chats.send(project.id, props.chatId, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills });
@@ -358,7 +459,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return true;
       } catch (failure) {
         runtime.removeLocalMessage(props.chatId, local);
-        toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error" });
+        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" });
         return false;
       }
     },
@@ -565,7 +666,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const permission = permissions?.[0];
   const question = questions?.[0];
   const decisionPending = permission ? "permission" : question ? "question" : false;
-  const visibility = project.visibility === "team" ? text.visibility.team : text.visibility.private;
+  const visibility = visibilityLabel(project.visibility);
   const inlinePanel = wide;
   const messagesLoading = (!entry || entry.state === "loading") && !messages.length;
   const messagesFailed = entry?.state === "error";
@@ -621,7 +722,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   </li>
                 </ol>
               </nav>
-              <StatusChip status={chat.status} pill className="shrink-0 max-sm:sr-only" />
+              <StatusChip status={chatStatus} pill className="shrink-0 max-sm:sr-only" />
               {chat.archived ? (
                 <span className="flex shrink-0 items-center gap-2" data-testid="session-archived">
                   <span className="inline-flex h-7 items-center rounded-full bg-stone-3 px-3 text-xs font-semibold text-muted-foreground">{text.archived}</span>
@@ -637,7 +738,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-stone-3 px-4 text-base font-semibold text-foreground transition-colors duration-100 hover:bg-stone-4 max-sm:w-9 max-sm:justify-center max-sm:px-0"
                 data-testid="session-visibility"
               >
-                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <Lock aria-hidden="true" className="size-4 sm:hidden" />}
+                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <User aria-hidden="true" className="size-4 sm:hidden" />}
                 <span className="max-sm:sr-only">{visibility}</span>
               </a>
               <span ref={infoAnchor} className="flex shrink-0">
@@ -711,7 +812,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             onKeyDown={released}
             onPointerDown={released}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            // The dock lies over the end of the scroll area: keep focus and scrollIntoView above it (WCAG 2.4.11).
+            {...{ [SCROLLER]: "" }}
+            // The dock lies over the end of the scroll area: keep focus above it (WCAG 2.4.11).
             style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
@@ -721,36 +823,37 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   {messagesLoading ? <SourcesSkeleton /> : messagesFailed ? loadError : <SourcesView projectId={project.id} chatId={props.chatId} sources={sources} onOpenFile={openFile} />}
                 </div>
               </div>
-            ) : (
-              <div ref={content} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-                <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
-                  {messagesLoading ? (
-                    <div className="flex flex-col gap-4" aria-busy="true">
-                      <Skeleton className="h-4 w-24" />
-                      <Skeleton className="h-9 w-3/4" />
-                      <Skeleton className="mt-6 h-4 w-24" />
-                      <Skeleton className="h-4 w-11/12" />
-                      <Skeleton className="h-4 w-10/12" />
-                      <Skeleton className="h-4 w-7/12" />
-                    </div>
-                  ) : messagesFailed ? (
-                    loadError
-                  ) : (
-                    items.map((item) =>
-                      item.kind === "user" ? (
-                        <UserMessage
-                          key={item.message.id}
-                          message={item.message}
-                          author={authorName}
-                          pending={item.message.id.startsWith("local-")}
-                          optimistic={isOptimistic(item.message)}
-                          onFork={() => void fork(item.message)}
-                          onRevert={running ? undefined : () => void revert(item.message)}
-                          onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
-                        />
-                      ) : (
+            ) : null}
+            {/* The answer stays mounted under Bronnen: a share card keeps what was opened, typed and waited for (V4). */}
+            <div ref={content} hidden={view !== "answer"} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
+              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
+                {messagesLoading ? (
+                  <div className="flex flex-col gap-4" aria-busy="true">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-9 w-3/4" />
+                    <Skeleton className="mt-6 h-4 w-24" />
+                    <Skeleton className="h-4 w-11/12" />
+                    <Skeleton className="h-4 w-10/12" />
+                    <Skeleton className="h-4 w-7/12" />
+                  </div>
+                ) : messagesFailed ? (
+                  loadError
+                ) : (
+                  items.map((item) =>
+                    item.kind === "user" ? (
+                      <UserMessage
+                        key={item.message.id}
+                        message={item.message}
+                        author={text.you}
+                        pending={item.message.id.startsWith("local-")}
+                        optimistic={isOptimistic(item.message)}
+                        onFork={() => void fork(item.message)}
+                        onRevert={running ? undefined : () => void revert(item.message)}
+                        onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
+                      />
+                    ) : (
+                      <div key={item.key} className="flex flex-col gap-3">
                         <AssistantTurn
-                          key={item.key}
                           messages={item.messages}
                           live={item.key === liveTurn}
                           stopped={stoppedTurns.includes(item.key)}
@@ -758,23 +861,26 @@ export function SessionView(props: { project: Project; chatId: string }) {
                           actions={turnActions}
                           openedFile={opened}
                         />
-                      ),
-                    )
-                  )}
-                  {awaitingFirstStep ? <ThinkingLine /> : null}
-                  {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
-                  {revertAt >= 0 ? (
-                    <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
-                      <RotateCcw className="size-4 shrink-0" />
-                      <span className="min-w-0 flex-1">{copy.chat.revertedBanner}</span>
-                      <Button variant="secondary" size="sm" onClick={() => void unrevert()}>
-                        {copy.chat.restore}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
+                        {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                      </div>
+                    ),
+                  )
+                )}
+                {awaitingFirstStep ? <ThinkingLine /> : null}
+                {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
+                {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
+                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} visible={view === "answer"} onCard={onShareCard} />
+                {revertAt >= 0 ? (
+                  <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
+                    <RotateCcw className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1">{copy.chat.revertedBanner}</span>
+                    <Button variant="secondary" size="sm" onClick={() => void unrevert()}>
+                      {copy.chat.restore}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            )}
+            </div>
           </div>
 
           {/*
@@ -789,8 +895,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   size="sm"
                   className="pointer-events-auto rounded-full bg-background shadow-card"
                   onClick={() => {
-                    stick.current = true;
-                    placed.current = false;
+                    goal.current = "follow";
                     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: scrollBehavior() });
                   }}
                 >
@@ -843,8 +948,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
                   }}
                 />
               ) : (
-                <BrainCards projectId={project.id} chatTitle={chat.title} />
+                <BrainCards projectId={project.id} />
               )}
+              {view === "answer" ? null : <SharePendingLine projectId={project.id} chatId={props.chatId} onShow={showShareCard} />}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
                   <Clock className="size-3.5 shrink-0" />

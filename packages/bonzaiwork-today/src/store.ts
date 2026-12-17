@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { number, readFocus, readItem, readPlan, readSettings, record, text } from "./read.ts";
+import { number, readDoneEntry, readFocus, readItem, readPlan, readSettings, record, text } from "./read.ts";
 import { isTodoId } from "./scan.ts";
 import { DEFAULT_SETTINGS, type DayItem, type DayPlan, type DoneEntry, type Focus, type SentEntry, type TodaySettings } from "./types.ts";
 
@@ -59,9 +59,10 @@ export function parseState(raw: string): TodayState {
     later: times(stored.later),
     seen: times(stored.seen),
     // Only to-dos in a brain are ticked off here; an entry for anything else no longer opens and falls away.
+    // A stored entry without a layer is from before fase 6: the own one.
     done: list("done").flatMap((entry): DoneEntry[] => {
-      const todoId = text(entry, "todoId");
-      return todoId && isTodoId(todoId) ? [{ todoId, text: text(entry, "text") ?? "", brainName: text(entry, "brainName") ?? "", at: number(entry, "at") ?? 0 }] : [];
+      const found = readDoneEntry(entry);
+      return found && isTodoId(found.todoId) ? [found] : [];
     }),
     sent: list("sent").flatMap((entry): SentEntry[] => {
       const key = text(entry, "key");

@@ -2,7 +2,7 @@ import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tans
 import { useCallback } from "react";
 
 import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Backend, Brain, Chat, Page, Project } from "./types";
+import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, Page, Project } from "./types";
 
 export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 
@@ -27,15 +27,13 @@ export const keys = {
   agents: (projectId: string) => ["composer", projectId, "agents"] as const,
   entries: (projectId: string) => ["composer", projectId, "entries"] as const,
   brains: ["brains"] as const,
-  brainHistory: (projectId: string) => ["brains", projectId, "history"] as const,
-  // Under "brains": every brain action refreshes it (adopt, publish).
-  brainCandidate: (projectId: string) => ["brains", projectId, "candidate"] as const,
-  concept: (projectId: string, path: string) => ["brains", projectId, "concept", path] as const,
+  /** Without a layer: the key of every history of the project (to invalidate both at once). */
+  brainHistory: (projectId: string, layer?: BrainHistoryLayer) => (layer ? (["brains", projectId, "history", layer] as const) : (["brains", projectId, "history"] as const)),
   proposals: ["brain-proposals"] as const,
+  shares: ["brain-shares"] as const,
   dreaming: ["brain-dreaming"] as const,
   harness: ["brain-harness"] as const,
   brainAuthor: ["brain-author"] as const,
-  workflows: (projectId: string) => ["workflows", projectId] as const,
   reads: (projectId: string) => ["brain-reads", projectId] as const,
   env: ["env"] as const,
   versions: ["versions"] as const,
@@ -132,9 +130,21 @@ export function useRefresh() {
 }
 
 /** Every brain with its status; polled, because sharing happens on the server after a turn. */
-export function useBrains() {
+function useBrainList<T>(select: (list: BrainList) => T) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brains, queryFn: () => backend.brains.list(), enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
+  return useQuery({ queryKey: keys.brains, queryFn: () => backend.brains.list(), select, enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
+}
+
+const brainsOf = (list: BrainList) => list.brains;
+const storageOf = (list: BrainList) => list.storage;
+
+export function useBrains() {
+  return useBrainList(brainsOf);
+}
+
+/** What the server found at its start in its own files (G82, G89), from the same list: empty after a normal start. */
+export function useBrainStorage() {
+  return useBrainList(storageOf);
 }
 
 export function useBrain(projectId: string): Brain | null {
@@ -151,19 +161,10 @@ export function useHarness() {
   return useQuery({ queryKey: keys.harness, queryFn: () => backend.brains.harness(), enabled: backend.capabilities.harness, staleTime: 10_000 });
 }
 
-export function useBrainHistory(projectId: string, enabled = true) {
+/** A brain's history; for a project `layer` picks the own or the shared one (H1), without it the server's default. */
+export function useBrainHistory(projectId: string, enabled = true, layer?: BrainHistoryLayer) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brainHistory(projectId), queryFn: () => backend.brains.history(projectId), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
-}
-
-export function useConcept(projectId: string, path: string | null) {
-  const backend = useBackend();
-  return useQuery({
-    queryKey: keys.concept(projectId, path ?? ""),
-    queryFn: () => backend.brains.concept(projectId, path ?? ""),
-    enabled: Boolean(path?.startsWith("knowledge/") && path.endsWith(".md")) && backend.capabilities.brains,
-    staleTime: 10_000,
-  });
+  return useQuery({ queryKey: keys.brainHistory(projectId, layer), queryFn: () => backend.brains.history(projectId, layer), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
 }
 
 /** Preferences the AI proposed; the card asks the user (brains plan §7.3). */
@@ -172,15 +173,18 @@ export function useProposals() {
   return useQuery({ queryKey: keys.proposals, queryFn: () => backend.brains.proposals(), enabled: backend.capabilities.brains, refetchInterval: 5_000 });
 }
 
+/**
+ * Share proposals of every chat (delen op verzoek, fase 5): the card in its chat, the line after the
+ * turn and "Voor jou" read this one list. Polled, because the sharing itself happens on the server.
+ */
+export function useShares() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.shares, queryFn: () => backend.brains.shares(), enabled: backend.capabilities.brains, refetchInterval: 5_000 });
+}
+
 export function useBrainAuthor() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.brainAuthor, queryFn: () => backend.brains.author(), enabled: backend.capabilities.brains });
-}
-
-/** The project's ICM workflows with their status from disk (plan §6.5); polled, a chat changes it. */
-export function useWorkflows(projectId: string) {
-  const backend = useBackend();
-  return useQuery({ queryKey: keys.workflows(projectId), queryFn: () => backend.brains.workflows(projectId), enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
 }
 
 /** Other brains this project consults without asking. */
@@ -230,7 +234,7 @@ export function useRecentChats() {
  * runs or fixes a routine, settles a brain or decides a proposal refreshes these afterwards
  * (`useRefreshAttention`), so the card leaves Vandaag without waiting for the next poll.
  */
-export const ATTENTION_KEYS: readonly (readonly unknown[])[] = [keys.attention, keys.recent, keys.summaries, keys.allRoutines, keys.brains, keys.proposals];
+export const ATTENTION_KEYS: readonly (readonly unknown[])[] = [keys.attention, keys.recent, keys.summaries, keys.allRoutines, keys.brains, keys.proposals, keys.shares];
 
 /** `const refreshAttention = useRefreshAttention(); await backend.…; await refreshAttention();` */
 export function useRefreshAttention() {

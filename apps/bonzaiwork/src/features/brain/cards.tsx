@@ -1,25 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, ShieldQuestion, UserRoundPen } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrain, useProposals, useRefreshAttention } from "~/backend/queries";
-import type { IdentityFile, PreferenceProposal, TrustItem } from "~/backend/types";
+import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
+import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Chip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
 import { Kbd } from "~/components/ui/misc";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { href } from "~/lib/router";
-import { fileName } from "~/lib/tools";
 
 import { useBrainAction } from "./actions";
-import { attentionKind, brainRecovery, dismissTrust, useTrustDismissed } from "./model";
+import { attentionKind, brainRecovery, noteTitle, stoppedSentence } from "./model";
+import { HostKeyConfirm, useHostChange } from "./host-key";
+import { ServerSaid } from "./problem-line";
+import { ShareCard } from "./share-card";
+import { shareForChat } from "./share-model";
 import { useStartChat } from "./start-chat";
-import { WorkflowCheckCard } from "./workflows";
 
 /**
  * Chords belong to the focused card, never to `window` (brief §4): ⏎ runs the primary, esc the
@@ -51,15 +52,10 @@ function useMergeWithAi(projectId: string) {
   };
 }
 
-function trustLabel(item: TrustItem): string {
-  return copy.brain.trustKinds[item.kind](item.mcpServers);
-}
-
 /**
  * The one "Actie nodig" object (brief §8): the same Callout on Vandaag, on the Brein tab and above
- * the chat composer, with its own words for a conflict ("Jij en Sanne wijzigden hetzelfde"), for
- * parts that can run code, and for an error ("Bijwerken is gestopt"). Nothing while the brain is
- * fine; nothing for a trust question the user put aside ("Nu niet" is remembered, assessment P-7).
+ * the chat composer, with its own words for a conflict ("Jij en een collega wijzigden hetzelfde") and for
+ * an error ("Bijwerken is gestopt"). Nothing while the brain is fine.
  * The card is the focal element while the decision is open (T4) and names action · data · risk (P9).
  */
 export function BrainAttentionCard(props: { projectId: string; /** Off on the Brein tab itself. */ link?: boolean; className?: string }) {
@@ -67,13 +63,13 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
   const { busy, run, brains } = useBrainAction(props.projectId);
   const merge = useMergeWithAi(props.projectId);
   const startChat = useStartChat(props.projectId);
-  const dismissed = useTrustDismissed(props.projectId, brain?.status ?? null);
+  // A server with another key (G96): its own sentence, and the confirmation when there is something to compare.
+  const host = useHostChange(brain?.status ?? null);
   if (!brain) return null;
   const { status } = brain;
   const kind = attentionKind(status);
   if (!kind) return null;
-  if (kind === "needs_trust" && dismissed) return null;
-  const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{copy.brain.attention.openBrain}</a>;
+  const link = props.link === false ? undefined : <a href={href({ name: "project-brain", projectId: props.projectId })}>{status.kind === "personal" ? copy.brain.attention.openPersonal : copy.brain.attention.openBrain}</a>;
   const disabled = busy !== null;
 
   if (kind === "conflict") {
@@ -88,8 +84,8 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
         tabIndex={0}
         onKeyDown={cardKeys({ enter: primary })}
         icon={<GitMerge />}
-        title={status.merging ? copy.brain.mergingTitle : copy.attention.brain.conflict(status.conflictBy)}
-        chip={files[0] ? `${fileName(files[0])}${files.length > 1 ? ` +${files.length - 1}` : ""}` : undefined}
+        title={status.merging ? copy.brain.mergingTitle : copy.attention.brain.conflict}
+        chip={files[0] ? `${noteTitle(files[0])}${files.length > 1 ? ` +${files.length - 1}` : ""}` : undefined}
         state={status.merging ? copy.brain.attention.mergingState : copy.brain.attention.conflictState(files.length)}
         actions={
           <>
@@ -97,7 +93,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
               {status.merging ? copy.brain.mergeAgain : copy.brain.mergeWithAi}
               <Kbd>⏎</Kbd>
             </Button>
-            <Button variant="secondary" disabled={disabled} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), copy.brain.keptApart)}>
+            <Button variant="secondary" disabled={disabled} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), files.length === 1 && files[0] ? copy.brain.keptApart(noteTitle(files[0])) : copy.brain.keptApartAll)}>
               {copy.brain.keepMineApart}
             </Button>
           </>
@@ -107,97 +103,64 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
     );
   }
 
-  if (kind === "needs_trust") {
-    const items = status.pendingTrust;
-    const allow = () => void run("trust", () => brains.trust(props.projectId, items.map((item) => item.path)), copy.brain.trusted);
-    const later = () => {
-      dismissTrust(props.projectId, status);
-      toast(copy.brain.tab.trustLaterRemembered);
-    };
-    return (
-      <Callout
-        className={props.className}
-        testId="brain-trust"
-        label={copy.brain.attention.label}
-        decision
-        tabIndex={0}
-        onKeyDown={cardKeys({ enter: allow, escape: later })}
-        icon={<ShieldQuestion />}
-        title={copy.attention.brain.needsTrust}
-        state={copy.brain.attention.trustState}
-        actions={
-          <>
-            <Button variant="primary" disabled={disabled} onClick={allow}>
-              {copy.attention.brain.allow}
-              <Kbd>⏎</Kbd>
-            </Button>
-            <Button variant="quiet" disabled={disabled} onClick={later}>
-              {copy.attention.brain.later}
-              <Kbd>esc</Kbd>
-            </Button>
-          </>
-        }
-        link={link}
-      >
-        <ul className="flex flex-col gap-1">
-          {items.map((item) => (
-            <li key={item.path} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-foreground">
-              <span>{trustLabel(item)}</span>
-              <Chip mono size="sm">
-                {fileName(item.path)}
-              </Chip>
-            </li>
-          ))}
-        </ul>
-      </Callout>
-    );
-  }
-
   // Issue 23: only a guarded git error takes "Herstellen"; a content error takes "Opnieuw proberen",
-  // which checks the notes again and shares once they pass.
+  // which checks the notes again and shares once they pass (a shared layer: updates).
   const recovery = brainRecovery(status);
   const recover =
     recovery === "repair"
       ? () => void run("repair", () => brains.repair(props.projectId), copy.brain.attention.repairing)
       : recovery === "retry"
-        ? () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.shared : undefined)
+        ? // A shared layer only receives: trying again updates it; Mijn agent checks the notes again and shares.
+          status.kind === "shared"
+          ? () => void run("update", () => brains.prepare(props.projectId, ""), copy.brain.updated)
+          : () => void run("share", () => brains.share(props.projectId), status.remote ? copy.brain.keptOwn : undefined)
         : null;
-  // A problem in the notes (OKF, a stage contract, a secret) goes straight into a chat with the
+  // A problem in the notes (a secret or an unsafe name) goes straight into a chat with the
   // message as its instruction; that turn's end checks the notes again and shares.
-  const problem = status.fixInNotes ? status.error : null;
+  const secrets = status.errorCode === "secret" ? (status.errorData?.secrets ?? []).map((secret) => secret.path) : [];
+  const problem = !status.fixInNotes ? null : secrets.length ? { secrets } : status.error ? { said: status.error } : null;
+  const stopped = stoppedSentence(status);
   const askAgent = problem
-    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: copy.attention.brain.askAgentPrompt(problem) }))
+    ? () => void run("ask", () => startChat({ title: copy.attention.brain.askAgentTitle, prompt: copy.attention.brain.askAgentPrompt(status.kind === "personal", problem) }))
     : null;
   return (
     <Callout
       className={props.className}
       testId="brain-error"
       label={copy.brain.attention.label}
-      tone="failure"
+      // A server whose new key cannot be confirmed here, or that is still being checked, is no failure: nobody here can
+      // do anything (C5, P4); only a key to compare stays a stopped update.
+      tone={host && host.mode !== "confirm" ? "neutral" : "failure"}
       tabIndex={0}
-      onKeyDown={recover ? cardKeys({ enter: recover }) : undefined}
-      icon={<CircleAlert />}
+      // Where the notes need fixing, the agent is what helps: it is the main action and takes Enter (review-c 5, P7).
+      onKeyDown={askAgent ? cardKeys({ enter: askAgent }) : recover ? cardKeys({ enter: recover }) : undefined}
+      icon={host?.mode === "admin" ? <Lock /> : host?.mode === "checking" ? <ShieldQuestion /> : <CircleAlert />}
       title={copy.attention.brain.error}
-      state={status.error ?? copy.brain.attention.errorState}
+      state={host ? host.sentence : stopped.sentence}
       actions={
-        recover || askAgent ? (
+        host?.keys ? (
+          <HostKeyConfirm projectId={props.projectId} hostKeys={host.keys} />
+        ) : recover || askAgent ? (
           <>
-            {recover ? (
-              <Button variant="primary" disabled={disabled} onClick={recover}>
-                {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
+            {askAgent ? (
+              <Button variant="primary" disabled={disabled} onClick={askAgent}>
+                {copy.attention.brain.askAgent}
                 <Kbd>⏎</Kbd>
               </Button>
             ) : null}
-            {askAgent ? (
-              <Button variant="secondary" disabled={disabled} onClick={askAgent}>
-                {copy.attention.brain.askAgent}
+            {recover ? (
+              <Button variant={askAgent ? "secondary" : "primary"} disabled={disabled} onClick={recover}>
+                {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
+                {askAgent ? null : <Kbd>⏎</Kbd>}
               </Button>
             ) : null}
           </>
         ) : undefined
       }
       link={link}
-    />
+    >
+      <ServerSaid sentence={host ? host.sentence : stopped.sentence} detail={stopped.detail} />
+    </Callout>
   );
 }
 
@@ -239,7 +202,7 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
       icon={<UserRoundPen />}
       title={copy.brain.identity.title[proposal.file]}
       chip={proposal.file}
-      state={proposal.reason ? `${proposal.reason} · ${copy.brain.identity.state}` : copy.brain.identity.state}
+      state={proposal.reason ? copy.brain.identity.stateWith(proposal.reason) : copy.brain.identity.state}
       actions={
         <>
           <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>
@@ -365,19 +328,68 @@ export function ProposalCards(props: { className?: string; /** Every proposal (J
 
 /**
  * Above the chat composer (brief §7, §8), most urgent first and one at a time: the brain's own
- * decision, then a workflow check for the chat that finished the stage (pass the chat's title;
- * see `stageChatTitle`), then a preference proposal.
+ * decision (a shared layer that stopped would make a share fail without saying why, B11), then a
+ * preference proposal. The share proposal is not here: its card can be long and stands in the chat
+ * itself (`ChatShareCard`), where the page scrolls, not in a box with a scrollbar of its own (U2).
  */
-export function BrainCards(props: { projectId: string; chatTitle?: string | null }) {
+export function BrainCards(props: { projectId: string }) {
   const brain = useBrain(props.projectId);
-  const dismissed = useTrustDismissed(props.projectId, brain?.status ?? null);
   const kind = brain ? attentionKind(brain.status) : null;
-  if (kind !== null && !(kind === "needs_trust" && dismissed)) return <BrainAttentionCard projectId={props.projectId} />;
+  if (kind !== null) return <BrainAttentionCard projectId={props.projectId} />;
+  return <ProposalCards />;
+}
+
+/** The share proposal this chat shows as its card: none while the brain's own decision comes first (B11). */
+function useChatShare(projectId: string, chatId: string): ShareProposal | null {
+  const brain = useBrain(projectId);
+  const shares = useShares();
+  const kind = brain ? attentionKind(brain.status) : null;
+  return kind === null ? shareForChat(shares.data ?? [], chatId) : null;
+}
+
+/**
+ * One line in the dock where the chat's share card is not in view (Bronnen): a proposal waits, and the
+ * button goes to the card (V3). No second card: the decision is only ever made on the card itself. Only
+ * while there is something to decide: a proposal being shared has nothing to review (Y11).
+ */
+export function SharePendingLine(props: { projectId: string; chatId: string; onShow: () => void }) {
+  const share = useChatShare(props.projectId, props.chatId);
+  if (share?.state !== "open") return null;
   return (
-    <>
-      {/* The check belongs to the chat that ran the stage: without a title to match, no card (S5). */}
-      {props.chatTitle !== undefined ? <WorkflowCheckCard projectId={props.projectId} chatTitle={props.chatTitle} /> : null}
-      <ProposalCards />
-    </>
+    <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="share-pending">
+      <Users className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-foreground">{copy.share.pending(share.title)}</span>
+      <Button variant="quiet" size="sm" onClick={props.onShow}>
+        {copy.share.review}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
+ * the brain's own decision comes first (B11). `onCard` is told the card's element when a proposal
+ * appears, in the same layout pass as the chat places its answer, so the chat can bring the card's top
+ * into view whatever loaded first (V4); and null once it is gone. `visible` is false while the chat
+ * shows Bronnen: the card stays mounted, but its wait only runs while it can be seen (Y1).
+ */
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; visible?: boolean; onCard?: (card: HTMLElement | null) => void }) {
+  const share = useChatShare(props.projectId, props.chatId);
+  const holder = useRef<HTMLDivElement>(null);
+  const id = share?.id ?? null;
+  const onCard = useRef(props.onCard);
+  onCard.current = props.onCard;
+  useLayoutEffect(() => {
+    const element = holder.current;
+    if (id === null || !element) return;
+    onCard.current?.(element);
+    return () => onCard.current?.(null);
+  }, [id]);
+  if (!share) return null;
+  // No key: a new proposal in the same place is a change on the same card, which says so (B3).
+  return (
+    <div ref={holder}>
+      <ShareCard share={share} projectName={props.projectName} visible={props.visible} />
+    </div>
   );
 }

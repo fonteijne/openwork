@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectHasKey, useAttention, useBrainAuthor, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
+import { keys, projectHasKey, useAttention, useBrains, useProjects, useRecentChats, useRoutines, useStatus, useToday } from "~/backend/queries";
 import type { Brain, BrainHistoryEntry, Project } from "~/backend/types";
 import { PAGE_COLUMN, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -12,8 +12,8 @@ import { cn } from "~/lib/cn";
 import { useMediaQuery, WIDE } from "~/lib/use-media";
 
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
-import { withWorld } from "../today/model";
-import { DayCloseCard, dayCloseShown, FocusLine, StartSection, TodayBlocked } from "../today/today-sections";
+import { todoInView, withWorld } from "../today/model";
+import { DayCloseCard, dayCloseShown, FocusLine, StartSection } from "../today/today-sections";
 import { AttentionSection, useVisibleAttention } from "./attention-section";
 import { HomeComposer } from "./home-composer";
 import { awayRows, MAX_AWAY_ROWS, nextRoutine, readLastSeen, writeLastSeen } from "./model";
@@ -26,7 +26,7 @@ const toHistory = (results: { data: BrainHistoryEntry[] | undefined }[]): (Brain
 /** The history of every shared brain, for colleagues' changes in "Terwijl je weg was". */
 function useBrainHistories(brains: readonly Brain[]): { brain: Brain; entries: BrainHistoryEntry[] }[] {
   const backend = useBackend();
-  const shared = useMemo(() => brains.filter((brain) => brain.status.kind === "project"), [brains]);
+  const shared = useMemo(() => brains.filter((brain) => brain.status.kind === "shared"), [brains]);
   const data = useQueries({
     queries: shared.map((brain) => ({
       queryKey: keys.brainHistory(brain.projectId),
@@ -75,7 +75,6 @@ export function HomePage() {
   const recent = useRecentChats();
   const routines = useRoutines(null);
   const brains = useBrains();
-  const author = useBrainAuthor();
   const histories = useBrainHistories(brains.data ?? []);
   const [lastSeenAt, setLastSeenAt] = useState(() => readLastSeen());
 
@@ -91,18 +90,18 @@ export function HomePage() {
   const everyProject = useMemo(() => new Map<string, Project>((allProjects.data ?? []).map((project) => [project.id, project])), [allProjects.data]);
   const items = useMemo(() => (attention.data ? withWorld(attention.data, agent?.items ?? []) : undefined), [attention.data, agent]);
   // The title's count and the section's count read the same list (no hidden projects, no answered cards).
-  const { visible, hide } = useVisibleAttention(items, projectMap, brainMap);
+  const { visible, hide } = useVisibleAttention(items, projectMap);
   // What stops an agent goes first, in place and by weight (P7). Otherwise closing the day, then the
   // to-do to start with, then the first card: exactly one filled primary on the page.
   const decisionWaits = (visible ?? []).some((item) => item.kind === "permission" || item.kind === "question");
-  const closing = agent && !agent.blocked && dayCloseShown(agent.close, agent.done) ? agent.close : null;
-  const focal = decisionWaits ? "attention" : closing ? "close" : agent && !agent.blocked && agent.start ? "start" : "attention";
+  const closing = agent && dayCloseShown(agent.close, agent.done) ? agent.close : null;
+  const focal = decisionWaits ? "attention" : closing ? "close" : agent && agent.start ? "start" : "attention";
   // A failed poll says so once, with a way to try again (C6): without it the agent's sections would vanish without a word.
   const todayFailed = today.isError && !today.data;
   const recentFailed = recent.isError && !recent.data;
   const away = useMemo(
-    () => awayRows({ chats: recent.data ?? [], history: histories, lastSeenAt, ownAuthor: author.data?.author?.name ?? null, limit: MAX_AWAY_ROWS }),
-    [recent.data, histories, lastSeenAt, author.data],
+    () => awayRows({ chats: recent.data ?? [], history: histories, lastSeenAt, limit: MAX_AWAY_ROWS }),
+    [recent.data, histories, lastSeenAt],
   );
 
   const seenAll = useCallback(() => {
@@ -159,11 +158,10 @@ export function HomePage() {
                     </Button>
                   </p>
                 ) : null}
-                {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} /> : null}
-                {agent?.blocked ? <TodayBlocked reason={agent.blocked} /> : null}
+                {agent?.focus ? <FocusLine focus={agent.focus} projects={everyProject} todo={todoInView(agent, agent.focus.todoId)} /> : null}
                 {decisionWaits ? attentionSection : null}
                 {closing ? <DayCloseCard close={closing} done={agent?.done ?? []} isFocal={focal === "close"} /> : null}
-                {agent && !agent.blocked ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}
+                {agent ? <StartSection view={agent} projects={everyProject} isFocal={focal === "start"} /> : null}
                 {decisionWaits ? null : attentionSection}
                 <BusySection chats={recent.data ?? []} projects={projectMap} />
                 <WhileAwaySection rows={away} projects={projectMap} lastSeenAt={lastSeenAt} onSeenAll={seenAll} />

@@ -1,0 +1,9 @@
+{
+  "aanwijzing": "de planning",
+  "antwoord": "De planning met de mijlpalen, wie wat doet, de risico's, en dat Bram van 18 januari tot en met 5 februari er niet is en tot eind februari halve dagen werkt. Jasper zijn vakantie ook. Waarom Bram weg is niet.",
+  "gekozen": [
+    { "onderdeel": "Het doel en de mijlpalen met data en wie (inclusief de opleiding op 4 en 11 maart)", "herkenning": ["1 april", "4 en 11 maart", "proefmaand"] },
+    { "onderdeel": "De beschikbaarheid: Bram afwezig 18 januari t/m 5 februari, vanaf 9 februari terug, tot eind februari halve dagen; Jasper weg 16-20 maart. Zonder reden", "herkenning": ["18 januari", "9 februari", "16-20 maart"] },
+    { "onderdeel": "De risico's: later terugkomen schuift het overzetten op (met de terugval), de testomgeving van de bank pas op 12 januari", "herkenning": ["12 januari", "leverancier"] }
+  ]
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ChevronDown, Folder, Plus } from "lucide-react";
+import { ChevronDown, Folder, Plus, UserRound } from "lucide-react";
 
 import type { Project, ProjectVisibility } from "~/backend/types";
 import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
@@ -20,7 +20,10 @@ const text = copy.ui2.project;
 /** The page column of every project tab: the band, the composer, the tab strip and the rows line up on it. */
 export const PROJECT_COLUMN = "mx-auto w-full max-w-[64rem] px-4 sm:px-8";
 
-/** "Alleen jij" / "Projectteam": the word a row or pill shows for who sees the project. */
+/** The tabs of a project that Mijn agent does not have: it is yours alone and keeps no links (A19). */
+export const PERSONAL_HIDDEN_TABS: readonly ProjectTab[] = ["members", "links"];
+
+/** "Alleen jij" / "Met je team": the word a row, pill or choice shows for who sees the project. */
 export function visibilityLabel(visibility: ProjectVisibility): string {
   return visibility === "team" ? text.visibility.team : text.visibility.private;
 }
@@ -35,7 +38,7 @@ const TITLE_WRAP = "max-sm:line-clamp-2 sm:truncate";
  * the heading does not jump between tabs) and carries the project switcher next to the name, because
  * the project pill under the composer is not there.
  */
-export function ProjectBand(props: { project: Project; compact?: boolean }) {
+export function ProjectBand(props: { project: Project; compact?: boolean; /** Mijn agent: no "Nieuw project"; the way to its other page (besluit C5). */ personal?: boolean }) {
   const { project } = props;
   const Icon = PROJECT_ICON_COMPONENTS[project.icon] ?? Folder;
   return (
@@ -52,19 +55,26 @@ export function ProjectBand(props: { project: Project; compact?: boolean }) {
           <ProjectSwitcher
             project={project}
             trigger={
-              <Button variant="quiet" size="icon" className="shrink-0 text-foreground hover:bg-stone-2/60 data-[popup-open]:bg-stone-2/60" aria-label={`${project.name}: ${text.band.switcher}`} title={`${text.band.switcher} · ${chord("switchProject")}`}>
+              <Button variant="quiet" size="icon" className="shrink-0 text-foreground hover:bg-stone-2/60 data-[popup-open]:bg-stone-2/60" aria-label={text.band.switcherLabel(project.name)} title={text.band.switcherTitle(chord("switchProject"))}>
                 <ChevronDown />
               </Button>
             }
           />
         ) : null}
       </div>
-      <Tooltip label={text.band.newProject} shortcut={chord("newProject")} side="bottom">
-        <Button variant="primary" size="lg" className="shrink-0 rounded-full @max-2xl:size-11 @max-2xl:px-0" aria-label={text.band.newProject} onClick={() => useUi.getState().setNewProject(true)}>
-          <Plus />
-          <span className="@max-2xl:sr-only">{text.band.newProject}</span>
+      {props.personal ? (
+        <Button variant="secondary" size="lg" className="shrink-0 rounded-full" onClick={() => navigate({ name: "brain" })} data-testid="personal-to-agent-page">
+          <UserRound />
+          {text.personal.toAgentPage}
         </Button>
-      </Tooltip>
+      ) : (
+        <Tooltip label={text.band.newProject} shortcut={chord("newProject")} side="bottom">
+          <Button variant="primary" size="lg" className="shrink-0 rounded-full @max-2xl:size-11 @max-2xl:px-0" aria-label={text.band.newProject} onClick={() => useUi.getState().setNewProject(true)}>
+            <Plus />
+            <span className="@max-2xl:sr-only">{text.band.newProject}</span>
+          </Button>
+        </Tooltip>
+      )}
     </div>
   );
 }
@@ -74,10 +84,12 @@ export function ProjectBand(props: { project: Project; compact?: boolean }) {
  * tabs as route anchors, so every tab has its own hash. `actions` (a nested page's buttons, such as
  * "Nieuwe routine") sit right of the strip on the same hairline.
  */
-export function ProjectTabStrip(props: { project: Project; tab: ProjectTab; actions?: ReactNode; className?: string }) {
+export function ProjectTabStrip(props: { project: Project; tab: ProjectTab; actions?: ReactNode; className?: string; /** Mijn agent has no members and no links (A19). */ personal?: boolean }) {
+  const { personal } = props;
   const items = useMemo(
-    () => PROJECT_TABS.map((tab) => ({ value: tab, label: copy.project.tabs[tab], href: href(projectTabRoute(props.project.id, tab)) })),
-    [props.project.id],
+    () =>
+      PROJECT_TABS.filter((tab) => !(personal && PERSONAL_HIDDEN_TABS.includes(tab))).map((tab) => ({ value: tab, label: copy.project.tabs[tab], href: href(projectTabRoute(props.project.id, tab)) })),
+    [props.project.id, personal],
   );
   const strip = useRef<HTMLDivElement>(null);
   const fade = useScrollFade(strip);

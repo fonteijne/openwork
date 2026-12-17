@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Eén begrip Agent"
-description: "In de app heet het Agent (pagina, in het gebruikersmenu Jouw agent), Mijn agent (project) en Agent (Voor jou en Taken), was Agent op Vandaag; Brein blijft de naam voor een gedeeld projectbrein. Code en routes zijn niet hernoemd."
+description: "In de app heet het Mijn agent, met twee pagina's die dezelfde naam dragen en naar elkaar wijzen; de dagelijkse agent heet Voor jou en Taken. Het brein van het team heet teamkennis. Code en routes zijn niet hernoemd."
 tags: [ui, copy, begrippen]
 decision_id: readme/A1
 decision_status: genomen
@@ -15,7 +15,16 @@ sources:
   - id: router
     resource: ../../../../../../apps/bonzaiwork/src/lib/router.ts
     title: router.ts
-generated: {by: claude-code, at: 2026-12-04T18:14:52.910Z}
+  - id: fase7
+    resource: ../../../../to-do/delen-op-verzoek-fase7/besluiten.md
+    title: "Fase 7: besluiten van de regie"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: project
+    resource: ../../../../../../apps/bonzaiwork/src/copy/project.ts
+    title: "copy/project.ts"
+generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
 status: draft
 ---
 # Eén begrip Agent
@@ -27,7 +36,7 @@ De app had twee namen voor hetzelfde: "Jouw brein" en "Persoonlijke agent".[^rea
 ## Besluit
 
 Eén begrip **Agent**: "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail,
-rondes). "Brein" blijft de naam voor een gedeeld projectbrein. Besloten door de gebruiker.[^readme]
+rondes). "Brein" blijft de naam voor een git-repo met kennis; het brein van het team heet in de UI de "teamkennis" van een project ([Teamkennis](../../begrippen/teamkennis.md)). Besloten door de gebruiker.[^readme]
 
 ## Gevolgen
 
@@ -37,9 +46,20 @@ rondes). "Brein" blijft de naam voor een gedeeld projectbrein. Besloten door de 
   [Brein](../../begrippen/brein.md).
 - Sinds UI v2 (V2-1) heet "Agent op Vandaag" in de instellingen "Agent (Voor jou en Taken)", en heet de pagina in
   het gebruikersmenu "Jouw agent".[^uiv2]
+- Fase 7, werkbesluit C5: **Mijn agent houdt twee pagina's**, met één naam. De pagina met voorkeuren, werkwijzen en
+  geschiedenis en de pagina met gesprekken en bestanden (het project Mijn agent) heten allebei Mijn agent en wijzen naar
+  elkaar ("Voorkeuren en werkwijzen", "Gesprekken en bestanden"). De tweede toont geen onderdelen die alleen bij een
+  project horen: geen klant, geen tabbladen Leden en Links, geen andere projecten, geen werkwijzen van een project, geen
+  knop "Nieuw project" en geen groep Teamkennis. De eigenaar bevestigde dit op 16 december 2026; de
+  werklijst noemt als alternatief één pagina met tabbladen, groot werk dat na de MVP bezien wordt.[^fase7][^afwijkingen][^project]
+- Op de pagina Mijn agent betekent "agent" één ding: het tabblad en de kop van de dagelijkse agent heten Voor jou en
+  Taken, en de agent zelf staat bij de werkwijzen als "Wat je agent bijhoudt".[^project]
 - Let op: de projectinstellingen hebben sinds UI v2 ook een groep "Agent".[^uiv2] Daarin staan de instructies,
   skills en commands van het project; dat is iets anders dan dit begrip.[^router]
 
 [^readme]: README, "Genomen beslissingen" (A1).
 [^uiv2]: UI v2, "Opbouw van het venster" en "Schermen".
 [^router]: `router.ts`, `settingsGroupOf`.
+[^fase7]: Fase 7, besluiten van de regie, C5.
+[^afwijkingen]: Afwijkingen, P48 (fase 7).
+[^project]: `apps/bonzaiwork/src/copy/project.ts` (`personal`) en `copy.settings.methods.names` (`agent`).

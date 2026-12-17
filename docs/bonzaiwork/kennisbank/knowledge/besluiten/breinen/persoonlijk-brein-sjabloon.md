@@ -12,14 +12,20 @@ sources:
   - id: breinen
     resource: ../../references/project-breinen-plan.md
     title: "Project-breinen: implementatieplan"
-generated: {by: claude-fable-5-1, at: 2026-12-08T16:07:24.155Z}
+  - id: plan
+    resource: ../../../../to-do/delen-op-verzoek.md
+    title: "Delen op verzoek: van altijd synchroniseren naar /delen"
+  - id: afwijkingen
+    resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
 status: draft
 ---
 # Een nieuw persoonlijk brein begint met het bonzaiwork-brain-sjabloon
 
 ## Context
 
-Een nieuw persoonlijk brein ("Maak je agent") kreeg het oude persoonlijke sjabloon uit de app: `AGENTS.md`
+Een nieuw persoonlijk brein ("Maak je agent") kreeg tot de komst van delen op verzoek het oude persoonlijke sjabloon uit de app: `AGENTS.md`
 als ICM-ingang, `_meta/voorkeuren.md`, `_templates/`, een OKF-bundel in `knowledge/` en `workflows/`.[^breinen]
 Voor het brein van de hoofdagent is een eigen startpunt gemaakt, de privérepository fonteijne/bonzaiwork-brain:
 `AGENTS.md` als router, `SOUL.md` (wie de agent is), `USER.md` (wie de gebruiker is), `_system/Registry.md`,
@@ -40,19 +46,27 @@ hij is het startpunt bij het opzetten van een nieuwe agent.[^readme]
   het instructiebestanden: de AI past ze niet zelf aan ([Voorkeuren alleen via een voorstelkaart](voorkeuren-via-kaart.md)).
   Bijwerken gaat via een kaart, elke nacht voorgesteld door de droom ([S4](dromen.md)).[^readme]
 - Een brein waarvan de `AGENTS.md` met de kop van de router begint ("AGENTS.md — …"), heet naar zijn map.
-- `BONZAIWORK_PERSONAL_BRAIN_TEMPLATE=0` zet het oude persoonlijke sjabloon terug; `BONZAIWORK_HARNESS=0` (eerder `BONZAIWORK_MANAGED_SKILLS=0`),
-  de oude opzet als geheel, ook.[^readme]
+- **De kopie hier is in fase 8 aangepast, de repository van het sjabloon nog niet** (G110): de controle van het sjabloon slaat
+  de bestanden van de app in een werkmap over (G27). `template:pull:personal` haalt de oude tekst terug, tot dezelfde
+  wijziging in die repository is gedaan en de vastgelegde commit in `src/personal-brain-template.ts` opnieuw is gezet. Dat
+  moet vóór de livegang gebeuren.[^afwijkingen]
+- Het oude persoonlijke sjabloon en zijn schakelaar zijn weg, zonder overgang
+  ([Delen op verzoek](delen-op-verzoek.md), V8 en §9a H). Ook met `BONZAIWORK_HARNESS=0` begint een nieuw
+  persoonlijk brein met dit sjabloon.[^readme][^plan]
 
 ## Gevolgen
 
 - Het sjabloon staat daarmee in deze openbare repository en in elke build.
-- Een nieuw persoonlijk brein heeft geen `knowledge/` en geen `_meta/voorkeuren.md`: de kennislijst op de
-  pagina Agent blijft leeg, en het voorkeurenbestand komt er bij de eerste geaccepteerde voorkeur.
+- Een nieuw persoonlijk brein heeft geen `knowledge/` en geen `_meta/voorkeuren.md`: het voorkeurenbestand komt
+  er bij de eerste geaccepteerde voorkeur. De app controleert de vorm van de notities niet
+  ([Kennis in OKF, acties in ICM](okf-en-icm.md) is vervangen).[^plan]
 - De geschiedenis van een persoonlijk brein blijft alleen Markdown: het controlescript staat in de map, niet in
   de geschiedenis.
 - De `AGENTS.md`, `CLAUDE.md` en `SOUL.md` van het sjabloon spreken nog van een proefbrein in een grotere vault
   (`paracode-brain/`); ze gaan mee zoals ze in de repository staan.
 - Bestaande persoonlijke breinen veranderen niet.
+- Het persoonlijke brein is verplicht en ontstaat bij de eerste start, met dit sjabloon, vóór het eerste project; "Maak je agent" als
+  keuze is vervangen door [Delen op verzoek](delen-op-verzoek.md) (V1).[^plan]
 
 ## Niet gekozen
 
@@ -69,3 +83,5 @@ Zie [Breinen](../../architectuur/breinen.md).
 
 [^readme]: README, "Genomen beslissingen" (S3).
 [^breinen]: Breinenplan §6.7.
+[^plan]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (H).
+[^afwijkingen]: Afwijkingen, G110 (fase 8).

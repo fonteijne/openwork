@@ -1,11 +1,11 @@
-import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Project, type TodayChatStart } from "~/backend/types";
+import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Project, type Todo, type TodayChatStart, type TodayView } from "~/backend/types";
 
 /**
  * The pure part of the personal agent's sections on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md
  * §4): how the world's cards join "Voor jou", and how a date and a meeting time read.
  */
 
-/** A name for a card ("van Mila Bakker"), or null when there is none. */
+/** A name for a card ("van de planner"), or null when there is none. */
 export function readableName(name: string | null): string | null {
   return name?.trim() || null;
 }
@@ -45,3 +45,18 @@ export function startProject(start: TodayChatStart, projects: readonly Project[]
   return projects.find((project) => project.id === start.projectId) ?? null;
 }
 
+
+/**
+ * The projects a new to-do can go to (fase 6): every one that is not archived, beside Mijn agent (which
+ * the dialog offers itself). Whether a project has its own list is the server's to say: it refuses.
+ */
+export function addTargets(projects: ReadonlyMap<string, Project>, personalId: string | null): Project[] {
+  return [...projects.values()].filter((project) => project.archivedAt === null && project.id !== personalId);
+}
+
+/** A to-do the view holds (Start hier, the dated list, closing the day), for a card that only has its id. */
+export function todoInView(view: TodayView, todoId: string | null): Todo | null {
+  if (todoId === null) return null;
+  const candidates = [view.start?.todo, ...view.upcoming.map((row) => (row.kind === "todo" ? row.todo : undefined)), ...(view.close?.open ?? []), ...(view.close?.candidates ?? [])];
+  return candidates.find((todo) => todo?.id === todoId) ?? null;
+}

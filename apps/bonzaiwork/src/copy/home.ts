@@ -15,7 +15,7 @@ export const homeCopy = {
     searchProject: "Zoek een project",
     noProjectMatch: "Geen project met deze naam",
     current: "Gekozen",
-    noProjects: "Een sessie hoort bij een project. Maak eerst een project aan.",
+    noProjects: "Een gesprek hoort bij een project. Maak eerst een project aan.",
     newProject: "Nieuw project",
     /** The attention cards: the page is "Voor jou", so the section says what the cards are. */
     waiting: "Wacht op jou",
@@ -23,15 +23,17 @@ export const homeCopy = {
     whileAway: "Terwijl je weg was",
     /** The day block: meetings, the to-dos for today, the next routine. */
     day: "Vandaag",
-    tasksTitle: "Taken",
     tasksLate: (count: number) => `${count} te laat`,
     tasksToday: (count: number) => `${count} voor vandaag`,
     openTasks: "Naar Taken",
+    /** The line's name for assistive tech, in one sentence (B1.6). */
+    tasksLineLabel: (group: string, late: number, today: number) =>
+      `${group}: ${[late ? `${late} te laat` : null, today ? `${today} voor vandaag` : null].filter((part) => part !== null).join(", ")}. Naar Taken`,
     attentionFailed: "Wat op je wacht laden lukt nu niet.",
     /** `/today` failed: the agent's sections are missing, not off. */
     agentFailed: "Je agent laden lukt nu niet: Start hier, je taken en je dag ontbreken.",
     /** The recent sessions failed: "Bezig" and "Terwijl je weg was" are missing. */
-    recentFailed: "Je recente sessies laden lukt nu niet.",
+    recentFailed: "Je recente gesprekken laden lukt nu niet.",
     retry: "Opnieuw proberen",
   },
 
@@ -48,17 +50,18 @@ export const homeCopy = {
     retry: "Opnieuw proberen",
     nothingDated: "Geen taken met een datum in de komende 30 dagen.",
     emptyTitle: "Geen open taken",
-    emptyBody: "Voeg een taak toe, of zet er een als checkbox in een brein: je agent vindt hem.",
-    /** Open to-dos the view does not list (no date, or more than 30 days out). */
-    undated: (count: number) => (count === 1 ? "1 taak zonder datum of verder weg staat in je breinen." : `${count} taken zonder datum of verder weg staan in je breinen.`),
-    openAgent: "Agent openen",
-    doneToday: "Klaar vandaag",
+    emptyBody: "Voeg een taak toe, of zet er een als taak in een notitie: je agent vindt hem.",
+    /** The group of open to-dos without a date or more than 30 days out (A57, review-d 2): they are here too. */
+    unlisted: "Zonder datum of over meer dan 30 dagen",
+    /** On a to-do of the team in that group, which mixes both (K4). */
+    teamTask: "Taak van het team",
     reopen: (text: string) => `Weer openzetten: ${text}`,
     reopened: "Weer open",
-    lateSuffix: "te laat",
+    /** A late to-do's day (B1.6). */
+    lateDate: (day: string) => `${day} · te laat`,
     /** Agent off: an empty state that says where to turn it on (P4). */
     offTitle: "Je agent staat uit",
-    offBody: "Taken komen uit je breinen en worden bijgehouden door je persoonlijke agent. Zet hem aan in Instellingen › Agent.",
+    offBody: "Taken komen uit je notities en je projecten, en je agent houdt ze bij. Zet hem aan in Instellingen › Voor jou en Taken.",
     offAction: "Agent instellen",
     /** Turned off for this installation: the person cannot change it. */
     killedTitle: "Taken staan uit voor deze installatie",

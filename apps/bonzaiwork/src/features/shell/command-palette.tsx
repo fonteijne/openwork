@@ -28,7 +28,7 @@ import {
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, startModel, useAttention, useProjects, useRecentChats, useRefreshAttention, useRoutines, useStatus } from "~/backend/queries";
-import type { AttentionItem, Chat, Project, Routine } from "~/backend/types";
+import type { AttentionItem, Project, Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Command, CommandFooter, CommandGroup, CommandInput, CommandItem, CommandList } from "~/components/ui/command";
@@ -233,6 +233,20 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
             run: () => go({ name: "project", projectId: item.projectId, chatId: item.chatId }),
           };
         }
+        case "share": {
+          listedChatIds.add(item.share.chatId);
+          return {
+            id: `share-${item.share.id}`,
+            group: "waiting",
+            label: item.share.title,
+            detail: copy.share.need(item.share),
+            icon: <MessageSquare />,
+            project: byId.get(item.share.projectId) ?? null,
+            status: { status: item.share.state === "open" ? "waiting" : "failed" },
+            time: relativeTime(item.at),
+            run: () => go({ name: "project", projectId: item.share.projectId, chatId: item.share.chatId }),
+          };
+        }
         case "routine": {
           const routine = routines.data?.find((entry) => entry.id === item.routineId) ?? null;
           listedRoutineIds.add(item.routineId);
@@ -376,7 +390,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         id: "new-chat",
         group: "actions",
         label: copy.ui2.shell.palette.newSession,
-        keywords: ["sessie", "chat", "nieuw"],
+        keywords: ["gesprek", "sessie", "chat", "nieuw"],
         shortcut: chord("newChat"),
         icon: <MessageSquarePlus />,
         primary: true,
@@ -401,8 +415,8 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } }]
         : []),
       ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["taken", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
-      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["gesprekken", "opnames", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
-      ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["sessies", "chats", "geschiedenis"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
+      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["opnames", "vergaderingen", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
+      ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["gesprekken", "sessies", "chats", "geschiedenis"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
       { id: "go-projects", group: "actions", label: copy.palette.actions.goAllProjects, icon: <LayoutGrid />, run: () => go({ name: "projects" }) },
       { id: "go-routines", group: "actions", label: copy.palette.actions.goRoutines, icon: <CalendarClock />, run: () => go({ name: "routines", routineId: null }) },
       { id: "go-brain", group: "actions", label: copy.palette.actions.goBrain, icon: <UserCog />, run: () => go({ name: "brain" }) },

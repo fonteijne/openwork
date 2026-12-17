@@ -1,7 +1,7 @@
 # Windows: wat nog niet getest is
 
 BonzaiWork wordt gebouwd en getest op Linux (container en CI) en draait ook op macOS. Op Windows is niets
-van de breinen, de meegeleverde git, de voorstellen of de routines ooit gedraaid. Dit document houdt bij
+van de breinen, de meegeleverde git, het delen met het team of de routines ooit gedraaid. Dit document houdt bij
 wat op Windows anders loopt, wat er dus ongetest is, en hoe het getest kan worden zodra iemand een
 Windows-pc heeft. Het hoort bij [`project-breinen-plan.md`](./project-breinen-plan.md) en
 [fase 0 §8](./project-breinen-fase0.md#8-nog-te-doen-op-echte-machines).
@@ -22,7 +22,7 @@ Alleen logica die een `platform`-parameter krijgt, is met Windows-invoer getest,
   (`test/ssh.test.ts`).
 - `isCloudFolder` (`src/personal.ts`): alleen OneDrive onder macOS (`~/Library/CloudStorage`), **niet** een
   Windows-pad als `C:\Users\…\OneDrive - Bedrijf`.
-- `findGh` (`src/proposals.ts`): een expliciete `BONZAIWORK_GH`; de Windows-plekken niet.
+- `linkType` (`src/context-layer.ts`): `junction` op Windows, een link naar een map elders (`test/context-layer.test.ts`); dat Windows hem echt maakt en volgt is niet gemeten.
 - `fetch-git.mjs --target win32-x64`: download, checksum en uitdunnen zijn op Linux gedraaid op de echte
   Windows-tarball (uitkomst 52 MB, de MSYS-ssh weg, `usr/bin/sh.exe` er nog). De uitgedunde git zelf is
   **nooit gestart**.
@@ -44,19 +44,19 @@ Alles hieronder is dus niet getest.
 | W9 | Host-sleutels | Eigen `known_hosts` in userData; het pad gaat met voorwaartse slashes en aanhalingstekens naar ssh | `src/ssh.ts` `sshArguments` | Vingerafdruk-stap faalt bij een pad met spaties |
 | W10 | Andere breinen dicht | `read:`/`edit:`-deny met het absolute pad, op Windows twee keer: `C:\…\Sales\*` en `C:/…/Sales/*`. Niet bekend is welke vorm (en welke hoofdletter van de schijf) de engine als resource gebruikt | `src/server-hooks.ts` `closedFolders` | Een chat kan toch in een ander brein lezen of schrijven, of (erger) een brein kan zichzelf niet lezen |
 | W11 | Mappen herbouwen | `POST /api/location/reload` als de lijst gesloten mappen verandert, daarna de MCP's opnieuw registreren; open bestanden in een map kunnen op Windows vergrendeld zijn | `src/server-hooks.ts` `reloadFoldersWhenQuiet`, `apps/server/src/downstream-hooks.ts` `reloadEngineFolders` | Herbouw faalt en een nieuw brein blijft open voor reeds geopende mappen |
-| W12 | Paden vergelijken | `samePath`: hoofdletterongevoelig en beide slashes, alleen bij het registreren na een clone | `src/server-hooks.ts` | Andere plekken vergelijken nog exact (zie §4) |
-| W13 | Map voor een nieuw brein | De app bouwt `C:\…\BonzaiWork` + `/` + naam (gemengde slashes) | `apps/bonzaiwork/src/backend/live/index.ts` (`defaultFolder()` en de clone) | Map op een vreemde plek of een mislukte clone |
+| W12 | Paden vergelijken | `samePath`: hoofdletterongevoelig en beide slashes, onder meer bij het zoeken van een project in `10 Projects/` | `src/server-hooks.ts` | Andere plekken vergelijken nog exact (zie §4) |
+| W13 | Map voor Mijn agent en voor een project | Mijn agent: de app bouwt `C:\…\BonzaiWork` + `/` + naam (gemengde slashes). Een project: de server maakt `<Mijn agent>\10 Projects\<map>` (de mapnaam volgt één regel voor elk platform, `projectFolderName`); de kloon van het team staat in `<state>\shared\<workspace-id>\` | `apps/bonzaiwork/src/backend/live/index.ts` (`defaultFolder()`), `src/project-folder.ts` | Map op een vreemde plek, een mislukte clone of een naam die Windows weigert |
 | W14 | Persoonlijk brein: geschiedenis buiten de map | `--git-dir` in userData (`%APPDATA%`), `--work-tree` de notitiemap, mogelijk op een andere schijf | `src/sync.ts` `initLocal` | Geen geschiedenis voor een vault op `D:\` |
 | W15 | Skills en commando's in elke chat | Junctions `<OPENCODE_CONFIG_DIR>\skills` en `\commands` naar de map met wat de app levert (`userData\bonzaiwork\managed`; geen beheerdersrechten nodig) | `apps/server/src/downstream-hooks.ts` `setEngineGlobalContext` | De skills en commando's van de app ontbreken in chats; of een bijlage van een skill is niet te lezen (de allow-regel gebruikt beide scheidingstekens) |
 | W16 | Atomisch opslaan | Schrijven naar een tijdelijk bestand, dan `rename` over het oude; op Windows kan dat `EPERM` geven als een virusscanner het bestand open heeft | `src/registry.ts`, `src/server-hooks.ts` (voorstellen), `bonzaiwork-routines/src/routines.ts` | Instellingen of routines worden niet opgeslagen |
-| W17 | Regeleinden | Gebundelde git met `core.autocrlf=false`; notities met CRLF (Kladblok) gaan zo de geschiedenis in. De OKF-frontmatter leest CRLF; de werkwijze- en ICM-lezers splitsen op `\n` en laten een `\r` staan | `src/okf.ts`, `src/icm.ts`, `src/workflows.ts` | Gemengde regeleinden in een team; een stapcontract dat net niet herkend wordt |
+| W17 | Regeleinden | Gebundelde git met `core.autocrlf=false`; notities met CRLF (Kladblok) gaan zo de geschiedenis in | `src/git.ts` | Gemengde regeleinden in een team |
 | W18 | Bestandsnamen | `:`, `?`, `*` en namen als `CON` mogen niet; een repo van een Mac-collega kan ze bevatten; paden langer dan 260 tekens | git-checkout in `src/sync.ts` | Clone of bijwerken faalt voor iedereen op Windows |
 | W19 | OneDrive "Bestanden op aanvraag" | Zoeken slaat bestanden die alleen online staan niet expliciet over | `src/mcp.ts` (zoeken), `src/personal.ts` | Zoeken haalt de hele vault binnen of hangt |
-| W20 | `gh` vinden | `PATH` (met `;`), daarna `%ProgramFiles%\GitHub CLI\gh.exe` en `%LOCALAPPDATA%\Programs\GitHub CLI\gh.exe` | `src/proposals.ts` `findGh` | Geen pull request, alleen de link "Voorstel maken" |
-| W21 | `gh` starten | Een eigen, kleine omgeving (geen `GIT_*`); of `gh` zo zijn login vindt (Windows Credential Manager) is niet bekend | `src/proposals.ts` `ghEnvironment` | Idem |
+| W20 | (vervallen) | Delen gaat rechtstreeks naar de hoofdbranch; er is geen pull request en geen `gh` meer | – | – |
+| W21 | (vervallen) | Zie W20 | – | – |
 | W22 | Routines en tijdzones | Tijdzone van het apparaat via `Intl`; Windows-zonenamen worden IANA | `apps/bonzaiwork/src/lib/schedule.ts` | Routine op het verkeerde uur |
-| W23 | Paden in de UI | De kennisnotitie en `fileName()` gaan uit van `/`; een pad met `\` vindt het concept niet | `apps/bonzaiwork/src/features/brain/concept-facts.tsx` | "Klopt" en de vertrouwensregel ontbreken bij een notitie |
 | W24 | Claude Code nooit starten | `OPENCODE_CLAUDE_PATH` is `/nonexistent/bonzaiwork/claude-code-disabled`; op Windows wordt dat `<schijf>:\nonexistent\…`. Een gebruiker kan die map zonder beheerdersrechten in de schijfroot aanmaken (alleen met eigen rechten, dus geen escalatie) | `packages/bonzaiwork-policy/src/index.ts` `NO_CLAUDE_CODE_PATH` | De engine start een `claude` die daar staat; `claude-agent` blijft door de engine-policy wel onbruikbaar (README, "Claude Code") |
+| W25 | De koppeling `_gedeeld` | Een junction in de werkmap van een project naar de kloon van het team (`linkType`); weghalen met `unlink`, nooit recursief. Of de engine en Obsidian hem volgen, hoe snel een gewijzigde `AGENTS.md` van het team wordt opgepikt en een persoonlijk brein buiten de thuismap zijn niet gemeten (metingen §5) | `src/context-layer.ts`, `src/plain-fs.ts` | Geen teamkennis in een sessie, of een kloon die per ongeluk leeggemaakt wordt |
 
 ## 3. Handmatige test
 
@@ -88,31 +88,30 @@ Windows 11 x64. Per regel: afvinken, met datum en uitkomst.
       resource de engine noemt (backslashes? hoofdletter van de schijf?) en pas `closedFolders` daarop aan.
 - [ ] Een nieuw brein registreren terwijl een ander project open is: daarna is het nieuwe brein ook vanuit
       dat project dicht (herbouw, W11).
-- [ ] "Uit een gedeeld brein" met de standaardmap: het project opent op de juiste map (W12, W13).
+- [ ] Een nieuw project "Van je team": de werkmap staat onder `10 Projects\`, de kloon onder `<state>\shared\` en het project opent op de werkmap (W12, W13).
+- [ ] `_gedeeld` in de werkmap is een junction die de bestanden van het team toont; een sessie leest ze, schrijven weigert, en de teamkennis weghalen laat de kloon verdwijnen zonder dat de werkmap iets verliest (W25).
 - [ ] Persoonlijk brein op `D:\Notities`: vastleggen, geschiedenis, terugzetten (W14).
-- [ ] `/verwerk` en de skill `okf-query` werken in een project zonder eigen skills, en `icm-architect` leest zijn `references/` (W15).
+- [ ] Een commando en een skill uit de app werken in een project zonder eigen skills, en een skill leest zijn `references/` (W15).
 - [ ] Een repo met een bestand `vraag?.md` of een heel lang pad: duidelijke melding, de rest werkt (W18).
-- [ ] Een notitie met CRLF uit Kladblok: OKF-controle, index en log kloppen; een stapcontract met CRLF wordt
-      herkend (W17).
+- [ ] Een notitie met CRLF uit Kladblok gaat ongewijzigd de geschiedenis in en komt zo bij een collega (W17).
 
-**Overig (W16, W19–W23)**
+**Overig (W16, W19–W22)**
 
 - [ ] Instellingen en routines overleven een herstart, ook met Defender aan (W16).
 - [ ] Vault in OneDrive met bestanden op aanvraag: zoeken blijft snel en haalt niets binnen (W19).
-- [ ] `winget install GitHub.cli` + `gh auth login`: "Als voorstel delen" maakt een pull request (W20, W21).
+- [ ] `/delen` met een verzonnen notitie: de deelkaart, "Delen", en de commit staat op de hoofdbranch van de repo van het team met de naam van de gebruiker (SSH, W6, W7).
 - [ ] Een routine om 9:00 draait om 9:00 lokale tijd, ook na de overgang naar zomertijd (W22).
-- [ ] Een kennisnotitie openen uit de zijbalk: "Klopt" staat erbij (W23).
 
 ## 4. Regels voor verdere ontwikkeling zonder Windows-machine
 
 1. **Geef `platform` mee** aan elke functie die op Windows anders werkt (zoals `bundledGit`,
-   `systemSshPath`, `samePath`, `findGh`), en test die met Windows-invoer op Linux. Lees
+   `systemSshPath`, `samePath`, `linkType`), en test die met Windows-invoer op Linux. Lees
    `process.platform` alleen aan de rand.
 2. **Paden**: bouw ze met `node:path` (`join`, `resolve`), niet met `/`; vergelijk mappen met `samePath`;
    toon of match een bestandsnaam via `split(/[\\/]/)`. Een pad dat naar git gaat, mag `/` gebruiken.
 3. **Geen POSIX-gereedschap** in productiecode (`sh`, `du`, `chmod`, `find`). Wel in testscripts, dan met een
    melding dat ze op Windows niet draaien. `tar` alleen in de buildscripts.
-4. **Externe programma's** (`git`, `ssh`, `gh`): altijd met een volledig pad of een uitdrukkelijke
+4. **Externe programma's** (`git`, `ssh`): altijd met een volledig pad of een uitdrukkelijke
    zoeklijst, nooit met `shell: true`, en met `windowsHide: true`.
 5. **Regeleinden**: lees Markdown met `/\r?\n/`, niet met `"\n"`; schrijf wat de app zelf maakt met `\n`.
 6. **Bestandsrechten** (`mode: 0o600`) doen op Windows niets; vertrouw er niet op voor geheimen.
@@ -123,7 +122,7 @@ Windows 11 x64. Per regel: afvinken, met datum en uitkomst.
 ## 5. Aanbevolen: een Windows-job in CI
 
 GitHub Actions heeft `windows-latest`-runners. Zonder eigen Windows-pc dekt een job daar het grootste deel
-van W1, W3, W4, W12, W14, W16–W18 en W20:
+van W1, W3, W4, W12, W14 en W16–W18:
 
 - `pnpm install`, dan de unit-tests van `@bonzaiwork/brains`, `@bonzaiwork/routines` en de app;
 - `node scripts/bonzaiwork/fetch-git.mjs` (op Windows zelf, met de versiecontrole) en daarna de sync-tests

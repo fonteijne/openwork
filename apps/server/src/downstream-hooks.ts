@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isAbsolute, join } from "node:path";
 
@@ -34,7 +34,13 @@ export type DownstreamProviderUpdate = {
   disabledProviders?: string[];
 };
 
-/** A turn starting or ending in a workspace (engine `session.execution.*`). */
+/**
+ * A turn starting or ending (engine `session.execution.*`). `workspaceId` is the workspace whose
+ * folder is the conversation's home (a sub-task's is its parent's), and each engine event gives
+ * exactly one activity: a turn in one workspace is never activity of another, also not of a
+ * workspace whose folder holds it. A conversation whose home is no local workspace gives none, and
+ * so does an event whose home could not be read after a few tries (logged; the next event tries again).
+ */
 export type DownstreamSessionActivity = {
   workspaceId: string;
   sessionId: string;
@@ -55,22 +61,38 @@ export type DownstreamServerHost = {
   port: number;
   readOnly: boolean;
   workspaces(): Array<{ id: string; path: string }>;
-  /** The workspace an engine conversation belongs to (engine requests carry `x-opencode-session`). */
+  /**
+   * The workspace whose folder is an engine conversation's home (engine requests carry
+   * `x-opencode-session`); a sub-task belongs to its parent's. Null when the home is no workspace's
+   * folder, or when it could not be read.
+   */
   workspaceForSession(sessionId: string): Promise<string | null>;
   updateEngineProviders(update: DownstreamProviderUpdate): Promise<boolean>;
   /** Pushes the current runtime config to the running engine (or defers until it runs). */
   reloadEngineProviders(): Promise<void>;
   /** Proxy-aware fetch for traffic that leaves this machine. */
   externalFetch(input: string, init?: RequestInit): Promise<Response>;
-  /** Follows turns in every local workspace; returns an unsubscribe. */
+  /**
+   * Follows turns in the local workspaces, each turn once, under the workspace of its conversation's
+   * home (see {@link DownstreamSessionActivity}); per conversation `running` comes before its `idle`.
+   * Returns an unsubscribe.
+   */
   onSessionActivity(listener: (activity: DownstreamSessionActivity) => void): () => void;
   /**
    * Makes sure turns in this workspace are heard: opens its event stream now (a new workspace
    * otherwise waits up to 5 s) and resolves true once the engine accepted it, false after ~3 s.
-   * The engine does not replay events, so call this before a turn starts.
+   * Only this workspace's own stream passes on its turns, and the engine does not replay events,
+   * so call this before a turn starts.
    */
   followSessions(workspaceId: string): Promise<boolean>;
-  /** Conversations running in a workspace now, or null when the engine cannot say. */
+  /**
+   * Conversations running now whose home is this workspace's folder (the same meaning as
+   * `workspaceId` in {@link DownstreamSessionActivity}; a workspace inside another's folder counts
+   * apart), or null when the engine cannot say. A running conversation whose home cannot be read
+   * counts in every workspace for up to 10 minutes from the first failed read: better wait too long
+   * than commit too early. Calls made together (for several workspaces at once) share one request
+   * to the engine.
+   */
   runningSessions(workspaceId: string): Promise<string[] | null>;
   /** Title and parent of an engine conversation, or null when unknown. */
   sessionInfo(sessionId: string): Promise<{ id: string; title: string | null; parentId: string | null } | null>;
@@ -240,6 +262,8 @@ export type DownstreamStartInput = {
   };
   markReloadPending(): void;
   logger: { log(level: "info" | "warn" | "error", message: string, attributes?: Record<string, unknown>): void };
+  /** Tests: the clock for how long a conversation whose home cannot be read counts as running. */
+  now?: () => number;
 };
 
 /**
@@ -273,15 +297,127 @@ type FollowedStream = {
   wake: (() => void) | null;
 };
 
+/** Pauses between tries on the path of the events, where a turn whose home is not found goes unheard. */
+const SESSION_HOME_RETRY_DELAYS_MS = [250, 1_000];
+/**
+ * How long a running conversation whose home cannot be read still counts as running in every
+ * workspace (`runningSessions`), from its first failed read. Past this it is left out, so one
+ * conversation that can never be looked up does not keep every workspace busy for good.
+ */
+const UNREADABLE_SESSION_BUSY_MS = 10 * 60_000;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The engine's answer (a home, or null for a record without a folder), or why it could not be read. */
+type HomeRead = { home: string | null } | { failure: string };
+
+/** One run per key at a time: callers that come while it is under way share it. */
+function shared<T>(runs: Map<string, Promise<T>>, key: string, run: () => Promise<T>): Promise<T> {
+  const pending = runs.get(key);
+  if (pending) return pending;
+  const started = run().finally(() => runs.delete(key));
+  runs.set(key, started);
+  return started;
+}
+
+/**
+ * Which workspace a conversation belongs to: the one whose folder is its home. `readHome` keeps a
+ * home it found (opencode-v2-session-home.ts) and answers it again without the engine; null is
+ * the engine's record without a folder (it belongs to no workspace), a throw a failed read. Reads
+ * of one conversation that come together share one request. Folders are compared the way the
+ * home was stored (`folder`, links resolved).
+ *
+ * A failed read is not an answer. The events try a few times with pauses (a turn would go unheard);
+ * `runningSessions` reads once, and a running conversation it still cannot read counts in every
+ * workspace for `UNREADABLE_SESSION_BUSY_MS` from the first failure. That failure is logged once,
+ * and again only after a read succeeded.
+ */
+function createSessionWorkspaces(
+  workspaces: () => Array<{ id: string; path: string }>,
+  readHome: (sessionId: string) => Promise<string | null>,
+  folder: (path: string) => Promise<string>,
+  log: DownstreamServerHost["log"],
+  now: () => number,
+) {
+  const reading = new Map<string, Promise<HomeRead>>();
+  const retrying = new Map<string, Promise<HomeRead>>();
+  /** Conversations whose home could not be read: since their first failure, until a read succeeds. */
+  const unreadable = new Map<string, number>();
+
+  const readOnce = (sessionId: string) => shared(reading, sessionId, () => readHome(sessionId).then(
+    (home): HomeRead => { unreadable.delete(sessionId); return { home }; },
+    (error: unknown): HomeRead => ({ failure: errorMessage(error) }),
+  ));
+
+  const readWithRetries = (sessionId: string) => shared(retrying, sessionId, async () => {
+    let read = await readOnce(sessionId);
+    for (const pause of SESSION_HOME_RETRY_DELAYS_MS) {
+      if (!("failure" in read)) break;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      read = await readOnce(sessionId);
+    }
+    return read;
+  });
+
+  /** Never rejects. Equal folders only: a workspace inside another's folder is its own workspace. */
+  async function workspaceOfHome(read: HomeRead, sessionId: string): Promise<{ workspaceId: string | null } | { unreadableSince: number }> {
+    if ("failure" in read) {
+      let since = unreadable.get(sessionId);
+      if (since === undefined) {
+        since = now();
+        unreadable.set(sessionId, since);
+        log("warn", "Conversation not attributed to a workspace: its home folder could not be read", { session: sessionId, error: read.failure });
+      }
+      return { unreadableSince: since };
+    }
+    if (read.home === null) return { workspaceId: null };
+    for (const workspace of workspaces()) {
+      if (await folder(workspace.path) === read.home) return { workspaceId: workspace.id };
+    }
+    return { workspaceId: null };
+  }
+
+  async function workspaceOf(sessionId: string): Promise<string | null> {
+    if (!sessionId.startsWith("ses_")) return null;
+    const found = await workspaceOfHome(await readWithRetries(sessionId), sessionId);
+    return "workspaceId" in found ? found.workspaceId : null;
+  }
+
+  /** Whether a running conversation counts as running in this workspace. */
+  async function runsIn(sessionId: string, workspaceId: string): Promise<boolean> {
+    if (!sessionId.startsWith("ses_")) return false;
+    const found = await workspaceOfHome(await readOnce(sessionId), sessionId);
+    if ("workspaceId" in found) return found.workspaceId === workspaceId;
+    return now() - found.unreadableSince < UNREADABLE_SESSION_BUSY_MS;
+  }
+
+  return { workspaceOf, runsIn };
+}
+
 /**
  * One event stream per local workspace (`/api/event`), reconnecting after an
- * engine restart and following workspaces as they come and go. The engine does
- * not replay events, so a turn that runs before its folder's stream is
- * connected goes unheard: `follow` opens it now and waits for it.
+ * engine restart and following workspaces as they come and go.
+ *
+ * The engine's stream is not per folder: every stream hears every turn. So each
+ * stream passes on only the turns of conversations whose home is its own
+ * workspace, and a turn reaches the listeners exactly once, under that workspace.
+ * That keeps `follow` meaningful: the engine does not replay events, so a turn
+ * that runs before its own workspace's stream is connected goes unheard, even if
+ * another stream saw it; `follow` opens the stream now and waits for it.
+ *
+ * Finding the home is asynchronous (and the first time possibly slow), so the
+ * events of one conversation are handled in a chain per stream: they wait for the
+ * same lookup and reach the listeners in the engine's order, `running` before
+ * `idle`. A lookup that fails after its tries is logged (once, until a read
+ * succeeds) and that event is not passed on; the next event of the conversation
+ * looks again.
  */
 function createSessionActivityFeed(
   workspaces: () => Array<{ id: string; path: string }>,
   connection: () => EngineConnection | undefined,
+  workspaceOf: (sessionId: string) => Promise<string | null>,
   log: DownstreamServerHost["log"],
 ) {
   const listeners = new Set<(activity: DownstreamSessionActivity) => void>();
@@ -291,7 +427,7 @@ function createSessionActivityFeed(
   const emit = (activity: DownstreamSessionActivity) => {
     for (const listener of listeners) {
       try { listener(activity); } catch (error) {
-        log("warn", "Session activity listener failed", { error: error instanceof Error ? error.message : String(error) });
+        log("warn", "Session activity listener failed", { error: errorMessage(error) });
       }
     }
   };
@@ -305,6 +441,17 @@ function createSessionActivityFeed(
 
   async function follow(workspace: { id: string; path: string }, stream: FollowedStream): Promise<void> {
     const { abort } = stream;
+    /** Per conversation, the last event still waiting for its workspace: the next one goes after it. */
+    const chains = new Map<string, Promise<void>>();
+    const pass = (activity: Omit<DownstreamSessionActivity, "workspaceId">) => {
+      const { sessionId } = activity;
+      const chain = (chains.get(sessionId) ?? Promise.resolve()).then(async () => {
+        if (await workspaceOf(sessionId) !== workspace.id || abort.signal.aborted) return;
+        emit({ workspaceId: workspace.id, ...activity });
+      });
+      chains.set(sessionId, chain);
+      void chain.finally(() => { if (chains.get(sessionId) === chain) chains.delete(sessionId); });
+    };
     while (!abort.signal.aborted) {
       const engine = connection();
       if (engine) {
@@ -329,9 +476,9 @@ function createSessionActivityFeed(
                 const sessionId = isRecordValue(event.data) && typeof event.data.sessionID === "string" ? event.data.sessionID : null;
                 if (!sessionId) continue;
                 const kind = event.type.slice("session.execution.".length);
-                if (kind === "started") emit({ workspaceId: workspace.id, sessionId, state: "running" });
+                if (kind === "started") pass({ sessionId, state: "running" });
                 else if (kind === "succeeded" || kind === "failed" || kind === "interrupted") {
-                  emit({ workspaceId: workspace.id, sessionId, state: "idle", outcome: kind });
+                  pass({ sessionId, state: "idle", outcome: kind });
                 }
               }
             }
@@ -412,7 +559,6 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
   const localWorkspaces = () => config.workspaces
     .filter((workspace) => workspace.workspaceType === "local")
     .map((workspace) => ({ id: workspace.id, path: workspace.path }));
-  const activity = createSessionActivityFeed(localWorkspaces, () => engine.connection(), log);
   const readEngine = async (path: string): Promise<unknown> => {
     const connection = engine.connection();
     if (!connection) throw new Error("The engine is not running");
@@ -420,29 +566,54 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
     if (!response.ok) throw new Error(`Engine returned HTTP ${response.status}`);
     return response.json();
   };
+  // The home OpenWork recorded (when the app made the conversation, or when it was first resolved;
+  // no engine request), else the one the engine's record and history establish, which is then
+  // recorded; a sub-task's is its parent's.
+  const homes = createV2SessionHomes(config, readEngine);
+  // A workspace folder compares the way a home is stored (`homes.canonical`), but only once it can
+  // be resolved: `canonical` keeps its first answer for good, also the unresolved path of a folder
+  // that is missing then (an external drive, a folder not made yet), and that would never equal the
+  // real path of a home the engine resolves later. A missing folder compares as it is, and is
+  // looked up again next time.
+  const workspaceFolder = async (path: string): Promise<string> =>
+    await realpath(path).then(() => true, () => false) ? homes.canonical(path) : path;
+  const sessions = createSessionWorkspaces(
+    () => config.workspaces.map((workspace) => ({ id: workspace.id, path: workspace.path })),
+    async (sessionId) => await homes.stored(sessionId)
+      ?? await homes.resolve(await readEngine(`/api/session/${encodeURIComponent(sessionId)}`)),
+    workspaceFolder,
+    log,
+    input.now ?? Date.now,
+  );
+  /**
+   * Every running conversation of the engine, for every workspace at once. Calls that come while a
+   * request is under way share its answer (a brain asks for each workspace in its folder together);
+   * a settled answer is never reused, so the next call asks the engine again.
+   */
+  let activeRead: Promise<string[] | null> | null = null;
+  const activeSessions = (): Promise<string[] | null> => {
+    activeRead ??= (async () => {
+      try {
+        // The engine ignores `location[directory]` here: the answer is every running conversation
+        // of every folder, without the folder. Which ones are a workspace's is decided per call.
+        const payload = await readEngine("/api/session/active");
+        const data = isRecordValue(payload) && isRecordValue(payload.data) ? payload.data : null;
+        if (!data) return null;
+        return Object.entries(data)
+          .filter(([, status]) => isRecordValue(status) && ["running", "busy", "retry"].includes(String(status.type)))
+          .map(([id]) => id);
+      } catch {
+        return null;
+      }
+    })().finally(() => { activeRead = null; });
+    return activeRead;
+  };
+  const activity = createSessionActivityFeed(localWorkspaces, () => engine.connection(), sessions.workspaceOf, log);
   const host: DownstreamServerHost = {
     port: input.port,
     readOnly: config.readOnly,
     workspaces: () => config.workspaces.map((workspace) => ({ id: workspace.id, path: workspace.path })),
-    workspaceForSession: async (sessionId) => {
-      const connection = engine.connection();
-      if (!connection || !sessionId.startsWith("ses_")) return null;
-      const authorization = `Basic ${Buffer.from(`opencode:${connection.password}`).toString("base64")}`;
-      const readNative = async (path: string): Promise<unknown> => {
-        const response = await loopbackFetch(new URL(path, connection.url).toString(), { headers: { authorization }, signal: AbortSignal.timeout(10_000) });
-        if (!response.ok) throw new Error(`Engine returned HTTP ${response.status}`);
-        return response.json();
-      };
-      try {
-        const homes = createV2SessionHomes(config, readNative);
-        const home = await homes.resolve(await readNative(`/api/session/${encodeURIComponent(sessionId)}`));
-        if (!home) return null;
-        for (const workspace of config.workspaces) {
-          if (await homes.canonical(workspace.path) === home) return workspace.id;
-        }
-      } catch { /* unknown conversation: no workspace */ }
-      return null;
-    },
+    workspaceForSession: sessions.workspaceOf,
     updateEngineProviders: async (update) => {
       let changed = false;
       await writeGlobalRuntimeOpencodeConfig(config, (current) => {
@@ -468,18 +639,11 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
     onSessionActivity: activity.subscribe,
     followSessions: (workspaceId) => activity.follow(workspaceId, 3_000),
     runningSessions: async (workspaceId) => {
-      const workspace = localWorkspaces().find((candidate) => candidate.id === workspaceId);
-      if (!workspace) return null;
-      try {
-        const payload = await readEngine(`/api/session/active?${new URLSearchParams({ "location[directory]": workspace.path })}`);
-        const data = isRecordValue(payload) && isRecordValue(payload.data) ? payload.data : null;
-        if (!data) return null;
-        return Object.entries(data)
-          .filter(([, status]) => isRecordValue(status) && ["running", "busy", "retry"].includes(String(status.type)))
-          .map(([id]) => id);
-      } catch {
-        return null;
-      }
+      if (!localWorkspaces().some((candidate) => candidate.id === workspaceId)) return null;
+      const running = await activeSessions();
+      if (!running) return null;
+      const here = await Promise.all(running.map((id) => sessions.runsIn(id, workspaceId)));
+      return running.filter((_, index) => here[index]);
     },
     // Through the server's own proxy, as the app's chats go: the folder's MCPs and providers are
     // prepared, OpenWork's instructions are set before a prompt, and engine mutations take turns.

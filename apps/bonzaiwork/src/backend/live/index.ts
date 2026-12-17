@@ -1,9 +1,12 @@
 import {
   BackendError,
   PROJECT_COLORS,
+  shareAttention,
   sortAttention,
+  storageAttention,
   type AppStatus,
   type AttentionItem,
+  type BrainList,
   type AuditEntry,
   type Backend,
   type Capabilities,
@@ -12,9 +15,11 @@ import {
   type ChatStatus,
   type Connection as ConnectionEntry,
   type KeyState,
+  type NewProjectInput,
   type PermissionRequest,
   type Project,
   type ProjectEvent,
+  type ProjectFile,
   type ProjectSummary,
   type QuestionRequest,
   type Routine,
@@ -26,16 +31,20 @@ import {
 } from "../types";
 
 import { createTodayClient } from "./today";
-import { createBrainsClient } from "./brains";
+import { createBrainsClient, readSharedFiles } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
-import { hasDesktopBridge, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
+import { keepPersonalProject } from "../personal";
+import { hasDesktopBridge, homeDirectory, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
+import { resolveDefaultFolder } from "./default-folder";
 import { engine, createTranslator, followEvents, PROVIDER_ID, type EngineTarget, type NativeSession } from "./engine";
 import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
-import { readLocal, readLocalJson, writeLocalJson } from "~/lib/storage";
+import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { copy } from "~/copy";
+import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
  * The live backend: the local OpenWork server the desktop shell starts, its
@@ -60,17 +69,29 @@ async function resolveConnection(): Promise<Connection> {
       }
       await wait(500);
     }
-    throw new BackendError("network", "De lokale server is niet gestart.");
+    throw new BackendError("network", copy.errors.server.network);
   }
   // Development in a plain browser: `?server=…&token=…[&hostToken=…]`. Never in a build.
   const params = new URLSearchParams(window.location.search);
   const baseUrl = import.meta.env.DEV ? params.get("server") : null;
   const token = import.meta.env.DEV ? params.get("token") : null;
-  if (!baseUrl || !token) throw new BackendError("network", "Geen lokale server: start BonzaiWork vanuit de desktop-app.");
+  if (!baseUrl || !token) throw new BackendError("network", copy.errors.server.network);
   return { baseUrl, token, hostToken: params.get("hostToken") };
 }
 
 type Workspace = { id: string; name: string; path: string };
+
+/** The files of a project come in pages of this many (the server's most), up to this many pages. */
+const FILE_PAGE = 1000;
+const FILE_PAGES = 20;
+
+/** The name and folder OpenWork's desktop shell gives the workspace it makes on a first launch (apps/desktop/electron/workspace-store.mjs). */
+const UPSTREAM_STARTER = "OpenWork Chat";
+
+/** Whether a workspace is the one OpenWork's desktop shell makes by itself: hidden, it is not the user's (A18). */
+export function isUpstreamStarter(name: string, path: string): boolean {
+  return name === UPSTREAM_STARTER && path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) === UPSTREAM_STARTER;
+}
 
 type ServerStatus = { app: AppStatus; workspaceKeys: Map<string, KeyState> };
 
@@ -107,12 +128,6 @@ function colorFor(id: string) {
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PROJECT_COLORS[hash % PROJECT_COLORS.length] ?? "jade";
 }
-
-function safeFolderName(name: string): string {
-  return name.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() || "Project";
-}
-
-const HOME_RE = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/;
 
 function readSchedule(value: unknown): RoutineSchedule | null {
   const kind = str(value, "kind");
@@ -269,7 +284,28 @@ export async function createLiveBackend(): Promise<Backend> {
   const host = { host: true };
   const req = (path: string, options: Parameters<typeof request>[2] = {}) => request(connection, path, options);
   const unsupported = (what: string) => new BackendError("unsupported", `${what} is in deze versie van de app nog niet beschikbaar.`, 501);
-  const brains = createBrainsClient(req, async (target) => target.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(target.name)}`);
+  /** Skills for every project live in Mijn agent. A server with brains always has it; one without says so. */
+  async function personalAgentId(what: string): Promise<string> {
+    if (!capabilities.harness) throw unsupported(what);
+    const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
+    if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 404);
+    return personal.projectId;
+  }
+  /** Without brains on the server there is no personal brain to keep. */
+  const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, async () => (await brains.list()).brains) : Promise.resolve());
+  const brains = createBrainsClient(req);
+  /**
+   * The shared layer's files. The route answers 404 for a project without a layer and 409 for the
+   * personal brain: then, as for a server that cannot list them, there are none.
+   */
+  async function sharedFilesOf(projectId: string): Promise<ProjectFile[]> {
+    if (!capabilities.brains) return [];
+    try {
+      return readSharedFiles(await req(`/bonzaiwork/brains/${enc(projectId)}/files`));
+    } catch {
+      return [];
+    }
+  }
 
   // -------------------------------------------------------------------------
   // Engine readiness
@@ -363,7 +399,10 @@ export async function createLiveBackend(): Promise<Backend> {
       const path = str(entry, "path");
       const type = str(entry, "workspaceType");
       if (!id || !path || (type && type !== "local")) return [];
-      return [{ id, name: str(entry, "displayName") || str(entry, "name") || path, path }];
+      const name = str(entry, "displayName") || str(entry, "name") || path;
+      // The desktop shell of OpenWork makes its own first workspace on a first launch; it is no project of BonzaiWork (A18, G41).
+      if (isUpstreamStarter(name, path)) return [];
+      return [{ id, name, path }];
     });
     workspaces.clear();
     for (const workspace of result) workspaces.set(workspace.id, workspace);
@@ -568,11 +607,12 @@ export async function createLiveBackend(): Promise<Backend> {
   async function attentionList(): Promise<AttentionItem[]> {
     const projects = await liveProjects();
     const live = new Set(projects.map(({ entry }) => entry.id));
-    const [perProject, routines, brainList, proposals] = await Promise.all([
+    const [perProject, routines, brainList, proposals, shares] = await Promise.all([
       Promise.all(projects.map(({ entry, projectMeta }) => attentionOf(entry, projectMeta).catch((): AttentionItem[] => []))),
       routinesList(null).catch((): Routine[] => []),
-      capabilities.brains ? brains.list().catch(() => []) : Promise.resolve([]),
+      capabilities.brains ? brains.list().catch((): BrainList => ({ brains: [], storage: [] })) : Promise.resolve<BrainList>({ brains: [], storage: [] }),
       capabilities.brains ? brains.proposals().catch(() => []) : Promise.resolve([]),
+      capabilities.brains ? brains.shares().catch(() => []) : Promise.resolve([]),
     ]);
     const items = perProject.flat();
     for (const routine of routines) {
@@ -586,29 +626,35 @@ export async function createLiveBackend(): Promise<Backend> {
         items.push({ kind: "routine", projectId: routine.projectId, routineId: routine.id, name: routine.name, reason: "missed", detail: null, model: routine.model, at: run.scheduledAt });
       }
     }
-    for (const brain of brainList) {
+    for (const brain of brainList.brains) {
       const state = brain.status.state;
-      if (!live.has(brain.projectId) || (state !== "conflict" && state !== "needs_trust" && state !== "error")) continue;
+      if (!live.has(brain.projectId) || (state !== "conflict" && state !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state, at: brain.status.lastSyncAt ?? Date.now() });
     }
+    items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
+    items.push(...shareAttention(shares, live, Date.now()));
     return sortAttention(items);
   }
 
-  /**
-   * Where a new project's folder goes: the person's preference, else the
-   * BonzaiWork folder their projects already live in, else ~/BonzaiWork.
-   * The server does not expand `~`, so the result is always absolute.
-   */
+  /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
+  async function createWorkspaceAt(
+    folderPath: string,
+    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel"> & { client?: string | null },
+  ): Promise<Project> {
+    const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
+    const listed = await listWorkspaces();
+    const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
+    if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
+    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
+    if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
+    return projectById(id);
+  }
+
+  /** Where a new project's folder goes (`resolveDefaultFolder`). */
   async function defaultFolder(): Promise<string> {
-    const stored = readLocal("bonzaiwork.defaultFolder")?.trim();
     const known = workspaces.size ? [...workspaces.values()] : await listWorkspaces();
-    if (stored && !stored.startsWith("~")) return stored.replace(/[\\/]+$/, "");
-    const shared = known.map((entry) => /^(.*[\\/]BonzaiWork)[\\/][^\\/]+[\\/]?$/.exec(entry.path)?.[1]).find(Boolean);
-    if (shared && !stored) return shared;
-    const home = known.map((entry) => HOME_RE.exec(entry.path)?.[1]).find(Boolean);
-    if (home) return `${home}${home.includes("\\") ? "\\" : "/"}${stored ? stored.replace(/^~[\\/]?/, "") : "BonzaiWork"}`;
-    throw new BackendError("folder_required", "Kies een map voor dit project of stel een standaardmap in bij Instellingen.", 400);
+    return resolveDefaultFolder({ known: known.map((entry) => entry.path), desktopHome: homeDirectory });
   }
 
   async function uploadToInbox(projectId: string, file: File, path: string): Promise<string> {
@@ -672,17 +718,24 @@ export async function createLiveBackend(): Promise<Backend> {
         return entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
       },
       async create(input) {
-        const folderPath = input.folderPath?.trim() || `${await defaultFolder()}/${safeFolderName(input.name)}`;
-        const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
-        const listed = await listWorkspaces();
-        const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
-        if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
-        await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
-        if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
-        if (input.instructions) await req(`/workspace/${enc(id)}/files/content`, { method: "POST", body: { path: "AGENTS.md", content: input.instructions, force: true } }).catch(() => null);
-        return projectById(id);
+        // The server makes the werkmap in Mijn agent (with its hub and AGENTS.md); only then does the workspace exist.
+        if (!capabilities.brains) throw unsupported("Een project maken");
+        const payload = await req("/bonzaiwork/brains/project-folder", {
+          method: "POST",
+          body: { name: input.name.trim(), description: input.description, instructions: input.instructions },
+          ...host,
+        });
+        const folderPath = str(payload, "folderPath");
+        if (!folderPath) throw new BackendError("invalid_response", "De server maakte de projectmap niet.");
+        return createWorkspaceAt(folderPath, input);
+      },
+      async createPersonal(input) {
+        const folder = projectFolderName(input.name);
+        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null, defaultModel: null });
       },
       async update(projectId, patch) {
+        if (patch.archived) await keepPersonal(projectId);
         // `visibility` is dropped: every live project is private until the server can share (caps.sharing).
         const { name, archived, visibility: _visibility, client, ...rest } = patch;
         if (name) await req(`/workspaces/${enc(projectId)}/display-name`, { method: "PATCH", body: { displayName: name }, ...host });
@@ -698,6 +751,10 @@ export async function createLiveBackend(): Promise<Backend> {
         return projectById(projectId);
       },
       async remove(projectId) {
+        await keepPersonal(projectId);
+        // The shared layer goes first (its clone is deleted), also one that is still being fetched (the
+        // server cancels that job); a project without one gets an ok. The werkmap stays on disk.
+        if (capabilities.brains) await brains.unregister(projectId);
         await req(`/workspaces/${enc(projectId)}`, { method: "DELETE", ...host });
         await meta.remove(projectId);
         workspaces.delete(projectId);
@@ -1008,18 +1065,14 @@ export async function createLiveBackend(): Promise<Backend> {
       async saveSkill(scopeId, input) {
         // Skills for every project live in Mijn agent (brein-harnas-plan §1.4).
         if (scopeId === "global") {
-          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
-          if (!personalId) throw unsupported("Skills voor alle projecten bewerken");
-          await brains.savePersonalSkill(personalId, input);
+          await brains.savePersonalSkill(await personalAgentId("Skills voor alle projecten bewerken"), input);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills`, { method: "POST", body: { name: input.name, content: input.content, description: input.description } });
       },
       async removeSkill(scopeId, name) {
         if (scopeId === "global") {
-          const personalId = capabilities.harness ? (await brains.list()).find((brain) => brain.status.kind === "personal")?.projectId : null;
-          if (!personalId) throw unsupported("Skills voor alle projecten verwijderen");
-          await brains.removePersonalSkill(personalId, name);
+          await brains.removePersonalSkill(await personalAgentId("Skills voor alle projecten verwijderen"), name);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills/${enc(name)}`, { method: "DELETE" });
@@ -1099,12 +1152,24 @@ export async function createLiveBackend(): Promise<Backend> {
         const sessionId = str(field(session, "session"), "id");
         if (!sessionId) return [];
         try {
-          const snapshot = await req(`/files/sessions/${enc(sessionId)}/catalog/snapshot?includeDirs=false&excludeHeavyDirectories=true&limit=1000`);
-          return items(snapshot).flatMap((entry) => {
+          // The server sends at most 1000 at once and says when there are more: ask on from the last one (A17, G40).
+          const entries: unknown[] = [];
+          let after: string | null = null;
+          for (let page = 0; page < FILE_PAGES; page += 1) {
+            const query = new URLSearchParams({ includeDirs: "false", excludeHeavyDirectories: "true", limit: String(FILE_PAGE) });
+            if (after) query.set("after", after);
+            const snapshot = await req(`/files/sessions/${enc(sessionId)}/catalog/snapshot?${query.toString()}`);
+            entries.push(...items(snapshot));
+            after = field(snapshot, "truncated") === true ? (str(snapshot, "nextAfter") ?? null) : null;
+            if (!after) break;
+          }
+          // A platform that follows the link would list the shared layer here too; it is added below, once.
+          const own = entries.flatMap((entry): ProjectFile[] => {
             const path = str(entry, "path");
-            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith("."))) return [];
-            return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0 }];
+            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith(`${SHARED_FOLDER}/`)) return [];
+            return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0, layer: "own" }];
           });
+          return [...own, ...(await sharedFilesOf(projectId))];
         } finally {
           void req(`/files/sessions/${enc(sessionId)}`, { method: "DELETE" }).catch(() => null);
         }

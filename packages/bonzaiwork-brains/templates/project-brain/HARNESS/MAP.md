@@ -22,6 +22,5 @@ Only workflows suitable for a shared project repository are included. Project-sp
 2. The Registry resolves canonical ownership and routes. Project ownership takes precedence over area context; an unresolved owner blocks the operation.
 3. Keep private or unapproved captures in the contributor's personal brain. The shared Inbox is visible to repository members.
 4. New project/area hubs require owner-confirmed names and outcomes. Do not create placeholder hubs to satisfy the template.
-5. Validate with `python3 HARNESS/harness/validate.py` and run `python3 -m unittest discover -s HARNESS/harness/tests -v` before proposing a merge.
-6. Git branches and merge requests are the collaboration workflow. Resolve conflicts explicitly; no automatic last-write-wins.
-7. A missing route or missing authorization is a gap to report, not permission to improvise.
+5. Sharing is on request and goes straight to the default branch, one commit per share; there are no merge requests. Resolve conflicts explicitly; no automatic last-write-wins. The AI does not run git.
+6. A missing route or missing authorization is a gap to report, not permission to improvise.

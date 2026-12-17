@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AttentionItem, Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
+import type { Brain, BrainHistoryEntry, Chat, Routine } from "~/backend/types";
 
 import { attentionKey, awayRows, lastUserText, nextRoutine } from "./model";
 
@@ -24,33 +24,31 @@ const chat = (id: string, projectId: string, updatedAt: number, extra: Partial<C
   ...extra,
 });
 
-const brain = (projectId: string, kind: "project" | "personal" = "project"): Brain => ({
+const brain = (projectId: string, kind: "shared" | "personal" = "shared"): Brain => ({
   projectId,
   path: `/b/${projectId}`,
   status: {
     kind,
     state: "synced",
-    mode: "auto",
     remote: null,
     branch: "main",
     ahead: 0,
     behind: 0,
     lastSyncAt: null,
     conflictFiles: [],
-    conflictBy: null,
     merging: false,
     error: null,
+    errorCode: null,
+    errorData: null,
     repairable: false,
     fixInNotes: false,
-    pendingTrust: [],
     unshared: [],
-    warnings: [],
-    excluded: [],
-    proposal: null,
+    notices: [],
   },
+  link: null,
 });
 
-const entry = (commit: string, author: string, at: number): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [] });
+const entry = (commit: string, author: string, at: number, mine = false): BrainHistoryEntry => ({ commit, author, at, title: commit, chatId: null, files: [], created: [], mine, kind: null });
 
 
 describe("attentionKey", () => {
@@ -71,16 +69,17 @@ describe("awayRows", () => {
       chat("newer", "p", now - 10),
     ];
     const history = [
-      { brain: brain("p"), entries: [entry("mine", "Jij", now - 5), entry("theirs", "Sanne", now - 20), entry("earlier", "Sanne", now - 900)] },
-      { brain: brain("me", "personal"), entries: [entry("personal", "Ahmed", now - 1)] },
+      { brain: brain("p"), entries: [entry("mine", "Jij", now - 5, true), entry("theirs", "Een collega", now - 20), entry("earlier", "Een collega", now - 900)] },
+      { brain: brain("me", "personal"), entries: [entry("personal", "De planner", now - 1)] },
     ];
-    const rows = awayRows({ chats, history, lastSeenAt: now - 200, ownAuthor: null });
+    const rows = awayRows({ chats, history, lastSeenAt: now - 200 });
     expect(rows.map((row) => row.key)).toEqual(["chat:newer", "brain:p:theirs", "chat:new"]);
-    expect(awayRows({ chats, history, lastSeenAt: now - 200, ownAuthor: null, limit: 2 })).toHaveLength(2);
+    expect(awayRows({ chats, history, lastSeenAt: now - 200, limit: 2 })).toHaveLength(2);
   });
-  it("skips the person's own history entries by their author name", () => {
-    const history = [{ brain: brain("p"), entries: [entry("c", "Kim", 10)] }];
-    expect(awayRows({ chats: [], history, lastSeenAt: 0, ownAuthor: "Kim" })).toEqual([]);
+  it("skips what the person shared themselves by `mine`, whatever name the entry carries (A6)", () => {
+    // The name changed after the commit, or the entry carries another spelling: `mine` still says it was this person.
+    const history = [{ brain: brain("p"), entries: [entry("own", "Oude naam", 10, true), entry("theirs", "Een collega", 20)] }];
+    expect(awayRows({ chats: [], history, lastSeenAt: 0 }).map((row) => row.key)).toEqual(["brain:p:theirs"]);
   });
 });
 

@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, CalendarClock, ListChecks, Repeat, Square } from 
 
 import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
-import { localDate, type Chat, type Meeting, type Project, type Routine, type TodayView } from "~/backend/types";
+import { localDate, type Chat, type Meeting, type Project, type Routine, type TodayView, type TodoLayer } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Kbd, MetaLine } from "~/components/ui/misc";
@@ -17,7 +17,9 @@ import { formatTime, formatWhen, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
-import { meetingsToday, taskCounts } from "../tasks/model";
+import { entryTitle } from "../brain/model";
+import { useShareSummary } from "../brain/share-card";
+import { meetingsToday, TASK_LAYERS, taskCounts } from "../tasks/model";
 import { meetingTime } from "../today/model";
 import { CleanupRow, PlanSection, SentToday } from "../today/today-sections";
 import { SectionHeading } from "./attention-section";
@@ -66,7 +68,7 @@ function BusyRow(props: { chat: Chat; project: Project }) {
         {/* The running step shimmers (V6); without the chat's messages the word carries the state. */}
         <MetaLine parts={[project.name, <span key="now" className="bw-shimmer font-medium">{copy.home.busyNow}</span>, relativeTime(chat.updatedAt)]} />
       </span>
-      <Button variant="outline" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={`${copy.home.stop}: ${title}`}>
+      <Button variant="outline" size="sm" disabled={stopping} onClick={() => void stop()} aria-label={copy.home.stopLabel(title)}>
         <Square className="size-3! fill-current" />
         {copy.home.stop}
       </Button>
@@ -120,6 +122,12 @@ export function BusySection(props: { chats: readonly Chat[]; projects: ReadonlyM
 // Terwijl je weg was
 // ---------------------------------------------------------------------------
 
+/** A chat in "Terwijl je weg was": what its share card came to wins over the agent's last words (A44). */
+function AwayChatTitle(props: { chat: Extract<AwayRow, { kind: "chat" }>["chat"]; projectId: string }) {
+  const summary = useShareSummary(props.projectId, props.chat.id);
+  return <>{summary ?? props.chat.preview ?? sessionTitle(props.chat)}</>;
+}
+
 function AwayRowView(props: { row: AwayRow; project: Project }) {
   const { row, project } = props;
   if (row.kind === "chat") {
@@ -129,7 +137,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
         <Tile project={project} />
         <span className="flex min-w-0 flex-1 flex-col">
           <a href={href({ name: "project", projectId: project.id, chatId: chat.id })} className={TITLE_LINK}>
-            {chat.preview ?? sessionTitle(chat)}
+            <AwayChatTitle chat={chat} projectId={project.id} />
           </a>
           <MetaLine
             parts={[
@@ -154,7 +162,7 @@ function AwayRowView(props: { row: AwayRow; project: Project }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <a href={href({ name: "project-brain", projectId: project.id })} className={TITLE_LINK}>
-          {copy.home.brainChange(row.entry.author, row.entry.title)}
+          {copy.home.brainChange(row.entry.author, entryTitle(row.entry))}
         </a>
         <MetaLine parts={[copy.project.tabs.brain, project.name]} />
       </span>
@@ -212,14 +220,15 @@ function MeetingRow(props: { meeting: Meeting }) {
   );
 }
 
-function TasksLine(props: { late: number; today: number }) {
-  const parts = [props.late ? t.tasksLate(props.late) : null, props.today ? t.tasksToday(props.today) : null];
+/** One line per group (eigen, team; fase 6): how many are late and due today, a link to Taken. */
+function TasksLine(props: { layer: TodoLayer; late: number; today: number }) {
+  const title = copy.team.groups[props.layer];
   return (
     <li>
-      <a href={href({ name: "tasks" })} className={cn(ROW, LINK_ROW, "px-1")} aria-label={`${t.tasksTitle}: ${parts.filter(Boolean).join(", ")}. ${t.openTasks}`} data-testid="home-tasks-line">
+      <a href={href({ name: "tasks" })} className={cn(ROW, LINK_ROW, "px-1")} aria-label={t.tasksLineLabel(title, props.late, props.today)} data-testid="home-tasks-line" data-layer={props.layer}>
         <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium text-foreground">{t.tasksTitle}</span>
+          <span className="truncate font-medium text-foreground">{title}</span>
           <span className="flex min-w-0 flex-wrap gap-x-1.5 text-sm">
             {props.late ? <span className="font-medium text-warning-foreground">{t.tasksLate(props.late)}</span> : null}
             {props.late && props.today ? (
@@ -261,6 +270,7 @@ export function DaySection(props: { agent: TodayView | null; nextRoutine: Routin
   const { agent } = props;
   const meetings = agent ? meetingsToday(agent.upcoming, agent.items) : [];
   const tasks = taskCounts(agent);
+  const groups = TASK_LAYERS.map((layer) => ({ layer, ...taskCounts(agent, layer) })).filter((group) => group.late + group.today > 0);
   const routine = props.nextRoutine?.nextRunAt ? props.nextRoutine : null;
   const cleanup = agent?.cleanup[0];
   const plan = agent?.plan && agent.plan.blocks.length ? agent.plan : null;
@@ -276,7 +286,9 @@ export function DaySection(props: { agent: TodayView | null; nextRoutine: Routin
           {meetings.map((meeting) => (
             <MeetingRow key={meeting.id} meeting={meeting} />
           ))}
-          {tasks.late + tasks.today > 0 ? <TasksLine late={tasks.late} today={tasks.today} /> : null}
+          {groups.map((group) => (
+            <TasksLine key={group.layer} layer={group.layer} late={group.late} today={group.today} />
+          ))}
           {routine ? <NextRoutineLine routine={routine} projects={props.projects} /> : null}
         </ul>
       ) : null}

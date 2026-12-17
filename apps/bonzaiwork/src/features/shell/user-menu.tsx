@@ -93,13 +93,12 @@ export function UserMenu() {
       </MenuItem>
       {versions.data ? (
         <MenuLabel>
-          {copy.shell.version(versions.data.app)}
-          {detail ? ` · ${detail}` : ""}
+          {copy.shell.versionLine(versions.data.app, detail)}
         </MenuLabel>
       ) : null}
       {engineState === "failed" ? (
         <MenuItem icon={<RotateCcw />} danger onClick={() => engine.retry()}>
-          {ENGINE_LABEL.failed} · {copy.boot.retry}
+          {copy.shell.engine.failedRetry}
         </MenuItem>
       ) : (
         <MenuLabel>{ENGINE_LABEL[engineState]}</MenuLabel>

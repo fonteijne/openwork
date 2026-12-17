@@ -1,4 +1,8 @@
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
+
 import type { Message, MessagePart, ToolPart } from "~/backend/types";
+import { copy } from "~/copy";
+import { pick } from "~/lib/pick";
 
 /**
  * Tool activity in plain Dutch (DESIGN.md C3, C4): sentence first, past tense
@@ -22,20 +26,43 @@ export type ToolLabel = {
 /** Bookkeeping steps that do no visible work (DESIGN.md T2); a question shows as its own card. */
 const HIDDEN_TOOLS = new Set(["todowrite", "todoread", "invalid", "openwork_context", "openwork_query", "question"]);
 
-/** OpenWork's built-in v2 tools, in words. */
-const BUILT_IN: Record<string, { kind: ToolKind; past: string; present: string; service?: string }> = {
-  browser_open: { kind: "web", past: "Opende de browser", present: "Opent de browser" },
-  browser_act: { kind: "web", past: "Werkte in de browser", present: "Werkt in de browser" },
-  browser_observe: { kind: "web", past: "Bekeek de webpagina", present: "Bekijkt de webpagina" },
-  browser_extract: { kind: "web", past: "Haalde gegevens van de webpagina", present: "Haalt gegevens van de webpagina" },
-  browser_tabs: { kind: "web", past: "Bekeek de tabbladen", present: "Bekijkt de tabbladen" },
-  browser_handoff: { kind: "web", past: "Gaf de browser aan jou", present: "Geeft de browser aan jou" },
-  openwork_gmail_draft: { kind: "connection", past: "Maakte een concept in Gmail", present: "Maakt een concept in Gmail", service: "Gmail" },
-  openwork_outlook_draft: { kind: "connection", past: "Maakte een concept in Outlook", present: "Maakt een concept in Outlook", service: "Outlook" },
-  openwork_drive_upload: { kind: "connection", past: "Zette een bestand in Drive", present: "Zet een bestand in Drive", service: "Google Drive" },
-  openwork_execute: { kind: "connection", past: "Werkte met je connecties", present: "Werkt met je connecties" },
-  execute: { kind: "connection", past: "Werkte met je connecties", present: "Werkt met je connecties" },
-};
+/** OpenWork's built-in v2 tools: their kind and service; the words are in `copy.tools.builtIn`. */
+const BUILT_IN = {
+  browser_open: { kind: "web" },
+  browser_act: { kind: "web" },
+  browser_observe: { kind: "web" },
+  browser_extract: { kind: "web" },
+  browser_tabs: { kind: "web" },
+  browser_handoff: { kind: "web" },
+  openwork_gmail_draft: { kind: "connection", service: "Gmail" },
+  openwork_outlook_draft: { kind: "connection", service: "Outlook" },
+  openwork_drive_upload: { kind: "connection", service: "Google Drive" },
+  openwork_execute: { kind: "connection" },
+  execute: { kind: "connection" },
+} satisfies Record<keyof typeof copy.tools.builtIn, { kind: ToolKind; service?: string }>;
+
+/**
+ * Files BonzaiWork and the AI keep for themselves, never notes of the user: the system folder, the instructions
+ * for the AI, the agent's own files and the team's werkwijzen (A10). Paths as a brain lays them out, also under a
+ * project's werkmap.
+ */
+const SYSTEM_PARTS = new Set(["_system", "HARNESS", "_meta"]);
+const SYSTEM_FILES = new Set(["AGENTS.md", "USER.md", "SOUL.md"]);
+
+export function isSystemFile(path: string): boolean {
+  const parts = path.split(/[\\/]/);
+  return parts.some((part) => SYSTEM_PARTS.has(part)) || SYSTEM_FILES.has(parts.at(-1) ?? "");
+}
+
+/**
+ * The same files in the team's folder of a project: not knowledge, so reading them is no source and no step to
+ * show (A45, DESIGN.md T2).
+ */
+export function isTeamSystemFile(path: string): boolean {
+  const parts = path.split(/[\\/]/);
+  const at = parts.indexOf(SHARED_FOLDER);
+  return at >= 0 && isSystemFile(parts.slice(at + 1).join("/"));
+}
 
 function str(input: Record<string, unknown>, ...keys: string[]): string | null {
   for (const key of keys) {
@@ -133,7 +160,7 @@ function humanAction(action: string): string {
  * What a Code Mode script did with the connections, so the collapsed row says
  * which connection and action ran (C4) instead of a generic sentence.
  */
-function describeConnectionCode(code: string, pick: (past: string, present: string) => string): ToolLabel | null {
+function describeConnectionCode(code: string, tense: (words: readonly [string, string]) => string): ToolLabel | null {
   const calls: { service: string; action: string }[] = [];
   for (const match of code.matchAll(TOOL_CALL)) {
     const namespace = match[1] ?? match[3];
@@ -144,113 +171,125 @@ function describeConnectionCode(code: string, pick: (past: string, present: stri
   }
   const first = calls[0];
   if (first) {
-    const others = calls.length - 1;
-    const more = others === 0 ? "" : others === 1 ? " en 1 andere actie" : ` en ${others} andere acties`;
-    return { kind: "connection", verb: pick(`Gebruikte ${first.service}:`, `Gebruikt ${first.service}:`), object: `${truncate(first.action, 48)}${more}`, code: false, service: first.service };
+    const more = copy.tools.otherActions(calls.length - 1);
+    return { kind: "connection", verb: tense(copy.tools.usedService(first.service)), object: `${truncate(first.action, 48)}${more}`, code: false, service: first.service };
   }
   // Looking up what a connection can do is not using it: no service for usedCapabilities.
   const search = SEARCH_CALL.exec(code)?.[1];
   if (search === undefined) return null;
   const namespace = literal(search, "namespace");
   const query = literal(search, "query");
-  const where = namespace ? `in ${serviceName(namespace)}` : "in je connecties";
-  return { kind: "connection", verb: pick(`Zocht ${where} naar`, `Zoekt ${where} naar`), object: query ? `"${truncate(query, 40)}"` : "mogelijkheden", code: false, service: null };
+  return { kind: "connection", verb: tense(copy.tools.searchedService(namespace ? serviceName(namespace) : null)), object: query ? `"${truncate(query, 40)}"` : copy.tools.possibilities, code: false, service: null };
 }
 
 /** Visible in the transcript at all? Bookkeeping steps are not (T2). */
 export function isVisibleTool(part: ToolPart): boolean {
-  return !HIDDEN_TOOLS.has(part.tool);
+  if (HIDDEN_TOOLS.has(part.tool)) return false;
+  // Reading what the team keeps for the agent (its register, its ways of working) is no visible work (A45).
+  const path = part.tool === "read" ? str(part.input, "filePath", "file_path", "path", "filename") : null;
+  return !(path && isTeamSystemFile(path));
+}
+
+/**
+ * A step of a turn as the turn shows it and counts it ("Gewerkt 3 s · 2 stappen"): a visible tool step, or
+ * thinking with words or still going. One rule for what is on screen and what is spoken.
+ */
+export function isTurnStep(part: MessagePart): boolean {
+  return part.type === "reasoning" ? part.text.length > 0 || part.endedAt === null : part.type === "tool" && isVisibleTool(part);
 }
 
 export function describeTool(part: ToolPart): ToolLabel {
   const done = part.status === "completed" || part.status === "error";
-  const pick = (past: string, present: string) => (done ? past : present);
+  const tense = (words: readonly [string, string]) => (done ? words[0] : words[1]);
+  const t = copy.tools;
   const input = part.input;
   const path = str(input, "filePath", "file_path", "path", "filename");
-  const builtIn = BUILT_IN[part.tool];
+  const builtIn = pick<{ kind: ToolKind; service?: string }>(BUILT_IN, part.tool);
   if (builtIn?.kind === "connection" && !builtIn.service) {
     const code = str(input, "code");
-    const fromCode = code ? describeConnectionCode(code, pick) : null;
+    const fromCode = code ? describeConnectionCode(code, tense) : null;
     if (fromCode) return fromCode;
   }
-  if (builtIn) return { kind: builtIn.kind, verb: done ? builtIn.past : builtIn.present, object: null, code: false, service: builtIn.service ?? null };
-  if (part.tool.startsWith("computer_")) return { kind: "other", verb: pick("Werkte op je computer", "Werkt op je computer"), object: null, code: false, service: null };
-  // The brains MCP (plan §5.2): "Las offerteproces.md in het brein Sales", in words, not tool names.
+  const builtInWords = pick(t.builtIn, part.tool);
+  if (builtIn && builtInWords) return { kind: builtIn.kind, verb: tense(builtInWords), object: null, code: false, service: builtIn.service ?? null };
+  if (part.tool.startsWith("computer_")) return { kind: "other", verb: tense(t.computer), object: null, code: false, service: null };
+  // The brains MCP (plan §5.2): "Las Offerteproces in het project Sales", in words, not tool names.
   if (part.tool.startsWith("breinen_")) {
-    const brain = str(input, "brein");
-    const where = brain ? ` in het brein ${brain}` : " in je persoonlijke brein";
+    const project = str(input, "brein");
     const note = str(input, "pad");
     switch (part.tool.slice("breinen_".length)) {
-      case "breinen_lijst": return { kind: "read", verb: pick("Bekeek de gedeelde breinen", "Bekijkt de gedeelde breinen"), object: null, code: false, service: null };
+      case "breinen_lijst": return { kind: "read", verb: tense(t.brainsList), object: null, code: false, service: null };
       case "brein_zoeken":
-      case "persoonlijk_brein_zoeken": return { kind: "search", verb: pick(`Zocht${where} naar`, `Zoekt${where} naar`), object: `"${truncate(str(input, "vraag") ?? "", 40)}"`, code: false, service: null };
+      case "persoonlijk_brein_zoeken": return { kind: "search", verb: tense(t.brainSearch(project)), object: `"${truncate(str(input, "vraag") ?? "", 40)}"`, code: false, service: null };
       case "brein_lezen":
-      case "persoonlijk_brein_lezen": return { kind: "read", verb: pick("Las", "Leest"), object: `${note ? fileName(note) : "een notitie"}${where}`, code: false, service: null };
+      case "persoonlijk_brein_lezen": return { kind: "read", verb: tense(t.read), object: `${note ? fileName(note) : t.aNote}${t.brainWhere(project)}`, code: false, service: null };
       case "persoonlijk_brein_schrijven":
-      case "persoonlijk_brein_bewerken": return { kind: "write", verb: pick("Schreef in je persoonlijke brein:", "Schrijft in je persoonlijke brein:"), object: note ? fileName(note) : "een notitie", code: Boolean(note), service: null };
-      case "voorkeur_voorstellen": return { kind: "other", verb: pick("Stelde een voorkeur voor", "Stelt een voorkeur voor"), object: null, code: false, service: null };
+      case "persoonlijk_brein_bewerken": return { kind: "write", verb: tense(t.brainWrite), object: note ? fileName(note) : t.aNote, code: Boolean(note), service: null };
+      case "voorkeur_voorstellen": return { kind: "other", verb: tense(t.preference), object: null, code: false, service: null };
+      // An offer to share (A45): what it did, or that it did not work; never "Gebruikte Breinen".
+      case "brein_delen": return { kind: "other", verb: part.status === "error" ? t.shareOfferFailed : tense(t.shareOffer), object: null, code: false, service: null };
     }
   }
-  if (part.tool.startsWith("drive_")) return { kind: "connection", verb: pick("Werkte met bestanden in Drive", "Werkt met bestanden in Drive"), object: null, code: false, service: "Drive" };
+  if (part.tool.startsWith("drive_")) return { kind: "connection", verb: tense(t.drive), object: null, code: false, service: "Drive" };
   switch (part.tool) {
     case "read":
-      return { kind: "read", verb: pick("Las", "Leest"), object: path ? fileName(path) : "een bestand", code: Boolean(path), service: null };
+      return { kind: "read", verb: tense(t.read), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
     case "write":
-      return { kind: "write", verb: pick("Schreef", "Schrijft"), object: path ? fileName(path) : "een bestand", code: Boolean(path), service: null };
+      return { kind: "write", verb: tense(t.write), object: path ? fileName(path) : t.aFile, code: Boolean(path), service: null };
     case "edit":
     case "multiedit":
     case "patch":
     case "apply_patch": {
       const files = stepFiles(part);
-      if (files.length > 1) return { kind: "edit", verb: pick("Wijzigde", "Wijzigt"), object: `${files.length} bestanden`, code: false, service: null };
+      if (files.length > 1) return { kind: "edit", verb: tense(t.edit), object: t.files(files.length), code: false, service: null };
       const file = files[0];
-      return { kind: "edit", verb: pick("Wijzigde", "Wijzigt"), object: file ? fileName(file) : "bestanden", code: Boolean(file), service: null };
+      return { kind: "edit", verb: tense(t.edit), object: file ? fileName(file) : t.someFiles, code: Boolean(file), service: null };
     }
     case "bash":
     case "shell": {
       const command = str(input, "command", "cmd");
       const description = str(input, "description");
       if (description) return { kind: "shell", verb: description, object: null, code: false, service: null };
-      return { kind: "shell", verb: pick("Voerde uit:", "Voert uit:"), object: command ? truncate(command, 56) : "een opdracht", code: Boolean(command), service: null };
+      return { kind: "shell", verb: tense(t.shell), object: command ? truncate(command, 56) : t.aCommand, code: Boolean(command), service: null };
     }
     case "grep":
     case "search": {
       const pattern = str(input, "pattern", "query");
-      return { kind: "search", verb: pick("Zocht in bestanden naar", "Zoekt in bestanden naar"), object: pattern ? `"${truncate(pattern, 40)}"` : "tekst", code: false, service: null };
+      return { kind: "search", verb: tense(t.search), object: pattern ? `"${truncate(pattern, 40)}"` : t.text, code: false, service: null };
     }
     case "glob":
     case "list":
     case "ls": {
       const target = str(input, "path", "pattern");
-      return { kind: "list", verb: pick("Bekeek", "Bekijkt"), object: target ? fileName(target) || target : "de projectmap", code: Boolean(target), service: null };
+      return { kind: "list", verb: tense(t.list), object: target ? fileName(target) || target : t.projectFolder, code: Boolean(target), service: null };
     }
     case "webfetch":
     case "fetch": {
       const url = str(input, "url");
-      return { kind: "web", verb: pick("Opende", "Opent"), object: url ? host(url) : "een webpagina", code: false, service: null };
+      return { kind: "web", verb: tense(t.web), object: url ? host(url) : t.aWebPage, code: false, service: null };
     }
     case "websearch":
     case "web_search": {
       const query = str(input, "query", "q");
-      return { kind: "websearch", verb: pick("Zocht op het web naar", "Zoekt op het web naar"), object: query ? `"${truncate(query, 48)}"` : "informatie", code: false, service: null };
+      return { kind: "websearch", verb: tense(t.webSearch), object: query ? `"${truncate(query, 48)}"` : t.information, code: false, service: null };
     }
     case "task":
     case "subagent": {
       const description = str(input, "description", "prompt");
-      return { kind: "subtask", verb: pick("Deeltaak:", "Deeltaak:"), object: description ? truncate(description, 60) : "uitgezet", code: false, service: null };
+      return { kind: "subtask", verb: t.subtask, object: description ? truncate(description, 60) : t.subtaskStarted, code: false, service: null };
     }
     case "skill": {
       const name = str(input, "name", "skill");
-      return { kind: "skill", verb: pick("Gebruikte de skill", "Gebruikt de skill"), object: name ?? "", code: false, service: null };
+      return { kind: "skill", verb: tense(t.skill), object: name ?? "", code: false, service: null };
     }
     default: {
       const separator = part.tool.indexOf("_");
       if (separator > 0) {
         const service = serviceName(part.tool.slice(0, separator));
         const action = part.tool.slice(separator + 1).replace(/[_-]+/g, " ");
-        return { kind: "connection", verb: pick(`Gebruikte ${service}:`, `Gebruikt ${service}:`), object: action, code: false, service };
+        return { kind: "connection", verb: tense(t.usedService(service)), object: action, code: false, service };
       }
-      return { kind: "other", verb: pick("Gebruikte een hulpmiddel", "Gebruikt een hulpmiddel"), object: null, code: false, service: null };
+      return { kind: "other", verb: tense(t.other), object: null, code: false, service: null };
     }
   }
 }
@@ -322,7 +361,8 @@ export type StepFixKind = "locked" | "missing" | "access" | "signIn" | "timeout"
 export function stepFixKind(part: ToolPart): StepFixKind | null {
   const text = `${part.error ?? ""} ${part.output ?? ""}`;
   if (!text.trim()) return null;
-  if (/wachtwoord|password|encrypted|beveiligd|locked/i.test(text)) return "locked";
+  // Whole words: the engine refuses a step with "Blocked by configuration policy", and that is no locked file.
+  if (/wachtwoord|password|encrypted|beveiligd|\blocked\b/i.test(text)) return "locked";
   if (/ENOENT|not found|no such file|bestaat niet|niet gevonden/i.test(text)) return "missing";
   if (/EACCES|EPERM|permission denied|geen toegang|not permitted/i.test(text)) return "access";
   if (/unauthori[sz]ed|\b401\b|\b403\b|token (expired|invalid)|sign.?in|inloggen|authenticat/i.test(text)) return "signIn";
@@ -346,6 +386,8 @@ export function touchedFiles(messages: readonly Message[]): TouchedFile[] {
       const read = part.tool === "read";
       if (!changed && !read) continue;
       for (const path of stepFiles(part)) {
+        // What the team keeps for the agent is no source (A45).
+        if (read && isTeamSystemFile(path)) continue;
         const previous = files.get(path);
         files.set(path, { path, name: fileName(path), changed: changed || Boolean(previous?.changed) });
       }

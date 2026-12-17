@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus, Unlink, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, useBrains, useReads, useStatus, useUsage } from "~/backend/queries";
+import { keys, modelName, useBrains, usePersonalBrain, useReads, useStatus, useUsage } from "~/backend/queries";
 import type { Project, RunMode } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PromptDialog } from "~/components/prompt-dialog";
@@ -32,14 +32,16 @@ const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
  * status-driven action, and the other brains this project reads. Locked rows, never missing ones (P4).
  */
 export function ToegangGroup(props: { project: Project }) {
+  // Mijn agent reads every project already and has no folder of its own outside them: those rows are a project's (A19).
+  const personal = usePersonalBrain()?.projectId === props.project.id;
   return (
     <div className="flex flex-col gap-8">
       <KeySection project={props.project} />
       <UsageSection project={props.project} />
       <RunModeSection projectId={props.project.id} />
-      <FoldersSection projectId={props.project.id} />
+      {personal ? null : <FoldersSection projectId={props.project.id} />}
       <ConnectionsSection projectId={props.project.id} />
-      <ReadsSection projectId={props.project.id} />
+      {personal ? null : <ReadsSection projectId={props.project.id} />}
     </div>
   );
 }
@@ -267,7 +269,7 @@ function ReadsSection(props: { projectId: string }) {
   const reads = useReads(props.projectId);
   const brains = useBrains();
   const [busy, setBusy] = useState(false);
-  const others = (brains.data ?? []).some((brain) => brain.status.kind === "project" && brain.projectId !== props.projectId);
+  const others = (brains.data ?? []).some((brain) => brain.status.kind === "shared" && brain.projectId !== props.projectId);
   const change = async (next: string[]) => {
     setBusy(true);
     client.setQueryData(keys.reads(props.projectId), next);

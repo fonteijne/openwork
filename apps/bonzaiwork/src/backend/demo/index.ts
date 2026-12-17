@@ -1,20 +1,25 @@
-import { PREFERRED_MODEL_IDS } from "@bonzaiwork/policy";
+import { PREFERRED_MODEL_IDS, PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
 import {
   BackendError,
+  shareAttention,
   sortAttention,
+  storageAttention,
   type AppStatus,
   type AttentionItem,
+  type BrainList,
   type Backend,
   type Capabilities,
   type Chat,
   type ChatErrorKind,
   type ChatSearchHit,
   type Message,
+  type NewProjectInput,
   type MessagePart,
   type PermissionReply,
   type Project,
   type ProjectEvent,
+  type ProjectFile,
   type ProjectSummary,
   type Routine,
   type RoutineRun,
@@ -22,12 +27,14 @@ import {
   type ToolPart,
 } from "../types";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
-import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
+import { keepPersonalProject } from "../personal";
+import { copy } from "~/copy";
+import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
-import { createDemoBrains } from "./brains";
+import { createDemoBrains, DEMO_BRAINS } from "./brains";
 import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
-import { headingFromFileName, planReply, quoteDocument, titleFrom, type Step } from "./replies";
+import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
 
@@ -53,14 +60,28 @@ const CAPABILITIES: Capabilities = {
   globalConfig: true,
   brains: true,
   today: true,
-  recordings: true,
-  members: true,
-  sharing: true,
+  // Like the real app (A69): recordings, the team of a project and who sees it stay off, with the same lock,
+  // until the server has them (besluit C3).
+  recordings: false,
+  members: false,
+  sharing: false,
   links: "server",
   harness: true,
 };
 
-const MIN = 60_000;
+/** The text of a message's text parts. */
+const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+/** Each of the person's messages with what the agent answered after it (`/delen` offers what the chat made, A50). */
+function turnsOf(messages: readonly Message[]): Array<{ asked: string; answer: string }> {
+  return messages.flatMap((message, index) => {
+    if (message.role !== "user") return [];
+    const next = messages.slice(index + 1);
+    const end = next.findIndex((entry) => entry.role === "user");
+    const answer = (end < 0 ? next : next.slice(0, end)).filter((entry) => entry.role === "assistant").map(textOf).join("\n\n");
+    return [{ asked: textOf(message), answer }];
+  });
+}
 
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -141,10 +162,10 @@ export function readDemoOptions(search: string): DemoOptions {
 }
 
 export function createDemoBackend(options: DemoOptions): Backend & { reset(): void } {
-  const storageKey = `bonzaiwork.demo.v6.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
+  const storageKey = `bonzaiwork.demo.v7.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 6 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 7 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -157,10 +178,6 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const extras = createDemoExtras({
     empty: options.empty,
     projects: () => state.projects.map((project) => ({ id: project.id, archived: project.archivedAt !== null })),
-  });
-  const today = createDemoToday({
-    storageKey, search: typeof window === "undefined" ? "" : window.location.search,
-    projects: () => state.projects.filter((project) => project.archivedAt === null).map((project) => ({ id: project.id, name: project.name })),
   });
 
   // -------------------------------------------------------------------------
@@ -203,6 +220,30 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const found = state.projects.find((entry) => entry.id === projectId);
     if (!found) throw new BackendError("not_found", "Dit project bestaat niet meer.", 404);
     return found;
+  };
+  /** A project at `path`, with nothing in it yet; the caller puts the files in. */
+  const addProject = (input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel" | "allowedModels" | "client" | "visibility">, path: string) => {
+    const id = newId("p");
+    const entry = {
+      id,
+      name: input.name.trim(),
+      path,
+      description: input.description,
+      color: input.color,
+      icon: input.icon,
+      pinned: false,
+      archivedAt: null,
+      key: { hasKey: false, keyHint: null },
+      defaultModel: input.defaultModel,
+      allowedModels: input.allowedModels,
+      createdAt: Date.now(),
+      keyValue: null,
+    };
+    state.projects.push(entry);
+    extras.setProjectFields(id, { client: input.client ?? null, visibility: input.visibility ?? "private" });
+    state.groups[id] = { groups: [], assignments: {} };
+    state.files[id] = [];
+    return entry;
   };
   const toProject = (entry: DemoState["projects"][number]): Project => {
     const { keyValue: _key, createdAt: _created, ...project } = entry;
@@ -292,7 +333,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     }
   }
 
-  async function askQuestion(chat: Chat, step: Extract<Step, { kind: "question" }>, signal: AbortSignal): Promise<string | null> {
+  /** The answers to the step's question, one per chosen option or own text; null when it was closed. */
+  async function askQuestion(chat: Chat, step: Extract<Step, { kind: "question" }>, signal: AbortSignal): Promise<string[] | null> {
     const request = { id: newId("q"), chatId: chat.id, fields: [step.field] };
     state.questions.push(request);
     setStatus(chat, "waiting");
@@ -303,7 +345,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         questionWaiters.set(request.id, { resolve, reject });
         signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
       });
-      return answers?.[0]?.join(", ") ?? null;
+      return answers?.[0] ?? null;
     } finally {
       questionWaiters.delete(request.id);
       state.questions = state.questions.filter((entry) => entry.id !== request.id);
@@ -326,12 +368,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       } else if (step.kind === "text") {
         await streamText(chat, message, step.text, signal);
       } else if (step.kind === "question") {
-        const answer = await askQuestion(chat, step, signal);
-        if (answer === null) {
-          await streamText(chat, message, "Prima, dan laat ik het hierbij. Laat het weten als je verder wilt.", signal);
-          return null;
-        }
-        const failure = await runSteps(chat, message, step.follow(answer), signal);
+        const answers = await askQuestion(chat, step, signal);
+        // Closing the question stops the turn, like the engine: nothing is chosen and nothing follows.
+        if (answers === null) return null;
+        const failure = await runSteps(chat, message, step.follow(answers), signal);
         if (failure) return failure;
       } else {
         const part: ToolPart = {
@@ -363,6 +403,18 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           }
         }
         await wait(step.ms, signal);
+        if (step.share) {
+          // `brein_delen`: the card goes to this chat; a project without a shared layer refuses, and the agent says so.
+          try {
+            brains.offerShare(chat.projectId, chat.id, step.share);
+          } catch (failure) {
+            if (!(failure instanceof BackendError)) throw failure;
+            Object.assign(part, { status: "error", error: failure.message, endedAt: Date.now() });
+            emit(chat.projectId, { type: "part.upserted", chatId: chat.id, messageId: message.id, part: clone(part) });
+            await streamText(chat, message, NO_SHARED_LAYER_TEXT, signal);
+            return null;
+          }
+        }
         if (step.error) Object.assign(part, { status: "error", error: step.error, endedAt: Date.now() });
         else Object.assign(part, { status: "completed", output: step.output ?? null, endedAt: Date.now() });
         emit(chat.projectId, { type: "part.upserted", chatId: chat.id, messageId: message.id, part: clone(part) });
@@ -370,7 +422,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           const path = typeof step.input.filePath === "string" ? step.input.filePath : null;
           if (path) {
             const files = state.files[chat.projectId] ?? [];
-            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: new TextEncoder().encode(demoFileContent(path)).length, updatedAt: Date.now() }];
+            state.files[chat.projectId] = [...files.filter((entry) => entry.path !== path), { path, bytes: new TextEncoder().encode(demoFileContent(path)).length, updatedAt: Date.now(), layer: "own" }];
           }
         }
       }
@@ -392,6 +444,13 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       if (!projectHasKey(chat.projectId)) throw Object.assign(new Error("key"), { kind: "key_missing" });
       const plan = planReply(prompt, {
         hasConnection: (name) => (state.connections[chat.projectId] ?? []).some((entry) => entry.name === name && entry.enabled),
+        projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
+        today: new Date().toISOString().slice(0, 10),
+        sharedLayer: brains.hasSharedLayer(chat.projectId),
+        personal: brains.isPersonal(chat.projectId),
+        takenPath: (path) => brains.takenPath(chat.projectId, chat.id, path),
+        chatTitle: chat.untitled ? null : chat.title,
+        earlier: turnsOf(messagesOf(chat.id)),
       });
       if (chat.untitled) touchChat(chat, { title: plan.title, untitled: false });
       const failure = await runSteps(chat, message, plan.steps, controller.signal);
@@ -501,7 +560,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const chat: Chat = {
       id: newId("c"),
       projectId,
-      title: title ?? "Nieuwe sessie",
+      title: title ?? copy.ui2.session.untitled,
       untitled: !title,
       createdAt: now,
       updatedAt: now,
@@ -567,10 +626,24 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
   const brains = createDemoBrains({
     now: Date.now(),
-    home: state.defaultFolder,
     storageKey,
     search: typeof window === "undefined" ? "" : window.location.search,
+    empty: options.empty,
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
+  });
+
+  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, async () => (await brains.list()).brains);
+
+  // The to-dos know which projects have a shared layer and write the team's history through the brains (fase 6).
+  const today = createDemoToday({
+    storageKey, search: typeof window === "undefined" ? "" : window.location.search,
+    // The empty demo is the state before the first start: no to-dos, no plan, nothing done yet (A68).
+    empty: options.empty,
+    projects: () =>
+      state.projects
+        .filter((project) => project.archivedAt === null)
+        .map((project) => ({ id: project.id, name: project.name, folder: brains.projectFolder(project.id) })),
+    team: { personalId: DEMO_BRAINS.personal, hasLayer: (projectId) => brains.hasSharedLayer(projectId), record: (projectId, kind, path) => brains.recordTeamAction(projectId, kind, path) },
   });
 
   // -------------------------------------------------------------------------
@@ -609,13 +682,15 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       }
     }
     // The brains keep their own state (demo/brains.ts): read them through the same calls screens use.
-    const [brainList, proposals] = await Promise.all([brains.list().catch(() => []), brains.proposals().catch(() => [])]);
-    for (const brain of brainList) {
+    const [brainList, proposals, shares] = await Promise.all([brains.list().catch((): BrainList => ({ brains: [], storage: [] })), brains.proposals().catch(() => []), brains.shares().catch(() => [])]);
+    for (const brain of brainList.brains) {
       const brainState = brain.status.state;
-      if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "needs_trust" && brainState !== "error")) continue;
+      if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "error")) continue;
       items.push({ kind: "brain", projectId: brain.projectId, state: brainState, at: brain.status.lastSyncAt ?? Date.now() });
     }
+    items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
+    items.push(...shareAttention(shares, live, Date.now()));
     return items;
   }
 
@@ -630,6 +705,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     reset() {
       for (const controller of running.values()) controller.abort();
       writeLocal(storageKey, null);
+      // Seeded chats keep their ids: a line about a declined share must not show up in the fresh chat (V6).
+      removeLocalPrefix(DECLINED_SHARES_PREFIX);
       state = createSeed(Date.now(), options);
       today.reset();
       extras.reset();
@@ -686,41 +763,46 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async create(input) {
         await latency("write");
         const name = input.name.trim();
-        if (!name) throw new BackendError("invalid_name", "Geef het project een naam.", 400);
-        if (state.projects.some((entry) => entry.name.toLowerCase() === name.toLowerCase() && !entry.archivedAt)) {
-          throw new BackendError("conflict", `Er is al een project met de naam ${name}.`, 409);
+        if (!name) throw new BackendError("invalid_name", copy.newProject.nameRequired, 400);
+        // Like the server: a werkmap in `10 Projects/` of the personal brain, its hub and (with instructions) AGENTS.md.
+        const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
+        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        const folder = projectFolderName(name);
+        if (!folder.ok) {
+          throw folder.reason === "too_long"
+            ? new BackendError("name_too_long", copy.newProject.nameTooLong, 400)
+            : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
         }
-        const id = newId("p");
-        const entry = {
-          id,
-          name,
-          path: input.folderPath ?? `${state.defaultFolder}/${name}`,
-          description: input.description,
-          color: input.color,
-          icon: input.icon,
-          pinned: false,
-          archivedAt: null,
-          key: { hasKey: false, keyHint: null },
-          defaultModel: input.defaultModel,
-          allowedModels: input.allowedModels,
-          createdAt: Date.now(),
-          keyValue: null,
-        };
-        state.projects.push(entry);
-        extras.setProjectFields(id, { client: input.client ?? null, visibility: input.visibility ?? "private" });
-        state.groups[id] = { groups: [], assignments: {} };
-        state.files[id] = [];
+        const projectsPath = `${personal.path}/${PROJECTS_FOLDER}`;
+        // "A/B" and "A-B" are one folder; so is a project that was archived, and the agent's own name.
+        if (sameFolderName(personal.path.split("/").at(-1) ?? "", folder.folderName) || state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
+          throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
+        }
+        brains.recordProject(folder.folderName);
+        const entry = addProject(input, `${projectsPath}/${folder.folderName}`);
+        const files: ProjectFile[] = [{ path: `${folder.folderName}.md`, bytes: 320, updatedAt: Date.now(), layer: "own" }];
         if (input.instructions?.trim()) {
-          state.instructions[id] = input.instructions.trim();
-          state.files[id] = [{ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now() }];
+          state.instructions[entry.id] = input.instructions.trim();
+          files.unshift({ path: "AGENTS.md", bytes: input.instructions.length, updatedAt: Date.now(), layer: "own" });
         }
-        audit(id, "workspace.create", "Project gemaakt");
+        state.files[entry.id] = files;
+        audit(entry.id, "workspace.create", "Project gemaakt");
+        save();
+        return toProject(entry);
+      },
+      async createPersonal(input) {
+        await latency("write");
+        const folder = projectFolderName(input.name);
+        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        const entry = addProject({ ...input, description: null, defaultModel: null }, `${state.defaultFolder}/${folder.folderName}`);
+        audit(entry.id, "workspace.create", "Project gemaakt");
         save();
         return toProject(entry);
       },
       async update(projectId, patch) {
         await latency("write");
         const entry = projectEntry(projectId);
+        if (patch.archived) await keepPersonal(projectId);
         const { archived, client, visibility, ...rest } = patch;
         Object.assign(entry, rest);
         if (archived !== undefined) entry.archivedAt = archived ? Date.now() : null;
@@ -741,6 +823,9 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async remove(projectId) {
         await latency("write");
         projectEntry(projectId);
+        await keepPersonal(projectId);
+        // The shared layer goes first, also one that is still being fetched; the werkmap stays on disk.
+        await brains.unregister(projectId);
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);
@@ -848,7 +933,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         for (const attachment of input.attachments) {
           parts.push({ type: "file", id: newId("part"), filename: attachment.name, mime: attachment.mime, url: null });
           const files = state.files[projectId] ?? [];
-          state.files[projectId] = [...files, { path: `inbox/${attachment.name}`, bytes: attachment.size, updatedAt: Date.now() }];
+          state.files[projectId] = [...files, { path: `inbox/${attachment.name}`, bytes: attachment.size, updatedAt: Date.now(), layer: "own" }];
         }
         const message: Message = { id: newId("msg"), chatId, role: "user", createdAt: Date.now(), completedAt: Date.now(), parts, model: null, tokens: null, error: null };
         messagesOf(chatId).push(message);
@@ -1039,7 +1124,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           const controller = new AbortController();
           running.set(chatId, controller);
           try {
-            await streamText(chat, message, `Duidelijk: **${choice.toLowerCase()}**. Hier is het antwoord:\n\n---\n\nBeste mevrouw Jansen,\n\nWat vervelend dat je bestelling vijf dagen te laat kwam en de verpakking beschadigd was. Dat had niet mogen gebeuren. De vertraging kwam door een vervangende vervoerder; we hebben hem daarop aangesproken.\n\nAls goedmaker bieden we je ${choice.toLowerCase()} aan. Je hoeft daar niets voor te doen.\n\nZijn de producten zelf ook beschadigd? Stuur dan een foto, dan sturen we direct nieuwe.\n\nHartelijke groet,\n\nTeam klantenservice\n\n---`, controller.signal);
+            await streamText(chat, message, `Duidelijk: **${choice.toLowerCase()}**. Hier is het antwoord:\n\n---\n\nBeste klant,\n\nWat vervelend dat je bestelling vijf dagen te laat kwam en de verpakking beschadigd was. Dat had niet mogen gebeuren. De vertraging kwam door een vervangende vervoerder; we hebben hem daarop aangesproken.\n\nAls goedmaker bieden we je ${choice.toLowerCase()} aan. Je hoeft daar niets voor te doen.\n\nZijn de producten zelf ook beschadigd? Stuur dan een foto, dan sturen we direct nieuwe.\n\nHartelijke groet,\n\nTeam klantenservice\n\n---`, controller.signal);
           } catch {
             // Stopped by the person.
           } finally {
@@ -1092,8 +1177,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency();
         const commands = [...(state.commands[projectId] ?? []), ...(state.commands.global ?? [])];
         const skills = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])];
+        // The BonzaiWork-onderdelen (`/delen`, `/capture`, …) are in every project, like on the server.
+        const bundled = ((await brains.harness().catch(() => null))?.items ?? []).filter((item) => item.kind === "command" && !commands.some((command) => command.name === item.name));
         return [
           ...commands.map((command) => ({ name: command.name, description: command.description, kind: "command" as const })),
+          ...bundled.map((item) => ({ name: item.name, description: item.description, kind: "command" as const })),
           ...skills.map((skill) => ({ name: skill.skill.name, description: skill.skill.description, kind: "skill" as const })),
         ];
       },
@@ -1112,7 +1200,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         state.instructions[projectId] = content;
         const files = (state.files[projectId] ?? []).filter((entry) => entry.path !== "AGENTS.md");
-        state.files[projectId] = [{ path: "AGENTS.md", bytes: content.length, updatedAt: Date.now() }, ...files];
+        state.files[projectId] = [{ path: "AGENTS.md", bytes: content.length, updatedAt: Date.now(), layer: "own" }, ...files];
         audit(projectId, "instructions.update", "Instructies bijgewerkt");
         save();
       },
@@ -1241,10 +1329,20 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
       async files(projectId) {
         await latency();
-        return clone([...(state.files[projectId] ?? [])].sort((a, b) => a.path.localeCompare(b.path)));
+        // Like the server: the projects are folders in Mijn agent, each with its hub.
+        const root = `${state.projects.find((entry) => entry.id === projectId)?.path ?? ""}/${PROJECTS_FOLDER}/`;
+        const hubs = state.projects.filter((entry) => entry.path.startsWith(root)).map((entry) => {
+          const folder = entry.path.slice(root.length);
+          return { path: `${PROJECTS_FOLDER}/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };
+        });
+        const own = state.files[projectId] ?? [];
+        const shared = brains.sharedFiles(projectId);
+        return clone([...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path)), ...shared].sort((a, b) => a.path.localeCompare(b.path)));
       },
       async readFile(projectId, path) {
         await latency();
+        const sharedText = brains.sharedContent(projectId, path);
+        if (sharedText !== null) return { path, content: sharedText, bytes: new TextEncoder().encode(sharedText).length, updatedAt: brains.sharedFiles(projectId).find((entry) => entry.path === path)?.updatedAt ?? null };
         const file = (state.files[projectId] ?? []).find((entry) => entry.path === path);
         const name = path.split("/").at(-1) ?? path;
         const binary = /\.(pdf|xlsx|png|jpe?g|zip)$/i.test(name);

@@ -12,7 +12,7 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-fable-5-2, at: 2026-12-14T18:01:30.697Z}
 status: draft
 ---
 # Key per gebruiker of per project
@@ -30,6 +30,8 @@ Nog niet genomen. Huidige stand: beide resolvers zijn gebouwd; de build kiest me
 ## Gevolgen
 
 - In `workspace`-modus is de modellenlijst de vereniging over alle workspace-keys.[^readme]
+- Hangt de key aan een project (`workspace`), dan koppelt de eerste start dezelfde key aan het persoonlijke brein
+  en aan het eerste project; het persoonlijke brein bleef vroeger zonder key.
 - De demo-backend kan beide tonen (`?sleutel=gebruiker`).
 - Staat als eerste punt bij "Volgende stappen" in de README.[^readme]
 

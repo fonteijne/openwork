@@ -262,8 +262,6 @@ export type DreamingView = {
   killed: boolean;
   /** The routines run on this server: without them there is nothing to switch. */
   available: boolean;
-  /** Whether a personal brain is connected; null while the brains are still starting. */
-  personal: boolean | null;
   /** Up to when the dreams have read (ISO), or null before the first good dream. */
   coveredUntil: string | null;
   /** The routine on the Routines page, where the user picks its time and model; null while off. */
@@ -279,8 +277,6 @@ export function createDreaming(options: {
   host: () => DreamHost | null;
   /** The personal brain's workspace; null when there is none (yet). */
   personal: () => string | null;
-  /** Whether a personal brain is connected; null while the brains are still starting. */
-  personalConnected: () => boolean | null;
   timezone: string;
   now: () => number;
   /** A missed night is caught up from this moment on (some time after the app opened). */
@@ -312,8 +308,8 @@ export function createDreaming(options: {
   const liveRun = () => routines?.liveSystemRuns().find((run) => run.system === DREAM_SYSTEM) ?? null;
 
   /**
-   * Brings the routine in line: there with a personal brain while dreaming is on, gone without one
-   * or when it is off. A routine the user deleted on the Routines page comes back while the switch
+   * Brings the routine in line: there in the personal brain while dreaming is on, gone when it is
+   * off. A routine the user deleted on the Routines page comes back while the switch
    * is on; the switch (or pausing the routine) is the way to stop it. A night that was missed while
    * the app was closed runs once now.
    */
@@ -325,12 +321,10 @@ export function createDreaming(options: {
       if (exists()) await routines.removeSystem(DREAM_SYSTEM);
       return;
     }
+    // No personal brain yet (before the first start, or still starting): no brain to dream in, and
+    // no routine was made yet. Once there, it stays: the personal brain cannot be disconnected.
     const personal = options.personal();
-    if (!personal) {
-      // Disconnected: no brain to dream in. Not known yet (still starting): what exists stays.
-      if (options.personalConnected() === false && exists()) await routines.removeSystem(DREAM_SYSTEM);
-      return;
-    }
+    if (!personal) return;
     await routines.ensureSystem(dreamSpec(personal, options.timezone));
     const routine = routines.systemRoutines(DREAM_SYSTEM).find((entry) => entry.system === DREAM_SYSTEM);
     const missed = routine?.state === "active" && routine.lastRun?.status === "skipped" && routine.lastRun.skippedReason === "app_closed";
@@ -391,7 +385,6 @@ export function createDreaming(options: {
     const routine = routines?.systemRoutines(DREAM_SYSTEM).find((entry) => entry.system === DREAM_SYSTEM);
     return {
       enabled, killed: options.killed, available: Boolean(routines),
-      personal: options.personalConnected(),
       coveredUntil: coveredUntil === null ? null : new Date(coveredUntil).toISOString(),
       routine: routine?.id ? { id: routine.id, state: routine.state, model: routine.model ?? null, nextRunAt: routine.nextRunAt ?? null } : null,
     };

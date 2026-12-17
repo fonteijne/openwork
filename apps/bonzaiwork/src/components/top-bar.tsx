@@ -27,7 +27,7 @@ export const PAGE_TITLE = "[data-page-title]";
 export const PAGE_TITLE_FOCUS = "outline-none";
 
 /**
- * The one page column of the app-level pages (Sessies, Nieuw gesprek, Projecten, Gesprekken,
+ * The one page column of the app-level pages (Sessies, Nieuw gesprek, Projecten, Opnames,
  * Instellingen, the not-found page and the loading skeleton): centred, at most 64rem, so the big
  * titles start at the same place on every page. Put it on the element that wraps `PageHeader` and
  * the page body.

@@ -1,0 +1,19 @@
+<!-- @dsCard group="Status & chips" height=96 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SessionStatus — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row', style:{gap:18}},
+  h(B.SessionStatus, {status:'idle', label:true}),
+  h(B.SessionStatus, {status:'running', label:true}),
+  h(B.SessionStatus, {status:'waiting', label:true}),
+  h(B.SessionStatus, {status:'ready', label:true}),
+  h(B.SessionStatus, {status:'error', label:true}))
+  );
+</script>
+</body>
+</html>

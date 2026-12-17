@@ -332,6 +332,9 @@ importers:
       '@bonzaiwork/feedback':
         specifier: workspace:*
         version: link:../../packages/bonzaiwork-feedback
+      '@bonzaiwork/harness':
+        specifier: workspace:*
+        version: link:../../packages/bonzaiwork-harness
       '@bonzaiwork/litellm':
         specifier: workspace:*
         version: link:../../packages/bonzaiwork-litellm
@@ -1624,13 +1627,19 @@ importers:
       '@bonzaiwork/harness':
         specifier: workspace:*
         version: link:../bonzaiwork-harness
+      '@bonzaiwork/policy':
+        specifier: workspace:*
+        version: link:../bonzaiwork-policy
+      '@openwork/paths':
+        specifier: workspace:*
+        version: link:../paths
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
       yaml:
         specifier: ^2.9.0
         version: 2.9.0
     devDependencies:
-      '@bonzaiwork/policy':
-        specifier: workspace:*
-        version: link:../bonzaiwork-policy
       '@types/node':
         specifier: ^22.10.2
         version: 22.19.7
@@ -1738,6 +1747,10 @@ importers:
         version: 5.9.3
 
   packages/bonzaiwork-today:
+    dependencies:
+      '@bonzaiwork/policy':
+        specifier: workspace:*
+        version: link:../bonzaiwork-policy
     devDependencies:
       '@types/node':
         specifier: ^22.10.2

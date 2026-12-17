@@ -1,6 +1,6 @@
 # @bonzaiwork/app: de BonzaiWork-UI
 
-De werkapp van BonzaiWork: één werkplek voor sessies met AI, projecten, opgenomen gesprekken, taken, routines en
+De werkapp van BonzaiWork: één werkplek voor sessies met AI, projecten, opnames, taken, routines en
 breinen. De app opent op **Voor jou** (wat op je wacht, wat loopt, wat gebeurde terwijl je weg was).
 Bovenin staan je open sessies als tabbladen; projecten zijn containers met tabbladen. Dit is de nieuwe UI (v2),
 een volledige vervanging van de oude opzet met "Vandaag", zonder feature flag. Ontwerp en besluiten:
@@ -45,7 +45,7 @@ zijn een eigen chunk.
 | Backend | Wanneer | Wat |
 | --- | --- | --- |
 | **Live** (`src/backend/live/`) | In de desktopshell (`window.__OPENWORK_ELECTRON__`), of in dev met `?server=…&token=…` | De lokale OpenWork-server, de native OpenCode v2-engine per project (`/workspace/:id/opencode2/api/…`, SSE-events) en de BonzaiWork-routes (`/bonzaiwork/keys/…`). |
-| **Demo** (`src/backend/demo/`) | Overal anders, zoals `pnpm dev` zonder server | Draait in de browser: voorbeeldprojecten, streamende antwoorden met stappen, toestemmingen, vragen, foutstaten, routines met gemiste runs, en voorbeelddata voor wat live nog op een route wacht (gesprekken, leden, links, taken; vooral `extras.ts`). Staat in `localStorage`. |
+| **Demo** (`src/backend/demo/`) | Overal anders, zoals `pnpm dev` zonder server | Draait in de browser: voorbeeldprojecten, streamende antwoorden met stappen, toestemmingen, vragen, foutstaten, routines met gemiste runs, en voorbeelddata voor wat live nog op een route wacht (opnames, leden, links, taken; vooral `extras.ts`). Staat in `localStorage`. |
 
 Demo-schakelaars in de URL (vóór de `#`): `?demo=leeg` begint zonder projecten, `?sleutel=gebruiker`
 zet keys per gebruiker (O1), `?voorkeur=geen` geeft een key zonder voorkeursmodellen. Voor de persoonlijke agent
@@ -77,7 +77,7 @@ server `write_denied`.
 - **Serverfouten** worden Nederlands (`http.ts`); de Engelse zin van de server blijft op `detail`.
 - **Routines, verbruik en zoeken in inhoud** hebben de §7-routes nodig en tonen tot dan hun vergrendelde
   staat (DESIGN.md P4).
-- **Nieuw in v2 zonder route** (gesprekken, leden, delen met het team, links, alle sessies over projecten heen,
+- **Nieuw in v2 zonder route** (opnames, leden, delen met het team, links, alle sessies over projecten heen,
   taken, de gatewaystatus en meer): de app doet live nooit alsof iets werkt. Wat hij kan afleiden uit bestaande
   routes leidt hij af; de rest staat zichtbaar op slot, gestuurd door `capabilities` in `backend/types.ts`
   (`recordings`, `members`, `sharing`). Links werken wel: ze staan in de projectmeta, op de server of alleen op
@@ -149,12 +149,12 @@ Routes (hash, zodat de build ook vanaf `file://` werkt), uit `src/lib/router.ts`
 | `#/taken` | Taken |
 | `#/sessies` | Alle sessies over projecten heen ("Alles" bij Recente sessies) |
 | `#/nieuw[/:id]` | Nieuw gesprek: grote composer, met een project voorgekozen als `:id` er is |
-| `#/gesprekken` | Gesprekken (opgenomen overleggen) |
-| `#/gesprekken/:id` | Eén gesprek: verslag, transcript, project koppelen |
+| `#/opnames` | Opnames (opgenomen overleggen) |
+| `#/opnames/:id` | Eén opname: verslag, transcript, project koppelen |
 | `#/projecten` | Alle projecten (lijst, archief, nieuw) |
 | `#/p/:id` | Project · Sessies (de projecthome) |
 | `#/p/:id/c/:sessie` | Een sessie (een geopend document als `?bestand=<pad>` in de hash) |
-| `#/p/:id/gesprekken` | Project · Gesprekken |
+| `#/p/:id/opnames` | Project · Opnames |
 | `#/p/:id/bestanden` | Project · Bestanden |
 | `#/p/:id/updates` | Project · Updates (activiteit en routines) |
 | `#/p/:id/routines[/:rid]` | Routines van het project, binnen het tabblad Updates |
@@ -241,7 +241,7 @@ wijzigingen elkaar niet in de weg. Geen feature-lokale copybestanden. Regels: ve
 ## Kwaliteit
 
 - **Snel**: alleen Voor jou en de shell zitten in de eerste chunk; elke andere pagina (project, sessies, taken,
-  gesprekken, projecten, routines, instellingen, Jouw agent, welkom) laadt als eigen chunk bij het eerste bezoek.
+  opnames, projecten, routines, instellingen, Jouw agent, welkom) laadt als eigen chunk bij het eerste bezoek.
   De projectpagina laadt al vooruit zodra een aanwijzer, vinger of focus op een projectlink komt, en anders in
   rusttijd. Het palet, dialogen en het sneltoetsenblad laden bij eerste gebruik; Base UI-popups in
   rusttijd of bij eerste gebruik.

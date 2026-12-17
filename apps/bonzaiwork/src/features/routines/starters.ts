@@ -1,4 +1,5 @@
 import type { RoutineInput, RoutineSchedule } from "~/backend/types";
+import { copy } from "~/copy";
 import { localTimezone, WEEKDAYS } from "~/lib/schedule";
 
 export type StarterRoutine = { id: string; name: string; prompt: string; schedule: RoutineSchedule };
@@ -9,20 +10,17 @@ export function starterRoutines(): StarterRoutine[] {
   return [
     {
       id: "week",
-      name: "Weekoverzicht",
-      prompt: "Maak een overzicht van wat er deze week in dit project is gebeurd: afgeronde taken, nieuwe bestanden en open vragen. Sluit af met de drie dingen die komende week aandacht nodig hebben.",
+      ...copy.starters.routines.week,
       schedule: { kind: "weekly", timezone, daysOfWeek: [1], hour: 8, minute: 30 },
     },
     {
       id: "files",
-      name: "Dagelijkse samenvatting van nieuwe bestanden",
-      prompt: "Bekijk de bestanden die sinds gisteren zijn toegevoegd of gewijzigd en vat per bestand in één zin samen wat erin staat en wat ermee moet gebeuren.",
+      ...copy.starters.routines.files,
       schedule: { kind: "weekly", timezone, daysOfWeek: WEEKDAYS, hour: 9, minute: 0 },
     },
     {
       id: "closing",
-      name: "Maandafsluiting voorbereiden",
-      prompt: "Zet de openstaande posten van deze maand op een rij, markeer wat nog ontbreekt en maak een lijst van wat de boekhouder nodig heeft.",
+      ...copy.starters.routines.closing,
       schedule: { kind: "weekly", timezone, daysOfWeek: [5], hour: 16, minute: 0 },
     },
   ];

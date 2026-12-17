@@ -1,0 +1,17 @@
+<!-- @dsCard group="Agent cards" height=330 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ClarifyCard — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.ClarifyCard, {kicker:'Decision · Side panel', question:'Wanneer moet het rechterpaneel automatisch openklappen in Bonzai Work?', options:[
+  {id:'first', title:'Pas bij eerste bron of document', sub:'Korte gesprekken blijven rustig op één kolom.', recommended:true},
+  {id:'wide', title:'Standaard open op brede schermen', sub:'Laat direct sessiecontext zien.'},
+  {id:'other', title:'Other…', sub:'Geef een eigen regel mee voor Carsten.', other:true}]})
+  );
+</script>
+</body>
+</html>

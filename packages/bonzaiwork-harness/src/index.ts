@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import manifest from "../harness.json" with { type: "json" };
 import { HARNESS_FILES } from "./files.ts";
+import { HARNESS_ALIASES, harnessItemsFrom, headDescription, type HarnessItem, type HarnessItemKind } from "./items.ts";
 
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md, fase 3): the
@@ -13,19 +14,8 @@ import { HARNESS_FILES } from "./files.ts";
  * (project-brain-template, bonzaiwork-brain): the brains package compares those
  * with the same fingerprint rule.
  */
-export type HarnessItemKind = "skill" | "command" | "agent" | "template";
-
-export type HarnessItem = {
-  kind: HarnessItemKind;
-  name: string;
-  /** Files of this item: path inside the item (skills) or the one file name, with content. */
-  files: ReadonlyMap<string, string>;
-  /** The first line of the description in the frontmatter, for lists. */
-  description: string;
-};
-
 export const HARNESS_VERSION: string = manifest.version;
-export { HARNESS_FILES };
+export { HARNESS_ALIASES, HARNESS_FILES, harnessItemsFrom, headDescription, type HarnessItem, type HarnessItemKind };
 
 type ManifestItem = { versions: Record<string, string>; removed?: boolean };
 /** `harness.json`: the version and, per item, the fingerprint of every version ever shipped. */
@@ -50,28 +40,9 @@ export function readManifest(value: unknown): HarnessManifest | null {
   return { version: value.version.trim(), items };
 }
 
-function frontmatterDescription(content: string): string {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
-  const line = match?.[1].split(/\r?\n/).find((entry) => entry.startsWith("description:"));
-  return line ? line.slice("description:".length).trim().replace(/^["']|["']$/g, "") : "";
-}
-
-/** Every item the shipped harness holds, skills first, each name once. */
+/** Every item the shipped harness holds (`harnessItemsFrom` on the bundled files). */
 export function harnessItems(): HarnessItem[] {
-  const skills = new Map<string, Map<string, string>>();
-  const items: HarnessItem[] = [];
-  for (const [path, content] of HARNESS_FILES) {
-    const [kind, name, ...rest] = path.split("/");
-    if (kind === "skills" && name && rest.length) {
-      const files = skills.get(name) ?? new Map<string, string>();
-      files.set(rest.join("/"), content);
-      skills.set(name, files);
-    } else if ((kind === "commands" || kind === "agents") && name?.endsWith(".md") && rest.length === 0) {
-      items.push({ kind: kind === "commands" ? "command" : "agent", name: name.slice(0, -3), files: new Map([[name, content]]), description: frontmatterDescription(content) });
-    }
-  }
-  const skillItems = [...skills.entries()].map(([name, files]): HarnessItem => ({ kind: "skill", name, files, description: frontmatterDescription(files.get("SKILL.md") ?? "") }));
-  return [...skillItems, ...items].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  return harnessItemsFrom(HARNESS_FILES);
 }
 
 export const itemKey = (kind: HarnessItemKind, name: string): string => `${kind}:${name}`;
@@ -100,11 +71,15 @@ export function itemFingerprint(files: ReadonlyMap<string, string>): string {
   return hash.digest("hex");
 }
 
-/** Which shipped version a copy is, byte for byte (stamps aside); null when it was changed or is not ours. */
+/**
+ * Which shipped version a copy is, byte for byte (stamps aside); null when it was changed or is not ours.
+ * An item that did not change between versions has the same fingerprint in each: the newest one counts.
+ */
 export function shippedVersion(kind: HarnessItemKind, name: string, files: ReadonlyMap<string, string>, manifest: HarnessManifest = BUNDLED_MANIFEST): string | null {
   const versions = manifest.items[itemKey(kind, name)]?.versions ?? {};
   const fingerprint = itemFingerprint(files);
-  return Object.entries(versions).find(([, hash]) => hash === fingerprint)?.[0] ?? null;
+  const matches = Object.entries(versions).filter(([, hash]) => hash === fingerprint).map(([version]) => version);
+  return matches.sort(compareVersions).at(-1) ?? null;
 }
 
 /** True when this harness ever shipped an item of this name (a brain's copy can then be ours). */

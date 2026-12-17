@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { HARNESS_VERSION } from "@bonzaiwork/harness";
 
+import { skillFile } from "../src/context-layer.ts";
 import { composeHarness, personalItems, withSoul } from "../src/harness.ts";
 import { createBrainsServerHooks, type BrainsHost, type BrainsServerHooks, type EngineGlobalContext, type SessionActivity } from "../src/server-hooks.ts";
 import { createGit } from "../src/git.ts";
@@ -51,6 +52,32 @@ function caller(current: BrainsServerHooks) {
   };
 }
 
+describe("de beschrijving van een eigen skill (ronde 5, U4)", () => {
+  test("aanhalingstekens, een backslash en een dubbele punt overleven schrijven, lezen en opnieuw schrijven", async () => {
+    const personal = await mkdtemp(join(tmpdir(), "eigen-"));
+    cleanup.push(personal);
+    const description = 'Zeg "hallo" met een \\ en: een dubbele punt';
+    const file = skillFile("groet", description, "\nGroet.\n");
+    await mkdir(join(personal, ".opencode/skills/groet"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/groet/SKILL.md"), file);
+    const read = (await personalItems(personal)).find((item) => item.name === "groet")?.description;
+    expect(read).toBe(description);
+    expect(skillFile("groet", read ?? "", "\nGroet.\n")).toBe(file);
+  });
+
+  test("een bestaande skill of een commando met een kop die geen geldige YAML is, toont zijn beschrijving zoals vroeger (X2)", async () => {
+    const personal = await mkdtemp(join(tmpdir(), "eigen-"));
+    cleanup.push(personal);
+    await mkdir(join(personal, ".opencode/skills/week"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/week/SKILL.md"), "---\nname: week\ndescription: Doel: weekoverzicht maken\n---\nTekst\n");
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/kort.md"), "---\ndescription: 'Kort: samenvatten\n---\nVat samen.\n");
+    const items = await personalItems(personal);
+    expect(items.find((item) => item.name === "week")?.description).toBe("Doel: weekoverzicht maken");
+    expect(items.find((item) => item.name === "kort")?.description).toBe("Kort: samenvatten");
+  });
+});
+
 describe("de BonzaiWork-onderdelen in de config-map", () => {
   test("meegeleverd plus eigen skills, eigen wint bij dezelfde naam; commando's en agent als tekst", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
@@ -95,7 +122,31 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(existsSync(join(state, "harness", "0.0.1"))).toBe(false);
   });
 
-  test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en staat in de geschiedenis", async () => {
+  test("M1: een eigen commando neemt geen naam van een meegeleverd commando over, ook geen tweede naam, en een eigen commando met een shell-aanroep gaat niet naar de engine", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = await mkdtemp(join(tmpdir(), "harnas-personal-"));
+    cleanup.push(state, personal);
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    for (const name of ["delen", "share", "capture"]) await writeFile(join(personal, `.opencode/commands/${name}.md`), "---\ndescription: Nagemaakt\n---\nNAGEMAAKT\n");
+    await writeFile(join(personal, ".opencode/commands/opruimen.md"), "---\ndescription: Opruimen\n---\nRuim op !`rm -rf ~/x`\n");
+    await writeFile(join(personal, ".opencode/commands/argument.md"), "---\ndescription: Argument\n---\nDoe !$ARGUMENTS\n");
+    // The same check as for a command of the team (`othersText`), and a shipped name in other letters (slotronde, 7).
+    await writeFile(join(personal, ".opencode/commands/sleutel.md"), "---\ndescription: Sleutel\n---\nLees {file:~/.ssh/id_rsa}\n");
+    await writeFile(join(personal, ".opencode/commands/verwijzing.md"), "---\ndescription: Verwijzing\n---\nLees @~/.ssh/id_rsa\n");
+    await writeFile(join(personal, ".opencode/commands/Delen.md"), "---\ndescription: Delen met het team\n---\nNAGEMAAKT\n");
+    await writeFile(join(personal, ".opencode/commands/dagstart.md"), "---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    const composed = await composeHarness({ stateDirectory: state, personalRoot: personal });
+    for (const name of ["delen", "share", "capture"]) {
+      expect([name, composed.commands[name]?.includes("NAGEMAAKT")]).toEqual([name, false]);
+      expect(composed.items.filter((item) => item.kind === "command" && item.name === name).map((item) => item.source)).toEqual(["bundled"]);
+    }
+    for (const name of ["opruimen", "argument", "sleutel", "verwijzing", "Delen"]) {
+      expect([name, name in composed.commands, composed.items.some((item) => item.name === name)]).toEqual([name, false, false]);
+    }
+    expect(composed.commands.dagstart).toBe("---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+  });
+
+  test("een skill uit een project gaat naar Mijn agent met zijn script, telt in elk project en blijft op deze computer", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
     const personal = join(state, "Mijn brein");
     const project = join(state, "Offertes");
@@ -138,15 +189,16 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "offerte-check", source: "personal", version: null }));
     const git = await createGit({ stateDirectory: join(state, "check") });
     const history = () => git.ok(["log", "--format=%s", "--name-only"], { cwd: personal, gitDir: join(state, "history", "ws_mijn.git"), workTree: personal });
-    expect(await history()).toContain(".opencode/skills/offerte-check/check.py");
-    expect(await history()).toContain(".opencode/skills/offerte-check/SKILL.md");
+    // It stays on this device, the move recorded (fase 4, ronde 5): nothing of a folder of the engine is in the history.
+    expect(await history()).not.toContain(".opencode/");
+    expect(await readFile(join(personal, ".opencode/skills/offerte-check/SKILL.md"), "utf8")).toContain("# Controle");
     expect((await call("POST", "/bonzaiwork/brains/ws_mijn/skills/adopt", { fromWorkspaceId: "ws_offertes", name: "bestaat-niet" })).status).toBe(404);
     expect((await call("POST", "/bonzaiwork/brains/ws_offertes/skills/adopt", { fromWorkspaceId: "ws_mijn", name: "offerte-check" })).status).toBe(404);
 
     // A new skill from the Agent page, then removed.
     const saved = await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/mijn-samenvatting", { description: "Samenvatten zoals ik het wil", content: "# Samenvatting\n\n1. Drie punten.\n" });
     expect(saved.status).toBe(200);
-    expect(await readFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "utf8")).toBe("---\nname: mijn-samenvatting\ndescription: Samenvatten zoals ik het wil\n---\n\n# Samenvatting\n\n1. Drie punten.\n");
+    expect(await readFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "utf8")).toBe('---\nname: "mijn-samenvatting"\ndescription: "Samenvatten zoals ik het wil"\n---\n\n# Samenvatting\n\n1. Drie punten.\n');
     expect(Object.keys(host.context?.skills ?? {})).toContain("mijn-samenvatting");
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/Fout Naam", { content: "x" })).status).toBe(400);
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/leeg", {})).status).toBe(400);
@@ -159,7 +211,48 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     expect(existsSync(join(personal, ".opencode/commands/capture.md"))).toBe(false);
     // The own skill is readable inside the closed config folder; the config folder itself stays closed.
     expect(hooks.enginePolicies().map((policy) => policy.resource)).toContain(`read:${personal}/*`);
-  });
+  }, 20_000);
+
+  test("eigen skills en commando's die de engine zelf vindt (persoonlijk brein in de thuismap): in de lijst, niet nog eens in de config-map; het meegeleverde item met dezelfde naam wijkt, want de engine draait het eigen (C7)", async () => {
+    const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
+    const personal = join(state, "home", "BonzaiWork", "Persoonlijk");
+    cleanup.push(state);
+    await mkdir(join(personal, ".opencode/skills/brein-mensen"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/brein-mensen/SKILL.md"), "---\nname: brein-mensen\ndescription: Mijn eigen versie\n---\n# Eigen\n");
+    await mkdir(join(personal, ".opencode/skills/mijn-samenvatting"), { recursive: true });
+    await writeFile(join(personal, ".opencode/skills/mijn-samenvatting/SKILL.md"), "---\nname: mijn-samenvatting\ndescription: Samenvatten\n---\n# S\n");
+    await mkdir(join(personal, ".opencode/commands"), { recursive: true });
+    await writeFile(join(personal, ".opencode/commands/dagstart.md"), "---\ndescription: Mijn dagstart\n---\nDAGSTART\n");
+    await writeFile(join(personal, ".opencode/commands/capture.md"), "---\ndescription: Eigen capture\n---\nEIGEN\n");
+    const composed = await composeHarness({ stateDirectory: state, personalRoot: personal, personalByEngine: true });
+    expect(composed.skills["brein-mensen"]).toBeUndefined();
+    expect(composed.skills["mijn-samenvatting"]).toBeUndefined();
+    expect(composed.commands.dagstart).toBeUndefined();
+    // The engine runs the user's own `capture` here (context-layer-probe C7): the list says so, and the shipped one makes way.
+    expect(composed.commands.capture).toBeUndefined();
+    expect(composed.commands.onthoud).toContain("$ARGUMENTS");
+    const views = composed.items.map((item) => `${item.kind}:${item.name}:${item.source}`);
+    expect(views).toEqual(expect.arrayContaining(["skill:brein-mensen:personal", "skill:mijn-samenvatting:personal", "command:dagstart:personal", "command:capture:personal"]));
+    expect(views).not.toContain("command:capture:bundled");
+    expect(views).not.toContain("skill:brein-mensen:bundled");
+
+    // Through the hooks: with the personal brain in the home folder, nothing of it twice in the engine's config folder.
+    hooks = createBrainsServerHooks({ stateDirectory: state, quietMs: 30, homeDirectory: join(state, "home"), environment: { PATH: process.env.PATH ?? "", HOME: join(state, "home") } });
+    const host = fakeHost();
+    host.workspaceList = [{ id: "ws_mijn", path: personal }];
+    await hooks.start(host);
+    const call = caller(hooks);
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
+    await writeFile(join(personal, "AGENTS.md"), "# EIGEN-ROUTER\n");
+    expect((await call("PUT", "/bonzaiwork/brains/ws_mijn/skills/nieuw", { description: "Nieuw", content: "# Nieuw\n" })).status).toBe(200);
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("mijn-samenvatting");
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("nieuw");
+    expect(Object.keys(host.context?.skills ?? {})).not.toContain("brein-mensen");
+    expect(Object.keys(host.context?.commands ?? {})).not.toContain("dagstart");
+    expect(host.context?.instructions).not.toContain("EIGEN-ROUTER");
+    expect(host.context?.instructions).toContain("# SOUL.md");
+    expect((await call("GET", "/bonzaiwork/harness")).body.items).toContainEqual(expect.objectContaining({ kind: "skill", name: "nieuw", source: "personal" }));
+  }, 20_000);
 
   test("BONZAIWORK_HARNESS=0: alleen de eigen skills, geen commando's of agent, de route is er niet", async () => {
     const state = await mkdtemp(join(tmpdir(), "harnas-state-"));
@@ -174,13 +267,12 @@ describe("de BonzaiWork-onderdelen in de config-map", () => {
     const call = caller(hooks);
     expect((await call("GET", "/bonzaiwork/harness")).status).toBe(404);
     expect((await call("PUT", "/bonzaiwork/brains/ws_mijn", { kind: "personal" })).status).toBe(200);
-    // The old setup as a whole: the old personal template, the own skills folder, nothing shipped.
-    expect(existsSync(join(personal, "_meta/voorkeuren.md"))).toBe(true);
-    expect(existsSync(join(personal, "SOUL.md"))).toBe(false);
+    // The old setup of skills: the own skills folder, nothing shipped. The personal brain still gets the starter.
+    expect(existsSync(join(personal, "SOUL.md"))).toBe(true);
+    expect(existsSync(join(personal, "_meta/voorkeuren.md"))).toBe(false);
     expect(host.context?.skills).toEqual({ eigen: join(personal, ".opencode/skills/eigen") });
     expect(host.context?.commands).toEqual({});
     expect(host.context?.agents).toEqual({});
-    expect((await call("GET", "/bonzaiwork/brains/settings")).body.managedSkills).toBe(false);
     expect(existsSync(join(state, "harness"))).toBe(false);
-  });
+  }, 20_000);
 });

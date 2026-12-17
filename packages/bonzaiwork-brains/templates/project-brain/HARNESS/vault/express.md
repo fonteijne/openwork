@@ -1,6 +1,6 @@
 # express — produce a deliverable
 
-**CODE stage:** Express. **Approval gate:** publishing or sending anything outside the brain. Include only source material and output suitable for all repository members. Store the deliverable on a topic branch and merge request; external publication still needs separate human approval.
+**CODE stage:** Express. **Approval gate:** publishing or sending anything outside the brain. Include only source material and output suitable for all repository members. Store the deliverable as a note; it reaches the shared brain only when a member shares it (in BonzaiWork: `/delen`, confirmed on a card). External publication still needs separate human approval.
 
 ## Steps
 

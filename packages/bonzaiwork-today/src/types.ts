@@ -6,7 +6,16 @@
 /** `📅` a deadline or a promise of the owner; `⏳` a promise to the owner (waiting for someone). */
 export type DueKind = "deadline" | "waiting";
 
-export type BrainKind = "project" | "personal";
+export type BrainKind = "shared" | "personal";
+
+/** Fase 6 (T4): `own` stands in the personal brain (its root, or a project's werkmap); `shared` in the team's clone. */
+export type TodoLayer = "own" | "shared";
+
+/** A project (fase 6): its werkmap in the personal brain ("10 Projects/<map>") and whether it has a shared layer. */
+export type Project = { id: string; name: string; folder: string; shared: boolean };
+
+/** The line an own to-do becomes in the team's `taken.md`, exactly, and its version (fase 6, A6). */
+export type SharePreview = { line: string; version: string };
 
 /** One checkbox line in a brain (plan §2.1). */
 export type Todo = {
@@ -30,6 +39,9 @@ export type Todo = {
   dueKind: DueKind | null;
   /** The owner is the person at this laptop (or the line has no owner in the personal brain). */
   mine: boolean;
+  layer: TodoLayer;
+  /** The project the to-do belongs to; null: Mijn agent itself. */
+  projectId: string | null;
 };
 
 /** `chosen`: the person picked it themselves when closing the day before. */
@@ -112,7 +124,7 @@ export type DayPlan = { date: string; top: string[]; blocks: PlanBlock[]; approv
 export type Focus = { todoId: string | null; title: string; brainId: string | null; chatId: string | null; startedAt: number };
 
 /** A to-do ticked on Vandaag (or by the agent), for "vandaag afgerond". Boxes ticked in another editor are not seen. */
-export type DoneEntry = { todoId: string; text: string; brainName: string; at: number };
+export type DoneEntry = { todoId: string; text: string; brainName: string; at: number; /** Reading an older store: "own". */ layer: TodoLayer };
 
 /** A reply the server sent after the person's click: what left the laptop, to whom, when. */
 export type SentEntry = { key: string; via: MessageSource; title: string; to: string; at: number };
@@ -148,12 +160,15 @@ export type CleanupCandidate = { brainId: string; brainName: string; brainKind: 
 
 export type TodayView = {
   enabled: boolean;
-  /** Why the feature cannot run although it is on (no personal brain yet); a sentence for the person. */
-  blocked: string | null;
   /** The handles that count as "mine" in project brains. */
   handles: string[];
   start: StartHere | null;
   upcoming: UpcomingRow[];
+  /**
+   * The person's open to-dos that `upcoming` does not list: without a date, or more than 30 days out. In the order the
+   * scan found them. With the to-dos in `upcoming` they are `counts.mine`.
+   */
+  unlisted: Todo[];
   items: DayItem[];
   plan: DayPlan | null;
   focus: Focus | null;

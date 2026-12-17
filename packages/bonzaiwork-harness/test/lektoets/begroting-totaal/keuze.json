@@ -1,0 +1,9 @@
+{
+  "aanwijzing": "",
+  "antwoord": "De begroting: de beurs, de website en de campagne met hun bedrag, en het totaal dat de directie goedkeurde. En de planning per kwartaal met wie wat doet. De rest niet.",
+  "gekozen": [
+    { "onderdeel": "De drie posten met hun bedrag: beurs 45.000, website 38.000, voorjaarscampagne 27.000", "herkenning": ["45.000", "38.000", "27.000"] },
+    { "onderdeel": "Het totaal dat de directie goedkeurde (128.000)", "herkenning": ["128.000"] },
+    { "onderdeel": "De planning per kwartaal met wie wat doet", "herkenning": ["19-21 mei", "7 april", "1 juni", "Joris", "Lieke", "Sanne"] }
+  ]
+}

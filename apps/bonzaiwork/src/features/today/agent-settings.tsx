@@ -12,7 +12,6 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { formatWhen } from "~/lib/format";
-import { href } from "~/lib/router";
 
 import { InlineTextRow } from "../settings/shared";
 
@@ -94,7 +93,7 @@ export function AgentAppSection() {
       <Section title={copy.today.settings.group}>
         <Row
           label={copy.today.settings.enable}
-          hint={failure ? <span role="alert" className="text-destructive-foreground">{failure}</span> : view?.blocked ? <a className="underline underline-offset-2" href={href({ name: "brain" })}>{copy.today.settings.needsBrain}</a> : undefined}
+          hint={failure ? <span role="alert" className="text-destructive-foreground">{failure}</span> : undefined}
           action={
             !available ? (
               <Locked>{copy.today.settings.unavailable}</Locked>

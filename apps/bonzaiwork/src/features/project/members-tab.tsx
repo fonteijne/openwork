@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { ArrowRight, BookOpen, Lock, UserPlus } from "lucide-react";
+import { BookOpen, Lock, UserPlus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { useBrain, useBrainAuthor, useMembers } from "~/backend/queries";
@@ -10,7 +10,7 @@ import { Chip } from "~/components/ui/chip";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { href } from "~/lib/router";
+import { href, navigate } from "~/lib/router";
 
 import { BrainLine } from "../brain/brain-line";
 import { ProjectSection } from "./details";
@@ -18,6 +18,7 @@ import { PROJECT_COLUMN } from "./frame";
 import { VisibilityPills } from "./settings-rows";
 
 const text = copy.ui2.project.members;
+const teamKnowledge = copy.ui2.project.teamKnowledge;
 const visibility = copy.ui2.project.visibility;
 
 function MemberRow(props: { member: Member }) {
@@ -60,23 +61,6 @@ function AddMembersRow() {
   );
 }
 
-function LinkRow(props: { title: string; body: string; target: string; icon: ReactNode }) {
-  return (
-    <li className="border-b border-border">
-      <a href={props.target} className="group flex min-h-16 items-center gap-4 rounded-lg py-3 ps-1 pe-2 outline-none transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-soft text-muted-foreground [&_svg]:size-4" aria-hidden="true">
-          {props.icon}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-lg font-medium text-foreground">{props.title}</span>
-          <span className="text-sm text-muted-foreground">{props.body}</span>
-        </span>
-        <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      </a>
-    </li>
-  );
-}
-
 /**
  * Leden (spec §10.2): who sees the project ("Alleen jij" / "Delen met team", the team choice locked
  * where the backend cannot share), the members with their role, and the brain's share and join flows.
@@ -89,7 +73,7 @@ export function MembersTab(props: { project: Project }) {
   const brain = useBrain(props.project.id);
   const labelId = useId();
   const brainHref = href({ name: "project-settings", projectId: props.project.id, group: "brein" });
-  const youName = author.data?.author?.name ?? author.data?.suggested?.name ?? text.you;
+  const youName = author.data?.author?.name ?? text.you;
 
   let list: ReactNode;
   if (!backend.capabilities.members) {
@@ -134,6 +118,10 @@ export function MembersTab(props: { project: Project }) {
 
           {backend.capabilities.brains ? (
             <ProjectSection title={text.brainTitle}>
+              {/* The second of the two things (besluit C3): its own name and one line. */}
+              <p className="mb-3 text-base text-muted-foreground" data-testid="members-team-knowledge-line">
+                {brain ? teamKnowledge.on(props.project.name) : teamKnowledge.off}
+              </p>
               {brain ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <BrainLine projectId={props.project.id} />
@@ -142,10 +130,12 @@ export function MembersTab(props: { project: Project }) {
                   </a>
                 </div>
               ) : (
-                <ul className="flex flex-col border-t border-border">
-                  <LinkRow title={text.brainShare} body={text.brainShareBody} target={brainHref} icon={<BookOpen />} />
-                  <LinkRow title={text.brainJoin} body={text.brainJoinBody} target={brainHref} icon={<UserPlus />} />
-                </ul>
+                <div className="border-t border-border pt-4">
+                  <Button variant="secondary" onClick={() => navigate({ name: "project-settings", projectId: props.project.id, group: "brein" })} data-testid="members-add-team-knowledge">
+                    <BookOpen />
+                    {text.brainAdd}
+                  </Button>
+                </div>
               )}
             </ProjectSection>
           ) : null}

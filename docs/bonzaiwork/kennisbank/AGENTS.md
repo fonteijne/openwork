@@ -1,8 +1,8 @@
 # Kennisbank BonzaiWork
 
 Hoe BonzaiWork in elkaar zit en waarom: de architectuur en de besluiten die we nemen, als
-**OKF-bundel** (Open Knowledge Format v0.2), in dezelfde vorm als de kennis in een brein
-([`project-breinen-plan.md` §6](../project-breinen-plan.md#6-wat-er-in-een-brein-staat-kennis-in-okf-acties-in-icm)).
+**OKF-bundel** (Open Knowledge Format v0.2). Een brein in het product volgt die vorm niet meer
+([besluit](knowledge/besluiten/breinen/okf-en-icm.md)); deze kennisbank wel.
 De plannen en onderzoeken in `docs/bonzaiwork/` blijven de uitgebreide bron; deze bundel is de
 korte, doorzoekbare laag erboven.
 

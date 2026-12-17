@@ -69,7 +69,13 @@ export function Field(props: {
   );
 }
 
-export type SecretInputHandle = { take(): string; focus(): void; clear(): void };
+export type SecretInputHandle = {
+  take(): string;
+  /** Whether anything is typed; says nothing else about the value and leaves it in the field. */
+  has(): boolean;
+  focus(): void;
+  clear(): void;
+};
 
 /**
  * A key field that never renders its value back into React state, so the key
@@ -87,6 +93,7 @@ export type SecretInputProps = {
   /** `md` (default) the compact pill; `lg` the 48px soft field next to `Input size="lg"`. */
   size?: ControlSize;
   onPresenceChange?: (present: boolean) => void;
+  /** Enter in the field; by default it submits the surrounding form. */
   onSubmit?: () => void;
 };
 
@@ -101,6 +108,9 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
         if (input.current) input.current.value = "";
         props.onPresenceChange?.(false);
         return value;
+      },
+      has() {
+        return (input.current?.value.trim().length ?? 0) > 0;
       },
       focus() {
         input.current?.focus();
@@ -132,7 +142,9 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
-              props.onSubmit?.();
+              // Without its own handler, Enter sends the form the field sits in (a disabled button is no obstacle).
+              if (props.onSubmit) props.onSubmit();
+              else event.currentTarget.form?.requestSubmit();
             }
           }}
         />

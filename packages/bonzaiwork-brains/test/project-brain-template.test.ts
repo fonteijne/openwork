@@ -41,50 +41,52 @@ describe("projectbrein-sjabloon", () => {
     }
   });
 
+  test("H1: geen instructie of werkwijze voor de AI laat een programma uit de repository draaien; de validator staat alleen in de README, voor een beheerder buiten BonzaiWork", () => {
+    const forAi = [...starter].filter(([path]) => path.endsWith(".md") && path !== "README.md" && !path.startsWith(".gitlab/"));
+    expect(forAi.length).toBeGreaterThan(10);
+    for (const [path, content] of forAi) {
+      expect([path, /python3?\b|unittest|validate\.py/.test(content)]).toEqual([path, false]);
+    }
+    const readme = starter.get("README.md") ?? "";
+    expect(readme).toContain("BonzaiWork never runs the validator");
+  });
+
   test("een lege map krijgt het sjabloon zoals het is, ook wat geen Markdown is", async () => {
     scratch = await mkdtemp(join(tmpdir(), "project-brain-"));
-    const result = await applyTemplate(scratch, { kind: "project", name: "Sales", description: "Kennis van sales.", now: new Date("2026-12-04T10:00:00Z") });
+    const result = await applyTemplate(scratch, "project");
     expect(result).toEqual({ written: [...starter.keys()].sort(), extendedAgents: false, template: projectBrainTemplateLabel() });
     expect(await listFiles(scratch)).toEqual([...starter.keys()].sort());
     for (const [path, content] of starter) expect(await readFile(join(scratch, path), "utf8")).toBe(content);
-    // No OKF bundle and no placeholders filled in: the starter stays neutral.
-    expect(await readFile(join(scratch, "AGENTS.md"), "utf8")).not.toContain("Sales");
-    expect((await applyTemplate(scratch, { kind: "project", name: "Sales", description: "", now: new Date() })).written).toEqual([]);
+    expect((await applyTemplate(scratch, "project")).written).toEqual([]);
   });
 
   test("een eigen AGENTS.md blijft en krijgt de router van het sjabloon eronder, één keer", async () => {
     scratch = await mkdtemp(join(tmpdir(), "project-brain-"));
     await writeFile(join(scratch, "AGENTS.md"), "# Marketing\n\nEigen regels.\n");
     await writeFile(join(scratch, ".gitignore"), "eigen/\n");
-    const result = await applyTemplate(scratch, { kind: "project", name: "Marketing", description: "", now: new Date() });
+    const result = await applyTemplate(scratch, "project");
     expect(result.extendedAgents).toBe(true);
     expect(result.written).not.toContain("AGENTS.md");
     expect(result.written).not.toContain(".gitignore");
     expect(await readFile(join(scratch, "AGENTS.md"), "utf8")).toBe(`# Marketing\n\nEigen regels.\n\n${starter.get("AGENTS.md")}`);
     expect(await readFile(join(scratch, ".gitignore"), "utf8")).toBe("eigen/\n");
-    expect((await applyTemplate(scratch, { kind: "project", name: "Marketing", description: "", now: new Date() })).extendedAgents).toBe(false);
+    expect((await applyTemplate(scratch, "project")).extendedAgents).toBe(false);
   });
 
-  test("inrichten deelt het hele sjabloon in één commit; een collega krijgt dezelfde mappen", async () => {
+  test("een lege repository wordt bij het ophalen ingericht: het hele sjabloon in één commit, en dat is het enige wat verstuurd wordt", async () => {
     world = await createWorld({ empty: true });
-    const anna = await world.user("Anna");
-    const setUp = await anna.sync.setUp({ name: "Sales", description: "" });
-    expect(setUp.written).toEqual([...starter.keys()].sort());
-    expect(setUp.status).toMatchObject({ state: "synced", unshared: [] });
+    const anna = await world.layer("Anna");
+    expect(await anna.sync.status()).toMatchObject({ kind: "shared", state: "synced", ahead: 0, behind: 0, unshared: [] });
     const shared = (await world.git.ok(["ls-tree", "-r", "--name-only", "-z", "main"], { cwd: world.bare })).split("\0").filter(Boolean).sort();
     expect(shared).toEqual([...starter.keys()].sort());
     expect(await world.git.ok(["show", "main:HARNESS/harness/validate.py"], { cwd: world.bare })).toBe(starter.get("HARNESS/harness/validate.py") ?? "");
-    expect(await world.git.ok(["log", "-1", "--format=%B", "main"], { cwd: world.bare })).toBe(`Brein ingericht\n\nSjabloon: ${projectBrainTemplateLabel()}\nVia BonzaiWork\n\n`);
-    const bram = await world.user("Bram");
+    expect(await world.git.ok(["log", "-1", "--format=%an|%B", "main"], { cwd: world.bare })).toBe(`Anna|Brein ingericht\n\nSjabloon: ${projectBrainTemplateLabel()}\nVia BonzaiWork\n\n`);
+    // One commit on one branch: nothing else went to the team.
+    expect((await world.git.ok(["rev-list", "--all", "--count"], { cwd: world.bare })).trim()).toBe("1");
+    expect((await world.git.ok(["for-each-ref", "--format=%(refname)"], { cwd: world.bare })).trim()).toBe("refs/heads/main");
+    // A colleague fetches a brain of the template now, with the same folders.
+    const bram = await world.layer("Bram");
     expect(await listFiles(bram.path)).toEqual([...starter.keys()].sort());
-  });
-
-  test("BONZAIWORK_PROJECT_BRAIN_TEMPLATE=0: het oude teamsjabloon", async () => {
-    world = await createWorld({ empty: true });
-    const anna = await world.user("Anna", { legacyProjectTemplate: true });
-    const setUp = await anna.sync.setUp({ name: "Sales", description: "Wat sales weet." });
-    expect(setUp.written).toContain("_meta/schema.md");
-    expect(setUp.written).not.toContain("_system/Registry.md");
-    expect(await world.git.ok(["log", "-1", "--format=%B", "main"], { cwd: world.bare })).toBe("Brein ingericht\n\nVia BonzaiWork\n\n");
-  });
+    expect((await world.git.ok(["rev-list", "--all", "--count"], { cwd: world.bare })).trim()).toBe("1");
+  }, 20_000);
 });

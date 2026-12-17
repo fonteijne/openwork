@@ -52,9 +52,9 @@
 | Nieuw gesprek | `#/nieuw[/:project]` | — | grote composer met projectkeuze |
 | Gesprekken | `#/gesprekken`, `#/gesprekken/:id` | — | opgenomen overleggen: lijst, en per gesprek het verslag, het transcript, "gecontroleerd" en een project koppelen |
 | Projecten | `#/projecten` | — | alle projecten met klant, status en acties; nieuw project |
-| Nieuw project | dialoogvenster | 05 | naam, klant, zichtbaarheid en (als het project er een nodig heeft) de key; onder "Meer opties" breinbron ("Begin vanuit"), starter, map, model en instructies |
+| Nieuw project | dialoogvenster | 05 | naam, klant, zichtbaarheid en (als het project er een nodig heeft) de key; onder "Meer opties" de bron ("Begin vanuit": "Leeg project" of "Van je team", met teamkennis), starter, model en instructies; een map kiezen kan niet meer, de werkmap staat in je persoonlijke brein |
 | Project: Sessies | `#/p/:id` | 01 | projectband, tabbladen, composer met suggesties, recente documenten en sessies |
-| Project: overige tabbladen | `#/p/:id/{gesprekken,bestanden,updates,leden,links,instellingen}` | — | gesprekken, bestanden, activiteit en routines, leden en zichtbaarheid, links, en instellingen (Project, Agent, Toegang, Brein, Technisch) |
+| Project: overige tabbladen | `#/p/:id/{gesprekken,bestanden,updates,leden,links,instellingen}` | — | gesprekken, bestanden, activiteit en routines, leden en zichtbaarheid, links, en instellingen (Project, Agent, Toegang, Teamkennis, Technisch) |
 | Sessie | `#/p/:id/c/:sessie` | 02, 03, 04 | kruimelpad, Antwoord en Bronnen, documentpaneel naast het antwoord, sessiemenu (model, werkwijze, uitvoermodus, info, archiveren) |
 | Instellingen | `#/instellingen[/:groep]` | — | app-instellingen; Agent heet nu "Agent (Voor jou en Taken)" en heeft een regel naar Routines |
 | Jouw agent, Routines | `#/brein`, `#/routines` | — | bestaande pagina's in de nieuwe opmaak, bereikbaar via het gebruikersmenu |
@@ -74,7 +74,7 @@ nieuwe plek uit.
 | Details-kolom naast een chat | Bronnen-tab en "Sessie-info" in het sessiemenu; Updates in het project |
 | Tabblad Werk | tabblad Sessies (projecthome) |
 | Tabblad Routines | tabblad Updates |
-| Tabblad Brein | Instellingen › Brein |
+| Tabblad Brein | Instellingen › Teamkennis |
 | Help-menu | gebruikersmenu onder in de zijbalk |
 | Onderste tabbalk op telefoons | uitschuifbare zijbalk |
 

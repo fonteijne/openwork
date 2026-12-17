@@ -1,3 +1,4 @@
+# Runs after a push. A failing pipeline does not undo a share and a pipeline is not required to share.
 stages:
   - validate
 

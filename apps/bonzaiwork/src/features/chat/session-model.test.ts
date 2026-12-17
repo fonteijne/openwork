@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Message, ToolPart } from "~/backend/types";
+import type { Message, ProjectFile, ToolPart } from "~/backend/types";
 
 import {
   deliveredDocuments,
@@ -8,7 +8,6 @@ import {
   documentTitle,
   documentTypeKey,
   effectiveChoice,
-  firstName,
   insertMention,
   latestDocument,
   mentionAt,
@@ -40,6 +39,10 @@ describe("document titles and types", () => {
   it("drops the leading heading for the panel body", () => {
     expect(withoutLeadingHeading("# Titel\n\n## Deel\nTekst")).toBe("## Deel\nTekst");
     expect(withoutLeadingHeading("## Deel\nTekst")).toBe("## Deel\nTekst");
+    // A16: the block of fields at the top of a note is not text to read, and the title under it still counts.
+    expect(withoutLeadingHeading("---\ntype: meeting\ndate: 2026-12-01\n---\n# Overleg\n\nTekst")).toBe("Tekst");
+    expect(documentTitle("x/overleg.md", "---\ntype: meeting\n---\n# Overleg\n")).toBe("Overleg");
+    expect(withoutLeadingHeading("Tekst\n---\nmeer")).toBe("Tekst\n---\nmeer");
   });
 
   it("summarises with the first real paragraph", () => {
@@ -105,23 +108,15 @@ describe("the @ mention", () => {
   });
 
   it("ranks files by how the name matches, newest first without a query", () => {
-    const files = [
-      { path: "notities/kickoff.md", bytes: 1, updatedAt: 1 },
-      { path: "onderzoek/interviews.md", bytes: 1, updatedAt: 3 },
-      { path: "kick/overzicht.md", bytes: 1, updatedAt: 2 },
+    const files: ProjectFile[] = [
+      { path: "notities/kickoff.md", bytes: 1, updatedAt: 1, layer: "own" },
+      { path: "onderzoek/interviews.md", bytes: 1, updatedAt: 3, layer: "own" },
+      { path: "kick/overzicht.md", bytes: 1, updatedAt: 2, layer: "own" },
     ];
     expect(mentionFiles(files, "").map((file) => file.path)).toEqual(["onderzoek/interviews.md", "kick/overzicht.md", "notities/kickoff.md"]);
     expect(mentionFiles(files, "kick").map((file) => file.path)).toEqual(["notities/kickoff.md", "kick/overzicht.md"]);
     expect(mentionFiles(files, "ntv").map((file) => file.path)).toEqual(["onderzoek/interviews.md"]);
     expect(mentionFiles(files, "", 1)).toHaveLength(1);
-  });
-});
-
-describe("first names", () => {
-  it("keeps the first word", () => {
-    expect(firstName("Sanne de Vries")).toBe("Sanne");
-    expect(firstName("  ")).toBeNull();
-    expect(firstName(null)).toBeNull();
   });
 });
 

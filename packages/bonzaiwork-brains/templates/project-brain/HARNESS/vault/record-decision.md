@@ -1,6 +1,6 @@
 # record-decision — write or supersede an ADR
 
-**CODE stage:** Distill. **Writes:** `<Project>/Resources/ADRs/ADR-NNNN <Title>.md` or unowned repository-wide `30 Resources/ADRs/ADR-NNNN <Title>.md`. **Approval gate:** accepting a decision. Commit on a topic branch and submit through the shared review process.
+**CODE stage:** Distill. **Writes:** `<Project>/Resources/ADRs/ADR-NNNN <Title>.md` or unowned repository-wide `30 Resources/ADRs/ADR-NNNN <Title>.md`. **Approval gate:** accepting a decision. The decision reaches the shared brain only when a member shares it (in BonzaiWork: `/delen`, confirmed on a card).
 
 A meeting records that a decision was made (evidence). An ADR is the curated, citable decision (stock).
 

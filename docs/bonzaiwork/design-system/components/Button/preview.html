@@ -1,0 +1,22 @@
+<!-- @dsCard group="Actions" height=120 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Button — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+  h('div', {className:'bw-pv-row'},
+    h(B.Button, {variant:'primary'}, 'Allow'),
+    h(B.Button, {variant:'secondary'}, 'Always allow'),
+    h(B.Button, {variant:'ghost'}, 'Deny')),
+  h('div', {className:'bw-pv-row'},
+    h(B.Button, {variant:'inline'}, 'Open beside reply'),
+    h(B.Button, {variant:'quiet'}, 'Copy'),
+    h(B.Button, {variant:'primary', disabled:true}, 'Confirm choice')))
+  );
+</script>
+</body>
+</html>

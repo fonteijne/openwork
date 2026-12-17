@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Flag, Hourglass, ListChecks, MoonStar, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, startModel, useBrains, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
-import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView } from "~/backend/types";
+import { projectHasKey, startModel, usePersonalBrain, useProjects, useRefreshToday, useStatus } from "~/backend/queries";
+import type { CleanupCandidate, DayClose, DayPlan, DoneEntry, Focus, Project, SentEntry, StartHere, TodayChatStart, Todo, TodayView, TodoLayer } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -22,7 +22,10 @@ import { href, navigate } from "~/lib/router";
 
 import { sendFirstMessage } from "../chat/first-message";
 import { SectionHeading } from "../home/attention-section";
-import { FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
+import { useTick, useTickFailure } from "../tasks/tick";
+import { TeamTickFailed, TeamTickState } from "../tasks/team-tick-state";
+import { useTodayAction } from "./today-action";
+import { addTargets, FOCUS_BLOCK_MINUTES, focusMinutes, formatDay, startProject } from "./model";
 
 /**
  * The personal agent's own sections (docs/bonzaiwork/persoonlijke-agent-plan.md §4), on Voor jou and
@@ -53,45 +56,50 @@ function useStartChat() {
   };
 }
 
-/** One busy flag; a failure is a toast in the server's own sentence. */
-export function useTodayAction() {
-  const refresh = useRefreshToday();
-  const [busy, setBusy] = useState(false);
-  const act = async (task: () => Promise<unknown>, done?: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await task();
-      if (done) toast(done);
-      await refresh();
-    } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
-    } finally {
-      setBusy(false);
-    }
+/**
+ * The project a to-do belongs to (`projectId`), else Mijn agent; the same for an own to-do and one of
+ * the team. One for the to-do's line and the card Start hier.
+ */
+function brainOf(todo: Todo, projects: ReadonlyMap<string, Project>): { icon: ReactNode; name: string } {
+  const project = todo.projectId === null ? undefined : projects.get(todo.projectId);
+  return {
+    icon: project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null,
+    name: project?.name ?? (todo.projectId === null ? copy.today.add.personalBrain : todo.brainName),
   };
-  return { busy, act };
 }
 
-/** The brain a to-do lives in. `inherit` takes the surrounding colour (a quiet second line). */
+/** The brain's name with its icon; `inherit` takes the surrounding colour (a quiet second line). */
 export function BrainName(props: { todo: Todo; projects: ReadonlyMap<string, Project>; tone?: "inherit" }) {
-  const project = props.projects.get(props.todo.brainId);
+  const brain = brainOf(props.todo, props.projects);
   return (
     <span className={props.tone === "inherit" ? undefined : "text-foreground"}>
-      {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" className="me-1.5 inline-flex size-4 align-[-3px] [&_svg]:size-2.5" /> : null}
-      {project?.name ?? props.todo.brainName}
+      {brain.icon}
+      {brain.name}
     </span>
   );
+}
+
+/**
+ * "Klaar" on a card for one to-do (Start hier, the focus line), through the one tick of Taken (A2):
+ * `layer` null is a to-do the overview does not hold, and waits like one of the team (A1).
+ */
+function useDone(todo: { todoId: string; text: string; layer: TodoLayer | null }) {
+  const action = useTodayAction();
+  const ticking = useTick(action);
+  const tick = ticking.ticks[todo.todoId] ?? null;
+  const failure = useTickFailure(todo.todoId);
+  const done = () => ticking.tick(todo, true);
+  return { busy: action.busy, act: action.act, tick, failure, done, undo: () => ticking.undo(todo.todoId), dismiss: () => ticking.dismiss(todo.todoId) };
 }
 
 // ---------------------------------------------------------------------------
 // "Je was bezig met …": the way back after a distraction
 // ---------------------------------------------------------------------------
 
-export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project> }) {
+export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, Project>; /** The to-do of the focus, when the list still has it: its group decides how "Klaar" goes. */ todo?: Todo | null }) {
   const backend = useBackend();
-  const { busy, act } = useTodayAction();
   const { focus } = props;
+  const { busy, act, tick, failure, done, undo, dismiss } = useDone({ todoId: focus.todoId ?? "", text: focus.title, layer: props.todo?.layer ?? null });
   const project = focus.brainId ? props.projects.get(focus.brainId) : undefined;
   // How long already: time is hard to feel, so the line shows it and says when a block is over.
   const [now, setNow] = useState(() => Date.now());
@@ -106,15 +114,19 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
       {project ? <ProjectIcon icon={project.icon} color={project.color} size="sm" /> : null}
       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{copy.today.focus(focus.title)}</span>
       <span className={cn("shrink-0 text-sm tabular-nums", over ? "font-medium text-warning-foreground" : "text-muted-foreground")} data-testid="today-focus-time">
-        {over ? `${copy.today.focusMinutes(minutes)} · ${copy.today.focusBreak}` : copy.today.focusMinutes(minutes)}
+        {over ? copy.today.focusOver(minutes) : copy.today.focusMinutes(minutes)}
       </span>
       {project && focus.chatId ? (
         <a href={href({ name: "project", projectId: project.id, chatId: focus.chatId })} className="font-medium text-foreground underline underline-offset-2">
           {copy.attention.openChat}
         </a>
       ) : null}
-      {focus.todoId ? (
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act(() => backend.today.setDone(focus.todoId ?? "", true), copy.today.doneToast)}>
+      {focus.todoId && tick ? (
+        <TeamTickState tick={tick} onUndo={undo} />
+      ) : focus.todoId && failure ? (
+        <TeamTickFailed failure={failure} projectId={props.todo?.projectId ?? null} onRetry={done} onDismiss={dismiss} />
+      ) : focus.todoId ? (
+        <Button variant="secondary" size="sm" disabled={busy} onClick={done}>
           {copy.today.done}
         </Button>
       ) : null}
@@ -131,7 +143,7 @@ export function FocusLine(props: { focus: Focus; projects: ReadonlyMap<string, P
 
 export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; projects: ReadonlyMap<string, Project> }) {
   const backend = useBackend();
-  const brains = useBrains();
+  const personal = usePersonalBrain();
   const refresh = useRefreshToday();
   const [text, setText] = useState("");
   const [brainId, setBrainId] = useState(PERSONAL);
@@ -139,8 +151,8 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const shared = (brains.data ?? []).filter((brain) => brain.status.kind === "project" && props.projects.has(brain.projectId));
-  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...shared.map((brain) => ({ value: brain.projectId, label: props.projects.get(brain.projectId)?.name ?? brain.projectId }))];
+  // Always the own list (fase 6): Mijn agent, or a project's; the server refuses a project without one.
+  const items = [{ value: PERSONAL, label: copy.today.add.personalBrain }, ...addTargets(props.projects, personal?.projectId ?? null).map((project) => ({ value: project.id, label: project.name }))];
 
   const save = async () => {
     setTried(true);
@@ -148,7 +160,7 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
     setBusy(true);
     setFailure(null);
     try {
-      await backend.today.addTodo({ text: text.trim(), brainId: brainId === PERSONAL ? null : brainId, due: due || null });
+      await backend.today.addTodo({ text: text.trim(), projectId: brainId === PERSONAL ? null : brainId, due: due || null });
       toast(copy.today.added);
       setText("");
       setDue("");
@@ -188,7 +200,7 @@ export function AddTodoDialog(props: { open: boolean; onOpenChange: (open: boole
         <Field size="lg" label={copy.today.add.what} error={failure ?? (tried && !text.trim() ? copy.today.add.required : null)}>
           {(id, describedBy) => <Input size="lg" id={id} aria-describedby={describedBy} value={text} onChange={(event) => setText(event.target.value)} autoFocus data-testid="today-add-text" />}
         </Field>
-        <Field size="lg" label={copy.today.add.brain} hint={brainId === PERSONAL ? undefined : copy.today.add.shared}>
+        <Field size="lg" label={copy.today.add.brain}>
           {(id) => <Select id={id} label={copy.today.add.brain} value={brainId} onValueChange={(value) => setBrainId(value ?? PERSONAL)} items={items} className={cn(CONTROL_LG, "h-12 rounded-lg pointer-coarse:h-12")} />}
         </Field>
         <Field size="lg" label={copy.today.add.date} optional>
@@ -263,7 +275,6 @@ export function CleanupRow(props: { candidate: CleanupCandidate }) {
 function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Project>; isFocal: boolean }) {
   const backend = useBackend();
   const startChat = useStartChat();
-  const { busy, act } = useTodayAction();
   const { todo } = props.start;
 
   const begin = () =>
@@ -275,8 +286,10 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       toast(copy.today.started);
       navigate({ name: "project", projectId: started.project.id, chatId: started.chatId });
     });
-  const done = () => void act(() => backend.today.setDone(todo.id, true), copy.today.doneToast);
-  const skip = props.start.skipsLeft > 0 ? () => void act(() => backend.today.skip(todo.id)) : undefined;
+  const { busy, act, tick, failure, done, undo, dismiss } = useDone({ todoId: todo.id, text: todo.text, layer: todo.layer });
+  const brain = brainOf(todo, props.projects);
+  const due = todo.due ? (todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(todo.due)) : copy.today.due(formatDay(todo.due))) : null;
+  const skip = props.start.skipsLeft > 0 && !tick ? () => void act(() => backend.today.skip(todo.id)) : undefined;
 
   return (
     <Callout
@@ -291,8 +304,9 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
       title={todo.text}
       state={
         <>
-          <BrainName todo={todo} projects={props.projects} /> · {props.start.why ?? copy.today.reasons[props.start.reason]}
-          {todo.due ? <span className="whitespace-nowrap"> · {todo.dueKind === "waiting" ? copy.today.waitingUntil(formatDay(todo.due)) : copy.today.due(formatDay(todo.due))}</span> : null}
+          {/* One line from the copy (B1.6); a to-do of the team says so, as ticking it goes to the team (A56). */}
+          {brain.icon}
+          {copy.today.startState(brain.name, todo.layer === "shared", props.start.why ?? copy.today.reasons[props.start.reason], due)}
           {props.start.firstStep ? <span className="mt-1 block text-foreground">{copy.today.firstStep(props.start.firstStep)}</span> : null}
         </>
       }
@@ -302,9 +316,15 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
             {copy.today.start}
             <Kbd>⏎</Kbd>
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={done}>
-            {copy.today.done}
-          </Button>
+          {tick ? (
+            <TeamTickState tick={tick} onUndo={undo} />
+          ) : failure ? (
+            <TeamTickFailed failure={failure} projectId={todo.projectId} onRetry={done} onDismiss={dismiss} />
+          ) : (
+            <Button variant="secondary" disabled={busy} onClick={done}>
+              {copy.today.done}
+            </Button>
+          )}
           {skip ? (
             <Button variant="ghost" disabled={busy} onClick={skip} data-testid="today-skip">
               {copy.today.notNow}
@@ -327,8 +347,6 @@ export function StartSection(props: {
   isFocal: boolean;
   /** Off on Taken, where "Taak toevoegen" stands in the page header. */
   showAdd?: boolean;
-  /** Off on Taken, where the buckets below carry their own counts. */
-  showCount?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const { view } = props;
@@ -337,7 +355,6 @@ export function StartSection(props: {
       <SectionHeading
         id="home-start"
         title={copy.today.startHere}
-        count={props.showCount === false ? undefined : view.counts.mine || undefined}
         trailing={
           <>
             {view.done.length ? (
@@ -365,18 +382,6 @@ export function StartSection(props: {
       </div>
       {props.showAdd === false ? null : <AddTodoDialog open={adding} onOpenChange={setAdding} projects={props.projects} />}
     </section>
-  );
-}
-
-/** The feature is on but cannot run yet (no personal brain): what is true, and where to fix it (C6). */
-export function TodayBlocked(props: { reason: string }) {
-  return (
-    <p className="text-base text-muted-foreground" data-testid="today-blocked">
-      {props.reason}{" "}
-      <a className="font-medium text-foreground underline underline-offset-2" href={href({ name: "brain" })}>
-        {copy.today.blockedOpenBrain}
-      </a>
-    </p>
   );
 }
 
@@ -412,7 +417,7 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
       label={copy.today.close.title}
       icon={<MoonStar />}
       title={copy.today.close.title}
-      state={`${copy.today.close.done(props.done.length)} · ${copy.today.close.carries(close.open.length)}`}
+      state={copy.today.close.state(props.done.length, close.open.length)}
       actions={
         <Button variant={props.isFocal ? "primary" : "secondary"} disabled={busy} onClick={finish} data-testid="today-close-button">
           {copy.today.close.button}

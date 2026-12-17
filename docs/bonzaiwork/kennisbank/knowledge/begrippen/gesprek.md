@@ -1,29 +1,39 @@
 ---
 type: Glossary Term
 title: "Gesprek"
-description: "Een opgenomen overleg met transcript en verslag, eventueel gekoppeld aan een project; in de code een recording. Live nog op slot."
-tags: [begrippen, gesprekken, meetings]
+description: "Een gesprek met de agent binnen een project (was sessie en chat); in de code nog Chat, in het adres #/sessies en in de engine een session die bij precies één workspace hoort. Een opgenomen vergadering heet opname."
+tags: [begrippen, gesprekken, ui]
 sources:
   - id: uiv2
     resource: ../references/ui-v2.md
     title: "De nieuwe UI (v2)"
-  - id: routes
-    resource: ../references/ontbrekende-server-routes.md
-    title: "Ontbrekende server-routes"
-generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
+  - id: contract
+    resource: ../references/frontend-contract.md
+    title: "Frontend-contract"
+  - id: app
+    resource: ../references/app-readme.md
+    title: "README van de BonzaiWork-app"
+  - id: afwijkingen
+    resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
+    title: "Delen op verzoek: afwijkingen tijdens de bouw"
+generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
 status: draft
 ---
 # Gesprek
 
-Een opgenomen overleg met transcript en verslag. Je ziet ze op Gesprekken (`#/gesprekken`) en in het projecttabblad
-Gesprekken; per gesprek het verslag, het transcript, "gecontroleerd" en een project koppelen.[^uiv2]
+Een gesprek met de agent. Het hoort bij één project: in de engine is het een **session**, die via zijn "home" bij
+precies één workspace hoort. Een **groep** is een optionele indeling van gesprekken in een project (session
+group).[^contract] In de app heet het sinds fase 7 overal gesprek: "Nieuw gesprek", "Recente gesprekken", het tabblad
+Gesprekken van een project.[^afwijkingen]
 
-- In de code heet een gesprek `recording` (`Recording`, `capabilities.recordings`).[^routes]
-- Live staat het op slot tot de server opnames ondersteunt; de demo heeft voorbeeldgesprekken.[^routes]
-- Niet hetzelfde als een [sessie](sessie.md), ook al start de knop "Nieuw gesprek" een sessie.[^uiv2]
+- Open gesprekken staan als tabbladen bovenin; het × sluit alleen het tabblad.[^uiv2]
+- In de code heet een gesprek nog `Chat` (`chatId`, `chats.*`) en in het adres `#/sessies` en `#/p/:id/c/:chatId`.[^app]
+- Een opgenomen vergadering is geen gesprek maar een [opname](opname.md).
 
-Zie [Een sessie is een gesprek met de AI, een gesprek is een opgenomen overleg](../besluiten/functies/sessie-en-gesprek.md)
-en, voor de transcriptie, [Transcriptie via Whisper in LiteLLM](../besluiten/platform/transcriptie-via-litellm.md).
+Zie [Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md). Oude namen: [Sessie](sessie.md) en
+[Chat](chat.md).
 
-[^uiv2]: UI v2, "Besluiten" (V2-2) en "Schermen".
-[^routes]: Ontbrekende server-routes, "Gesprekken (opnames met transcript en verslag)".
+[^uiv2]: UI v2, "Besluiten" (V2-4).
+[^contract]: Frontend-contract §2.
+[^app]: App-README, inleiding.
+[^afwijkingen]: Afwijkingen, P51 (fase 7).

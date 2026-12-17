@@ -1,0 +1,17 @@
+<!-- @dsCard group="Composer" height=260 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Composer — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+  h(B.Composer, {model:'Auto', effort:'Explorer'}),
+  h(B.Composer, {value:'Kun je in mymind opzoeken welke referenties we voor de promptbalk hadden?', mcps:[{name:'mymind', state:'disconnected'}, {name:'Figma', state:'connected'}]}),
+  h(B.Composer, {running:true, value:'Zet ook de contrastcheck erbij…'}))
+  );
+</script>
+</body>
+</html>

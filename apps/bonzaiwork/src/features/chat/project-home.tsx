@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, FileText, Folder, Lock, Repeat, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
@@ -11,19 +11,18 @@ import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
 import { focusCard } from "~/lib/card-keys";
-import { folderOf } from "~/lib/file-links";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
-import { trustDismissed } from "../brain/model";
+import { isShareCommand, methodName } from "../brain/harness-model";
 import { AttentionCard } from "../home/attention-cards";
-import { attentionKey } from "../home/model";
+import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
 import { ProjectSwitcher } from "../project/project-switcher";
-import { recentDocuments } from "../project/project-model";
+import { ownFiles, recentDocuments } from "../project/project-model";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { chatBlocked } from "./blocked";
 import { SessionList } from "./chat-list";
@@ -33,6 +32,7 @@ import { useOpenProjectFile } from "./file-link";
 import { useStartSession } from "./first-message";
 import { documentTitle, isMarkdownPath } from "./session-model";
 import { useFileContent } from "./sidecar";
+import { useShareCommand } from "./share-command";
 
 const text = copy.ui2.project;
 const EMPTY: Message[] = [];
@@ -58,12 +58,10 @@ function ProjectAttention(props: { project: Project }) {
   const brain = useMemo(() => (brains.data ?? []).find((entry) => entry.projectId === props.project.id) ?? null, [brains.data, props.project.id]);
   const items = useMemo(
     () =>
-      (attention.data ?? []).filter((item) => {
-        if (item.kind === "proposal" || item.kind === "world" || item.projectId !== props.project.id || hidden.has(attentionKey(item))) return false;
-        // A remembered "Nu niet" keeps the trust card away.
-        return !(item.kind === "brain" && item.state === "needs_trust" && brain && trustDismissed(props.project.id, brain.status));
-      }),
-    [attention.data, props.project.id, hidden, brain],
+      (attention.data ?? []).filter(
+        (item) => attentionProjectId(item) === props.project.id && !hidden.has(attentionKey(item)),
+      ),
+    [attention.data, props.project.id, hidden],
   );
   const routineMap = useMemo(() => new Map((routines.data ?? []).map((routine) => [routine.id, routine])), [routines.data]);
 
@@ -156,14 +154,12 @@ export function ChatRow(props: { project: Project; chat: Chat }) {
 // ---------------------------------------------------------------------------
 
 /**
- * The quiet line of a document card, as sketched ("Concept · Markdown"): the word of the folder the
- * file lives in ("concepten" → "Concepten", "knowledge/offertes" → "Offertes"), else "Projectmap",
- * and the type.
+ * The quiet line of a document card: when it changed, or for a file of the team that it is the team's and
+ * read only; no folder and no "Markdown" (A15, B2). Another type than a note says which.
  */
-function cardMetaParts(path: string): string[] {
-  const folder = folderOf(path).split("/").filter(Boolean).at(-1);
-  const where = folder ? folder.charAt(0).toLocaleUpperCase("nl-NL") + folder.slice(1).replace(/[-_]+/g, " ") : copy.project.files.folderRoot;
-  return [where, documentTypeLabel(path)].filter((part) => part.length > 0);
+function cardMetaParts(file: ProjectFile): string[] {
+  const where = file.layer === "shared" ? text.files.fromTeamReadOnly : copy.project.changed(relativeTime(file.updatedAt));
+  return [where, isMarkdownPath(file.path) ? "" : documentTypeLabel(file.path)].filter((part) => part.length > 0);
 }
 
 /** One document card: icon, title (the file's `# h1` for Markdown), folder · type, ↗; opens the panel. */
@@ -178,7 +174,7 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
         type="button"
         onClick={props.onOpen}
         aria-label={text.recentDocuments.open(title)}
-        title={file.path}
+        title={file.layer === "shared" ? text.files.fromTeamReadOnly : file.path}
         className={cn(
           "group flex h-full w-full min-w-0 items-center gap-3 rounded-shell px-5 py-4 text-start outline-none transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-ring",
           props.first ? "bg-sand-3 hover:bg-sand-4" : "bg-surface-soft hover:bg-hover",
@@ -188,7 +184,7 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
         <FileText className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-base font-semibold text-foreground">{title}</span>
-          <MetaLine parts={cardMetaParts(file.path)} />
+          <MetaLine parts={cardMetaParts(file)} />
         </span>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
       </button>
@@ -200,7 +196,9 @@ function DocumentCard(props: { project: Project; file: ProjectFile; first: boole
 function RecentDocuments(props: { project: Project }) {
   const files = useProjectFiles(props.project.id);
   const openFile = useOpenProjectFile(props.project, null);
-  const newest = useMemo(() => recentDocuments(files.data ?? [], 3), [files.data]);
+  // Mijn agent shows its own documents, not those of the projects in it (A19).
+  const personal = usePersonalBrain()?.projectId === props.project.id;
+  const newest = useMemo(() => recentDocuments(ownFiles(files.data ?? [], personal), 3), [files.data, personal]);
   if (files.isLoading) {
     return (
       <section className="mt-10" aria-busy="true">
@@ -274,13 +272,15 @@ function useOpenQuestion(newest: Chat | null): string | null {
 /** Quiet pills after the project and visibility pills: the project's commands; a pick puts it in the composer. */
 function Suggestions(props: { project: Project; onPick: (text: string) => void }) {
   const entries = useComposerEntries(props.project.id);
-  const commands = (entries.data ?? []).filter((entry) => entry.kind === "command").slice(0, 3);
+  // `/delen` only where sharing can go (laatste ronde, review-2 rij 1 en 2): not on Mijn agent, not without team knowledge.
+  const share = useShareCommand(props.project.id);
+  const commands = (entries.data ?? []).filter((entry) => entry.kind === "command" && (share === "open" || !isShareCommand(entry.name))).slice(0, 3);
   if (!commands.length) return null;
   return (
     <>
       {commands.map((command) => (
         <Button key={command.name} variant="outline" className="h-10 rounded-full px-4 text-base" title={command.description ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
-          /{command.name}
+          {methodName(command.name)}
         </Button>
       ))}
     </>
@@ -310,25 +310,45 @@ function ContinueLink(props: { project: Project; chat: Chat; question: string })
 
 const PILL = "inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full px-4 text-base font-medium text-foreground ring-1 ring-inset ring-border transition-colors duration-100 hover:bg-hover data-[popup-open]:bg-active [&_svg]:size-4 [&_svg]:shrink-0 pointer-coarse:h-11";
 
-/** The project pill (switches project, ⌘⇧P) and the visibility pill (opens Leden), as sketched under the composer. */
-function ProjectPills(props: { project: Project; extra?: ReactNode }) {
+/**
+ * The project pill (switches project, ⌘⇧P), and the two things besluit C3 keeps apart, each with its own name:
+ * who sees the project (opens Leden) and its team knowledge (opens its group). Mijn agent has neither.
+ */
+function ProjectPills(props: { project: Project; personal: boolean; extra?: ReactNode }) {
   const { project } = props;
+  const backend = useBackend();
+  const brains = useBrains();
   const label = visibilityLabel(project.visibility);
+  const layer = (brains.data ?? []).some((brain) => brain.projectId === project.id && brain.status.kind === "shared");
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
       <ProjectSwitcher
         project={project}
         trigger={
-          <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={`${text.band.switcher} · ${chord("switchProject")}`} data-testid="project-pill">
+          <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={text.band.switcherTitle(chord("switchProject"))} data-testid="project-pill">
             <Folder strokeWidth={1.5} aria-hidden="true" />
             <span className="truncate">{project.name}</span>
           </button>
         }
       />
-      <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
-        {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <Lock strokeWidth={1.5} aria-hidden="true" />}
-        <span className="truncate">{label}</span>
-      </a>
+      {props.personal ? null : (
+        <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
+          {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <User strokeWidth={1.5} aria-hidden="true" />}
+          <span className="truncate">{label}</span>
+        </a>
+      )}
+      {props.personal || !backend.capabilities.brains || brains.isLoading ? null : (
+        <a
+          href={href({ name: "project-settings", projectId: project.id, group: "brein" })}
+          className={PILL}
+          aria-label={text.teamKnowledge.pillLabel(layer)}
+          data-testid="project-team-knowledge"
+          data-on={layer}
+        >
+          <BookOpen strokeWidth={1.5} aria-hidden="true" />
+          <span className="truncate">{text.teamKnowledge.pill(layer)}</span>
+        </a>
+      )}
       {props.extra}
     </div>
   );
@@ -424,7 +444,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
               {composerNode}
             </div>
           ) : null}
-          <ProjectPills project={project} extra={smallUp ? suggestions : null} />
+          <ProjectPills project={project} personal={brainAgent || personal?.projectId === project.id} extra={smallUp ? suggestions : null} />
           {continueLink}
           <RecentDocuments project={project} />
           <div className="mt-10">{props.tabs}</div>

@@ -15,7 +15,7 @@
 
    Add `.gitkeep` only to an empty folder whose existence itself is intentional; omit unused optional folders if they add clutter.
 5. Link related canonical area hubs, and add the project hub to `_system/Index.md` under *Projects*.
-6. Run `python3 HARNESS/harness/validate.py`; report the hub, outcome, related areas, and any unresolved links. Commit the hub on a topic branch and submit it for review; do not write directly to the protected default branch.
+6. Report the hub, outcome, related areas, and any unresolved links. The hub reaches the shared brain only when a member shares it (in BonzaiWork: `/delen`, confirmed on a card). Do not run git.
 
 ## Rules
 

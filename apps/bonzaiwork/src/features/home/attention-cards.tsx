@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { CalendarClock, CircleAlert, GitMerge, HelpCircle, ShieldQuestion, UserRoundPen } from "lucide-react";
+import { CalendarClock, CircleAlert, GitMerge, HelpCircle, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
-import type { AttentionItem, Brain, ChatErrorKind, PermissionRequest, Project, QuestionField, QuestionRequest, Routine } from "~/backend/types";
+import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type PermissionRequest, type Project, type QuestionField, type QuestionRequest, type Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -13,6 +13,7 @@ import { RadioCards } from "~/components/ui/radio-cards";
 import { Select } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
+import { problemCopy } from "~/copy/problems";
 import { cardKeys } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
@@ -21,8 +22,11 @@ import { href, navigate } from "~/lib/router";
 import { fileName } from "~/lib/tools";
 
 import { isBrainRead } from "../brain/brain-permission";
+import { stoppedSentence } from "../brain/model";
+import { shareNotice } from "../brain/share-model";
 import { WorldCard } from "../today/world-cards";
-import { lastUserText } from "./model";
+import { attentionKey, lastUserText } from "./model";
+import { closable, markStorageSeen } from "./storage-seen";
 
 const REVERSIBLE = new Set(["edit", "write", "patch"]);
 
@@ -35,7 +39,7 @@ const CARD = "group/card focus:outline-solid focus:outline-2 focus:outline-offse
 
 export type AttentionCardProps = {
   item: AttentionItem;
-  /** Null only for a proposal (it belongs to the personal brain). */
+  /** Null only for a proposal (it belongs to the personal brain) and a world card. */
   project: Project | null;
   brain: Brain | null;
   routine: Routine | null;
@@ -297,7 +301,7 @@ function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
             )}
             {field.custom ? (
               <Input
-                aria-label={`${field.title}: ${copy.attention.question.other}`}
+                aria-label={`${field.title}: ${copy.question.other}`}
                 placeholder={copy.question.otherPlaceholder}
                 value={custom[field.key] ?? ""}
                 onChange={(event) => {
@@ -355,7 +359,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
       async () => {
         const messages = await backend.chats.messages(project.id, item.chatId);
         const last = lastUserText(messages);
-        if (!last) throw new Error(copy.errors.not_found);
+        if (!last) throw new BackendError("not_found", copy.errors.server.not_found);
         // The model that failed is not worth a second try when it is the model that is missing.
         const used = kind === "model_unavailable" ? null : [...messages].reverse().find((message) => message.model)?.model ?? null;
         const model = used ?? startModel(status.data, project);
@@ -363,7 +367,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
         await backend.chats.revert(project.id, item.chatId, last.id);
         void backend.chats
           .send(project.id, item.chatId, { text: last.text, model, agent: null, attachments: [], command: null, skills: [] })
-          .catch((failure: unknown) => toast(`${copy.chat.sendFailed} ${errorText(failure)}`, { tone: "error" }));
+          .catch((failure: unknown) => toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" }));
       },
       { title: copy.home.retried, action: openChatAction(project.id, item.chatId) },
     );
@@ -504,15 +508,9 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
   const { item, project } = props;
   const status = props.brain?.status ?? null;
   const target = href({ name: "project-brain", projectId: project.id });
-  const title =
-    item.state === "conflict" ? copy.attention.brain.conflict(status?.conflictBy ?? null) : item.state === "needs_trust" ? copy.attention.brain.needsTrust : copy.attention.brain.error;
-  const sentence =
-    item.state === "conflict"
-      ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0)
-      : item.state === "needs_trust"
-        ? copy.home.trustCount(status?.pendingTrust.length ?? 0)
-        : (status?.error ?? copy.brain.states.error);
-  const icon = item.state === "conflict" ? <GitMerge /> : item.state === "needs_trust" ? <ShieldQuestion /> : <CircleAlert />;
+  const title = item.state === "conflict" ? copy.attention.brain.conflict : copy.attention.brain.error;
+  const sentence = item.state === "conflict" ? copy.home.conflictFiles(status?.conflictFiles.length ?? 0) : (status ? stoppedSentence(status).sentence : copy.brain.states.error);
+  const icon = item.state === "conflict" ? <GitMerge /> : <CircleAlert />;
   return (
     <Callout
       ref={props.cardRef}
@@ -530,9 +528,56 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
       state={<Context project={project} at={item.at} extra={sentence} />}
       actions={
         <a href={target} className={linkClass(props.isFocal)}>
-          {copy.home.openBrain}
+          {props.brain?.status.kind === "personal" ? copy.home.openPersonal : copy.home.openBrain}
           <Kbd>⏎</Kbd>
         </a>
+      }
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The server's own files (G82, G89): what it found at its start, with what to do now
+// ---------------------------------------------------------------------------
+
+function StorageCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "storage" }>; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
+  const { item } = props;
+  const { notice } = item;
+  const text = problemCopy.storage;
+  const { title, sentence } =
+    notice.code === "restored"
+      ? { title: text.titles.restored, sentence: text.restored }
+      : notice.code === "kept_aside"
+        ? { title: text.titles.kept_aside[notice.file], sentence: text.kept_aside[notice.file] }
+        : { title: text.titles.not_saved, sentence: text.not_saved[notice.file] };
+  const close = closable(item)
+    ? () => {
+        markStorageSeen(attentionKey(item));
+        props.onResolved();
+      }
+    : null;
+  return (
+    <Callout
+      ref={props.cardRef}
+      radius="shell"
+      className={CARD}
+      tabIndex={0}
+      onKeyDown={close ? cardKeys({ enter: close }) : undefined}
+      keyShortcuts={close ? "Enter" : undefined}
+      testId={`attention-storage-${notice.code}`}
+      label={title}
+      tone={notice.code === "not_saved" ? "failure" : "neutral"}
+      icon={<CircleAlert />}
+      title={title}
+      state={sentence}
+      actions={
+        close ? (
+          <Button {...primary(props.isFocal)} onClick={close}>
+            {/* The word Voor jou has for closing a card that only tells something (the meeting card). */}
+            {copy.today.meeting.seen}
+            <Kbd>⏎</Kbd>
+          </Button>
+        ) : undefined
       }
     />
   );
@@ -571,12 +616,7 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
       title={proposal.file ? oneLine(proposal.preference) : proposal.preference}
       chip={proposal.file ?? undefined}
       state={
-        <>
-          {kind}
-          {proposal.reason ? ` · ${proposal.reason}` : null}
-          {" · "}
-          {relativeTime(proposal.at)}
-        </>
+copy.attention.proposalState(kind, proposal.reason, relativeTime(proposal.at))
       }
       actions={
         <>
@@ -591,6 +631,50 @@ function ProposalCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
         </>
       }
       link={<a href={href({ name: "brain" })}>{copy.home.yourBrain}</a>}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Share proposal (delen op verzoek, fase 5): the decision itself is on the card in its chat, which
+// shows the whole text; here the person is taken to it. An outcome that came while away says why.
+// ---------------------------------------------------------------------------
+
+function ShareAttentionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "share" }>; project: Project; cardRef: AttentionCardProps["cardRef"] }) {
+  const { share } = props.item;
+  const { project } = props;
+  const notice = shareNotice(share);
+  const chat = href({ name: "project", projectId: project.id, chatId: share.chatId });
+  return (
+    <Callout
+      ref={props.cardRef}
+      radius="shell"
+      className={CARD}
+      tabIndex={0}
+      testId="attention-share"
+      label={copy.share.label}
+      decision={share.state === "open"}
+      tone={notice?.tone === "problem" ? "failure" : "neutral"}
+      icon={notice?.tone === "problem" ? <CircleAlert /> : notice?.tone === "blocked" ? <Lock /> : <Users />}
+      title={notice ? notice.text : copy.share.title(project.name)}
+      state={
+        <Context
+          project={project}
+          title={share.title}
+          at={props.item.at}
+          // A proposal that failed without a click after a restart has no notes left to count (G89).
+          extra={notice?.kept ?? (share.notes.length ? copy.share.notes(share.notes.length) : undefined)}
+          extraOwnLine={Boolean(notice?.kept)}
+        />
+      }
+      actions={
+        share.state === "open" ? (
+          <a href={chat} className={linkClass(props.isFocal)}>
+            {copy.share.review}
+          </a>
+        ) : undefined
+      }
+      link={share.state === "open" ? undefined : <ChatLink projectId={project.id} chatId={share.chatId} />}
     />
   );
 }
@@ -611,7 +695,11 @@ export function AttentionCard(props: AttentionCardProps) {
       return project ? <BrainCard isFocal={props.isFocal} item={item} project={project} brain={props.brain} cardRef={props.cardRef} /> : null;
     case "proposal":
       return <ProposalCard isFocal={props.isFocal} item={item} onResolved={props.onResolved} cardRef={props.cardRef} />;
+    case "share":
+      return project ? <ShareAttentionCard isFocal={props.isFocal} item={item} project={project} cardRef={props.cardRef} /> : null;
     case "world":
       return <WorldCard isFocal={props.isFocal} item={item.item} onResolved={props.onResolved} cardRef={props.cardRef} />;
+    case "storage":
+      return <StorageCard isFocal={props.isFocal} item={item} onResolved={props.onResolved} cardRef={props.cardRef} />;
   }
 }

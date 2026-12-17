@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Chat } from "~/backend/types";
+import { copy } from "~/copy";
 
 import { dayBucket, groupSessions, sessionTitle, sessionWhen, startProject } from "./sessions-model";
 
@@ -92,8 +93,8 @@ describe("sessionWhen", () => {
 
 describe("sessionTitle", () => {
   it("names an untitled or blank session the same way everywhere", () => {
-    expect(sessionTitle({ title: "Offerte Van Dijk", untitled: false })).toBe("Offerte Van Dijk");
-    expect(sessionTitle({ title: "Offerte Van Dijk", untitled: true })).toBe("Nieuwe sessie");
-    expect(sessionTitle({ title: "  ", untitled: false })).toBe("Nieuwe sessie");
+    expect(sessionTitle({ title: "Offerte voor een bakkerij", untitled: false })).toBe("Offerte voor een bakkerij");
+    expect(sessionTitle({ title: "Offerte voor een klant", untitled: true })).toBe(copy.ui2.session.untitled);
+    expect(sessionTitle({ title: "  ", untitled: false })).toBe(copy.ui2.session.untitled);
   });
 });

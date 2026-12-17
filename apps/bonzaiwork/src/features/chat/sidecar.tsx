@@ -10,13 +10,11 @@ import { errorText } from "~/lib/errors";
 import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
-import { ConceptFacts } from "../brain/concept-facts";
 import type { OpenLink } from "./file-link";
 
 /**
  * Project file contents (brief §6): the shared query the document panel (`document-panel.tsx`)
- * and the sources read, and a file in a dialog where a page has no panel (workflow outputs,
- * settings).
+ * and the sources read, and a file in a dialog where a page has no panel (settings, Jouw brein).
  */
 
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
@@ -61,17 +59,12 @@ function FileBody(props: { projectId: string; chatId: string | null; path: strin
   if (content === null || content === undefined) return <p className="text-sm text-muted-foreground">{copy.project.reader.noPreview(file.data ? formatBytes(file.data.bytes) : null)}</p>;
   if (MARKDOWN.test(props.path)) {
     // Sanitized in renderMarkdown (DOMPurify): file contents are untrusted.
-    return (
-      <>
-        <ConceptFacts projectId={props.projectId} path={props.path} />
-        <ProseHtml html={renderMarkdown(content)} onLink={props.onLink} />
-      </>
-    );
+    return <ProseHtml html={renderMarkdown(content)} onLink={props.onLink} />;
   }
   return <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{content}</pre>;
 }
 
-/** A file in a dialog, for pages without a document panel (workflow outputs, settings). */
+/** A file in a dialog, for pages without a document panel (settings, Jouw brein). */
 export function FilePreview(props: { projectId: string; chatId: string | null; path: string | null; onClose: () => void }) {
   return (
     <Dialog open={Boolean(props.path)} onOpenChange={(open) => !open && props.onClose()} title={<span className="font-mono text-sm">{props.path}</span>} size="lg">

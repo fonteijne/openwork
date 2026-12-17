@@ -1,18 +1,25 @@
+import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+
 import type { AuditEntry, BrainHistoryEntry, Chat, ProjectFile, Routine, RoutineRunStatus } from "~/backend/types";
 import { startOfDay } from "~/lib/format";
+import { isSystemFile } from "~/lib/tools";
 
 /**
  * Pure helpers of the project page (spec §10.2): which documents count as recent, the short date of a
  * session row, and the Updates feed with its day groups. No React, no copy: tested in project-model.test.ts.
  */
 
-/** The instructions file is configuration, not a document the person made. */
-const NOT_A_DOCUMENT = /(^|\/)AGENTS\.md$/i;
+
+/** The files a project shows as its own: for Mijn agent without those of the projects in it (A19). */
+export function ownFiles(files: readonly ProjectFile[], personal: boolean): ProjectFile[] {
+  return personal ? files.filter((file) => !file.path.startsWith(`${PROJECTS_FOLDER}/`)) : [...files];
+}
 
 /** The newest files, the instructions file left out. */
 export function recentDocuments(files: readonly ProjectFile[], max: number): ProjectFile[] {
   return files
-    .filter((file) => !NOT_A_DOCUMENT.test(file.path))
+    // Configuration is no document the person made: the files BonzaiWork and the team keep for themselves (A10, A15).
+    .filter((file) => !isSystemFile(file.path))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, max);
 }
@@ -54,21 +61,16 @@ export type SessionPhase = "started" | "running" | "waiting" | "failed" | "updat
 
 export type UpdateEvent =
   | { kind: "session"; id: string; at: number; phase: SessionPhase; chat: Chat }
-  | { kind: "file"; id: string; at: number; path: string; chatTitle: string | null }
   | { kind: "brain"; id: string; at: number; entry: BrainHistoryEntry }
   | { kind: "audit"; id: string; at: number; entry: AuditEntry }
   | { kind: "routine"; id: string; at: number; routine: Routine; status: RoutineRunStatus; chatId: string | null };
 
 export type UpdateSources = {
   chats: readonly Chat[];
-  files: readonly ProjectFile[];
-  /** Files a session changed, by project-relative path → that session's title. */
-  changedIn: ReadonlyMap<string, string>;
+  /** The history of the team's brain (U1): every change, the user's own too (`mine`). */
   brainHistory: readonly BrainHistoryEntry[];
   audit: readonly AuditEntry[];
   routines: readonly Routine[];
-  /** The person's own name in the brain's history: their commits are not news from colleagues. */
-  you?: string | null;
 };
 
 /** A session that was active again a while after it started gets a second line for that activity. */
@@ -76,9 +78,8 @@ const ACTIVITY_GAP = 5 * 60_000;
 
 /**
  * Everything that happened in the project, newest first: sessions started (and their latest state when
- * that came later), files changed (with the session when known), the brain's commits by colleagues,
- * settings changes and routine runs. Sub-tasks stay with their parent; the instructions file counts as
- * a setting, not a document.
+ * that came later), what changed in the team's brain (by anyone, the user too; U1), settings changes and
+ * routine runs. Sub-tasks stay with their parent. Files in the own werkmap are not news (fase 6).
  */
 export function buildUpdates(sources: UpdateSources): UpdateEvent[] {
   const events: UpdateEvent[] = [];
@@ -90,15 +91,7 @@ export function buildUpdates(sources: UpdateSources): UpdateEvent[] {
       events.push({ kind: "session", id: `session-latest:${chat.id}`, at: Math.max(chat.updatedAt, chat.createdAt), phase, chat });
     }
   }
-  for (const file of sources.files) {
-    if (NOT_A_DOCUMENT.test(file.path)) continue;
-    events.push({ kind: "file", id: `file:${file.path}`, at: file.updatedAt, path: file.path, chatTitle: sources.changedIn.get(file.path) ?? null });
-  }
-  const you = sources.you?.trim().toLocaleLowerCase("nl-NL") || null;
-  for (const entry of sources.brainHistory) {
-    if (you && entry.author.trim().toLocaleLowerCase("nl-NL") === you) continue;
-    events.push({ kind: "brain", id: `brain:${entry.commit}`, at: entry.at, entry });
-  }
+  for (const entry of sources.brainHistory) events.push({ kind: "brain", id: `brain:${entry.commit}`, at: entry.at, entry });
   for (const entry of sources.audit) events.push({ kind: "audit", id: `audit:${entry.id}`, at: entry.at, entry });
   for (const routine of sources.routines) {
     const run = routine.lastRun;

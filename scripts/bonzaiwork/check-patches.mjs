@@ -30,13 +30,27 @@ const changes = execFileSync("git", ["diff", "--name-status", "--no-renames", ba
   });
 const upstreamChanges = changes.filter(({ path }) => !OWN.some((own) => path.startsWith(own)) && !GENERATED.includes(path));
 
-const listed = new Set([...readFileSync("PATCHES.md", "utf8").matchAll(/^\|\s*`([^`]+)`/gm)].map((match) => match[1]));
-const missing = upstreamChanges.filter(({ path }) => !listed.has(path));
-const stale = [...listed].filter((path) => !upstreamChanges.some((change) => change.path === path));
+/** Path → its whole row in a PATCHES.md text. */
+const rows = (text) => new Map([...text.matchAll(/^\|\s*`([^`]+)`.*$/gm)].map((match) => [match[1], match[0]]));
+const now = rows(readFileSync("PATCHES.md", "utf8"));
+const missing = upstreamChanges.filter(({ path }) => !now.has(path));
+const stale = [...now.keys()].filter((path) => !upstreamChanges.some((change) => change.path === path));
 
 for (const { status, path } of missing) console.error(`PATCHES.md misses ${status === "A" ? "new file" : "change"}: ${path}`);
 for (const path of stale) console.error(`PATCHES.md lists ${path}, which no longer differs from upstream`);
+
+// A row explains the patch to its file. When that patch changed on this branch and the row did not,
+// the reason is unchecked. The patch, not the file: after an upstream sync the file changes while our
+// patch to it stays the same (`git patch-id` ignores where the lines moved to).
+const quiet = (args, input) => { try { return execFileSync("git", args, { encoding: "utf8", input, stdio: ["pipe", "pipe", "ignore"] }); } catch { return ""; } };
+const patchId = (upstream, ref, path) => quiet(["patch-id", "--stable"], quiet(["diff", upstream, ref, "--", path])).split(" ")[0];
+const branchBase = quiet(["merge-base", "origin/nightly", "HEAD"]).trim();
+const baseUpstream = branchBase ? JSON.parse(quiet(["show", `${branchBase}:bonzaiwork.upstream.json`]) || "{}").commit : null;
+const before = baseUpstream ? rows(quiet(["show", `${branchBase}:PATCHES.md`])) : new Map();
+const unexplained = [...now.keys()].filter((path) => before.get(path) === now.get(path) && patchId(baseUpstream, branchBase, path) !== patchId(base, "HEAD", path));
+for (const path of unexplained) console.error(`PATCHES.md: the patch to ${path} changed on this branch and its row did not. Update the row.`);
+
 const patched = upstreamChanges.filter(({ status }) => status !== "A").length;
 console.log(`${patched} patched upstream file(s), ${upstreamChanges.length - patched} new file(s) in upstream folders`);
 if (patched > SOFT_LIMIT) console.warn(`More than ${SOFT_LIMIT} patched upstream files: revisit the approach (README "Gouden regel").`);
-process.exit(missing.length || stale.length ? 1 : 0);
+process.exit(missing.length || stale.length || unexplained.length ? 1 : 0);

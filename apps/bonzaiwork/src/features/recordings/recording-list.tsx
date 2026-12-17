@@ -34,18 +34,15 @@ export function recordingMeta(recording: Recording, projectName: string | null |
 }
 
 /**
- * P4 for Gesprekken where the backend records nothing (live today): the screen stays, with a lock,
+ * P4 for Opnames where the backend records nothing (live today): the screen stays, with a lock,
  * why it is not there, and who changes that. Never a pretend recording (decision 7).
  */
 export function RecordingsLocked(props: { className?: string }) {
   return (
-    <div className={cn("flex flex-col items-start gap-3 rounded-shell bg-surface-soft px-6 py-6", props.className)} data-testid="recordings-locked">
-      <span className="flex items-center gap-2 text-lg font-semibold text-foreground">
-        <Lock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-        {t.locked}
-      </span>
-      <p className="max-w-prose text-base text-muted-foreground">{t.lockedBody}</p>
-    </div>
+    <p className={cn("flex items-center gap-2 rounded-shell bg-surface-soft px-6 py-6 text-base text-foreground", props.className)} data-testid="recordings-locked">
+      <Lock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {t.locked}
+    </p>
   );
 }
 
@@ -89,9 +86,9 @@ function LoadingRows() {
 }
 
 /**
- * The recorded meetings, newest first (spec §10.4): on `#/gesprekken` across projects (`projectId`
- * null, with "Per project"), on a project's Gesprekken tab for that project only. Filter pills
- * Alle · Te controleren (· Per project); each row opens `#/gesprekken/:id`. Loading, empty, error and
+ * The recorded meetings, newest first (spec §10.4): on `#/opnames` across projects (`projectId`
+ * null, with "Per project"), on a project's Opnames tab for that project only. Filter pills
+ * Alle · Te controleren (· Per project); each row opens `#/opnames/:id`. Loading, empty, error and
  * locked (caps.recordings off) states are its own.
  */
 export function RecordingList(props: { projectId: string | null; className?: string }) {

@@ -138,3 +138,47 @@ export function pickDefaultModel(models: readonly LiteLLMModel[], preferred: str
   if (preferred && models.some((model) => model.id === preferred)) return preferred;
   return models[0]?.id ?? null;
 }
+
+/**
+ * The link in a project's werkmap to its shared layer (delen-op-verzoek fase 4): the agent reads the
+ * layer through it, the app lists its files under it. The server makes it; Mijn agent's history leaves it out.
+ */
+export const SHARED_FOLDER = "_gedeeld";
+
+/**
+ * The folder in the personal brain that holds the werkmap of each project (delen-op-verzoek fase 3, contract B1):
+ * `<personal>/10 Projects/<map>/`. The server makes them there; the app and Vandaag find projects there.
+ */
+export const PROJECTS_FOLDER = "10 Projects";
+
+/**
+ * The longest text of a to-do: what Vandaag keeps when it adds one (so also what the AI can add), and the longest it
+ * shares with the team without `/delen`.
+ */
+export const TODO_TEXT_MAX = 500;
+
+/**
+ * A to-do line that is more than plain text: an image or an embedded note (`![`), or HTML (`<` and a letter, `!`, `/`
+ * or `?`). Vandaag does not share such a line without `/delen`.
+ */
+export const NOT_A_PLAIN_LINE = /!\[|<[A-Za-z!/?]/;
+
+/**
+ * The header of the one question `/delen` asks with the question card (delen-op-verzoek fase 5): what goes to the
+ * team. The command asks it with exactly this header (`packages/bonzaiwork-harness/harness/commands/delen.md`), so the
+ * app can tell that card from any other question.
+ */
+export const SHARE_QUESTION_HEADER = "Naar het team van dit project";
+
+/**
+ * The e-mail address of the author the user sets for what goes to the team: something before and after one `@`,
+ * without spaces. The server refuses anything else; the app checks the same before it sends.
+ */
+export function isAuthorEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+$/.test(value);
+}
+
+export { folderNameProblem, PROJECT_FOLDER_NAME_MAX, projectFolderName, sameFolderName, type FolderNameProblem, type ProjectFolderName } from "./project-folder-name.ts";
+export { SHARED_LAYER_MESSAGES } from "./shared-layer-messages.ts";
+export { TEAM_ACTION_TITLES } from "./team-action-titles.ts";
+export { teamActionError, type TeamAction, type TeamActionCheck, type TeamActionFailure, type TeamActionKind, type TeamActionProblem, type TeamActionResult, type TeamActionSkip } from "./team-action.ts";

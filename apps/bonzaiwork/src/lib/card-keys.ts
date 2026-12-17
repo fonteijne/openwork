@@ -9,6 +9,8 @@ import { isEditable } from "./shortcuts";
 export type CardChords = {
   enter?: () => void;
   escape?: () => void;
+  /** Esc only declines something that sends nothing (such as "Niet delen"): it counts also while focus came by script (A51). */
+  escapeSafe?: boolean;
   digit?: (n: number) => void;
 };
 
@@ -46,7 +48,7 @@ export function cardKeys(chords: CardChords) {
     } else if (event.key === "Escape" && chords.escape) {
       // Esc refuses or skips, and that cannot be undone (P8): it only counts once the person put
       // focus on the card themselves (Tab, a click), never while focus got there by script.
-      if (since !== undefined) return;
+      if (since !== undefined && !chords.escapeSafe) return;
       event.preventDefault();
       chords.escape();
     } else if (/^[1-9]$/.test(event.key) && chords.digit) {

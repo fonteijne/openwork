@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Chat, ProjectFile, Routine } from "~/backend/types";
 
-import { buildUpdates, dayHeading, daysAgo, groupByDay, recentDocuments, shortDate } from "./project-model";
+import { buildUpdates, dayHeading, daysAgo, groupByDay, ownFiles, recentDocuments, shortDate } from "./project-model";
 
 const WORDS = { today: "Vandaag", yesterday: "Gisteren" };
 // Tuesday 1 December 2026, 15:00 local time.
@@ -53,11 +53,11 @@ function routine(overrides: Partial<Routine>): Routine {
 describe("recentDocuments", () => {
   it("keeps the newest files and leaves the instructions file out", () => {
     const files: ProjectFile[] = [
-      { path: "AGENTS.md", bytes: 1, updatedAt: NOW },
-      { path: "a.md", bytes: 1, updatedAt: NOW - 3 },
-      { path: "map/b.md", bytes: 1, updatedAt: NOW - 1 },
-      { path: "c.md", bytes: 1, updatedAt: NOW - 2 },
-      { path: "d.md", bytes: 1, updatedAt: NOW - 9 },
+      { path: "AGENTS.md", bytes: 1, updatedAt: NOW, layer: "own" },
+      { path: "a.md", bytes: 1, updatedAt: NOW - 3, layer: "own" },
+      { path: "map/b.md", bytes: 1, updatedAt: NOW - 1, layer: "own" },
+      { path: "c.md", bytes: 1, updatedAt: NOW - 2, layer: "own" },
+      { path: "d.md", bytes: 1, updatedAt: NOW - 9, layer: "own" },
     ];
     expect(recentDocuments(files, 3).map((file) => file.path)).toEqual(["map/b.md", "c.md", "a.md"]);
   });
@@ -83,23 +83,24 @@ describe("dates", () => {
 });
 
 describe("buildUpdates", () => {
-  const empty = { chats: [], files: [], changedIn: new Map<string, string>(), brainHistory: [], audit: [], routines: [] };
+  const empty = { chats: [], brainHistory: [], audit: [], routines: [] };
 
-  it("orders everything newest first and leaves sub-tasks and AGENTS.md out", () => {
+  it("orders everything newest first and leaves sub-tasks out", () => {
     const events = buildUpdates({
       ...empty,
       chats: [chat({ id: "a", createdAt: NOW - 3 * HOUR, updatedAt: NOW - 3 * HOUR }), chat({ id: "sub", parentId: "a", createdAt: NOW - HOUR })],
-      files: [
-        { path: "AGENTS.md", bytes: 1, updatedAt: NOW },
-        { path: "offerte.md", bytes: 1, updatedAt: NOW - 2 * HOUR },
-      ],
-      changedIn: new Map([["offerte.md", "Offerte"]]),
-      brainHistory: [{ commit: "abc", author: "Sanne de Vries", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [] }],
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: [], created: [], mine: false, kind: null }],
       audit: [{ id: "x", action: "config.update", summary: "Model gewijzigd", actor: "Jij", at: NOW - 4 * HOUR }],
     });
-    expect(events.map((event) => event.id)).toEqual(["brain:abc", "file:offerte.md", "session-start:a", "audit:x"]);
-    const file = events[1];
-    expect(file?.kind === "file" ? file.chatTitle : null).toBe("Offerte");
+    expect(events.map((event) => event.id)).toEqual(["brain:abc", "session-start:a", "audit:x"]);
+  });
+
+  it("makes no lines for files: the own werkmap is not news (U1)", () => {
+    const events = buildUpdates({
+      ...empty,
+      brainHistory: [{ commit: "abc", author: "Een collega", at: NOW - HOUR, title: "Prijzen bijgewerkt", chatId: null, files: ["30 Resources/Prijzen.md"], created: [], mine: false, kind: null }],
+    });
+    expect(events.map((event) => event.kind)).toEqual(["brain"]);
   });
 
   it("adds the session's latest state when it came later or still needs attention", () => {
@@ -115,16 +116,15 @@ describe("buildUpdates", () => {
     expect(phases).toEqual(["busy:running", "busy:started", "long:updated", "short:started", "long:started"]);
   });
 
-  it("leaves the person's own brain commits out: the feed shows colleagues' work", () => {
+  it("keeps the user's own changes to the team's brain: they are shared too (U1)", () => {
     const events = buildUpdates({
       ...empty,
       brainHistory: [
-        { commit: "mine", author: "Jij", at: NOW - HOUR, title: "Eigen wijziging", chatId: null, files: [] },
-        { commit: "theirs", author: "Sanne de Vries", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [] },
+        { commit: "mine", author: "Een andere naam", at: NOW - HOUR, title: "Taak afgevinkt", chatId: null, files: [], created: [], mine: true, kind: "todo_done" },
+        { commit: "theirs", author: "Een collega", at: NOW - 2 * HOUR, title: "Kortingsbeleid", chatId: null, files: [], created: [], mine: false, kind: null },
       ],
-      you: "jij",
     });
-    expect(events.map((event) => event.id)).toEqual(["brain:theirs"]);
+    expect(events.map((event) => event.id)).toEqual(["brain:mine", "brain:theirs"]);
   });
 
   it("shows a routine's last run when it has one", () => {
@@ -144,8 +144,6 @@ describe("groupByDay", () => {
   it("groups consecutive events per calendar day", () => {
     const events = buildUpdates({
       chats: [chat({ id: "a", createdAt: NOW - HOUR, updatedAt: NOW - HOUR }), chat({ id: "b", createdAt: NOW - 26 * HOUR, updatedAt: NOW - 26 * HOUR })],
-      files: [],
-      changedIn: new Map(),
       brainHistory: [],
       audit: [],
       routines: [],
@@ -156,3 +154,13 @@ describe("groupByDay", () => {
   });
 });
 
+
+describe("Mijn agent toont zijn eigen bestanden (A19)", () => {
+  it("laat de bestanden van de projecten erin weg, en de systeembestanden uit Recente bestanden", () => {
+    const at = (path: string, updatedAt: number): ProjectFile => ({ path, bytes: 1, updatedAt, layer: "own" });
+    const files = [at("10 Projects/Offertes/prijslijst.md", 5), at("30 Resources/Klantmails.md", 4), at("USER.md", 9), at("_system/Index.md", 8), at("_meta/voorkeuren.md", 7)];
+    expect(ownFiles(files, true).map((file) => file.path)).not.toContain("10 Projects/Offertes/prijslijst.md");
+    expect(ownFiles(files, false)).toHaveLength(5);
+    expect(recentDocuments(ownFiles(files, true), 3).map((file) => file.path)).toEqual(["30 Resources/Klantmails.md"]);
+  });
+});

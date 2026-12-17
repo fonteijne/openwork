@@ -13,8 +13,7 @@
 6. **Link it.** Every note needs a meaningful link. Add a link to the canonical record on the owning project/area hub (project sections: *People and roles*, *Meetings*, *Key sources*, *Open decisions*, *Decisions*, *Resources and notes*; area sections: *Signals*, *People*, *Related projects*, *Resources*). Never copy the record into a hub.
 7. **Cite.** Claims from external communication get an attributed citation; quote verbatim only when the source material is approved for this repository's full member set. Resources list their evidence in `derived_from`.
 8. **Index.** Add project/area hubs, repository-wide resources, decisions without a project, and approved person profiles to the appropriate `_system/Index.md` section. Project-owned records are linked from their hub; streams are found there.
-9. **Validate** with `python3 HARNESS/harness/validate.py`. Fix errors in your note before reporting.
-10. **Report** the path, type, status and the hub it hangs on.
+9. **Report** the path, type, status and the hub it hangs on.
 
 ## Person notes
 

@@ -58,7 +58,7 @@ export type Capabilities = {
   brains: boolean;
   /** The personal agent on Vandaag: to-dos, deadlines, mail (docs/bonzaiwork/persoonlijke-agent-plan.md). */
   today: boolean;
-  /** Recorded meetings ("Gesprekken") with transcript and report. */
+  /** Recorded meetings ("Opnames") with transcript and report. */
   recordings: boolean;
   /** Who else works in a project (Leden); without it the UI shows only the person. */
   members: boolean;
@@ -142,8 +142,6 @@ export type NewProjectInput = {
   description: string | null;
   color: ProjectColor;
   icon: ProjectIcon;
-  /** null = the default folder (~/BonzaiWork/<name>). */
-  folderPath: string | null;
   instructions: string | null;
   defaultModel: string | null;
   allowedModels: string[] | null;
@@ -152,6 +150,9 @@ export type NewProjectInput = {
   /** Left out: "private". "team" only where `capabilities.sharing`. */
   visibility?: ProjectVisibility;
 };
+
+/** What the first start needs to make the workspace of Mijn agent (delen-op-verzoek fase 3). */
+export type NewPersonalInput = Pick<NewProjectInput, "name" | "color" | "icon" | "allowedModels">;
 
 export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "color" | "icon" | "pinned" | "allowedModels" | "client" | "visibility">> & {
   archived?: boolean;
@@ -296,18 +297,23 @@ export type AttentionItem =
       model: string | null;
       at: number;
     }
-  | { kind: "brain"; projectId: string; state: "conflict" | "needs_trust" | "error"; at: number }
+  | { kind: "brain"; projectId: string; state: "conflict" | "error"; at: number }
+  /** A file of the server's own that it could not read at its start (G82, G89); `lost` shows at the first start instead. */
+  | { kind: "storage"; notice: ShownStorageNotice; at: number }
   | { kind: "proposal"; proposal: PreferenceProposal; at: number }
+  /** A share proposal (delen op verzoek, fase 5): one still open, or one whose outcome came while the person was away. */
+  | { kind: "share"; share: ShareProposal; at: number }
   /** Something from the world the personal agent found: a mail, a promise, an appointment that starts soon. */
   | { kind: "world"; item: DayItem; at: number };
 
 /** The order "Voor jou" lists the kinds in: what stops an agent first, then what stops a routine, then knowledge. */
-export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "world", "chat_failed", "routine", "brain", "proposal"];
+// A notice about the server's own files comes right after what stops an agent: it is rare and touches every brain (G82).
+export const ATTENTION_ORDER: readonly AttentionItem["kind"][] = ["permission", "question", "storage", "share", "world", "chat_failed", "routine", "brain", "proposal"];
 const ROUTINE_REASON_ORDER: readonly Extract<AttentionItem, { kind: "routine" }>["reason"][] = ["needs_attention", "failed", "missed"];
 
 /**
  * Sorts items as the brief lists them: permissions and questions, failed chats, routines that
- * need attention, failed runs, missed runs, brain conflict/trust/error, proposals; newest first
+ * need attention, failed runs, missed runs, brain conflict/error, proposals; newest first
  * within a group. Both backends sort with this so screens never re-sort.
  */
 export function sortAttention(items: AttentionItem[]): AttentionItem[] {
@@ -320,6 +326,33 @@ export function sortAttention(items: AttentionItem[]): AttentionItem[] {
     return item.kind === "routine" ? base + ROUTINE_REASON_ORDER.indexOf(item.reason) : base;
   };
   return [...items].sort((a, b) => rank(a) - rank(b) || b.at - a.at);
+}
+
+/** What "Voor jou" shows of the server's own files (G82, G89): every notice but `lost`, which the first start says. */
+export function storageAttention(storage: readonly StorageNotice[], at: number): AttentionItem[] {
+  return storage.flatMap((notice): AttentionItem[] => (notice.code === "lost" ? [] : [{ kind: "storage", notice, at }]));
+}
+
+/** How long a share's outcome stays on "Voor jou" (and in the chat) after it came. */
+export const SHARE_OUTCOME_VISIBLE_MS = 24 * 60 * 60_000;
+
+/**
+ * The share proposals "Voor jou" lists (R20): one waiting on the person's click, and one that ended in
+ * a conflict or a failure only after waiting for a connection (`outcome.later`), until 24 hours after
+ * that outcome. Everything else the person sees in the chat it came from. Both backends use this,
+ * so the two lists cannot drift apart. `projects`: the projects that still exist.
+ */
+export function shareAttention(shares: readonly ShareProposal[], projects: ReadonlySet<string>, now: number): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  for (const share of shares) {
+    if (!projects.has(share.projectId)) continue;
+    if (share.state === "open") items.push({ kind: "share", share, at: share.at });
+    // An outcome that came while away; also a proposal that failed without a click, after a restart (G89: no notes).
+    else if ((share.state === "conflict" || share.state === "failed") && share.outcome && (share.outcome.later || share.notes.length === 0) && now - share.outcome.at < SHARE_OUTCOME_VISIBLE_MS) {
+      items.push({ kind: "share", share, at: share.outcome.at });
+    }
+  }
+  return items;
 }
 
 export type SendInput = {
@@ -390,7 +423,12 @@ export type RunModeState = { mode: RunMode | null; supported: boolean; reason: s
 
 export type AuditEntry = { id: string; action: string; summary: string; actor: string; at: number };
 
-export type ProjectFile = { path: string; bytes: number; updatedAt: number };
+/**
+ * A file of the project. `layer` "shared": in the project's shared layer, read through the link
+ * `_gedeeld/` in the werkmap (its `path` starts with `_gedeeld/`); the agent reads it, nobody writes
+ * it here. "own": in the werkmap.
+ */
+export type ProjectFile = { path: string; bytes: number; updatedAt: number; layer: "own" | "shared" };
 export type FileContent = { path: string; content: string | null; bytes: number; updatedAt: number | null };
 
 // ---------------------------------------------------------------------------
@@ -444,19 +482,13 @@ export type RoutinePatch = Partial<RoutineInput> & { state?: Exclude<RoutineStat
 // Brains (docs/bonzaiwork/project-breinen-plan.md §8; frontend-contract §7.5)
 // ---------------------------------------------------------------------------
 
-export type BrainKind = "project" | "personal";
-export type BrainMode = "auto" | "manual" | "read_only" | "proposal";
-/** "Via voorstel": the open merge or pull request; `manual` when the user still has to open it from `url`. */
-export type BrainProposal = { branch: string; url: string | null; manual: boolean };
-export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "needs_trust" | "error";
-
-/** Something a shared brain brings that can run code; it stays out of the folder until trusted (§7.1). */
-export type TrustItem = { path: string; kind: "config" | "plugin" | "agent" | "command" | "script" | "link"; mcpServers: string[] };
+export type BrainKind = "shared" | "personal";
+export type UnsharedReason = "not_markdown" | "too_large" | "unreadable_header" | "runs_code";
+export type BrainState = "synced" | "syncing" | "behind" | "ahead" | "offline" | "conflict" | "read_only" | "local_only" | "error";
 
 export type BrainStatus = {
   kind: BrainKind;
   state: BrainState;
-  mode: BrainMode;
   /** SSH form; null for a personal brain with history only. */
   remote: string | null;
   branch: string;
@@ -464,20 +496,67 @@ export type BrainStatus = {
   behind: number;
   lastSyncAt: number | null;
   conflictFiles: string[];
-  conflictBy: string | null;
   /** Both versions stand in the conflicting notes, for a chat to merge. */
   merging: boolean;
-  /** Dutch, from the server. */
+  /** Dutch, from the server: only for behind "Technische details", and as the instruction of a chat that fixes the notes. */
   error: string | null;
+  /**
+   * Why it stopped, as a code (fase 7, B1.3; the server's `errorCode`): the app picks its own sentence for it
+   * (copy/problems.ts), with `errorData` in its places. Null when nothing stopped it.
+   */
+  errorCode: string | null;
+  /** What the sentence of `errorCode` is about; null without. */
+  errorData: BrainErrorData | null;
   /** The error is about the folder's git setup: "Herstellen" puts it back; any other error takes "Opnieuw proberen". */
   repairable: boolean;
-  /** The error is in the notes themselves (OKF, a stage contract, a secret): "Vraag de agent" opens a chat to fix it. */
+  /** The error is in the notes themselves (a secret or an unsafe name): "Vraag de agent" opens a chat to fix it. */
   fixInNotes: boolean;
-  pendingTrust: TrustItem[];
-  unshared: { path: string; reason: "not_markdown" | "too_large" }[];
-  warnings: string[];
-  excluded: string[];
-  proposal: BrainProposal | null;
+  /**
+   * Files that do not share, and why. For a werkwijze of Mijn agent that the filter refuses (A30): `unreadable_header`
+   * (its header cannot be read, such as `---yaml` or a mark before it) or `runs_code` (it runs something).
+   */
+  unshared: { path: string; reason: UnsharedReason }[];
+  /** Advice that blocks nothing, as codes (B1.3): the app says each in its own sentence. */
+  notices: BrainNotice[];
+};
+
+/** The data of a status's `errorCode` (frontend-contract, "Codes voor de zinnen van de app"). */
+export type BrainErrorData = {
+  secrets?: { path: string }[];
+  paths?: string[];
+  path?: string;
+  refusal?: string;
+  count?: number;
+  found?: { files: number; bytes: number };
+  limit?: { files: number; bytes: number };
+  /** `host_changed` (G96): the server, what it offers now and what was known, each a line of `ssh-keygen -l`. */
+  hostKeys?: HostKeys;
+};
+
+/** `host` as known_hosts names it (`[host]:port` for another port); `offered` empty: the server offered nothing. */
+export type HostKeys = { host: string; offered: string[]; known: string[] };
+
+/**
+ * The answer to confirming a server's new key (G96): stored, and the brain's status after it; the server offers
+ * something else now than what was shown (`mismatch`, nothing changed); or the key had not changed (`not_changed`).
+ */
+export type HostKeyAnswer = { kind: "confirmed"; status: BrainStatus } | { kind: "mismatch"; offered: string[] } | { kind: "not_changed" };
+
+/** Advice beside a brain (B1.3): copies kept apart (`folder` relative to the brain or the werkmap), or a way back that was not taken. */
+export type BrainNotice =
+  | { code: "kept_copies" | "kept_shared"; folder: string }
+  | { code: "not_restored" | "not_reverted" | "revert_conflict" };
+
+/**
+ * How the team knowledge was last linked into the werkmap (A27, A29); null for Mijn agent and before the first link.
+ * `blockedBy`: why it is not linked (`link_taken`: an own folder `_gedeeld` is in the way) or not wholly
+ * (`config_invalid`: the werkmap's settings file cannot be read).
+ */
+export type BrainLink = {
+  state: "linked" | "unlinked" | "blocked";
+  blockedBy: "link_taken" | "config_invalid" | null;
+  /** The werkwijzen of the team that are not loaded (A27), by name; why is the server's, behind its log. */
+  skipped: { kind: "skill" | "command"; name: string }[];
 };
 
 export type HarnessItemKind = "skill" | "command" | "agent";
@@ -492,9 +571,47 @@ export type HarnessInfo = {
   personalId: string | null;
 };
 
-export type Brain = { projectId: string; path: string; status: BrainStatus };
+/**
+ * personal: the Mijn agent folder (shown on Mijn agent). project: the clone of the shared layer;
+ * technical, the app never shows or opens it.
+ */
+export type Brain = { projectId: string; path: string; status: BrainStatus; link: BrainLink | null };
 
-export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[] };
+/** A file of the server's own that it could not (wholly) read at its start (G82, G89). */
+export type StorageFile = "brains.json" | "shares.json" | "proposals.json";
+/**
+ * What the server did with it: `restored` (brains.json: the last good version is used, nothing lost), `lost`
+ * (brains.json: no good version, the list is empty; the folders are still there), `kept_aside` (shares.json,
+ * proposals.json: put aside, what was in it is not listed), `not_saved` (could not be read or put aside: changes
+ * are not kept until a restart).
+ */
+export type StorageCode = "restored" | "lost" | "kept_aside" | "not_saved";
+/** Only the combinations the server sends: `restored` and `lost` are about brains.json, `kept_aside` about the other two. */
+export type StorageNotice =
+  | { file: "brains.json"; code: "restored" }
+  | { file: "brains.json"; code: "lost" }
+  | { file: "shares.json" | "proposals.json"; code: "kept_aside" }
+  | { file: StorageFile; code: "not_saved" };
+/** What Voor jou shows: every notice but `lost`, which the first start says. */
+export type ShownStorageNotice = Exclude<StorageNotice, { code: "lost" }>;
+/** `GET /bonzaiwork/brains`: every brain, and what the server found at its start in its own files (empty after a normal start). */
+export type BrainList = { brains: Brain[]; storage: StorageNotice[] };
+
+/** What made a change, as the server names it (B1.5, A9, A34): the app makes the line from it and the note's name. */
+export type HistoryKind = "own" | "project_made" | "note_restored" | "turn_reverted" | "setup" | "todo_done" | "todo_open" | "todo_shared";
+
+/**
+ * One change. `mine`: the commit's e-mail is the set author's (the server compares; the address never comes to
+ * the app). `kind`: null for a turn of a chat, a share from a card or anything else, whose title shows as it is.
+ */
+/**
+ * One change in a history. `title`: for `turn_reverted` the title of the turn that was undone, without a prefix.
+ * `created`: those of `files` the change made new; putting such a note back would remove it (A36).
+ */
+export type BrainHistoryEntry = { commit: string; author: string; at: number; title: string; chatId: string | null; files: string[]; created: string[]; mine: boolean; kind: HistoryKind | null };
+
+/** Fase 6 (H1): a project's own history (the personal brain under its werkmap) or the shared one (the team's clone). */
+export type BrainHistoryLayer = "own" | "shared";
 
 export type RemoteProblem =
   | "host_unknown" | "host_changed" | "no_access" | "key_locked" | "not_found" | "read_only"
@@ -504,39 +621,13 @@ export type RemoteCheck =
   | { ok: true; sshUrl: string; name: string; empty: boolean }
   | { ok: false; sshUrl: string | null; name: string | null; problem: RemoteProblem | "link"; message: string; host: { name: string; fingerprints: string[] } | null };
 
-export type WorkflowStageState = "waiting" | "ready" | "check" | "done" | "failed";
-export type WorkflowStage = {
-  id: string;
-  task: string;
-  outputs: string[];
-  check: { kind: "person" | "model" | "script"; text: string };
-  state: WorkflowStageState;
-  failure: string | null;
-  missing: string[];
-};
-/** An ICM workflow in the project folder; its status is what is on disk (plan §6.5). */
-export type Workflow = { name: string; title: string; task: string; stages: WorkflowStage[]; runs: string[] };
-export type ChatStart = { title: string; prompt: string };
-
-export type BrainCandidate = { repository: { remote: string | null; branch: string | null; ssh: boolean } | null };
-
-export type CloneJob = { state: "running" | "done" | "failed"; error: string | null; status: BrainStatus | null };
-
-export type TrustTier = "unverified" | "machine" | "human" | "human_before_change";
-
-/** A knowledge concept as the sidebar shows it (OKF trust, status, staleness). */
-export type ConceptView = {
-  type: string;
-  title: string | null;
-  description: string | null;
-  tags: string[];
-  status: "draft" | "stable" | "deprecated";
-  stale: boolean;
-  generated: { by: string; at: string | null } | null;
-  verified: { by: string; at: string | null }[];
-  tier: TrustTier;
-  sources: { id: string | null; title: string | null; resource: string | null }[];
-};
+/**
+ * The job of `brains.addShared` (a fetch of a shared layer); `status` is the shared layer once it is
+ * linked. `problem`: why it failed, a code (`not_a_brain`, `cancelled`, or a git/ssh problem such as
+ * `offline` or `no_access`). `error`: the sentence to show for it, from the server (or the demo); only
+ * `cancelled` has none, the app says that one itself (B12).
+ */
+export type CloneJob = { state: "running" | "done" | "failed"; problem: string | null; error: string | null; status: BrainStatus | null };
 
 /** The files of the personal brain that say who the user is and who the agent is (in every chat). */
 export type IdentityFile = "USER.md" | "SOUL.md";
@@ -549,6 +640,51 @@ export type PreferenceProposal = { id: string; preference: string; reason: strin
 
 export type HistoryAuthor = { name: string; email: string };
 
+/** Where a share proposal stands (delen op verzoek, fase 5): see `ShareProposal`. */
+export type ShareState = "open" | "sharing" | "waiting" | "shared" | "conflict" | "failed" | "rejected";
+/** Why nothing was shared. Offline is no problem but the state "waiting". `hidden_characters`: the team's note holds a sign BonzaiWork does not let through, invisible or turning the reading direction (`path`, `line`). */
+export type ShareProblem = "conflict" | "secret" | "too_large" | "unsafe_path" | "not_clean" | "read_only" | "no_access" | "layer_gone" | "hidden_characters" | "restarted" | "unknown";
+/** One note as the card shows it: `path` is in the shared layer, without `_gedeeld/`; `previous` is the team's text now (null: a new note). */
+export type ShareNote = { path: string; content: string; previous: string | null; appends: boolean };
+export type ShareOutcome = {
+  at: number;
+  /** The commit in the team's main branch (state "shared"). */
+  commit: string | null;
+  problem: ShareProblem | null;
+  /** The path the problem is about, and for a secret its line. */
+  path: string | null;
+  line: number | null;
+  /** Who changed the note just before (conflict). */
+  by: string | null;
+  /** Where the user's own versions are now, relative to the werkmap (`Niet gedeeld/<stempel>`); null: nothing was written there. */
+  keptIn: string | null;
+  /** The outcome came after waiting for a connection, not straight after the click. */
+  later: boolean;
+};
+/**
+ * A share proposal (delen op verzoek, fase 5): what the agent offers the team, shown as one card in its own chat
+ * and in "Voor jou". What is on the card is what goes: `notes` hold the whole text, and `version` names exactly this.
+ */
+export type ShareProposal = {
+  /** `share_<12 hex>`. */
+  id: string;
+  projectId: string;
+  chatId: string;
+  /** The subject in the team's history: the title the agent proposed, not the chat's. */
+  title: string;
+  /** Empty after a rejection, and 24 hours after the outcome. */
+  notes: ShareNote[];
+  /** Sent back with the decision; the server refuses (`share_changed`) when it is no longer this proposal's. */
+  version: string;
+  /** Who it will be shared as; null: not set yet (the decision then fails with `author_missing`). */
+  author: HistoryAuthor | null;
+  at: number;
+  state: ShareState;
+  outcome: ShareOutcome | null;
+  /** What a proposal in `waiting` waits for (A48): a connection, or the team knowledge that is briefly not there. Null otherwise. */
+  waitingFor: "connection" | "layer" | null;
+};
+
 /**
  * Dromen (docs/bonzaiwork/README.md, S4): every night the agent reads the day's chats in every
  * project and proposes changes to USER.md and SOUL.md as cards. Off until the user turns it on.
@@ -559,8 +695,6 @@ export type DreamingSettings = {
   killed: boolean;
   /** This server can dream (it runs routines and knows the switch). */
   available: boolean;
-  /** Whether the person has an agent (personal brain); null while the server is starting. */
-  personal: boolean | null;
   /** Up to when the dreams have read the chats; null before the first good dream. */
   coveredUntil: number | null;
   /** The routine "Agent: dromen" on the Routines page, where its time and model are chosen. */
@@ -589,7 +723,7 @@ export type FeedbackReport = {
 };
 
 // ---------------------------------------------------------------------------
-// Recordings ("Gesprekken"), members ("Leden") and links
+// Recordings ("Opnames"), members ("Leden") and links
 // ---------------------------------------------------------------------------
 
 export type RecordingStatus = "processing" | "ready" | "failed";
@@ -652,10 +786,20 @@ export interface Backend {
 
   projects: {
     list(): Promise<Project[]>;
+    /**
+     * A werkmap in the personal brain: `<Mijn agent>/10 Projects/<folder>/` with its hub (contract B1).
+     * Errors: invalid_name, name_too_long, project_exists, personal_missing. Without
+     * capabilities.brains: unsupported (501).
+     */
     create(input: NewProjectInput): Promise<Project>;
+    /** First start only: the workspace of Mijn agent at `<default folder>/<name>`. Does not register it. */
+    createPersonal(input: NewPersonalInput): Promise<Project>;
     update(projectId: string, patch: ProjectPatch): Promise<Project>;
     setDefaultModel(projectId: string, model: string | null): Promise<Project>;
-    /** Detaches the project from BonzaiWork; the folder stays on disk. */
+    /**
+     * Detaches the project from BonzaiWork; the folder stays on disk. Always brains.unregister first:
+     * the shared layer goes (the clone too), also one that is still being fetched.
+     */
     remove(projectId: string): Promise<void>;
     summary(projectId: string): Promise<ProjectSummary>;
     usage(projectId: string): Promise<Usage | null>;
@@ -764,62 +908,68 @@ export interface Backend {
   };
 
   brains: {
-    list(): Promise<Brain[]>;
+    list(): Promise<BrainList>;
     /** Checks the link and access before cloning ("Verbinding testen"). */
     checkRemote(url: string): Promise<RemoteCheck>;
     /** Stores an unknown host after the user compared its fingerprint. */
     trustHost(url: string, fingerprints: string[]): Promise<void>;
-    /** Clones into `folderPath`, or into a new folder named after the project in the default folder. */
-    clone(url: string, target: { folderPath: string | null; name: string }): Promise<{ jobId: string; folderPath: string }>;
-    /** Waits for the clone; `signal` stops the waiting (the dialog was closed), not the clone. */
+    /**
+     * G96: trusts the new key of the server of a brain whose status is `host_changed`, with exactly the `offered` the
+     * app showed. Errors: brain_not_found, invalid_body.
+     */
+    confirmHostKey(projectId: string, fingerprints: string[]): Promise<HostKeyAnswer>;
+    /**
+     * "Gedeelde laag toevoegen": the server fetches the team's brain into its own folder and links it
+     * to this project when done. Same jobId while one runs for this project.
+     * Errors: link_*, workspace_not_found, personal_missing, not_a_project_folder, already_shared.
+     */
+    addShared(projectId: string, url: string): Promise<{ jobId: string }>;
+    /**
+     * Waits for the job; `signal` stops the waiting (the dialog was closed), not the job.
+     * 404 job_not_found: interrupted (the server restarted).
+     */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
-    /** Makes a project a brain: after a clone (`jobId`), or as the personal brain in its folder. */
-    register(projectId: string, input: { jobId?: string; kind: BrainKind; mode?: BrainMode; trusted?: string[]; excluded?: string[] }): Promise<BrainStatus>;
+    /** Makes Mijn agent the personal brain, in its folder. A project gets a shared layer through `addShared`. */
+    register(projectId: string): Promise<BrainStatus>;
+    /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */
     reads(projectId: string): Promise<string[]>;
     setReads(projectId: string, brains: string[]): Promise<string[]>;
-    workflows(projectId: string): Promise<Workflow[]>;
-    /** Throws with the missing inputs when the stage cannot start; otherwise the chat to start. */
-    startStage(projectId: string, workflow: string, stage: string): Promise<ChatStart>;
-    checkStage(projectId: string, workflow: string, stage: string, verdict: "pass" | "fail", reason: string | null): Promise<void>;
-    modelCheck(projectId: string, workflow: string, stage: string): Promise<ChatStart>;
-    newRun(projectId: string, workflow: string, subject: string): Promise<void>;
-    /** What a project that is not a brain yet can become: its git repository, if it is one. */
-    candidate(projectId: string): Promise<BrainCandidate>;
-    /** "Als brein synchroniseren": a repository with an SSH link becomes a brain as it is. */
-    adopt(projectId: string): Promise<BrainStatus>;
-    /** "Deel als nieuw brein": the folder goes into an empty repository. */
-    publish(projectId: string, url: string, name: string): Promise<BrainStatus>;
-    /** Puts the brain template in an empty shared brain and shares it (plan §6.1). */
-    setUp(projectId: string, input: { name: string; description: string }): Promise<BrainStatus>;
-    /** Before a turn: updates the project brain and the personal brain (at most ~5 s). */
     /**
-     * `waited`: "updated", or "fetched" (another chat runs: only looked), or "timeout" (it goes on in
-     * the background). `status` says whether it worked (offline, conflict, …).
+     * Before a turn: updates (at most ~5 s). `waited`: "updated", or "fetched" (another chat runs:
+     * only looked), or "timeout" (it goes on in the background). `status` says whether it worked
+     * (offline, conflict, …): the project's shared layer; for Mijn agent itself the personal brain;
+     * else null.
      */
     prepare(projectId: string, chatId: string): Promise<{ waited: "updated" | "fetched" | "timeout"; status: BrainStatus | null }>;
     share(projectId: string): Promise<BrainStatus>;
-    setMode(projectId: string, mode: BrainMode): Promise<BrainStatus>;
-    history(projectId: string): Promise<BrainHistoryEntry[]>;
+    /** For a project: `own` or `shared` (the default); for the personal brain `layer` does nothing. */
+    history(projectId: string, layer?: BrainHistoryLayer): Promise<BrainHistoryEntry[]>;
     keepMineApart(projectId: string): Promise<BrainStatus>;
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
     mergeWithAi(projectId: string): Promise<{ prompt: string | null; status: BrainStatus }>;
-    trust(projectId: string, paths: string[]): Promise<BrainStatus>;
     repair(projectId: string): Promise<BrainStatus>;
-    setExcluded(projectId: string, folders: string[]): Promise<BrainStatus>;
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;
     /** With a path: "Zet deze notitie terug"; without: "Draai deze beurt terug". */
     restore(projectId: string, commit: string, path: string | null): Promise<BrainStatus>;
-    concept(projectId: string, path: string): Promise<ConceptView | null>;
-    verify(projectId: string, path: string): Promise<ConceptView | null>;
     /**
-     * `existingFolder`: a personal brain may still be made on a notes folder the person already has.
-     * Off by default: a personal brain starts clean in a folder BonzaiWork makes.
+     * Fase 6 (H3): one note of the shared layer back to its version before `commit`; the team gets it. `seen`: the top
+     * entry of the shared history the app showed. Errors: note_changed, would_remove, commit_not_found, not_shared and
+     * those of sharing a to-do (offline, author_missing, refused_*, share_failed, …).
      */
-    author(): Promise<{ author: HistoryAuthor | null; suggested: HistoryAuthor | null; existingFolder: boolean }>;
+    restoreShared(projectId: string, input: { commit: string; path: string; seen: string }): Promise<{ commit: string }>;
+    author(): Promise<{ author: HistoryAuthor | null }>;
     setAuthor(author: HistoryAuthor): Promise<void>;
     proposals(): Promise<PreferenceProposal[]>;
+    /** Open, busy and waiting share proposals, plus what ended in the last 24 hours; of all chats. */
+    shares(): Promise<ShareProposal[]>;
+    /**
+     * Accept or reject a share proposal; waits until sharing is done (at most ~3 min) and gives the outcome
+     * (also a conflict, a failure or "waiting": those are outcomes, not errors). Errors: invalid_decision,
+     * version_missing, proposal_not_found (also: replaced), share_changed (also: the author changed; the version covers it), share_decided, author_missing, read_only.
+     */
+    decideShare(shareId: string, decision: "accept" | "reject", version: string): Promise<ShareProposal>;
     /** The BonzaiWork-onderdelen: what counts in every project now (brein-harnas-plan). */
     harness(): Promise<HarnessInfo>;
     /** "Overal gebruiken": a project's skill goes to Mijn agent; with `move` it leaves the project. */
@@ -892,7 +1042,7 @@ export interface Backend {
 // ---------------------------------------------------------------------------
 
 export type {
-  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodayView, UpcomingBucket, UpcomingRow,
+  AgentRound, CleanupCandidate, ConnectorStatus, DayClose, DayItem, DoneEntry, SentEntry, DayPlan, Focus, Meeting, StartHere, StartReason, TodaySettings, Todo, TodoLayer, TodayView, UpcomingBucket, UpcomingRow,
 } from "@bonzaiwork/today/model";
 /** The local day, and the server's own link check for cards stored before it made it: only a web address opens. */
 export { localDate, openableLink } from "@bonzaiwork/today/model";
@@ -906,9 +1056,17 @@ export type TodayBackend = {
   setSettings(patch: Partial<TodaySettings>): Promise<TodaySettingsView>;
   /** Tries the calendar and mail connections now. */
   checkConnectors(): Promise<TodayView["connectors"]>;
-  /** A new to-do in a brain's `taken.md`; without a brain, the personal one. */
-  addTodo(input: { text: string; brainId: string | null; due: string | null }): Promise<Todo>;
+  /** A new to-do in the own list: a project's (`projectId`) or, with null, Mijn agent's. Never in the team's list. */
+  addTodo(input: { text: string; projectId: string | null; due: string | null }): Promise<Todo>;
   setDone(todoId: string, done: boolean): Promise<void>;
+  /**
+   * "Delen met het team" (fase 6, T5), step one: the line exactly as it would go into the team's `taken.md` (box, text,
+   * owner, date), and a version of it. Refusals: not_own, no_project, no_layer, refused_too_long, refused_content,
+   * refused_secret, refused_hidden_characters.
+   */
+  shareTodoPreview(todoId: string): Promise<{ line: string; version: string }>;
+  /** Step two, after the confirmation: the answer is the team's to-do, with a new id. `todo_changed` when the line is no longer `version`. */
+  shareTodo(todoId: string, version: string): Promise<Todo>;
   /** "Niet nu": the next to-do in "Start hier". */
   skip(todoId: string): Promise<void>;
   /** "Parkeren": the thought goes to the inbox of the personal brain. */
@@ -942,6 +1100,8 @@ export class BackendError extends Error {
     readonly status: number | null = null,
     /** The server's own (English) sentence, for logs; never shown. */
     readonly detail: string | null = null,
+    /** The whole body of the answer, for a code that carries more (`host_key_mismatch { offered }`). */
+    readonly data: unknown = null,
   ) {
     super(message);
     this.name = "BackendError";

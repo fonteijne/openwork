@@ -1,6 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useProject } from "~/backend/queries";
+import { usePersonalBrain, useProject } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { PageHeader, TopBarHost, useDocumentTitle, type TopBarHostSlots } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -18,7 +18,7 @@ import { ProjectHome } from "../chat/project-home";
 import { FilesTab } from "./files-tab";
 import { LinksTab } from "./links-tab";
 import { MembersTab } from "./members-tab";
-import { PROJECT_COLUMN, ProjectBand, ProjectTabStrip } from "./frame";
+import { PERSONAL_HIDDEN_TABS, PROJECT_COLUMN, ProjectBand, ProjectTabStrip } from "./frame";
 import { RecordingsTab } from "./recordings-tab";
 import { ProjectRuntimeProvider } from "./runtime";
 import { BackToUpdates, UpdatesTab } from "./updates-tab";
@@ -114,17 +114,18 @@ function TabContent(props: { project: Project; tab: Exclude<ProjectTab, "session
  * A tab other than Sessies: the shorter band and the tab strip stay put, the tab scrolls below them.
  * Nested pages that still render a `TopBar` (routines) put their actions on the strip's row.
  */
-function TabFrame(props: { project: Project; tab: ProjectTab; children: ReactNode }) {
+function TabFrame(props: { project: Project; tab: ProjectTab; personal: boolean; children: ReactNode }) {
   const [leading, setLeading] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const slots = useMemo<TopBarHostSlots>(() => ({ leading, actions }), [leading, actions]);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn(PROJECT_COLUMN, "shrink-0 pt-4 sm:pt-6")}>
-        <ProjectBand project={props.project} compact />
+        <ProjectBand project={props.project} compact personal={props.personal} />
         <ProjectTabStrip
           project={props.project}
           tab={props.tab}
+          personal={props.personal}
           className="mt-4 sm:mt-6"
           actions={
             <div className="flex shrink-0 items-center gap-2 pb-1 empty:hidden">
@@ -167,7 +168,10 @@ export function ProjectPage(props: { projectId: string; tab: ProjectTab; chatId:
 }
 
 function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: string | null; group: SettingsGroup; section: SettingsSection | null }) {
-  const { project, tab } = props;
+  const { project } = props;
+  // Mijn agent is a page of its own kind (besluit C5): without the parts that only a project has (A19).
+  const personal = usePersonalBrain()?.projectId === project.id;
+  const tab: ProjectTab = personal && PERSONAL_HIDDEN_TABS.includes(props.tab) ? "sessions" : props.tab;
   const desktop = useMediaQuery(DESKTOP);
   const opened = useOpenedFile(project.id);
   // The routines route is the Updates tab showing its routines.
@@ -191,9 +195,9 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
         {/* A container: with the document panel open the column narrows, and the cards and band follow it. */}
         <div className="@container flex min-w-0 flex-1 flex-col">
           {tab === "sessions" ? (
-            <ProjectHome project={project} band={<ProjectBand project={project} />} tabs={<ProjectTabStrip project={project} tab={tab} />} />
+            <ProjectHome project={project} band={<ProjectBand project={project} personal={personal} />} tabs={<ProjectTabStrip project={project} tab={tab} personal={personal} />} />
           ) : (
-            <TabFrame project={project} tab={tab}>
+            <TabFrame project={project} tab={tab} personal={personal}>
               <TabContent project={project} tab={tab} routineId={props.routineId} showRoutines={showRoutines} group={props.group} section={props.section} />
             </TabFrame>
           )}

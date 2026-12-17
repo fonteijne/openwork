@@ -4,8 +4,8 @@ okf_version: "0.2"
 
 # Mappen
 
-* [Architectuur](architectuur/index.md) - 11 concepten
-* [Begrippen](begrippen/index.md) - 7 concepten
-* [Besluiten](besluiten/index.md) - 46 concepten
+* [Architectuur](architectuur/index.md) - 14 concepten
+* [Begrippen](begrippen/index.md) - 10 concepten
+* [Besluiten](besluiten/index.md) - 86 concepten
 * [Eisen](eisen/index.md) - 4 concepten
 * [References](references/index.md) - 18 concepten

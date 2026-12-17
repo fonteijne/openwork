@@ -3,7 +3,7 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, ChevronDown, Ellipsis, FolderPlus, Pencil, Pin, PinOff, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectHasKey, useAttention, usePersonalBrain, useProjects, useStatus, useUsage } from "~/backend/queries";
+import { keys, projectHasKey, useAttention, useBrain, usePersonalBrain, useProjects, useStatus, useUsage } from "~/backend/queries";
 import type { AttentionItem, Project, ProjectSummary } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { ProjectIcon } from "~/components/project-icon";
@@ -24,6 +24,8 @@ import { href, navigate, type Route } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
+import { attentionProjectId } from "../home/model";
+import { visibilityLabel } from "../project/frame";
 import { useUi } from "../shell/ui-store";
 
 type Sort = "activity" | "name";
@@ -33,7 +35,7 @@ const SEARCHABLE_FROM = 8;
 
 /** The first thing in a project that needs the person; the list is already sorted by urgency. */
 function needOf(projectId: string, items: readonly AttentionItem[]): AttentionItem | null {
-  return items.find((item) => item.kind !== "proposal" && item.kind !== "world" && item.projectId === projectId) ?? null;
+  return items.find((item) => attentionProjectId(item) === projectId) ?? null;
 }
 
 /** The chats of a project that wait for a decision, for the row's destination. */
@@ -41,13 +43,14 @@ function waitingChats(projectId: string, items: readonly AttentionItem[]): strin
   const ids = new Set<string>();
   for (const item of items) {
     if ((item.kind === "permission" || item.kind === "question") && item.projectId === projectId) ids.add(item.chatId);
+    if (item.kind === "share" && item.share.state === "open" && item.share.projectId === projectId) ids.add(item.share.chatId);
   }
   return [...ids];
 }
 
 function projectStatus(hasKey: boolean, summary: ProjectSummary | undefined, need: AttentionItem | null): ChipStatus {
   if (!hasKey) return "locked";
-  if (summary?.waitingCount || need?.kind === "permission" || need?.kind === "question") return "waiting";
+  if (summary?.waitingCount || need?.kind === "permission" || need?.kind === "question" || (need?.kind === "share" && need.share.state === "open")) return "waiting";
   if (summary?.failedCount || need?.kind === "chat_failed") return "failed";
   if (summary?.runningCount) return "running";
   return "idle";
@@ -61,6 +64,8 @@ function ProjectActions(props: { project: Project }) {
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const { project } = props;
+  // A shared layer leaves this computer with the project: the confirmation says so.
+  const sharedLayer = useBrain(project.id)?.status.kind === "shared";
   const readOnly = status.data?.readOnly ?? false;
 
   const update = async (patch: Parameters<typeof backend.projects.update>[1], message?: string, undo?: Parameters<typeof backend.projects.update>[1]) => {
@@ -138,7 +143,7 @@ function ProjectActions(props: { project: Project }) {
         open={removing}
         onOpenChange={setRemoving}
         title={copy.projects.removeTitle(project.name)}
-        body={copy.projects.removeBody}
+        body={copy.projects.removeBodyFor(sharedLayer)}
         confirmLabel={copy.projects.removeConfirm}
         onConfirm={() => void remove()}
         busy={busy}
@@ -167,6 +172,13 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
       </a>
     );
   }
+  if (need?.kind === "share") {
+    return (
+      <a href={href({ name: "project", projectId: project.id, chatId: need.share.chatId })} className={SECOND_LINK} data-testid="project-need">
+        {copy.share.need(need.share)}
+      </a>
+    );
+  }
   if (need?.kind === "routine") {
     return (
       <a href={href({ name: "project-routines", projectId: project.id, routineId: need.routineId })} className={SECOND_LINK} data-testid="project-need">
@@ -188,13 +200,13 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
   return <span className="truncate">{summary.lastActivityAt ? copy.projects.activity(chats, relativeTime(Math.min(summary.lastActivityAt, props.now), props.now)) : chats}</span>;
 }
 
-/** "Bakkerij Van Dijk · Projectteam · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
+/** "Een klant · Met je team · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
 function MetaRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
   const { project } = props;
   return (
     <MetaLine
       className="text-muted-foreground"
-      parts={[project.client, copy.ui2.global.projects.visibility[project.visibility], <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
+      parts={[project.client, visibilityLabel(project.visibility), <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
     />
   );
 }
@@ -377,7 +389,7 @@ export function ProjectsPage() {
               <SkeletonRows count={4} />
             ) : projects.isError ? (
               <EmptyState
-                title={copy.errors.network}
+                title={copy.errors.server.network}
                 action={
                   <Button variant="secondary" onClick={() => void projects.refetch()}>
                     {copy.boot.retry}

@@ -19,7 +19,7 @@ export type TabItem<V extends string> = {
  * - `pill` (default): the active tab is a sand pill on the page, a page pill on sand (`surface`).
  * - `stone` (UI v2): the active tab is a stone pill ("Antwoord" | "Bronnen 2").
  * - `underline` (UI v2): text tabs on a hairline; the active one is electric with a 2px electric
- *   line on that hairline (project tabs "Sessies · Gesprekken · …").
+ *   line on that hairline (project tabs "Sessies · Opnames · …").
  */
 export type TabsVariant = "pill" | "stone" | "underline";
 

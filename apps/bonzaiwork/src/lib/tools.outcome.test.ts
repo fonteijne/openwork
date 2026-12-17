@@ -32,6 +32,9 @@ describe("how a step ended", () => {
     expect(stepFixKind(tool({ status: "error", error: "401 Unauthorized" }))).toBe("signIn");
     expect(stepFixKind(tool({ status: "error", error: "Request timed out" }))).toBe("timeout");
     expect(stepFixKind(tool({ status: "error", error: "Something odd" }))).toBeNull();
+    // A rule of BonzaiWork refused the step: nothing the user unlocks or grants.
+    expect(stepFixKind(tool({ status: "error", output: "Blocked by configuration policy" }))).toBeNull();
+    expect(stepFixKind(tool({ status: "error", error: "The file is locked by another process" }))).toBe("locked");
   });
 });
 

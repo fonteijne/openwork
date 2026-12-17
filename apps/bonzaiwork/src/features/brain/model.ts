@@ -1,11 +1,12 @@
-import { useSyncExternalStore } from "react";
+import { isAuthorEmail } from "@bonzaiwork/policy";
 
-import type { BrainHistoryEntry, BrainStatus, ConceptView, WorkflowStage } from "~/backend/types";
+import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { copy } from "~/copy";
-import { relativeTime } from "~/lib/format";
-import { readLocalJson, writeLocalJson } from "~/lib/storage";
-import { fileName } from "~/lib/tools";
+import { problemCopy } from "~/copy/problems";
+import { pick } from "~/lib/pick";
+import { formatBytes, relativeTime } from "~/lib/format";
+import { fileName, isSystemFile } from "~/lib/tools";
 
 
 // ---------------------------------------------------------------------------
@@ -15,12 +16,12 @@ import { fileName } from "~/lib/tools";
 /** The status in the pill's words (brains plan §8.2); the Details column and the tab share it. */
 export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
   const states = copy.brain.states;
-  if (status.proposal && status.state === "ahead") return status.proposal.manual ? copy.brain.proposalMake : copy.brain.proposalOpen;
   switch (status.state) {
     case "synced":
       return states.synced(status.lastSyncAt ? relativeTime(status.lastSyncAt, now) : null);
     case "syncing":
-      return states.syncing;
+      // A shared layer only receives: it is brought up to date, never shared.
+      return status.kind === "shared" ? states.syncingShared : states.syncing;
     case "behind":
       return states.behind(status.behind);
     case "ahead":
@@ -33,8 +34,6 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
       return states.read_only;
     case "local_only":
       return states.local_only;
-    case "needs_trust":
-      return states.needs_trust;
     case "error":
       return states.error;
   }
@@ -43,20 +42,22 @@ export function brainStateLabel(status: BrainStatus, now = Date.now()): string {
 /**
  * How a stopped brain starts again (issue 23): "Herstellen" puts back what BonzaiWork guards
  * (.git/config, remote, branch, history); every other stop is "Opnieuw proberen", which checks
- * the notes again and shares. Null when nothing is stopped.
+ * the notes again and shares (a shared layer: updates). Null when nothing is stopped.
  */
 export function brainRecovery(status: BrainStatus): "repair" | "retry" | null {
   if (status.state === "error" && status.repairable) return "repair";
-  if (status.mode === "read_only") return null;
+  // A server that presents itself differently, or that this computer does not know, stays stopped whatever is tried
+  // again: the administrator decides (A24).
+  if (status.errorCode === "host_changed" || status.errorCode === "host_unknown") return null;
   return status.state === "error" || status.state === "offline" || status.state === "read_only" ? "retry" : null;
 }
 
-export type BrainAttentionKind = "conflict" | "needs_trust" | "error";
+export type BrainAttentionKind = "conflict" | "error";
 
-/** The one reason the user has to act, or null (brief §8: conflict, trust, error). */
+/** The one reason the user has to act, or null (brief §8: conflict, error). */
 export function attentionKind(status: BrainStatus): BrainAttentionKind | null {
-  if (status.state === "conflict") return "conflict";
-  if (status.state === "needs_trust" && status.pendingTrust.length) return "needs_trust";
+  // Only Mijn agent has own work to clash with; a shared layer never makes commits of its own.
+  if (status.state === "conflict" && status.kind === "personal") return "conflict";
   if (status.state === "error") return "error";
   return null;
 }
@@ -69,90 +70,24 @@ export function brainChip(status: BrainStatus, now = Date.now()): { status: Chip
   const label = brainStateLabel(status, now);
   if (status.state === "syncing") return { status: "running", label };
   if (status.state === "error") return { status: "failed", label };
-  if (attentionKind(status) || status.proposal?.manual) return { status: "waiting", label };
+  if (attentionKind(status)) return { status: "waiting", label };
   if (status.state === "read_only") return { status: "locked", label };
   return { status: "idle", label };
-}
-
-// ---------------------------------------------------------------------------
-// "Nu niet" on the trust card is remembered per device (brief §8, assessment P-7)
-// ---------------------------------------------------------------------------
-
-const TRUST_LATER_KEY = "bonzaiwork.brainTrustLater";
-
-/** What the card asked about; a new or changed item asks again (brein-beheer §6). */
-export function trustSignature(status: BrainStatus): string {
-  return status.pendingTrust.map((item) => item.path).sort().join("|");
-}
-
-function trustLaterAll(): Record<string, string> {
-  const stored = readLocalJson(TRUST_LATER_KEY);
-  const all: Record<string, string> = {};
-  if (stored && typeof stored === "object") {
-    for (const [projectId, value] of Object.entries(stored)) {
-      if (typeof value === "string") all[projectId] = value;
-    }
-  }
-  return all;
-}
-
-export function trustDismissed(projectId: string, status: BrainStatus): boolean {
-  return status.pendingTrust.length > 0 && trustLaterAll()[projectId] === trustSignature(status);
-}
-
-/** The card, the row and the chat dock all read this; a change in one re-renders the others. */
-const trustListeners = new Set<() => void>();
-let trustVersion = 0;
-function notifyTrust() {
-  trustVersion += 1;
-  for (const listener of trustListeners) listener();
-}
-function subscribeTrust(listener: () => void) {
-  trustListeners.add(listener);
-  return () => {
-    trustListeners.delete(listener);
-  };
-}
-
-export function dismissTrust(projectId: string, status: BrainStatus): void {
-  writeLocalJson(TRUST_LATER_KEY, { ...trustLaterAll(), [projectId]: trustSignature(status) });
-  notifyTrust();
-}
-
-export function recallTrust(projectId: string): void {
-  const all = trustLaterAll();
-  delete all[projectId];
-  writeLocalJson(TRUST_LATER_KEY, all);
-  notifyTrust();
-}
-
-/** Whether the user put this brain's trust question aside; live across every component that asks. */
-export function useTrustDismissed(projectId: string, status: BrainStatus | null): boolean {
-  useSyncExternalStore(subscribeTrust, () => trustVersion, () => 0);
-  return status !== null && trustDismissed(projectId, status);
 }
 
 // ---------------------------------------------------------------------------
 // Team and history
 // ---------------------------------------------------------------------------
 
-/** Colleagues in the history, most recent first, without the user ("Jij" or the configured name). */
-export function teamOf(history: readonly BrainHistoryEntry[], me: string | null): string[] {
+/** Colleagues in the history, most recent first, without the user (the server marks the user's own: `mine`). */
+export function teamOf(history: readonly BrainHistoryEntry[]): string[] {
   const names: string[] = [];
   for (const entry of [...history].sort((a, b) => b.at - a.at)) {
     const author = entry.author.trim();
-    if (!author || author === me || author.toLowerCase() === "jij" || names.includes(author)) continue;
+    if (!author || entry.mine || names.includes(author)) continue;
     names.push(author);
   }
   return names;
-}
-
-/** The sync writes these itself (plan §6.5); a person never changed them. */
-const GENERATED = new Set(["knowledge/index.md", "knowledge/log.md"]);
-
-/** A knowledge note the person can read and check: Markdown under knowledge/, not the generated files. */
-export function isKnowledgeNote(path: string): boolean {
-  return path.startsWith("knowledge/") && path.endsWith(".md") && !GENERATED.has(path);
 }
 
 /** "kortingsbeleid" from "knowledge/offertes/kortingsbeleid.md": the note's name as a title. */
@@ -161,89 +96,111 @@ export function noteTitle(path: string): string {
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : path;
 }
 
-/** The notes a history entry touched, by title, without the generated files. */
-export function entryNotes(entry: BrainHistoryEntry): string[] {
-  return entry.files.filter((file) => !GENERATED.has(file) && file.endsWith(".md")).map(noteTitle);
+/** The notes of a history entry: what the user or the agent wrote, not the files BonzaiWork keeps (A10). */
+export function entryNoteFiles(entry: BrainHistoryEntry): string[] {
+  return entry.files.filter((file) => file.endsWith(".md") && !isSystemFile(file));
 }
 
-// ---------------------------------------------------------------------------
-// Knowledge rows by OKF type
-// ---------------------------------------------------------------------------
+/** The team's table of contents (W27): named as such, never by its file. */
+export const TEAM_INDEX = "_system/Index.md";
 
-export type KnowledgeItem = { path: string; concept: ConceptView | null };
-export type KnowledgeGroup = { type: string; label: string; items: KnowledgeItem[] };
-
-export function knowledgeTypeLabel(type: string | null): string {
-  const key = (type ?? "").trim().toLowerCase();
-  if (!key) return copy.brain.knowledge.other;
-  const known: Record<string, string> = copy.brain.knowledge.types;
-  return known[key] ?? type?.trim() ?? copy.brain.knowledge.other;
+/**
+ * What keeps a name and e-mail for the team from being used (A46): one sentence per field, null when it is fine.
+ * An e-mail is judged by the server's own rule (`isAuthorEmail`), so the form never agrees to what the server refuses.
+ */
+export function authorProblems(name: string, email: string): { name: string | null; email: string | null; ok: boolean } {
+  const nameProblem = name.trim() ? null : copy.share.authorNameMissing;
+  const emailProblem = isAuthorEmail(email.trim()) ? null : copy.share.authorEmailInvalid;
+  return { name: nameProblem, email: emailProblem, ok: nameProblem === null && emailProblem === null };
 }
 
-/** Groups notes by concept type, known types first in the order the copy lists them, then by name. */
-export function groupKnowledge(items: readonly KnowledgeItem[]): KnowledgeGroup[] {
-  const order = Object.keys(copy.brain.knowledge.types);
-  const groups = new Map<string, KnowledgeGroup>();
-  for (const item of items) {
-    const type = (item.concept?.type ?? "").trim().toLowerCase();
-    const group = groups.get(type) ?? { type, label: knowledgeTypeLabel(item.concept?.type ?? null), items: [] };
-    group.items.push(item);
-    groups.set(type, group);
-  }
-  const rank = (type: string) => {
-    const index = order.indexOf(type);
-    return index === -1 ? (type ? order.length : order.length + 1) : index;
-  };
-  return [...groups.values()]
-    .map((group) => ({ ...group, items: [...group.items].sort((a, b) => conceptTitle(a).localeCompare(conceptTitle(b), "nl")) }))
-    .sort((a, b) => rank(a.type) - rank(b.type) || a.label.localeCompare(b.label, "nl"));
-}
+/** The team's to-do list (W7): named as the list, never as a note. */
+export const TODO_LIST = "taken.md";
 
-export function conceptTitle(item: KnowledgeItem): string {
-  const title = item.concept?.title?.trim();
-  return title ? title.charAt(0).toUpperCase() + title.slice(1) : noteTitle(item.path);
-}
-
-/** A note is checked when a person said "Klopt" after its last change. */
-export function conceptChecked(concept: ConceptView | null): boolean {
-  return concept?.tier === "human" && !concept.stale;
-}
-
-export function knowledgeCounts(items: readonly KnowledgeItem[]): { stale: number; unverified: number } {
-  let stale = 0;
-  let unverified = 0;
-  for (const item of items) {
-    if (item.concept?.stale) stale += 1;
-    if (item.concept && !conceptChecked(item.concept)) unverified += 1;
-  }
-  return { stale, unverified };
-}
-
-// ---------------------------------------------------------------------------
-// Workflows: the deliverable, not the folder id (assessment P-3)
-// ---------------------------------------------------------------------------
-
-/** "opzet" from "02_opzet": the stage's short name for chat titles. */
-export function stageName(stage: Pick<WorkflowStage, "id">): string {
-  return stage.id.replace(/^\d{2}_/, "").replace(/[-_]+/g, " ");
-}
-
-/** "conceptofferte.md" from "output/conceptofferte.md", else the stage's own name. */
-export function deliverableOf(stage: WorkflowStage): string {
-  const output = stage.outputs[0];
-  return output ? fileName(output) : stageName(stage);
-}
-
-/** "Brief tot conceptofferte": the task in sentence case. */
-export function stageTask(stage: WorkflowStage): string {
-  const task = stage.task.trim();
-  return task ? task.charAt(0).toUpperCase() + task.slice(1) : "";
+/** A note's name in a sentence: the team's to-do list by its own name (A38). */
+export function noteName(path: string): string {
+  return path === TODO_LIST ? copy.brain.history.todoList : noteTitle(path);
 }
 
 /**
- * The chat that runs a stage carries "<werkwijze>: <stap>" as its title (`ChatStart.title`, demo
- * and server alike); that is how the check card finds the chat that finished the stage (brief §8).
+ * The line of a change in the history (A34, B1.5): a change BonzaiWork made is named by its kind and the note's
+ * name, the same for the own and the team's history; a turn of a chat or a share keeps its title.
  */
-export function stageChatTitle(workflowTitle: string, stage: Pick<WorkflowStage, "id">): string {
-  return `${workflowTitle}: ${stageName(stage)}`;
+export function entryTitle(entry: BrainHistoryEntry): string {
+  const kinds = copy.brain.history.kinds;
+  switch (entry.kind) {
+    case null:
+      return entry.title;
+    case "note_restored": {
+      const file = entry.files.find((path) => path.endsWith(".md") && !isSystemFile(path));
+      return kinds.note_restored(file ? noteName(file) : null);
+    }
+    case "turn_reverted":
+      // The server gives the title of the turn that was undone, without a prefix.
+      return kinds.turn_reverted(entry.title.trim() || null);
+    default:
+      return kinds[entry.kind]();
+  }
+}
+
+/** The notes a history entry touched, by title. */
+export function entryNotes(entry: BrainHistoryEntry): string[] {
+  return entryNoteFiles(entry).map(noteName);
+}
+
+/**
+ * The link to show for a place online (A21): the stored address in the https form people paste from their
+ * browser. The stored form (git@…) only shows behind "Technische details".
+ */
+export function linkOf(status: Pick<BrainStatus, "remote">): string | null {
+  const value = status.remote;
+  if (!value) return null;
+  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/.exec(value);
+  return ssh ? `https://${ssh[1]}/${ssh[2]}` : value;
+}
+
+/** The sentence of a code that names data of the server (`errorData`), or null for any other code. */
+function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData" | "kind">): string | null {
+  const data = status.errorData ?? {};
+  const sentences = problemCopy.statusWithData;
+  const note = (path: string | undefined) => (path ? noteTitle(path) : null);
+  const first = note(data.path) ?? note(data.paths?.[0]);
+  switch (status.errorCode) {
+    case "secret":
+      return data.secrets?.length ? (status.kind === "personal" ? sentences.secretOwn : sentences.secret)(data.secrets.map((secret) => noteTitle(secret.path))) : null;
+    case "merge_unfinished":
+      return data.count ? sentences.merge_unfinished(data.count) : null;
+    case "local_changes":
+      return first ? sentences.local_changes(first) : null;
+    case "not_a_file":
+      return first ? sentences.not_a_file(first) : null;
+    case "incoming_refused":
+      return first ? sentences.incoming_refused(first) : null;
+    case "incoming_too_large":
+      return first ? sentences.incoming_too_large(first) : null;
+    case "incoming_over_local":
+      return first ? sentences.incoming_over_local(first) : null;
+    case "keep_failed":
+      return sentences.keep_failed;
+    case "keep_too_much":
+      if (!data.found || !data.limit) return null;
+      // Like the server: the files when there are too many, else the size.
+      return data.found.files > data.limit.files ? sentences.keep_too_much(data.found.files, data.limit.files) : sentences.keep_too_much_size(formatBytes(data.found.bytes), formatBytes(data.limit.bytes));
+    case "keep_unsafe_name":
+      return first ? sentences.keep_unsafe_name(first) : null;
+    case "keep_folder_in_place":
+      return first ? sentences.keep_folder_in_place(first) : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Why a brain stopped, in the app's own sentence for the status's code (B1.3), with the server's data in its
+ * places; `detail` is the server's sentence, for behind "Technische details" only. A status without a known
+ * code gets the general sentence.
+ */
+export function stoppedSentence(status: Pick<BrainStatus, "errorCode" | "errorData" | "error" | "kind">): { sentence: string; detail: string | null } {
+  const known = sentenceWithData(status) ?? pick(problemCopy.status.sentences, status.errorCode);
+  return { sentence: known ?? problemCopy.status.general, detail: status.error };
 }

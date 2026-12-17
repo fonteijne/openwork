@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { SHARED_FOLDER } from "@bonzaiwork/policy";
 import { ArrowUpRight, FolderOpen, RotateCw, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
@@ -15,7 +16,6 @@ import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
-import { ConceptFacts } from "../brain/concept-facts";
 import { useMarkdownLinkOpener } from "./file-link";
 import { documentTitle, documentTypeKey, extensionOf, isMarkdownPath, withoutLeadingHeading } from "./session-model";
 import { absoluteFilePath, fileQueryKey, useFileContent } from "./sidecar";
@@ -31,12 +31,16 @@ export function documentTypeLabel(path: string): string {
 }
 
 /**
- * The quiet line above a document's title: "Concept · Markdown" for a document this session wrote
- * (a draft by the agent), otherwise its folder and type.
+ * The quiet line above a document's title: "Concept" for a document this session wrote (a draft by the
+ * agent), "Van je team · alleen lezen" for a file of the team, otherwise its folder; then its type, except
+ * for a note ("Markdown" is a word of the trade: B2). Never a folder of the team's copy (A15).
  */
+/** A file of the team: in the project it sits under the shared folder. */
+const isTeamFile = (path: string) => path.startsWith(`${SHARED_FOLDER}/`);
+
 export function documentMetaParts(path: string, draft: boolean): string[] {
-  const where = draft ? text.draft : folderOf(path);
-  return [where, documentTypeLabel(path)].filter((part) => part.length > 0);
+  const where = draft ? text.draft : isTeamFile(path) ? copy.ui2.project.files.fromTeamReadOnly : folderOf(path);
+  return [where, isMarkdownPath(path) ? "" : documentTypeLabel(path)].filter((part) => part.length > 0);
 }
 
 /** The document's title ("Scherm-PRD nieuwe werkplek"), from its first `# h1` once the file is read. */
@@ -97,6 +101,7 @@ export function DocumentPanel(props: {
   const content = file.data?.content ?? null;
   const title = documentTitle(path, content);
   const markdown = isMarkdownPath(path);
+  const teamFile = isTeamFile(path);
 
   // Another document starts at the top.
   useEffect(() => {
@@ -126,12 +131,7 @@ export function DocumentPanel(props: {
     body = <p className="text-base text-muted-foreground">{copy.project.reader.noPreview(file.data ? formatBytes(file.data.bytes) : null)}</p>;
   } else if (markdown) {
     // Sanitized in renderMarkdown (DOMPurify): file contents are untrusted.
-    body = (
-      <>
-        <ConceptFacts projectId={project.id} path={path} />
-        <ProseHtml className="bw-prose-lg text-foreground" html={renderMarkdown(withoutLeadingHeading(content))} onLink={openLink} />
-      </>
-    );
+    body = <ProseHtml className="bw-prose-lg text-foreground" html={renderMarkdown(withoutLeadingHeading(content))} onLink={openLink} />;
   } else {
     body = <pre className="overflow-x-auto rounded-lg bg-background p-4 font-mono text-sm leading-relaxed">{content}</pre>;
   }
@@ -150,10 +150,11 @@ export function DocumentPanel(props: {
         <h2 className="mt-2 text-4xl font-semibold break-words text-foreground">{title}</h2>
         <div className="mt-6">{body}</div>
         <div className="mt-8 flex items-center gap-2 border-t border-border pt-4">
-          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={path}>
-            {text.source(path)}
+          {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
+          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
+            {teamFile ? copy.ui2.project.files.fromTeamReadOnly : text.source(path)}
           </p>
-          {backend.capabilities.revealPath ? (
+          {backend.capabilities.revealPath && !teamFile ? (
             <Tooltip label={text.reveal}>
               <Button variant="quiet" size="icon-sm" aria-label={text.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
                 <FolderOpen />

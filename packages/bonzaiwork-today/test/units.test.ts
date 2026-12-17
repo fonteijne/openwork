@@ -1,16 +1,21 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { builtinModules } from "node:module";
+import { dirname, join } from "node:path";
 
 import { roundSpecs } from "../src/agent.ts";
 import { parseEvents, parseMails, splitCommand } from "../src/connectors.ts";
 import { openableLink } from "../src/link.ts";
 import { formatTodoLine, isProseTodo, ownHandles, parseTeam, parseTodoLine, setDone } from "../src/notation.ts";
-import { meetingIsNear, pickStart, rankTodos, upcomingRows } from "../src/rank.ts";
+import { meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows } from "../src/rank.ts";
 import { todoId } from "../src/scan.ts";
 import { parseState, readSettings } from "../src/store.ts";
 import { DEFAULT_SETTINGS, type Meeting, type Todo } from "../src/types.ts";
+import * as model from "../src/model.ts";
 
 const todo = (id: string, patch: Partial<Todo> = {}): Todo => ({
-  id, brainId: "b", brainName: "Sales", brainKind: "project", path: "taken.md", line: 1, text: id, done: false, owner: "sam", due: null, dueKind: null, mine: true, ...patch,
+  layer: "shared", projectId: "b",
+  id, brainId: "b", brainName: "Sales", brainKind: "shared", path: "taken.md", line: 1, text: id, done: false, owner: "sam", due: null, dueKind: null, mine: true, ...patch,
 });
 
 describe("de notatie (plan §2.1)", () => {
@@ -93,6 +98,14 @@ describe("de keuze (T4)", () => {
     expect(meetingIsNear(meeting("a", 0.4), now)).toBe(true);
     expect(meetingIsNear(meeting("b", 0.6), now)).toBe(false);
     expect(meetingIsNear({ ...meeting("c", -2) }, now)).toBe(false);
+  });
+
+  test("wat Komt eraan niet noemt: mijn open taken zonder datum of meer dan 30 dagen verder, in de volgorde van de scan", () => {
+    const now = new Date(2026, 10, 13, 10, 0).getTime();
+    const all = [...todos, todo("ver", { due: "2026-12-14", dueKind: "deadline" }), todo("net", { due: "2026-12-13", dueKind: "deadline" })];
+    expect(unlistedTodos(all, now).map((entry) => entry.id)).toEqual(["zonder", "gepland", "ver"]);
+    const listed = upcomingRows({ todos: all, meetings: [], now }).flatMap((row) => (row.kind === "todo" ? [row.todo.id] : []));
+    expect(listed.length + unlistedTodos(all, now).length).toBe(all.filter((entry) => entry.mine && !entry.done).length);
   });
 });
 
@@ -186,4 +199,20 @@ describe("een link op een kaart", () => {
     expect(openableLink(" https://outlook.example/mail/1 ")).toBe("https://outlook.example/mail/1");
     for (const dead of ["msteams://l/chat/0/0", "C1", "#sales", "", null, "javascript:alert(1)"]) expect(openableLink(dead)).toBeNull();
   });
+});
+
+test("model.ts, wat de app en haar demo laden, gebruikt geen Node: geen enkel bestand dat het binnenhaalt importeert een ingebouwde module", () => {
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const [, specifier = ""] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
+      if (specifier.startsWith(".")) visit(join(dirname(file), specifier));
+      else expect([file, specifier.startsWith("node:") || builtinModules.includes(specifier)]).toEqual([file, false]);
+    }
+  };
+  visit(join(import.meta.dir, "../src/model.ts"));
+  expect(seen.size).toBeGreaterThan(1);
+  // The demo makes its "not in Komt eraan" with the server's own function.
+  expect(model.unlistedTodos).toBe(unlistedTodos);
 });

@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowUp, AtSign, BookOpen, FileText, LoaderCircle, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
+import { ArrowUp, AtSign, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
 import { useComposerEntries, useProjectFiles } from "~/backend/queries";
 import type { Attachment, ComposerEntry, Project, ProjectFile } from "~/backend/types";
@@ -11,14 +11,17 @@ import { Tooltip } from "~/components/ui/tooltip";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
+import { navigate } from "~/lib/router";
 import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { chordLabel } from "~/lib/platform";
 import { readLocal, writeLocal } from "~/lib/storage";
-import { fileName } from "~/lib/tools";
+import { fileName, isSystemFile } from "~/lib/tools";
 
+import { isShareCommand, methodName } from "../brain/harness-model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
+import { useShareCommand } from "./share-command";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const text2 = copy.ui2.session.composer;
@@ -74,8 +77,14 @@ export const Composer = forwardRef<
     onPark?: (text: string) => Promise<boolean>;
   }
 >(function Composer(props, ref) {
-  const entries = useComposerEntries(props.project.id);
   const files = useProjectFiles(props.project.id);
+  // `/delen` needs team knowledge: without it the command shows with a lock and the way to add it (A40, P4); on
+  // Mijn agent, which shares with nobody, it is not offered at all.
+  const shareCommand = useShareCommand(props.project.id);
+  const shareLocked = shareCommand === "locked";
+  const allEntries = useComposerEntries(props.project.id);
+  const entries = { data: allEntries.data?.filter((entry) => !(shareCommand === "hidden" && entry.kind === "command" && isShareCommand(entry.name))) };
+  const lockedEntry = (entry: ComposerEntry) => entry.kind === "command" && isShareCommand(entry.name) && shareLocked;
   const container = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -161,7 +170,7 @@ export const Composer = forwardRef<
       const needle = slashQuery.toLowerCase();
       return { kind: "slash", id: "slash", entries: (entries.data ?? []).filter((entry) => entry.name.toLowerCase().includes(needle)).slice(0, 8) };
     }
-    if (token) return { kind: "mention", id: `mention:${token.start}`, token, files: mentionFiles(files.data ?? [], token.query) };
+    if (token) return { kind: "mention", id: `mention:${token.start}`, token, files: mentionFiles((files.data ?? []).filter((file) => !isSystemFile(file.path)), token.query) };
     return null;
   }, [slashQuery, token?.start, token?.query, entries.data, files.data]);
   const count = suggestions ? (suggestions.kind === "slash" ? suggestions.entries.length : suggestions.files.length) : 0;
@@ -173,6 +182,17 @@ export const Composer = forwardRef<
   }, [suggestionKey]);
 
   const pickEntry = (entry: ComposerEntry) => {
+    if (lockedEntry(entry)) {
+      place("", 0);
+      navigate({ name: "project-settings", projectId: props.project.id, group: "brein" });
+      return;
+    }
+    // `/delen` asks its own questions: one Enter sends it, no second Enter on a chip (A51).
+    if (entry.kind === "command" && isShareCommand(entry.name) && !attachments.length && !skills.length) {
+      place("", 0);
+      void submit({ text: "", attachments: [], command: entry.name, skills: [] });
+      return;
+    }
     if (entry.kind === "command") setCommand(entry.name);
     else setSkills((current) => (current.includes(entry.name) ? current : [...current, entry.name]));
     place("", 0);
@@ -212,9 +232,9 @@ export const Composer = forwardRef<
     clear();
     return true;
   };
-  const submit = async () => {
-    if (!canSend) return;
-    const input: ComposerSubmit = { text: text.trim(), attachments, command, skills };
+  const submit = async (picked?: ComposerSubmit) => {
+    if (picked ? !props.model || props.blocked || waiting || sending : !canSend) return;
+    const input: ComposerSubmit = picked ?? { text: text.trim(), attachments, command, skills };
     setSending(true);
     // Keep the person's words in view while the engine takes them (P11): in
     // the chat as a pending message, or here until the chat exists. They come
@@ -488,6 +508,7 @@ export const Composer = forwardRef<
                           id={`${listId}-${index}`}
                           role="option"
                           aria-selected={index === highlight}
+                          data-command={entry.name}
                           onMouseEnter={() => setHighlight(index)}
                           onMouseDown={(event) => {
                             event.preventDefault();
@@ -495,12 +516,24 @@ export const Composer = forwardRef<
                           }}
                           className={cn("flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5", index === highlight && "bg-hover")}
                         >
-                          {entry.kind === "skill" ? <BookOpen className="size-4 shrink-0 text-muted-foreground" /> : <Slash className="size-4 shrink-0 text-muted-foreground" />}
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium">{entry.kind === "command" ? `/${entry.name}` : entry.name}</span>
-                            {entry.description ? <span className="block truncate text-xs text-muted-foreground">{entry.description}</span> : null}
+                          {lockedEntry(entry) ? (
+                            <Lock className="size-4 shrink-0 text-muted-foreground" />
+                          ) : entry.kind === "skill" ? (
+                            <BookOpen className="size-4 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <Slash className="size-4 shrink-0 text-muted-foreground" />
+                          )}
+                          <span className={cn("min-w-0 flex-1", lockedEntry(entry) && "text-muted-foreground")} data-locked={lockedEntry(entry) ? "true" : undefined}>
+                            <span className="block truncate text-sm font-medium">{methodName(entry.name)}</span>
+                            {lockedEntry(entry) ? (
+                              <span className="block truncate text-xs text-muted-foreground">{copy.chat.composer.shareLocked}</span>
+                            ) : entry.description ? (
+                              <span className="block truncate text-xs text-muted-foreground">{entry.description}</span>
+                            ) : null}
                           </span>
-                          <span className="shrink-0 text-[11px] text-subtle-foreground">{entry.kind === "skill" ? copy.chat.skillBadge : copy.chat.commandBadge}</span>
+                          <span className="shrink-0 text-[11px] text-subtle-foreground">
+                            {lockedEntry(entry) ? copy.chat.composer.shareLockedAction : entry.kind === "skill" ? copy.chat.skillBadge : <span className="font-mono">{copy.chat.commandBadge(entry.name)}</span>}
+                          </span>
                         </li>
                       ))
                     : suggestions.files.map((file, index) => (
@@ -519,7 +552,12 @@ export const Composer = forwardRef<
                           <FileText className="size-4 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium">{fileName(file.path)}</span>
-                            {folderOf(file.path) ? <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span> : null}
+                            {/* A file of the team says so instead of its folder in the project (A15). */}
+                            {file.layer === "shared" ? (
+                              <span className="block truncate text-xs text-muted-foreground">{copy.ui2.project.files.fromTeamReadOnly}</span>
+                            ) : folderOf(file.path) ? (
+                              <span className="block truncate text-xs text-muted-foreground">{folderOf(file.path)}</span>
+                            ) : null}
                           </span>
                         </li>
                       ))}

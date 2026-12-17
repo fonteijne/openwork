@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import manifest from "../harness.json" with { type: "json" };
-import { brainPaths, compareVersions, HARNESS_FILES, HARNESS_VERSION, harnessItems, itemFingerprint, knownItem, readManifest, readStamp, shippedVersion, stampedFiles, stripStamp } from "../src/index.ts";
+import packageJson from "../package.json" with { type: "json" };
+import * as items from "../src/items.ts";
+import { brainPaths, compareVersions, HARNESS_ALIASES, HARNESS_FILES, HARNESS_VERSION, harnessItems, itemFingerprint, knownItem, readManifest, readStamp, shippedVersion, stampedFiles, stripStamp } from "../src/index.ts";
 
 const root = join(import.meta.dir, "..");
 
@@ -19,7 +22,9 @@ describe("het harnas", () => {
       }
     }
     await walk(join(root, "harness"));
-    expect([...HARNESS_FILES.keys()].sort()).toEqual(files.sort());
+    // On disk: every file once; a second name (HARNESS_ALIASES) is only in src/files.ts.
+    expect([...HARNESS_FILES.keys()].sort()).toEqual([...files, ...HARNESS_ALIASES.keys()].sort());
+    for (const alias of HARNESS_ALIASES.keys()) expect(files).not.toContain(alias);
     const check = spawnSync(process.execPath, [join(root, "scripts/manifest.mjs"), "--check"], { encoding: "utf8" });
     expect(check.status, check.stderr).toBe(0);
   });
@@ -28,7 +33,7 @@ describe("het harnas", () => {
     const items = harnessItems();
     expect(items.map((item) => `${item.kind}:${item.name}`)).toEqual(expect.arrayContaining([
       "skill:brein-mensen",
-      "command:capture", "command:triage", "command:retrieve", "command:review", "command:record-decision", "command:express", "command:session-close", "command:onthoud",
+      "command:capture", "command:triage", "command:retrieve", "command:review", "command:record-decision", "command:express", "command:session-close", "command:onthoud", "command:delen", "command:share",
       "agent:agent",
     ]));
     for (const item of items) {
@@ -44,6 +49,39 @@ describe("het harnas", () => {
     expect(items.some((item) => /okf|icm/.test(item.name))).toBe(false);
     expect(items.find((item) => item.kind === "agent")?.files.get("agent.md")).toContain("SOUL.md");
     expect(manifest.version).toBe(HARNESS_VERSION);
+  });
+
+  test("de beschrijving van elke meegeleverde skill en elk commando is in gewone woorden: geen map, geen brein, geen begrip uit git of de bouw", () => {
+    for (const item of harnessItems().filter((entry) => entry.kind !== "agent")) {
+      expect([item.name, item.description]).not.toEqual([item.name, expect.stringMatching(/brein|\b\d\d [A-Z]|`|\/|\b(?:git|commit|ADR|inbox|deliverable|sessie|vault|HARNESS)\b/i)]);
+    }
+  });
+
+  test("/delen en /share zijn één tekst onder twee namen", () => {
+    const delen = HARNESS_FILES.get("commands/delen.md");
+    expect(delen).toBeDefined();
+    expect(HARNESS_ALIASES.get("commands/share.md")).toBe("commands/delen.md");
+    expect(HARNESS_FILES.get("commands/share.md")).toBe(delen);
+    // Both are a command of their own, with that text, that the engine gets under its own name.
+    const commands = harnessItems().filter((item) => item.kind === "command" && (item.name === "delen" || item.name === "share"));
+    expect(commands.map((item) => [item.name, item.files.get(`${item.name}.md`)])).toEqual([["delen", delen], ["share", delen]]);
+    expect(commands.map((item) => brainPaths(item).get(`${item.name}.md`))).toEqual([".opencode/commands/delen.md", ".opencode/commands/share.md"]);
+    expect(knownItem("command", "share")).toBe(true);
+    // It asks with the question card, offers through brein_delen, and never writes in the team brain itself.
+    expect(delen).toContain("`question`");
+    expect(delen).toContain("`brein_delen`");
+    expect(delen).toContain("$ARGUMENTS");
+    // Nothing of the team runs (fase 8, H1): a step of the team's workflow that runs something is skipped.
+    expect(delen).toContain("Voer niets uit wat in `_gedeeld/` staat");
+  });
+
+  test("geen commando zoekt een brein in de projectmap; naar het team gaat alleen /delen", () => {
+    for (const [path, content] of HARNESS_FILES) {
+      if (!path.startsWith("commands/")) continue;
+      expect(content, path).not.toContain("HARNESS/MAP.md");
+      expect(content, path).not.toContain("projectbrein");
+      if (path !== "commands/delen.md" && !HARNESS_ALIASES.has(path) && content.includes("_gedeeld/")) expect(content, path).toContain("/delen");
+    }
   });
 
   test("een kopie met stempel is dezelfde versie; een aangepaste kopie is van niemand", () => {
@@ -80,8 +118,36 @@ describe("het harnas", () => {
     const files = new Map([["SKILL.md", "---\nname: offerte-check\n---\n"]]);
     const withFingerprint = readManifest({ version: "2.1.0", items: { "skill:offerte-check": { versions: { "2.1.0": itemFingerprint(files) } } } });
     expect(withFingerprint && shippedVersion("skill", "offerte-check", files, withFingerprint)).toBe("2.1.0");
+    // Unchanged between versions: the same fingerprint twice, and the newest version counts, in any order.
+    const unchanged = readManifest({ version: "2.10.0", items: { "skill:offerte-check": { versions: { "2.9.0": itemFingerprint(files), "2.10.0": itemFingerprint(files) } } } });
+    expect(unchanged && shippedVersion("skill", "offerte-check", files, unchanged)).toBe("2.10.0");
     expect(withFingerprint && knownItem("skill", "offerte-check", withFingerprint)).toBe(true);
     expect(knownItem("skill", "offerte-check")).toBe(false);
+  });
+
+  test("@bonzaiwork/harness/items heeft geen Node nodig, en de server maakt zijn lijst met dezelfde functies", () => {
+    expect(packageJson.exports["./items"]).toEqual({ types: "./src/items.ts", default: "./src/items.ts" });
+    const seen = new Set<string>();
+    const visit = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const [, specifier = ""] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*["']([^"']+)["']/g)) {
+        if (specifier.startsWith(".")) visit(join(dirname(file), specifier));
+        // Nothing from outside the package: no `node:` module, no other package that could need Node.
+        else expect([file, specifier]).toEqual([file, "(geen import van buiten het pakket)"]);
+      }
+    };
+    visit(join(root, packageJson.exports["./items"].default));
+    expect(seen.size).toBeGreaterThanOrEqual(1);
+    expect(items.HARNESS_ALIASES).toBe(HARNESS_ALIASES);
+    // The files on disk alone (as the demo has them): the same list as the server's, the second name included.
+    const onDisk = new Map([...HARNESS_FILES].filter(([path]) => !HARNESS_ALIASES.has(path)));
+    const strip = (list: readonly items.HarnessItem[]) => list.map(({ kind, name, description }) => ({ kind, name, description }));
+    expect(strip(items.harnessItemsFrom(onDisk))).toEqual(strip(harnessItems()));
+    const delen = strip(harnessItems()).find((item) => item.name === "delen");
+    expect(strip(harnessItems())).toContainEqual({ kind: "command", name: "share", description: delen?.description ?? "" });
+    expect(items.headDescription('---\nname: x\ndescription: "Iets doen"\n---\nTekst\n')).toBe("Iets doen");
+    expect(items.headDescription("Geen kop\n")).toBe("");
   });
 
   test("versies vergelijken", () => {

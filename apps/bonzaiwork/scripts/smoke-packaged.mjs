@@ -4,7 +4,8 @@
  *   2. launches dist-electron/bonzaiwork/linux-unpacked/bonzaiwork with a fresh
  *      profile, a CDP port, and every outbound request routed through a
  *      recording proxy that refuses to forward anything;
- *   3. creates the first project with its key on the welcome screen, adds a workspace, and runs one chat turn;
+ *   3. does the first start on the welcome screen (the personal brain "Mijn agent", then the first project, the key on both;
+ *      the project is a werkmap in Mijn agent, `10 Projects/Smoke/`, made by the server with its hub) and runs one chat turn in it;
  *   4. opens Feedback sturen and saves a report (window capture, redacted logs);
  *   5. fails when any request went to *.openworklabs.com (workstream C);
  *   6. checks the git for brains is in the app and runs (brains plan §3.1);
@@ -91,9 +92,6 @@ const profile = mkdtempSync(join(tmpdir(), "bonzaiwork-smoke-"));
 mkdirSync(join(profile, ".config"), { recursive: true });
 mkdirSync(join(profile, "Downloads"), { recursive: true });
 writeFileSync(join(profile, ".config", "user-dirs.dirs"), 'XDG_DOWNLOAD_DIR="$HOME/Downloads"\n');
-const workspace = join(profile, "workspace");
-mkdirSync(workspace, { recursive: true });
-writeFileSync(join(workspace, "notities.md"), "# Notities\n");
 const cdpPort = 9300 + Math.floor(Math.random() * 500);
 // The shipped git, as the brains server hooks start it (packages/bonzaiwork-brains/src/git.ts).
 const shippedGit = resolve(binary, "../resources/git");
@@ -122,6 +120,8 @@ const app = spawn(binary, [`--proxy-server=${proxyUrl}`, "--no-sandbox"], {
     NODE_USE_ENV_PROXY: "1",
     NO_PROXY: "127.0.0.1,localhost,::1",
     OPENWORK_ELECTRON_REMOTE_DEBUG_PORT: String(cdpPort),
+    // A project made on the first start starts with the preferred models only; the stand-in offers just this one.
+    BONZAIWORK_PREFERRED_MODELS: "smoke-model",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -148,28 +148,40 @@ try {
   await page.waitForSelector('[data-testid="litellm-key-input"]', { timeout: 120_000 });
   check("packaged app shows BonzaiWork onboarding", (await page.title()) === "BonzaiWork", await page.title());
   check("onboarding shows the baked LiteLLM URL", (await page.textContent('[data-testid="litellm-server"]')) === baked.litellmBaseUrl);
-  // The first run is one screen (brief §3): a project name, the key, Begin. Here the key links and
-  // the app leaves the welcome screen for Vandaag: the project itself is not made, because this
-  // profile's HOME is a temp folder the app derives no default project folder from. On a real
-  // home folder "Begin" lands in the new project's empty chat.
+  // The first start is one screen (brief §3; delen-op-verzoek §3a): a project name, the key, Begin. "Begin" makes
+  // the personal brain ("Mijn agent") first, in the BonzaiWork folder in this profile's home folder (the desktop shell
+  // says where that is: a fresh server has no project to learn it from), and the first project after it, as a werkmap
+  // in its `10 Projects/` (fase 3: the server makes the folder and its hub, the app then makes the workspace),
+  // links the key to both, and lands in the new project's empty chat.
   await page.fill('[data-testid="project-name"]', "Smoke");
   await page.fill('[data-testid="litellm-key-input"]', KEY);
   await page.click('[data-testid="litellm-key-submit"]');
-  await page.waitForSelector('[data-testid="home-page"]', { timeout: 60_000 });
+  await page.waitForSelector('[data-testid="composer-input"]', { timeout: 120_000 });
+  check("the first start lands in the first project's chat", page.url().includes("#/p/"), page.url());
 
-  // The native folder picker cannot be driven here; register the folder the way the UI does after picking one.
-  const workspaceId = await page.evaluate(async (folderPath) => {
+  const server = await page.evaluate(async () => {
     const info = await window.__OPENWORK_ELECTRON__.invokeDesktop("openworkServerInfo");
-    const response = await fetch(`${info.baseUrl}/workspaces/local`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${info.ownerToken}`, "X-OpenWork-Host-Token": info.hostToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ folderPath, name: "workspace", preset: "starter" }),
-    });
-    if (!response.ok) throw new Error(`workspace create failed: ${response.status}`);
-    const list = await (await fetch(`${info.baseUrl}/workspaces`, { headers: { Authorization: `Bearer ${info.ownerToken}` } })).json();
-    return list.items.find((item) => item.path === folderPath)?.id ?? null;
-  }, workspace);
-  if (!workspaceId) throw new Error("The new workspace is not listed");
+    const get = async (path) => (await fetch(`${info.baseUrl}${path}`, { headers: { Authorization: `Bearer ${info.ownerToken}` } })).json();
+    const workspaces = (await get("/workspaces")).items.map((item) => ({ id: item.id, name: item.displayName || item.name, path: item.path }));
+    const brains = (await get("/bonzaiwork/brains")).brains.map((brain) => ({ id: brain.workspaceId, kind: brain.status?.kind ?? null }));
+    const status = await get("/bonzaiwork/status");
+    return { workspaces, brains, keyMode: status.keyMode ?? null, userKey: Boolean(status.user?.hasKey), keys: (status.workspaces ?? []).map((entry) => ({ id: entry.id, hasKey: entry.hasKey })) };
+  });
+  const agent = server.workspaces.find((item) => item.name === "Mijn agent");
+  const first = server.workspaces.find((item) => item.name === "Smoke");
+  check("the first start made the personal brain, Mijn agent", Boolean(agent) && server.brains.filter((brain) => brain.kind === "personal").map((brain) => brain.id).join() === agent?.id, JSON.stringify(server.brains));
+  const agentPath = join(profile, "BonzaiWork", "Mijn agent");
+  check("Mijn agent is in the BonzaiWork folder of this profile", agent?.path === agentPath, JSON.stringify(server.workspaces.map((item) => item.path)));
+  check("the first project is a werkmap in Mijn agent, in 10 Projects", first?.path === join(agentPath, "10 Projects", "Smoke"), JSON.stringify(server.workspaces.map((item) => item.path)));
+  // The server wrote the project's hub (the template's Project.md, filled in) and put it in the Index.
+  check("the first project has its hub", Boolean(first) && existsSync(join(first.path, "Smoke.md")), first ? first.path : "no project");
+  const index = existsSync(join(agentPath, "_system", "Index.md")) ? readFileSync(join(agentPath, "_system", "Index.md"), "utf8") : "";
+  check("the Index of Mijn agent lists the project", index.includes("[[Smoke]]"));
+  // User keys: the one key serves every project. Project keys: the first start links it to both.
+  const keyed = server.keyMode === "workspace" ? [agent, first].every((item) => item && server.keys.some((entry) => entry.id === item.id && entry.hasKey)) : server.userKey;
+  check("the key serves both, so a chat in Mijn agent works too", keyed, `${server.keyMode}: ${JSON.stringify(server.keyMode === "workspace" ? server.keys : server.userKey)}`);
+  if (!first) throw new Error("The first project is not listed");
+  const workspaceId = first.id;
   // Like the engine e2e: the first prompt needs the engine to have loaded LiteLLM's models for this folder.
   const engineReady = await page.evaluate(async (id) => {
     const info = await window.__OPENWORK_ELECTRON__.invokeDesktop("openworkServerInfo");
@@ -182,13 +194,12 @@ try {
     return false;
   }, workspaceId);
   check("engine offers LiteLLM's models for the new workspace", engineReady);
+  // The page asked for the models before the engine had them: load it again, on the same project.
   await page.reload();
-  // The project rows live on #/projecten (brief §3); the sidebar lists at most eight.
-  await page.evaluate(() => { window.location.hash = "#/projecten"; });
-  await page.waitForSelector('[data-testid="new-workspace"]', { timeout: 60_000 });
-  // Upstream creates its own first-run workspace too; pick ours explicitly rather than relying on list order.
-  await page.click('[data-testid="workspace-item"]:text-is("workspace")', { timeout: 60_000 });
-  await page.waitForSelector('[data-testid="composer-input"]', { timeout: 60_000 });
+  await page.waitForSelector('[data-testid="composer-input"]:not([disabled])', { timeout: 60_000 }).catch(async (error) => {
+    console.error(`composer stays disabled; the page says: ${((await page.locator("body").innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 800)}`);
+    throw error;
+  });
   await page.fill('[data-testid="composer-input"]', "Zeg hallo");
   await page.click('[data-testid="composer-send"]');
   const answered = await page.waitForSelector('[data-role="assistant"]:has-text("Hallo van LiteLLM")', { timeout: 120_000 }).then(() => true, () => false);

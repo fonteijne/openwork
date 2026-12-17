@@ -232,7 +232,7 @@ zien welk teamlid een vraag stelde.
 - De eerste pagina sessies: gestart, en de laatste status.
 - `config.files`: "Bestand gewijzigd · in <sessie>" als een van de vijf nieuwste sessies het bestand aanpaste,
   anders "Bestand bijgewerkt".
-- `brains.history`, alleen commits van anderen.
+- `brains.history` van de gedeelde laag (`layer=shared`): wat het team deelde, en van wie. De eigen werkmap staat er niet in.
 - `config.audit`.
 - `lastRun` per routine.
 
@@ -240,7 +240,7 @@ Wat nu ontbreekt in de feed:
 
 - Oudere sessies.
 - Eerdere routine-runs.
-- Wijzigingen buiten het brein door collega's.
+- Wijzigingen van collega's die niet in de gedeelde laag staan.
 
 **Nodig:** `GET /bonzaiwork/projects/:id/activity?before=<cursor>&limit=50` →
 `{ items: { id, at, kind, actor, title, chatId?, path?, routineId?, status? }[], nextCursor }`, nieuwste eerst.
@@ -251,10 +251,10 @@ Wat nu ontbreekt in de feed:
 
 **Waar:** `#/taken` en "Start hier" op Voor jou.
 
-**Live nu:** Taken toont alleen wat in `today.view()` zit: eigen open to-do's mét een datum, tot 30 dagen vooruit.
-To-do's zonder datum of verder weg zijn alleen als getal bekend. De pagina zegt "n taken zonder datum of verder
-weg staan in je breinen" en linkt naar Agent. Een to-do kun je toevoegen, afvinken en weer openzetten. Tekst, datum
-of brein wijzigen kan niet.
+**Live nu:** Taken toont wat in `today.view()` zit: eigen open to-do's mét een datum tot 30 dagen vooruit (`upcoming`),
+en apart de open to-do's zonder datum of over meer dan 30 dagen (`unlisted`, "Zonder datum of over meer dan 30 dagen").
+Een to-do kun je toevoegen (altijd in een eigen lijst), afvinken en weer openzetten; een eigen taak delen met het team
+en een taak van het team afvinken gaan zonder kaart naar het team. Tekst, datum of brein wijzigen kan niet.
 
 Zonder de `/today/*`-routes (een oude server, `capabilities.today = false`) staat Taken op slot. "Taak toevoegen"
 blijft dan zichtbaar, uitgeschakeld met dezelfde reden. Daarvoor is geen nieuwe route nodig.
@@ -264,7 +264,7 @@ blijft dan zichtbaar, uitgeschakeld met dezelfde reden. Daarvoor is geen nieuwe 
 - `GET /bonzaiwork/today/todos` bestaat al en geeft alle to-do's uit de `taken.md`-bestanden terug
   (`{ items: Todo[] }`), nog zonder filters. De app gebruikt hem nog niet. Nodig: de app laat Taken op deze route
   draaien, en eventueel filters erbij (`?state=open|done&scope=mine|backlog&brainId=`). Dan worden Te laat,
-  Vandaag, Deze week en Later volledig, en komt er een emmer "Zonder datum".
+  Vandaag, Deze week en Later volledig; de lijst "Zonder datum" bestaat al (`unlisted` in `today.view()`).
 - `PATCH /bonzaiwork/today/todos/:id` met `{ text?, due?, brainId? }`. De server herschrijft dan de regel in
   `taken.md`.
 

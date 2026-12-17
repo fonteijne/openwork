@@ -1,0 +1,22 @@
+<!-- @dsCard group="Status & chips" height=88 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Badge — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'},
+  h(B.Badge, {tone:'pending'}, 'Pending'),
+  h(B.Badge, {tone:'chosen'}, '✓ Chosen'),
+  h(B.Badge, {tone:'approval'}, 'Pending'),
+  h(B.Badge, {tone:'tag'}, 'Shell'),
+  h(B.Badge, {tone:'tag'}, 'Tool-events'),
+  h(B.Badge, {tone:'recommended'}, 'Recommended'),
+  h(B.Badge, {tone:'done'}, '✓ Done'),
+  h(B.Badge, {tone:'stopped'}, 'Stopped'))
+  );
+</script>
+</body>
+</html>
