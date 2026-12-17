@@ -94,6 +94,9 @@ Sinds 14 december 2026 geldt:
 - Meer dan één ref tegelijk pushen wordt geweigerd.[^prepush]
 - Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
 - `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
+- De pipeline draait op Linux. Op een Mac slaagt hij hier niet: tien unittests van `@bonzaiwork/brains`
+  falen daar, door ssh van het systeem, de schijf (APFS) en waarschijnlijk de Unicode-gegevens van Bun. Pushen vanaf een
+  Mac kan dan alleen met `--no-verify`, en alleen als de gebruiker dat goedkeurt.[^afwijkingen]
 - De regels komen uit de checkout die pusht; een checkout zonder de controle laat de hook weigeren.[^hook]
 - De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De beoordeling
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
@@ -125,4 +128,4 @@ Sinds 14 december 2026 geldt:
 [^vertrouwelijk]: `vertrouwelijkheid-review`, de kop en "Wat je bekijkt".
 [^plan]: Plan delen op verzoek, §9d, rij F1.
 [^bouwplan]: Bouwplan delen op verzoek, §4 ("Wat fase 0 opleverde", rij 1).
-[^afwijkingen]: Afwijkingen, B1, B2, B11 en G8.
+[^afwijkingen]: Afwijkingen, B1, B2, B11, G8 en G123.
