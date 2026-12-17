@@ -14,7 +14,6 @@ import {
   mentionFiles,
   parseSessionChoice,
   sessionSources,
-  startMention,
   withoutLeadingHeading,
 } from "./session-model";
 
@@ -103,8 +102,6 @@ describe("the @ mention", () => {
   it("inserts the path and a space", () => {
     const token = { start: 5, end: 9, query: "kic" };
     expect(insertMention("Lees @kic nu", token, "notities/kickoff.md")).toEqual({ text: "Lees @notities/kickoff.md nu", caret: 26 });
-    expect(startMention("Lees", 4)).toEqual({ text: "Lees @", caret: 6 });
-    expect(startMention("", 0)).toEqual({ text: "@", caret: 1 });
   });
 
   it("ranks files by how the name matches, newest first without a query", () => {

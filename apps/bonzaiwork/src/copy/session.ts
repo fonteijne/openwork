@@ -32,10 +32,6 @@ export const sessionCopy = {
   hideDocument: "Hide file",
   menu: {
     label: "Actions for this session",
-    model: "Model",
-    /** A model picked here holds for this session on this computer (no server route stores it yet). */
-    deviceOnly: "For this session, on this computer",
-    noModels: "No models available",
     info: "Session info",
     visibility: "Visibility",
     /** Starts `/share`: the chosen notes go to the project's team knowledge. */
@@ -104,12 +100,32 @@ export const sessionCopy = {
     fromBrain: (brain: string | null) => (brain ? `From the project ${brain}.` : "From My agent."),
     webSearch: "Web search",
   },
+  /** The model pill and its picker (design-system/components/ModelPicker, ui-v3 V3-8). */
+  model: {
+    auto: "Auto",
+    /** The pill's name for assistive tech: "Model: Auto · Explorer". */
+    pill: (label: string) => `Model: ${label}`,
+    autoDescription: "Bonzai models, from faster to smarter",
+    models: "Models",
+    back: "Back",
+    search: "Search models",
+    noMatch: "No models found",
+    faster: "Faster",
+    smarter: "Smarter",
+    slider: "From faster to smarter",
+    /** In the order of BONZAI_STEPS (backend/models.ts). */
+    steps: [
+      { label: "Executor", description: "Fast and light, for quick questions, rewrites and simple tasks." },
+      { label: "Analyst", description: "Strong at analysis, structuring and comparing sources." },
+      { label: "Explorer", description: "Looks further: searches, reads and connects more before it answers." },
+      { label: "Architect", description: "Deep reasoning and planning ahead, for complex decisions." },
+    ],
+  },
   composer: {
-    placeholder: "Ask a follow-up question…",
+    placeholder: "Ask a follow-up, or type @ for context…",
     plus: "Add",
     addFile: "Add file",
     useSkill: "Use skill",
-    mention: "Add context with @",
     mentionTitle: "Files in this project",
     noFiles: "No files found",
     mentionHint: "Choose with ↑↓, add with ⏎",

@@ -1,12 +1,12 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { ArrowUp, AtSign, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
+import { ArrowUp, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
 import { useComposerEntries, useProjectFiles } from "~/backend/queries";
-import type { Attachment, ComposerEntry, Project, ProjectFile } from "~/backend/types";
+import type { Attachment, ComposerEntry, Model, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
+import { IconButton } from "~/components/ui/icon-button";
 import { Menu, MenuItem } from "~/components/ui/menu";
-import { KbdRow } from "~/components/ui/misc";
 import { Tooltip } from "~/components/ui/tooltip";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -14,13 +14,13 @@ import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
 import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
-import { chordLabel } from "~/lib/platform";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName, isSystemFile } from "~/lib/tools";
 
 import { isShareCommand, methodName } from "../brain/harness-model";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
-import { insertMention, mentionAt, mentionFiles, startMention, type MentionToken } from "./session-model";
+import { ModelPicker } from "./model-picker";
+import { insertMention, mentionAt, mentionFiles, type MentionToken } from "./session-model";
 import { useShareCommand } from "./share-command";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -35,11 +35,11 @@ type Suggestions =
   | { kind: "mention"; id: string; token: MentionToken; files: ProjectFile[] };
 
 /**
- * The composer (UI v2, spec §10.1): a 24px-round field with the words on top and one row below:
- * `+` (add a file, use a skill), "Voeg context toe met @" (an `@` file mention), the dictation mic
- * (shown, not built yet), and the round send/stop button. The model, agent and run mode are no
- * longer pills here: in a session they live in its ⋯ menu, for a new session the project default
- * applies. Keyboard: ⏎ send (steers while the agent runs), ⇧⏎ newline, ⌘⏎ queue, ⌥⏎ park, esc stop.
+ * The composer (design-system/components/Composer): the words on top of a 22px-round box and one bar of
+ * 32px controls below: `+` (add a file, use a skill), what the caller adds (the project pill), the
+ * dictation mic (shown, not built yet), Stop while the agent works, and the round send button, disabled
+ * until there is something to send. Focus shows on the whole box. Typing `@` adds a file of the project.
+ * Keyboard: ⏎ send (steers while the agent runs), ⇧⏎ newline, ⌘⏎ queue, ⌥⏎ park, esc stop.
  */
 export const Composer = forwardRef<
   ComposerHandle,
@@ -48,10 +48,9 @@ export const Composer = forwardRef<
     chatId: string | null;
     running: boolean;
     model: string | null;
-    /** Kept for callers of the old pill row; the composer itself no longer picks a model. */
+    /** The models to pick from: with `onModelChange`, the bar shows the model pill (design-system/components/ModelPicker). */
+    models?: readonly Model[];
     onModelChange?: (model: string) => void;
-    agent?: string | null;
-    onAgentChange?: (agent: string) => void;
     onSubmit: (input: ComposerSubmit) => Promise<boolean>;
     onStop: () => void;
     blocked?: ReactNode;
@@ -261,7 +260,7 @@ export const Composer = forwardRef<
     textarea.current?.focus();
   };
 
-  const showStop = props.running && !text.trim() && !command && !waiting;
+  const showStop = props.running && !waiting;
   const large = props.size === "large";
   const resting = props.chatId ? text2.placeholder : copy.chat.composerPlaceholder;
   const placeholder = waiting
@@ -271,7 +270,6 @@ export const Composer = forwardRef<
     : props.running
       ? copy.chat.composer.steer
       : (props.placeholder ?? resting);
-  const steerHints = props.running && !waiting && props.onQueue ? [{ keys: "⏎", label: copy.chat.composer.steerHint }, { keys: chordLabel("⏎"), label: copy.chat.composer.afterHint }] : null;
   const activeId = menuOpen && count ? `${listId}-${highlight}` : undefined;
   // The list scrolls under its fixed title and hint: keep the highlighted row in view while ↑↓ move it.
   useEffect(() => {
@@ -282,16 +280,16 @@ export const Composer = forwardRef<
     <div
       ref={container}
       className={cn(
-        // At rest and while typing a neutral hairline (sketches 02–04); the field's focus shows as a darker one.
-        "relative flex w-full flex-col rounded-window bg-background ring-1 ring-border transition-shadow duration-150 focus-within:ring-border-strong/30",
+        // The box takes the focus, not the field: a blue hairline and the soft focus ring (design system).
+        "relative flex w-full flex-col gap-1 rounded-composer border border-control-line bg-input-bg ps-3.5 pe-3 pt-3 pb-2.5 shadow-dock transition-[border-color,background-color,box-shadow] duration-[180ms] focus-within:border-accent/42 focus-within:bg-canvas focus-within:shadow-focus @max-[520px]/wsmain:ps-3 @max-[520px]/wsmain:pe-2.5 @max-[520px]/wsmain:pt-2.5 @max-[520px]/wsmain:pb-2",
         props.blocked ? "opacity-90" : null,
       )}
       data-testid="composer"
     >
       {attachments.length || command || skills.length ? (
-        <div className="flex flex-wrap gap-1.5 px-4 pt-4">
+        <div className="flex flex-wrap gap-1.5 pb-1">
           {command ? (
-            <span className="inline-flex h-7 items-center gap-1 rounded-full bg-electric-3 ps-2.5 pe-1 text-xs font-semibold text-electric-11">
+            <span className="inline-flex h-[26px] items-center gap-1 rounded-full bg-accent-soft ps-2.5 pe-1 text-caption font-semibold text-accent">
               <Slash className="size-3" />
               {command}
               <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-hover" aria-label={copy.chat.removeAttachment(command)} onClick={() => setCommand(null)}>
@@ -300,7 +298,7 @@ export const Composer = forwardRef<
             </span>
           ) : null}
           {skills.map((skill) => (
-            <span key={skill} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted ps-2.5 pe-1 text-xs font-medium text-foreground">
+            <span key={skill} className="inline-flex h-[26px] items-center gap-1 rounded-full border border-control-line bg-canvas ps-2.5 pe-1 text-caption font-semibold text-ink">
               <BookOpen className="size-3" />
               {skill}
               <button type="button" className="flex size-5 items-center justify-center rounded-full hover:bg-hover" aria-label={copy.chat.removeAttachment(skill)} onClick={() => setSkills((current) => current.filter((entry) => entry !== skill))}>
@@ -309,10 +307,10 @@ export const Composer = forwardRef<
             </span>
           ))}
           {attachments.map((attachment, index) => (
-            <span key={`${attachment.name}-${index}`} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-muted ps-2.5 pe-1 text-xs">
-              <Paperclip className="size-3 shrink-0 text-muted-foreground" />
-              <span className="truncate font-mono">{attachment.name}</span>
-              <span className="text-subtle-foreground">{formatBytes(attachment.size)}</span>
+            <span key={`${attachment.name}-${index}`} className="inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-full border border-user-rule bg-canvas ps-2.5 pe-1 text-caption font-semibold text-ink">
+              <Paperclip className="size-3 shrink-0 text-ink-muted" />
+              <span className="truncate">{attachment.name}</span>
+              <span className="font-medium text-ink-muted">{formatBytes(attachment.size)}</span>
               <button
                 type="button"
                 className="flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-hover"
@@ -331,7 +329,7 @@ export const Composer = forwardRef<
         data-testid="composer-input"
         readOnly={sending && props.keepUntilSent}
         value={text}
-        rows={large ? 3 : 2}
+        rows={large ? 3 : 1}
         onChange={(event) => {
           setText(event.target.value);
           setCaret(event.target.selectionStart);
@@ -391,15 +389,12 @@ export const Composer = forwardRef<
         aria-activedescendant={activeId}
         disabled={inert}
         className={cn(
-          "w-full resize-none bg-transparent px-5 pt-4 pb-1 text-lg leading-relaxed text-foreground placeholder:text-subtle-foreground focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed max-sm:text-[16px]",
-          large ? "min-h-24" : "min-h-16",
+          "w-full resize-none bg-transparent px-0.5 pt-0.5 pb-1.5 text-prompt leading-[1.48] text-ink placeholder:text-ink-muted focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed max-sm:text-[16px]",
+          large ? "min-h-20" : "min-h-6",
         )}
       />
 
-      {/* Queue and steer as chords only (T5), on a line of their own. */}
-      {steerHints ? <KbdRow hints={steerHints} className="px-5 pb-1.5" /> : null}
-
-      <div className="flex items-center gap-2 px-4 pt-1 pb-4">
+      <div className="flex items-center gap-2 @max-[520px]/wsmain:gap-[5px]">
         <input
           ref={fileInput}
           type="file"
@@ -415,9 +410,9 @@ export const Composer = forwardRef<
             align="start"
             side="top"
             trigger={
-              <Button variant="outline" size="icon-xl" aria-label={text2.plus} disabled={inert} data-testid="composer-plus">
+              <IconButton label={text2.plus} disabled={inert} data-testid="composer-plus">
                 <Plus />
-              </Button>
+              </IconButton>
             }
           >
             <MenuItem icon={<Paperclip />} onClick={() => fileInput.current?.click()}>
@@ -428,23 +423,6 @@ export const Composer = forwardRef<
             </MenuItem>
           </Menu>
           {props.leading}
-          <Button
-            variant="quiet"
-            size="md"
-            className="px-2 text-sm text-muted-foreground"
-            disabled={inert}
-            data-testid="composer-mention"
-            aria-label={text2.mention}
-            onClick={() => {
-              const at = textarea.current?.selectionStart ?? text.length;
-              const next = startMention(text, at);
-              setDismissed(null);
-              place(next.text, next.caret);
-            }}
-          >
-            <AtSign className="sm:hidden" />
-            <span className="max-sm:hidden">{text2.mention}</span>
-          </Button>
         </div>
         {props.onPark && text.trim() && command === null ? (
           <Tooltip label={copy.today.park} shortcut="⌥⏎">
@@ -453,36 +431,47 @@ export const Composer = forwardRef<
             </Button>
           </Tooltip>
         ) : null}
+        {props.models?.length && props.onModelChange ? <ModelPicker models={props.models} model={props.model} onChange={props.onModelChange} disabled={inert} /> : null}
         {/* Dictation is coming (decision 3): visible, not usable yet, and it says so (P4). */}
         <Tooltip label={text2.dictationLater}>
-          <Button
-            variant="outline"
-            size="icon-xl"
-            aria-label={`${text2.dictation}: ${text2.dictationLater}`}
+          <IconButton
+            label={`${text2.dictation}: ${text2.dictationLater}`}
             aria-disabled="true"
-            className="shrink-0 cursor-not-allowed text-subtle-foreground hover:bg-transparent"
+            className="cursor-not-allowed text-ink-kicker hover:border-control-line hover:text-ink-kicker"
             onClick={(event) => event.preventDefault()}
             data-testid="composer-mic"
           >
             <Mic />
-          </Button>
+          </IconButton>
         </Tooltip>
         {showStop ? (
           <Tooltip label={copy.chat.stop} shortcut="esc">
-            <Button variant="primary" size="icon-xl" className="shrink-0" aria-label={copy.chat.stop} onClick={props.onStop} data-testid="composer-stop">
-              <Square className="size-3.5! fill-current" />
-            </Button>
+            <button
+              type="button"
+              onClick={props.onStop}
+              data-testid="composer-stop"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-danger/35 bg-canvas px-3 text-label text-danger transition-colors duration-150 hover:bg-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Square aria-hidden="true" className="size-3 fill-current" />
+              {copy.chat.stop}
+            </button>
           </Tooltip>
-        ) : (
-          <Tooltip label={copy.chat.send} shortcut="⏎">
-            <Button variant="primary" size="icon-xl" className="shrink-0" aria-label={copy.chat.send} onClick={() => void submit()} disabled={!canSend} data-testid="composer-send">
-              {sending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
-            </Button>
-          </Tooltip>
-        )}
+        ) : null}
+        <Tooltip label={copy.chat.send} shortcut="⏎">
+          <button
+            type="button"
+            aria-label={copy.chat.send}
+            onClick={() => void submit()}
+            disabled={!canSend}
+            data-testid="composer-send"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-cta text-on-accent shadow-cta transition-[transform,box-shadow,background] duration-[180ms] ease-spring hover:-translate-y-px active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:translate-y-0 disabled:scale-100 disabled:bg-none disabled:bg-cta-disabled disabled:text-cta-disabled-ink disabled:shadow-none [&_svg]:size-4 [&_svg]:stroke-[2.1]"
+          >
+            {sending ? <LoaderCircle className="animate-spin" /> : <ArrowUp />}
+          </button>
+        </Tooltip>
       </div>
 
-      {props.blocked ? <div className="border-t border-border px-5 py-3 text-sm">{props.blocked}</div> : null}
+      {props.blocked ? <div className="-mx-3.5 -mb-2.5 mt-1 border-t border-hairline px-4 py-3 text-[13px] text-ink-body">{props.blocked}</div> : null}
 
       <Popover.Root
         open={menuOpen}

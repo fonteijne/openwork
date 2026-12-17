@@ -10,7 +10,7 @@ afterEach(() => window.localStorage.clear());
 describe("demo: een opgeslagen staat van vóór de soort shared (G37)", () => {
   it("begint opnieuw in plaats van de oude soort te lezen", async () => {
     writeLocalJson("oud.brains.normaal", {
-      version: 7,
+      version: 8,
       brains: { "p-offertes": { kind: "project", state: "synced", path: "/x", remote: "git@gitlab.com:a/b.git" } },
       history: {}, layerFiles: {}, author: null, proposals: [], shares: [], verified: {},
     });

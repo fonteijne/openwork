@@ -42,7 +42,7 @@ export function RawDetails(props: { step: ToolPart }) {
   );
 }
 
-/** "Read · prijslijst.md": the verb in ink, the object after a middot, in mono when it is a file or command (C4). */
+/** "Read prijslijst.md": the verb in ink, then the object, in mono when it is a file or command (C4). */
 export function StepLabel(props: { step: ToolPart; className?: string }) {
   const label = describeTool(props.step);
   return (
@@ -50,7 +50,7 @@ export function StepLabel(props: { step: ToolPart; className?: string }) {
       <strong className="font-semibold text-ink">{label.verb}</strong>
       {label.object ? (
         <>
-          {" · "}
+          {" "}
           {label.code ? <code className="rounded-[5px] bg-code px-1 py-px font-mono text-[11.5px] text-ink">{label.object}</code> : label.object}
         </>
       ) : null}

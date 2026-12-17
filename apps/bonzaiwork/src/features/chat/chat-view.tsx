@@ -823,9 +823,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 </IconButton>
               }
               session={{
-                models,
-                model,
-                onModelChange: (chosen) => choose({ model: chosen }),
                 // After the menu has closed, so its closing press does not count as a press outside the popover.
                 onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
                 onRename: () => setRenaming(true),
@@ -937,13 +934,19 @@ export function SessionView(props: { project: Project; chatId: string }) {
           </div>
 
           {/*
-            The dock: decision cards, brain cards and the composer, over the end of the scroll area; solid, so nothing shows through in the dark theme.
-            It never grows past the session area: a long question or consent card gives up height first and scrolls its body, the composer stays whole.
+            The dock: brain cards and the composer, over the end of the scroll area. Its top fades the chat out
+            (design-system/components/Composer) and lets clicks through to what is under the fade.
+            It never grows past the session area: a long card gives up height first and scrolls its body, the composer stays whole.
           */}
-          <div ref={dock} className={cn(GUTTER, "absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-background pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]")} data-testid="composer-dock">
+          <div
+            ref={dock}
+            className={cn(GUTTER, "pointer-events-none absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-dock-fade pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] @max-[520px]/wsmain:pt-[46px] @max-[520px]/wsmain:pb-4")}
+            data-testid="composer-dock"
+          >
+            <div className={cn(COLUMN, "pointer-events-auto relative flex min-h-0 flex-col gap-3")}>
             {showJump ? (
               // A 30px white pill above the composer (design-system/components/JumpToLatest).
-              <div className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center">
+              <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] flex justify-center">
                 <button
                   type="button"
                   className="pointer-events-auto inline-flex h-[30px] items-center gap-[7px] rounded-full border border-control-line bg-canvas px-3 text-label whitespace-nowrap text-ink shadow-float transition-colors duration-150 hover:border-hover-line hover:bg-field hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
@@ -957,7 +960,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 </button>
               </div>
             ) : null}
-            <div className={cn(COLUMN, "flex min-h-0 flex-col gap-3")}>
+
               {decisionPending ? null : <BrainCards projectId={project.id} />}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
@@ -984,6 +987,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 chatId={props.chatId}
                 running={running}
                 model={model}
+                models={models}
+                onModelChange={(chosen) => choose({ model: chosen })}
                 onSubmit={send}
                 onQueue={setQueued}
                 onStop={stop}

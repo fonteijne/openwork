@@ -1,4 +1,4 @@
-import type { AppStatus, Project } from "./types";
+import type { AppStatus, Model, Project } from "./types";
 
 type ModelChoice = Pick<Project, "allowedModels" | "defaultModel">;
 
@@ -10,10 +10,32 @@ export function projectModels(status: AppStatus | undefined, project: Pick<Proje
   return models.filter((model) => allowed.has(model.id));
 }
 
-/** The model a new chat in this project starts with. */
+/** The four Bonzai models in LiteLLM, from faster to smarter: the steps of Auto (ui-v3 V3-8). */
+export const BONZAI_STEPS = ["bonzai-executor", "bonzai-analyst", "bonzai-explorer", "bonzai-architect"] as const;
+/** The step Auto starts on: Explorer. */
+export const AUTO_START_STEP = 2;
+
+/** Is this the model with that LiteLLM name? An id may carry a prefix ("litellm/bonzai-explorer"). */
+const named = (model: Model, name: string) => model.id === name || model.id.endsWith(`/${name}`);
+
+/** The key's models for the four Bonzai steps, in order; null unless all four are there, and then there is no Auto. */
+export function bonzaiModels(models: readonly Model[]): Model[] | null {
+  const found = BONZAI_STEPS.flatMap((name) => {
+    const model = models.find((candidate) => named(candidate, name));
+    return model ? [model] : [];
+  });
+  return found.length === BONZAI_STEPS.length ? found : null;
+}
+
+/**
+ * The model a new chat in this project starts with: the project's own default, else Auto on its first step
+ * (Explorer) when the key offers the four Bonzai models, else the build's default, else the first model.
+ */
 export function startModel(status: AppStatus | undefined, project: ModelChoice | null): string | null {
   const models = projectModels(status, project);
   if (project?.defaultModel && models.some((model) => model.id === project.defaultModel)) return project.defaultModel;
+  const auto = bonzaiModels(models)?.[AUTO_START_STEP];
+  if (auto) return auto.id;
   if (status?.defaultModel && models.some((model) => model.id === status.defaultModel)) return status.defaultModel;
   return models[0]?.id ?? null;
 }

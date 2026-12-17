@@ -658,8 +658,6 @@ export const copy = {
       permissionPending: "Choose above whether this is allowed first",
       /** The agent is working: a message steers it, ⌘⏎ waits for the end (T5). */
       steer: "Steer: your agent will include this",
-      steerHint: "steer",
-      afterHint: "after it finishes",
       skillsTitle: "Skills",
       /** `/share` in a project without team knowledge (A40): why, and the way to add it. */
       shareLocked: "This project is not sharing anything with a team yet",

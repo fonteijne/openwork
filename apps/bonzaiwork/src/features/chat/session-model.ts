@@ -254,14 +254,6 @@ export function insertMention(value: string, token: MentionToken, path: string):
   return { text: `${value.slice(0, token.start)}${inserted}${rest}`, caret: token.start + inserted.length };
 }
 
-/** Inserts a fresh `@` at the caret, with a space before it when it would glue onto a word. */
-export function startMention(value: string, caret: number): { text: string; caret: number } {
-  const before = value.slice(0, caret);
-  const glue = before.length > 0 && !/\s$/.test(before) ? " " : "";
-  const inserted = `${glue}@`;
-  return { text: `${before}${inserted}${value.slice(caret)}`, caret: caret + inserted.length };
-}
-
 /** Is every character of `needle` in `haystack`, in order? */
 function subsequence(needle: string, haystack: string): boolean {
   let position = 0;

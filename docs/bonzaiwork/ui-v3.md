@@ -53,7 +53,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | klaar |
 | 2 | Engels en de naam Bonzai | klaar |
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
-| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: kop, gesprek en beslissingen staan |
+| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: kop, gesprek, beslissingen, composer en modelkeuze staan |
 | 5 | De andere schermen en de staten zonder ontwerp | – |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
 
@@ -107,3 +107,12 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   boven de composer; een nieuwe beslissing brengt de pagina daarheen. ⏎ en esc werken op de kaart zoals voorheen, maar
   de knoppen tonen de toetsen niet meer, zoals in het ontwerp. Een optie die eindigt op "(Recommended)" of
   "(Aanbevolen)" krijgt het label "Recommended".
+- **De composer (stap 4d).** Het vak van het ontwerp: 22px rond, de focus op het hele vak, één balk met knoppen van
+  32px. De knop "Add context with @" is weg: de placeholder zegt dat `@` een bestand toevoegt. De regel met de toetsen
+  voor sturen en wachten is weg; de wachtrij komt in de QueueTray.
+- **De modelkeuze (V3-8).** Met de vier Bonzai-modellen op de key zegt de pil "Auto · Explorer" en kiest de schuif
+  van Faster naar Smarter; "Models" opent de andere modellen van de key. Een nieuwe sessie begint op Explorer, tenzij
+  het project een eigen standaardmodel heeft. Model staat niet meer in het ···-menu. De demo heeft de vier modellen.
+  **Nog open:** de effort-knop voor een ander model. De app weet niet welke reasoning-standen een model van LiteLLM
+  heeft: de server krijgt van LiteLLM alleen de namen. Eerst moet de server die standen uit de modelinfo van LiteLLM
+  halen en aan de engine geven; daarna kan de schuif de effort-knop worden.

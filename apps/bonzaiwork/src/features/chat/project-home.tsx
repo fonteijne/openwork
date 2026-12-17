@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
+import { projectModels, startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
@@ -417,9 +417,8 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
       chatId={null}
       running={false}
       model={effectiveModel}
+      models={projectModels(status.data, project)}
       onModelChange={setModel}
-      agent={agent}
-      onAgentChange={setAgent}
       onSubmit={submit}
       onStop={() => {}}
       blocked={blocked}

@@ -1,11 +1,11 @@
 import { useState, type ReactElement } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Cpu, FolderInput, Info, Lock, Pencil, Pin, PinOff, Plus, Trash2, Users } from "lucide-react";
+import { Archive, ArchiveRestore, FolderInput, Info, Lock, Pencil, Pin, PinOff, Plus, Trash2, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import type { Chat, Model } from "~/backend/types";
+import type { Chat } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, SubMenu } from "~/components/ui/menu";
+import { Menu, MenuItem, MenuSeparator, SubMenu } from "~/components/ui/menu";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -17,11 +17,8 @@ import { useTabs } from "../shell/tabs-store";
 import { dropSession, useRefreshSessions } from "./session-cache";
 import { useShareCommand } from "./share-command";
 
-/** The session view's own entries in the ··· menu: the model (until the composer has the model picker), Visibility and Session info. */
+/** The session view's own entries in the ··· menu: Visibility and Session info (the model is in the composer). */
 export type SessionMenuExtras = {
-  models: readonly Model[];
-  model: string | null;
-  onModelChange: (model: string) => void;
   onInfo: () => void;
   /** Rename in place (the breadcrumb title becomes a field) instead of the dialog. */
   onRename?: () => void;
@@ -153,18 +150,6 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
         {session ? (
           <>
             <MenuSeparator />
-            <SubMenu icon={<Cpu />} label={copy.ui2.session.menu.model}>
-              <MenuLabel>{copy.ui2.session.menu.deviceOnly}</MenuLabel>
-              {session.models.length ? (
-                session.models.map((model) => (
-                  <MenuItem key={model.id} checked={session.model === model.id} onClick={() => session.onModelChange(model.id)}>
-                    {model.name}
-                  </MenuItem>
-                ))
-              ) : (
-                <MenuItem disabled>{copy.ui2.session.menu.noModels}</MenuItem>
-              )}
-            </SubMenu>
             <VisibilityMenu projectId={projectId} onShare={session.onShare} />
             <MenuItem icon={<Info />} onClick={session.onInfo}>
               {copy.ui2.session.menu.info}

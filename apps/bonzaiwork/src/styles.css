@@ -101,6 +101,10 @@
   --trace-rule: rgba(36, 36, 36, 0.14);
   --trace-live-rule: rgba(0, 0, 210, 0.24);
   --source-hover-bg: #fafaff;
+  /* The Faster → Smarter slider of the model picker (design-system/components/ModelPicker). */
+  --slider-track: linear-gradient(0deg, rgba(0, 0, 210, 0.2) 0%, rgba(0, 0, 210, 0) 60%), #ececf9;
+  --slider-fill: linear-gradient(0deg, rgba(0, 0, 210, 0.38) 0%, rgba(0, 0, 210, 0) 60%), linear-gradient(90deg, #b8b8f5 0%, #4848e2 52%, #0000d2 100%);
+  --slider-thumb: radial-gradient(circle at 35% 30%, #ffffff 0%, #fafaff 72%, #f0f0fc 100%);
 
   /* Borders: ink hairlines at low alpha. */
   --ds-border-hairline: rgba(36, 36, 36, 0.07);
@@ -286,6 +290,9 @@
   --trace-rule: rgba(255, 250, 240, 0.16);
   --trace-live-rule: rgba(163, 163, 255, 0.4);
   --source-hover-bg: rgba(163, 163, 255, 0.08);
+  --slider-track: linear-gradient(0deg, rgba(163, 163, 255, 0.16) 0%, rgba(163, 163, 255, 0) 60%), #26263a;
+  --slider-fill: linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0) 60%), linear-gradient(90deg, #5a5aa8 0%, #5c5cf0 52%, #4a4aff 100%);
+  --slider-thumb: radial-gradient(circle at 35% 30%, #3a3a4a 0%, #2f2f3d 72%, #2a2a36 100%);
 
   --ds-border-hairline: rgba(255, 250, 240, 0.08);
   --ds-border-card: rgba(255, 250, 240, 0.11);
@@ -687,6 +694,19 @@
 }
 @utility bg-surface {
   background: var(--ds-bg-surface);
+}
+@utility bg-slider-track {
+  background: var(--slider-track);
+}
+@utility bg-slider-fill {
+  background: var(--slider-fill);
+}
+@utility bg-slider-thumb {
+  background: var(--slider-thumb);
+}
+/* The composer dock fades the chat out above the composer (design-system/components/Composer). */
+@utility bg-dock-fade {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-bg-canvas) 0%, transparent) 0px, color-mix(in srgb, var(--ds-bg-canvas) 92%, transparent) 34px, var(--ds-bg-canvas) 54px);
 }
 @utility bg-surface-subtle {
   background: var(--ds-bg-surface-subtle);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FolderPlus, Info, Lock, MessageSquare, TriangleAlert } from "lucide-react";
 
-import { projectHasKey, startModel, useAllSessions, useStatus } from "~/backend/queries";
+import { projectHasKey, projectModels, startModel, useAllSessions, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
@@ -164,9 +164,8 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     chatId={null}
                     running={false}
                     model={effectiveModel}
+                    models={projectModels(status.data, project)}
                     onModelChange={(model) => setChoice({ ...own, model })}
-                    agent={own.agent}
-                    onAgentChange={(agent) => setChoice({ ...own, agent })}
                     onSubmit={submit}
                     onStop={() => undefined}
                     blocked={chatBlocked(status.data, project)}

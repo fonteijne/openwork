@@ -30,7 +30,7 @@ export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { create
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 7;
+  version: 8;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -71,6 +71,11 @@ export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
 export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
 
 export const DEMO_MODELS: Model[] = [
+  // The four Bonzai models in LiteLLM, from faster to smarter (ui-v3 V3-8): with all four, the model pill shows Auto.
+  { id: "bonzai-executor", name: "Bonzai Executor" },
+  { id: "bonzai-analyst", name: "Bonzai Analyst" },
+  { id: "bonzai-explorer", name: "Bonzai Explorer" },
+  { id: "bonzai-architect", name: "Bonzai Architect" },
   { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
   { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
   { id: "gpt-5-2", name: "GPT-5.2" },
@@ -185,7 +190,7 @@ function project(
     pinned: false,
     archivedAt: null,
     key: keyValue ? { hasKey: true, keyHint: `…${keyValue.slice(-4)}` } : { hasKey: false, keyHint: null },
-    defaultModel: "claude-sonnet-5-5",
+    defaultModel: "bonzai-explorer",
     allowedModels: null,
     createdAt,
     ...extra,
@@ -346,11 +351,11 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 7,
+    version: 8,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
-    defaultModel: "claude-sonnet-5-5",
+    defaultModel: "bonzai-explorer",
     defaultFolder: DEMO_HOME,
     projects: [],
     chats: [],

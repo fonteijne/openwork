@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
+import { bonzaiModels, hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
 import type { AppStatus } from "./types";
 
 const status: AppStatus = {
@@ -48,5 +48,27 @@ describe("project models", () => {
     expect(hasNoModels(status, { allowedModels: ["glm-5"] })).toBe(false);
     expect(hasNoModels(status, { allowedModels: null })).toBe(false);
     expect(hasNoModels({ ...status, models: [] }, { allowedModels: [] })).toBe(false);
+  });
+});
+
+describe("Auto over the four Bonzai models (V3-8)", () => {
+  const four = [
+    { id: "litellm/bonzai-architect", name: "Architect" },
+    { id: "bonzai-executor", name: "Executor" },
+    { id: "bonzai-explorer", name: "Explorer" },
+    { id: "bonzai-analyst", name: "Analyst" },
+  ];
+
+  it("finds the four in step order, also with a prefix, and none when one is missing", () => {
+    expect(bonzaiModels(four)?.map((model) => model.name)).toEqual(["Executor", "Analyst", "Explorer", "Architect"]);
+    expect(bonzaiModels(four.slice(1))).toBeNull();
+  });
+
+  it("starts a new chat on Explorer, unless the project has its own default", () => {
+    const withFour = { ...status, models: [...status.models, ...four] };
+    expect(startModel(withFour, { allowedModels: null, defaultModel: null })).toBe("bonzai-explorer");
+    expect(startModel(withFour, { allowedModels: null, defaultModel: "glm-5" })).toBe("glm-5");
+    // A project that allows only some of them has no Auto: the build's default applies.
+    expect(startModel(withFour, { allowedModels: ["big", "bonzai-explorer"], defaultModel: null })).toBe("big");
   });
 });
