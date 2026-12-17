@@ -47,7 +47,7 @@ sources:
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
+generated: {by: claude-fable-5-2, at: 2026-12-17T05:09:17.854Z}
 status: draft
 ---
 # Server-hooks
