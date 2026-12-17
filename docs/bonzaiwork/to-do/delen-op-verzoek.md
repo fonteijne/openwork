@@ -267,7 +267,7 @@ ICM) of van een sessie die ín het brein draait. Besloten op 14 december 2026.
 | N | Vertrouwen (kaart "Toestaan", sparse-checkout) | De app koppelt uit de gedeelde laag alleen skills en commando's die uit tekst bestaan. Wat iets kan uitvoeren (koppelingen, plugins, agents, scripts, commando's met shell) laadt niet. Heeft een skill of commando een koppeling nodig, dan legt de gebruiker die zelf aan. De kaart en de sparse-checkout vervallen |
 | O | Conflicten | Altijd opmerken, niets kwijtraken: wijzigde een collega dezelfde notitie net eerder, dan wordt de eigen versie niet gedeeld, krijgt de gebruiker een melding en blijft zijn versie in de werkmap. Geen hulp bij samenvoegen in de MVP (§8). Voor `taken.md` en de hub van het project, waar iedereen regels aan toevoegt, behoudt de app beide toevoegingen |
 | P | "Deel als nieuw brein" en "Als brein synchroniseren" | Vervangen door één actie op een project (werktitel "Gedeelde laag toevoegen"). De tekst bepaalt een UX-expert; alle teksten staan in `src/copy.ts` en zijn zonder verdere wijziging aan te passen |
-| Q | Uitgesloten mappen van het persoonlijke brein | Blijft zoals het is. Vóór de livegang van de MVP beoordelen of het in de nieuwe opzet nog nodig is (§9b) |
+| Q | Uitgesloten mappen van het persoonlijke brein | Blijft zoals het is. Vóór de livegang van de MVP beoordelen of het in de nieuwe opzet nog nodig is (§9b). Uitkomst op 17 december 2026: weggehaald |
 
 ### 9b. Voorwaarden en poorten voor de livegang van de MVP
 
@@ -285,6 +285,10 @@ voor; die tekst en de checklist in het sjabloon gaan mee.
   wat het kost om hem weg te halen?
 
 Uitkomst: houden, vereenvoudigen of weghalen, vastgelegd als besluit.
+
+**Uitkomst (17 december 2026): weghalen.** De eigenaar besliste bij het laatste stoppunt dat de functie weggaat,
+zonder vaste privémap ervoor in de plaats. Ze is uit de server en de app gehaald (afwijking P52). Het advies van
+de poort (vereenvoudigen) staat in `delen-op-verzoek-fase8/poort-uitgesloten-mappen.md`.
 
 ### 9c. Controles en reviewers tijdens de bouw
 
