@@ -1,10 +1,10 @@
 ---
 type: Decision
-title: "Werkwijzen van het persoonlijke brein via tekst van de AI: bekende grens, de eigenaar heeft nog niet beslist"
-description: "Tekst die de AI stuurt kan via de hulpmiddelen van het persoonlijke brein een blijvende instructie neerzetten in de werkwijzen van dat brein, zonder kaart. Gevonden in de review van fase 8, niet gebouwd. Open tot de eigenaar beslist."
+title: "Werkwijzen van het persoonlijke brein via tekst van de AI: voor de MVP een bekende grens"
+description: "Tekst die de AI stuurt kan via de hulpmiddelen van het persoonlijke brein een blijvende instructie neerzetten in de werkwijzen van dat brein, zonder kaart. Gevonden in de review van fase 8, niet gebouwd. De eigenaar besliste op 17 december 2026 dat dit voor de MVP een bekende grens blijft."
 tags: [breinen, beveiliging, werkwijzen]
 decision_id: delen-op-verzoek/G117
-decision_status: open
+decision_status: voorlopig
 sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
@@ -12,7 +12,7 @@ sources:
 generated: {by: claude-sonnet-5-5, at: 2026-12-16T22:00:00.000Z}
 status: draft
 ---
-# Werkwijzen van het persoonlijke brein via tekst van de AI: bekende grens, de eigenaar heeft nog niet beslist
+# Werkwijzen van het persoonlijke brein via tekst van de AI: voor de MVP een bekende grens
 
 ## Context
 
@@ -24,9 +24,12 @@ apparaat. Een reviewer bevestigde het met een test.[^afwijkingen]
 
 ## Besluit
 
-**Nog niet beslist.** De huidige stand: het kan, en het is niet gebouwd. Voor de voorkeuren en de identiteit bestaat al
-een voorstel met een kaart ([Voorkeuren gaan via een kaart](voorkeuren-via-kaart.md)); voor de werkwijzen niet. Het
-voorstel in de afwijkingen is dat wijzigingen in de werkwijzen na de MVP ook via een voorstel met een kaart lopen.[^afwijkingen]
+**Voor de MVP blijft dit een bekende grens.** De eigenaar besliste dat op 17 december 2026, bij het laatste stoppunt van
+de bouw: het kan, en het wordt nu niet gebouwd. Hetzelfde geldt voor het maken van eigen werkwijzen door de AI zonder
+kaart ([Breinen](../../architectuur/breinen.md#de-hulpmiddelen-van-het-persoonlijke-brein), G116). Voor de voorkeuren en
+de identiteit bestaat al een voorstel met een kaart ([Voorkeuren gaan via een kaart](voorkeuren-via-kaart.md)); voor
+de werkwijzen niet. Het voorstel in de afwijkingen blijft staan voor na de MVP: wijzigingen in de werkwijzen ook via
+een voorstel met een kaart.[^afwijkingen]
 
 ## Gevolgen
 
@@ -37,6 +40,7 @@ voorstel in de afwijkingen is dat wijzigingen in de werkwijzen na de MVP ook via
 
 ## Niet gekozen
 
-Er is nog niets afgewezen.
+- **Nu al dichtbouwen**, vóór de MVP: niet gekozen. De klik op de deelkaart blijft de grens naar het team, en dit
+  raakt alleen het eigen brein van de gebruiker.
 
-[^afwijkingen]: Afwijkingen, G117 (fase 8).
+[^afwijkingen]: Afwijkingen, G116 en G117 (fase 8).

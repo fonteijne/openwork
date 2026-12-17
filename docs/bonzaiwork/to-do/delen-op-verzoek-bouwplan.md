@@ -133,8 +133,10 @@ geschoven (G37, G85, G89, G94, G95, G104, G107).
 
 **Beslist op 17 december 2026, het laatste stoppunt:** de poort uit plan §9b is genomen. De functie "uitgesloten
 mappen" van het persoonlijke brein gaat weg, zonder vaste privémap ervoor in de plaats (afwijking P52; het advies
-was vereenvoudigen). Dat wordt als laatste ronde van fase 8 gebouwd. De andere punten van het stoppunt (de lijst van
-wat in de bouwomgeving niet kon, en de twee beveiligingsvragen G116 en G117) staan nog bij de eigenaar.
+was vereenvoudigen). Dat wordt als laatste ronde van fase 8 gebouwd. De twee beveiligingsvragen van het stoppunt (G116: de AI maakt zonder kaart eigen
+werkwijzen; G117: een blijvende instructie in de werkwijzen via tekst die de AI stuurt) blijven voor de MVP als
+bekende grens staan; ook dat besliste de eigenaar op 17 december 2026. Bij de eigenaar staat nog de lijst van wat in
+de bouwomgeving niet kon.
 
 ## 4. Open punten vóór de start
 

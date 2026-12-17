@@ -163,13 +163,14 @@ Zo kan een chat geen commando, skill of instructie neerzetten die in elk project
 - Ligt het persoonlijke brein in de thuismap (de standaard), dan laadt de engine `.opencode/` van dat brein zelf. Een
   eigen commando met de naam van een meegeleverd commando wint daar nog ([hierboven](#de-bonzaiwork-onderdelen-en-eigen-skills)).
 - Het **gewone schrijfhulpmiddel van de engine** en de shell kunnen nog in `.opencode/` en in een `AGENTS.md` van een
-  werkmap schrijven (G56). Dat afsluiten sluit ook het maken van eigen werkwijzen in een gesprek af. Of dat mag
-  blijven, is een vraag aan de eigenaar.
+  werkmap schrijven (G56). Dat afsluiten sluit ook het maken van eigen werkwijzen in een gesprek af. De
+  eigenaar besliste op 17 december 2026 dat dit voor de MVP een bekende grens blijft.
 - Een naam met een letterteken dat op een ander lijkt, en een eigen skill met de naam van een commando, worden niet
   geweigerd.
 
-Twee grenzen zijn nog open: [een blijvende instructie in de werkwijzen via tekst die de AI stuurt](../besluiten/breinen/werkwijzen-via-tekst-van-de-ai.md)
-en [code voor Obsidian die buiten BonzaiWork om bij het team komt](../besluiten/breinen/obsidian-code-buiten-bonzaiwork-om.md).
+Twee grenzen horen hierbij: [een blijvende instructie in de werkwijzen via tekst die de AI stuurt](../besluiten/breinen/werkwijzen-via-tekst-van-de-ai.md),
+voor de MVP een bekende grens, en [code voor Obsidian die buiten BonzaiWork om bij het team komt](../besluiten/breinen/obsidian-code-buiten-bonzaiwork-om.md),
+waarover nog niet beslist is.
 
 ## Besluiten
 
