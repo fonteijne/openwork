@@ -502,6 +502,13 @@ describe("het persoonlijke brein in de server", () => {
     expect(refused.body).toMatchObject({ code: "personal_required", userMessage: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee." });
     expect(await personalBrains()).toEqual(["ws_mijn"]);
     expect(resources()).toEqual(expect.arrayContaining(["edit:_meta/voorkeuren.md", `read:${root}/*`]));
+    // Its workflows and system files are readable from every project (its AGENTS.md sends a chat there), after the deny; editing stays closed.
+    const rules = (hooks?.enginePolicies() ?? []).map((policy) => `${policy.effect} ${policy.resource}`);
+    for (const folder of ["HARNESS", "_system"]) {
+      expect(rules.indexOf(`allow read:${join(root, folder)}/*`)).toBeGreaterThan(rules.indexOf(`deny read:${root}/*`));
+      expect(rules.some((rule) => rule.startsWith("allow edit:") && rule.includes(folder))).toBe(false);
+    }
+    expect(rules.filter((rule) => rule.startsWith(`allow read:${root}`))).toHaveLength(2);
     // A second personal brain is refused too: there is one.
     expect((await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_ander" }, { kind: "personal" })).body).toMatchObject({ code: "personal_exists" });
 

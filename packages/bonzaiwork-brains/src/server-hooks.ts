@@ -418,6 +418,18 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     return clean.includes("\\") ? [`${clean}\\skills\\*`, `${clean.replace(/\\/g, "/")}/skills/*`] : [`${clean}/skills/*`];
   }
 
+  /**
+   * The personal brain's workflows and system files (`HARNESS/`, `_system/`: the Registry, the Index, the templates). Its
+   * `AGENTS.md` sends a chat there from every project, and a chat reads them with the plain read tool on their absolute
+   * path: closed with the rest of the brain, the chat stopped before it could follow a workflow. The brain tools read
+   * their Markdown all the same, so this opens no notes of the user's (besides Markdown there is only the template's
+   * validator); editing stays closed. After the denies: the last matching rule wins.
+   */
+  function personalWorkflowFolders(): string[] {
+    const root = personal()?.snapshot.path;
+    return root ? ["HARNESS", "_system"].flatMap((folder) => absoluteFolder(join(root, folder))) : [];
+  }
+
   function enginePolicies(): EnginePolicy[] {
     // The preferences file (plan §7.3). The path is relative to the project folder and counts in every
     // project (fase 0 §6.4); the shell still gets past.
@@ -429,7 +441,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
         { action: "tool.use", resource: `read:${folder}`, effect: "deny" },
         { action: "tool.use", resource: `edit:${folder}`, effect: "deny" },
       ]),
-      ...managedSkillFolders().map((folder): EnginePolicy => ({ action: "tool.use", resource: `read:${folder}`, effect: "allow" })),
+      ...[...managedSkillFolders(), ...personalWorkflowFolders()].map((folder): EnginePolicy => ({ action: "tool.use", resource: `read:${folder}`, effect: "allow" })),
       // The app's own folder (delen-op-verzoek fase 5, R12): the AI's tools write nothing there: not in the share
       // proposals, the preferences cards, brains.json, the clones or the copies of the team's skills (ronde 3, H1),
       // whose attachments it reads without a rule (measured, C4 `c4.state.*` and `c4.copy.*`).

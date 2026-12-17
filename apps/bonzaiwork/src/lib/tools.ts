@@ -361,7 +361,8 @@ export type StepFixKind = "locked" | "missing" | "access" | "signIn" | "timeout"
 export function stepFixKind(part: ToolPart): StepFixKind | null {
   const text = `${part.error ?? ""} ${part.output ?? ""}`;
   if (!text.trim()) return null;
-  if (/wachtwoord|password|encrypted|beveiligd|locked/i.test(text)) return "locked";
+  // Whole words: the engine refuses a step with "Blocked by configuration policy", and that is no locked file.
+  if (/wachtwoord|password|encrypted|beveiligd|\blocked\b/i.test(text)) return "locked";
   if (/ENOENT|not found|no such file|bestaat niet|niet gevonden/i.test(text)) return "missing";
   if (/EACCES|EPERM|permission denied|geen toegang|not permitted/i.test(text)) return "access";
   if (/unauthori[sz]ed|\b401\b|\b403\b|token (expired|invalid)|sign.?in|inloggen|authenticat/i.test(text)) return "signIn";

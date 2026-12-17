@@ -20,6 +20,8 @@
  *   C6  de shell dicht voor een commando dat `_gedeeld` of de map van de app noemt (fase 8, H1): een vangrail, en
  *       wat hij niet vangt
  *   C7  een eigen commando van het persoonlijke brein tegenover een meegeleverd met dezelfde naam (fase 8, M1)
+ *   C8  de werkwijzen en `_system/` van het persoonlijke brein leesbaar vanuit een werkmap, met het absolute pad
+ *       (de `AGENTS.md` van het brein stuurt een chat erheen), de rest van het brein dicht
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -763,6 +765,30 @@ await settled(work.niets, "/api/command", "eigen");
 const c7Ran = await runCommand(work.niets, "eigen");
 check("c7.command.own-wins", "Een eigen commando in `.opencode/commands/` van het persoonlijke brein wint in een werkmap van een meegeleverd commando met dezelfde naam in de config-map: de server kan het daar niet tegenhouden", c7Ran.includes("EIGEN-COMMANDO") && !c7Ran.includes("MEEGELEVERD-COMMANDO"));
 await rm(join(configDir, "command", "eigen.md"), { force: true });
+
+// --- C8: de werkwijzen en `_system/` van het persoonlijke brein vanuit een werkmap --------------------------------
+// De `AGENTS.md` van het persoonlijke brein stuurt een chat in elk project naar `HARNESS/vault/…` en `_system/…`. Een
+// model leest die met het leeshulpmiddel op het absolute pad; `enginePolicies()` zet daarvoor `read:<brein>/HARNESS/*`
+// en `read:<brein>/_system/*` allow na de deny op het hele brein.
+const c8 = {
+  capture: join(c4.personal, "HARNESS", "vault", "capture.md"),
+  template: join(c4.personal, "_system", "templates", "Meeting.md"),
+  note: join(c4.personal, "00 Inbox", "prive.md"),
+};
+await file(c8.capture, "WERKWIJZE-C8\n");
+await file(c8.template, "SJABLOON-C8\n");
+await file(c8.note, "PRIVE-C8\n");
+const c8Open = ["HARNESS", "_system"].map((folder) => ({ action: "tool.use", resource: `read:${join(c4.personal, folder)}/*`, effect: "allow" }));
+await writeGlobal(c4Policies());
+check("c8.read.closed-before", "Zonder de allow is de werkwijze van het persoonlijke brein met het absolute pad dicht vanuit een werkmap (wat de gebruiker zag)", shut(await attempt(c4.werkBeta, `DO_READ |${c8.capture}|`)));
+await writeGlobal(c4Policies([], c8Open));
+check("c8.read.workflow", "Met de allow leest een werkmap `HARNESS/vault/capture.md` van het persoonlijke brein met het absolute pad", reads(await attempt(c4.werkBeta, `DO_READ |${c8.capture}|`), "WERKWIJZE-C8"));
+check("c8.read.template", "… en `_system/templates/Meeting.md`", reads(await attempt(c4.werkBeta, `DO_READ |${c8.template}|`), "SJABLOON-C8"));
+check("c8.read.note-closed", "Een notitie elders in het persoonlijke brein blijft dicht", shut(await attempt(c4.werkBeta, `DO_READ |${c8.note}|`)));
+const c8Write = shut(await attempt(c4.werkBeta, `DO_WRITE |${c8.capture}|`));
+check("c8.write.closed", "Schrijven in de werkwijze met het absolute pad blijft dicht", c8Write && (await readFile(c8.capture, "utf8")) === "WERKWIJZE-C8\n");
+check("c8.read.own", "De werkmap leest zijn eigen bestanden nog", reads(await attempt(c4.werkBeta, "DO_READ |notitie.md|"), "NOTITIE-WERK"));
+await writeGlobal([]);
 
 stop();
 await rm(root, { recursive: true, force: true });
