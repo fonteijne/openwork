@@ -213,3 +213,33 @@ notitie. Er ging niets naar het team zonder dat hij op "Delen" drukte, en "Niet 
   zien wat de oude versie zegt. De demo bewaart geen oude versies; de echte app zet wel terug.
 - **Alleen in de demo:** de eerste start vraagt een toegangscode zonder te zeggen welke de demo aanneemt; een leeg
   begonnen demo heeft geen taken van het team; het datumveld volgt de taal van de browser.
+
+## 8. Wat fase 8 erbij zette en liet liggen
+
+Fase 8 (afronden) voegde drie plekken met tekst toe. Ze staan in `apps/bonzaiwork/src/copy/problems.ts`:
+
+- **Een server die zich met een andere code meldt.** De kaart "Bijwerken is gestopt" op het tabblad Teamkennis en
+  op de pagina van Mijn agent, en de bevestiging "Server … vertrouwen?" met twee codes: de code die de server nu
+  geeft en de code die BonzaiWork kende. De gebruiker vergelijkt de eerste met wat zijn beheerder hem gaf.
+- **Een melding op Voor jou als de app zijn eigen lijsten niet kon lezen** (welke teamkennis bij welk project
+  hoort, de voorstellen om te delen, de voorgestelde voorkeuren): hersteld, kwijt, opzij gezet of niet bewaard.
+- **Een eigen taak die niet gedeeld kan worden** zegt dat nu vóór de klik, met de reden en "Vraag de agent".
+
+Twee rondes reviewers keken naar deze schermen. Dit stelden ze voor en is niet gedaan (afwijking G119):
+
+- De tooltip van "Nu bijwerken" op slot zegt dat bijwerken gestopt is en verwijst naar de melding eronder; hij
+  noemt de reden niet zelf.
+- Een regel "Laatst bijgewerkt …" in de toestandsregel boven de kaart.
+- Eén woord voor het wegleggen van een kaart op Voor jou: nu staat er "Gezien" op deze melding en een ander woord
+  op de kaarten voor een afspraak en een mail.
+- Een voorbeeldtekst in het veld van de toegangscode.
+- De zin die na een herstart zegt dat een voorstel om te delen opnieuw openstaat, en de knop "Gesprek openen"
+  daarbij.
+- Bij het toevoegen van een server staat de reden twee keer: in de zin met het slot en naast de knop.
+- Is de lijst van breinen verloren, dan zegt het scherm van de eerste start in twee zinnen wat er aan de hand is,
+  maar niet meer dat de teamkennis bij bestaande projecten opnieuw moet worden toegevoegd.
+
+Buiten de schermen: de AI zegt in een gesprek dat BonzaiWork niets uitvoert wat het team vraagt uit te voeren
+(een script, een installatie, een download). Die zin staat in de regels voor de AI
+(`packages/bonzaiwork-brains/src/personal.ts`), niet in de tekstbestanden van de app; hoe de AI het verwoordt,
+ligt niet vast.
