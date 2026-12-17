@@ -155,6 +155,9 @@ alleen Markdown. Het pad gaat door `brainPath` (`personal.ts`). Voor schrijven e
 - **Niet in een map `_gedeeld`**, op welke diepte ook, ook als die er nog niet is: een eigen map met die naam zou de
   koppeling naar het team in de weg staan, en `/delen` zou haar als teamkennis lezen.
 
+Een map die de AI niet opent omdat de gebruiker haar uitsloot, bestaat niet meer: de AI kan elke map van Mijn agent openen en alles
+wat daar staat komt in de geschiedenis ([Uitgesloten mappen zijn weggehaald](../besluiten/breinen/uitgesloten-mappen-weggehaald.md)).
+
 Zo kan een chat geen commando, skill of instructie neerzetten die in elk project meetelt. **Wat blijft:**[^afwijkingen]
 
 - Ligt het persoonlijke brein in de thuismap (de standaard), dan laadt de engine `.opencode/` van dat brein zelf. Een

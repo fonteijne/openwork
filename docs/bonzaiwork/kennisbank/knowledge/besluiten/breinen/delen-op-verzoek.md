@@ -129,6 +129,8 @@ plan, §9a; wat vóór de livegang nog moet in §9b.[^plan]
   brein niet aan een project hangen.[^afwijkingen]
 - Er komt geen overgang voor bestaande breinen en geen schakelaar: zie
   [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](vervangen-zonder-schakelaar.md).
+- Het persoonlijke brein heeft geen uitgesloten mappen: alles in Mijn agent komt in de geschiedenis en de AI kan elke map
+  openen. Zie [Uitgesloten mappen zijn weggehaald](uitgesloten-mappen-weggehaald.md).
 
 ## Niet gekozen
 
