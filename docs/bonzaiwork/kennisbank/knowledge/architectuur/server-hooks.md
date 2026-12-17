@@ -47,7 +47,7 @@ sources:
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-fable-5-2, at: 2026-12-17T05:09:17.854Z}
+generated: {by: claude-opus-5-5, at: 2026-12-17T16:16:41.085Z}
 status: draft
 ---
 # Server-hooks
@@ -188,6 +188,13 @@ Sinds fase 8 (G115) is ook een shell-commando dicht waarin `_gedeeld` of de map 
 wat van het team komt. Dat is een vangrail naast de regel in de instructies van elke chat, geen slot: hij vangt niet
 `cd _gedeeld && …`, niet hoofdletters op een schijf zonder hoofdletterverschil (macOS, Windows) en niet een patroon dat de
 shell zelf uitvouwt ([Uit de gedeelde laag laadt alleen tekst](../besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md)).[^afwijkingen]
+
+Elk brein, ook het persoonlijke, is voor het gewone lees- en schrijfhulpmiddel van de engine dicht op zijn absolute pad;
+een chat leest zijn eigen werkmap met een kort pad en de rest van het persoonlijke brein met de `persoonlijk_brein_*`-hulpmiddelen.
+Daarop staat één uitzondering: `HARNESS/` en `_system/` van het persoonlijke brein (de werkwijzen, het Registry, de Index
+en de sjablonen) zijn leesbaar, als regel die na de weigering komt. De `AGENTS.md` van het persoonlijke brein stuurt een
+chat in elk project daarheen, en een model leest die bestanden met het gewone hulpmiddel; dicht stopte de chat zonder
+notitie. Schrijven daar en lezen van andere notities blijft dicht (G122, gemeten met de probe, C8).[^afwijkingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
