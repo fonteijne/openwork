@@ -1557,6 +1557,26 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     expect(apart.branch).not.toBeNull();
     expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
   }, 20_000);
+
+  test("en na 'Laat de AI het samenvoegen': een notitie in de prullenbak die een oudere beurt raakte, blijft zoals ze nu is en gaat niet mee", async () => {
+    world = await createWorld();
+    const a = await world.device("Anna");
+    await a.write(".trash/oud.md", "oud\n");
+    await a.write("knowledge/a.md", "van mij\n");
+    await a.git(["add", "-f", "--", ".trash/oud.md", "knowledge/a.md"]);
+    await a.git(["commit", "-q", "-m", "Oud\n\nVia BonzaiWork"]);
+    await a.write(".trash/oud.md", "zoals ze nu is\n");
+    await world.seed({ "knowledge/a.md": "van het andere apparaat\n" }, "ander apparaat");
+    expect((await a.sync.finishTurn({ title: "Nu", chatId: "ses_n" })).status.state).toBe("conflict");
+    const merge = await a.sync.startAiMerge();
+    expect(merge.files).toEqual(["knowledge/a.md"]);
+    expect(await readFile(join(a.path, ".trash/oud.md"), "utf8")).toBe("zoals ze nu is\n");
+    await a.write("knowledge/a.md", "samengevoegd\n");
+    expect((await a.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" })).shared).toBe(true);
+    expect(await onServer(world, "knowledge/a.md")).toBe("samengevoegd\n");
+    expect(await readFile(join(a.path, ".trash/oud.md"), "utf8")).toBe("zoals ze nu is\n");
+    expect((await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes("zoals ze nu is")).toBe(false);
+  }, 20_000);
 });
 
 describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand dat nu gevolgd wordt (Z2)", () => {
