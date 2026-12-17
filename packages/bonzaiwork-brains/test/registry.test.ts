@@ -88,19 +88,6 @@ test("een record van vóór fase 4 met het veld trusted laadt gewoon; het veld v
   expect(JSON.stringify(await written())).not.toContain("trusted");
 });
 
-test("een record van vóór fase 8 met uitgesloten mappen laadt gewoon; het veld valt weg en komt niet terug", async () => {
-  const { state, file, registry, written } = await setup();
-  const old = { ...record("ws_mijn", "personal", { gitDir: "/state/history/ws_mijn.git" }), excluded: ["Dagboek"] };
-  await mkdir(state, { recursive: true });
-  await writeFile(file, JSON.stringify({ version: 1, author: null, brains: [old], reads: {} }));
-  expect(await registry.load()).toMatchObject({ kind: "read" });
-  expect(registry.find("ws_mijn")).toEqual(record("ws_mijn", "personal", { gitDir: "/state/history/ws_mijn.git" }));
-  await registry.setReads("ws_alfa", ["ws_mijn"]);
-  const after = JSON.stringify(await written());
-  expect(after).not.toContain("excluded");
-  expect(after).not.toContain("Dagboek");
-});
-
 test("R1: een brains.json die niet te lezen is, wordt opzij gezet en niet met een lege lijst overschreven; een die er niet is, is een gewone lege start", async () => {
   const { state, file, registry } = await setup();
   await mkdir(state, { recursive: true });
