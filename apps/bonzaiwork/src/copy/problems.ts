@@ -103,7 +103,6 @@ export const problemCopy = {
     local_changes: (note: string) => `Bijwerken wacht: ${note} is hier gewijzigd, maar kan niet mee. Zet de wijziging terug of bewaar het bestand ergens anders.`,
     not_a_file: (note: string) => `Bijwerken wacht: ${note} is hier geen gewone notitie meer. Maak er weer een gewone notitie van en probeer het opnieuw.`,
     incoming_refused: (note: string) => `Bijwerken gestopt: van een ander apparaat kwam ${note} binnen, en dat neemt BonzaiWork niet over. Er is niets verloren. Zet je eigen opslag terug naar de stand van daarvoor en probeer het opnieuw.`,
-    incoming_excluded: (note: string) => `Bijwerken gestopt: op een ander apparaat is ${note} gewijzigd, in een map die je hier hebt uitgesloten. Er is niets verloren. Sluit de map op beide apparaten uit, of op geen van beide, en probeer het opnieuw.`,
     incoming_too_large: (note: string) => `Bijwerken gestopt: van een ander apparaat kwam ${note} binnen, en die is te groot. Er is niets verloren. Zet je eigen opslag terug naar de stand van daarvoor en probeer het opnieuw.`,
     incoming_over_local: (note: string) => `Bijwerken wacht: ${note} komt binnen op een plek waar hier al iets anders staat. Er is niets overschreven. Verplaats wat hier staat en probeer het opnieuw.`,
     keep_failed: `Bijwerken wacht: wat je in de map van het team wijzigde, kon BonzaiWork niet bewaren bij je eigen bestanden. Er is niets weggehaald. Probeer het opnieuw; blijft het misgaan, vraag dan je beheerder.`,

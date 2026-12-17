@@ -1360,17 +1360,15 @@ export const copy = {
           : `${count} werkwijzen van je team laadt BonzaiWork niet, omdat ze niet voldoen aan wat BonzaiWork van een werkwijze vraagt. Iemand van je team kan ze aanpassen.`,
     },
     personalMissing: "Je agent is nog niet klaar. Ververs de pagina en probeer het opnieuw.",
-    excluded: "Uitgesloten mappen",
-    excludedPlaceholder: "Dagboek, Gezondheid",
     // Mijn agent's own place online (W25), with what goes there and who sees it (A32, P9).
     privateRepo: "Eigen opslag",
     privateRepoLabel: "Link naar je eigen opslag",
     /** The example in that field: your own place, not the team's (review-d 11). */
     privateRepoPlaceholder: "https://gitlab.com/jouw-naam/mijn-agent",
     privateRepoNone: "Geen; alles blijft op deze computer",
-    privateRepoState: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze.",
+    privateRepoState: "Alle notities van Mijn agent gaan naar deze plek; wie toegang heeft tot die plek, ziet ze.",
     /** The same before linking, with what cannot be undone yet (review-d 12, P9). */
-    privateRepoLinkNote: "Je notities (behalve de uitgesloten mappen) gaan naar deze plek; wie toegang heeft tot die plek, ziet ze. Ontkoppelen kan in deze versie nog niet.",
+    privateRepoLinkNote: "Alle notities van Mijn agent gaan naar deze plek; wie toegang heeft tot die plek, ziet ze. Ontkoppelen kan in deze versie nog niet.",
     privateRepoLinked: "Gekoppeld",
     privateRepoActions: "Acties voor je eigen opslag",
     privateRepoUnlink: "Ontkoppelen",
@@ -1515,7 +1513,6 @@ export const copy = {
       privacy: "Privé",
       chats: "Gesprekken",
       chatsNone: "Nog geen gesprekken met je agent",
-      excludedSave: "Opslaan",
       privateRepoLink: "Koppelen",
       /** The personal brain is required (delen-op-verzoek V1): its project stays, and it stays a brain. */
       required: "Je agent kun je niet weghalen of archiveren: elke chat in BonzaiWork werkt ermee.",

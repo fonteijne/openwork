@@ -44,7 +44,6 @@ const brain = (projectId: string, kind: "shared" | "personal" = "shared"): Brain
     fixInNotes: false,
     unshared: [],
     notices: [],
-    excluded: [],
   },
   link: null,
 });

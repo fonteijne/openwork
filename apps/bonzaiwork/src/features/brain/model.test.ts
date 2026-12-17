@@ -12,7 +12,7 @@ import { attentionKind, authorProblems, brainChip, brainRecovery, entryNoteFiles
 
 const status = (patch: Partial<BrainStatus> = {}): BrainStatus => ({
   kind: "shared", state: "synced", remote: "git@gitlab.com:team/brein.git", branch: "main", ahead: 0, behind: 0, lastSyncAt: 1_000,
-  conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [],
+  conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [],
   ...patch,
 });
 
@@ -129,7 +129,7 @@ describe("fase 7: what a history row and a status show", () => {
     const size = stoppedSentence({ kind: "shared", errorCode: "keep_too_much", errorData: { found: { files: 10, bytes: 60 * 1024 * 1024 }, limit: { files: 500, bytes: 50 * 1024 * 1024 } }, error: "x" }).sentence;
     expect(size).toBe(problemCopy.statusWithData.keep_too_much_size("60 MB", "50 MB"));
     expect(stoppedSentence({ kind: "shared", errorCode: "local_changes", errorData: { paths: ["30 Resources/prijslijst.md"] }, error: "x" }).sentence).toBe(problemCopy.statusWithData.local_changes("Prijslijst"));
-    expect(stoppedSentence({ kind: "shared", errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "excluded" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_excluded("B"));
+    expect(stoppedSentence({ kind: "shared", errorCode: "incoming_refused", errorData: { path: "a/b.md", refusal: "engine" }, error: "x" }).sentence).toBe(problemCopy.statusWithData.incoming_refused("B"));
     // Without its data the general sentence, never a sentence with a hole in it.
     expect(stoppedSentence({ kind: "shared", errorCode: "local_changes", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.general);
   });

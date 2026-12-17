@@ -20,7 +20,7 @@ function client(replies: Record<string, unknown>) {
 
 describe("brain status", () => {
   it("reads every field and fills the gaps", () => {
-    expect(readBrainStatus({ state: "behind", kind: "shared", behind: 2, remote: "git@gitlab.com:team/brein.git", excluded: ["Dagboek"] })).toEqual({
+    expect(readBrainStatus({ state: "behind", kind: "shared", behind: 2, remote: "git@gitlab.com:team/brein.git" })).toEqual({
       kind: "shared",
       state: "behind",
       remote: "git@gitlab.com:team/brein.git",
@@ -37,7 +37,6 @@ describe("brain status", () => {
       fixInNotes: false,
       unshared: [],
       notices: [],
-      excluded: ["Dagboek"],
     });
   });
 

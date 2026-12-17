@@ -69,7 +69,6 @@ export function readBrainStatus(value: unknown): BrainStatus | null {
       return path ? [{ path, reason }] : [];
     }),
     notices: list(value, "notices").flatMap(readNotice),
-    excluded: strings(field(value, "excluded")),
   };
 }
 
@@ -355,7 +354,6 @@ export function createBrainsClient(req: Request): Backend["brains"] {
     },
     keepMineApart: async (projectId) => requireStatus(await req(`${brain(projectId)}/resolve`, { method: "POST", body: { strategy: "keep-mine-apart" }, timeoutMs: 120_000, ...host })),
     repair: async (projectId) => requireStatus(await req(`${brain(projectId)}/repair`, { method: "POST", ...host })),
-    setExcluded: async (projectId, folders) => requireStatus(await req(`${brain(projectId)}/excluded`, { method: "PUT", body: { folders }, ...host })),
     attachRemote: async (projectId, url) => requireStatus(await req(`${brain(projectId)}/remote`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 })),
     restore: async (projectId, commit, path) => requireStatus(await req(`${brain(projectId)}/restore`, { method: "POST", body: path ? { commit, path } : { commit }, ...host })),
     async restoreShared(projectId, input) {

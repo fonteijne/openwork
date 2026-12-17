@@ -518,7 +518,6 @@ export type BrainStatus = {
   unshared: { path: string; reason: UnsharedReason }[];
   /** Advice that blocks nothing, as codes (B1.3): the app says each in its own sentence. */
   notices: BrainNotice[];
-  excluded: string[];
 };
 
 /** The data of a status's `errorCode` (frontend-contract, "Codes voor de zinnen van de app"). */
@@ -931,7 +930,7 @@ export interface Backend {
      */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
     /** Makes Mijn agent the personal brain, in its folder. A project gets a shared layer through `addShared`. */
-    register(projectId: string, input: { kind: "personal"; excluded?: string[] }): Promise<BrainStatus>;
+    register(projectId: string, input: { kind: "personal" }): Promise<BrainStatus>;
     /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */
@@ -951,7 +950,6 @@ export interface Backend {
     /** "Laat de AI het samenvoegen": both versions go into the notes; `prompt` starts the chat that merges them. */
     mergeWithAi(projectId: string): Promise<{ prompt: string | null; status: BrainStatus }>;
     repair(projectId: string): Promise<BrainStatus>;
-    setExcluded(projectId: string, folders: string[]): Promise<BrainStatus>;
     attachRemote(projectId: string, url: string): Promise<BrainStatus>;
     /** With a path: "Zet deze notitie terug"; without: "Draai deze beurt terug". */
     restore(projectId: string, commit: string, path: string | null): Promise<BrainStatus>;

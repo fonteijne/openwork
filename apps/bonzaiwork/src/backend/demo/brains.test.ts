@@ -308,7 +308,7 @@ describe("demo: de gedeelde laag", () => {
     expect(await empty.brains.addShared(stray.id, SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "not_a_project_folder" });
   });
 
-  it("alleen ontvangen: delen, oplossen, terugzetten, uitsluiten en koppelen geven 409 receive_only; bijwerken en herstellen kunnen", async () => {
+  it("alleen ontvangen: delen, oplossen, terugzetten en koppelen geven 409 receive_only; bijwerken en herstellen kunnen", async () => {
     const backend = demo(false);
     const refused = (attempt: () => Promise<unknown>) => attempt().then(() => null, (error: unknown) => error);
     for (const attempt of [
@@ -316,7 +316,6 @@ describe("demo: de gedeelde laag", () => {
       () => backend.brains.restore("p-service", "d4e5f6a", null),
       () => backend.brains.mergeWithAi("p-service"),
       () => backend.brains.keepMineApart("p-service"),
-      () => backend.brains.setExcluded("p-service", ["Klanten"]),
       () => backend.brains.attachRemote("p-service", SSH("x")),
     ]) {
       expect(await refused(attempt)).toMatchObject({ code: "receive_only", status: 409 });

@@ -70,8 +70,8 @@ export type DemoShareOffer = {
 type DemoShare = Omit<ShareProposal, "author" | "version"> & { waitUntil: number | null };
 
 type DemoBrains = {
-  /** 8: the shared layer is of kind `shared` (G37); an older demo state starts over. */
-  version: 8;
+  /** 9: a brain's status has no list of folders to leave out (fase 8); an older demo state starts over. */
+  version: 9;
   brains: Record<string, BrainStatus & { path: string }>;
   /** Newest first; `mine` is the user's own change, as the server says it (fase 6). */
   history: Record<string, BrainHistoryEntry[]>;
@@ -205,7 +205,7 @@ function base(now: number, path: string, kind: BrainStatus["kind"], remote: stri
   return {
     path, kind, state: remote ? "synced" : "local_only", remote, branch: "main", ahead: 0, behind: 0,
     lastSyncAt: now - 2 * MIN, conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null,
-    repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [],
+    repairable: false, fixInNotes: false, unshared: [], notices: [],
   };
 }
 
@@ -218,11 +218,11 @@ function seed(now: number, state: string | null, empty: boolean, delen: string |
   const change = state ? SWITCHES[state] : undefined;
   const shared = (projectId: string, remote: string, patch: Partial<BrainStatus>) => ({ ...base(now, sharedPath(projectId), "shared", remote), ...patch });
   return {
-    version: 8,
+    version: 9,
     brains: empty ? {} : {
       [DEMO_BRAINS.service]: shared(DEMO_BRAINS.service, "git@gitlab.com:bonzai-demo/klantenservice.git", {}),
       [DEMO_BRAINS.offertes]: shared(DEMO_BRAINS.offertes, "git@gitlab.com:bonzai-demo/offertes.git", change?.on === "shared" ? change.patch : {}),
-      [DEMO_BRAINS.personal]: { ...base(now, DEMO_PERSONAL_PATH, "personal", null), lastSyncAt: null, excluded: ["Dagboek"], ...(change?.on === "personal" ? change.patch : {}) },
+      [DEMO_BRAINS.personal]: { ...base(now, DEMO_PERSONAL_PATH, "personal", null), lastSyncAt: null, ...(change?.on === "personal" ? change.patch : {}) },
     },
     layerFiles: empty ? {} : {
       [DEMO_BRAINS.offertes]: teamLayerFiles(now),
@@ -328,7 +328,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   const lost = storage.some((notice) => notice.code === "lost");
   const key = `${input.storageKey}.brains.${switchState ?? "normaal"}${shareSwitch ? `.delen-${shareSwitch}` : ""}${noAuthor ? ".geen-auteur" : ""}${storageSwitch ? `.opslag-${storageSwitch}` : ""}`;
   const stored = readLocalJson(key);
-  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 8;
+  const valid = (value: unknown): value is DemoBrains => typeof value === "object" && value !== null && Reflect.get(value, "version") === 9;
   const fresh = () => {
     const seeded = seed(input.now, switchState, input.empty, shareSwitch, noAuthor);
     return lost ? { ...seeded, brains: {} } : seeded;
@@ -601,14 +601,14 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
         await later(200);
       }
     },
-    async register(projectId, registration) {
+    async register(projectId) {
       await later();
       // Like the server: one personal brain, and registering the one that is already it changes nothing.
       if (listedPersonal() === projectId) return view(projectId);
       if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
       const path = input.projectPath(projectId);
       if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
-      state.brains[projectId] = { ...base(Date.now(), path, "personal", null), excluded: registration.excluded ?? [] };
+      state.brains[projectId] = base(Date.now(), path, "personal", null);
       state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], created: [], mine: true, kind: null }];
       save();
       return view(projectId);
@@ -692,7 +692,6 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       return set(projectId, settled(projectId));
     },
     repair: async (projectId) => { await later(); return set(projectId, settled(projectId)); },
-    setExcluded: async (projectId, folders) => { await later(); personalOnly(projectId); return set(projectId, { excluded: folders }); },
     attachRemote: async (projectId, url) => { await later(1200); personalOnly(projectId); return set(projectId, { remote: sshUrl(url), ...settled(projectId), state: "synced" }); },
     async restore(projectId, commit, path) {
       await later();

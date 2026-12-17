@@ -175,7 +175,7 @@ function sentenceWithData(status: Pick<BrainStatus, "errorCode" | "errorData" | 
     case "not_a_file":
       return first ? sentences.not_a_file(first) : null;
     case "incoming_refused":
-      return first ? (data.refusal === "excluded" ? sentences.incoming_excluded(first) : sentences.incoming_refused(first)) : null;
+      return first ? sentences.incoming_refused(first) : null;
     case "incoming_too_large":
       return first ? sentences.incoming_too_large(first) : null;
     case "incoming_over_local":

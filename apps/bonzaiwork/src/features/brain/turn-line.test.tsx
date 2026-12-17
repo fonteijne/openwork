@@ -18,7 +18,7 @@ let root: Root;
 
 const status = (patch: Partial<BrainStatus>): BrainStatus => ({
   kind: "personal", state: "synced", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: Date.now(), conflictFiles: [], merging: false,
-  error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [], ...patch,
+  error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [], ...patch,
 });
 
 /** The demo, with one brain for the chat's project in the given state, and this chat's turn in its history. */

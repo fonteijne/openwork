@@ -10,7 +10,7 @@ const project = (id: string): Project => ({
 });
 const brain = (projectId: string, kind: "shared" | "personal"): Brain => ({
   projectId, path: `/map/${projectId}`,
-  status: { kind, state: "local_only", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: null, conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [], excluded: [] },
+  status: { kind, state: "local_only", remote: null, branch: "main", ahead: 0, behind: 0, lastSyncAt: null, conflictFiles: [], merging: false, error: null, errorCode: null, errorData: null, repairable: false, fixInNotes: false, unshared: [], notices: [] },
   link: null,
 });
 
