@@ -420,7 +420,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
 
   function enginePolicies(): EnginePolicy[] {
     // The preferences file (plan §7.3). The path is relative to the project folder and counts in every
-    // project (fase 0 §6.4); grep and bash still get past.
+    // project (fase 0 §6.4); the shell still gets past.
     const own = personal();
     return [
       ...BASE_ENGINE_POLICIES,
