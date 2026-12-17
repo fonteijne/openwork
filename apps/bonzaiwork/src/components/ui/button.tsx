@@ -5,36 +5,40 @@ import { cn } from "~/lib/cn";
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "quiet" | "link";
 export type ButtonSize = "sm" | "md" | "lg" | "icon-sm" | "icon" | "icon-lg" | "icon-xl";
 
+/*
+ * The design system's Button (design-system/components/Button): one primary per card or view, secondary for the
+ * alternatives, ghost for the quiet escape (Deny, Undo: it turns red on hover), quiet for 28px text actions (Copy,
+ * Download). Every button is a pill; hover is neutral, only the primary lifts 1px; presses scale a little.
+ */
 const VARIANTS: Record<ButtonVariant, string> = {
-  // Disabled primary is quiet ink on muted, not faded brand (brief §11: lavender is no longer "disabled"). On dark the
-  // fill is a translucent step, so it still shows on a popover (muted and popover are the same ink there).
-  primary: "bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-subtle-foreground disabled:opacity-100 dark:disabled:bg-active",
-  secondary: "bg-transparent text-foreground ring-1 ring-inset ring-border-strong hover:bg-hover",
-  // UI v2: the light-ring pill and circle (composer + and mic, project and visibility pills, "Annuleren").
-  outline: "bg-transparent text-foreground ring-1 ring-inset ring-border hover:bg-hover",
-  ghost: "text-foreground hover:bg-hover",
-  quiet: "text-muted-foreground hover:bg-hover hover:text-foreground",
-  // AA at 13px: deep red with page-white text on light; solid red with near-black (`ink-1`) on dark (assessment P-6).
-  danger: "bg-red-11 text-ink-1 hover:brightness-95 dark:bg-red-9",
-  // An electric text action ("Toon document", "Sluit", "Open naast antwoord"): no fill, no height, no side padding,
-  // whatever the size. It comes after the size classes, so it wins over their height and padding.
-  link: "h-auto min-h-0 rounded-sm bg-transparent px-0 font-semibold text-electric-11 underline-offset-4 hover:underline pointer-coarse:h-auto",
+  // The gradient is a background image: disabled clears it before the flat disabled fill.
+  primary:
+    "bg-cta text-on-accent shadow-cta hover:bg-cta-hover hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 disabled:bg-none disabled:bg-cta-disabled disabled:text-cta-disabled-ink disabled:shadow-none disabled:opacity-100",
+  secondary: "border border-control-line bg-control text-ink shadow-control hover:border-control-line-hover hover:bg-none hover:bg-control-hover",
+  // v2's outlined pill and circle (composer +, mic, pills): the design system's canvas control, same as secondary.
+  outline: "border border-control-line bg-control text-ink shadow-control hover:border-control-line-hover hover:bg-none hover:bg-control-hover",
+  ghost: "text-ink-muted hover:bg-danger-soft hover:text-danger",
+  quiet: "text-ink-muted hover:bg-field hover:text-ink",
+  danger: "bg-danger-fill text-on-accent hover:brightness-110",
+  // A blue text action with no fill, height or side padding, whatever the size; it comes after the size classes.
+  link: "h-auto min-h-0 rounded-sm bg-transparent px-0 text-accent underline-offset-4 hover:underline active:scale-100 pointer-coarse:h-auto",
 };
 
+/* Two heights: 34px in cards and views, 28px for compact and inline buttons. Icon buttons are 28px or 32px. */
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-7 gap-1.5 rounded-full px-3 text-xs pointer-coarse:h-11",
-  md: "h-8 gap-1.5 rounded-full px-3.5 text-sm pointer-coarse:h-11",
-  lg: "h-10 gap-2 rounded-full px-5 text-sm pointer-coarse:h-11",
-  "icon-sm": "size-7 rounded-full pointer-coarse:size-11",
-  icon: "size-8 rounded-full pointer-coarse:size-11",
-  "icon-lg": "size-9 rounded-full pointer-coarse:size-11",
-  // The composer's round +, mic and send.
-  "icon-xl": "size-10 rounded-full pointer-coarse:size-11",
+  sm: "h-7 gap-1.5 rounded-full px-3 text-label pointer-coarse:h-11",
+  md: "h-[34px] gap-1.5 rounded-full px-4 text-control pointer-coarse:h-11",
+  lg: "h-[34px] gap-2 rounded-full px-[18px] text-control pointer-coarse:h-11",
+  "icon-sm": "size-7 rounded-full pointer-coarse:size-11 [&_svg]:size-[15px]",
+  icon: "size-8 rounded-full pointer-coarse:size-11 [&_svg]:size-[15px]",
+  "icon-lg": "size-8 rounded-full pointer-coarse:size-11 [&_svg]:size-[15px]",
+  // The composer's +, mic and send: 32px like every composer control.
+  "icon-xl": "size-8 rounded-full pointer-coarse:size-11 [&_svg]:size-[15px]",
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize };
 
-/** The one button (DESIGN.md P5). Icons inside are 16px (V5). */
+/** The one button (design system Button). Icons inside are 13–15px at a stroke near 1.9. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant = "secondary", size = "md", type = "button", ...props },
   ref,
@@ -43,8 +47,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
+      data-variant={variant}
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,box-shadow,filter] duration-150 ease-out disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
+        "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap transition-[background-color,color,border-color,box-shadow,transform,filter] duration-150 ease-spring active:scale-[0.96] disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-[13px] [&_svg]:shrink-0 [&_svg]:stroke-[1.9]",
         SIZES[size],
         VARIANTS[variant],
         className,

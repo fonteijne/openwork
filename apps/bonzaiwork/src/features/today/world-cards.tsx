@@ -112,7 +112,7 @@ function MessageCard(props: CardProps<"message">) {
               {copy.today.message.seen}
             </Button>
           )}
-          <Button variant="ghost" disabled={busy} onClick={later}>
+          <Button variant="quiet" disabled={busy} onClick={later}>
             {copy.today.message.later}
             <Kbd>esc</Kbd>
           </Button>

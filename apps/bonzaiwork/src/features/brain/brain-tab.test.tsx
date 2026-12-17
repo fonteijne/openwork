@@ -358,7 +358,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => document.querySelector('[data-testid="host-key-open"]') !== null);
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.state("gitlab.com"));
     // Not the filled primary, and no Enter on the card: nothing is trusted before the codes were on screen.
-    expect(document.querySelector('[data-testid="host-key-open"]')?.className).not.toContain("bg-primary ");
+    expect(document.querySelector('[data-testid="host-key-open"]')?.getAttribute("data-variant")).not.toBe("primary");
     expect(document.querySelector('[data-testid="brain-error"]')?.getAttribute("aria-keyshortcuts")).toBeNull();
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-open"]')?.click());
     await until(() => document.querySelector('[data-testid="host-key-offered"]') !== null);

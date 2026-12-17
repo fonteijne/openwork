@@ -194,7 +194,7 @@ function LookPicker(props: { project: Project; disabled?: boolean; onChange: (pa
           })}
         </div>
         <div className="flex justify-end">
-          <PopoverClose render={<Button variant="ghost" size="sm" />}>{copy.settings.project.done}</PopoverClose>
+          <PopoverClose render={<Button variant="quiet" size="sm" />}>{copy.settings.project.done}</PopoverClose>
         </div>
       </div>
     </Popover>

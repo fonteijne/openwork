@@ -50,9 +50,27 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | Stap | Wat | Stand |
 |---|---|---|
 | 0 | Dit document, de besluiten in de kennisbank, verzonnen namen in de export | klaar |
-| 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | – |
+| 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | klaar |
 | 2 | Engels en de naam Bonzai | – |
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | – |
 | 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | – |
 | 5 | De andere schermen en de staten zonder ontwerp | – |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
+
+## Keuzes tijdens de bouw
+
+- **Tokens (stap 1).** `apps/bonzaiwork/src/styles.css` neemt de waarden van `design-system/tokens.css` over onder dezelfde
+  namen (`--bw-*`, `--ds-*`). De oudere namen van de app (`--background`, `--muted`, `--primary`, de schalen ink, sand,
+  stone en electric) verwijzen nu naar het ontwerpsysteem, zodat een scherm dat nog niet herbouwd is er al op lijkt. De
+  typeschaal van het ontwerpsysteem zijn Tailwind-groottes (`text-nav`, `text-label`, `text-body`, …), met hun gewicht;
+  `lib/cn.ts` kent ze, zodat tailwind-merge ze niet als kleur ziet.
+- **Donker (V3-10).** Dezelfde rollen op lage helderheid: de shell `#131211`, de werkplek `#1d1c1a` erboven, zwevende
+  lagen `#262523`. Eén afwijking van betekenis: Energetic Blue is op donker te donker voor tekst, dus `--blue` (tekst,
+  focusrand, pictogrammen, wat loopt) is daar `#a3a3ff`, en de primaire knop en elke blauwe vulling gebruiken `--blue-fill`
+  (`#4a4aff`, witte tekst 5,6:1). Gemeten: inkt, gedempte inkt, kicker, blauw, groen, amber en rood halen 4,5:1 op de
+  werkplek, de shell en de zwevende lagen.
+- **Knoppen.** De varianten van de app volgen de rollen van het ontwerpsysteem: `primary`, `secondary` (en `outline`,
+  dezelfde canvasknop), `ghost` (wordt rood bij hover: alleen voor weigeren, ongedaan maken en overslaan), `quiet`
+  (28px tekstknop) en `danger`. Twee hoogtes: 34px en 28px. Elke knop draagt `data-variant`; tests zoeken daarop.
+- **Meldingen (toast).** Nu een donkere pil onder de kop van de werkplek, zoals in het ontwerp. Het ontwerp wil er geen
+  fouten in; de app meldt er nog wel fouten mee, tot stap 5 die naar de plek van de fout brengt.

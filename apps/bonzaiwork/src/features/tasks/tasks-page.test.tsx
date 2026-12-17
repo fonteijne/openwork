@@ -67,7 +67,7 @@ describe("Taken", () => {
     expect(host.querySelectorAll('[data-testid="task-row"]').length).toBeGreaterThan(0);
     expect(host.querySelector('[data-testid="tasks-add"]')).not.toBeNull();
     // "Taak toevoegen" is quiet, as on Voor jou: it does not win from what the user decides on here (P7, review-2 rij 22).
-    expect(host.querySelector('[data-testid="tasks-add"]')?.className).not.toContain("bg-primary");
+    expect(host.querySelector('[data-testid="tasks-add"]')?.getAttribute("data-variant")).not.toBe("primary");
   });
 
   it("zet de focus na afvinken op de volgende taak (S5)", async () => {

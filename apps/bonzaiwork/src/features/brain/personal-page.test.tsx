@@ -121,10 +121,10 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
       const card = document.querySelector('[data-testid="brain-error"]');
       expect(card?.textContent).toContain("Niet bewaard in je eigen opslag");
       expect(card?.textContent).not.toContain("Niet gedeeld");
-      const primary = card?.querySelector<HTMLButtonElement>("button.bg-primary");
+      const primary = card?.querySelector<HTMLButtonElement>('button[data-variant="primary"]');
       expect(primary?.textContent).toContain(copy.attention.brain.askAgent);
       // The card's main button wins: "Nieuw gesprek" is outlined meanwhile (slotronde, review-1 rij 6).
-      expect(document.querySelector('[data-testid="brain-new-chat"]')?.className).not.toContain("bg-primary");
+      expect(document.querySelector('[data-testid="brain-new-chat"]')?.getAttribute("data-variant")).not.toBe("primary");
     } finally {
       window.history.replaceState({}, "", "/");
     }

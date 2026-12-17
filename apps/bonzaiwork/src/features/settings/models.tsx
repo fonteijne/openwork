@@ -131,11 +131,11 @@ export function ModelsSection(props: { project: Project }) {
                     ) : (
                       <Locked>{copy.settings.models.preferred}</Locked>
                     )}
-                    <PopoverClose render={<Button variant="ghost" size="sm" />}>{copy.settings.project.done}</PopoverClose>
+                    <PopoverClose render={<Button variant="quiet" size="sm" />}>{copy.settings.project.done}</PopoverClose>
                   </div>
                 ) : (
                   <div className="mt-1 flex justify-end border-t border-border pt-2">
-                    <PopoverClose render={<Button variant="ghost" size="sm" />}>{copy.settings.project.done}</PopoverClose>
+                    <PopoverClose render={<Button variant="quiet" size="sm" />}>{copy.settings.project.done}</PopoverClose>
                   </div>
                 )}
               </div>

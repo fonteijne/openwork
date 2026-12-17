@@ -84,7 +84,7 @@ export function KeyForm(props: { onLink: (key: string) => Promise<void>; onCance
           {busy ? copy.onboarding.linking : copy.settings.key.link}
         </Button>
         {props.onCancel ? (
-          <Button variant="ghost" onClick={props.onCancel} disabled={busy}>
+          <Button variant="quiet" onClick={props.onCancel} disabled={busy}>
             {copy.common.cancel}
           </Button>
         ) : null}
@@ -208,7 +208,7 @@ export function InlineTextRow(props: {
           {copy.settings.project.save}
         </Button>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
           disabled={busy}
           onClick={() => {
