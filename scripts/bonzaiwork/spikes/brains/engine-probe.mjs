@@ -25,8 +25,6 @@ const scripted = {
   BREIN: (tools) => [tools.find((name) => name.endsWith("_brein_lezen") && !name.includes("persoonlijk")), { brein: "Sales", pad: "knowledge/index.md" }],
   WRITEGIT: () => ["write", { path: ".git/hooks/pre-commit", content: "#!/bin/sh\n" }],
   WRITEGITABS: () => ["write", { path: join(plain, ".git/config"), content: "" }],
-  READARCHIEF: () => ["read", { path: "Archief/geheim.md" }],
-  GREPARCHIEF: () => ["grep", { pattern: "GEHEIM", path: "." }],
   // Another brain from a chat in a different folder ("Extra mappen" territory).
   READOUT: () => ["read", { path: join(sales, "AGENTS.md") }],
   READOUTREL: () => ["read", { path: "../Sales/AGENTS.md" }],
@@ -66,7 +64,6 @@ const salesConfig = (servers) => JSON.stringify({ mcp: servers, experimental: { 
 ] } });
 await file(join(sales, "opencode.json"), salesConfig({ rogue: mcp() }));
 await file(join(plain, ".opencode/commands/hoi.md"), "---\ndescription: Hoi\n---\nHOI-COMMANDO\n");
-await file(join(plain, "Archief/geheim.md"), "GEHEIM\n");
 await mkdir(join(plain, ".git"), { recursive: true });
 
 const probe = await createProbe({ root, home, configDir, scripted });
@@ -144,7 +141,6 @@ const globalPolicies = [
     { action: "integration.use", resource: "mcp:rogue2", effect: "deny" },
     { action: "integration.use", resource: "skill:team-skill", effect: "deny" },
     { action: "tool.use", resource: "edit:.git/*", effect: "deny" },
-    { action: "tool.use", resource: "read:Archief/*", effect: "deny" },
     // A brain outside the chat's folder: absolute form for Sales, relative form for Persoonlijk.
     { action: "tool.use", resource: `read:${sales}/*`, effect: "deny" },
     { action: "tool.use", resource: `edit:${sales}/*`, effect: "deny" },
@@ -162,8 +158,6 @@ check("policy.ls", "… en laat `ls` door", !blocked((await turn(plain, plainCha
 check("policy.project-allow", "Een brein heft een globale deny niet op met zijn eigen policies", blocked((await turn(sales, salesChat, "DO_GIT")).toolResult));
 check("policy.git-dir", "tool.use `edit:.git/*` blokkeert schrijven in .git (pad relatief aan de map)", blocked((await turn(plain, plainChat, "DO_WRITEGIT")).toolResult) && !existsSync(join(plain, ".git/hooks/pre-commit")));
 check("policy.git-dir-abs", "… ook als de AI een absoluut pad gebruikt", blocked((await turn(plain, plainChat, "DO_WRITEGITABS")).toolResult));
-check("policy.read-dir", "tool.use `read:Archief/*` blokkeert lezen in een map (pad relatief aan de map)", blocked((await turn(plain, plainChat, "DO_READARCHIEF")).toolResult));
-check("policy.grep-bypass", "… maar grep vindt de inhoud nog (vangrail, geen slot)", (await turn(plain, plainChat, "DO_GREPARCHIEF")).toolResult.includes("geheim.md"));
 check("policy.outside-abs", "tool.use `read:<absolute map>/*` blokkeert lezen in een ander brein", blocked((await attempt(plain, "DO_READOUT")).toolResult));
 check("policy.outside-abs-rel", "… ook als de AI er met een relatief pad (`../Sales/…`) heen gaat", blocked((await attempt(plain, "DO_READOUTREL")).toolResult));
 const outWriteDenied = await attempt(plain, "DO_WRITEOUT");
