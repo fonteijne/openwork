@@ -2,7 +2,7 @@
 
 Bij: [`delen-op-verzoek.md`](./delen-op-verzoek.md) (het plan) en
 [`delen-op-verzoek-metingen.md`](./delen-op-verzoek-metingen.md) (de metingen). Stand: 16 december 2026.
-Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd, gepusht en op 16 december 2026 vrijgegeven (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert). Fase 8 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase8/`, met het advies over uitgesloten mappen) en staat bij het laatste stoppunt: de eigenaar beslist over uitgesloten mappen en krijgt de lijst van wat in de bouwomgeving niet kon. Wat anders liep dan dit bestand of het plan zegt,
+Fase 0 tot en met 5 zijn gebouwd, gepusht en vrijgegeven; de bevindingen van de reviews van fase 5 staan in `delen-op-verzoek-fase5/`. Fase 6 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase6/`). Fase 7 is gebouwd, gereviewd, gepusht en op 16 december 2026 vrijgegeven (`delen-op-verzoek-fase7/`, met de lijst teksten voor de UX-expert). Fase 8 is gebouwd, gereviewd en gepusht (`delen-op-verzoek-fase8/`, met het advies over uitgesloten mappen) en stond op 17 december 2026 bij het laatste stoppunt. De eigenaar besliste daar dat uitgesloten mappen weggaan; dat is de laatste ronde van fase 8. De lijst van wat in de bouwomgeving niet kon, staat in de PR-tekst en hieronder bij fase 8. Wat anders liep dan dit bestand of het plan zegt,
 staat in [`delen-op-verzoek-afwijkingen.md`](./delen-op-verzoek-afwijkingen.md).
 
 Dit bestand is de opdracht voor een **regie-agent**: een agent die het werk verdeelt over subagents, hun
@@ -130,6 +130,11 @@ fase blijven zoals gebouwd (P44 tot en met P51 in de afwijkingen); de definitiev
 UX-expert, met `delen-op-verzoek-fase7/teksten-voor-de-ux-expert.md` als ingang. Fase 8 neemt de punten mee
 die vóór de livegang opgelost moeten zijn (G82, G96) en de kleine punten die naar het afronden waren
 geschoven (G37, G85, G89, G94, G95, G104, G107).
+
+**Beslist op 17 december 2026, het laatste stoppunt:** de poort uit plan §9b is genomen. De functie "uitgesloten
+mappen" van het persoonlijke brein gaat weg, zonder vaste privémap ervoor in de plaats (afwijking P52; het advies
+was vereenvoudigen). Dat wordt als laatste ronde van fase 8 gebouwd. De andere punten van het stoppunt (de lijst van
+wat in de bouwomgeving niet kon, en de twee beveiligingsvragen G116 en G117) staan nog bij de eigenaar.
 
 ## 4. Open punten vóór de start
 

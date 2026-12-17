@@ -1,5 +1,9 @@
 # Poort: uitgesloten mappen (fase 8, ronde 1)
 
+> **Besloten op 17 december 2026:** de eigenaar koos **weghalen**, niet het advies hieronder (vereenvoudigen). De
+> functie is daarna uit de server en de app gehaald; zie afwijking P52 in `../delen-op-verzoek-afwijkingen.md`. Dit
+> rapport beschrijft de stand van vóór dat besluit.
+
 Nagegaan op commit `d192e8163`, uit de code. Ik heb niets gemeten op de engine; waar ik op metingen leun, staat dat
 erbij. De vindplaatsen staan in de bijlage (B1 tot en met B9).
 
