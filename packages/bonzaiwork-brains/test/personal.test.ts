@@ -123,6 +123,21 @@ describe("paden en instructies", () => {
     expect(INSTRUCTION_FILES).toContain("AGENTS.md");
   });
 
+  test("de zin over paden zegt waar het persoonlijke brein staat en dat een pad uit zijn AGENTS.md niet in de map van een project staat (G122)", async () => {
+    const home = await mkdtemp(join(tmpdir(), "thuis-"));
+    cleanup.push(home);
+    const inside = join(home, "BonzaiWork", "Mijn agent");
+    await mkdir(inside, { recursive: true });
+    // Only the router, which the engine brings itself: nothing else of the user's goes into the chat.
+    await writeFile(join(inside, "AGENTS.md"), "# Router\n\nVolg `HARNESS/vault/capture.md`.\n");
+    const { text } = await composeInstructions(inside, home);
+    expect(text).not.toContain("# Router");
+    expect(text).toContain("die apart meekomt");
+    expect(text).toContain(`de map \`${inside}\``);
+    expect(text).toContain("ontbreekt het niet");
+    expect(text).toContain("`persoonlijk_brein_lezen` met `HARNESS/vault/capture.md`");
+  });
+
   test("de AGENTS.md die de engine zelf meegeeft, telt mee voor de grens van 32 KiB en de waarschuwing (C2)", async () => {
     const home = await mkdtemp(join(tmpdir(), "thuis-"));
     cleanup.push(home);
@@ -332,7 +347,7 @@ describe("het persoonlijke brein in de server", () => {
     expect(host.context?.instructions).toContain("# AGENTS.md — PARA + CODE Brain Router");
     expect(host.context?.instructions).toContain("# SOUL.md — Agent identity");
     expect(host.context?.instructions).toContain("# USER.md — The person");
-    expect(host.context?.instructions).toContain("persoonlijk_brein_*`-tools, niet in het project van de chat");
+    expect(host.context?.instructions).toContain("Lees en schrijf zo'n pad dan met de `persoonlijk_brein_*`-tools");
     // Skills and commands come from the app, not from the vault; nothing of them is copied into it.
     expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
     expect(host.context?.commands.capture).toContain("HARNESS/vault/capture.md");

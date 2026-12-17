@@ -43,10 +43,14 @@ export const APP_RULES = `# Werken in BonzaiWork
 `;
 
 /**
- * The personal `AGENTS.md` names paths in the personal brain (`SOUL.md`, `HARNESS/…`, `_system/…`),
- * but the chat usually runs in another project.
+ * The personal `AGENTS.md` names paths in the personal brain (`SOUL.md`, `HARNESS/…`, `_system/…`), but a chat in a
+ * project runs in its werkmap below it. A model read `HARNESS/vault/capture.md` there, found nothing and stopped (G122):
+ * the sentence says where the brain is, that such a path is not in the chat's folder, and how to read it.
  */
-const PERSONAL_PATHS = "Dit komt uit het persoonlijke brein. Een pad hieronder is een pad in dat brein: buiten het project \"Mijn agent\" lees en schrijf je het met de `persoonlijk_brein_*`-tools, niet in het project van de chat.";
+function personalPaths(root: string, agentsByEngine: boolean): string {
+  const agents = agentsByEngine ? ", en in de `AGENTS.md` van het persoonlijke brein die apart meekomt," : "";
+  return `Dit komt uit het persoonlijke brein, de map \`${root}\`. Een pad hieronder${agents} begint in die map. In een chat in een project is de map van de chat een map daarin (\`${PROJECTS_FOLDER}/…\`): daar staat \`HARNESS/vault/capture.md\` niet, en vind je het daar niet, dan ontbreekt het niet. Lees en schrijf zo'n pad dan met de \`persoonlijk_brein_*\`-tools en het pad zoals het er staat (\`persoonlijk_brein_lezen\` met \`HARNESS/vault/capture.md\`).`;
+}
 
 /** N6: what goes into every chat, at most. */
 export const PERSONAL_INSTRUCTIONS_LIMIT = 32 * 1024;
@@ -95,8 +99,11 @@ export async function composeInstructions(personalRoot: string | null, home: str
     personal = Buffer.from(personal).subarray(0, PERSONAL_INSTRUCTIONS_LIMIT).toString("utf8").replace(/\uFFFD+$/, "");
     personal += "\n\n[Ingekort: de persoonlijke instructies zijn groter dan 32 KiB. Vraag de gebruiker ze in te korten.]";
   }
-  const paths = byEngine ? `${PERSONAL_PATHS} Dat geldt ook voor de \`AGENTS.md\` van het persoonlijke brein, die apart meekomt.` : PERSONAL_PATHS;
-  const text = personal ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${paths}\n\n${personal}\n` : APP_RULES;
+  // Also when the engine's `AGENTS.md` is all there is of the user's: its paths need the sentence most.
+  const agentsByEngine = byEngine && all.some(([file]) => file === "AGENTS.md");
+  const text = personal || agentsByEngine
+    ? `${APP_RULES}\n# Persoonlijke instructies van de gebruiker\n\n${[personalPaths(personalRoot, agentsByEngine), personal].filter(Boolean).join("\n\n")}\n`
+    : APP_RULES;
   const warning = truncated
     ? "Je persoonlijke instructies zijn groter dan 32 KiB en worden ingekort meegestuurd. Maak ze korter."
     : personalBytes > PERSONAL_INSTRUCTIONS_LIMIT

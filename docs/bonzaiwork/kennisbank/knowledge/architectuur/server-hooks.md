@@ -47,7 +47,7 @@ sources:
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-opus-5-5, at: 2026-12-17T17:51:46.909Z}
+generated: {by: claude-opus-5-5, at: 2026-12-17T18:38:35.778Z}
 status: draft
 ---
 # Server-hooks
@@ -198,6 +198,10 @@ notitie. Schrijven daar en lezen van andere notities blijft dicht (G122, gemeten
 Een model met een GPT-naam krijgt van de engine alleen het schrijfhulpmiddel `patch`; een patch die ook één bestand
 buiten de werkmap raakt, wordt helemaal geweigerd. De vaste regels voor de AI (`APP_RULES`) zeggen daarom dat hij buiten
 de werkmap alleen met de `persoonlijk_brein_*`-hulpmiddelen schrijft, en die twee niet in één patch zet (G122).[^afwijkingen]
+Een pad in die `AGENTS.md` (`HARNESS/vault/capture.md`) begint in de wortel van het persoonlijke brein. Een model las het in
+een project met een kort pad, vond het niet in de werkmap en stopte. De instructies van elke chat noemen daarom de map van het
+persoonlijke brein en zeggen dat zo'n pad niet in de werkmap staat en met `persoonlijk_brein_lezen` gelezen wordt, ook als de
+engine die `AGENTS.md` zelf meebrengt (G122).[^afwijkingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
@@ -302,7 +306,7 @@ leest.[^feedback]
 [^feedback]: Feedback §4, "Compositie" en "Rechten".
 [^breinen]: Breinenplan §3.
 [^metingen]: Metingen §2.1 (`m6.active.*`) en §2.3.
-[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5), G82, G89, G95, G96, G113 en G115 (fase 8).
+[^afwijkingen]: Afwijkingen, G11 (fase 2), P17, P20, B21, G50 en G55 (fase 4), P22, P31, P34, P35, G63, G64 en G82 (fase 5), G82, G89, G95, G96, G113 en G115 (fase 8), G122 (na fase 8).
 [^pakket]: README van `@bonzaiwork/brains`, alinea "Delen": "De bestanden van de server" en het weghalen van de laag; alinea "Acties zonder kaart".
 [^fase7]: Fase 7, besluiten van de regie, ronde 3a (de server geeft bij elke toestand een code), en afwijkingen B32.
 [^contract]: Frontend-contract §7.5, "Codes voor de zinnen van de app (fase 7, B1.3)" en de routes voor geschiedenis en taken.
