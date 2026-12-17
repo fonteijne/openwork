@@ -239,6 +239,14 @@ Twee rondes reviewers keken naar deze schermen. Dit stelden ze voor en is niet g
 - Is de lijst van breinen verloren, dan zegt het scherm van de eerste start in twee zinnen wat er aan de hand is,
   maar niet meer dat de teamkennis bij bestaande projecten opnieuw moet worden toegevoegd.
 
+Na het laatste stoppunt is de instelling "Uitgesloten mappen" van Mijn agent weggehaald (besluit van de eigenaar,
+afwijking P52). Twee dingen in de teksten vragen daardoor aandacht (afwijking G121):
+
+- Bij het koppelen van de eigen opslag staat nu "Alle notities van Mijn agent gaan naar deze plek; wie toegang heeft
+  tot die plek, ziet ze." Dat belooft iets te veel: een paar dingen gaan nooit mee, zoals bewaarde kopieën, te
+  grote notities en notities met iets wat op een wachtwoord lijkt.
+- Nergens staat dat wie iets privé wil houden, het buiten Mijn agent zet.
+
 Buiten de schermen: de AI zegt in een gesprek dat BonzaiWork niets uitvoert wat het team vraagt uit te voeren
 (een script, een installatie, een download). Die zin staat in de regels voor de AI
 (`packages/bonzaiwork-brains/src/personal.ts`), niet in de tekstbestanden van de app; hoe de AI het verwoordt,
