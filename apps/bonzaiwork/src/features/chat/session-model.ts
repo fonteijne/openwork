@@ -304,9 +304,9 @@ export const LONG_QUESTION = 140;
 // ---------------------------------------------------------------------------
 
 /** The model and werkwijze picked in the session menu; null = the session's own (or the project default). */
-export type SessionChoice = { model: string | null; agent: string | null };
+export type SessionChoice = { model: string | null };
 
-export const NO_CHOICE: SessionChoice = { model: null, agent: null };
+export const NO_CHOICE: SessionChoice = { model: null };
 
 /** Where a session's choice is kept on this device (no server route stores it per session yet). */
 export function sessionChoiceKey(chatId: string): string {
@@ -317,17 +317,10 @@ export function sessionChoiceKey(chatId: string): string {
 export function parseSessionChoice(raw: unknown): SessionChoice {
   if (!raw || typeof raw !== "object") return NO_CHOICE;
   const model = "model" in raw && typeof raw.model === "string" && raw.model ? raw.model : null;
-  const agent = "agent" in raw && typeof raw.agent === "string" && raw.agent ? raw.agent : null;
-  return { model, agent };
+  return { model };
 }
 
-/**
- * The choice that still applies: a model or werkwijze that is no longer offered falls back to the
- * default. `agents` null means the list is not known yet, so a stored werkwijze is kept.
- */
-export function effectiveChoice(choice: SessionChoice, models: readonly { id: string }[], agents: readonly { id: string }[] | null): SessionChoice {
-  return {
-    model: choice.model && models.some((model) => model.id === choice.model) ? choice.model : null,
-    agent: choice.agent && (agents === null || agents.some((agent) => agent.id === choice.agent)) ? choice.agent : null,
-  };
+/** The choice that still applies: a model that is no longer offered falls back to the default. */
+export function effectiveChoice(choice: SessionChoice, models: readonly { id: string }[]): SessionChoice {
+  return { model: choice.model && models.some((model) => model.id === choice.model) ? choice.model : null };
 }

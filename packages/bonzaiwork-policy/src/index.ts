@@ -152,6 +152,12 @@ export const SHARED_FOLDER = "_gedeeld";
 export const PROJECTS_FOLDER = "10 Projects";
 
 /**
+ * The name the personal brain's project (and its folder) gets at the first start. This is data, not copy: the folder
+ * keeps it, and the app shows the project as "My agent" (`copy.brain.personalName`, ui-v3 V3-2).
+ */
+export const PERSONAL_PROJECT_NAME = "Mijn agent";
+
+/**
  * The longest text of a to-do: what Vandaag keeps when it adds one (so also what the AI can add), and the longest it
  * shares with the team without `/delen`.
  */

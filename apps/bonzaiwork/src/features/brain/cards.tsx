@@ -348,32 +348,12 @@ function useChatShare(projectId: string, chatId: string): ShareProposal | null {
 }
 
 /**
- * One line in the dock where the chat's share card is not in view (Bronnen): a proposal waits, and the
- * button goes to the card (V3). No second card: the decision is only ever made on the card itself. Only
- * while there is something to decide: a proposal being shared has nothing to review (Y11).
- */
-export function SharePendingLine(props: { projectId: string; chatId: string; onShow: () => void }) {
-  const share = useChatShare(props.projectId, props.chatId);
-  if (share?.state !== "open") return null;
-  return (
-    <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="share-pending">
-      <Users className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-foreground">{copy.share.pending(share.title)}</span>
-      <Button variant="quiet" size="sm" onClick={props.onShow}>
-        {copy.share.review}
-      </Button>
-    </div>
-  );
-}
-
-/**
  * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
  * the brain's own decision comes first (B11). `onCard` is told the card's element when a proposal
  * appears, in the same layout pass as the chat places its answer, so the chat can bring the card's top
- * into view whatever loaded first (V4); and null once it is gone. `visible` is false while the chat
- * shows Bronnen: the card stays mounted, but its wait only runs while it can be seen (Y1).
+ * into view whatever loaded first (V4); and null once it is gone.
  */
-export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; visible?: boolean; onCard?: (card: HTMLElement | null) => void }) {
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onCard?: (card: HTMLElement | null) => void }) {
   const share = useChatShare(props.projectId, props.chatId);
   const holder = useRef<HTMLDivElement>(null);
   const id = share?.id ?? null;
@@ -389,7 +369,7 @@ export function ChatShareCard(props: { projectId: string; projectName: string; c
   // No key: a new proposal in the same place is a change on the same card, which says so (B3).
   return (
     <div ref={holder}>
-      <ShareCard share={share} projectName={props.projectName} visible={props.visible} />
+      <ShareCard share={share} projectName={props.projectName} />
     </div>
   );
 }

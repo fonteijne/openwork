@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
 import { BackendError, type Backend } from "~/backend/types";
+import { PERSONAL_PROJECT_NAME } from "@bonzaiwork/policy";
+
 import { copy } from "~/copy";
 
 import { Onboarding } from "./onboarding";
@@ -110,7 +112,7 @@ describe("De eerste start", () => {
 
     const { projects, personal } = await snapshot(backend);
     // Mijn agent is het eerste project en is het persoonlijke brein; het project van de gebruiker komt erna.
-    expect(projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect(projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
     expect(personal.map((brain) => brain.projectId)).toEqual([projects[0]?.id]);
     // In sleutelmodus "workspace" heeft Mijn agent zelf ook een key, anders werkt er geen chat.
     expect(projects.map((project) => project.key.hasKey)).toEqual([true, true]);
@@ -124,7 +126,7 @@ describe("De eerste start", () => {
     type(field("litellm-key-input"), GOOD_KEY);
     pressEnter(field("litellm-key-input"));
     await until(async () => window.location.hash.startsWith("#/p/"));
-    expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
   });
 
   it("begint niets met Enter in het keyveld op een alleen-lezen apparaat", async () => {
@@ -183,7 +185,7 @@ describe("De eerste start", () => {
     expect(registrations).toBe(1);
     release();
     await until(async () => window.location.hash.startsWith("#/p/"));
-    expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect((await snapshot(backend)).projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
   });
 
   it("gaat na een geweigerde key verder zonder iets dubbel te maken", async () => {
@@ -195,7 +197,7 @@ describe("De eerste start", () => {
     await until(() => alertText().includes(copy.newProject.keyRejected) || document.body.textContent?.includes(copy.newProject.keyRejected) === true);
     // Je agent en het project bestaan al; alleen de key kwam niet aan, en je blijft op dit scherm.
     const halfway = await snapshot(backend);
-    expect(halfway.projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect(halfway.projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
     expect(halfway.personal).toHaveLength(1);
     expect(halfway.projects.some((project) => project.key.hasKey)).toBe(false);
     expect(window.location.hash).toBe("#/welkom");
@@ -229,7 +231,7 @@ describe("De eerste start", () => {
     await until(() => alertText().includes("nog aan het opstarten"));
     // Het project Mijn agent bestaat, maar het is nog geen brein; het eerste project is er nog niet. De key is niet gebruikt.
     const halfway = await snapshot(backend);
-    expect(halfway.projects.map((project) => project.name)).toEqual([copy.brain.personalName]);
+    expect(halfway.projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME]);
     expect(halfway.personal).toEqual([]);
     expect(field("litellm-key-input")).toBeTruthy();
 
@@ -237,7 +239,7 @@ describe("De eerste start", () => {
     await begin();
     await until(async () => window.location.hash.startsWith("#/p/"));
     const done = await snapshot(backend);
-    expect(done.projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect(done.projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
     expect(done.personal.map((brain) => brain.projectId)).toEqual([done.projects[0]?.id]);
     expect(attempts).toBe(2);
   });
@@ -273,7 +275,7 @@ describe("De eerste start", () => {
     await begin();
     await until(async () => window.location.hash.startsWith("#/p/"));
     const { projects, personal } = await snapshot(backend);
-    expect(projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect(projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
     expect(personal).toHaveLength(1);
     expect(projects.map((project) => project.key.hasKey)).toEqual([true, true]);
   });
@@ -287,7 +289,7 @@ describe("De eerste start", () => {
     await until(async () => window.location.hash.startsWith("#/p/"));
     expect((await backend.status()).user.hasKey).toBe(true);
     const { projects, personal } = await snapshot(backend);
-    expect(projects.map((project) => project.name)).toEqual([copy.brain.personalName, "Offertes"]);
+    expect(projects.map((project) => project.name)).toEqual([PERSONAL_PROJECT_NAME, "Offertes"]);
     expect(personal).toHaveLength(1);
   });
 

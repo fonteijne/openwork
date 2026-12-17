@@ -1,5 +1,5 @@
 /**
- * Copy for the new UI (project area). Same rules as src/copy.ts: Dutch, verb-first (C1), an action keeps
+ * Copy for the new UI (project area). Same rules as src/copy.ts: English, verb-first (C1), an action keeps
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.project`.
  */
@@ -8,206 +8,206 @@ import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "./problems";
 export const projectCopy = {
   /** The sand band at the top of every project tab (sketch 01). */
   band: {
-    newProject: "Nieuw project",
+    newProject: "New project",
     /** The switcher's name for assistive tech, and its tooltip with the keys (whole sentences, review-a). */
-    switcherLabel: (project: string) => `${project}: project wisselen`,
-    switcherTitle: (keys: string) => `Project wisselen · ${keys}`,
+    switcherLabel: (project: string) => `${project}: switch project`,
+    switcherTitle: (keys: string) => `Switch project · ${keys}`,
   },
 
   /**
-   * Mijn agent has two pages with one name (besluit C5): its gesprekken and bestanden (this page), and its
-   * voorkeuren, werkwijzen and geschiedenis. Each points to the other.
+   * My agent has two pages with one name (besluit C5): its sessions and files (this page), and its
+   * preferences, skills and history. Each points to the other.
    */
   personal: {
-    toAgentPage: "Voorkeuren en werkwijzen",
-    toProjectPage: "Gesprekken en bestanden",
+    toAgentPage: "Preferences and skills",
+    toProjectPage: "Sessions and files",
   },
 
   /** The big composer on the project home (sketch 01, spec §8: exact wording). */
-  composerPlaceholder: (name: string) => `Waar wil je aan werken in ${name}?`,
+  composerPlaceholder: (name: string) => `What would you like to work on in ${name}?`,
 
   /** The two pills under the composer. */
   pills: {
-    label: "Project en zichtbaarheid",
-    project: (name: string) => `Project: ${name}. Wissel van project`,
-    visibility: (label: string) => `Zichtbaarheid: ${label}. Open Leden`,
+    label: "Project and visibility",
+    project: (name: string) => `Project: ${name}. Switch project`,
+    visibility: (label: string) => `Visibility: ${label}. Open Members`,
   },
 
   /**
-   * Who sees a project's gesprekken and bestanden (besluit C3): one of two things, each with its own name and
-   * one line. The other is the team knowledge (`teamKnowledge`). "Alleen jij" / "Met je team": one name in every
-   * row, pill and choice (never "delen", which is for what goes to the team: W10).
+   * Who sees a project's sessions and files (besluit C3): one of two things, each with its own name and
+   * one line. The other is the team knowledge (`teamKnowledge`). "Only you" / "With your team": one name in every
+   * row, pill and choice (never "share", which is for what goes to the team: W10).
    */
   visibility: {
-    private: "Alleen jij",
-    team: "Met je team",
-    label: "Wie ziet dit project",
-    changed: "Aangepast wie dit project ziet",
-    restored: "Teruggezet wie dit project ziet",
-    /** Why "Met je team" is locked: one sentence in every place that offers it (P4). */
-    locked: "Samen in een project werken kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
-    privateBody: "Je gesprekken en bestanden ziet alleen jij.",
-    teamBody: "Je gesprekken en bestanden ziet iedereen in het team van het project.",
+    private: "Only you",
+    team: "With your team",
+    label: "Who can see this project",
+    changed: "Changed who can see this project",
+    restored: "Restored who can see this project",
+    /** Why "With your team" is locked: one sentence in every place that offers it (P4). */
+    locked: "Working together in a project is not available in this version yet. Ask your administrator when it will be available.",
+    privateBody: "Only you can see your sessions and files.",
+    teamBody: "Everyone on the project's team can see your sessions and files.",
   },
 
   /** The other of the two things (besluit C3): where shared notes go, and what comes in from the team. */
   teamKnowledge: {
     /** The pill in the project's head, next to who sees it. */
-    pill: (on: boolean) => (on ? TEAM_KNOWLEDGE_TITLE : `Geen ${TEAM_KNOWLEDGE}`),
-    pillLabel: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE}: ontvangt van en deelt met je team. Open ${TEAM_KNOWLEDGE_TITLE}` : `Geen ${TEAM_KNOWLEDGE}. ${TEAM_KNOWLEDGE_TITLE} toevoegen`),
-    on: (project: string) => `Ontvangt van en deelt met het team van ${project}.`,
-    off: "Dit project ontvangt niets van een team en deelt niets.",
-    /** In "Nieuw project", under the choice where it starts from. */
-    newLine: "Haalt op wat je team weet; jij kiest wat je deelt.",
-    newLineEmpty: `Zonder ${TEAM_KNOWLEDGE}; die kun je later toevoegen.`,
+    pill: (on: boolean) => (on ? TEAM_KNOWLEDGE_TITLE : `No ${TEAM_KNOWLEDGE}`),
+    pillLabel: (on: boolean) => (on ? `${TEAM_KNOWLEDGE_TITLE}: receives from and shares with your team. Open ${TEAM_KNOWLEDGE}` : `No ${TEAM_KNOWLEDGE}. Add ${TEAM_KNOWLEDGE}`),
+    on: (project: string) => `Receives from and shares with the team of ${project}.`,
+    off: "This project receives nothing from a team and shares nothing.",
+    /** In "New project", under the choice where it starts from. */
+    newLine: "Get what your team knows; you choose what to share.",
+    newLineEmpty: `Without ${TEAM_KNOWLEDGE}; you can add it later.`,
   },
 
   /** The question the newest session left open, as a link under the pills. */
   continue: {
-    label: "Verder met:",
-    title: (session: string) => `Ga verder in ${session}`,
+    label: "Continue with:",
+    title: (session: string) => `Continue in ${session}`,
   },
 
   // "document" goes: a note is what the agent writes, a file the rest (W6).
   recentDocuments: {
-    title: "Recente bestanden",
-    open: (title: string) => `${title} openen naast de pagina`,
-    failed: "Bestanden laden lukt nu niet.",
+    title: "Recent files",
+    open: (title: string) => `${title} open beside the page`,
+    failed: "Could not load files.",
   },
 
-  /** The project's sessions under the Sessies tab (spec §10.2). */
+  /** The project's sessions under the Sessions tab (spec §10.2). */
   sessions: {
-    label: "Gesprekken in dit project",
-    empty: "Nog geen gesprekken. Stel hierboven je eerste vraag.",
-    emptyFilter: "Nog geen gesprekken in deze groep",
-    search: "Zoek in gesprekken",
-    noMatches: "Geen gesprekken gevonden",
-    filter: "Gesprekken filteren op groep",
-    loadMore: "Meer laden",
-    loadFailed: "Gesprekken laden lukt nu niet.",
-    retry: "Opnieuw proberen",
-    archived: (count: number) => `Gearchiveerd (${count})`,
-    today: "Vandaag",
-    yesterday: "Gisteren",
-    routine: "Gestart door een routine",
-    pinnedMark: "Vastgemaakt",
-    subtasks: (count: number) => (count === 1 ? "1 deeltaak" : `${count} deeltaken`),
+    label: "Sessions in this project",
+    empty: "No sessions yet. Ask your first question above.",
+    emptyFilter: "No sessions in this group yet",
+    search: "Search sessions",
+    noMatches: "No sessions found",
+    filter: "Filter sessions by group",
+    loadMore: "Load more",
+    loadFailed: "Could not load sessions.",
+    retry: "Retry",
+    archived: (count: number) => `Archived (${count})`,
+    today: "Today",
+    yesterday: "Yesterday",
+    routine: "Started by a routine",
+    pinnedMark: "Pinned",
+    subtasks: (count: number) => (count === 1 ? "1 subtask" : `${count} subtasks`),
   },
 
-  /** Bestanden (spec §10.2): rows that open in the document panel. */
+  /** Files (spec §10.2): rows that open in the document panel. */
   files: {
-    count: (count: number) => (count === 1 ? "1 bestand" : `${count} bestanden`),
+    count: (count: number) => (count === 1 ? "1 file" : `${count} files`),
     changedIn: (chat: string) => `in ${chat}`,
     /** The heading of the files that come from the project's team knowledge. */
-    fromTeam: "Van je team",
+    fromTeam: "From your team",
     /** The heading of the project's own files (A15). */
-    own: "Eigen bestanden",
+    own: "Your files",
     /** Where a file of the team comes from, instead of its folder (A15): one sentence everywhere, also in a chat. */
-    fromTeamReadOnly: "Van je team · alleen lezen",
+    fromTeamReadOnly: "From your team · read-only",
     /** After a name that is in both groups, so the two can be told apart (A15). */
-    ownOrigin: "eigen bestand",
-    teamOrigin: "van je team",
-    more: (count: number) => (count === 1 ? "Nog 1 bestand tonen" : `Nog ${count} bestanden tonen`),
-    loadFailed: "Bestanden laden lukt nu niet.",
-    retry: "Opnieuw proberen",
+    ownOrigin: "your file",
+    teamOrigin: "from your team",
+    more: (count: number) => (count === 1 ? "Show 1 more file" : `Show ${count} more files`),
+    loadFailed: "Could not load files.",
+    retry: "Retry",
   },
 
   /** Updates (spec §10.2): what happened in the project, newest first, grouped per day. */
   updates: {
     title: "Updates",
-    label: "Wat er gebeurde in dit project",
-    today: "Vandaag",
-    yesterday: "Gisteren",
-    empty: "Nog niets gebeurd in dit project. Wat jij en de agent hier doen, verschijnt hier.",
-    loadFailed: "Niet alles kon geladen worden. Wat er wel is, staat hieronder.",
-    more: "Meer tonen",
-    sessionStarted: "Gesprek gestart",
-    sessionRunning: "Gesprek bezig",
-    sessionWaiting: "Gesprek wacht op jou",
-    sessionFailed: "Gesprek mislukt",
-    sessionUpdated: "Gesprek bijgewerkt",
-    session: "Gesprek",
-    settingChanged: "Instelling gewijzigd",
-    by: (actor: string) => `door ${actor}`,
+    label: "What happened in this project",
+    today: "Today",
+    yesterday: "Yesterday",
+    empty: "Nothing has happened in this project yet. What you and your agent do here appears here.",
+    loadFailed: "Not everything could be loaded. What is available is below.",
+    more: "Show more",
+    sessionStarted: "Session started",
+    sessionRunning: "Session running",
+    sessionWaiting: "Session waiting for you",
+    sessionFailed: "Session failed",
+    sessionUpdated: "Session updated",
+    session: "Session",
+    settingChanged: "Setting changed",
+    by: (actor: string) => `by ${actor}`,
     routineRun: (name: string) => `Routine ${name}`,
     runOutcome: {
-      queued: "staat klaar",
-      running: "loopt",
-      succeeded: "uitgevoerd",
-      failed: "mislukt",
-      cancelled: "gestopt",
-      skipped: "overgeslagen",
+      queued: "Queued",
+      running: "Running",
+      succeeded: "Done",
+      failed: "Failed",
+      cancelled: "Stopped",
+      skipped: "Skipped",
     },
     routines: {
       title: "Routines",
-      all: "Alle routines",
-      next: (when: string) => `Volgende keer ${when}`,
-      none: "Geen geplande routine",
-      noneBody: "Laat de agent iets op vaste momenten doen, zoals een weekoverzicht.",
-      plan: "Routine plannen",
-      runNow: "Nu uitvoeren",
-      started: "Gestart",
-      openChat: "Gesprek openen",
+      all: "All routines",
+      next: (when: string) => `Next time ${when}`,
+      none: "No routine scheduled",
+      noneBody: "Have your agent do something at set times, such as a weekly overview.",
+      plan: "Schedule routine",
+      runNow: "Run now",
+      started: "Started",
+      openChat: "Open session",
       back: "Updates",
     },
     brain: TEAM_KNOWLEDGE_TITLE,
   },
 
-  /** Leden (spec §10.2). */
+  /** Members (spec §10.2). */
   members: {
-    title: "Leden",
-    visibilityTitle: "Wie ziet dit project",
-    listTitle: "Leden",
-    you: "Jij",
-    youMarker: "jij",
-    roles: { owner: "Eigenaar", member: "Lid" },
-    add: "Teamleden uitnodigen",
-    addLocked: "Kan nog niet in deze versie. Vraag je beheerder wanneer het komt.",
-    lockedMark: "Vergrendeld",
-    loadFailed: "Leden laden lukt nu niet.",
-    retry: "Opnieuw proberen",
-    /** The team knowledge on Leden: the same button as in its own group, without a description (A5, P2). */
+    title: "Members",
+    visibilityTitle: "Who can see this project",
+    listTitle: "Members",
+    you: "You",
+    youMarker: "you",
+    roles: { owner: "Owner", member: "Member" },
+    add: "Invite team members",
+    addLocked: "Not available in this version yet. Ask your administrator when it will be available.",
+    lockedMark: "Locked",
+    loadFailed: "Could not load members.",
+    retry: "Retry",
+    /** The team knowledge on Members: the same button as in its own group, without a description (A5, P2). */
     brainTitle: TEAM_KNOWLEDGE_TITLE,
-    brainAdd: `${TEAM_KNOWLEDGE_TITLE} toevoegen`,
-    brainOpen: `${TEAM_KNOWLEDGE_TITLE} openen`,
+    brainAdd: `Add ${TEAM_KNOWLEDGE}`,
+    brainOpen: `Open ${TEAM_KNOWLEDGE}`,
   },
 
   /** Links (spec §10.2). */
   links: {
     title: "Links",
-    add: "Link toevoegen",
-    dialogDescription: "Bewaar een webpagina die bij dit project hoort, zoals een ontwerp, een map of een planning.",
-    titleLabel: "Titel",
-    titlePlaceholder: "Bijv. Planning in de gedeelde map",
-    urlLabel: "Webadres",
+    add: "Add link",
+    dialogDescription: "Save a web page that belongs to this project, such as a design, folder or plan.",
+    titleLabel: "Title",
+    titlePlaceholder: "e.g. Plan in the shared folder",
+    urlLabel: "Web address",
     urlPlaceholder: "https://",
-    invalid: "Dit is geen geldige link. Gebruik een webadres dat begint met https://.",
-    added: "Link toegevoegd",
-    removed: "Link verwijderd",
-    restored: "Link teruggezet",
-    remove: "Verwijderen",
-    open: "Openen",
-    readOnly: "Dit apparaat is alleen-lezen: links toevoegen of verwijderen kan hier niet.",
-    actions: (title: string) => `${title}: acties`,
-    deviceOnly: "Alleen op dit apparaat: deze links gaan niet mee naar de server.",
-    locked: "Links bewaren kan nog niet in deze versie van de app.",
-    empty: "Nog geen links",
-    emptyBody: "Bewaar hier de plekken die bij dit project horen, zodat jij en de agent ze terugvinden.",
-    loadFailed: "Links laden lukt nu niet.",
-    retry: "Opnieuw proberen",
+    invalid: "This is not a valid link. Use a web address that starts with https://.",
+    added: "Link added",
+    removed: "Link removed",
+    restored: "Link restored",
+    remove: "Delete",
+    open: "Open",
+    readOnly: "This computer is read-only: links cannot be added or deleted here.",
+    actions: (title: string) => `${title}: actions`,
+    deviceOnly: "Only on this computer: these links are not sent to the server.",
+    locked: "Saving links is not available in this version of the app yet.",
+    empty: "No links yet",
+    emptyBody: "Save the places that belong to this project here, so you and your agent can find them again.",
+    loadFailed: "Could not load links.",
+    retry: "Retry",
   },
 
-  /** Opnames in a project (spec §10.2); the list and its locked state come from the global area. */
+  /** Meetings in a project (spec §10.2); the list and its locked state come from the global area. */
   recordings: {
-    title: "Opnames",
+    title: "Meetings",
   },
 
-  /** Rows added to Instellingen → Project. */
+  /** Rows added to Settings → Project. */
   settings: {
-    client: "Klant",
-    clientEmpty: "Geen klant",
-    clientPlaceholder: "Zoek een klant",
-    clientChanged: "Klant aangepast",
-    clientRestored: "Klant teruggezet",
+    client: "Client",
+    clientEmpty: "No client",
+    clientPlaceholder: "Search for a client",
+    clientChanged: "Client changed",
+    clientRestored: "Client restored",
   },
 } as const;

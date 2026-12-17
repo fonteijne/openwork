@@ -86,8 +86,8 @@ describe("Instellingen, groep Project", () => {
     };
     const shared = await confirmText("p-offertes");
     expect(shared).toContain(copy.projects.removeBodyFor(false));
-    expect(shared).toContain("teamkennis van je team");
-    expect(shared).toContain("Bij je team verandert er niets");
+    expect(shared).toContain("Your team’s team knowledge will be removed from this computer.");
+    expect(shared).toContain("Nothing changes for your team.");
     act(() => root.unmount());
     root = createRoot(host);
     const plain = await confirmText("p-website");

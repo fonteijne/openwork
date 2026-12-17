@@ -11,18 +11,18 @@ export type Look = { icon: ProjectIcon; color: ProjectColor };
 export const DEFAULT_LOOK: Look = { icon: "folder", color: "jade" };
 
 const RULES: readonly { test: RegExp; look: Look }[] = [
-  { test: /offerte|prijsvoorstel|aanbieding|verkoop|sales|deal/i, look: { icon: "briefcase", color: "jade" } },
-  { test: /marketing|campagne|social|nieuwsbrief|webinar|reclame|brand/i, look: { icon: "megaphone", color: "violet" } },
-  { test: /klant|service|support|helpdesk|klacht|ticket/i, look: { icon: "users", color: "blue" } },
-  { test: /financi|factu|btw|boekhoud|administratie|budget|begroting|kosten/i, look: { icon: "chart", color: "amber" } },
-  { test: /website|webtekst|tekst|content|blog|copy|redactie/i, look: { icon: "file-text", color: "pink" } },
+  { test: /offerte|prijsvoorstel|aanbieding|verkoop|quote|proposal|offer|sales|deal/i, look: { icon: "briefcase", color: "jade" } },
+  { test: /marketing|campagne|campaign|social|nieuwsbrief|newsletter|webinar|reclame|advert|brand/i, look: { icon: "megaphone", color: "violet" } },
+  { test: /klant|customer|client|service|support|helpdesk|klacht|complaint|ticket/i, look: { icon: "users", color: "blue" } },
+  { test: /financi|financ|factu|invoice|btw|vat\b|boekhoud|accounting|administratie|administration|budget|begroting|kosten|costs/i, look: { icon: "chart", color: "amber" } },
+  { test: /website|webtekst|tekst|text|content|blog|copy|redactie|editorial/i, look: { icon: "file-text", color: "pink" } },
   { test: /mail|nieuwsbrief|inbox|correspondentie/i, look: { icon: "mail", color: "cyan" } },
-  { test: /planning|agenda|rooster|kalender|evenement|event/i, look: { icon: "calendar", color: "orange" } },
-  { test: /juridisch|contract|recht|voorwaarden|privacy|compliance/i, look: { icon: "scale", color: "sage" } },
-  { test: /idee|brainstorm|innovatie|strategie|visie/i, look: { icon: "lightbulb", color: "amber" } },
-  { test: /code|software|app|ontwikkel|developer|api|data/i, look: { icon: "code", color: "blue" } },
-  { test: /notitie|kennis|boek|onderzoek|studie|handboek|wiki/i, look: { icon: "book", color: "violet" } },
-  { test: /team|personeel|hr|mensen|collega|werving/i, look: { icon: "users", color: "cyan" } },
+  { test: /planning|agenda|rooster|schedule|kalender|calendar|evenement|event/i, look: { icon: "calendar", color: "orange" } },
+  { test: /juridisch|legal|contract|recht|voorwaarden|terms|privacy|compliance/i, look: { icon: "scale", color: "sage" } },
+  { test: /idee|idea|brainstorm|innovatie|innovation|strategie|strategy|visie|vision/i, look: { icon: "lightbulb", color: "amber" } },
+  { test: /code|software|app|ontwikkel|develop|api|data/i, look: { icon: "code", color: "blue" } },
+  { test: /notitie|note|kennis|knowledge|boek|book|onderzoek|research|studie|study|handboek|handbook|wiki/i, look: { icon: "book", color: "violet" } },
+  { test: /team|personeel|staff|hr|mensen|people|collega|colleague|werving|recruit/i, look: { icon: "users", color: "cyan" } },
 ];
 
 /** A small stable hash so the same name always lands on the same color. */

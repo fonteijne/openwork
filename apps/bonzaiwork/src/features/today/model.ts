@@ -1,4 +1,5 @@
 import { sortAttention, type AttentionItem, type DayItem, type Meeting, type Project, type Todo, type TodayChatStart, type TodayView } from "~/backend/types";
+import { LOCALE } from "~/lib/format";
 
 /**
  * The pure part of the personal agent's sections on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md
@@ -15,10 +16,10 @@ export function withWorld(items: readonly AttentionItem[], world: readonly DayIt
   return sortAttention([...items, ...world.map((item): AttentionItem => ({ kind: "world", item, at: item.at }))]);
 }
 
-const DAY = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
-const TIME = new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
+const TIME = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
 
-/** "ma 16 nov" for a `YYYY-MM-DD`; the text itself when it is no date. */
+/** "Mon 16 Nov" for a `YYYY-MM-DD`; the text itself when it is no date. */
 export function formatDay(date: string): string {
   const parsed = new Date(`${date}T12:00:00`);
   return Number.isNaN(parsed.getTime()) ? date : DAY.format(parsed).replace(/\./g, "");

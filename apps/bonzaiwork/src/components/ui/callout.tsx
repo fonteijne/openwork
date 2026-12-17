@@ -18,11 +18,17 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
   actions?: ReactNode;
   /** A real link at the end of the actions row ("Chat openen"). */
   link?: ReactNode;
-  /** A decision is open: amber ring, and the card is the focal element (T4). */
+  /** A decision is open: the card is the focal element (T4). */
   decision?: boolean;
+  /**
+   * Which decision: `approval` is the design system's ApprovalCard (warm fill, amber outline and title), `question`
+   * its ClarifyCard and every other decision (a white card, the icon in blue). Default `question`; only a permission
+   * request is an `approval`.
+   */
+  kind?: "approval" | "question";
   /** `failure` draws a red hairline (C5: red is for failures only); `neutral` the plain card ring. */
   tone?: "neutral" | "failure";
-  /** `window` (default) the 24px card; `shell` the 16px card for dense lists (Voor jou, Vandaag). */
+  /** Kept for callers; every inline card has the 14px card corner now. */
   radius?: "window" | "shell";
   /** The kind of card for assistive tech ("De agent vraagt toestemming"); read before the title. */
   label: string;
@@ -50,13 +56,14 @@ export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
  * element: pass `tabIndex` and `onKeyDown` and they apply here, never on `window` (brief §4).
  */
 export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout(
-  { icon, title, chip, state, actions, link, decision, tone = "neutral", radius = "window", label, keyShortcuts, children, inPage, testId, className, onPointerDown, ...rest },
+  { icon, title, chip, state, actions, link, decision, kind = "question", tone = "neutral", radius = "window", label, keyShortcuts, children, inPage, testId, className, onPointerDown, ...rest },
   ref,
 ) {
   const id = useId();
   // A focused card announces kind + what will happen, then the state line (action · data · risk,
   // P9), as a group, not a landmark: five cards are not five regions.
   const sameAsTitle = typeof title === "string" && title === label;
+  const approval = Boolean(decision) && kind === "approval";
   return (
     <div
       ref={ref}
@@ -72,11 +79,10 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
       data-decision={decision ? "" : undefined}
       data-tone={tone}
       className={cn(
-        // `outline-none` also sets `--tw-outline-style: none`, so the focus ring names its style again (V7: never a missing ring).
-        "bw-enter flex flex-col bg-background p-5 text-foreground ring-1 outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        // One radius token per class list: cn() does not know these names replace each other.
-        radius === "shell" ? "rounded-shell" : "rounded-window",
-        decision ? "ring-amber-9/60" : tone === "failure" ? "ring-red-9/60" : "ring-border",
+        // Inline cards are flat (design system): a hairline outline, 14px corners, no shadow. `outline-none` also sets
+        // `--tw-outline-style: none`, so the focus ring names its style again (never a missing ring).
+        "bw-enter flex flex-col rounded-card border p-4 text-ink outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        approval ? "border-approval-line bg-approval" : tone === "failure" ? "border-danger-line bg-error-bg" : "border-line bg-canvas",
         className,
       )}
       {...rest}
@@ -86,18 +92,18 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
           {label}
         </span>
       )}
-      <div className="flex min-h-0 gap-3">
+      <div className="flex min-h-0 gap-2.5">
         <span
           aria-hidden="true"
           className={cn(
-            "mt-0.5 flex self-start size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-4",
-            tone === "failure" ? "bg-red-3 text-red-11" : decision ? "bg-electric-3 text-electric-11" : "bg-muted text-muted-foreground",
+            "mt-px flex self-start size-[18px] shrink-0 items-center justify-center [&_svg]:size-[15px] [&_svg]:stroke-[1.9]",
+            tone === "failure" ? "text-danger" : approval ? "text-waiting-ink" : decision ? "text-accent" : "text-ink-muted",
           )}
         >
           {icon}
         </span>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <p id={`${id}-title`} className="shrink-0 text-sm font-semibold leading-snug text-foreground">
+          <p id={`${id}-title`} className={cn("shrink-0 text-card-title", approval ? "text-waiting-ink" : "text-ink")}>
             {title}
             {chip ? (
               <>
@@ -109,16 +115,16 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
             ) : null}
           </p>
           {state ? (
-            <p id={`${id}-state`} className="mt-0.5 shrink-0 text-sm text-muted-foreground">
+            <p id={`${id}-state`} className="mt-1 shrink-0 text-[13px] leading-snug text-ink-body">
               {state}
             </p>
           ) : null}
           {/* -m-1 p-1 keeps the focus rings of the fields inside visible once the body scrolls (V7); the fade says more is hidden. */}
           {children ? <div className={cn("-mx-1 mt-2 -mb-1 min-h-0 p-1", !inPage && "overflow-y-auto overscroll-contain bw-scroll-fade")}>{children}</div> : null}
           {actions || link ? (
-            <div className="mt-3 flex shrink-0 flex-wrap items-center gap-2">
+            <div className="mt-3.5 flex shrink-0 flex-wrap items-center gap-2">
               {actions}
-              {link ? <span className="ms-auto text-sm font-medium text-electric-11 [&_a]:underline-offset-2 [&_a:hover]:underline">{link}</span> : null}
+              {link ? <span className="ms-auto text-label text-accent [&_a]:underline-offset-2 [&_a:hover]:underline">{link}</span> : null}
             </div>
           ) : null}
         </div>

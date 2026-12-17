@@ -19,7 +19,7 @@ describe("normalizeLinkUrl", () => {
 describe("links", () => {
   it("names a link after its host without a title", () => {
     expect(createLink({ title: " ", url: "https://www.example.com/x" }, "l1", 5)).toEqual({ id: "l1", title: "example.com", url: "https://www.example.com/x", addedAt: 5 });
-    expect(() => createLink({ title: "x", url: "javascript:1" }, "l2", 5)).toThrow(/geen geldige link/);
+    expect(() => createLink({ title: "x", url: "javascript:1" }, "l2", 5)).toThrow(/not a valid link/);
     expect(linkHost("kapot")).toBe("kapot");
   });
 

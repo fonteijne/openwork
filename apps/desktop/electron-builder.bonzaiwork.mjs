@@ -34,7 +34,8 @@ function resolveExtends(name) {
 }
 
 const upstream = resolveExtends("electron-builder.yml");
-const productName = "BonzaiWork";
+// V3-14: the app is called Bonzai. Only the visible name: appId, `name`, userData and the keychain item stay.
+const productName = "Bonzai";
 const publishUrl = process.env.BONZAIWORK_PUBLISH_URL?.trim();
 
 const withOurUi = (resources) => (resources ?? []).map((entry) =>

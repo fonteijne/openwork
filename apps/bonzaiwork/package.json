@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "BonzaiWork desktop UI on top of the OpenWork shell and server.",
+  "description": "Bonzai desktop UI on top of the OpenWork shell and server.",
   "engines": {
     "node": ">=24.22.1 <25"
   },

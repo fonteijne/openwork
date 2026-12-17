@@ -32,3 +32,14 @@ export function chordLabel(key: string, options: { shift?: boolean } = {}): stri
   const parts = [MOD, ...(options.shift ? [SHIFT] : []), key];
   return isMac ? parts.join("") : parts.join("+");
 }
+
+/**
+ * Whether the system draws its own window buttons at the right of the window bar: the desktop shell on Windows and
+ * Linux marks <html> with its platform. The Gateway pill then takes the left end of the bar (ui-v3 V3-15); on
+ * macOS and in a browser it sits at the right.
+ */
+export function windowButtonsOnRight(): boolean {
+  if (typeof document === "undefined") return false;
+  const root = document.documentElement.classList;
+  return root.contains("openwork-electron") && (root.contains("openwork-platform-windows") || root.contains("openwork-platform-linux"));
+}

@@ -1,54 +1,54 @@
 /**
  * The words of the starters the person reads and picks (B1.10): a project's starter (its name and the instructions
- * it seeds) and the starter routines (name and opdracht). Same rules as src/copy.ts. Reached as `copy.starters`.
+ * it seeds) and the starter routines (name and prompt). Same rules as src/copy.ts. Reached as `copy.starters`.
  */
 export const startersCopy = {
   projects: {
     offertes: {
-      name: "Offertes",
+      name: "Quotes",
       instructions: [
-        "Dit project gaat over offertes en prijsvoorstellen voor klanten.",
-        "Schrijf zakelijk en in de u-vorm. Noem bedragen exclusief btw en rond af op hele euro's.",
-        "Bewaar elke offerte als een eigen Markdown-bestand met de klantnaam en de datum in de bestandsnaam.",
+        "This project is about quotes and price proposals for clients.",
+        "Write in a professional tone and address the reader informally. Name amounts excluding VAT and round to whole euros.",
+        "Save each quote as its own Markdown file with the client name and date in the file name.",
       ].join("\n"),
     },
     klantenservice: {
-      name: "Klantenservice",
+      name: "Customer support",
       instructions: [
-        "Dit project gaat over antwoorden op klantvragen en klachten.",
-        "Schrijf vriendelijk, kort en concreet. Benoem eerst wat de klant krijgt, dan wat we van de klant nodig hebben.",
-        "Beloof nooit een korting of vergoeding zonder dat ik dat heb goedgekeurd.",
+        "This project is about answers to customer questions and complaints.",
+        "Write in a friendly, concise and concrete way. Say first what the customer gets, then what we need from the customer.",
+        "Never promise a discount or compensation without my approval.",
       ].join("\n"),
     },
     marketing: {
       name: "Marketing",
       instructions: [
-        "Dit project gaat over nieuwsbrieven, social posts en campagnes.",
-        "Schrijf in de je-vorm, actief en zonder jargon. Houd posts onder de 280 tekens, tenzij ik anders vraag.",
-        "Geef bij elke tekst twee varianten: een korte en een langere.",
+        "This project is about newsletters, social posts and campaigns.",
+        "Write directly to the reader, actively and without jargon. Keep posts under 280 characters unless I ask otherwise.",
+        "Give two versions for every text: a short one and a longer one.",
       ].join("\n"),
     },
     financien: {
-      name: "Financiën",
+      name: "Finance",
       instructions: [
-        "Dit project gaat over facturen, btw-aangiftes en de maandafsluiting.",
-        "Werk met bedragen in euro's en noem altijd of een bedrag inclusief of exclusief btw is.",
-        "Zet bij elke berekening de bron (bestand en regel) erbij, zodat ik het kan controleren.",
+        "This project is about invoices, VAT returns and month-end closing.",
+        "Use amounts in euros and always say whether an amount includes VAT or excludes VAT.",
+        "Include the source (file and line) with every calculation, so I can check it.",
       ].join("\n"),
     },
   },
   routines: {
     week: {
-      name: "Weekoverzicht",
-      prompt: "Maak een overzicht van wat er deze week in dit project is gebeurd: afgeronde taken, nieuwe bestanden en open vragen. Sluit af met de drie dingen die komende week aandacht nodig hebben.",
+      name: "Weekly overview",
+      prompt: "Summarize what happened in this project this week: completed tasks, new files and open questions. End with the three things that need attention next week.",
     },
     files: {
-      name: "Dagelijkse samenvatting van nieuwe bestanden",
-      prompt: "Bekijk de bestanden die sinds gisteren zijn toegevoegd of gewijzigd en vat per bestand in één zin samen wat erin staat en wat ermee moet gebeuren.",
+      name: "Daily summary of new files",
+      prompt: "Review the files added or changed since yesterday and summarize in one sentence per file what it contains and what needs to happen with it.",
     },
     closing: {
-      name: "Maandafsluiting voorbereiden",
-      prompt: "Zet de openstaande posten van deze maand op een rij, markeer wat nog ontbreekt en maak een lijst van wat de boekhouder nodig heeft.",
+      name: "Prepare month-end close",
+      prompt: "List this month's outstanding items, mark what is still missing and make a list of what the accountant needs.",
     },
   },
 } as const;

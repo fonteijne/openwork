@@ -42,7 +42,7 @@ apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electr
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
   scripts/make-icons.mjs         maakt de app-iconen uit public/favicon.svg; --check in de CI (zie "Branding")
   resources/icons/               de app-iconen voor macOS, Windows en Linux (gegenereerd en gecommit)
-  src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op BonzaiWork (zie "Branding")
+  src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op Bonzai (zie "Branding")
   src/features/brain/            breinen in de UI (teamkennis, deelkaart, geschiedenis, instellingen, de Agent-pagina)
 packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, ingebakken settings; ook de constanten die server en app delen (mapnaam van een project, `_gedeeld`, vaste titels)
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
@@ -179,7 +179,7 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
 - **CDP standaard aan in verpakte builds**: upstream `main.mjs` opent de DevTools-poort (9223–9227) op
   loopback, ook in productie. Elk lokaal proces kan de app dan besturen en tokens lezen. Overweeg
   `OPENWORK_ELECTRON_REMOTE_DEBUG_PORT` dicht te zetten of hiervoor een hook te maken.
-- **Branding**: de app heeft eigen iconen en heet op macOS ook in de menubalk BonzaiWork. Geen van beide
+- **Branding**: de app heeft eigen iconen en heet op macOS ook in de menubalk Bonzai (sinds V3-14; tot dan BonzaiWork). Geen van beide
   vraagt een patch; alles staat in eigen paden. De `NS*UsageDescription`-teksten vervangt de builder-config.
   - **Iconen**: `apps/bonzaiwork/resources/icons/` (`icon.icns`, `icon.ico`, `icon.png`, negen maten in
     `linux/`, en `icon.svg`: de tekening op 1024 px, waarmee de check de iconen aan de bron koppelt).
@@ -192,15 +192,15 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
     stopt het verpakken met een fout. De CI controleert de bestanden (`make-icons.mjs --check`, zonder
     browser) en de smoketest vergelijkt de verpakte Linux-iconen byte voor byte met de onze. Zo zien ze
     eruit, op licht en donker: [`screenshots/app-icon/preview.png`](./screenshots/app-icon/preview.png).
-  - **Naam in de macOS-menubalk**: de bundel heet al BonzaiWork (`productName`), maar upstream's `main.mjs`
+  - **Naam in de macOS-menubalk**: de bundel heet al Bonzai (`productName`), maar upstream's `main.mjs`
     noemt de app bij het starten "OpenWork" (`app.setName` vóór 'ready', en bij whenReady nog eens via
     `applyBrandAppName`). De vette naam in de menubalk volgt die naam. De UI roept daarom upstream's eigen
-    brandingcommando `__applyBrandAppName` aan met "BonzaiWork" (`apps/bonzaiwork/src/lib/native-app-name.ts`):
+    brandingcommando `__applyBrandAppName` aan met "Bonzai" (`apps/bonzaiwork/src/lib/native-app-name.ts`):
     meteen bij het laden, en nog eens als de backend klaar is. Die tweede keer is er voor een klik op het
     Dock of een tweede start tijdens het opstarten; dan kan het venster er al zijn vóór upstream de naam
     zet. Het commando zet de naam in de menubalk, in het app-menu (About, Hide, Quit) en in de venstertitel.
-    Gevolg: bij elke start staat er even "OpenWork" in de menubalk (BonzaiWork, dan OpenWork, dan weer
-    BonzaiWork). De smoketest controleert dat het commando er nog is en "BonzaiWork" teruggeeft. Alleen op
+    Gevolg: bij elke start staat er even "OpenWork" in de menubalk (Bonzai, dan OpenWork, dan weer
+    Bonzai). De smoketest controleert dat het commando er nog is en "Bonzai" teruggeeft. Alleen op
     macOS: op Windows herschrijft hetzelfde commando de snelkoppelingen in het Startmenu, en dat is niet
     getest.
   - **Waarom niet vóór 'ready'**: Electron legt de naam van het keychain-item (`<naam> Safe Storage`) vast
@@ -240,8 +240,8 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
     of macOS 26 het icoon op een grijze plaat zet; of macOS na een update het oude icoon vasthoudt. Op
     Windows is niets getest. In een Linux-container: een verpakte build met de smoketest, inclusief de
     twee nieuwe controles. Nalopen op een Mac na het bouwen:
-    `plutil -p <map>/BonzaiWork.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
-    hoort BonzaiWork, BonzaiWork en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
+    `plutil -p <map>/Bonzai.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
+    hoort Bonzai, Bonzai en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
     Safe Storage"` (zonder `-w`) vindt het item, met `-s "BonzaiWork Safe Storage"` vindt hij niets; en
     de key werkt zonder dat de onboarding terugkomt.
 - **Modelcatalogus**: upstream laat beide engines `models.openworklabs.com` ophalen

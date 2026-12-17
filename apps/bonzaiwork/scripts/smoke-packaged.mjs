@@ -103,7 +103,7 @@ const shippedIcons = resolve(binary, "../resources/icons/linux");
 const iconNames = readdirSync(ourIcons).sort();
 const shippedNames = existsSync(shippedIcons) ? readdirSync(shippedIcons).sort() : [];
 const foreignIcons = iconNames.filter((name) => !shippedNames.includes(name) || !readFileSync(join(shippedIcons, name)).equals(readFileSync(join(ourIcons, name))));
-check("the app ships BonzaiWork's icons", iconNames.length === 9 && shippedNames.join() === iconNames.join() && foreignIcons.length === 0,
+check("the app ships Bonzai's icons", iconNames.length === 9 && shippedNames.join() === iconNames.join() && foreignIcons.length === 0,
   foreignIcons.length ? `different or missing: ${foreignIcons.join(", ")}` : shippedNames.join(", "));
 
 const environment = { ...process.env };
@@ -146,7 +146,7 @@ try {
   });
 
   await page.waitForSelector('[data-testid="litellm-key-input"]', { timeout: 120_000 });
-  check("packaged app shows BonzaiWork onboarding", (await page.title()) === "BonzaiWork", await page.title());
+  check("packaged app shows Bonzai onboarding", (await page.title()) === "Bonzai", await page.title());
   check("onboarding shows the baked LiteLLM URL", (await page.textContent('[data-testid="litellm-server"]')) === baked.litellmBaseUrl);
   // The first start is one screen (brief §3; delen-op-verzoek §3a): a project name, the key, Begin. "Begin" makes
   // the personal brain ("Mijn agent") first, in the BonzaiWork folder in this profile's home folder (the desktop shell
@@ -234,8 +234,8 @@ try {
   // Feedback (#9): the dialog shows Electron's capture of this window, and saving writes it with redacted logs.
   // Feedback lives in the help menu in the sidebar foot (brief §4): open it, then pick the item.
   await page.locator('[data-testid="help-menu"]').first().click();
-  await page.getByRole("menuitem", { name: "Feedback sturen" }).click();
-  const thumbnail = await page.waitForSelector('img[alt="Screenshot van BonzaiWork"]', { timeout: 30_000 }).then(() => true, () => false);
+  await page.getByRole("menuitem", { name: "Send feedback" }).click();
+  const thumbnail = await page.waitForSelector('img[alt="Bonzai screenshot"]', { timeout: 30_000 }).then(() => true, () => false);
   check("feedback dialog shows a screenshot of the window", thumbnail);
   await page.screenshot({ path: resolve(appRoot, "dist-electron/smoke-feedback.png") });
   await page.keyboard.press("Escape");
@@ -261,12 +261,12 @@ try {
   // The macOS menu-bar name comes from upstream's own branding command; this fails when upstream renames or drops it.
   const brand = await page.evaluate(async () => {
     try {
-      return await window.__OPENWORK_ELECTRON__.invokeDesktop("__applyBrandAppName", "BonzaiWork");
+      return await window.__OPENWORK_ELECTRON__.invokeDesktop("__applyBrandAppName", "Bonzai");
     } catch (error) {
       return { error: String(error) };
     }
   });
-  check("upstream's __applyBrandAppName names the app BonzaiWork", brand?.appName === "BonzaiWork", JSON.stringify(brand));
+  check("upstream's __applyBrandAppName names the app Bonzai", brand?.appName === "Bonzai", JSON.stringify(brand));
 
   const cloud = [...new Set(outbound)].filter((host) => /(^|\.)openworklabs\.com(:\d+)?$/i.test(host));
   check("no traffic to *.openworklabs.com", cloud.length === 0, cloud.join(", "));

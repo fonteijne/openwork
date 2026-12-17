@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { PERSONAL_PROJECT_NAME } from "@bonzaiwork/policy";
 
 import { keys, newProjectModels, useStatus } from "~/backend/queries";
 import { BackendError, type Backend, type Project } from "~/backend/types";
@@ -24,12 +25,13 @@ export async function ensurePersonalBrain(backend: Backend, allowedModels: strin
   if (existing) return existing.projectId;
   const projects = await backend.projects.list();
   const known = new Set(brains.map((brain) => brain.projectId));
-  const leftover = projects.find((project) => project.name === copy.brain.personalName && project.archivedAt === null && !known.has(project.id));
+  const leftover = projects.find((project) => project.name === PERSONAL_PROJECT_NAME && project.archivedAt === null && !known.has(project.id));
   try {
     const project =
       leftover ??
       (await backend.projects.createPersonal({
-        name: copy.brain.personalName,
+        // The stored name stays Dutch (data); the app shows it as copy.brain.personalName.
+        name: PERSONAL_PROJECT_NAME,
         color: "violet",
         icon: "lightbulb",
         // Like every new project: the preferred models only.

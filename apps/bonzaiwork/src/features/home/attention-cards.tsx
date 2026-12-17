@@ -148,6 +148,7 @@ function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
       testId="attention-permission"
       label={copy.permission.title}
       decision
+      kind="approval"
       icon={<ShieldQuestion />}
       title={action}
       chip={first}

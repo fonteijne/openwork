@@ -1,10 +1,9 @@
 import { useState, type ReactElement } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, Cpu, FolderInput, GitFork, Info, Lock, Pencil, Pin, PinOff, Plus, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Archive, ArchiveRestore, Cpu, FolderInput, Info, Lock, Pencil, Pin, PinOff, Plus, Trash2, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys } from "~/backend/queries";
-import type { Agent, Chat, Model, RunMode } from "~/backend/types";
+import type { Chat, Model } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, SubMenu } from "~/components/ui/menu";
 import { ConfirmDialog } from "~/components/ui/overlay";
@@ -16,67 +15,41 @@ import { navigate, useRoute } from "~/lib/router";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { useTabs } from "../shell/tabs-store";
 import { dropSession, useRefreshSessions } from "./session-cache";
+import { useShareCommand } from "./share-command";
 
-const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
-
-/**
- * The session view's own entries (spec §10.1): the composer has no model, agent or run-mode pills any
- * more, so they live here, with "Sessie-info".
- */
+/** The session view's own entries in the ··· menu: the model (until the composer has the model picker), Visibility and Session info. */
 export type SessionMenuExtras = {
   models: readonly Model[];
   model: string | null;
   onModelChange: (model: string) => void;
-  agents: readonly Agent[];
-  agent: string | null;
-  onAgentChange: (agent: string) => void;
   onInfo: () => void;
   /** Rename in place (the breadcrumb title becomes a field) instead of the dialog. */
   onRename?: () => void;
+  /** "Share with team…": starts `/share`; absent while the agent works. */
+  onShare?: () => void;
 };
 
-/** "Uitvoermodus": a project setting, offered in the session menu because the composer pill is gone. */
-function RunModeMenu(props: { projectId: string }) {
-  const backend = useBackend();
-  const client = useQueryClient();
-  const mode = useQuery({ queryKey: keys.runMode(props.projectId), queryFn: () => backend.config.runMode(props.projectId), staleTime: 60_000 });
-  if (!mode.data) return null;
-  const current = mode.data.mode;
-  // Not changeable here: the row stays, with a lock and the reason (P4).
-  if (!mode.data.supported || !current) {
-    return (
-      <SubMenu icon={<Lock />} label={copy.ui2.session.menu.runMode}>
-        <MenuLabel>{mode.data.reason ?? copy.ui2.session.menu.runModeLocked}</MenuLabel>
-        {RUN_MODES.map((value) => (
-          <MenuItem key={value} disabled checked={current === value}>
-            {copy.settings.runModes[value].label}
-          </MenuItem>
-        ))}
-      </SubMenu>
-    );
-  }
+/**
+ * Visibility (V3-7): a session is only for you, so "Only you" is the one state and it is checked. Sharing is
+ * the share command, which takes chosen notes to the project's team knowledge: offered when the project has
+ * team knowledge, with the way to add it when not, and not at all in My agent, which shares with nobody.
+ */
+function VisibilityMenu(props: { projectId: string; onShare?: () => void }) {
+  const share = useShareCommand(props.projectId);
+  const t = copy.ui2.session;
   return (
-    <SubMenu icon={<ShieldCheck />} label={copy.ui2.session.menu.runMode}>
-      <MenuLabel>{copy.ui2.session.menu.runModeProject}</MenuLabel>
-      {RUN_MODES.map((value) => (
-        <MenuItem
-          key={value}
-          checked={current === value}
-          onClick={() => {
-            if (value === current) return;
-            void backend.config
-              .setRunMode(props.projectId, value)
-              .then((state) => {
-                client.setQueryData(keys.runMode(props.projectId), state);
-                // It changes every session of the project, not just this one: say so.
-                toast(copy.ui2.session.menu.runModeChanged(copy.settings.runModes[value].label));
-              })
-              .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
-          }}
-        >
-          {copy.settings.runModes[value].label}
+    <SubMenu icon={<Lock />} label={t.menu.visibility}>
+      <MenuItem checked>{t.visibility.onlyYou}</MenuItem>
+      {share === "hidden" ? null : <MenuSeparator />}
+      {share === "open" ? (
+        <MenuItem icon={<Users />} disabled={!props.onShare} onClick={props.onShare}>
+          {t.menu.share}
         </MenuItem>
-      ))}
+      ) : share === "locked" ? (
+        <MenuItem icon={<Users />} reason={copy.chat.composer.shareLocked} onClick={() => navigate({ name: "project-settings", projectId: props.projectId, group: "brein" })}>
+          {copy.chat.composer.shareLockedAction}
+        </MenuItem>
+      ) : null}
     </SubMenu>
   );
 }
@@ -131,15 +104,6 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
       await runtime.reloadGroups();
     });
 
-  const fork = () =>
-    run(async () => {
-      const copyChat = await backend.chats.fork(projectId, chat.id, null);
-      runtime.upsertChat(copyChat);
-      refreshSessions();
-      toast(copy.chat.forked);
-      navigate({ name: "project", projectId, chatId: copyChat.id });
-    });
-
   const remove = async () => {
     setBusy(true);
     try {
@@ -186,9 +150,6 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
             </MenuItem>
           </SubMenu>
         ) : null}
-        <MenuItem icon={<GitFork />} onClick={() => void fork()}>
-          {copy.chat.fork}
-        </MenuItem>
         {session ? (
           <>
             <MenuSeparator />
@@ -204,27 +165,17 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
                 <MenuItem disabled>{copy.ui2.session.menu.noModels}</MenuItem>
               )}
             </SubMenu>
-            {session.agents.length > 1 ? (
-              <SubMenu icon={<UserCog />} label={copy.ui2.session.menu.agent}>
-                <MenuLabel>{copy.ui2.session.menu.deviceOnly}</MenuLabel>
-                {session.agents.map((agent) => (
-                  <MenuItem key={agent.id} checked={(session.agent ?? session.agents[0]?.id) === agent.id} onClick={() => session.onAgentChange(agent.id)}>
-                    {agent.name}
-                  </MenuItem>
-                ))}
-              </SubMenu>
-            ) : null}
-            <RunModeMenu projectId={projectId} />
+            <VisibilityMenu projectId={projectId} onShare={session.onShare} />
             <MenuItem icon={<Info />} onClick={session.onInfo}>
               {copy.ui2.session.menu.info}
             </MenuItem>
-            <MenuSeparator />
           </>
         ) : null}
+        {/* Archive and Delete together after one separator, the destructive one last (design-system/components/Menu). */}
+        <MenuSeparator />
         <MenuItem icon={chat.archived ? <ArchiveRestore /> : <Archive />} onClick={() => void setArchived(!chat.archived)}>
           {chat.archived ? copy.chat.unarchive : copy.chat.archive}
         </MenuItem>
-        <MenuSeparator />
         <MenuItem icon={<Trash2 />} danger onClick={() => setDeleting(true)}>
           {copy.chat.remove}
         </MenuItem>

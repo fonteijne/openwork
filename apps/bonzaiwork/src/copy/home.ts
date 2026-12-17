@@ -1,74 +1,74 @@
 /**
- * Copy for the new UI (home area). Same rules as src/copy.ts: Dutch, verb-first (C1), an action keeps
+ * Copy for the new UI (home area). Same rules as src/copy.ts: English, verb-first (C1), an action keeps
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.home`.
  */
 export const homeCopy = {
   /** `#/` (spec §10.3). */
   forYou: {
-    title: "Voor jou",
+    title: "For you",
     /** Next to the title: how many things wait (screen readers hear the sentence). */
-    waitingCount: (count: number) => (count === 1 ? "1 wacht op jou" : `${count} wachten op jou`),
-    placeholder: "Waar wil je aan werken?",
-    projectPill: (name: string) => `Project: ${name}. Kies een ander project`,
-    chooseProject: "Kies een project",
-    searchProject: "Zoek een project",
-    noProjectMatch: "Geen project met deze naam",
-    current: "Gekozen",
-    noProjects: "Een gesprek hoort bij een project. Maak eerst een project aan.",
-    newProject: "Nieuw project",
-    /** The attention cards: the page is "Voor jou", so the section says what the cards are. */
-    waiting: "Wacht op jou",
-    busy: "Bezig",
-    whileAway: "Terwijl je weg was",
+    waitingCount: (count: number) => (count === 1 ? "1 item waiting for you" : `${count} items waiting for you`),
+    placeholder: "What would you like to work on?",
+    projectPill: (name: string) => `Project: ${name}. Choose another project`,
+    chooseProject: "Choose a project",
+    searchProject: "Search for a project",
+    noProjectMatch: "No project with this name",
+    current: "Selected",
+    noProjects: "A session belongs to a project. Create a project first.",
+    newProject: "New project",
+    /** The attention cards: the page is "For you", so the section says what the cards are. */
+    waiting: "Waiting for you",
+    busy: "Running",
+    whileAway: "While you were away",
     /** The day block: meetings, the to-dos for today, the next routine. */
-    day: "Vandaag",
-    tasksLate: (count: number) => `${count} te laat`,
-    tasksToday: (count: number) => `${count} voor vandaag`,
-    openTasks: "Naar Taken",
+    day: "Today",
+    tasksLate: (count: number) => `${count} late`,
+    tasksToday: (count: number) => `${count} due today`,
+    openTasks: "Go to Tasks",
     /** The line's name for assistive tech, in one sentence (B1.6). */
     tasksLineLabel: (group: string, late: number, today: number) =>
-      `${group}: ${[late ? `${late} te laat` : null, today ? `${today} voor vandaag` : null].filter((part) => part !== null).join(", ")}. Naar Taken`,
-    attentionFailed: "Wat op je wacht laden lukt nu niet.",
+      `${group}: ${[late ? `${late} late` : null, today ? `${today} due today` : null].filter((part) => part !== null).join(", ")}. Go to Tasks`,
+    attentionFailed: "Could not load what is waiting for you right now.",
     /** `/today` failed: the agent's sections are missing, not off. */
-    agentFailed: "Je agent laden lukt nu niet: Start hier, je taken en je dag ontbreken.",
-    /** The recent sessions failed: "Bezig" and "Terwijl je weg was" are missing. */
-    recentFailed: "Je recente gesprekken laden lukt nu niet.",
-    retry: "Opnieuw proberen",
+    agentFailed: "Could not load your agent: Start here, your tasks and your day are missing.",
+    /** The recent sessions failed: "Running" and "While you were away" are missing. */
+    recentFailed: "Could not load your recent sessions.",
+    retry: "Retry",
   },
 
-  /** `#/taken` (spec §10.3). */
+  /** `#/tasks` (spec §10.3). */
   tasks: {
-    title: "Taken",
-    add: "Taak toevoegen",
-    loadFailed: "Je taken laden lukt nu niet.",
-    loading: "Taken laden",
-    /** On a to-do in its bucket that is also the "Start hier" card. */
-    startHere: "Start hier",
-    /** The tooltip and reason on the locked "Taak toevoegen" (P4). */
-    addLocked: "Nog niet in deze versie: werk BonzaiWork bij om taken toe te voegen.",
-    retry: "Opnieuw proberen",
-    nothingDated: "Geen taken met een datum in de komende 30 dagen.",
-    emptyTitle: "Geen open taken",
-    emptyBody: "Voeg een taak toe, of zet er een als taak in een notitie: je agent vindt hem.",
+    title: "Tasks",
+    add: "Add task",
+    loadFailed: "Could not load your tasks.",
+    loading: "Loading tasks",
+    /** On a to-do in its bucket that is also the "Start here" card. */
+    startHere: "Start here",
+    /** The tooltip and reason on the locked "Add task" (P4). */
+    addLocked: "Not available in this version yet: update Bonzai to add tasks.",
+    retry: "Retry",
+    nothingDated: "No tasks dated in the next 30 days.",
+    emptyTitle: "No open tasks",
+    emptyBody: "Add a task, or mark something as a task in a note: your agent will find it.",
     /** The group of open to-dos without a date or more than 30 days out (A57, review-d 2): they are here too. */
-    unlisted: "Zonder datum of over meer dan 30 dagen",
+    unlisted: "Without a date or more than 30 days away",
     /** On a to-do of the team in that group, which mixes both (K4). */
-    teamTask: "Taak van het team",
-    reopen: (text: string) => `Weer openzetten: ${text}`,
-    reopened: "Weer open",
+    teamTask: "Team task",
+    reopen: (text: string) => `Reopen: ${text}`,
+    reopened: "Reopened",
     /** A late to-do's day (B1.6). */
-    lateDate: (day: string) => `${day} · te laat`,
+    lateDate: (day: string) => `${day} · late`,
     /** Agent off: an empty state that says where to turn it on (P4). */
-    offTitle: "Je agent staat uit",
-    offBody: "Taken komen uit je notities en je projecten, en je agent houdt ze bij. Zet hem aan in Instellingen › Voor jou en Taken.",
-    offAction: "Agent instellen",
+    offTitle: "Your agent is off",
+    offBody: "Tasks come from your notes and projects, and your agent keeps track of them. Turn it on in Settings › For you and Tasks.",
+    offAction: "Set up agent",
     /** Turned off for this installation: the person cannot change it. */
-    killedTitle: "Taken staan uit voor deze installatie",
-    killedBody: "Je beheerder heeft de persoonlijke agent uitgezet. Daarom zijn hier geen taken te zien.",
+    killedTitle: "Tasks are off for this installation",
+    killedBody: "Your administrator turned off the personal agent. That is why no tasks appear here.",
     /** The server has no agent routes (live without them). */
-    lockedTitle: "Taken kan nog niet in deze versie",
-    lockedBody: "Deze server houdt nog geen taken bij. Werk BonzaiWork bij; daarna verschijnen je taken hier.",
-    lockedReason: "Nog niet in deze versie",
+    lockedTitle: "Tasks are not available in this version yet",
+    lockedBody: "This server does not keep track of tasks yet. Update Bonzai; your tasks will appear here afterwards.",
+    lockedReason: "Not available in this version yet",
   },
 } as const;

@@ -69,7 +69,7 @@ describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
   it("heet Mijn agent en wijst naar zijn andere pagina met gesprekken en bestanden", async () => {
     await render(demo());
     expect(document.querySelector("h1")?.textContent).toBe(copy.shell.brain);
-    expect(copy.shell.brain).toBe("Mijn agent");
+    expect(copy.shell.brain).toBe("My agent");
     await until(() => document.querySelector('[data-testid="personal-to-project-page"]') !== null);
     expect(document.querySelector('[data-testid="personal-to-project-page"]')?.textContent).toBe(copy.ui2.project.personal.toProjectPage);
     expect(textOf()).not.toMatch(/Werkwijzen en skills|Nieuwe skill|Privérepo/);
@@ -119,7 +119,7 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
       await render(demo());
       await until(() => document.querySelector('[data-testid="brain-error"]') !== null);
       const card = document.querySelector('[data-testid="brain-error"]');
-      expect(card?.textContent).toContain("Niet bewaard in je eigen opslag");
+      expect(card?.textContent).toContain("Not saved in your own files");
       expect(card?.textContent).not.toContain("Niet gedeeld");
       const primary = card?.querySelector<HTMLButtonElement>('button[data-variant="primary"]');
       expect(primary?.textContent).toContain(copy.attention.brain.askAgent);

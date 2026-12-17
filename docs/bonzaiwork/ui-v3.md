@@ -51,9 +51,9 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 |---|---|---|
 | 0 | Dit document, de besluiten in de kennisbank, verzonnen namen in de export | klaar |
 | 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | klaar |
-| 2 | Engels en de naam Bonzai | – |
-| 3 | Shell: vensterbalk, zijbalk, kop van 52px | – |
-| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | – |
+| 2 | Engels en de naam Bonzai | klaar |
+| 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
+| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: de kop van de sessie staat |
 | 5 | De andere schermen en de staten zonder ontwerp | – |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
 
@@ -74,3 +74,25 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   (28px tekstknop) en `danger`. Twee hoogtes: 34px en 28px. Elke knop draagt `data-variant`; tests zoeken daarop.
 - **Meldingen (toast).** Nu een donkere pil onder de kop van de werkplek, zoals in het ontwerp. Het ontwerp wil er geen
   fouten in; de app meldt er nog wel fouten mee, tot stap 5 die naar de plek van de fout brengt.
+- **Engels (stap 2).** Alle teksten in `copy.ts` en `copy/` zijn Engels, en ook de foutmeldingen van de backends. Datums en
+  getallen staan in `en-GB` (`LOCALE` in `lib/format.ts`); sorteren op naam blijft Nederlands, omdat de inhoud dat is. De
+  demo houdt Nederlandse inhoud: wat de agent zegt en wat de gebruiker schreef (V3-2).
+- **Mijn agent op schijf.** De map en de opgeslagen naam van het persoonlijke project blijven "Mijn agent"
+  (`PERSONAL_PROJECT_NAME` in `@bonzaiwork/policy`); de app noemt het "My agent". Dat de lijsten de naam van de app tonen
+  in plaats van de opgeslagen naam, komt in stap 5.
+- **De naam (V3-14).** `productName` is "Bonzai", dus de app heet `Bonzai.app`. De `appId`, de map met gegevens, de
+  sleutelhanger en `~/BonzaiWork` blijven, zodat niemand iets kwijtraakt. Een oude `BonzaiWork.app` blijft bij een tester
+  naast de nieuwe staan: dat hoort in de releasenotitie.
+- **Shell (stap 3).** Vensterbalk 50px, zijbalk 240px, kop 52px. De knoppen terug, vooruit en zijbalk zijn uit de
+  vensterbalk; hun sneltoetsen blijven. Onder 920px opent de menuknop de zijbalk als paneel (V3-11). De Gateway-pil is
+  groen als de verbinding er is, amber met "locked" zonder toegangscode en grijs tijdens het controleren; op Windows en
+  Linux staat hij links (V3-15).
+- **De status van een sessie.** De tekens van SessionStatus: loopt, wacht op jou, klaar en mislukt. "Klaar" betekent:
+  klaar terwijl je elders was, tot je de sessie opent. Wat wacht en wat loopt, staat bovenaan in Recent.
+- **De kop van de sessie (stap 4).** Het broodkruimelpad "Project / Session"; een klik op de titel hernoemt. De pil
+  "Only you" is een status (V3-7). Het ···-menu volgt het ontwerp: Rename, Pin, Move to group (tot stap 6 "Move to
+  project" brengt), Model (tot de modelkeuze in de composer staat), Visibility, Session info, Archive en Delete. Onder
+  Visibility staat "Only you" aangevinkt, en "Share with team…" start `/share`; in een project zonder teamkennis staat
+  daar de weg om die toe te voegen, en in My agent niets. Net als in het ontwerp zijn "Make a copy", de uitvoermodus (die
+  staat in de instellingen van het project) en de keuze van agent (V3-5) uit het menu. De tabbladen Answer en Sources
+  zijn weg: de bronnen komen in de Worked-regel van elk antwoord (stap 4b).

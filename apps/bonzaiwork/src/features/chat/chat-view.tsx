@@ -1,17 +1,16 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUpRight, Clock, Ellipsis, RotateCcw, User, Users, WifiOff, X } from "lucide-react";
+import { ArrowDown, Clock, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
-import { StatusChip } from "~/components/ui/chip";
+import { IconButton } from "~/components/ui/icon-button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { Sheet } from "~/components/ui/overlay";
-import { Tabs } from "~/components/ui/tabs";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -23,11 +22,9 @@ import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
-import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/cards";
+import { BrainCards, ChatShareCard } from "~/features/brain/cards";
 import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
-import { useChatStatus } from "~/features/brain/share-model";
 import { BrainTurnLine } from "~/features/brain/turn-line";
-import { visibilityLabel } from "../project/frame";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
 import { useTabs } from "../shell/tabs-store";
@@ -40,17 +37,17 @@ import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import { SessionInfo } from "./session-info";
-import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
+import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
-import { SourcesView } from "./sources-view";
 
 // "Maak hier een routine van" (brief §8): the editor is the routines page's chunk, fetched on first use.
 const RoutineEditor = lazy(() => import("../routines/routine-editor").then((module) => ({ default: module.RoutineEditor })));
 
 const text = copy.ui2.session;
+/** "Share with team…" in the menu starts the share command under its English name; `/delen` is the same command (V3-7). */
+const SHARE_COMMAND = "share";
 
 type Item = { kind: "user"; message: Message } | { kind: "turn"; key: string; messages: Message[] };
-type View = "answer" | "sources";
 
 function toItems(messages: Message[]): Item[] {
   const items: Item[] = [];
@@ -116,7 +113,7 @@ const MAX_SEARCH_PAGES = 20;
 
 const readChoice = (chatId: string) => parseSessionChoice(readLocalJson(sessionChoiceKey(chatId)));
 
-/** The session's name in the breadcrumb: double-click (or the menu) turns it into a field. */
+/** The session's name in the breadcrumb: a click (or Rename in the menu) turns it into a field, as in the prototype. */
 function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; onEditingChange: (editing: boolean) => void }) {
   const backend = useBackend();
   const runtime = useRuntime();
@@ -152,7 +149,7 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
         ref={input}
         defaultValue={props.chat.title}
         aria-label={text.renameLabel}
-        className="h-8 w-full min-w-0 rounded-md bg-surface-soft px-2 text-base font-medium text-foreground ring-1 ring-input outline-none focus-visible:ring-ring"
+        className="h-7 w-full min-w-0 max-w-[360px] rounded-[8px] border-[1.5px] border-accent bg-canvas px-2.5 text-[13px] font-semibold text-ink shadow-focus outline-none @min-[441px]/wsmain:min-w-60"
         onBlur={(event) => void save(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -167,16 +164,51 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
     );
   }
   return (
-    <h1 tabIndex={-1} data-page-title="" title={text.renameHint} onDoubleClick={() => props.onEditingChange(true)} className="min-w-0 cursor-text truncate text-base font-medium text-foreground outline-none">
-      {title}
+    <h1 tabIndex={-1} data-page-title="" className="flex min-w-0 text-[13px] font-semibold outline-none">
+      <button
+        type="button"
+        title={text.renameHint}
+        onClick={() => props.onEditingChange(true)}
+        className="-mx-1.5 -my-0.5 min-w-0 cursor-text truncate rounded-[7px] border border-transparent px-1.5 py-0.5 text-ink transition-colors duration-[130ms] hover:border-hairline hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="session-title"
+      >
+        {title}
+      </button>
     </h1>
   );
 }
 
 /**
- * A session (UI v2, sketches 02–04; spec §10.1): breadcrumb "Project / Sessie" with the visibility chip
- * and the session menu, stone tabs Antwoord | Bronnen N with "Toon document", the conversation (the
- * question as a heading, the answer in large prose with document cards), and the composer docked below.
+ * The 52px header of the session (design-system/components/VisibilityPill, prototype `.ws-header`): the
+ * breadcrumb "Project / Session" on the left, the visibility pill and the canvas buttons on the right.
+ * Below 440px of pane the project gives way to the title; below 520px the pill goes (V3-12).
+ */
+function SessionHeader(props: { breadcrumb: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="z-10 flex h-[var(--bw-header-height)] shrink-0 items-center gap-2 border-b border-hairline bg-header ps-6 pe-6 backdrop-blur-[10px] @max-[520px]/wsmain:ps-4 @max-[520px]/wsmain:pe-3">
+      <nav aria-label={text.breadcrumb} className="min-w-0 flex-1">
+        {props.breadcrumb}
+      </nav>
+      {props.children}
+    </header>
+  );
+}
+
+function ProjectCrumb(props: { project: Project }) {
+  return (
+    <a
+      href={href({ name: "project", projectId: props.project.id, chatId: null })}
+      className="block truncate rounded-[5px] text-[13px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="session-project-link"
+    >
+      {props.project.name}
+    </a>
+  );
+}
+
+/**
+ * A session (design system, prototype `.ws-main`): the 52px header with the breadcrumb "Project / Session",
+ * the "Only you" pill, the ··· menu and the panel button; the conversation; and the composer docked below.
  * A document opens in the panel on the right (a sheet on small screens) through `?bestand=`.
  */
 export function SessionView(props: { project: Project; chatId: string }) {
@@ -206,20 +238,17 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const infoAnchor = useRef<HTMLSpanElement>(null);
   /** Where the answer stands now and on its next layout: see `place`. The view is mounted once per chat, so this starts at "open". */
   const goal = useRef<Goal>("open");
-  /** "Bekijken en beslissen" was pressed: placing the card puts focus on its heading too, once (Y2). */
-  const focusCard = useRef(false);
   /** The chat's share card, while it has one (V3, V4). */
   const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 1100);
-  const [view, setView] = useState<View>("answer");
   const [renaming, setRenaming] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
-  /** Model and werkwijze picked in the ⋯ menu, kept per session on this device. */
+  /** The model picked in the ··· menu, kept per session on this device. */
   const [stored, setStored] = useState<{ chatId: string; choice: SessionChoice }>(() => ({ chatId: props.chatId, choice: readChoice(props.chatId) }));
   // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the ⋯ menu can still change it.
   const personal = usePersonalBrain();
@@ -261,8 +290,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
   const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
   const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
-  // A share card that waits for the decision counts as "Wacht op jou", like a question (A39).
-  const chatStatus = useChatStatus(chat);
   // The agent offers a share and says at once that the card is ready: the card comes with the offer, not
   // seconds later with the next poll, while the person reads that it is there and finds none (U1).
   const queryClient = useQueryClient();
@@ -275,8 +302,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const awaitingFirstStep = running && lastItem?.kind === "user";
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
-  const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models, agents.data ?? null);
-  const agent = choice.agent ?? (brainAgent && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null);
+  const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models);
+  // One agent, no choice (V3-5): in My agent the engine's agent "agent", elsewhere the engine's default for now.
+  const agent = brainAgent && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
   const model = choice.model ?? chat?.model ?? startModel(status.data, project);
   const choose = (patch: Partial<SessionChoice>) => {
     const next = { ...(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId)), ...patch };
@@ -284,7 +312,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
     writeLocalJson(sessionChoiceKey(props.chatId), next);
   };
   const hasChat = Boolean(chat);
-  const sources = useMemo(() => sessionSources(visible, project.path), [visible, project.path]);
   const finishedTurns = useMemo(() => items.flatMap((item) => (item.kind === "turn" && item.key !== liveTurn ? [item.messages] : [])), [items, liveTurn]);
   const documentPath = useMemo(() => latestDocument(finishedTurns, project.path), [finishedTurns, project.path]);
   const drafts = useMemo(() => new Set(deliveredDocuments(visible, project.path)), [visible, project.path]);
@@ -335,8 +362,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
     return questions[questions.length - 1] ?? null;
   };
   /**
-   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat), on the way
-   * back to Antwoord and when a share card appears; once the answer has loaded it becomes:
+   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat) and when a share
+   * card appears; once the answer has loaded it becomes:
    * - `card` while the chat has a share card: its top is what the person reads first, whatever loaded first (V4, Y3, Y4);
    * - else `question` for a finished chat (sketch 04), `follow` for a running one.
    * A sent question follows the end (Y5). A held goal (`card`, `question`) keeps its element at the top
@@ -346,15 +373,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const place = useRef<() => void>(() => undefined);
   place.current = () => {
     const element = scroller.current;
-    if (!element || view !== "answer") return;
+    if (!element) return;
     const atBottom = () => element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     if (goal.current === "open") {
       if (!loaded) return;
       goal.current = shareCard.current?.isConnected ? "card" : running ? "follow" : "question";
-      const card = goal.current === "card" ? shareCard.current : null;
-      // "Bekijken en beslissen" leaves focus on a line that is gone: it goes to the card's heading (Y2).
-      if (card && focusCard.current) card.querySelector<HTMLElement>("[data-share-heading]")?.focus({ preventScroll: true });
-      focusCard.current = false;
     }
     if (goal.current === "card" || goal.current === "question") {
       const target = held(element);
@@ -374,27 +397,23 @@ export function SessionView(props: { project: Project; chatId: string }) {
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    if (view === "sources") {
-      element.scrollTop = 0;
-      return;
-    }
     place.current();
-  }, [visible, permissions, questions, dockHeight, view, loaded]);
+  }, [visible, permissions, questions, dockHeight, loaded]);
 
   // The answer reflows when the document panel opens or closes, or the window changes size: keep its place.
   useLayoutEffect(() => {
     const element = scroller.current;
     const inner = content.current;
-    if (!element || !inner || view !== "answer") return;
+    if (!element || !inner) return;
     const observer = new ResizeObserver(() => place.current());
     observer.observe(element);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, [view, hasChat]);
+  }, [hasChat]);
 
   const onScroll = () => {
     const element = scroller.current;
-    if (!element || view !== "answer" || goal.current === "open") return;
+    if (!element || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     const target = held(element);
     // A held goal stays while its element is where it was put (a reflow, the browser keeping its place), also when
@@ -418,16 +437,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
     if (goal.current === "card" || goal.current === "question" || goal.current === "open") goal.current = "free";
   };
 
-  const changeView = (next: View) => {
-    if (next === "answer") goal.current = "open";
-    setShowJump(false);
-    setView(next);
-  };
-  /** From Bronnen to the share card: Antwoord, at the card's top, with focus on its heading (V3, Y2). */
-  const showShareCard = () => {
-    focusCard.current = true;
-    changeView("answer");
-  };
   /** The chat's share card appeared (a new proposal) or went: an appearing one is placed (V4). */
   const onShareCard = (card: HTMLElement | null) => {
     shareCard.current = card;
@@ -447,10 +456,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
     async (input: ComposerSubmit): Promise<boolean> => {
       if (!model) return false;
       const local = runtime.addLocalMessage(props.chatId, input.command ? `/${input.command} ${input.text}`.trim() : input.text, input.attachments);
-      // The answer to it is followed, also when asked from Bronnen and a card was still to be shown (Y5).
+      // The answer to it is followed, also when a card was still to be shown (Y5).
       goal.current = "follow";
-      focusCard.current = false;
-      setView("answer");
       try {
         await backend.chats.send(project.id, props.chatId, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills });
         if (chat?.revertMessageId) runtime.upsertChat({ ...chat, revertMessageId: null });
@@ -617,13 +624,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     const failed = chatsState === "error" || searchFailed;
     return (
       <div className="flex h-full flex-col" data-testid={failed ? "session-load-failed" : "session-missing"}>
-        <div className={cn(GUTTER, "pt-8")}>
-          <nav aria-label={text.breadcrumb} className={cn(COLUMN, "text-base")}>
-            <a href={href({ name: "project", projectId: project.id, chatId: null })} className="font-semibold text-electric-11 underline-offset-4 hover:underline">
-              {project.name}
-            </a>
-          </nav>
-        </div>
+        <SessionHeader breadcrumb={<ProjectCrumb project={project} />} />
         {failed ? (
           <EmptyState
             title={text.loadFailed.title}
@@ -666,7 +667,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const permission = permissions?.[0];
   const question = questions?.[0];
   const decisionPending = permission ? "permission" : question ? "question" : false;
-  const visibility = visibilityLabel(project.visibility);
   const inlinePanel = wide;
   const messagesLoading = (!entry || entry.state === "loading") && !messages.length;
   const messagesFailed = entry?.state === "error";
@@ -702,98 +702,72 @@ export function SessionView(props: { project: Project; chatId: string }) {
           composer.current?.addFiles(event.dataTransfer.files);
         }}
       >
-        {/* Breadcrumb, visibility and the session menu; then Antwoord | Bronnen and the document toggle (sketch 02). */}
-        <header className={cn(GUTTER, "shrink-0 pt-6 sm:pt-8")}>
-          <div className={COLUMN}>
-            <div className="flex min-h-9 items-center gap-3">
-              <nav aria-label={text.breadcrumb} className="min-w-0 flex-1">
-                <ol className="flex min-w-0 items-center gap-2 text-base">
-                  {/* Both take their own width; when they do not fit, the project name gives way faster than the title. */}
-                  <li className="min-w-0 shrink-[2] truncate">
-                    <a href={href({ name: "project", projectId: project.id, chatId: null })} className="font-semibold text-electric-11 underline-offset-4 hover:underline" data-testid="session-project-link">
-                      {project.name}
-                    </a>
-                  </li>
-                  <li aria-hidden="true" className="shrink-0 text-subtle-foreground">
-                    /
-                  </li>
-                  <li className={cn("min-w-0", renaming ? "flex-1" : "flex-[0_1_auto]")} aria-current="page">
-                    <SessionTitle project={project} chat={chat} editing={renaming} onEditingChange={setRenaming} />
-                  </li>
-                </ol>
-              </nav>
-              <StatusChip status={chatStatus} pill className="shrink-0 max-sm:sr-only" />
-              {chat.archived ? (
-                <span className="flex shrink-0 items-center gap-2" data-testid="session-archived">
-                  <span className="inline-flex h-7 items-center rounded-full bg-stone-3 px-3 text-xs font-semibold text-muted-foreground">{text.archived}</span>
-                  <Button variant="link" size="sm" className="text-sm" onClick={() => void setArchived(false)}>
-                    {text.unarchive}
-                  </Button>
-                </span>
-              ) : null}
-              {/* On a phone the chip keeps only its icon; the name stays for screen readers. */}
-              <a
-                href={href({ name: "project-members", projectId: project.id })}
-                title={text.visibility.hint}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-stone-3 px-4 text-base font-semibold text-foreground transition-colors duration-100 hover:bg-stone-4 max-sm:w-9 max-sm:justify-center max-sm:px-0"
-                data-testid="session-visibility"
-              >
-                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <User aria-hidden="true" className="size-4 sm:hidden" />}
-                <span className="max-sm:sr-only">{visibility}</span>
-              </a>
-              <span ref={infoAnchor} className="flex shrink-0">
-                <ChatActions
-                  chat={chat}
-                  trigger={
-                    <Button variant="quiet" size="icon-lg" aria-label={text.menu.label} data-testid="session-menu">
-                      <Ellipsis />
-                    </Button>
-                  }
-                  session={{
-                    models,
-                    model,
-                    onModelChange: (chosen) => choose({ model: chosen }),
-                    agents: agents.data ?? [],
-                    agent,
-                    onAgentChange: (chosen) => choose({ agent: chosen }),
-                    // After the menu has closed, so its closing press does not count as a press outside the popover.
-                    onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
-                    onRename: () => setRenaming(true),
-                  }}
-                />
-              </span>
-            </div>
-            <div className="mt-4 flex items-center gap-3 border-b border-border pb-4">
-              <Tabs
-                variant="stone"
-                value={view}
-                onValueChange={changeView}
-                label={text.tabs.label}
-                className="min-w-0 flex-1"
-                items={[
-                  { value: "answer", label: text.tabs.answer },
-                  { value: "sources", label: text.tabs.sources, count: sources.length },
-                ]}
-              />
-              {documentPath ? (
-                opened ? (
-                  <Button variant="link" size="md" className="shrink-0 text-base" onClick={closeProjectFile} data-testid="session-document-toggle">
-                    {text.hideDocument}
-                    <X />
-                  </Button>
-                ) : (
-                  <Button variant="link" size="md" className="shrink-0 text-base" onClick={() => openFile(documentPath)} data-testid="session-document-toggle">
-                    {text.showDocument}
-                    <ArrowUpRight />
-                  </Button>
-                )
-              ) : null}
-            </div>
-          </div>
-        </header>
+        <SessionHeader
+          breadcrumb={
+            <ol className="flex min-w-0 items-center gap-[7px]">
+              {/* Both take their own width; when they do not fit, the project name gives way faster than the title. */}
+              <li className="min-w-0 shrink-[2] @max-[520px]/wsmain:max-w-24 @max-[440px]/wsmain:hidden">
+                <ProjectCrumb project={project} />
+              </li>
+              <li aria-hidden="true" className="shrink-0 text-[13px] font-medium text-ink-muted @max-[440px]/wsmain:hidden">
+                /
+              </li>
+              <li className={cn("flex min-w-0", renaming ? "flex-1" : "flex-[0_1_auto]")} aria-current="page">
+                <SessionTitle project={project} chat={chat} editing={renaming} onEditingChange={setRenaming} />
+              </li>
+            </ol>
+          }
+        >
+          {chat.archived ? (
+            <span className="flex shrink-0 items-center gap-1" data-testid="session-archived">
+              <span className="inline-flex h-[22px] items-center rounded-tag bg-field px-2 text-micro font-semibold text-ink-muted">{text.archived}</span>
+              <Button variant="quiet" size="sm" onClick={() => void setArchived(false)}>
+                {copy.chat.unarchive}
+              </Button>
+            </span>
+          ) : null}
+          {/* A status, not a control: sessions are private, only /share brings something to the team (V3-7). */}
+          <span
+            title={text.visibility.hint}
+            className="inline-flex h-7 shrink-0 select-none items-center gap-1.5 rounded-full bg-shell px-2.5 text-xs font-semibold whitespace-nowrap text-ink-muted @max-[520px]/wsmain:hidden"
+            data-testid="session-visibility"
+          >
+            <Lock aria-hidden="true" className="size-[13px] stroke-[1.9]" />
+            {text.visibility.onlyYou}
+          </span>
+          <span ref={infoAnchor} className="flex shrink-0">
+            <ChatActions
+              chat={chat}
+              trigger={
+                <IconButton label={text.menu.label} data-testid="session-menu">
+                  <Ellipsis />
+                </IconButton>
+              }
+              session={{
+                models,
+                model,
+                onModelChange: (chosen) => choose({ model: chosen }),
+                // After the menu has closed, so its closing press does not count as a press outside the popover.
+                onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
+                onRename: () => setRenaming(true),
+                onShare: running ? undefined : () => void send({ text: "", attachments: [], command: SHARE_COMMAND, skills: [] }),
+              }}
+            />
+          </span>
+          {documentPath || opened ? (
+            <IconButton
+              label={opened ? text.hideDocument : text.showDocument}
+              pressed={Boolean(opened)}
+              onClick={() => (opened ? closeProjectFile() : documentPath ? openFile(documentPath) : undefined)}
+              data-testid="session-document-toggle"
+            >
+              <PanelRight />
+            </IconButton>
+          ) : null}
+        </SessionHeader>
 
         {connection === "reconnecting" ? (
-          <div className="flex items-center justify-center gap-2 bg-amber-3 px-3 py-1.5 text-xs text-amber-11" role="status">
+          <div className="flex items-center justify-center gap-2 bg-waiting-soft px-3 py-1.5 text-caption text-waiting-ink" role="status">
             <WifiOff className="size-3.5" />
             {copy.chat.reconnecting}
           </div>
@@ -817,16 +791,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
-            {view === "sources" ? (
-              <div className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-                <div className={cn(COLUMN, "pt-8")} role="tabpanel" aria-label={text.tabs.sources}>
-                  {messagesLoading ? <SourcesSkeleton /> : messagesFailed ? loadError : <SourcesView projectId={project.id} chatId={props.chatId} sources={sources} onOpenFile={openFile} />}
-                </div>
-              </div>
-            ) : null}
-            {/* The answer stays mounted under Bronnen: a share card keeps what was opened, typed and waited for (V4). */}
-            <div ref={content} hidden={view !== "answer"} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
+            <div ref={content} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
+              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages">
                 {messagesLoading ? (
                   <div className="flex flex-col gap-4" aria-busy="true">
                     <Skeleton className="h-4 w-24" />
@@ -869,7 +835,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 {awaitingFirstStep ? <ThinkingLine /> : null}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} visible={view === "answer"} onCard={onShareCard} />
+                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />
@@ -950,7 +916,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
               ) : (
                 <BrainCards projectId={project.id} />
               )}
-              {view === "answer" ? null : <SharePendingLine projectId={project.id} chatId={props.chatId} onShow={showShareCard} />}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
                   <Clock className="size-3.5 shrink-0" />
@@ -1031,40 +996,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
 /** The old name, for the pages that still mount it. */
 export const ChatView = SessionView;
 
-function SourcesSkeleton() {
-  return (
-    <div className="flex flex-col gap-4" aria-busy="true">
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="h-5 w-1/2" />
-      {[0, 1].map((row) => (
-        <div key={row} className="flex flex-col gap-2 border-t border-border pt-7">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-7 w-1/2" />
-          <Skeleton className="h-5 w-3/4" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function SessionSkeleton(props: { project: Project }) {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-label={props.project.name}>
+      <SessionHeader breadcrumb={<Skeleton className="h-4 w-56" />} />
       <div className={cn(GUTTER, "pt-8")}>
         <div className={cn(COLUMN, "flex flex-col gap-4")}>
-          <Skeleton className="h-5 w-64" />
-          <div className="flex gap-2 border-b border-border pb-4">
-            <Skeleton className="h-9 w-28 rounded-full" />
-            <Skeleton className="h-9 w-28 rounded-full" />
-          </div>
-          <Skeleton className="mt-4 h-4 w-24" />
-          <Skeleton className="h-9 w-3/4" />
+          <Skeleton className="h-12 w-3/4 rounded-card" />
           <Skeleton className="mt-6 h-4 w-11/12" />
+          <Skeleton className="h-4 w-10/12" />
           <Skeleton className="h-4 w-8/12" />
         </div>
       </div>
       <div className={cn(GUTTER, "mt-auto pb-6")}>
-        <Skeleton className={cn(COLUMN, "h-32 rounded-window")} />
+        <Skeleton className={cn(COLUMN, "h-32 rounded-composer")} />
       </div>
     </div>
   );

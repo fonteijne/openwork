@@ -124,8 +124,9 @@ export function SubMenu(props: { icon?: ReactNode; label: ReactNode; children: R
         <ChevronRight />
       </MenuPrimitive.SubmenuTrigger>
       <MenuPrimitive.Portal>
-        <MenuPrimitive.Positioner className="z-50 outline-none" sideOffset={2} collisionPadding={8}>
-          <MenuPrimitive.Popup className={POPUP}>{props.children}</MenuPrimitive.Popup>
+        {/* Submenus open to the left (design-system/components/Menu): the session menu hangs under its button at the right edge. */}
+        <MenuPrimitive.Positioner className="z-50 outline-none" side="inline-start" sideOffset={8} alignOffset={-6} collisionPadding={8}>
+          <MenuPrimitive.Popup className={cn(POPUP, "min-w-56")}>{props.children}</MenuPrimitive.Popup>
         </MenuPrimitive.Positioner>
       </MenuPrimitive.Portal>
     </MenuPrimitive.SubmenuRoot>

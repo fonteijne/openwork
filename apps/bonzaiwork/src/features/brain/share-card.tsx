@@ -201,8 +201,7 @@ function useRefreshShares(projectId: string) {
   return () => refresh(...ATTENTION_KEYS, keys.files(projectId));
 }
 
-/** `visible` is false while the card is mounted but hidden (the chat's Bronnen): the wait only runs while it can be seen (Y1). */
-export function ShareCard(props: { share: ShareProposal; projectName: string; visible?: boolean; className?: string }) {
+export function ShareCard(props: { share: ShareProposal; projectName: string; className?: string }) {
   const { share } = props;
   const backend = useBackend();
   const client = useQueryClient();
@@ -242,8 +241,8 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
     return next;
   };
   const folded = foldedNotes(share.notes, wholes, opened);
-  // The wait counts from the moment the card can be seen: hidden (the chat's Bronnen) or scrolled out of view
-  // before it ended, it starts over once it is in view again (Y1, A52).
+  // The wait counts from the moment the card can be seen: scrolled out of view before it ended, it starts over
+  // once it is in view again (Y1, A52).
   const card = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
   useEffect(() => {
@@ -253,12 +252,11 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; vi
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const visible = (props.visible ?? true) && onScreen;
   useEffect(() => {
-    if (!settling || !visible) return;
+    if (!settling || !onScreen) return;
     const timer = setTimeout(() => setSettling(false), CHANGE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [settling, changes, visible]);
+  }, [settling, changes, onScreen]);
   // An answer about what the card showed before a change does not belong on what it shows now.
   const latestChanges = useRef(changes);
   useEffect(() => {

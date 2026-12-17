@@ -87,7 +87,7 @@ describe("sessionWhen", () => {
   it("shows the clock time today, and yesterday only under a day heading", () => {
     expect(sessionWhen(at(0, 9), { grouped: false, now: NOW })).toMatch(/^09[:.]00$/);
     expect(sessionWhen(at(1, 9), { grouped: true, now: NOW })).toMatch(/^09[:.]00$/);
-    expect(sessionWhen(at(1, 9), { grouped: false, now: NOW })).toBe("gisteren");
+    expect(sessionWhen(at(1, 9), { grouped: false, now: NOW })).toBe("yesterday");
   });
 });
 

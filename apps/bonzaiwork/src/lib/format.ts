@@ -1,8 +1,9 @@
-/** Dutch formatting for dates, durations, tokens and money. The words are in copy (`copy.time`). */
+/** English formatting for dates, durations, tokens and money (V3-2). The words are in copy (`copy.time`). */
 
 import { copy } from "~/copy";
 
-const LOCALE = "nl-NL";
+/** The app speaks English (V3-2): dates as "Tue 15 Dec", times as "14:04", numbers as "1,840". */
+export const LOCALE = "en-GB";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -34,7 +35,7 @@ export function fold(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
-/** "zojuist", "5 minuten geleden", "gisteren", "12 okt". */
+/** "just now", "5 minutes ago", "yesterday", "12 Oct". */
 export function relativeTime(timestamp: number, now = Date.now()): string {
   const diff = timestamp - now;
   const abs = Math.abs(diff);
@@ -47,12 +48,12 @@ export function relativeTime(timestamp: number, now = Date.now()): string {
   return (sameYear ? shortDate() : shortDateYear()).format(timestamp);
 }
 
-/** "di 28 okt 09:00" */
+/** "Tue 28 Oct 09:00" */
 export function formatDateTime(timestamp: number): string {
   return dateTime().format(timestamp).replace(",", "");
 }
 
-/** "vandaag 09:00", "morgen 14:30", otherwise the full date and time. */
+/** "today 09:00", "tomorrow 14:30", otherwise the full date and time. */
 export function formatWhen(timestamp: number, now = Date.now()): string {
   const days = Math.round((startOfDay(timestamp) - startOfDay(now)) / DAY);
   const time = timeOnly().format(timestamp);
@@ -66,7 +67,7 @@ export function formatTime(timestamp: number): string {
   return timeOnly().format(timestamp);
 }
 
-/** "8 s", "1 min 19 s", "2 u 5 min". */
+/** "8s", "1m 19s", "2h 5m". */
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
   if (seconds < 60) return copy.time.seconds(seconds);
@@ -75,7 +76,7 @@ export function formatDuration(ms: number): string {
   return copy.time.hours(Math.floor(minutes / 60), minutes % 60);
 }
 
-/** "12,3K" for big counts, exact below 10.000. */
+/** "12.3K" for big counts, exact below 10,000. */
 export function formatTokens(value: number): string {
   return value < 10_000 ? integer().format(value) : compact().format(value);
 }

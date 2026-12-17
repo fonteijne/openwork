@@ -1,129 +1,134 @@
 /**
- * Copy for the new UI (shell area). Same rules as src/copy.ts: Dutch, verb-first (C1), an action keeps
+ * Copy for the new UI (shell area). Same rules as src/copy.ts: English, verb-first (C1), an action keeps
  * its name (C2), no vendor/workspace/MCP words (C3), errors give direction (C6), sentence case (C7).
  * Reached as `copy.ui2.shell`.
  */
 export const shellCopy = {
   /** The sidebar's main button, the tab bar's "+" and ⌘N: they start a new session (decision 3, label as sketched). */
-  newSession: "Nieuw gesprek",
-  forYou: "Voor jou",
-  tasks: "Taken",
-  projects: "Projecten",
-  // A chat is a "gesprek", a recorded meeting an "opname" (W5).
-  recordings: "Opnames",
-  pinned: "Vastgemaakt",
-  recentSessions: "Recente gesprekken",
-  allSessions: "Alles",
-  allSessionsLabel: "Alle gesprekken",
-  settings: "Instellingen",
-  search: "Zoeken",
+  newSession: "New session",
+  forYou: "For you",
+  tasks: "Tasks",
+  projects: "Projects",
+  // A chat is a "session", a recorded meeting a "meeting" (W5).
+  recordings: "Meetings",
+  pinned: "Pinned",
+  recentSessions: "Recent sessions",
+  allSessions: "All",
+  allSessionsLabel: "All sessions",
+  settings: "Settings",
+  search: "Search",
   /** Landmark names: the sidebar column (or drawer) and the list of places in it. */
-  sidebarLabel: "Zijbalk",
-  navLabel: "Navigatie",
-  forYouBadge: (count: number) => `Voor jou, ${count} ${count === 1 ? "wacht" : "wachten"} op jou`,
-  tasksBadge: (count: number) => `Taken, ${count} voor vandaag of te laat`,
-  recordingsBadge: (count: number) => `Opnames, ${count} te controleren`,
-  sessionsFailed: "Gesprekken laden lukt nu niet",
-  /** Some projects' sessions did not load: the list is incomplete; `#/sessies` says which and retries. */
-  sessionsPartial: "Niet alle gesprekken geladen",
-  sessionsPartialLabel: "Niet alle gesprekken geladen. Bekijk alle gesprekken",
-  noRecentSessions: "Je gesprekken verschijnen hier",
+  sidebarLabel: "Sidebar",
+  navLabel: "Navigation",
+  forYouBadge: (count: number) => `For you, ${count} ${count === 1 ? "item waiting" : "items waiting"} for you`,
+  tasksBadge: (count: number) => `Tasks, ${count} due today or late`,
+  recordingsBadge: (count: number) => `Meetings, ${count} to review`,
+  sessionsFailed: "Could not load sessions",
+  /** Some projects' sessions did not load: the list is incomplete; `#/sessions` says which and retries. */
+  sessionsPartial: "Not all sessions loaded",
+  sessionsPartialLabel: "Not all sessions loaded. View all sessions",
+  noRecentSessions: "Your sessions appear here",
   /** Read after a pinned session's title (sr-only), so its status word stays in the row's name. */
-  pinnedSuffix: ", vastgemaakt",
+  pinnedSuffix: ", pinned",
+  /** The session status glyph's word (design system SessionStatus): its accessible name and tooltip. Idle has none. */
+  status: { running: "Running", waiting: "Waiting for you", ready: "Done", error: "Failed" },
+  /** The sidebar header: the product name links home; below 920px the window bar's menu button opens the sidebar. */
+  home: "Bonzai, go to For you",
+  openSidebar: "Open sidebar",
 
   /** The top tab bar: the open sessions (decision 5). */
   tabs: {
-    label: "Open gesprekken",
-    /** Each × names its session, so a list of them is not ten times "Tab sluiten" (WCAG 2.4.6). */
-    close: (title: string) => `${title} sluiten`,
-    closeHint: "Sluit alleen de tab: het gesprek blijft bewaard",
-    newTab: "Nieuw gesprek",
-    sidebarShow: "Zijbalk tonen",
-    sidebarHide: "Zijbalk verbergen",
-    menu: "Menu openen",
-    back: "Terug",
-    forward: "Vooruit",
+    label: "Open sessions",
+    /** Each × names its session, so a list of them is not ten times "Close tab" (WCAG 2.4.6). */
+    close: (title: string) => `Close ${title}`,
+    closeHint: "Close only the tab: the session stays saved",
+    newTab: "New session",
+    sidebarShow: "Show sidebar",
+    sidebarHide: "Hide sidebar",
+    menu: "Open menu",
+    back: "Back",
+    forward: "Forward",
     /** The menu at the end of the bar when not every tab fits. */
-    overflow: (count: number) => `Alle open tabs (${count})`,
+    overflow: (count: number) => `All open tabs (${count})`,
   },
 
   gateway: {
     name: "Bonzai Gateway",
     /** Only the key is known: there is no health check yet (missing route), so say no more than that (P4). */
-    connected: "Toegangscode gekoppeld",
-    checking: "Stand van de toegangscode wordt geladen",
-    noKey: "Geen toegangscode gekoppeld. Koppel er een in Instellingen › Toegang.",
-    perProject: "Een toegangscode per project. Dit project heeft er nog geen.",
+    connected: "Access code connected",
+    checking: "Loading access code status",
+    noKey: "No access code connected. Connect one in Settings › Access.",
+    perProject: "One access code per project. This project does not have one yet.",
   },
 
   /** The user menu at the foot of the sidebar (testid `help-menu`). */
   user: {
-    menu: (name: string) => `Menu van ${name}`,
-    /** Without a known name ("Jij"), "Menu van Jij" would be wrong. */
-    menuOwn: "Jouw menu",
-    /** The engine stopped: the trigger shows a warning icon, its name says what is wrong (V2). */
-    menuFailed: (name: string) => `Menu van ${name}, engine gestopt`,
-    menuOwnFailed: "Jouw menu, engine gestopt",
-    fallbackName: "Jij",
-    agent: "Mijn agent",
+    menu: (name: string) => `Menu for ${name}`,
+    /** Without a known name ("You"), "Menu for You" would be wrong. */
+    menuOwn: "Your menu",
+    /** The agent stopped: the trigger shows a warning icon, its name says what is wrong (V2). */
+    menuFailed: (name: string) => `Menu for ${name}, agent stopped`,
+    menuOwnFailed: "Your menu, agent stopped",
+    fallbackName: "You",
+    agent: "My agent",
     routines: "Routines",
-    routinesCount: (count: number) => `Routines (${count} ${count === 1 ? "heeft" : "hebben"} aandacht nodig)`,
-    shortcuts: "Sneltoetsen",
-    feedback: "Feedback sturen",
-    about: "Over BonzaiWork",
+    routinesCount: (count: number) => `Routines (${count} ${count === 1 ? "needs" : "need"} attention)`,
+    shortcuts: "Keyboard shortcuts",
+    feedback: "Send feedback",
+    about: "About Bonzai",
   },
 
-  /** `#/nieuw[/:projectId]` (spec §10.5). */
+  /** `#/new[/:projectId]` (spec §10.5). */
   newSessionPage: {
-    title: "Nieuw gesprek",
-    placeholderIn: (name: string) => `Waar wil je aan werken in ${name}?`,
-    projectPill: (name: string) => `Project: ${name}. Kies een ander project`,
-    chooseProject: "Kies een project",
-    quickPick: "Begin in",
-    recent: "Recente gesprekken",
-    recentEmpty: "Nog geen gesprekken. Je eerste vraag hierboven start er een.",
-    noProjects: "Nog geen projecten",
-    noProjectsBody: "Een gesprek hoort bij een project. Maak eerst een project aan.",
-    newProject: "Nieuw project",
-    /** `#/nieuw/<id>` for a project that is gone or archived: say where the session starts instead. */
-    missingProject: (name: string) => `Dat project is er niet meer of is gearchiveerd. Je begint in ${name}.`,
+    title: "New session",
+    placeholderIn: (name: string) => `What would you like to work on in ${name}?`,
+    projectPill: (name: string) => `Project: ${name}. Choose another project`,
+    chooseProject: "Choose a project",
+    quickPick: "Start in",
+    recent: "Recent sessions",
+    recentEmpty: "No sessions yet. Your first question above starts one.",
+    noProjects: "No projects yet",
+    noProjectsBody: "A session belongs to a project. Create a project first.",
+    newProject: "New project",
+    /** `#/new/<id>` for a project that is gone or archived: say where the session starts instead. */
+    missingProject: (name: string) => `That project no longer exists or is archived. You will start in ${name}.`,
   },
 
-  /** `#/sessies`: every session across projects (spec §10.5). */
+  /** `#/sessions`: every session across projects (spec §10.5). */
   sessionsPage: {
-    title: "Gesprekken",
-    search: "Zoek een gesprek",
-    showArchived: "Gearchiveerd tonen",
-    groups: { today: "Vandaag", yesterday: "Gisteren", week: "Deze week", earlier: "Eerder" },
-    pinned: "Vastgemaakt",
-    archived: "Gearchiveerd",
-    empty: "Nog geen gesprekken",
-    emptyBody: "Stel een vraag in een project, dan verschijnt het gesprek hier.",
-    noMatch: (query: string) => `Geen gesprek gevonden voor "${query}"`,
-    noMatchBody: "Probeer een ander woord, of zoek ook in gearchiveerde gesprekken.",
-    failed: "De gesprekken konden niet worden geladen",
-    failedBody: "Controleer of BonzaiWork verbonden is en probeer het opnieuw.",
-    partial: (count: number) => `De gesprekken van ${count} ${count === 1 ? "project" : "projecten"} konden niet worden geladen.`,
-    retry: "Opnieuw proberen",
-    unknownProject: "Onbekend project",
-    more: (count: number) => `Toon ${count} meer`,
-    older: "Hier staan de nieuwste gesprekken van elk project. Oudere gesprekken vind je in het project zelf.",
+    title: "Sessions",
+    search: "Search for a session",
+    showArchived: "Show archived",
+    groups: { today: "Today", yesterday: "Yesterday", week: "This week", earlier: "Earlier" },
+    pinned: "Pinned",
+    archived: "Archived",
+    empty: "No sessions yet",
+    emptyBody: "Ask a question in a project, and the session will appear here.",
+    noMatch: (query: string) => `No session found for "${query}"`,
+    noMatchBody: "Try another word, or search archived sessions too.",
+    failed: "Could not load sessions",
+    failedBody: "Check that Bonzai is connected and try again.",
+    partial: (count: number) => `The sessions from ${count} ${count === 1 ? "project could" : "projects could"} not be loaded.`,
+    retry: "Retry",
+    unknownProject: "Unknown project",
+    more: (count: number) => `Show ${count} more`,
+    older: "Here are the newest sessions from each project. Find older sessions in the project itself.",
   },
 
   palette: {
-    goTasks: "Naar Taken",
-    goRecordings: "Naar Opnames",
-    goSessions: "Alle gesprekken",
-    newSession: "Nieuw gesprek",
-    closeTab: "Tab sluiten",
+    goTasks: "Go to Tasks",
+    goRecordings: "Go to Meetings",
+    goSessions: "All sessions",
+    newSession: "New session",
+    closeTab: "Close tab",
     /** Moving the open tab without dragging (WCAG 2.5.7); a focused tab also takes Alt+Shift+←/→. */
-    moveTabLeft: "Tab naar links",
-    moveTabRight: "Tab naar rechts",
+    moveTabLeft: "Move tab left",
+    moveTabRight: "Move tab right",
   },
 
   shortcuts: {
-    closeTab: "Tab sluiten",
-    nextTab: "Volgende tab",
-    prevTab: "Vorige tab",
+    closeTab: "Close tab",
+    nextTab: "Next tab",
+    prevTab: "Previous tab",
   },
 } as const;

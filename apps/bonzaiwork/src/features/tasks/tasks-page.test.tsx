@@ -468,7 +468,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await openShare("Prijslijst 2027");
     // One sentence from the copy, about the taak (review-d 3, 4).
     expect(document.querySelector('[data-testid="share-todo-state"]')?.textContent).toBe(copy.team.share.confirmLine({ handle: "@ik", name: "Jij", you: true }));
-    expect(copy.team.share.confirmLine({ handle: "@ik", name: "Jij", you: true })).toContain("Je team ziet @ik als Jij.");
+    expect(copy.team.share.confirmLine({ handle: "@ik", name: "Jij", you: true })).toContain("Your team sees @ik as Jij.");
   });
 
   it("noemt een eigenaar die al in de taak staat zoals de regel hem noemt, niet als jou (review van App 2, rij 4)", async () => {
@@ -484,7 +484,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await openShare("Contract nalezen");
     const state = document.querySelector('[data-testid="share-todo-state"]')?.textContent ?? "";
     expect(state).toBe(copy.team.share.confirmLine({ handle: "@collega", name: "Jij", you: false }));
-    expect(state).toContain("Bij het team blijft @collega de eigenaar van deze taak.");
+    expect(state).toContain("@collega remains the owner of this task for the team.");
     expect(state).not.toContain("Je team ziet @collega als Jij.");
   });
 
@@ -603,8 +603,8 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     const heading = host.querySelector("#home-start")?.parentElement;
     expect(heading?.textContent?.replace(copy.today.startHere, "")).not.toMatch(/^\s*\d/);
     const card = host.querySelector<HTMLElement>('[data-testid="today-start"]');
-    expect([...(card?.querySelectorAll("button") ?? [])].some((button) => button.textContent === "Afvinken")).toBe(true);
-    expect(card?.textContent).toContain("taak van het team");
+    expect([...(card?.querySelectorAll("button") ?? [])].some((button) => button.textContent === copy.today.done)).toBe(true);
+    expect(card?.textContent).toContain("task from the team");
   });
 
   it("toont bij delen het woord naast het pictogram, zodat het als knop leest (A63)", async () => {

@@ -87,7 +87,7 @@ export async function openExternal(url: string): Promise<void> {
   if (typeof open === "function") {
     const result: unknown = await Promise.resolve(Reflect.apply(open, undefined, [url]));
     if (field(result, "ok") === false && field(result, "pending") !== true) {
-      throw new BackendError("open_failed", "De link opent niet in je browser.", null, str(result, "error") ?? null);
+      throw new BackendError("open_failed", "The link does not open in your browser.", null, str(result, "error") ?? null);
     }
     return;
   }

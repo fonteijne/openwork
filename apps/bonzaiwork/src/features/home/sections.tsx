@@ -13,7 +13,7 @@ import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
-import { formatTime, formatWhen, relativeTime } from "~/lib/format";
+import { LOCALE, formatTime, formatWhen, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
@@ -204,7 +204,7 @@ export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: Re
 // Vandaag: appointments, the to-dos for today, the next routine
 // ---------------------------------------------------------------------------
 
-const dayLabel = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+const dayLabel = new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short" });
 
 function MeetingRow(props: { meeting: Meeting }) {
   const { meeting } = props;

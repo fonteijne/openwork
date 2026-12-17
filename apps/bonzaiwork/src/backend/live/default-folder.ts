@@ -22,5 +22,5 @@ export async function resolveDefaultFolder(input: {
   if (shared) return shared;
   const home = input.known.map((path) => HOME_RE.exec(path)?.[1]).find(Boolean) ?? (await input.desktopHome());
   if (home) return `${home}${home.includes("\\") ? "\\" : "/"}BonzaiWork`;
-  throw new BackendError("folder_required", "Kies een map voor je agent.", 400);
+  throw new BackendError("folder_required", "Choose a folder for your agent.", 400);
 }

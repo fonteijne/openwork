@@ -690,12 +690,12 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     await mount(backend, <ShareCard share={share({ notes })} projectName="Offertes 2026" />);
     const lines = [...document.querySelectorAll('[data-testid="share-note-what"]')].map((line) => line.textContent);
     expect(lines).toEqual([
-      copy.share.noteWhat.new("Nieuw", "de vergaderingen"),
+      copy.share.noteWhat.new("Nieuw", "the meetings"),
       copy.share.noteWhat.changed("Gewijzigd"),
       copy.share.noteWhat.index(1),
       copy.share.noteWhat.todos(1),
     ]);
-    expect(lines[2]).toBe("Komt erbij in de inhoudsopgave van het team: één regel");
+    expect(lines[2]).toBe(copy.share.noteWhat.index(1));
   });
 
   it("houdt het hele pad klein onder de regel, elk deel in zijn eigen leesrichting (A52)", async () => {
@@ -707,13 +707,13 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     expect(shown?.querySelectorAll("bdi")).toHaveLength(5);
     // The name without the date before it (slotronde, review-2 rij 4). A Meetings deep in a project is called what the
     // other places call it, not by its English name (G107).
-    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Overleg", "de vergaderingen"));
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Overleg", "the meetings"));
   });
 
   it("zegt de map in gewone woorden alleen op de plek waar een teambrein haar standaard heeft (juistheid K6)", async () => {
     const { backend } = stub([]);
     await mount(backend, <ShareCard share={share({ notes: [{ path: "30 Resources/Concepts/Marge.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
-    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Marge", "de begrippen"));
+    expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Marge", "the concepts"));
     await mount(backend, <ShareCard share={share({ notes: [{ path: "20 Areas/Projects/Marge.md", content: "x\n", previous: null, appends: false }] })} projectName="Offertes 2026" />);
     expect(document.querySelector('[data-testid="share-note-what"]')?.textContent).toBe(copy.share.noteWhat.new("Marge", "Projects"));
   });
@@ -734,7 +734,7 @@ describe("wat een notitie is en waar ze komt (C1, U4)", () => {
     const { backend } = stub([]);
     await mount(backend, <ShareCard share={share()} projectName="Offertes 2026" />);
     expect(document.querySelector('[data-testid="share-lasting"]')?.textContent).toBe(copy.share.lasting);
-    expect(copy.share.lasting).toMatch(/Terughalen kan niet/);
+    expect(copy.share.lasting).toMatch(/cannot retrieve it/);
   });
 });
 

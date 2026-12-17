@@ -84,10 +84,10 @@ describe("runOutcome", () => {
 
 describe("whenPhrase", () => {
   it("says today, yesterday and tomorrow with the time", () => {
-    expect(whenPhrase(now - HOUR, now)).toBe("vandaag om 09:00");
-    expect(whenPhrase(now - DAY, now)).toBe("gisteren om 10:00");
-    expect(whenPhrase(now + DAY, now)).toBe("morgen om 10:00");
-    expect(whenPhrase(now - 3 * DAY, now)).toBe("za 31 okt om 10:00");
+    expect(whenPhrase(now - HOUR, now)).toBe("today at 09:00");
+    expect(whenPhrase(now - DAY, now)).toBe("yesterday at 10:00");
+    expect(whenPhrase(now + DAY, now)).toBe("tomorrow at 10:00");
+    expect(whenPhrase(now - 3 * DAY, now)).toBe("Sat 31 Oct at 10:00");
   });
 });
 

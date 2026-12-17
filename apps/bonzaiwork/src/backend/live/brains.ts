@@ -156,7 +156,7 @@ export function readSharedFiles(value: unknown): ProjectFile[] {
 
 function requireStatus(value: unknown): BrainStatus {
   const status = readBrainStatus(value) ?? readBrainStatus(field(value, "status"));
-  if (!status) throw new BackendError("invalid_response", "De server gaf een onleesbare breinstatus terug.");
+  if (!status) throw new BackendError("invalid_response", "The server sent back a status it could not read. Try again.");
   return status;
 }
 
@@ -311,7 +311,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
         // Storing the key updates the brain right away (and Mijn agent sends what waited): give it the time of an update.
         const payload = await req(`${brain(projectId)}/host-key`, { method: "POST", body: { fingerprints }, ...host, timeoutMs: 120_000 });
         const status = readBrainStatus(field(payload, "status"));
-        if (!status) throw new BackendError("invalid_response", "De server gaf geen stand van het brein terug.");
+        if (!status) throw new BackendError("invalid_response", "The server sent back no status. Try again.");
         return { kind: "confirmed", status };
       } catch (failure) {
         if (failure instanceof BackendError && failure.code === "host_key_mismatch") return { kind: "mismatch", offered: strings(field(failure.data, "offered")) };
@@ -322,7 +322,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
     async addShared(projectId, url) {
       const payload = await req(`${brain(projectId)}/shared`, { method: "POST", body: { url }, ...host, timeoutMs: 120_000 });
       const jobId = str(payload, "jobId");
-      if (!jobId) throw new BackendError("invalid_response", "De server startte het ophalen niet.");
+      if (!jobId) throw new BackendError("invalid_response", "The server did not start fetching. Try again.");
       return { jobId };
     },
     async job(jobId, signal) {
@@ -360,7 +360,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       // Like accepting a share proposal: sharing can take about three minutes on the server.
       const payload = await req(`${brain(projectId)}/shared/restore`, { method: "POST", body: input, timeoutMs: 240_000, ...host });
       const commit = str(payload, "commit");
-      if (!commit) throw new BackendError("invalid_response", "De server gaf een onverwacht antwoord. Probeer het opnieuw.");
+      if (!commit) throw new BackendError("invalid_response", "The server sent an unexpected answer. Try again.");
       return { commit };
     },
     async author() {
@@ -381,7 +381,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       // Sharing can take about three minutes on the server; wait well beyond that.
       const payload = await req(`/bonzaiwork/brains/proposals/${enc(shareId)}`, { method: "POST", body: { decision, version }, timeoutMs: 240_000, ...host });
       const share = readShare(field(payload, "share"));
-      if (!share) throw new BackendError("invalid_response", "De server gaf een onleesbaar deelvoorstel terug.");
+      if (!share) throw new BackendError("invalid_response", "The server sent back a share proposal it could not read. Try again.");
       return share;
     },
     harness: async () => readHarness(await req("/bonzaiwork/harness")),

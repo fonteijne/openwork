@@ -36,7 +36,7 @@ describe("de vraagkaart (G1)", () => {
       );
     });
     const stop = [...host.querySelectorAll("button")].find((entry) => entry.textContent?.startsWith(copy.question.skip));
-    expect(copy.question.skip).toBe("Stoppen");
+    expect(copy.question.skip).toBe("Stop");
     expect(stop).toBeDefined();
     expect(host.textContent).not.toContain("Overslaan");
     await act(async () => {
@@ -79,7 +79,7 @@ describe("de vraagkaart (G1)", () => {
     });
     expect(rejectQuestion).toHaveBeenCalledWith("p-offertes", "c-delen", "q-delen");
     expect(readDeclined("p-offertes", "c-delen").map((entry) => entry.id)).toEqual(["q-delen"]);
-    expect(copy.share.declined("")).toBe("Niet gedeeld. Er is niets naar het team gegaan.");
+    expect(copy.share.declined("")).toBe("Not shared. Nothing was sent to the team.");
     act(() => root.unmount());
     host.remove();
   });

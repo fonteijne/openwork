@@ -18,11 +18,11 @@ function settingsView(value: unknown): TodaySettingsView {
   return { settings: readSettings(field(value, "settings")), killed: bool(value, "killed") ?? false };
 }
 
-const invalid = () => new BackendError("invalid_response", "De lokale server gaf een onverwacht antwoord. Probeer het opnieuw.");
+const invalid = () => new BackendError("invalid_response", "The local server sent an unexpected answer. Try again.");
 
 export function createTodayClient(req: Request, options: { available: boolean }): TodayBackend {
   const host = { host: true };
-  const unavailable = () => new BackendError("today_unavailable", "Deze versie van de lokale server kent Voor jou en Taken nog niet. Werk BonzaiWork bij.", 404);
+  const unavailable = () => new BackendError("today_unavailable", "This version of the local server does not have For you and Tasks yet. Update Bonzai.", 404);
   const guard = <T>(run: () => Promise<T>): Promise<T> => (options.available ? run() : Promise.reject(unavailable()));
   const post = (path: string, body: unknown = {}, timeoutMs?: number) => req(`${BASE}${path}`, { method: "POST", body, ...host, ...(timeoutMs ? { timeoutMs } : {}) });
   const todo = (value: unknown) => {

@@ -121,16 +121,15 @@ describe("the @ mention", () => {
 });
 
 describe("session choice", () => {
-  it("reads a stored choice defensively", () => {
-    expect(parseSessionChoice({ model: "m1", agent: "build" })).toEqual({ model: "m1", agent: "build" });
-    expect(parseSessionChoice({ model: 3, agent: "" })).toEqual({ model: null, agent: null });
-    expect(parseSessionChoice("m1")).toEqual({ model: null, agent: null });
-    expect(parseSessionChoice(null)).toEqual({ model: null, agent: null });
+  it("reads a stored choice defensively, and ignores an agent stored before there was one agent (V3-5)", () => {
+    expect(parseSessionChoice({ model: "m1", agent: "build" })).toEqual({ model: "m1" });
+    expect(parseSessionChoice({ model: 3 })).toEqual({ model: null });
+    expect(parseSessionChoice("m1")).toEqual({ model: null });
+    expect(parseSessionChoice(null)).toEqual({ model: null });
   });
 
-  it("drops a model or werkwijze that is no longer offered", () => {
-    const choice = { model: "gone", agent: "plan" };
-    expect(effectiveChoice(choice, [{ id: "m1" }], [{ id: "build" }])).toEqual({ model: null, agent: null });
-    expect(effectiveChoice({ model: "m1", agent: "plan" }, [{ id: "m1" }], null)).toEqual({ model: "m1", agent: "plan" });
+  it("drops a model that is no longer offered", () => {
+    expect(effectiveChoice({ model: "gone" }, [{ id: "m1" }])).toEqual({ model: null });
+    expect(effectiveChoice({ model: "m1" }, [{ id: "m1" }])).toEqual({ model: "m1" });
   });
 });

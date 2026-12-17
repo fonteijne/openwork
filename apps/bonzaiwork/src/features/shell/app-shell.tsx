@@ -35,16 +35,16 @@ function EngineBanner() {
   if (state === "ready") return null;
   if (state === "failed") {
     return (
-      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-red-3 px-4 py-2 text-xs font-semibold text-red-11">
+      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-danger-line bg-error-bg px-4 py-2 text-label text-danger">
         <span>{engine.error()}</span>
-        <button type="button" className="rounded-full px-2 py-0.5 underline underline-offset-2 hover:bg-red-11/10" onClick={() => engine.retry()}>
+        <button type="button" className="rounded-full px-2 py-0.5 underline underline-offset-2 hover:bg-danger-soft" onClick={() => engine.retry()}>
           {copy.boot.retry}
         </button>
       </div>
     );
   }
   return (
-    <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-electric-3 px-4 py-2 text-xs font-semibold text-electric-11">
+    <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-hairline bg-accent-soft px-4 py-2 text-label text-accent">
       <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
       {copy.boot.engineStarting}
     </div>
@@ -198,21 +198,22 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
       <div className="flex min-h-0 flex-1">
         {desktop ? (
           sidebarShown ? (
-            <aside className="flex w-64 shrink-0 flex-col" aria-label={copy.ui2.shell.sidebarLabel}>
+            <aside className="flex w-[var(--bw-sidebar-width)] shrink-0 flex-col" aria-label={copy.ui2.shell.sidebarLabel}>
               <Sidebar route={props.route} projectId={props.projectId} />
             </aside>
           ) : null
         ) : (
-          <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.ui2.shell.sidebarLabel} className="bg-shell pt-[env(safe-area-inset-top)]">
+          <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.ui2.shell.sidebarLabel} className="w-[min(88vw,var(--bw-sidebar-width))] bg-shell pt-[env(safe-area-inset-top)]">
             <Sidebar route={props.route} projectId={props.projectId} />
           </Sheet>
         )}
-        {/* The content card: inset from the window's right and bottom edge; edge to edge on phones. */}
+        {/* The white workspace (design system Shell): flat, a hairline outline, 16px corners, never a card on the
+            shell. Inset from the window's right and bottom edge; edge to edge on phones. */}
         <div
           data-content-card=""
           className={cn(
-            "flex min-w-0 flex-1 overflow-hidden bg-background sm:mb-2 sm:me-2 sm:rounded-window sm:shadow-card",
-            !sidebarShown && "sm:ms-2",
+            "@container/wsmain flex min-w-0 flex-1 overflow-hidden bg-canvas sm:mb-3 sm:me-3 sm:rounded-shell sm:border sm:border-line",
+            !sidebarShown && "sm:ms-3",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">

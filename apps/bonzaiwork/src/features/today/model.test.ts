@@ -38,7 +38,7 @@ describe("de focusregel", () => {
 
 describe("datums en tijden", () => {
   it("leest een datum en een afspraak zoals een mens ze zegt", () => {
-    expect(formatDay("2026-11-16")).toBe("ma 16 nov");
+    expect(formatDay("2026-11-16")).toBe("Mon 16 Nov");
     expect(formatDay("geen datum")).toBe("geen datum");
     expect(meetingTime(meeting)).toBe("10:20–11:20");
     expect(meetingTime({ ...meeting, allDay: true })).toBeNull();

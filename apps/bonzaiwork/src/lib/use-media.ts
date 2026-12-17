@@ -16,8 +16,8 @@ export function useMediaQuery(query: string): boolean {
 export const SMALL_UP = "(min-width: 640px)";
 /** ≥1280px: room for the sidecar next to the chat. */
 export const WIDE = "(min-width: 1280px)";
-/** ≥1024px: the sidebar is a column, not a drawer. */
-export const DESKTOP = "(min-width: 1024px)";
+/** ≥920px: the sidebar is a column; below it hides and the window bar's menu button opens it (design system Shell). */
+export const DESKTOP = "(min-width: 920px)";
 
 /**
  * The behavior for a script scroll: an explicit "smooth" overrides the CSS reduced-motion rule,

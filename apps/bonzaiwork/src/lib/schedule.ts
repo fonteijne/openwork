@@ -1,5 +1,6 @@
 import type { RoutineSchedule } from "~/backend/types";
 import { copy } from "~/copy";
+import { LOCALE } from "~/lib/format";
 
 /**
  * Routine schedules: next occurrences and a plain-Dutch description.
@@ -128,10 +129,10 @@ export function missedOccurrence(schedule: RoutineSchedule, after: number, now: 
 // Words
 // ---------------------------------------------------------------------------
 
-const DAY_NAMES = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
-const DAY_SHORT = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEKDAYS = [1, 2, 3, 4, 5];
-/** Monday first, the Dutch week. */
+/** Monday first (the ISO week). */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export function dayName(day: number): string {
@@ -148,15 +149,15 @@ function clock(hour: number, minute = 0): string {
 
 function listWords(words: string[]): string {
   if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} en ${words.at(-1)}`;
+  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 function daysPhrase(days: number[]): string {
   const sorted = WEEK_ORDER.filter((day) => days.includes(day));
-  if (sorted.length === 7) return "elke dag";
-  if (sorted.length === 5 && WEEKDAYS.every((day) => sorted.includes(day))) return "elke werkdag";
-  if (sorted.length === 2 && sorted.includes(0) && sorted.includes(6)) return "elk weekend";
-  return `elke ${listWords(sorted.map(dayName))}`;
+  if (sorted.length === 7) return "every day";
+  if (sorted.length === 5 && WEEKDAYS.every((day) => sorted.includes(day))) return "every weekday";
+  if (sorted.length === 2 && sorted.includes(0) && sorted.includes(6)) return "every weekend";
+  return `every ${listWords(sorted.map(dayName))}`;
 }
 
 function capitalize(text: string): string {
@@ -180,28 +181,28 @@ const onceFormatters = new Map<string, Intl.DateTimeFormat>();
 function onceFormatter(timezone: string): Intl.DateTimeFormat {
   let existing = onceFormatters.get(timezone);
   if (!existing) {
-    existing = new Intl.DateTimeFormat("nl-NL", { timeZone: timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    existing = new Intl.DateTimeFormat(LOCALE, { timeZone: timezone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     onceFormatters.set(timezone, existing);
   }
   return existing;
 }
 
 /**
- * "Elke werkdag om 09:00", "Elke 2 uur tussen 09:00 en 17:00 op werkdagen",
- * "Eenmalig op di 4 nov om 10:00". Names the zone only when it is not the
+ * "Every weekday at 09:00", "Every 2 hours between 09:00 and 17:00 on weekdays",
+ * "Once on Tue 4 Nov at 10:00". Names the zone only when it is not the
  * device's own.
  */
 export function describeSchedule(schedule: RoutineSchedule, deviceZone = localTimezone()): string {
   const zone = schedule.timezone === deviceZone ? "" : ` (${schedule.timezone.replace(/_/g, " ")})`;
   if (schedule.kind === "once") {
     const at = onceFormatter(schedule.timezone).format(schedule.at);
-    return `Eenmalig op ${at.replace(",", " om")}${zone}`;
+    return `Once on ${at.replace(",", " at")}${zone}`;
   }
-  if (schedule.kind === "daily") return `Elke dag om ${clock(schedule.hour, schedule.minute)}${zone}`;
-  if (schedule.kind === "weekly") return `${capitalize(daysPhrase(schedule.daysOfWeek))} om ${clock(schedule.hour, schedule.minute)}${zone}`;
+  if (schedule.kind === "daily") return `Every day at ${clock(schedule.hour, schedule.minute)}${zone}`;
+  if (schedule.kind === "weekly") return `${capitalize(daysPhrase(schedule.daysOfWeek))} at ${clock(schedule.hour, schedule.minute)}${zone}`;
   const every = copy.routines.everyHours(schedule.everyHours);
-  const window = schedule.startHour === 0 && schedule.endHour === 24 ? "" : ` tussen ${clock(schedule.startHour)} en ${clock(schedule.endHour)}`;
+  const window = schedule.startHour === 0 && schedule.endHour === 24 ? "" : ` between ${clock(schedule.startHour)} and ${clock(schedule.endHour)}`;
   const phrase = daysPhrase(schedule.daysOfWeek);
-  const days = phrase === "elke dag" ? "" : phrase === "elke werkdag" ? " op werkdagen" : ` op ${phrase.replace(/^elke? /, "")}`;
+  const days = phrase === "every day" ? "" : phrase === "every weekday" ? " on weekdays" : ` on ${phrase.replace(/^every /, "")}`;
   return `${every}${window}${days}${zone}`;
 }

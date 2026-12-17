@@ -30,10 +30,10 @@ export function linkHost(url: string): string {
   }
 }
 
-/** A new link from the dialog's input; throws the Dutch sentence the dialog shows. */
+/** A new link from the dialog's input; throws the sentence the dialog shows. */
 export function createLink(input: { title: string; url: string }, id: string, now: number): ProjectLink {
   const url = normalizeLinkUrl(input.url);
-  if (!url) throw new BackendError("invalid_url", "Dit is geen geldige link. Gebruik een webadres dat begint met https://.", 400);
+  if (!url) throw new BackendError("invalid_url", "This is not a valid link. Use a web address that starts with https://.", 400);
   const title = input.title.trim().replace(/\s+/g, " ") || linkHost(url);
   return { id, title, url, addedAt: now };
 }

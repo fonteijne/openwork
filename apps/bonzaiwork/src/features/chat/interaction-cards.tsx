@@ -92,6 +92,7 @@ export function PermissionCard(props: PermissionCardProps) {
       testId="permission-card"
       label={copy.permission.title}
       decision
+      kind="approval"
       icon={<ShieldQuestion />}
       title={action}
       chip={fileLike ? first : undefined}

@@ -664,7 +664,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       reasoning: "Eerst de aangifte zelf, dan de in- en verkoopboeken van juli tot en met september naast elkaar leggen.",
       tools: [
         { tool: "read", input: { filePath: "administratie/btw-q3-concept.pdf" }, ms: 1_200 },
-        { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.xlsx" }, error: "Bestand is beveiligd met een wachtwoord", ms: 400 },
+        { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.xlsx" }, error: "The file is protected with a password", ms: 400 },
         { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.csv" }, ms: 900 },
         { tool: "read", input: { filePath: "administratie/verkoopboek-2026-q3.csv" }, ms: 800 },
       ],
@@ -760,7 +760,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     { name: "mailchimp", kind: "remote", target: "https://mcp.mailchimp.example", enabled: false, status: "disabled", error: null, scope: "project" },
   ];
   base.connections[finance] = [
-    { name: "bestanden-zoeker", kind: "local", target: "npx -y @modelcontextprotocol/server-filesystem ~/Administratie", enabled: true, status: "failed", error: "Het programma stopte direct na het starten.", scope: "project" },
+    { name: "bestanden-zoeker", kind: "local", target: "npx -y @modelcontextprotocol/server-filesystem ~/Administratie", enabled: true, status: "failed", error: "The program stopped right after it started.", scope: "project" },
   ];
   base.runModes[offertes] = "default";
   base.runModes[finance] = "approve";
@@ -798,7 +798,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   // The missed run sits on the schedule's last 09:00 on a weekday, so the row's time matches its sentence.
   const inboxMissed: RoutineRun = { id: "run-inbox-2", routineId: "r-inbox", trigger: "scheduled", status: "skipped", skippedReason: "app_closed", chatId: null, scheduledAt: lastOccurrence(inbox, now), startedAt: null, finishedAt: null, error: null };
   const inboxOk: RoutineRun = { id: "run-inbox-1", routineId: "r-inbox", trigger: "scheduled", status: "succeeded", skippedReason: null, chatId: "c-faq", scheduledAt: now - 2 * DAY, startedAt: now - 2 * DAY, finishedAt: now - 2 * DAY + 2 * MIN, error: null };
-  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: "Het model Mistral Large 3 is niet beschikbaar voor de key van dit project." };
+  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: "The model Mistral Large 3 is not available for this project's access code." };
   base.routines = [
     { brains: [], id: "r-week", projectId: offertes, name: "Weekoverzicht offertes", prompt: "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot.", model: null, schedule: weekly, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(weekly, now), lastRun: weekRun, createdAt: now - 30 * DAY, updatedAt: now - 30 * DAY },
     { brains: [], id: "r-inbox", projectId: service, name: "Dagelijkse samenvatting klantvragen", prompt: "Vat de nieuwe tickets van gisteren samen: aantallen per onderwerp, en de drie vragen die het snelst antwoord nodig hebben.", model: "claude-haiku-5-5", schedule: inbox, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(inbox, now), lastRun: inboxMissed, createdAt: now - 60 * DAY, updatedAt: now - 10 * DAY },

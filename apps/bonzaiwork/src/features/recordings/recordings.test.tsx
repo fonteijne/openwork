@@ -113,7 +113,7 @@ describe("Opnames", () => {
 
   it("does not double the word Opname in the started session's title", () => {
     expect(copy.ui2.global.recording.sessionTitle("Opname van het weekoverleg")).toBe("Opname van het weekoverleg");
-    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg met een klant")).toBe("Opname: Prijsoverleg met een klant");
+    expect(copy.ui2.global.recording.sessionTitle("Prijsoverleg met een klant")).toBe("Meeting: Prijsoverleg met een klant");
   });
 
   it("cannot start a session from a recording without a project", async () => {

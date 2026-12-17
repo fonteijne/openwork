@@ -116,20 +116,20 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   conflict: {
     on: "personal",
     // Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31).
-    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], errorCode: "conflict", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
+    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], errorCode: "conflict", error: "You and someone else changed the same thing. Nothing is lost; choose how to go on." },
   },
   // The same codes as the server (B1.3); `error` is the server's sentence, which the app only shows behind "Technische details".
   offline: { on: "shared", patch: { state: "offline", errorCode: "offline", error: SHARED_LAYER_MESSAGES.offline } },
   // A changed key the server could not check (`errorData` stays null, G96).
   fout: { on: "shared", patch: { ...hostChanged(DEMO_HOST_KEYS), errorData: null } },
-  instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
+  instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "The settings of this team knowledge were changed outside Bonzai. Updating stopped; choose Repair." } },
   // Something like a password in Mijn agent's notes: the card offers "Vraag de agent" (A67, G10).
   geheim: {
     on: "personal",
     patch: {
       state: "error", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", fixInNotes: true, errorCode: "secret",
       errorData: { secrets: [{ path: "30 Resources/Klantmails.md" }] },
-      error: "Niet gedeeld: 30 Resources/Klantmails.md (een sleutel, regel 4) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.",
+      error: "Not shared: 30 Resources/Klantmails.md (line 4) seems to contain a password or key. Remove it and try again.",
     },
   },
   // A server that presents itself with another key (G96): `sleutel` for the team knowledge of "Offertes 2026",
@@ -357,7 +357,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
 
   const brain = (projectId: string) => {
     const found = state.brains[projectId];
-    if (!found) throw new BackendError("brain_not_found", "Dit project is geen brein.", 404);
+    if (!found) throw new BackendError("brain_not_found", "This project has no notes of its own.", 404);
     return found;
   };
   const view = (projectId: string): BrainStatus => {
@@ -534,12 +534,12 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(700);
       const name = url.replace(/\.git$/, "").split(/[/:]/).filter(Boolean).at(-1) ?? "";
       if (!/^(https?:\/\/|git@|ssh:\/\/)/.test(url.trim()) || !name) return { ok: false, sshUrl: null, name: null, problem: "link", message: "", host: null };
-      if (url.includes("geen-toegang")) return { ok: false, sshUrl: url, name, problem: "no_access", message: "Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat.", host: null };
+      if (url.includes("geen-toegang")) return { ok: false, sshUrl: url, name, problem: "no_access", message: "Your account has no access to this team knowledge. Ask your admin to add you.", host: null };
       // A server that presents itself with another key than BonzaiWork knows: no way to confirm it while adding (G96).
       if (url.includes("veranderd")) return { ok: false, sshUrl: url, name, problem: "host_changed", message: "De server meldt zich anders dan eerst.", host: null };
-      if (url.includes("vergrendeld")) return { ok: false, sshUrl: url, name, problem: "key_locked", message: "Je SSH-sleutel is vergrendeld. Ontgrendel hem in je sleutelhanger of voeg hem toe met ssh-add.", host: null };
+      if (url.includes("vergrendeld")) return { ok: false, sshUrl: url, name, problem: "key_locked", message: "Your access to the team server is locked on this computer. Ask your admin to unlock it.", host: null };
       if (!/gitlab\.com|github\.com/.test(url) && !state.verified[`host:${url.split("/")[2] ?? url}`]) {
-        return { ok: false, sshUrl: url, name, problem: "host_unknown", message: "De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem.", host: { name: url.split("/")[2] ?? url, fingerprints: ["256 SHA256:Gm8Kp2c7yQ0iXv1sTbL4N9dWfE3hJ6aR5uZoP8qYwC0 (ED25519)"] } };
+        return { ok: false, sshUrl: url, name, problem: "host_unknown", message: "The team server is not known on this computer yet. Check its code and confirm it.", host: { name: url.split("/")[2] ?? url, fingerprints: ["256 SHA256:Gm8Kp2c7yQ0iXv1sTbL4N9dWfE3hJ6aR5uZoP8qYwC0 (ED25519)"] } };
       }
       return { ok: true, sshUrl: url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git"), name, empty: /leeg|nieuw/i.test(url) };
     },
@@ -576,7 +576,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       const project = input.projectPath(projectId);
       const personal = listedPersonal();
-      if (project === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet meer.", 404);
+      if (project === null) throw new BackendError("workspace_not_found", "This project no longer exists.", 404);
       if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
       if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
@@ -605,9 +605,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       // Like the server: one personal brain, and registering the one that is already it changes nothing.
       if (listedPersonal() === projectId) return view(projectId);
-      if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
+      if (listedPersonal()) throw new BackendError("personal_exists", "You already have My agent.", 409);
       const path = input.projectPath(projectId);
-      if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
+      if (path === null) throw new BackendError("workspace_not_found", "This project does not exist.", 404);
       state.brains[projectId] = base(Date.now(), path, "personal", null);
       state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], created: [], mine: true, kind: null }];
       save();
@@ -761,7 +761,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     dreaming: async () => dreamingView(),
     async setDreaming(enabled) {
       await later();
-      if (switchState === "dromen-slot") throw new BackendError("dreaming_killed", "Dromen is uitgezet voor deze installatie.", 409);
+      if (switchState === "dromen-slot") throw new BackendError("dreaming_killed", "Dreaming is turned off for this installation.", 409);
       state.dreaming = { enabled, coveredUntil: state.dreaming?.coveredUntil ?? null };
       save();
       return dreamingView();
@@ -815,7 +815,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       return viewShare(found);
     },
     offerShare(projectId, chatId, offer) {
-      if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
+      if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "This project has no team knowledge. Tell the user they can add it in the project settings.", 409);
       // A line the team's file already has is not added again: a second share from the same chat leaves the Index as it is (U7).
       const notes = offer.notes.flatMap((note): ShareNote[] => {
         const previous = layerText(projectId, note.path);
