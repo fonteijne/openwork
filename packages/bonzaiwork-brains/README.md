@@ -310,6 +310,12 @@ pnpm --filter @bonzaiwork/brains template:pull:personal
 
 Wat de app ermee doet:
 
+- Is de map van het persoonlijke brein buiten BonzaiWork weggegooid of hernoemd, dan begint het brein bij de
+  volgende start van de app opnieuw met het sjabloon. De server maakt de map dan zelf opnieuw aan, leeg op de
+  werkmappen van de projecten (`10 Projects/`) na; alleen in zo'n map (verborgen bestanden zoals `.DS_Store` tellen
+  niet mee) schrijft de app het sjabloon. Staat er nog iets anders in, dan blijft de map zoals hij is: een
+  sjabloonbestand dat de gebruiker weggooide, komt niet terug. De geschiedenis blijft staan en legt bij het
+  eerstvolgende vastleggen vast dat de oude notities weg zijn; de hubs van de projecten komen niet vanzelf terug.
 - In elke chat, in elk project, gaan `AGENTS.md`, `_meta/voorkeuren.md`, `SOUL.md` en
   `USER.md` van het persoonlijke brein mee, in die volgorde en samen hooguit 32 KiB; wat groeit staat achteraan en
   wordt als eerste ingekort. Erboven staat dat paden daarin paden in het persoonlijke brein zijn (buiten

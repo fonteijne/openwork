@@ -750,8 +750,26 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     else void reloadFoldersWhenQuiet();
   }
 
-  /** Starts a brain from its record; the record's path is never changed (contract B5). A shared layer is linked into its werkmap. */
+  /**
+   * The folder of the personal brain was removed or renamed outside BonzaiWork (Finder): the server made it anew at
+   * its start, empty but for the werkmappen of the projects. It begins again with the template. A folder that still
+   * holds something stays as it is: a template file the user threw away does not come back. Hidden entries
+   * (`.DS_Store`) do not count.
+   */
+  async function beginAgainWhenGone(root: string): Promise<void> {
+    if (host?.readOnly) return;
+    const entries = await readdir(root).catch((): string[] => []);
+    if (entries.some((name) => name !== PROJECTS_FOLDER && !name.startsWith("."))) return;
+    const template = await applyTemplate(root, "personal");
+    log("info", "personal brain folder was gone: begun again with the template", { template: template.template });
+  }
+
+  /**
+   * Starts a brain from its record; the record's path is never changed (contract B5). A shared layer is linked into
+   * its werkmap; a personal brain whose folder is gone begins again (`beginAgainWhenGone`).
+   */
   async function activate(record: BrainRecord, checkedOut?: ReadonlyMap<string, string>): Promise<BrainSync> {
+    if (record.kind === "personal") await beginAgainWhenGone(record.path).catch((error: unknown) => log("warn", "personal brain not begun again with the template", { brain: record.id, error: String(error) }));
     const sync = syncFor(record, checkedOut);
     syncs.set(record.id, sync);
     activity.refresh();

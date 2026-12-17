@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { appendFile, chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -936,6 +936,39 @@ test("G82: een onleesbare brains.json bij het starten: de laatste goede versie, 
   await hooks.start(host);
   const listed = await call("/bonzaiwork/brains");
   expect(listed.body).toMatchObject({ storage: [{ file: "brains.json", code: "restored" }], brains: [expect.objectContaining({ workspaceId: "ws_mijn" })] });
+}, 20_000);
+
+/** The app starts again: the server first makes the folder of every workspace anew (`ensureLocalWorkspaceFiles`), then the brains start. */
+async function restart(host: FakeHost): Promise<void> {
+  hooks.stop();
+  for (const entry of host.workspaceList) await mkdir(entry.path, { recursive: true });
+  hooks = createBrainsServerHooks({ stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50, environment: { PATH: process.env.PATH ?? "", HOME: world.root } });
+  await hooks.start(host);
+}
+
+test("de map van Mijn agent is buiten BonzaiWork hernoemd of weggegooid: bij de volgende start begint hij opnieuw met het sjabloon", async () => {
+  const { host, personal } = await personalWorld([{ id: "ws_acme", path: (root) => join(root, PROJECTS_FOLDER, "Acme") }]);
+  await writeFile(join(personal, "Eigen notitie.md"), "# Van mij\n");
+  const template = await readFile(join(personal, "AGENTS.md"), "utf8");
+  await rename(personal, `${personal} oud`);
+  // Finder may leave its own file in the folder the server made anew.
+  await mkdir(personal);
+  await writeFile(join(personal, ".DS_Store"), "");
+  await restart(host);
+  expect(await readFile(join(personal, "AGENTS.md"), "utf8")).toBe(template);
+  expect(existsSync(join(personal, "_system", "Registry.md"))).toBe(true);
+  expect(existsSync(join(personal, "Eigen notitie.md"))).toBe(false);
+  // The renamed folder is the user's own copy: untouched.
+  expect(existsSync(join(`${personal} oud`, "Eigen notitie.md"))).toBe(true);
+  expect((await call("/bonzaiwork/brains")).body).toMatchObject({ brains: [expect.objectContaining({ workspaceId: "ws_mijn", status: expect.objectContaining({ kind: "personal", error: null }) })] });
+}, 20_000);
+
+test("een map van Mijn agent waar nog iets in staat blijft bij een start zoals hij is: een weggegooid sjabloonbestand komt niet terug", async () => {
+  const { host, personal } = await personalWorld([]);
+  await rm(join(personal, "CLAUDE.md"));
+  await restart(host);
+  expect(existsSync(join(personal, "CLAUDE.md"))).toBe(false);
+  expect(existsSync(join(personal, "AGENTS.md"))).toBe(true);
 }, 20_000);
 
 test("G89: kan shares.json bij het starten niet gelezen worden, dan zegt de lijst dat er in deze looptijd niets van de deelkaarten bewaard wordt", async () => {
