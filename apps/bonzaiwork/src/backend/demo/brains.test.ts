@@ -70,7 +70,7 @@ describe("demo: het persoonlijke brein", () => {
   it("ontstaat in de lege demo door een project te registreren, en dan telt hij", async () => {
     const backend = demo(true);
     const made = await backend.projects.createPersonal(personalInput("Mijn agent"));
-    await backend.brains.register(made.id, { kind: "personal" });
+    await backend.brains.register(made.id);
     expect((await backend.brains.list()).brains.map((brain) => [brain.projectId, brain.status.kind])).toEqual([[made.id, "personal"]]);
     expect((await backend.brains.harness()).personalId).toBe(made.id);
   });
@@ -78,12 +78,12 @@ describe("demo: het persoonlijke brein", () => {
   it("weigert een tweede, laat het eerste ongemoeid bij nogmaals registreren, en kent geen project dat niet bestaat", async () => {
     const backend = demo(true);
     const first = await backend.projects.createPersonal(personalInput("Mijn agent"));
-    await backend.brains.register(first.id, { kind: "personal" });
-    await backend.brains.register(first.id, { kind: "personal" });
+    await backend.brains.register(first.id);
+    await backend.brains.register(first.id);
     const other = await backend.projects.createPersonal(personalInput("Ander"));
-    expect(await backend.brains.register(other.id, { kind: "personal" }).catch((error: unknown) => error)).toMatchObject({ code: "personal_exists" });
+    expect(await backend.brains.register(other.id).catch((error: unknown) => error)).toMatchObject({ code: "personal_exists" });
     expect((await backend.brains.list()).brains.filter((brain) => brain.status.kind === "personal")).toHaveLength(1);
-    expect(await demo(true).brains.register("p-bestaat-niet", { kind: "personal" }).catch((error: unknown) => error)).toMatchObject({ code: "workspace_not_found" });
+    expect(await demo(true).brains.register("p-bestaat-niet").catch((error: unknown) => error)).toMatchObject({ code: "workspace_not_found" });
   });
 });
 
@@ -155,7 +155,7 @@ describe("demo: een project is een werkmap in Mijn agent", () => {
     const backend = demo(true);
     const agent = await backend.projects.createPersonal(personalInput("Mijn agent"));
     expect(agent.path).toBe(KNOWN_PERSONAL);
-    await backend.brains.register(agent.id, { kind: "personal" });
+    await backend.brains.register(agent.id);
     const first = await backend.projects.create(project("Offertes"));
     expect(first.path).toBe(`${KNOWN_PERSONAL}/10 Projects/Offertes`);
   });
@@ -304,7 +304,7 @@ describe("demo: de gedeelde laag", () => {
     const stray = await empty.projects.createPersonal(personalInput("Los"));
     expect(await empty.brains.addShared(stray.id, SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "personal_missing", status: 409 });
     const agent = await empty.projects.createPersonal(personalInput("Mijn agent"));
-    await empty.brains.register(agent.id, { kind: "personal" });
+    await empty.brains.register(agent.id);
     expect(await empty.brains.addShared(stray.id, SSH("x")).catch((error: unknown) => error)).toMatchObject({ code: "not_a_project_folder" });
   });
 

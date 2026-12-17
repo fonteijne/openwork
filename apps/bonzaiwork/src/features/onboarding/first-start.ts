@@ -35,7 +35,7 @@ export async function ensurePersonalBrain(backend: Backend, allowedModels: strin
         // Like every new project: the preferred models only.
         allowedModels,
       }));
-    await backend.brains.register(project.id, { kind: "personal" });
+    await backend.brains.register(project.id);
     return project.id;
   } catch (failure) {
     // The settings the usual message points to are behind this screen: say what is true here instead.

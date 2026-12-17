@@ -170,7 +170,7 @@ describe("De eerste start", () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
     let registrations = 0;
-    await render({ ...backend, brains: { ...backend.brains, register: async (projectId, input) => { registrations += 1; await held; return backend.brains.register(projectId, input); } } });
+    await render({ ...backend, brains: { ...backend.brains, register: async (projectId) => { registrations += 1; await held; return backend.brains.register(projectId); } } });
     type(field("project-name"), "Offertes");
     type(field("litellm-key-input"), GOOD_KEY);
     await begin();
@@ -216,10 +216,10 @@ describe("De eerste start", () => {
       ...backend,
       brains: {
         ...backend.brains,
-        register: async (projectId, input) => {
+        register: async (projectId) => {
           attempts += 1;
           if (attempts === 1) throw new BackendError("starting", "BonzaiWork is nog aan het opstarten. Probeer het zo opnieuw.", 503);
-          return backend.brains.register(projectId, input);
+          return backend.brains.register(projectId);
         },
       },
     });

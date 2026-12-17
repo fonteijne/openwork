@@ -930,7 +930,7 @@ export interface Backend {
      */
     job(jobId: string, signal?: AbortSignal): Promise<CloneJob>;
     /** Makes Mijn agent the personal brain, in its folder. A project gets a shared layer through `addShared`. */
-    register(projectId: string, input: { kind: "personal" }): Promise<BrainStatus>;
+    register(projectId: string): Promise<BrainStatus>;
     /** personal: refused. project: the shared layer goes (the clone is deleted); the project and the werkmap stay. */
     unregister(projectId: string): Promise<void>;
     /** Other brains this project consults without asking (plan §5.2); the server answers for them. */

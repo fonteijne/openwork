@@ -337,7 +337,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
         await wait(500);
       }
     },
-    register: async (projectId, input) => requireStatus(await req(brain(projectId), { method: "PUT", body: input, ...host })),
+    register: async (projectId) => requireStatus(await req(brain(projectId), { method: "PUT", body: { kind: "personal" }, ...host })),
     unregister: async (projectId) => void (await req(brain(projectId), { method: "DELETE", ...host })),
     reads: async (projectId) => strings(field(await req(`${brain(projectId)}/reads`), "brains")),
     setReads: async (projectId, brains) => strings(field(await req(`${brain(projectId)}/reads`, { method: "PUT", body: { brains }, ...host }), "brains")),
