@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
+import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";

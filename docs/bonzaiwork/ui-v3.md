@@ -53,7 +53,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | klaar |
 | 2 | Engels en de naam Bonzai | klaar |
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
-| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: de kop van de sessie staat |
+| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: kop, gesprek en beslissingen staan |
 | 5 | De andere schermen en de staten zonder ontwerp | – |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
 
@@ -96,3 +96,14 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   daar de weg om die toe te voegen, en in My agent niets. Net als in het ontwerp zijn "Make a copy", de uitvoermodus (die
   staat in de instellingen van het project) en de keuze van agent (V3-5) uit het menu. De tabbladen Answer en Sources
   zijn weg: de bronnen komen in de Worked-regel van elk antwoord (stap 4b).
+- **Het gesprek (stap 4b).** De vraag is een warm blok dat bovenaan blijft staan zolang het antwoord gelezen wordt, met
+  een schaduw alleen als hij vastzit; zonder "You" en zonder tijd. Kopiëren, verder in een kopie, terugdraaien en een
+  routine maken staan in een kleine werkbalk op de onderrand, bij hover: het ontwerp heeft ze niet, maar ze hebben geen
+  andere plek. Een antwoord staat in de volgorde waarin het gebeurde: elke reeks stappen is een Worked-regel met de
+  bronnen als chips, met de tekst ertussen. Live staan de stappen op een blauwe lijn, en een cursor volgt de tekst
+  zolang de agent schrijft, niet als hij op jou wacht. Elk antwoord eindigt met één voettekst "Copy · 14:04", met "Try
+  another model" erbij. De leeskolom (720, 780 of 840px) volgt de breedte van het chatpaneel, niet die van het venster.
+- **Beslissingen (stap 4c).** De toestemming en de vraag staan in het gesprek, aan het eind van hun antwoord, niet meer
+  boven de composer; een nieuwe beslissing brengt de pagina daarheen. ⏎ en esc werken op de kaart zoals voorheen, maar
+  de knoppen tonen de toetsen niet meer, zoals in het ontwerp. Een optie die eindigt op "(Recommended)" of
+  "(Aanbevolen)" krijgt het label "Recommended".

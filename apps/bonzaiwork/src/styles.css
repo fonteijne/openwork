@@ -96,6 +96,11 @@
   --diff-del-bg: rgba(185, 37, 37, 0.07);
   --diff-add-bg: rgba(18, 133, 71, 0.08);
   --retry-ink: #9a5b13;
+  /* The Worked log and the live trace (WorkedTrace, StreamingTrace): a 2px rule on a faint warm fill, not a card. */
+  --trace-fill: rgba(247, 245, 241, 0.65);
+  --trace-rule: rgba(36, 36, 36, 0.14);
+  --trace-live-rule: rgba(0, 0, 210, 0.24);
+  --source-hover-bg: #fafaff;
 
   /* Borders: ink hairlines at low alpha. */
   --ds-border-hairline: rgba(36, 36, 36, 0.07);
@@ -277,6 +282,10 @@
   --diff-del-bg: rgba(255, 143, 134, 0.1);
   --diff-add-bg: rgba(95, 207, 152, 0.1);
   --retry-ink: #e9b36b;
+  --trace-fill: rgba(255, 250, 240, 0.035);
+  --trace-rule: rgba(255, 250, 240, 0.16);
+  --trace-live-rule: rgba(163, 163, 255, 0.4);
+  --source-hover-bg: rgba(163, 163, 255, 0.08);
 
   --ds-border-hairline: rgba(255, 250, 240, 0.08);
   --ds-border-card: rgba(255, 250, 240, 0.11);
@@ -461,6 +470,10 @@
   --color-diff-del-bg: var(--diff-del-bg);
   --color-diff-add-bg: var(--diff-add-bg);
   --color-retry: var(--retry-ink);
+  --color-trace: var(--trace-fill);
+  --color-trace-rule: var(--trace-rule);
+  --color-trace-live: var(--trace-live-rule);
+  --color-source-hover: var(--source-hover-bg);
   --color-hairline: var(--ds-border-hairline);
   --color-line: var(--ds-border-card);
   --color-control-line: var(--ds-border-control);
@@ -884,6 +897,18 @@
   50% { opacity: 0; }
 }
 .bw-cursor { animation: bw-blink 0.9s steps(1) infinite; }
+/* The stream cursor (StreamingTrace): a 2px blue bar after the last words while a reply streams. */
+.bw-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+.bw-streaming > :is(ul, ol):last-child > li:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 15px;
+  margin-inline-start: 3px;
+  vertical-align: -2px;
+  background: var(--blue);
+  animation: bw-blink 0.9s steps(1) infinite;
+}
 @keyframes bw-spin { to { transform: rotate(360deg); } }
 .bw-spin { animation: bw-spin 950ms linear infinite; transform-origin: 50% 50%; }
 
@@ -948,7 +973,9 @@
   /* A running dot stays a solid dot, the cursor solid, the arc still; the word next to it carries the state. */
   .bw-pulse,
   .bw-cursor,
-  .bw-spin {
+  .bw-spin,
+  .bw-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+  .bw-streaming > :is(ul, ol):last-child > li:last-child::after {
     animation: none;
     opacity: 1;
   }

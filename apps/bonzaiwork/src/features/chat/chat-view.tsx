@@ -97,9 +97,34 @@ const EMPTY: Message[] = [];
 
 const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
-/** The column the session's words sit in (spec §10.1). */
-const COLUMN = "mx-auto w-full max-w-[52rem]";
-const GUTTER = "px-4 sm:px-8";
+/**
+ * The reading column (design-system/components/AssistantMessage): 720px of text, 780px from a 900px pane and
+ * 840px from 1120px, with 40px either side (18px in a pane narrower than 520px). The composer takes the same width.
+ */
+const COLUMN = "mx-auto w-full max-w-[var(--ds-t-measure)] @min-[900px]/wsmain:max-w-[var(--bw-reading-wide)] @min-[1120px]/wsmain:max-w-[var(--bw-reading-xl)]";
+const GUTTER = "px-10 @max-[520px]/wsmain:px-[18px]";
+
+/** A question and its reply: the question sticks to the top while its reply is read. */
+type Exchange = { key: string; user: Message | null; turn: Extract<Item, { kind: "turn" }> | null };
+
+function toExchanges(items: readonly Item[]): Exchange[] {
+  const out: Exchange[] = [];
+  for (const item of items) {
+    const last = out.at(-1);
+    if (item.kind === "user") out.push({ key: item.message.id, user: item.message, turn: null });
+    else if (last && !last.turn) last.turn = item;
+    else out.push({ key: item.key, user: null, turn: item });
+  }
+  return out;
+}
+
+/** The question that sticks at the top gets its lift shadow only while stuck (design-system/components/UserPrompt). */
+function markStuckQuestions(scroller: HTMLElement) {
+  const top = scroller.getBoundingClientRect().top;
+  for (const question of scroller.querySelectorAll<HTMLElement>('[data-role="user"]')) {
+    question.toggleAttribute("data-stuck", scroller.scrollTop > 12 && question.getBoundingClientRect().top <= top + 13);
+  }
+}
 
 /**
  * The narrowest session area that fits the document panel beside the answer: the session column keeps
@@ -284,6 +309,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const allItems = useMemo(() => toItems(messages), [messages]);
   const revertId = revertAt >= 0 ? (chat?.revertMessageId ?? null) : null;
   const items = useMemo(() => (revertId ? itemsBefore(allItems, revertId) : allItems), [allItems, revertId]);
+  const exchanges = useMemo(() => toExchanges(items), [items]);
   const running = chat?.status === "running" || chat?.status === "waiting";
   // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
   // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
@@ -394,6 +420,13 @@ export function SessionView(props: { project: Project; chatId: string }) {
     else offerJump(!atBottom());
   };
 
+  // A new decision stands at the end of the reply (design-system/components/ApprovalCard): the page goes there,
+  // so it is never out of view. On opening, the open goal decides (a waiting session follows its end anyway).
+  const decisionId = permissions?.[0]?.id ?? questions?.[0]?.id ?? null;
+  useLayoutEffect(() => {
+    if (decisionId && goal.current !== "open") goal.current = "follow";
+  }, [decisionId]);
+
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
@@ -413,6 +446,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const onScroll = () => {
     const element = scroller.current;
+    if (element) markStuckQuestions(element);
     if (!element || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     const target = held(element);
@@ -680,12 +714,57 @@ export function SessionView(props: { project: Project; chatId: string }) {
       }
     />
   );
+  // The open decision stands in the conversation, at the end of its reply (design-system/components/ApprovalCard, ClarifyCard).
+  const decisionCard =
+    permission && isBrainRead(permission) ? (
+      <BrainPermissionCard
+        key={permission.id}
+        projectId={project.id}
+        request={permission}
+        messages={messages}
+        onReply={async (reply) => {
+          try {
+            await backend.interactions.replyPermission(project.id, props.chatId, permission.id, reply);
+            runtime.dropPermission(props.chatId, permission.id);
+            void refreshAttention();
+          } catch (failure) {
+            toast(errorText(failure), { tone: "error" });
+          }
+        }}
+      />
+    ) : permission ? (
+      <PermissionCard
+        key={permission.id}
+        projectId={project.id}
+        request={permission}
+        autoFocus
+        inPage
+        onDone={() => {
+          runtime.dropPermission(props.chatId, permission.id);
+          void refreshAttention();
+          composer.current?.focus();
+        }}
+      />
+    ) : question ? (
+      <QuestionCard
+        key={question.id}
+        projectId={project.id}
+        request={question}
+        autoFocus
+        inPage
+        onDone={() => {
+          runtime.dropQuestion(props.chatId, question.id);
+          void refreshAttention();
+          composer.current?.focus();
+        }}
+      />
+    ) : null;
   const panel = opened ? <DocumentPanel project={project} chatId={props.chatId} path={opened} onClose={closeProjectFile} draft={drafts.has(opened)} /> : null;
 
   return (
     <div ref={root} className="flex h-full min-h-0" data-testid="session-view">
       <div
-        className={cn("relative flex min-w-0 flex-1 flex-col", panel && inlinePanel ? "min-w-[28rem]" : null)}
+        className={cn("@container/wsmain relative flex min-w-0 flex-1 flex-col", panel && inlinePanel ? "min-w-[28rem]" : null)}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
@@ -791,8 +870,10 @@ export function SessionView(props: { project: Project; chatId: string }) {
             style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
+            {/* A soft fade at the top: what scrolls up passes under it, the stuck question stays above it. */}
+            <div aria-hidden="true" className="pointer-events-none sticky top-0 z-[5] -mb-8 h-8 bg-linear-to-b from-canvas from-50% to-transparent" />
             <div ref={content} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages">
+              <div className={cn(COLUMN, "flex flex-col gap-12 pt-7 @max-[520px]/wsmain:pt-5")} data-testid="chat-messages">
                 {messagesLoading ? (
                   <div className="flex flex-col gap-4" aria-busy="true">
                     <Skeleton className="h-4 w-24" />
@@ -805,34 +886,40 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 ) : messagesFailed ? (
                   loadError
                 ) : (
-                  items.map((item) =>
-                    item.kind === "user" ? (
-                      <UserMessage
-                        key={item.message.id}
-                        message={item.message}
-                        author={text.you}
-                        pending={item.message.id.startsWith("local-")}
-                        optimistic={isOptimistic(item.message)}
-                        onFork={() => void fork(item.message)}
-                        onRevert={running ? undefined : () => void revert(item.message)}
-                        onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
-                      />
-                    ) : (
-                      <div key={item.key} className="flex flex-col gap-3">
-                        <AssistantTurn
-                          messages={item.messages}
-                          live={item.key === liveTurn}
-                          stopped={stoppedTurns.includes(item.key)}
-                          projectId={project.id}
-                          actions={turnActions}
-                          openedFile={opened}
+                  exchanges.map((exchange, index) => (
+                    <section key={exchange.key} className="flex flex-col gap-3">
+                      {exchange.user ? (
+                        <UserMessage
+                          message={exchange.user}
+                          pending={exchange.user.id.startsWith("local-")}
+                          optimistic={isOptimistic(exchange.user)}
+                          onFork={() => exchange.user && void fork(exchange.user)}
+                          onRevert={running ? undefined : () => exchange.user && void revert(exchange.user)}
+                          onRoutine={backend.capabilities.routines ? () => setRoutineFrom(exchange.user) : undefined}
                         />
-                        {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
-                      </div>
-                    ),
-                  )
+                      ) : null}
+                      {exchange.turn ? (
+                        <>
+                          <AssistantTurn
+                            messages={exchange.turn.messages}
+                            live={exchange.turn.key === liveTurn}
+                            writing={exchange.turn.key === liveTurn && chat.status === "running"}
+                            stopped={stoppedTurns.includes(exchange.turn.key)}
+                            projectId={project.id}
+                            actions={turnActions}
+                            openedFile={opened}
+                          />
+                          {exchange.turn.key === liveTurn ? null : (shareLines[turns.indexOf(exchange.turn)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                        </>
+                      ) : null}
+                      {/* The first step is on its way: the question waits with the running line under it. */}
+                      {awaitingFirstStep && index === exchanges.length - 1 ? <ThinkingLine /> : null}
+                      {index === exchanges.length - 1 ? decisionCard : null}
+                    </section>
+                  ))
                 )}
-                {awaitingFirstStep ? <ThinkingLine /> : null}
+                {/* A decision in a session that shows no reply yet (still loading, or none): it still has its place. */}
+                {exchanges.length ? null : decisionCard}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
                 <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
@@ -855,11 +942,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
           */}
           <div ref={dock} className={cn(GUTTER, "absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-background pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]")} data-testid="composer-dock">
             {showJump ? (
-              <div className="pointer-events-none absolute inset-x-0 -top-12 flex justify-center">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="pointer-events-auto rounded-full bg-background shadow-card"
+              // A 30px white pill above the composer (design-system/components/JumpToLatest).
+              <div className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center">
+                <button
+                  type="button"
+                  className="pointer-events-auto inline-flex h-[30px] items-center gap-[7px] rounded-full border border-control-line bg-canvas px-3 text-label whitespace-nowrap text-ink shadow-float transition-colors duration-150 hover:border-hover-line hover:bg-field hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
                   onClick={() => {
                     goal.current = "follow";
                     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: scrollBehavior() });
@@ -867,55 +954,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 >
                   <ArrowDown />
                   {copy.chat.jumpToLatest}
-                </Button>
+                </button>
               </div>
             ) : null}
             <div className={cn(COLUMN, "flex min-h-0 flex-col gap-3")}>
-              {permission && isBrainRead(permission) ? (
-                <BrainPermissionCard
-                  key={permission.id}
-                  projectId={project.id}
-                  request={permission}
-                  messages={messages}
-                  onReply={async (reply) => {
-                    try {
-                      await backend.interactions.replyPermission(project.id, props.chatId, permission.id, reply);
-                      runtime.dropPermission(props.chatId, permission.id);
-                      void refreshAttention();
-                    } catch (failure) {
-                      toast(errorText(failure), { tone: "error" });
-                    }
-                  }}
-                />
-              ) : permission ? (
-                <PermissionCard
-                  key={permission.id}
-                  projectId={project.id}
-                  request={permission}
-                  autoFocus
-                  className="min-h-0"
-                  onDone={() => {
-                    runtime.dropPermission(props.chatId, permission.id);
-                    void refreshAttention();
-                    composer.current?.focus();
-                  }}
-                />
-              ) : question ? (
-                <QuestionCard
-                  key={question.id}
-                  projectId={project.id}
-                  request={question}
-                  autoFocus
-                  className="min-h-0"
-                  onDone={() => {
-                    runtime.dropQuestion(props.chatId, question.id);
-                    void refreshAttention();
-                    composer.current?.focus();
-                  }}
-                />
-              ) : (
-                <BrainCards projectId={project.id} />
-              )}
+              {decisionPending ? null : <BrainCards projectId={project.id} />}
               {queued ? (
                 <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
                   <Clock className="size-3.5 shrink-0" />

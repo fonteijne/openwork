@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
-import { ArrowUpRight, FolderOpen, RotateCw, X } from "lucide-react";
+import { FolderOpen, RotateCw, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import type { Project } from "~/backend/types";
@@ -49,28 +49,40 @@ export function useDocumentHeading(projectId: string, chatId: string | null, pat
   return documentTitle(path, file.data?.content);
 }
 
+/** Deliverables that are not text: their card carries the extension as a badge (design-system/components/FileOutputCard). */
+const BADGED = new Set(["docx", "xlsx", "pptx", "pdf"]);
+
 /**
- * A document the turn delivered (spec §10.1): sand card, title, "Concept · Markdown", and "Open naast
- * antwoord" (or "Geopend" while it is the open document). Nothing opens by itself (S5).
+ * A document the turn delivered (design-system/components/ArtifactCard): a flat card with the title, the
+ * meta line and one button that opens it beside the reply; once open, the button turns blue-tinted and
+ * says so. Office files and PDFs show their extension as a badge. Nothing opens by itself (S5).
  */
 export function DocumentCard(props: { projectId: string; chatId: string | null; path: string; opened: boolean; onOpen: () => void }) {
   const title = useDocumentHeading(props.projectId, props.chatId, props.path);
+  const extension = extensionOf(props.path);
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-shell bg-sand-3 px-6 py-5" data-testid="document-card" title={props.path}>
-      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-0.5">
-        <span className="min-w-0 truncate text-base font-semibold text-foreground">{title}</span>
-        <MetaLine parts={documentMetaParts(props.path, true)} />
-      </div>
-      {props.opened ? (
-        <span className="shrink-0 text-base font-semibold text-electric-11" aria-live="polite">
-          {text.opened}
+    <div className="flex items-center gap-3 rounded-[12px] border border-line bg-canvas px-3.5 py-3 transition-colors duration-150 hover:border-control-line-hover" data-testid="document-card" title={props.path}>
+      {BADGED.has(extension) ? (
+        <span aria-hidden="true" className="flex h-7 min-w-9 shrink-0 items-center justify-center rounded-[6px] bg-accent-soft px-1.5 text-[10px] font-extrabold tracking-[0.02em] text-accent uppercase">
+          {extension}
         </span>
-      ) : (
-        <Button variant="link" size="md" className="shrink-0 text-base" aria-label={text.openLabel(title)} onClick={props.onOpen}>
-          {text.openBeside}
-          <ArrowUpRight />
-        </Button>
-      )}
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-semibold text-ink">{title}</p>
+        <MetaLine parts={documentMetaParts(props.path, true)} className="block text-caption text-ink-muted" />
+      </div>
+      <button
+        type="button"
+        onClick={props.onOpen}
+        aria-label={props.opened ? undefined : text.openLabel(title)}
+        aria-pressed={props.opened}
+        className={cn(
+          "inline-flex h-7 shrink-0 items-center rounded-full border px-3 text-label transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          props.opened ? "border-transparent bg-accent-soft text-accent" : "border-control-line bg-control text-ink shadow-control hover:border-control-line-hover",
+        )}
+      >
+        {props.opened ? text.opened : text.openBeside}
+      </button>
     </div>
   );
 }

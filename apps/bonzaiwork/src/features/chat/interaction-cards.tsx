@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { HelpCircle, ShieldQuestion } from "lucide-react";
+import { ShieldQuestion } from "lucide-react";
 import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
@@ -7,7 +7,6 @@ import type { PermissionReply, PermissionRequest, QuestionField, QuestionRequest
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Input } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
 import { RadioCards } from "~/components/ui/radio-cards";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -30,8 +29,11 @@ const REVERSIBLE = new Set(["edit", "write", "patch"]);
 /** Actions whose resource is a path: the card shows the file name. Everything else is shown verbatim. */
 const FILE_ACTIONS = new Set(["edit", "write", "read", "patch", "external_directory"]);
 
-/** Focus by script after an answer shows the ring on any focus: it says where ⏎ and esc go (S6, V7). */
-const CARD = "focus:outline-2 focus:outline-offset-2 focus:outline-ring";
+/**
+ * Focus by script after an answer shows the ring on any focus: it says where ⏎ and esc go (S6, V7). In the
+ * design system's focus style: a 1.5px blue line on the card's edge and a soft blue halo.
+ */
+const CARD = "focus:outline-solid focus:outline-[1.5px] focus:outline-offset-0 focus:outline-accent focus:shadow-focus";
 
 /** The card takes focus on arrival when nothing else is being typed in: the decision is the focal element (T4). */
 function useCardFocus(autoFocus: boolean | undefined) {
@@ -51,13 +53,16 @@ export type PermissionCardProps = {
   /** The engine took the answer; the chat drops the request, Vandaag refreshes. */
   onDone?: (reply: PermissionReply) => void;
   autoFocus?: boolean;
+  /** In the conversation, not in a capped dock: the card grows with the page (S4). */
+  inPage?: boolean;
   className?: string;
 };
 
 /**
- * The consent card v2 (DESIGN.md T4, P9): the action as the bold sentence, the data as a mono
- * chip (file name) or verbatim command, one state line that says whether it can be undone.
- * "Altijd in dit project" only when the engine names what that would allow (`request.scope`).
+ * The consent card (design-system/components/ApprovalCard; DESIGN.md T4, P9): the action as the bold
+ * sentence in amber ink, the data as a mono chip (file name) or the verbatim command, one state line that says
+ * whether it can be undone. Allow, Always allow (only when the engine names what that would allow,
+ * `request.scope`; it holds for the project) and Deny. ⏎ allows and esc denies, on the card.
  */
 export function PermissionCard(props: PermissionCardProps) {
   const backend = useBackend();
@@ -90,10 +95,12 @@ export function PermissionCard(props: PermissionCardProps) {
       onKeyDown={cardKeys({ enter: () => void reply("once"), escape: () => void reply("reject") })}
       keyShortcuts="Enter Escape"
       testId="permission-card"
+      inPage={props.inPage}
       label={copy.permission.title}
       decision
       kind="approval"
       icon={<ShieldQuestion />}
+      badge={copy.ui2.shell.status.waiting}
       title={action}
       chip={fileLike ? first : undefined}
       state={
@@ -106,7 +113,6 @@ export function PermissionCard(props: PermissionCardProps) {
         <>
           <Button variant="primary" onClick={() => void reply("once")} disabled={busy !== null} data-testid="permission-allow">
             {copy.attention.permission.allow}
-            <Kbd>⏎</Kbd>
           </Button>
           {request.canAlways && request.scope ? (
             <Button variant="secondary" onClick={() => void reply("always")} disabled={busy !== null} title={request.scope}>
@@ -115,7 +121,6 @@ export function PermissionCard(props: PermissionCardProps) {
           ) : null}
           <Button variant="ghost" onClick={() => void reply("reject")} disabled={busy !== null}>
             {copy.attention.permission.deny}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -125,7 +130,7 @@ export function PermissionCard(props: PermissionCardProps) {
         <ul className="flex flex-col gap-1">
           {names.map((name) => (
             <li key={name}>
-              <code className="block rounded-lg bg-muted px-2.5 py-1.5 font-mono text-sm whitespace-pre-wrap break-all text-foreground">{name}</code>
+              <code className="block rounded-row border border-hairline bg-canvas/85 px-[13px] py-2.5 font-mono text-[11.5px] leading-[1.55] break-all whitespace-pre-wrap text-ink-body">{name}</code>
             </li>
           ))}
         </ul>
@@ -140,20 +145,31 @@ export type QuestionCardProps = {
   /** `answered` is false when the person skipped it. */
   onDone?: (answered: boolean) => void;
   autoFocus?: boolean;
+  /** In the conversation, not in a capped dock: the card grows with the page (S4). */
+  inPage?: boolean;
   className?: string;
 };
 
+/** Several answers: the same rows as the radio options, with a check box (design-system/components/ClarifyCard). */
 function MultiField(props: { request: QuestionRequest; field: QuestionField; picked: string[]; onToggle: (label: string) => void }) {
   return (
-    <div role="group" aria-label={props.field.title} className="flex flex-col">
+    <div role="group" aria-label={props.field.title} className="flex flex-col gap-[7px]">
       {props.field.options.map((option) => {
         const checked = props.picked.includes(option.label);
         return (
-          <label key={option.value} className={cn("flex min-h-11 cursor-default items-center gap-3 border-b border-border px-1.5 py-2 last:border-b-0 hover:bg-hover", checked && "font-semibold")}>
-            <input type="checkbox" name={`${props.request.id}-${props.field.key}`} checked={checked} onChange={() => props.onToggle(option.label)} className="size-4 shrink-0" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm text-foreground">{option.label}</span>
-              {option.description ? <span className="text-xs font-normal text-muted-foreground">{option.description}</span> : null}
+          <label
+            key={option.value}
+            className={cn(
+              "flex min-h-11 cursor-default items-start gap-2.5 rounded-row border border-control-line bg-canvas px-[13px] py-2.5 transition-[border-color,background-color] duration-[140ms] hover:border-hover-line hover:bg-source-hover has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring",
+              checked && "border-accent/45 bg-accent/3",
+            )}
+          >
+            <input type="checkbox" name={`${props.request.id}-${props.field.key}`} checked={checked} onChange={() => props.onToggle(option.label)} className="mt-0.5 size-4 shrink-0 accent-[var(--blue)] outline-none" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-[7px] text-[13.5px] font-semibold text-ink">
+                <OptionLabel label={option.label} />
+              </span>
+              {option.description ? <span className="text-[12.5px] leading-[1.45] text-ink-muted">{option.description}</span> : null}
             </span>
           </label>
         );
@@ -162,10 +178,23 @@ function MultiField(props: { request: QuestionRequest; field: QuestionField; pic
   );
 }
 
+/** "Option (Recommended)": the agent's advice, shown as a badge after the label instead of in it. */
+const RECOMMENDED = /\s*\((?:recommended|aanbevolen)\)\s*$/i;
+
+function OptionLabel(props: { label: string }) {
+  const recommended = RECOMMENDED.test(props.label);
+  return (
+    <>
+      {props.label.replace(RECOMMENDED, "")}
+      {recommended ? <span className="rounded-full bg-accent/9 px-[7px] py-px text-[10.5px] font-semibold text-accent">{copy.question.recommended}</span> : null}
+    </>
+  );
+}
+
 /**
- * A question from the agent: the options as RadioCards, flat inside the card (S1), 1–9 pick,
- * ⏎ answers once every field has an answer, esc stops: the engine ends the turn, the agent is not
- * asked again and says nothing more ("Stoppen").
+ * A question from the agent (design-system/components/ClarifyCard): the topic as a blue kicker, the
+ * question, the options as rows with the agent's advice marked, one primary button. 1–9 pick, ⏎ answers
+ * once every field has an answer, esc stops: the engine ends the turn and the agent says nothing more.
  */
 export function QuestionCard(props: QuestionCardProps) {
   const backend = useBackend();
@@ -230,19 +259,19 @@ export function QuestionCard(props: QuestionCardProps) {
       })}
       keyShortcuts="Enter Escape"
       testId="question-card"
+      inPage={props.inPage}
       label={copy.question.title}
       decision
-      icon={<HelpCircle />}
+      kicker={firstField?.description ? firstField.title : copy.question.kicker}
+      badge={copy.ui2.shell.status.waiting}
       title={firstField?.description || firstField?.title || copy.question.title}
       actions={
         <>
           <Button variant="primary" disabled={!complete || busy} onClick={answer} data-testid="question-answer">
             {copy.attention.question.answer}
-            <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={skip}>
             {sharing ? copy.question.skipShare : copy.question.skip}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -250,7 +279,7 @@ export function QuestionCard(props: QuestionCardProps) {
       <div className="flex flex-col gap-4">
         {request.fields.map((field, fieldIndex) => (
           <div key={field.key} className="min-w-0">
-            {fieldIndex > 0 ? <p className="mb-1 text-sm font-semibold text-foreground">{field.description || field.title}</p> : null}
+            {fieldIndex > 0 ? <p className="mb-2 text-[13.5px] font-semibold text-ink">{field.description || field.title}</p> : null}
             {field.multiple ? (
               <MultiField request={request} field={field} picked={selected[field.key] ?? []} onToggle={(label) => pick(field, label)} />
             ) : (
@@ -258,17 +287,9 @@ export function QuestionCard(props: QuestionCardProps) {
                 label={field.title}
                 value={selected[field.key]?.[0] ?? null}
                 onValueChange={(label) => pick(field, label)}
-                items={field.options.map((option, index) => ({
+                items={field.options.map((option) => ({
                   value: option.label,
-                  label:
-                    fieldIndex === 0 && index < 9 ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Kbd className="text-subtle-foreground">{index + 1}</Kbd>
-                        {option.label}
-                      </span>
-                    ) : (
-                      option.label
-                    ),
+                  label: <OptionLabel label={option.label} />,
                   hint: option.description || undefined,
                 }))}
               />

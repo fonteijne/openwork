@@ -296,9 +296,6 @@ export function mentionFiles(files: readonly ProjectFile[], query: string, max =
 // Messages
 // ---------------------------------------------------------------------------
 
-/** Long questions step down from the 32px heading to 20px so they stay readable (spec §10.1). */
-export const LONG_QUESTION = 140;
-
 // ---------------------------------------------------------------------------
 // Per-session choices (model, werkwijze), kept on this device
 // ---------------------------------------------------------------------------

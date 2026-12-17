@@ -30,10 +30,6 @@ export const sessionCopy = {
   },
   showDocument: "Show file",
   hideDocument: "Hide file",
-  you: "You",
-  assistant: "Bonzai",
-  /** "You · 14:12": who said it and when. */
-  meta: (who: string, time: string) => `${who} · ${time}`,
   menu: {
     label: "Actions for this session",
     model: "Model",
@@ -71,7 +67,7 @@ export const sessionCopy = {
     source: (path: string) => `Source: ${path}`,
     draft: "Draft",
     openBeside: "Open beside reply",
-    opened: "Opened",
+    opened: "Opened in panel",
     openLabel: (title: string) => `${title} open beside the reply`,
     reveal: "Show in folder",
     reload: "Reload",

@@ -669,22 +669,28 @@ export const copy = {
       cancelQueued: "Cancel",
     },
     message: {
-      /** On a message of your own (brief §8): the editor opens with this text as the opdracht. */
+      /** The small toolbar on your own message, on hover. */
+      actions: "Actions for your message",
+      /** On a message of your own (brief §8): the editor opens with this text as the instruction. */
       routineFromHere: "Turn this into a routine",
     },
     turn: {
       label: "Reply",
       /** The fold while a turn runs: earlier steps behind one row (T1). */
       stepsDone: (count: number) => (count === 1 ? "1 step" : `${count} steps`),
-      worked: (duration: string | null, steps: number) => {
-        const count = steps === 1 ? "1 step" : `${steps} steps`;
-        return duration ? `Worked · ${duration} · ${count}` : count;
-      },
+      /** "Worked · 42s · 3 steps · 2 sources" (design-system/components/WorkedTrace). */
+      worked: (duration: string | null, steps: number, sources = 0) =>
+        ["Worked", duration, steps === 1 ? "1 step" : `${steps} steps`, sources ? (sources === 1 ? "1 source" : `${sources} sources`) : null].filter(Boolean).join(" · "),
+      /** A later run of steps in the same reply: no second "Worked", only what it did. */
+      workedMore: (duration: string | null, steps: number, sources = 0) =>
+        [steps === 1 ? "1 more step" : `${steps} more steps`, duration, sources ? (sources === 1 ? "1 source" : `${sources} sources`) : null].filter(Boolean).join(" · "),
+      sources: "Sources",
+      /** A file the agent changed, as the locator on its source chip. */
+      sourceChanged: "changed",
+      /** A failed step the agent did again, with success: ↻ in the log. */
+      retriedStep: "done again",
       /** Stopping is the person's decision, not a failure (C5). */
-      stoppedByYou: (duration: string | null, steps: number) => {
-        const count = steps === 1 ? "1 step" : `${steps} steps`;
-        return [`Stopped by you`, duration, count].filter(Boolean).join(" · ");
-      },
+      stoppedByYou: "Stopped by you",
       continue: "Continue",
       continuePrompt: "Continue where you left off.",
       declined: "denied by you",
@@ -693,6 +699,8 @@ export const copy = {
       copy: "Copy",
       copied: "Copied",
       rerun: "Run again with another model",
+      /** The footer button that opens the list for `rerun`. */
+      rerunShort: "Try another model",
       rerunStarted: "Started again in a copy",
       retried: "Started again",
       technicalDetails: "Technical details",
@@ -736,6 +744,10 @@ export const copy = {
 
   question: {
     title: "Your agent has a question",
+    /** The kicker over a question that has no topic of its own (ClarifyCard). */
+    kicker: "Question",
+    /** The badge of an option the agent marked as its advice. */
+    recommended: "Recommended",
     otherPlaceholder: "Say it in your own words",
     /** Closing a question ends the agent's turn: nothing is chosen and nothing follows (the final wording is for fase 7). */
     skip: "Stop",

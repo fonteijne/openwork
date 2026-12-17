@@ -325,6 +325,18 @@ describe("waar de chat staat (Y3, Y4, Y5)", { timeout: 30_000 }, () => {
     }
   });
 
+  it("een afgeronde chat zonder voorstel opent bij de laatste vraag (Y4)", async () => {
+    const rect = scrollingPage();
+    try {
+      await render([]);
+      await answerReady();
+      await settle(200);
+      expect(scroller()?.scrollTop).toBe(AT_QUESTION);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it("een vraag wordt gevolgd, ook als er net een voorstel kwam (Y5)", async () => {
     const rect = scrollingPage();
     try {
@@ -359,7 +371,8 @@ describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_0
       await act(async () => {
         await backend.chats.send("p-offertes", CHAT, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
       });
-      await until(() => document.querySelector('[data-testid="composer-dock"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);
+      // The question of /delen stands in the conversation, at the end of its reply.
+      await until(() => document.querySelector('[data-testid="chat-messages"] [data-testid="question-card"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);
       const [question] = await backend.interactions.questions("p-offertes", CHAT);
       if (!question) throw new Error("geen vraag");
       await act(async () => {
