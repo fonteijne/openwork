@@ -239,7 +239,7 @@ async function main() {
     // 1. The personal brain, then a project: its werkmap in the personal brain, then the workspace.
     const personal = await api("/workspaces/local", { method: "POST", headers: host, body: { folderPath: personalFolder, name: "Mijn agent", preset: "starter" } });
     const personalId = text(personal.body.activeId);
-    const made = await api(`/bonzaiwork/brains/${personalId}`, { method: "PUT", headers: host, body: { kind: "personal", excluded: ["Dagboek"] } });
+    const made = await api(`/bonzaiwork/brains/${personalId}`, { method: "PUT", headers: host, body: { kind: "personal" } });
     check("personal brain registered", made.status === 200 && text(record(made.body.status).state) === "local_only", JSON.stringify(made.body).slice(0, 200));
     const viaClient = await api("/bonzaiwork/brains/project-folder", { method: "POST", headers: owner, body: { name: "Sales" } });
     check("changing a brain needs the host token, not a client token", viaClient.status === 401 || viaClient.status === 403, String(viaClient.status));

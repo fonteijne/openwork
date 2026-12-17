@@ -32,7 +32,7 @@ export type TodayPermission = { action: string; resource: string; effect: "allow
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
   /** A shared layer keeps `readOnly: true`. */
-  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; excluded: readonly string[]; kept: readonly string[]; readOnly: boolean }>>;
+  brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; kept: readonly string[]; readOnly: boolean }>>;
   /** Every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
   projects(): Promise<Project[]>;
   /** The project of the engine session (its root chat), from the engine; null for Mijn agent or unknown. */
@@ -115,7 +115,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const ms365 = options.ms365 ?? createMs365({ command: () => store.state.settings.ms365Command, environment, platform: options.platform });
 
   async function brainFolders(): Promise<BrainFolder[]> {
-    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, excluded: brain.excluded, kept: brain.kept, readOnly: brain.readOnly }));
+    return (await options.brains?.brains() ?? []).map((brain) => ({ id: brain.id, name: brain.name, kind: brain.kind, root: brain.root, kept: brain.kept, readOnly: brain.readOnly }));
   }
 
   function rounds(): AgentRound[] {

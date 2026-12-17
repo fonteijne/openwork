@@ -285,10 +285,10 @@ test("een gedeelde laag: de job haalt op in de eigen map van de app en registree
   expect(resources().some((resource) => resource.startsWith("deny mcp:"))).toBe(false);
   await expect(call("/bonzaiwork/brains/ws_sales/trust", { method: "POST", body: { paths: ["opencode.json"] } })).rejects.toThrow("no route");
 
-  // Only the personal brain shares, resolves, restores, links and excludes.
+  // Only the personal brain shares, resolves, restores and links.
   for (const [method, path, body] of [
     ["POST", "sync", {}], ["POST", "resolve", { strategy: "ai" }], ["POST", "resolve", { strategy: "keep-mine-apart" }],
-    ["POST", "restore", { commit: "abcdef1" }], ["POST", "remote", { url: world.url }], ["PUT", "excluded", { folders: ["x"] }],
+    ["POST", "restore", { commit: "abcdef1" }], ["POST", "remote", { url: world.url }],
   ] as const) {
     const refused = await call(`/bonzaiwork/brains/ws_sales/${path}`, { method, body });
     expect([path, refused.status, refused.body.code]).toEqual([path, 409, "receive_only"]);

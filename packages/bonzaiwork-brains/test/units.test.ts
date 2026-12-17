@@ -176,50 +176,41 @@ describe("commando's, namen en uitsluitingen", () => {
 describe("de regel van het persoonlijke brein: alleen op het pad, voor delen en aannemen (fase 4, ronde 5)", () => {
   test("notities gaan heen en weer, ook met een naam die op iets van de engine lijkt", () => {
     for (const path of ["knowledge/a.md", "Hoofdletters.MD", "10 Projects/Beta/_tools/uitleg.md", "30 Resources/_gedeeld/eigen.md", "tools/opencode.json.md", "todo~1.md", "Q1~2/a.md", "notities/.claude.md", "10 Projects/Beta/AGENTS.md"]) {
-      expect(personalRefuses(path, "100644", [])).toBeNull();
+      expect(personalRefuses(path, "100644")).toBeNull();
     }
-    expect(personalRefuses("knowledge/a.md", "100755", [])).toBeNull();
+    expect(personalRefuses("knowledge/a.md", "100755")).toBeNull();
   });
 
   test("wat geen gewoon bestand is, om wat het is", () => {
-    expect(personalRefuses("knowledge/a.md", "120000", [])).toBe("link");
-    expect(personalRefuses("extern", "160000", [])).toBe("nested");
-    expect(personalRefuses("knowledge/a.md", "040000", [])).toBe("link");
+    expect(personalRefuses("knowledge/a.md", "120000")).toBe("link");
+    expect(personalRefuses("extern", "160000")).toBe("nested");
+    expect(personalRefuses("knowledge/a.md", "040000")).toBe("link");
   });
 
   test("wat geen Markdown is, waar ook", () => {
     for (const path of ["opencode.json", "10 Projects/Beta/opencode.jsonc", ".mcp.json", ".gitattributes", "knowledge/.gitignore", "HARNESS/harness/validate.py", "plaatje.png", "a.md.sh", "constructor", "__proto__"]) {
-      expect(personalRefuses(path, "100644", [])).toBe("not_markdown");
+      expect(personalRefuses(path, "100644")).toBe("not_markdown");
     }
   });
 
   test("alles in of met de naam van een map van de engine, in elke schrijfwijze en als korte naam", () => {
     for (const path of [".opencode/skills/x/SKILL.md", ".claude/commands/k.md", ".agents/skills/p/SKILL.md", "10 Projects/Beta/.opencode/command/k.md", ".OpenCode/a.md", ".opencode /a.md", ".opencode./a.md", "OPENCO~1/a.md", "CLAUDE~1/a.md", ".open\u200Bcode/a.md", ".opencode"]) {
-      expect(personalRefuses(path, "100644", [])).toBe("engine");
+      expect(personalRefuses(path, "100644")).toBe("engine");
     }
   });
 
   test("alles in een map die nooit gedeeld wordt, en _tools in de wortel", () => {
     for (const path of [".obsidian/notitie.md", "sub/.obsidian/x.md", ".trash/oud.md", ".logseq/a.md", ".OBSIDIAN./a.md", "_bewaard/x/a.md", "10 Projects/Beta/_gedeeld/AGENTS.md", "10 Projects/Beta/_bewaard/x/a.md", "10 projects/beta/_GEDEELD/a.md"]) {
-      expect(personalRefuses(path, "100644", [])).toBe("kept_here");
+      expect(personalRefuses(path, "100644")).toBe("kept_here");
     }
-    expect(personalRefuses("_tools/uitleg.md", "100644", [])).toBe("tools");
+    expect(personalRefuses("_tools/uitleg.md", "100644")).toBe("tools");
   });
 
   test("een korte naam van Windows telt alleen voor de mappen van de engine; een gewone map met een tilde gaat mee (F6)", () => {
     for (const path of ["Git~1/a.md", "Trash~2/a.md", "Obsidi~1/a.md", "OBSIDI~1/a.md", "LOGSEQ~1/a.md", "_BEWAA~1/a.md"]) {
-      expect(personalRefuses(path, "100644", [])).toBeNull();
+      expect(personalRefuses(path, "100644")).toBeNull();
     }
-    expect(personalRefuses("AGENTS~1/a.md", "100644", [])).toBe("engine");
-  });
-
-  test("alles in een map die de gebruiker op dit apparaat uitsloot, met dezelfde naamvergelijking (F1)", () => {
-    for (const path of ["Prive/a.md", "prive/A.md", "PRIVE./x/y.md", "Pri\u200Bve/a.md", "Prive", "Areas/Werk/a.md"]) {
-      expect(personalRefuses(path, "100644", ["Prive", "/Areas/Werk/"])).toBe("excluded");
-    }
-    for (const path of ["Privé/a.md", "Prive.md", "Prive2/a.md", "sub/Prive/a.md", "Areas/a.md", "Areas/Werkplaats/a.md"]) {
-      expect(personalRefuses(path, "100644", ["Prive", "Areas/Werk", "", "/"])).toBeNull();
-    }
+    expect(personalRefuses("AGENTS~1/a.md", "100644")).toBe("engine");
   });
 });
 

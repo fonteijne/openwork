@@ -552,7 +552,7 @@ describe("het persoonlijke brein neemt niets aan dat iets kan uitvoeren (ronde 3
     [".mcp.json", "{}\n"],
     [".gitattributes", "* text eol=crlf\n"],
     [".gitignore", "*.md\n"],
-    ["10 Projects/Beta/.GitIgnore", "!/Prive/\n"],
+    ["10 Projects/Beta/.GitIgnore", "!/.trash/\n"],
     ["HARNESS/harness/validate.py", "print(1)\n"],
     ["knowledge/opruimen.sh", "rm -rf ~\n"],
     // The folders of the engine, also plain text and in any spelling (fase 4, ronde 5 of the regie).
@@ -1525,162 +1525,7 @@ describe("aanvaller B legt vast in elke volgorde: niets wat de regel weigert kom
   }, 20_000);
 });
 
-describe("in een uitgesloten map komt niets binnen, gaat niets weg en wordt niets teruggezet (fase 4, ronde 6, F1)", () => {
-  test("B legt een lege notitie vast in een uitgesloten map, ook in een andere schrijfwijze: niet aangenomen, en wat de gebruiker daar later schrijft, wordt niet gedeeld (E1)", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    await a.sync.setExcluded(["Dagboek"]);
-    await a.write("Dagboek/2026-12-14.md", "gisteren: prive\n");
-    await a.sync.finishTurn({ title: "t0", chatId: "ses_0" });
-    for (const path of ["Dagboek/2026-12-16.md", "dagboek/2026-12-16.md"]) {
-      await world.seed({ [path]: "" }, "planted");
-      const status = await a.sync.prepareTurn();
-      expect(status.state).toBe("error");
-      expect(status.error).toBe(SYNC_MESSAGES.incomingRefused(path, "excluded"));
-      expect(existsSync(join(a.path, path))).toBe(false);
-      await world.raw(["reset", "-q", "--hard", "HEAD~1"]);
-      expect((await world.raw(["push", "-q", "-f", "origin", "HEAD:refs/heads/main"])).exitCode).toBe(0);
-    }
-    // The user writes tomorrow's note: it stays here.
-    await a.write("Dagboek/2026-12-16.md", "prive\n");
-    await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
-    expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-16.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-    expect((await world.git.run(["cat-file", "-e", "main:Dagboek/2026-12-14.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-  }, 20_000);
-
-  test("terugdraaien van de beurt waarin de map werd uitgesloten en terugzetten van een notitie daarin: de nieuwere versie op schijf blijft, en er wordt niets gedeeld (E5)", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    await a.write("Prive/geheim.md", "oud\n");
-    await a.sync.finishTurn({ title: "t1", chatId: "s" });
-    const first = (await a.sync.history())[0].commit;
-    await a.write("Prive/geheim.md", "ouder\n");
-    await a.sync.finishTurn({ title: "t2", chatId: "s" });
-    const second = (await a.sync.history())[0].commit;
-    await a.sync.setExcluded(["Prive"]);
-    await a.write("Prive/geheim.md", "nieuw en prive\n");
-    const [excluded] = await a.sync.history();
-    expect(excluded.title).toBe("Mappen uitgesloten");
-    expect((await a.sync.revertCommit(excluded.commit)).notices).toEqual([{ code: "not_reverted" }]);
-    expect((await a.sync.revertCommit(second)).notices).toEqual([{ code: "not_reverted" }]);
-    expect((await a.sync.restoreFile(second, "Prive/geheim.md")).notices).toEqual([{ code: "not_restored" }]);
-    expect((await a.sync.restoreFile(first, "prive/GEHEIM.md")).notices).toEqual([{ code: "not_restored" }]);
-    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nieuw en prive\n");
-    await a.write("Prive/geheim.md", "nog nieuwer\n");
-    await a.sync.finishTurn({ title: "t3", chatId: "s" });
-    expect((await world.git.run(["cat-file", "-e", "main:Prive/geheim.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("nog nieuwer\n");
-  }, 20_000);
-
-  test("wat al gevolgd wordt in een uitgesloten map, ook in een andere schrijfwijze, gaat uit de geschiedenis en blijft op schijf", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    await a.write("Prive/a.md", "a\n");
-    await a.write("PRIVE/b.md", "b\n");
-    await a.write("knowledge/c.md", "c\n");
-    await a.sync.finishTurn({ title: "t1", chatId: "s" });
-    expect(await onServer(world, "PRIVE/b.md")).toBe("b\n");
-    const status = await a.sync.setExcluded(["Prive"]);
-    expect(status.excluded).toEqual(["Prive"]);
-    expect((await a.git(["ls-files"])).stdout.trim().split("\n").sort()).toEqual(["AGENTS.md", "_system/Registry.md", "knowledge/c.md"]);
-    expect((await a.sync.history())[0].title).toBe("Mappen uitgesloten");
-    expect(await readFile(join(a.path, "Prive/a.md"), "utf8")).toBe("a\n");
-    expect(await readFile(join(a.path, "PRIVE/b.md"), "utf8")).toBe("b\n");
-    await a.sync.share();
-    expect((await world.git.run(["cat-file", "-e", "main:PRIVE/b.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-  }, 20_000);
-});
-
 describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat (fase 4, ronde 6, F2)", () => {
-  /**
-   * Device 2 (Bram) edits Prive/x.md offline and records it, then excludes Prive and edits on; device 1
-   * (Anna) excludes Prive too and shares that. Bram's update replays his own turns: a conflict. With `clash`,
-   * both also changed knowledge/a.md.
-   */
-  const excludedOnBoth = async (clash = false) => {
-    world = await createWorld();
-    await world.seed({ "Prive/x.md": "v1\n", "knowledge/a.md": "a\n" });
-    const a = await world.device("Anna");
-    const b = await world.device("Bram");
-    await b.write("Prive/x.md", "v2\n");
-    if (clash) await b.write("knowledge/a.md", "a van Bram\n");
-    await b.git(["add", "--", "Prive/x.md", "knowledge/a.md"]);
-    await b.git(["commit", "-q", "-m", "Offline\n\nVia BonzaiWork"]);
-    await b.sync.setExcluded(["Prive"]);
-    await b.write("Prive/x.md", "v3, de laatste\n");
-    if (clash) {
-      await a.write("knowledge/a.md", "a van Anna\n");
-      await a.sync.finishTurn({ title: "a", chatId: "ses_a" });
-    }
-    await a.sync.setExcluded(["Prive"]);
-    await a.sync.share();
-    expect((await world.git.run(["cat-file", "-e", "main:Prive/x.md"], { cwd: world.bare })).exitCode).not.toBe(0);
-    const status = await b.sync.prepareTurn();
-    expect(status.state).toBe("conflict");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-    return b;
-  };
-
-  test("een notitie in een map die op beide apparaten is uitgesloten: na het mislukte bijwerken staat de laatste versie er nog", async () => {
-    await excludedOnBoth();
-  }, 20_000);
-
-  test("ook na 'Bewaar mijn versie apart'", async () => {
-    const b = await excludedOnBoth();
-    const apart = await b.sync.keepMineApart();
-    expect(apart.branch).not.toBeNull();
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-  }, 20_000);
-
-  const neverShared = async (text: string) => expect((await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text)).toBe(false);
-
-  test("ook na 'Laat de AI het samenvoegen'", async () => {
-    const b = await excludedOnBoth();
-    const merge = await b.sync.startAiMerge();
-    // Both sides took the note out of the history: nothing is left for the AI, and the update is done and shared.
-    expect(merge.files).toEqual([]);
-    expect(merge.status.state).toBe("synced");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-    expect(await onServer(world, "Prive/x.md")).toBe("");
-    await neverShared("v3, de laatste");
-  }, 20_000);
-
-  test("ook na 'Laat de AI het samenvoegen' als er daarnaast een notitie echt botst", async () => {
-    const b = await excludedOnBoth(true);
-    const merge = await b.sync.startAiMerge();
-    expect(merge.files).toEqual(["knowledge/a.md"]);
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-    await b.write("knowledge/a.md", "samengevoegd\n");
-    const turn = await b.sync.finishTurn({ title: "Samengevoegd", chatId: "ses_m" });
-    expect(turn.shared).toBe(true);
-    expect(await onServer(world, "knowledge/a.md")).toBe("samengevoegd\n");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v3, de laatste\n");
-    expect(await onServer(world, "Prive/x.md")).toBe("");
-    await neverShared("v3, de laatste");
-  }, 20_000);
-
-  test("gelukt bijwerken met een uitgesloten notitie (geen conflict): de laatste versie staat er nog, en wat binnenkwam ook", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    const b = await world.device("Bram");
-    // An own turn, not sent yet, added Prive/x.md; then Prive was excluded and the note edited on.
-    await b.write("Prive/x.md", "v1\n");
-    expect((await b.sync.prepareTurn()).state).toBe("ahead");
-    expect((await b.git(["ls-files", "--", "Prive/x.md"])).stdout.trim()).toBe("Prive/x.md");
-    await b.sync.setExcluded(["Prive"]);
-    await b.write("Prive/x.md", "v2, de laatste\n");
-    await a.write("knowledge/k.md", "van Anna\n");
-    await a.sync.finishTurn({ title: "k", chatId: "ses_a" });
-    const status = await b.sync.prepareTurn();
-    expect(status.error).toBeNull();
-    expect(status.state).toBe("ahead");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v2, de laatste\n");
-    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("van Anna\n");
-    await b.sync.share();
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("v2, de laatste\n");
-    await neverShared("v2, de laatste");
-  }, 20_000);
-
   /** A turn of an older version, not sent yet, that shared a skill along with a note; then the skill changed on. */
   const oldTurnWithSkill = async (remote: Record<string, string>) => {
     world = await createWorld();
@@ -1711,96 +1556,6 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
     const apart = await a.sync.keepMineApart();
     expect(apart.branch).not.toBeNull();
     expect(await readFile(join(a.path, skill), "utf8")).toBe("---\nname: eigen\ndescription: Eigen\n---\nZoals hij nu is.\n");
-  }, 20_000);
-});
-
-describe("een map uitsluiten die al gedeeld was (Z1)", () => {
-  /** Anna shares Prive/x.md; Bram takes it in, excludes Prive and writes on in it, without sharing yet. */
-  const sharedThenExcluded = async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    const b = await world.device("Bram");
-    await a.write("Prive/x.md", "van Anna\n");
-    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
-    expect((await b.sync.prepareTurn()).error).toBeNull();
-    await b.sync.setExcluded(["Prive"]);
-    await b.write("Prive/x.md", "van Bram, alleen hier\n");
-    return { a, b };
-  };
-  const everShared = async (text: string) => (await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text);
-
-  test("het andere apparaat deelt iets heel anders: bijwerken gaat door, en de notitie in de uitgesloten map blijft hier zoals ze is", async () => {
-    const { a, b } = await sharedThenExcluded();
-    await a.write("knowledge/k.md", "k\n");
-    await a.sync.finishTurn({ title: "k", chatId: "ses_a2" });
-    const status = await b.sync.prepareTurn();
-    expect(status.error).toBeNull();
-    // The exclusion is a turn of its own that waits to be shared.
-    expect(status.state).toBe("ahead");
-    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k\n");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    // Bram shares: his exclusion goes along, his text does not.
-    await b.write("knowledge/b.md", "b\n");
-    const turn = await b.sync.finishTurn({ title: "b", chatId: "ses_b1" });
-    expect(turn).toMatchObject({ committed: true, shared: true });
-    expect(await onServer(world, "Prive/x.md")).toBe("");
-    expect(await onServer(world, "knowledge/b.md")).toBe("b\n");
-    expect(await everShared("van Bram, alleen hier")).toBe(false);
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    // Anna updates.
-    const after = await a.sync.prepareTurn();
-    expect(after.error).toBeNull();
-    expect(await readFile(join(a.path, "knowledge/b.md"), "utf8")).toBe("b\n");
-    // Known behaviour, for the regie (Z1, punt 2): Bram's exclusion took Prive/x.md out of the shared history,
-    // and Anna, who did not exclude Prive, follows that: the note goes from her disk too. It is still in the history.
-    expect(existsSync(join(a.path, "Prive/x.md"))).toBe(false);
-    expect((await a.git(["log", "--format=%s", "--", "Prive/x.md"])).stdout.trim().split("\n")).toEqual(["Mappen uitgesloten", "x"]);
-  }, 20_000);
-
-  test("het andere apparaat maakt of wijzigt echt iets in die map: een zin die dat zegt en wat helpt; hier verandert niets", async () => {
-    const { a, b } = await sharedThenExcluded();
-    await a.write("Prive/x.md", "van Anna, gewijzigd\n");
-    await a.sync.finishTurn({ title: "x2", chatId: "ses_a2" });
-    const status = await b.sync.prepareTurn();
-    expect(status.state).toBe("error");
-    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
-    expect(status.error).toContain("(Prive/x.md)");
-    expect(status.error).toContain("andere apparaat");
-    expect(status.error).not.toContain("terug naar");
-    expect(status.error).not.toMatch(/\b(git|commit|merge|branch|push|pull|fetch|rebase|repo)\b/i);
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    // What helps: the same folder excluded on the other device, and shared there.
-    await a.sync.setExcluded(["Prive"]);
-    await a.sync.share();
-    const after = await b.sync.prepareTurn();
-    expect(after.error).toBeNull();
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    expect(await readFile(join(a.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
-    await b.sync.share();
-    expect(await everShared("van Bram, alleen hier")).toBe(false);
-  }, 20_000);
-
-  test("of de map hier niet meer uitsluiten: niets gaat verloren", async () => {
-    const { a, b } = await sharedThenExcluded();
-    await a.write("Prive/x.md", "van Anna, gewijzigd\n");
-    await a.sync.finishTurn({ title: "x2", chatId: "ses_a2" });
-    expect((await b.sync.prepareTurn()).state).toBe("error");
-    await b.sync.setExcluded([]);
-    const status = await b.sync.prepareTurn();
-    expect(status.state).toBe("conflict");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    const apart = await b.sync.keepMineApart();
-    expect(apart.branch).not.toBeNull();
-    expect(await world.git.ok(["show", `${apart.branch ?? ""}:Prive/x.md`], { cwd: world.bare })).toBe("van Bram, alleen hier\n");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Anna, gewijzigd\n");
-  }, 20_000);
-
-  test("een nieuwe notitie in die map van het andere apparaat: dezelfde zin", async () => {
-    const { a, b } = await sharedThenExcluded();
-    await a.write("Prive/y.md", "nieuw\n");
-    await a.sync.finishTurn({ title: "y", chatId: "ses_a2" });
-    expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/y.md", "excluded"));
-    expect(existsSync(join(b.path, "Prive/y.md"))).toBe(false);
   }, 20_000);
 });
 
@@ -1874,44 +1629,6 @@ describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand d
 });
 
 describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de controle (R1)", () => {
-  const everShared = async (text: string) => (await world.git.ok(["log", "-p", "--all"], { cwd: world.bare })).includes(text);
-
-  test("een notitie in een uitgesloten map die in de gedeelde stand staat: de eigen versie blijft staan, en er komt niets van de ander", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    const b = await world.device("Bram");
-    await a.write("Prive/x.md", "van Anna\n");
-    await a.write("knowledge/k.md", "k\n");
-    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
-    expect((await b.sync.prepareTurn()).error).toBeNull();
-    // Recorded here, not shared yet.
-    await b.write("knowledge/k.md", "k van Bram\n");
-    expect((await b.sync.prepareTurn()).state).toBe("ahead");
-    await b.sync.setExcluded(["Prive"]);
-    await b.write("Prive/x.md", "van Bram, alleen hier\n");
-    await a.write("knowledge/k.md", "k van Anna\n");
-    await a.sync.finishTurn({ title: "k", chatId: "ses_a2" });
-    expect((await b.sync.prepareTurn()).state).toBe("conflict");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-
-    const apart = await b.sync.keepMineApart();
-    expect(apart.branch).toBeNull();
-    expect(apart.status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    expect((await b.git(["ls-files", "--", "Prive"])).stdout).toBe("");
-    expect(await everShared("van Bram, alleen hier")).toBe(false);
-
-    // What the sentence says helps: the same folder excluded on the other device, and shared there.
-    await a.sync.setExcluded(["Prive"]);
-    await a.sync.share();
-    expect((await b.sync.prepareTurn()).state).toBe("conflict");
-    const again = await b.sync.keepMineApart();
-    expect(again.branch).not.toBeNull();
-    expect(again.status.error).toBeNull();
-    expect(await readFile(join(b.path, "knowledge/k.md"), "utf8")).toBe("k van Anna\n");
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-    expect(await everShared("van Bram, alleen hier")).toBe(false);
-  }, 20_000);
 
   test("een skill die een oudere versie deelde en een eigen beurt weer weghaalde: hij blijft zoals hij hier is", async () => {
     world = await createWorld();
@@ -1952,14 +1669,13 @@ describe("wat 'Bewaar mijn versie apart' op schijf zet, gaat als geheel door de 
   }, 20_000);
 });
 
-describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
+describe("wat binnenkomt en in de volgende vastlegging weer weggaat, wordt toch geweigerd om wat het is (R2)", () => {
   const scratch = () => join(world.root, "scratch");
-  /** Bram excluded Prive; someone with access to the repository records `path` there and takes it out again in the next commit, with an ordinary change. */
+  /** Someone with access to the repository records `path` and takes it out again in the next commit, with an ordinary change. */
   const inAndOut = async (path: string, make: (at: string) => Promise<void>, options: { sizeLimitBytes?: number } = {}) => {
     world = await createWorld();
     const b = await world.device("Bram", options);
     await b.write("knowledge/k.md", "k\n");
-    await b.sync.setExcluded(["Prive"]);
     expect((await b.sync.finishTurn({ title: "k", chatId: "ses_b" })).shared).toBe(true);
     await world.seed({ "knowledge/l.md": "l\n" }, "basis");
     await mkdir(dirname(join(scratch(), path)), { recursive: true });
@@ -1979,24 +1695,24 @@ describe("uitsluiten verzacht alleen de eigen weigering (R2)", () => {
   };
 
   test("iets wat geen notitie is: geweigerd om wat het is", async () => {
-    const status = await inAndOut("Prive/evil.sh", (at) => writeFile(at, "echo weg\n"));
-    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/evil.sh", "not_markdown"));
+    const status = await inAndOut("Notities/evil.sh", (at) => writeFile(at, "echo weg\n"));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Notities/evil.sh", "not_markdown"));
   }, 20_000);
 
   test("een link", async () => {
-    const status = await inAndOut("Prive/link.md", (at) => symlink("/etc/passwd", at));
-    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/link.md", "link"));
+    const status = await inAndOut("Notities/link.md", (at) => symlink("/etc/passwd", at));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Notities/link.md", "link"));
   }, 20_000);
 
-  test("een bestand in een map van de engine onder de uitgesloten map", async () => {
-    const status = await inAndOut("Prive/.opencode/plugins/p.js", (at) => writeFile(at, "export const P = 1\n"));
-    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Prive/.opencode/plugins/p.js", "engine"));
+  test("een bestand in een map van de engine in een gewone map", async () => {
+    const status = await inAndOut("Notities/.opencode/plugins/p.js", (at) => writeFile(at, "export const P = 1\n"));
+    expect(status.error).toBe(SYNC_MESSAGES.incomingRefused("Notities/.opencode/plugins/p.js", "engine"));
   }, 20_000);
 
   test("een te groot bestand", async () => {
-    const status = await inAndOut("Prive/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
-    expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Prive/groot.md", 64));
-    expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Prive/groot.md" } });
+    const status = await inAndOut("Notities/groot.md", (at) => writeFile(at, "groot ".repeat(20)), { sizeLimitBytes: 64 });
+    expect(status.error).toBe(SYNC_MESSAGES.incomingTooLarge("Notities/groot.md", 64));
+    expect(status).toMatchObject({ errorCode: "incoming_too_large", errorData: { path: "Notities/groot.md" } });
   }, 20_000);
 });
 
@@ -2081,25 +1797,6 @@ describe("zonder de hele boom blijft de controle van wat binnenkomt dicht (Z1, a
     expect(await readFile(join(a.path, SKILL), "utf8")).toContain("Zoals hij nu is.");
   }, 20_000);
 
-  test("een samenvoeging aan de kant van B van een zijtak van vóór de uitsluiting die de notitie wijzigt: geweigerd", async () => {
-    world = await createWorld();
-    const a = await world.device("Anna");
-    const b = await world.device("Bram");
-    await a.write("Prive/x.md", "van Anna\n");
-    await a.sync.finishTurn({ title: "x", chatId: "ses_a1" });
-    expect((await b.sync.prepareTurn()).error).toBeNull();
-    await b.sync.setExcluded(["Prive"]);
-    await b.write("Prive/x.md", "van Bram, alleen hier\n");
-    await world.seed({ "knowledge/k.md": "k\n" }, "hoofd");
-    await world.raw(["checkout", "-q", "-b", "zij", "HEAD~1"]);
-    await writeFile(join(scratch(), "Prive/x.md"), "van B\n");
-    await commitAs("zij");
-    await world.raw(["checkout", "-q", "main"]);
-    await world.raw(["merge", "-q", "--no-ff", "-m", "samen", "zij"]);
-    expect(await send()).toBe(0);
-    expect((await b.sync.prepareTurn()).error).toBe(SYNC_MESSAGES.incomingRefused("Prive/x.md", "excluded"));
-    expect(await readFile(join(b.path, "Prive/x.md"), "utf8")).toBe("van Bram, alleen hier\n");
-  }, 20_000);
 });
 
 describe("wat binnenkomt heeft dezelfde grens als wat het brein deelt (fase 4, ronde 6, F3)", () => {
@@ -2179,21 +1876,19 @@ describe("bijwerken wacht met een gewone zin, ook zonder eigen geschiedenis (fas
 });
 
 describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein deelt (W2)", () => {
-  test("een .gitignore van B die een uitgesloten map, de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
+  test("een .gitignore van B die de prullenbak en bewaarde kopieën terughaalt: niet aangenomen, en er lekt niets", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
-    await a.sync.setExcluded(["Prive"]);
-    await a.write("Prive/geheim.md", "pincode 1234\n");
     await a.write(".trash/oud.md", "weggegooid\n");
     await a.write("_bewaard/20261215-1010/kopie.md", "kopie\n");
     await a.sync.finishTurn({ title: "t", chatId: "ses_1" });
-    await world.seed({ ".gitignore": "!/Prive/\n!/.trash/\n!/_bewaard/\n", "Prive/.gitignore": "!*\n" }, "ignore");
+    await world.seed({ ".gitignore": "!/.trash/\n!/_bewaard/\n", "knowledge/.gitignore": "!*\n" }, "ignore");
     const status = await a.sync.prepareTurn();
     expect(status.state).toBe("error");
-    expect(status.error).toMatch(/\((Prive\/)?\.gitignore\)/);
+    expect(status.error).toMatch(/\((knowledge\/)?\.gitignore\)/);
     await a.write("knowledge/x.md", "x\n");
     await a.sync.finishTurn({ title: "t2", chatId: "ses_1" });
-    for (const path of ["Prive/geheim.md", ".trash/oud.md", "_bewaard/20261215-1010/kopie.md"]) expect(await onServer(world, path)).toBe("");
+    for (const path of [".trash/oud.md", "_bewaard/20261215-1010/kopie.md"]) expect(await onServer(world, path)).toBe("");
     expect(existsSync(join(a.path, ".gitignore"))).toBe(false);
   }, 20_000);
 
@@ -2211,13 +1906,11 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     expect((await a.git(["show", "HEAD:knowledge/nieuw.md"])).stdout).toBe("belangrijk\n");
   }, 20_000);
 
-  test("een eigen .gitignore in de map (van de gebruiker of de AI) haalt een uitgesloten map niet terug, en houdt geen notitie tegen", async () => {
+  test("een eigen .gitignore in de map (van de gebruiker of de AI) haalt de prullenbak niet terug, en houdt geen notitie tegen", async () => {
     world = await createWorld();
     const a = await world.device("Anna");
-    await a.sync.setExcluded(["Prive"]);
-    await a.write("Prive/geheim.md", "pincode 1234\n");
-    await a.write("Prive/.gitignore", "!*\n!geheim.md\n");
-    await a.write(".gitignore", "!/Prive/\n!/Prive/**\n!/.trash/\n*.md\n");
+    await a.write(".trash/.gitignore", "!*\n!oud.md\n");
+    await a.write(".gitignore", "!/.trash/\n!/.trash/**\n*.md\n");
     await a.write("knowledge/.gitignore", "*\n");
     await a.write(".trash/oud.md", "weggegooid\n");
     await a.write("knowledge/nieuw.md", "gedeeld\n");
@@ -2226,26 +1919,25 @@ describe("alleen de regels van BonzaiWork bepalen wat het persoonlijke brein dee
     expect(turn).toMatchObject({ committed: true, shared: true });
     expect(await onServer(world, "knowledge/nieuw.md")).toBe("gedeeld\n");
     expect(await onServer(world, "notulen.md")).toBe("ook gedeeld\n");
-    for (const path of ["Prive/geheim.md", ".trash/oud.md", ".gitignore", "Prive/.gitignore", "knowledge/.gitignore"]) expect(await onServer(world, path)).toBe("");
+    for (const path of [".trash/oud.md", ".gitignore", ".trash/.gitignore", "knowledge/.gitignore"]) expect(await onServer(world, path)).toBe("");
     // And the files stay as they are.
-    expect(await readFile(join(a.path, "Prive/geheim.md"), "utf8")).toBe("pincode 1234\n");
+    expect(await readFile(join(a.path, ".trash/oud.md"), "utf8")).toBe("weggegooid\n");
   }, 20_000);
 
   test("een algemeen uitsluitbestand van git op deze computer houdt geen notitie tegen en haalt niets terug", async () => {
     world = await createWorld();
     const config = join(world.root, "xdg");
     await mkdir(join(config, "git"), { recursive: true });
-    await writeFile(join(config, "git", "ignore"), "*.md\n!/Prive/\n");
+    await writeFile(join(config, "git", "ignore"), "*.md\n!/.trash/\n");
     const git = await createGit({ stateDirectory: join(world.root, "state-xdg"), allowFileProtocol: true, environment: { ...process.env, XDG_CONFIG_HOME: config, HOME: world.root } });
     await mkdir(join(world.root, ".config", "git"), { recursive: true });
     await writeFile(join(world.root, ".config", "git", "ignore"), "*.md\n");
     const a = await world.device("Anna", { git });
-    await a.sync.setExcluded(["Prive"]);
-    await a.write("Prive/geheim.md", "pincode 1234\n");
+    await a.write(".trash/oud.md", "weggegooid\n");
     await a.write("knowledge/nieuw.md", "gedeeld\n");
     expect(await a.sync.finishTurn({ title: "t", chatId: "ses_1" })).toMatchObject({ committed: true, shared: true });
     expect(await onServer(world, "knowledge/nieuw.md")).toBe("gedeeld\n");
-    expect(await onServer(world, "Prive/geheim.md")).toBe("");
+    expect(await onServer(world, ".trash/oud.md")).toBe("");
   }, 20_000);
 });
 
@@ -2429,7 +2121,6 @@ describe("de gedeelde laag ontvangt alleen (contract B6, B11)", () => {
     expect((await layer.sync.keepMineApart()).branch).toBeNull();
     expect((await layer.sync.restoreFile(before, "AGENTS.md")).state).toBe("synced");
     expect((await layer.sync.revertCommit(before)).state).toBe("synced");
-    expect((await layer.sync.setExcluded(["knowledge"])).excluded).toEqual([]);
     expect((await layer.sync.attachRemote(world.url)).state).toBe("synced");
     expect(await head(layer)).toBe(before);
     expect(await readFile(join(layer.path, "AGENTS.md"), "utf8")).toBe("# Team\n");

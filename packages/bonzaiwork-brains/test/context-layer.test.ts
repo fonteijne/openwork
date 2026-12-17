@@ -10,7 +10,7 @@ import { parse as parseYaml } from "yaml";
 
 import { CONTEXT_LAYER_LIMITS, linkType, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { readPlainFile } from "../src/plain-fs.ts";
-import { frontmatter, personalExcludes } from "../src/trust.ts";
+import { frontmatter, PERSONAL_LOCAL_EXCLUDES } from "../src/trust.ts";
 
 /**
  * The context layer of a project (delen-op-verzoek fase 4, K1 K2 K5): `_gedeeld` in the werkmap points
@@ -621,7 +621,7 @@ describe("iets van de gebruiker op de plek van _gedeeld", () => {
 });
 
 test("de geschiedenis van het persoonlijke brein sluit precies deze link uit, direct in een werkmap (K6)", () => {
-  expect(personalExcludes([]).slice(-2)).toEqual([`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`, `/${PROJECTS_FOLDER}/*/_bewaard/`]);
+  expect(PERSONAL_LOCAL_EXCLUDES.slice(-2)).toEqual([`/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`, `/${PROJECTS_FOLDER}/*/_bewaard/`]);
 });
 
 describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1)", () => {

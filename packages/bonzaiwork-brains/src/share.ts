@@ -255,7 +255,7 @@ export function sharedPathRefusal(path: string, existing = false): SharedPathRef
   if (keys.some((key) => INSTRUCTION_NAMES.includes(key))) return "instructions";
   if (keys[0] === "harness") return "harness";
   if (keys[0] === "_system" && keys.join("/") !== "_system/index.md") return "system";
-  const refused = personalRefuses(path, "100644", []);
+  const refused = personalRefuses(path, "100644");
   if (refused === "not_markdown") return "not_note";
   return refused ? "app_folder" : null;
 }

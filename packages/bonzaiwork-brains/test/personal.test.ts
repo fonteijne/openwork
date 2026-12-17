@@ -30,33 +30,29 @@ async function vault(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "vault-"));
   cleanup.push(root);
   await mkdir(join(root, ".obsidian"), { recursive: true });
-  await mkdir(join(root, "Dagboek"), { recursive: true });
   await mkdir(join(root, "Projecten"), { recursive: true });
   await writeFile(join(root, ".obsidian/app.json"), "{}");
-  await writeFile(join(root, "Dagboek/2026-10-30.md"), "Privé.\n");
   await writeFile(join(root, "Projecten/offerte.md"), "# Offerte\n\nZie [[Klant]]. #werk\n");
   await writeFile(join(root, "plaatje.png"), "png");
   return root;
 }
 
 describe("paden en instructies", () => {
-  test("alleen Markdown binnen het brein, niet in .git, de inbox of een uitgesloten map, niet via een link naar buiten", async () => {
+  test("alleen Markdown binnen het brein, niet in .git, de inbox of een map die er nooit bij hoort, niet via een link naar buiten", async () => {
     const root = await vault();
     const outside = await mkdtemp(join(tmpdir(), "buiten-"));
     cleanup.push(outside);
     await symlink(outside, join(root, "link"));
-    const reason = async (path: string) => { const result = await brainPath(root, path, ["Dagboek"]); return result.ok ? "ok" : result.reason; };
+    const reason = async (path: string) => { const result = await brainPath(root, path); return result.ok ? "ok" : result.reason; };
     expect(await reason("Projecten/offerte.md")).toBe("ok");
     expect(await reason("nieuw/notitie.md")).toBe("ok");
     expect(await reason("plaatje.png")).toContain("Markdown");
     expect(await reason("../x.md")).toContain("buiten");
     expect(await reason("/etc/x.md")).toContain("binnen");
-    expect(await reason("Dagboek/2026-10-30.md")).toContain("uitgesloten");
-    expect(await reason("dagboek/2026-10-30.md")).toContain("uitgesloten");
-    expect(await reason(".obsidian/x.md")).toContain("uitgesloten");
-    expect(await reason(".opencode/openwork/inbox/bijlage.md")).toContain("uitgesloten");
+    expect(await reason(".obsidian/x.md")).toContain("hoort niet bij de notities");
+    expect(await reason(".opencode/openwork/inbox/bijlage.md")).toContain("hoort niet bij de notities");
     // A werkmap's own chat attachments too (delen-op-verzoek fase 3).
-    expect(await reason("10 Projects/Alfa/.opencode/openwork/inbox/bijlage.md")).toContain("uitgesloten");
+    expect(await reason("10 Projects/Alfa/.opencode/openwork/inbox/bijlage.md")).toContain("hoort niet bij de notities");
     expect(await reason("link/geheim.md")).toContain("buiten");
   });
 
@@ -165,7 +161,7 @@ describe("paden en instructies", () => {
 
 describe("de breinen-MCP", () => {
   const access = (root: string, wrote: string[] = [], proposed: string[] = [], team: TeamBrain[] = [], refreshed: string[] = []): PersonalAccess => ({
-    root: () => root, excluded: () => ["Dagboek"], wrote: (path) => wrote.push(path), propose: async (text) => { proposed.push(text); return "p"; },
+    root: () => root, wrote: (path) => wrote.push(path), propose: async (text) => { proposed.push(text); return "p"; },
     teamBrains: async () => team, refresh: async (id) => { refreshed.push(id); }, share: async () => ({ ok: false, text: "niet in deze test" }),
   });
   const text = (result: { content: Array<{ text: string }> }) => result.content.map((part) => part.text).join("");
@@ -322,7 +318,7 @@ describe("het persoonlijke brein in de server", () => {
       return { status: response.status, body: await response.json() };
     };
     await call("PUT", "/bonzaiwork/brains/settings", {}, { name: "Anna", email: "anna@example.invalid" });
-    const registered = await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_mijn" }, { kind: "personal", excluded: ["Dagboek"] });
+    const registered = await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_mijn" }, { kind: "personal" });
     expect(registered.status).toBe(200);
     expect(registered.body.status).toMatchObject({ kind: "personal", state: "local_only" });
     expect(existsSync(join(root, ".git"))).toBe(false);
@@ -341,7 +337,7 @@ describe("het persoonlijke brein in de server", () => {
     expect(host.context?.skills["brein-mensen"]).toBe(join(state, "harness", HARNESS_VERSION, "skills", "brein-mensen"));
     expect(host.context?.commands.capture).toContain("HARNESS/vault/capture.md");
     expect(existsSync(join(root, ".opencode"))).toBe(false);
-    expect(hooks.enginePolicies().map((policy) => policy.resource)).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:Dagboek/*", "edit:_meta/voorkeuren.md"]));
+    expect(hooks.enginePolicies().map((policy) => policy.resource)).toEqual(expect.arrayContaining(["edit:_meta/voorkeuren.md"]));
 
     const git = await createGit({ stateDirectory: join(state, "check") });
     const history = (format = "%s") => git.ok(["log", `--format=${format}`, "--name-only"], { cwd: root, gitDir: join(state, "history", "ws_mijn.git"), workTree: root });
@@ -350,13 +346,8 @@ describe("het persoonlijke brein in de server", () => {
     expect(first).toContain("HARNESS/vault/capture.md");
     // The history holds Markdown only: the validator stays in the folder.
     expect(first).not.toContain("validate.py");
-    expect(first).not.toContain("Dagboek");
     expect(first).not.toContain("plaatje.png");
     expect(first).not.toContain(".obsidian");
-    // "." is the whole brain: never a folder to exclude (review #5).
-    const excluded = await call("PUT", "/bonzaiwork/brains/:workspaceId/excluded", { workspaceId: "ws_mijn" }, { folders: [".", " . ", "a/./b", "Dagboek"] });
-    expect(excluded.body.status ?? excluded.body).toMatchObject({ excluded: ["Dagboek"] });
-    expect(await history()).not.toContain("Mappen uitgesloten");
 
     // A chat in another project writes in the personal brain; the quiet moment records it under that chat.
     for (const listener of listeners) listener({ workspaceId: "ws_ander", sessionId: "ses_9", state: "running" });
@@ -498,7 +489,7 @@ describe("het persoonlijke brein in de server", () => {
     // Before the first start there is none yet: a valid state the app leaves on its first screen.
     expect(await personalBrains()).toEqual([]);
     const brain = { workspaceId: "ws_mijn" };
-    await call("PUT", "/bonzaiwork/brains/:workspaceId", brain, { kind: "personal", excluded: ["Dagboek"] });
+    await call("PUT", "/bonzaiwork/brains/:workspaceId", brain, { kind: "personal" });
     await mkdir(join(root, "_meta"), { recursive: true });
     await writeFile(join(root, "_meta/voorkeuren.md"), "# Mijn voorkeuren\n\n- Altijd in drie punten\n");
     await call("POST", "/bonzaiwork/brains/:workspaceId/pull", brain, {});
@@ -510,7 +501,7 @@ describe("het persoonlijke brein in de server", () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: "personal_required", userMessage: "Je agent kun je niet loskoppelen: elke chat in BonzaiWork werkt ermee." });
     expect(await personalBrains()).toEqual(["ws_mijn"]);
-    expect(resources()).toEqual(expect.arrayContaining(["read:Dagboek/*", "edit:_meta/voorkeuren.md", `read:${root}/*`]));
+    expect(resources()).toEqual(expect.arrayContaining(["edit:_meta/voorkeuren.md", `read:${root}/*`]));
     // A second personal brain is refused too: there is one.
     expect((await call("PUT", "/bonzaiwork/brains/:workspaceId", { workspaceId: "ws_ander" }, { kind: "personal" })).body).toMatchObject({ code: "personal_exists" });
 
@@ -519,6 +510,6 @@ describe("het persoonlijke brein in de server", () => {
     await hooks.start(host);
     expect(await personalBrains()).toEqual(["ws_mijn"]);
     expect(host.context?.instructions).toContain("Altijd in drie punten");
-    expect(resources()).toContain("read:Dagboek/*");
+    expect(resources()).toContain("edit:_meta/voorkeuren.md");
   }, 20_000);
 });

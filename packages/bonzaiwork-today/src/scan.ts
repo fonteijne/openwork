@@ -13,7 +13,7 @@ import type { BrainKind, DueKind, Project, Todo, TodoLayer } from "./types.ts";
  * `kept`: the names of the folders where BonzaiWork keeps copies (of what was not shared, of what was changed in a
  * shared layer before it was put back), at any depth; they come from the brains, the one place that names them.
  */
-export type BrainFolder = { id: string; name: string; kind: BrainKind; root: string; excluded: readonly string[]; kept: readonly string[]; readOnly: boolean };
+export type BrainFolder = { id: string; name: string; kind: BrainKind; root: string; kept: readonly string[]; readOnly: boolean };
 
 /** Where a new to-do goes when no file is named. */
 export const TODO_FILE = "taken.md";
@@ -26,9 +26,8 @@ const MAX_FILES = 5000;
 /** Never read: git and the engine's folders (a name with a dot first), node_modules and the templates; nor the brain's `kept` folders. */
 const SKIPPED_FOLDERS = new Set(["node_modules", "_templates"]);
 
-export async function markdownFiles(root: string, excluded: readonly string[], kept: readonly string[]): Promise<string[]> {
-  const skip = new Set(excluded.map((folder) => folder.replace(/^\/+|\/+$/g, "").toLowerCase()));
-  // Compared as `skip` is, without case: on a disk that does not tell case apart `_Bewaard` is `_bewaard` (X8).
+export async function markdownFiles(root: string, kept: readonly string[]): Promise<string[]> {
+  // Without case: on a disk that does not tell case apart `_Bewaard` is `_bewaard` (X8).
   const keptNames = new Set(kept.map((name) => name.toLowerCase()));
   const files: string[] = [];
   async function walk(relative: string): Promise<void> {
@@ -37,7 +36,7 @@ export async function markdownFiles(root: string, excluded: readonly string[], k
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const path = relative ? `${relative}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
-        if (entry.name.startsWith(".") || SKIPPED_FOLDERS.has(entry.name) || keptNames.has(entry.name.toLowerCase()) || skip.has(path.toLowerCase())) continue;
+        if (entry.name.startsWith(".") || SKIPPED_FOLDERS.has(entry.name) || keptNames.has(entry.name.toLowerCase())) continue;
         await walk(path);
       } else if (entry.isFile() && /\.md$/i.test(entry.name) && files.length < MAX_FILES) {
         files.push(path);
@@ -167,7 +166,7 @@ export async function scanBrain(brain: BrainFolder, handles: readonly string[], 
   const own = new Set(handles.map(normalizeHandle));
   const todos: Todo[] = [];
   let prose = 0;
-  for (const path of await markdownFiles(brain.root, brain.excluded, brain.kept)) {
+  for (const path of await markdownFiles(brain.root, brain.kept)) {
     const text = await readSmall(join(brain.root, path));
     if (text === null) continue;
     const where = placeOf(brain, path, projects);

@@ -22,7 +22,6 @@ export type TeamBrain = { id: string; name: string; description: string; root: s
 export type PersonalAccess = {
   /** The personal brain's folder, or null when there is none yet. */
   root(): string | null;
-  excluded(): readonly string[];
   /** A tool changed this file: the next quiet moment records it as the AI's. */
   wrote(path: string): void;
   /** A card for the user: a preference, or with `target` a change to `USER.md` or `SOUL.md`. */
@@ -131,10 +130,10 @@ function isInstructionFile(path: string): boolean {
 
 const identityFile = (path: string): IdentityFile | null => IDENTITY_FILES.find((file) => pathIs(path.trim(), file)) ?? null;
 
-async function search(root: string, excluded: readonly string[], query: string): Promise<string> {
+async function search(root: string, query: string): Promise<string> {
   const terms = query.toLowerCase().split(/\s+/).filter((term) => term.length > 1);
   if (!terms.length) return "Geef een paar woorden om op te zoeken.";
-  const skip = new Set([...ALWAYS_EXCLUDED_FOLDERS, ...excluded].map((folder) => folder.toLowerCase()));
+  const skip = new Set(ALWAYS_EXCLUDED_FOLDERS);
   const hits: Array<{ path: string; score: number; title: string; fragment: string }> = [];
   let seen = 0;
   async function walk(relative: string): Promise<void> {
@@ -197,10 +196,10 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
   if (name === "brein_zoeken") {
     const query = text("vraag");
     const index = await readFile(join(brain.root, "_system", "Index.md"), "utf8").catch(() => null);
-    const found = await search(brain.root, [], query);
+    const found = await search(brain.root, query);
     return ok(`Brein ${brain.name}${index ? ` (begin bij _system/Index.md)` : ""}:\n${found}`);
   }
-  const checked = await brainPath(brain.root, text("pad"), []);
+  const checked = await brainPath(brain.root, text("pad"));
   if (!checked.ok) return refuse(checked.reason);
   const content = await readFile(checked.absolute, "utf8").catch(() => null);
   if (content === null) return refuse(`${checked.path} bestaat niet in ${brain.name}.`);
@@ -226,7 +225,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
   }
   const root = access.root();
   if (!root) return refuse("Er is nog geen persoonlijk brein. De gebruiker maakt het aan bij Mijn agent.");
-  if (name === "persoonlijk_brein_zoeken") return ok(await search(root, access.excluded(), text("vraag")));
+  if (name === "persoonlijk_brein_zoeken") return ok(await search(root, text("vraag")));
   if (name === "voorkeur_voorstellen") {
     const preference = text("voorkeur").trim();
     if (!preference) return refuse("Geef de voorkeur in één zin.");
@@ -248,7 +247,7 @@ export async function callBrainTool(access: PersonalAccess, name: string, args: 
     await access.propose(next, text("reden").trim().slice(0, 1000) || null, { file, replaces: old });
     return ok(`Het voorstel voor ${file} staat bij de gebruiker. Schrijf ${file} niet zelf.`);
   }
-  const checked = await brainPath(root, text("pad"), access.excluded(), name !== "persoonlijk_brein_lezen");
+  const checked = await brainPath(root, text("pad"), name !== "persoonlijk_brein_lezen");
   if (!checked.ok) return refuse(checked.reason);
   const current = await readFile(checked.absolute, "utf8").catch(() => null);
   if (name === "persoonlijk_brein_lezen") {

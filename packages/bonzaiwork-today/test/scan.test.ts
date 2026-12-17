@@ -33,13 +33,13 @@ test("Vandaag volgt de koppeling _gedeeld in een werkmap niet", async () => {
   await put(personal, { "taken.md": "- [ ] boodschappen\n", "10 Projects/Alfa/Alfa.md": "- [ ] kick-off plannen\n" });
   await symlink(clone, join(personal, PROJECTS_FOLDER, "Alfa", "_gedeeld"), process.platform === "win32" ? "junction" : "dir");
 
-  const files = await markdownFiles(personal, [], []);
+  const files = await markdownFiles(personal, []);
   expect(files).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
 
-  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: [], readOnly: false }, ["anna"]);
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, kept: [], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/Alfa.md", "taken.md"]);
   // The layer itself, read as its own brain, has its to-dos once.
-  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "shared", root: clone, excluded: [], kept: [], readOnly: true }, ["anna"]);
+  const team = await scanBrain({ id: "ws_alfa", name: "Alfa", kind: "shared", root: clone, kept: [], readOnly: true }, ["anna"]);
   expect(team.todos.map((todo) => todo.path).sort()).toEqual(["kennis/notitie.md", "taken.md"]);
 });
 
@@ -53,7 +53,7 @@ test("kopieën die BonzaiWork bewaarde (een niet gedeeld voorstel, een kopie voo
     "10 Projects/Alfa/_bewaard/20261215-0900/taken.md": "- [ ] offerte versturen\n",
     "_bewaard/20261215-0900/taken.md": "- [ ] boodschappen\n",
   });
-  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["10 Projects/Alfa/taken.md", "taken.md"]);
 });
 
@@ -66,13 +66,13 @@ test("de bewaarde mappen worden ook overgeslagen in een andere schrijfwijze, zoa
     "10 Projects/Alfa/_Bewaard/20261215-0900/taken.md": "- [ ] offerte versturen\n",
     "NIET GEDEELD/taken.md": "- [ ] boodschappen\n",
   });
-  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, excluded: [], kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
+  const own = await scanBrain({ id: "ws_mijn", name: "Mijn agent", kind: "personal", root: personal, kept: ["_bewaard", "Niet gedeeld"], readOnly: false }, ["anna"]);
   expect(own.todos.map((todo) => todo.path).sort()).toEqual(["taken.md"]);
 });
 
 test("een gedeelde eigen taak gaat uit de eigen lijst: alleen die regel, met de regeleinden zoals ze waren (fase 6, T5)", async () => {
   root = await mkdtemp(join(tmpdir(), "bonzaiwork-today-"));
-  const brain = { id: "ws_mijn", name: "Mijn agent", kind: "personal" as const, root, excluded: [], kept: [], readOnly: false };
+  const brain = { id: "ws_mijn", name: "Mijn agent", kind: "personal" as const, root, kept: [], readOnly: false };
   const cases: Array<[string, string, string]> = [
     ["# Taken\r\n\r\n- [ ] eerste\r\n- [ ] tweede\r\n", "eerste", "# Taken\r\n\r\n- [ ] tweede\r\n"],
     ["- [ ] eerste\n- [ ] tweede", "tweede", "- [ ] eerste"],

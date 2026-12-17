@@ -11,7 +11,7 @@ import { scanForSecrets, type SecretHit } from "./secrets.ts";
 import { classifyGitError, type HostKeys, type RemoteProblem } from "./ssh.ts";
 import { plainFolder, plainPart, readPlainFile, replaceFile, writeNewFile, writeNewTree } from "./plain-fs.ts";
 import { blobId, noteOutcome, notesProblems, secretIn, SHARE_LIMITS, type CheckedNote, type ShareFailure, type ShareNote, type ShareProblem } from "./share.ts";
-import { KEPT_FOLDER, keptPaths, normalPath, pathKey, personalExcludes, personalRefuses, refusedForKind, unsafePath, withLocalExcludes, type Refusal } from "./trust.ts";
+import { KEPT_FOLDER, keptPaths, normalPath, pathKey, PERSONAL_LOCAL_EXCLUDES, personalRefuses, refusedForKind, withLocalExcludes, type Refusal } from "./trust.ts";
 
 /**
  * One brain's synchronisation (plan §2, §4). Git work for a brain never overlaps; every operation
@@ -48,8 +48,6 @@ export type BrainRecord = {
   lastSyncAt: number | null;
   /** The .git/config BonzaiWork expects (plan §7.4, laag 4). */
   gitConfig: string | null;
-  /** Personal brain: folders the AI never reads or changes (plan §5.1.1); shared: []. */
-  excluded: string[];
 };
 
 /** Why a new file of the personal brain stays on this computer: not Markdown, or over the size limit. */
@@ -89,8 +87,6 @@ export type BrainStatus = {
   errorData: StatusErrorData | null;
   /** Advice that blocks nothing (copies kept apart, a revert that could not be done), as codes (fase 7, B1.3): the app makes the sentence. */
   notices: StatusNotice[];
-  /** Personal brain: folders the AI does not open. */
-  excluded: string[];
 };
 
 export type Author = { name: string; email: string };
@@ -528,9 +524,9 @@ export class BrainSync {
     return entries;
   }
 
-  /** The rule of the personal brain (`personalRefuses`) with the folders the user excluded on this device. */
+  /** The rule of the personal brain (`personalRefuses`). */
   private refuses(path: string, mode: string): Refusal | null {
-    return personalRefuses(path, mode, this.record.excluded);
+    return personalRefuses(path, mode);
   }
 
   private get excludeFile(): string { return join(this.gitDir, "info", "exclude"); }
@@ -538,7 +534,7 @@ export class BrainSync {
   /**
    * Which new files git lists. The personal brain: only BonzaiWork's own rules (`info/exclude`), never a
    * `.gitignore` at any depth, of the user, the AI or the repository (W2): such a file weighs more for git
-   * than `info/exclude` and could bring an excluded folder back or hold notes back. (The user's global
+   * than `info/exclude` and could bring a folder of the engine back or hold notes back. (The user's global
    * ignore file weighs less, and every path already has a rule there.) A shared layer: as git sees it.
    */
   private untrackedFiles(): Promise<string> {
@@ -548,7 +544,7 @@ export class BrainSync {
   private async writeLocalExcludes(): Promise<void> {
     const file = this.excludeFile;
     await mkdir(dirname(file), { recursive: true });
-    const extra = this.record.kind === "personal" ? personalExcludes(this.record.excluded) : [];
+    const extra = this.record.kind === "personal" ? PERSONAL_LOCAL_EXCLUDES : [];
     await writeFile(file, withLocalExcludes(await readFile(file, "utf8").catch(() => ""), extra));
   }
 
@@ -597,25 +593,6 @@ export class BrainSync {
       if (this.checkedOut.get(path) !== await this.fingerprint(path)) changed.push(path);
     }
     return changed;
-  }
-
-  /** Excluded folders of a personal brain; their files leave the history from now on, not the folder. */
-  setExcluded(folders: readonly string[]): Promise<BrainStatus> {
-    return this.lock(async () => {
-      if (this.receives) return this.statusNow();
-      // Plain folder names only: no glob, no `:` magic, no `.` or `..` part (that is the whole brain,
-      // review #5; `normalPath`); and git reads them literally.
-      const excluded = [...new Set(folders.map((folder) => folder.trim().replace(/^\/+|\/+$/g, "")).filter((folder) => normalPath(folder) && !/[*?[\]:\\]/.test(folder) && !unsafePath(folder)))].sort();
-      await this.persist({ excluded });
-      await this.writeLocalExcludes();
-      for (const folder of excluded) await this.run(["--literal-pathspecs", "rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", folder]);
-      // The rule decides last (F1): also what is there in another spelling of an excluded folder leaves the history, never the disk.
-      await this.keepRefusedOut();
-      if (await this.hasCommit("HEAD") && (await this.run(["diff", "--cached", "--quiet"])).exitCode === 1) {
-        await this.ok(["commit", "-q", "--no-verify", "-m", "Mappen uitgesloten\n\nVia BonzaiWork"], { config: this.author() });
-      }
-      return this.statusNow();
-    });
   }
 
   // --- recording --------------------------------------------------------------
@@ -787,7 +764,7 @@ export class BrainSync {
       return;
     }
     // Replaying the own turns writes over, and an abort removes, what they touched that is now outside the
-    // history (F2): an excluded note, a skill an older version shared. It is put back as it was, whatever happens.
+    // history (F2): a skill an older version shared. It is put back as it was, whatever happens.
     const outside = await this.keepOutside(remote);
     try {
       const rebased = await this.run(["rebase", "-q", this.remoteRef()], { config: this.author() });
@@ -887,11 +864,9 @@ export class BrainSync {
    * for one commit that a later one takes out again. The whole tree that comes in only without a shared
    * history (Z1): with one, what no commit on the way added or changed is in every shared stand as it is
    * in the tree that comes in, and the merge leaves such a file as it is here; refusing it would stop the
-   * brain on what was in its own history already (a note of a folder excluded after it was shared).
-   * A folder the user excluded on this device goes by what lands here (`landing`): nothing new comes in
-   * there and nothing there is overwritten; what came and went again on the way changes nothing here.
+   * brain on what was in its own history already (a skill an older version shared).
    * Found: nothing is merged, and the brain stops with a sentence that names the path. Nor does anything
-   * land on a file of this computer that is not in the history (one in an excluded folder): git would
+   * land on a file of this computer that is not in the history (a file where a folder comes): git would
    * write over it without asking.
    *
    * `way` is how the remote's version comes on disk. "merge": merged, fast-forwarded or with the own turns
@@ -950,15 +925,11 @@ export class BrainSync {
 
   /**
    * What lands is checked too (`landing`): put on disk as a whole, that holds what no commit on the way touched.
-   * An excluded folder softens only its own refusal (R2): what does not land there is let through only when the
-   * rule lets it through without the excluded folders; anything else is refused for what it is.
    */
   private async refusedIncoming(head: string | null, remote: string, changes: readonly RawEntry[], landing: readonly RawEntry[]): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
     const shared = head !== null && (await this.run(["merge-base", head, remote])).exitCode === 0;
-    const lands = new Set(landing.map((entry) => entry.path));
     for (const entry of [...(shared ? [] : await this.treeEntries(remote)), ...changes, ...landing]) {
-      let refusal = this.refuses(entry.path, entry.mode);
-      if (refusal === "excluded") refusal = personalRefuses(entry.path, entry.mode, []) ?? (lands.has(entry.path) ? "excluded" : null);
+      const refusal = this.refuses(entry.path, entry.mode);
       if (refusal) return { path: entry.path, refusal };
     }
     const large = await this.tooLargeIncoming([...changes, ...landing]);
@@ -984,7 +955,7 @@ export class BrainSync {
 
   /**
    * A path of what comes in where this computer has something that is not in the history and that git
-   * ignores (a note in an excluded folder; a file where a folder comes): git would write over it or
+   * ignores (a file where a folder comes): git would write over it or
    * remove it without asking. What git does not ignore, it refuses to overwrite by itself, except when the
    * remote's version is put on disk as a whole (`way` "whole", R1): then every such path counts.
    */
@@ -1991,7 +1962,6 @@ export class BrainSync {
       fixInNotes: problem?.kind === "error" && problem.cause === "secret",
       unshared: this.unshared,
       notices: [...this.notices],
-      excluded: [...this.record.excluded],
     };
   }
 
@@ -2043,7 +2013,7 @@ export class BrainSync {
    * history lives outside it (`gitDir`, in userData), no `.git` in the
    * vault, Markdown only, nothing ever sent until a remote is linked.
    */
-  static async initLocal(input: Omit<BrainSyncOptions, "record"> & { id: string; path: string; gitDir: string; excluded?: readonly string[] }): Promise<BrainSync> {
+  static async initLocal(input: Omit<BrainSyncOptions, "record"> & { id: string; path: string; gitDir: string }): Promise<BrainSync> {
     await mkdir(input.path, { recursive: true });
     await mkdir(dirname(input.gitDir), { recursive: true });
     const fresh = await readdir(input.gitDir).catch(() => null) === null;
@@ -2051,7 +2021,7 @@ export class BrainSync {
       ...input,
       record: {
         id: input.id, kind: "personal", path: input.path, gitDir: input.gitDir, remote: null, branch: "main",
-        lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [...(input.excluded ?? [])],
+        lastSyncedRemote: null, lastSyncAt: null, gitConfig: null,
       },
     });
     if (fresh) await sync.ok(["init", "-q", "-b", "main"]);
@@ -2094,7 +2064,7 @@ export class BrainSync {
       const branch = head.stdout.trim().replace(/^origin\//, "") || "main";
       const sync = new BrainSync({
         ...input,
-        record: { id: input.id, kind: "shared", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null, excluded: [] },
+        record: { id: input.id, kind: "shared", path: input.path, gitDir: null, remote: input.remote, branch, lastSyncedRemote: null, lastSyncAt: null, gitConfig: null },
       });
       await sync.writeLocalExcludes();
       // Before anything is checked out: the team's `.gitattributes` never makes a file differ from what was recorded (S4).

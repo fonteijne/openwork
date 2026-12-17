@@ -109,25 +109,24 @@ export type PathCheck = { ok: true; path: string; absolute: string } | { ok: fal
 /**
  * A path the brain tools may use (plan §7.3): Markdown only, inside the
  * brain, not through a link that points outside, never `.git`, the inbox or
- * an excluded folder. To write or edit (`write`, fase 8 M1): nothing in a folder of the engine (`.opencode`,
+ * a folder that is never part of it (`ALWAYS_EXCLUDED_FOLDERS`). To write or edit (`write`, fase 8 M1): nothing in a folder of the engine (`.opencode`,
  * `.claude`, `.agents`) and no file an engine loads as instructions (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`), at any
  * depth and however written (`pathKey`: case, short names): a chat would bring a command, skill or instruction into
  * every project. Nor in a `_gedeeld`, at any depth (slotronde, 6). Only the `AGENTS.md` at the root passes here; the
  * tools refuse it with their own sentence.
  */
-export async function brainPath(root: string, requested: string, excluded: readonly string[], write = false): Promise<PathCheck> {
+export async function brainPath(root: string, requested: string, write = false): Promise<PathCheck> {
   const cleaned = requested.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
   if (!cleaned || isAbsolute(cleaned) || /^[a-z]:/i.test(cleaned)) return { ok: false, reason: "Gebruik een pad binnen het brein, bijvoorbeeld _system/Index.md." };
   const path = posix.normalize(cleaned);
   if (path === ".." || path.startsWith("../")) return { ok: false, reason: "Dit pad valt buiten het brein." };
   if (!/\.md$/i.test(path)) return { ok: false, reason: "Alleen Markdown-bestanden (.md)." };
   const segments = path.split("/");
-  const blocked = [...ALWAYS_EXCLUDED_FOLDERS, ...excluded].map((folder) => folder.replace(/^\/+|\/+$/g, "").toLowerCase());
   if (segments.some((segment) => segment.toLowerCase() === ".git")
     // Chat attachments, also those of a werkmap (`10 Projects/<map>/.opencode/openwork/inbox/`).
     || `/${path.toLowerCase()}`.includes("/.opencode/openwork/inbox/")
-    || blocked.some((folder) => folder && (path.toLowerCase() === folder || path.toLowerCase().startsWith(`${folder}/`)))) {
-    return { ok: false, reason: "Deze map is uitgesloten; daar lees of schrijf je niet." };
+    || ALWAYS_EXCLUDED_FOLDERS.some((folder) => path.toLowerCase() === folder || path.toLowerCase().startsWith(`${folder}/`))) {
+    return { ok: false, reason: "Hier lees of schrijf je niet: deze map hoort niet bij de notities." };
   }
   const keys = pathKey(path).split("/");
   const rootAgents = keys.length === 1 && keys[0] === "agents.md";

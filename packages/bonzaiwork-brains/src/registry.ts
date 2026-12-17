@@ -25,7 +25,7 @@ function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-/** Needs id, kind, path and branch; anything else an older version wrote (a mode, `trusted`) is not read. */
+/** Needs id, kind, path and branch; anything else an older version wrote (a mode, `trusted`, a list of folders) is not read. */
 function readRecord(value: unknown): BrainRecord | null {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.path !== "string" || typeof value.branch !== "string") return null;
   const kind = KINDS.find((candidate) => candidate === value.kind);
@@ -34,7 +34,6 @@ function readRecord(value: unknown): BrainRecord | null {
     id: value.id, kind, path: value.path, gitDir: stringOrNull(value.gitDir), remote: stringOrNull(value.remote),
     branch: value.branch, lastSyncedRemote: stringOrNull(value.lastSyncedRemote),
     lastSyncAt: typeof value.lastSyncAt === "number" ? value.lastSyncAt : null, gitConfig: stringOrNull(value.gitConfig),
-    excluded: Array.isArray(value.excluded) ? value.excluded.filter((folder): folder is string => typeof folder === "string") : [],
   };
 }
 

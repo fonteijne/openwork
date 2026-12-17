@@ -12,7 +12,7 @@ import { parse as parseYaml } from "yaml";
 
 /**
  * A name that git's patterns cannot hold for certain (a newline, or white space at the end of a
- * part, which git trims from patterns): never an excluded folder, never in a template.
+ * part, which git trims from patterns): never in a template.
  */
 export function unsafePath(path: string): boolean {
   return /[\r\n]/.test(path) || path.split("/").some((part) => /[ \t]$/.test(part));
@@ -224,7 +224,7 @@ export function othersText(text: string): TextRisk | null {
  * Why the personal brain neither shares a file with its own repository nor takes it in from there
  * (`personalRefuses`).
  */
-export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "excluded" | "tools";
+export type Refusal = "link" | "nested" | "not_markdown" | "engine" | "kept_here" | "tools";
 
 /** The folders the engine reads skills, commands, agents, plugins and settings from. */
 export const ENGINE_FOLDERS = [".opencode", ".claude", ".agents"];
@@ -292,16 +292,6 @@ export function pathKey(path: string): string {
   return pathKeys(path).join("/");
 }
 
-/** In (or at) one of the folders the user excluded on this device (`BrainRecord.excluded`), compared as the rule compares. */
-function inExcluded(keys: readonly string[], excluded: readonly string[]): boolean {
-  return excluded.some((folder) => {
-    const trimmed = folder.replace(/^\/+|\/+$/g, "");
-    if (!trimmed) return false;
-    const folderKeys = pathKeys(trimmed);
-    return folderKeys.length <= keys.length && folderKeys.every((key, at) => key === keys[at]);
-  });
-}
-
 /**
  * The one rule of the personal brain for its own repository, the same for what it shares and what it
  * takes in, by path and kind only: what goes between the user's devices are notes, text (fase 4, ronde
@@ -312,16 +302,13 @@ function inExcluded(keys: readonly string[], excluded: readonly string[]): boole
  * 3. anything in a folder `.opencode`, `.claude` or `.agents`, or with that name;
  * 4. anything in a folder that never leaves a device: `ALWAYS_EXCLUDED_FOLDERS` (Obsidian's settings and
  *    plugins among them) at any depth, `_bewaard` at the root, `_gedeeld` and `_bewaard` in a werkmap;
- * 5. anything in a folder the user excluded on this device (`excluded`, "Uitgesloten mappen"; fase 4, ronde 6,
- *    F1): nothing comes in there, nothing leaves, and nothing there is put on disk or overwritten;
- * 6. `_tools/` at the root, where the trust of fase 3 looked.
+ * 5. `_tools/` at the root, where the trust of fase 3 looked.
  */
-export function personalRefuses(path: string, mode: string, excluded: readonly string[]): Refusal | null {
+export function personalRefuses(path: string, mode: string): Refusal | null {
   if (mode === "160000") return "nested";
   if (mode !== "100644" && mode !== "100755") return "link";
   const keys = pathKeys(path);
   if (keys.some((key) => ENGINE_FOLDERS.includes(key))) return "engine";
-  if (inExcluded(keys, excluded)) return "excluded";
   if (keys.some((key) => ALWAYS_EXCLUDED_FOLDERS.includes(key))) return "kept_here";
   if (keys.length > 1 && keys[0] === KEPT_FOLDER) return "kept_here";
   if (keys.length > 3 && keys[0] === PROJECTS_FOLDER.toLowerCase() && (keys[2] === SHARED_FOLDER.toLowerCase() || keys[2] === KEPT_FOLDER)) return "kept_here";
@@ -335,7 +322,7 @@ export function refusedForKind(refusal: Refusal): boolean {
   return refusal === "link" || refusal === "nested";
 }
 
-/** Local copies of work a reset would otherwise overwrite (sync.ts `keepMineApart`, `keepShared`); excluded from sharing. */
+/** Local copies of work a reset would otherwise overwrite (sync.ts `keepMineApart`, `keepShared`); never shared. */
 export const KEPT_FOLDER = "_bewaard";
 
 /** The names an engine loads as instructions, at any depth (v1 all three, v2 `AGENTS.md`), as `pathKey` reads a part. */
@@ -419,30 +406,25 @@ export const LOCAL_EXCLUDES = [
   "/.opencode/opencode.jsonc",
 ];
 
-/** Never part of a personal brain, whatever the user ticks (plan §5.1.1), and never taken in (`personalRefuses`). */
+/** Never part of a personal brain (plan §5.1.1), and never taken in (`personalRefuses`). */
 export const ALWAYS_EXCLUDED_FOLDERS = [".obsidian", ".trash", ".logseq", ".git"];
 
 /**
- * A personal brain keeps history of Markdown only (N5), outside the folders the user excluded;
- * attachments never make the history big. The folders of the engine are left out whole, so that git
- * does not walk them on every turn (`node_modules`); what is recorded is decided by `personalRefuses`.
+ * The git rules of a personal brain's history (`info/exclude`): Markdown only (N5), so attachments never
+ * make the history big. The folders of the engine are left out whole, so that git does not walk them on
+ * every turn (`node_modules`); what is recorded is decided by `personalRefuses`.
  */
-export function personalExcludes(excluded: readonly string[]): string[] {
-  const folders = [...ALWAYS_EXCLUDED_FOLDERS, ...excluded]
-    .map((folder) => folder.replace(/^\/+|\/+$/g, ""))
-    .filter((folder) => folder && !folder.includes(".."));
-  return [
-    "*", "!*/", "!*.md",
-    ...ENGINE_FOLDERS.map((folder) => `**/${folder}/`),
-    ...[...new Set(folders)].map((folder) => `/${folder.replace(/[\\*?[\]!#]/g, (char) => `\\${char}`)}/`),
-    // The link to a project's shared layer (`SHARED_FOLDER`, context-layer.ts) directly in a werkmap: no `/` at the
-    // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).
-    `/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`,
-    // Copies of the shared layer that were changed outside BonzaiWork (sync.ts `keepShared`): the team's
-    // text, kept on this laptop only, like `_gedeeld` itself.
-    `/${PROJECTS_FOLDER}/*/_bewaard/`,
-  ];
-}
+export const PERSONAL_LOCAL_EXCLUDES: readonly string[] = [
+  "*", "!*/", "!*.md",
+  ...ENGINE_FOLDERS.map((folder) => `**/${folder}/`),
+  ...ALWAYS_EXCLUDED_FOLDERS.map((folder) => `/${folder}/`),
+  // The link to a project's shared layer (`SHARED_FOLDER`, context-layer.ts) directly in a werkmap: no `/` at the
+  // end, so it is out both as a link and as a folder (if Git for Windows sees the junction as one).
+  `/${PROJECTS_FOLDER}/*/${SHARED_FOLDER}`,
+  // Copies of the shared layer that were changed outside BonzaiWork (sync.ts `keepShared`): the team's
+  // text, kept on this laptop only, like `_gedeeld` itself.
+  `/${PROJECTS_FOLDER}/*/_bewaard/`,
+];
 
 export function withLocalExcludes(current: string, extra: readonly string[] = []): string {
   const start = current.indexOf(EXCLUDE_START);

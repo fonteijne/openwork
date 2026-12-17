@@ -419,11 +419,9 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
   }
 
   function enginePolicies(): EnginePolicy[] {
-    // Excluded folders and the preferences file (plan §5.1.1, §7.3). Paths are relative to the
-    // project folder and count in every project (fase 0 §6.4); grep and bash still get past.
+    // The preferences file (plan §7.3). The path is relative to the project folder and counts in every
+    // project (fase 0 §6.4); grep and bash still get past.
     const own = personal();
-    const folders = own ? own.snapshot.excluded : [];
-    const escape = (path: string) => path.replace(/[*?]/g, "");
     return [
       ...BASE_ENGINE_POLICIES,
       ...(own ? [{ action: "tool.use", resource: `edit:${PREFERENCES_FILE}`, effect: "deny" } satisfies EnginePolicy] : []),
@@ -439,10 +437,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       ...absoluteFolder(stateDirectory).flatMap((folder): EnginePolicy[] => [
         { action: "tool.use", resource: `edit:${folder}`, effect: "deny" },
         { action: "tool.use", resource: `shell:*${folder.slice(0, -2)}*`, effect: "deny" },
-      ]),
-      ...folders.flatMap((folder): EnginePolicy[] => [
-        { action: "tool.use", resource: `read:${escape(folder)}/*`, effect: "deny" },
-        { action: "tool.use", resource: `edit:${escape(folder)}/*`, effect: "deny" },
       ]),
     ];
   }
@@ -621,7 +615,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       await Promise.race([updated, new Promise((resolve) => setTimeout(resolve, 3_000))]);
     },
     root: () => personal()?.snapshot.path ?? null,
-    excluded: () => personal()?.snapshot.excluded ?? [],
     wrote: () => {
       const live = activity.liveSessions();
       for (const id of live) personalWriters.add(id);
@@ -1003,16 +996,15 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     if (host?.readOnly) return failure(403, "read_only", "This device is read-only.");
     const body = await readBody(request);
     // Only the personal brain: a project's shared layer comes through `/shared` (contract B8).
-    if (!body || body.kind !== "personal") return failure(400, "invalid_body", "Send kind personal (and excluded folders).");
+    if (!body || body.kind !== "personal") return failure(400, "invalid_body", "Send kind personal.");
     const workspace = host?.workspaces().find((candidate) => candidate.id === workspaceId);
     if (!workspace) return failure(404, "workspace_not_found", "Workspace not found.");
     let sync = known(workspaceId);
     if (sync?.snapshot.kind !== "personal") {
       if (personal() || sync) return failure(409, "personal_exists", "There is a personal brain already.");
       if (!git) return failure(503, "starting", "BonzaiWork is still starting.");
-      const excluded = Array.isArray(body.excluded) ? body.excluded.filter((value): value is string => typeof value === "string") : [];
       const created = await BrainSync.initLocal({
-        git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`), excluded,
+        git, id: workspaceId, path: workspace.path, gitDir: join(stateDirectory, "history", `${workspaceId}.git`),
         author, save: (next) => registry.upsert(next), log, platform,
       });
       await applyTemplate(workspace.path, "personal");
@@ -1435,14 +1427,6 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
       }),
     },
     {
-      method: "PUT", path: "/bonzaiwork/brains/:workspaceId/excluded", auth: "host-token",
-      handle: async (request, params) => {
-        const body = (await readBody(request)) ?? {};
-        const folders = Array.isArray(body.folders) ? body.folders.filter((value): value is string => typeof value === "string") : [];
-        return personalOnly(params.workspaceId, (sync) => sync.setExcluded(folders));
-      },
-    },
-    {
       method: "POST", path: "/bonzaiwork/brains/:workspaceId/remote", auth: "host-token",
       handle: async (request, params) => {
         const sync = known(params.workspaceId);
@@ -1512,7 +1496,7 @@ export function createBrainsServerHooks(options: BrainsHooksOptions = {}) {
     todayAccess: {
       // A shared layer only receives: its to-dos are read, never ticked here (fase 6 shows them).
       // Where BonzaiWork keeps copies (D1): a copy of `taken.md` there is no to-do of its own.
-      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, excluded: sync.snapshot.excluded ?? [], kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "shared" }))),
+      brains: async () => Promise.all([...syncs.values()].map(async (sync) => ({ ...(await describeBrain(sync)), kind: sync.snapshot.kind, kept: [KEPT_FOLDER, NOT_SHARED_FOLDER], readOnly: sync.snapshot.kind === "shared" }))),
       author,
       /** Fase 6: every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
       projects: async (): Promise<ProjectEntry[]> => projects(),

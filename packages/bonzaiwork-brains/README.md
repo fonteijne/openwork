@@ -26,15 +26,12 @@ Twee soorten (`BrainKind`):
   een verwijzing naar een andere repository), wat geen Markdown is (dus ook `opencode.json(c)`, `.mcp.json`,
   `.gitattributes`, `.gitignore` en scripts), alles in een map `.opencode`, `.claude` of `.agents`, alles in een map
   die nooit gedeeld wordt (`.obsidian`, `.trash`, `.logseq`, `.git`, `_bewaard` in de wortel, `_gedeeld` en
-  `_bewaard` in een werkmap), alles in een map die de gebruiker op dit apparaat uitsloot ("Uitgesloten mappen",
-  met dezelfde naamvergelijking; fase 4, ronde 6) en `_tools/` in de wortel. In een uitgesloten map komt dus niets
-  binnen, gaat niets weg en wordt niets teruggezet of overschreven; wat er al gevolgd werd toen de map werd
-  uitgesloten, gaat uit de geschiedenis en blijft op schijf. Bij het delen beslist de regel als laatste: wat git klaarzet
+  `_bewaard` in een werkmap) en `_tools/` in de wortel. Bij het delen beslist de regel als laatste: wat git klaarzet
   en de regel weigert, gaat er weer uit (de uitsluitingen van git houden de mappen van de engine alleen grof buiten,
   zodat git ze niet bij elke beurt doorloopt). Alleen de regels van BonzaiWork tellen: een `.gitignore` op welke
   diepte ook (van de gebruiker, de AI of de repository) weegt voor git zwaarder dan `.git/info/exclude`, en wordt
-  bij het zoeken naar nieuwe notities niet gelezen (`--exclude-from`), zodat hij geen uitgesloten map kan
-  terughalen en geen notitie kan tegenhouden; het algemene uitsluitbestand van git weegt lichter, en elke naam heeft
+  bij het zoeken naar nieuwe notities niet gelezen (`--exclude-from`), zodat hij geen map die nooit gedeeld wordt
+  kan terughalen en geen notitie kan tegenhouden; het algemene uitsluitbestand van git weegt lichter, en elke naam heeft
   in `.git/info/exclude` al een regel. Een bestand in een map van de engine dat een oudere versie al deelde,
   gaat vanaf nu uit de geschiedenis en blijft op schijf zoals het is; een gedeelde notitie die hier een link wordt,
   houdt haar gedeelde versie. Komt er iets binnen wat de regel weigert (vóór elke vorm van samenvoegen, ook bij het
@@ -53,8 +50,8 @@ Twee soorten (`BrainKind`):
   vastgelegd.
   Bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschiedenis staat: speelt het de eigen, nog niet
   verstuurde beurten opnieuw af, dan worden vooraf de bytes (of het doel van een link) bewaard van elk pad dat die
-  beurten raken en dat nu op schijf staat zonder gevolgd te worden (een notitie in een map die daarna is uitgesloten,
-  een skill die een oudere versie deelde), en na afloop, gelukt of mislukt, precies zo teruggezet.
+  beurten raken en dat nu op schijf staat zonder gevolgd te worden (een skill
+  die een oudere versie deelde), en na afloop, gelukt of mislukt, precies zo teruggezet.
   Eigen skills en commando's blijven zo op het apparaat waar ze gemaakt zijn, en werken daar gewoon.
 - **De gedeelde laag van een project** (`project`): een kloon van het teambrein in de eigen map van de app,
   `<state>/shared/<workspace-id>/`, die alleen ontvangt. Hij wordt bijgewerkt (ophalen en de stand van het team
@@ -238,7 +235,7 @@ de nieuwe tekst maakt uit de tekst van het team; er gaat nooit tekst uit een ver
 | `src/ssh.ts` | Systeem-ssh met `BatchMode`, meegeleverde host-sleutels van GitHub en GitLab, vingerafdruk van een onbekende host, foutherkenning, "Verbinding testen" (herkent een vergrendelde sleutel) |
 | `src/messages.ts` | Nederlandse meldingen voor `BrainStatus.error` en voor `error` van een mislukte ophaal-job (`fetchProblemMessage`); die over de gedeelde laag die de demo ook geeft, komen uit `@bonzaiwork/policy` (`SHARED_LAYER_MESSAGES`). Fouten van de routes zijn alleen een code: de app heeft de zin (`copy.ts`) |
 | `src/secrets.ts` | Geheimenscan vóór elke commit |
-| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`personalExcludes`, `LOCAL_EXCLUDES`), `unsafePath`, de regel van het persoonlijke brein voor wat het deelt en aanneemt (`personalRefuses`), hoe de engine een kop leest (`frontmatter`), en wanneer tekst van het team meer doet dan tekst zijn (`othersText`, met `commandRunsShell`, `commandReferences`, `configVariable`) |
+| `src/trust.ts` | Wat buiten de geschiedenis van een brein blijft (`PERSONAL_LOCAL_EXCLUDES`, `LOCAL_EXCLUDES`), `unsafePath`, de regel van het persoonlijke brein voor wat het deelt en aanneemt (`personalRefuses`), hoe de engine een kop leest (`frontmatter`), en wanneer tekst van het team meer doet dan tekst zijn (`othersText`, met `commandRunsShell`, `commandReferences`, `configVariable`) |
 | `src/okf.ts` | OKF v0.2: conformiteit, `generated`, `index.md` per map, `log.md`, `references/` onveranderlijk. De breinen gebruiken hem niet meer; de kennisbank van deze repository wel (`scripts/bonzaiwork/kennisbank.ts`, `kennisbank-hook.ts`) |
 | `src/template.ts`, `templates/project-brain/` | Een nieuw teambrein (een lege repository die als gedeelde laag wordt opgehaald): het PARACODE-sjabloon, bestand voor bestand (ook `.gitkeep`, `.gitignore`, `.gitlab-ci.yml` en het Python-controlescript, die de eerste commit expliciet meeneemt). Zie "Projectbrein-sjabloon" hieronder |
 | `src/template.ts`, `templates/personal-brain/` | Een nieuw persoonlijk brein (de hoofdagent, "Mijn agent"): het sjabloon uit fonteijne/bonzaiwork-brain, bestand voor bestand. Zie "Persoonlijk-brein-sjabloon" hieronder |
