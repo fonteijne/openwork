@@ -1,0 +1,689 @@
+{
+  "manifestVersion": 3,
+  "name": "Bonzai Work",
+  "namespace": "BonzaiWork",
+  "files": [
+    "assets/Icons/README.md",
+    "assets/Logos/README.md",
+    "components/ApprovalCard/README.md",
+    "components/ArtifactCard/README.md",
+    "components/AssistantMessage/README.md",
+    "components/Badge/README.md",
+    "components/Button/README.md",
+    "components/ChatTable/README.md",
+    "components/ClarifyCard/README.md",
+    "components/CodeCard/README.md",
+    "components/CommandPart/README.md",
+    "components/CompactionDivider/README.md",
+    "components/Composer/README.md",
+    "components/CopySurface/README.md",
+    "components/DiffCard/README.md",
+    "components/EmptySession/README.md",
+    "components/FileChip/README.md",
+    "components/FileOutputCard/README.md",
+    "components/IconButton/README.md",
+    "components/JumpToLatest/README.md",
+    "components/McpChip/README.md",
+    "components/MediaCard/README.md",
+    "components/Menu/README.md",
+    "components/ModelPicker/README.md",
+    "components/PanelMarkdown/README.md",
+    "components/PanelTab/README.md",
+    "components/PlanCard/README.md",
+    "components/QueueTray/README.md",
+    "components/SessionInfo/README.md",
+    "components/SessionStatus/README.md",
+    "components/SidebarItem/README.md",
+    "components/SourceChip/README.md",
+    "components/StreamingTrace/README.md",
+    "components/SubagentCard/README.md",
+    "components/Toast/README.md",
+    "components/ToolError/README.md",
+    "components/UserPrompt/README.md",
+    "components/VisibilityPill/README.md",
+    "components/WindowTab/README.md",
+    "components/WorkedTrace/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "components/lib/react-dom.production.min.js",
+    "components/lib/react.production.min.js",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18.3.1",
+      "global": "React",
+      "file": "components/lib/react.production.min.js"
+    },
+    {
+      "name": "react-dom",
+      "version": "18.3.1",
+      "global": "ReactDOM",
+      "file": "components/lib/react-dom.production.min.js"
+    }
+  ],
+  "components": [
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "Four button roles at two fixed heights: one primary CTA per card or view, secondary for the alternatives, ghost for the quiet escape, and compact 28px inline /…"
+    },
+    {
+      "name": "IconButton",
+      "group": "Actions",
+      "summary": "Icon-only button in two shapes: a 32px bordered circle on the white canvas, and a 28px transparent square (8px radius) in the off-white chrome."
+    },
+    {
+      "name": "SessionStatus",
+      "group": "Status & chips",
+      "summary": "The 15px status glyph that replaces the chat icon in front of every session in the sidebar and window tabs."
+    },
+    {
+      "name": "Badge",
+      "group": "Status & chips",
+      "summary": "Read-only metadata: status words and tags that sit beside a title."
+    },
+    {
+      "name": "VisibilityPill",
+      "group": "Status & chips",
+      "summary": "Header pill that states who can see a session: \"Only you\" (lock, off-white) or \"Everyone in project\" (people, blue tint)."
+    },
+    {
+      "name": "FileChip",
+      "group": "Status & chips",
+      "summary": "A pill naming a file the user attached to their prompt, with its size."
+    },
+    {
+      "name": "SourceChip",
+      "group": "Status & chips",
+      "summary": "A 26px interactive chip for a source the agent used; clicking opens it as a tab in the side panel."
+    },
+    {
+      "name": "UserPrompt",
+      "group": "Conversation",
+      "summary": "The user's own message: a flat warm block (ds-bg-subtle, ds-r-card) that sticks to the top of the scroll area while its reply is read."
+    },
+    {
+      "name": "AssistantMessage",
+      "group": "Conversation",
+      "summary": "The agent's reply: Markdown prose straight on the white canvas, ending in one shared \"Copy · HH:MM\" footer."
+    },
+    {
+      "name": "WorkedTrace",
+      "group": "Conversation",
+      "summary": "The collapsible \"Worked\" accordion that holds every tool call, step and source behind a reply, so the prose stays clean."
+    },
+    {
+      "name": "StreamingTrace",
+      "group": "Conversation",
+      "summary": "The live state of a running reply: the current tool steps on a blue left rule, then the streaming text with a blinking blue cursor."
+    },
+    {
+      "name": "CopySurface",
+      "group": "Tool output",
+      "summary": "A ds-bg-code block for text the user will copy as-is — a drafted email, a message, a prompt — with an icon-only copy button top-right."
+    },
+    {
+      "name": "CodeCard",
+      "group": "Tool output",
+      "summary": "A code block with a monospace file-name head and an icon-only copy button."
+    },
+    {
+      "name": "CommandPart",
+      "group": "Tool output",
+      "summary": "A collapsible bash / command tool part: one summary line with the command, exit code and duration; output on expand."
+    },
+    {
+      "name": "ToolError",
+      "group": "Tool output",
+      "summary": "An inline tool-error part: tool name in mono, a short error tag, one sentence on what happened and what the agent did instead, and Retry."
+    },
+    {
+      "name": "CompactionDivider",
+      "group": "Tool output",
+      "summary": "A centred hairline divider marking where earlier conversation was summarized; expands to say what stayed in context."
+    },
+    {
+      "name": "ChatTable",
+      "group": "Conversation",
+      "summary": "A compact comparison table inside a reply: white, ds-border-card outline, ds-r-card corners, 13px rows."
+    },
+    {
+      "name": "ApprovalCard",
+      "group": "Agent cards",
+      "summary": "The permission gate: shown whenever a tool needs write access."
+    },
+    {
+      "name": "ClarifyCard",
+      "group": "Agent cards",
+      "summary": "The agent's structured question (OpenWork question tool) rendered inline: a blue kicker, the question, radio options with the recommended one first, and one Co…"
+    },
+    {
+      "name": "DiffCard",
+      "group": "Agent cards",
+      "summary": "An applied file edit (OpenWork edit part): file and +/− counts in the head, the changed lines, and Undo / View."
+    },
+    {
+      "name": "PlanCard",
+      "group": "Agent cards",
+      "summary": "The agent's live task list (OpenWork todowrite): title, \"n / m done\", and checkable rows with a tag."
+    },
+    {
+      "name": "SubagentCard",
+      "group": "Agent cards",
+      "summary": "One parallel subagent's result as an expandable card: robot glyph, name, one-line outcome and duration, Done state; findings on expand."
+    },
+    {
+      "name": "ArtifactCard",
+      "group": "Agent cards",
+      "summary": "A document the agent wrote or updated, with one button that opens it in the side panel beside the reply."
+    },
+    {
+      "name": "FileOutputCard",
+      "group": "Agent cards",
+      "summary": "A generated deliverable file (.docx, .xlsx, .pdf): extension badge, name, size and location, Open and Download."
+    },
+    {
+      "name": "MediaCard",
+      "group": "Agent cards",
+      "summary": "A generated visual (SVG or image) on a warm stage with its file name, size and an Open action."
+    },
+    {
+      "name": "Composer",
+      "group": "Composer",
+      "summary": "The prompt box docked at the bottom of the chat: input, +, detected-app chips, the Auto model pill, microphone and the round send button — all 32px in a 22px-r…"
+    },
+    {
+      "name": "McpChip",
+      "group": "Composer",
+      "summary": "A chip on the composer bar for an app (MCP connector) detected in the prompt, in one of four states."
+    },
+    {
+      "name": "ModelPicker",
+      "group": "Composer",
+      "summary": "The popover above the model pill: \"Auto · Explorer\", a one-line description, and a tactile four-stop Faster → Smarter slider; \"Models\" opens the full list."
+    },
+    {
+      "name": "QueueTray",
+      "group": "Composer",
+      "summary": "The accordion tray that docks on top of the composer during a run: one shared tab bar for Queue, Stappen and Subagents, one tab open at a time."
+    },
+    {
+      "name": "WindowTab",
+      "group": "Shell",
+      "summary": "A session tab in the 50px window bar: status glyph, title, close ×."
+    },
+    {
+      "name": "PanelTab",
+      "group": "Shell",
+      "summary": "A tab in the side panel's 52px tab bar: Markdown document (file icon) or Browser (globe)."
+    },
+    {
+      "name": "SidebarItem",
+      "group": "Shell",
+      "summary": "A 34px row in the 240px sidebar: a page icon or a session status glyph, then the label."
+    },
+    {
+      "name": "Menu",
+      "group": "Shell",
+      "summary": "The session ··· menu: 242px white floating list with icon rows, separators, submenus and one destructive item last."
+    },
+    {
+      "name": "SessionInfo",
+      "group": "Shell",
+      "summary": "The session-info popover: key/value rows (status, model, visibility, dates, tokens), the project select, and a private note."
+    },
+    {
+      "name": "Toast",
+      "group": "Shell",
+      "summary": "A short dark confirmation pill that appears under the workspace header and fades out."
+    },
+    {
+      "name": "JumpToLatest",
+      "group": "Shell",
+      "summary": "A floating pill above the composer that appears when the user has scrolled up, and jumps back to the newest message."
+    },
+    {
+      "name": "EmptySession",
+      "group": "Shell",
+      "summary": "The new-session starter state: kicker, a 28px question, one line of context, and two-column starter chips."
+    },
+    {
+      "name": "PanelMarkdown",
+      "group": "Shell",
+      "summary": "A Markdown document rendered in the side panel: file path kicker, then the Side panel Markdown styles on the porcelain panel."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "bonzai-sidebar-mark.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/bonzai-sidebar-mark.svg",
+          "id": "41cac40f2b60fece8f54ebf320efe4ba"
+        }
+      ]
+    },
+    {
+      "name": "Icons",
+      "tile": "xs",
+      "order": [
+        "alert.svg",
+        "archive.svg",
+        "arrow-down.svg",
+        "check.svg",
+        "chevron-down.svg",
+        "chevron-right.svg",
+        "close.svg",
+        "copy.svg",
+        "download.svg",
+        "edit.svg",
+        "external.svg",
+        "file.svg",
+        "folder.svg",
+        "for-you.svg",
+        "globe.svg",
+        "info.svg",
+        "lock.svg",
+        "mic.svg",
+        "more.svg",
+        "new-session.svg",
+        "panel.svg",
+        "pin.svg",
+        "plus.svg",
+        "search.svg",
+        "send.svg",
+        "settings.svg",
+        "shield.svg",
+        "status-error.svg",
+        "status-idle.svg",
+        "status-ready.svg",
+        "status-running.svg",
+        "status-waiting.svg",
+        "subagent.svg",
+        "tasks.svg",
+        "trash.svg",
+        "users.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Icons/alert.svg",
+          "id": "b94030cb9651f29473928a27165ed164"
+        },
+        {
+          "path": "assets/Icons/archive.svg",
+          "id": "4456e93165be118a6341dc4bea7030ff"
+        },
+        {
+          "path": "assets/Icons/arrow-down.svg",
+          "id": "7a5e8c41ea4153cfe5b14ebb096dca7a"
+        },
+        {
+          "path": "assets/Icons/check.svg",
+          "id": "475b4c259aaad44d9edc7eb5cee166ce"
+        },
+        {
+          "path": "assets/Icons/chevron-down.svg",
+          "id": "13bccc11cbdc55d0ea845bbdc38240b7"
+        },
+        {
+          "path": "assets/Icons/chevron-right.svg",
+          "id": "82a30cc788bd30c6dcd0e6e7e0b76f1a"
+        },
+        {
+          "path": "assets/Icons/close.svg",
+          "id": "6b19cfcdfdbda31bc35f6721469be78c"
+        },
+        {
+          "path": "assets/Icons/copy.svg",
+          "id": "26b633dac6f47a7068436b227a9596e7"
+        },
+        {
+          "path": "assets/Icons/download.svg",
+          "id": "ebb6019390dded9297c1653169be292b"
+        },
+        {
+          "path": "assets/Icons/edit.svg",
+          "id": "398d746781941257839eeae44633149c"
+        },
+        {
+          "path": "assets/Icons/external.svg",
+          "id": "68700e69e7877c089bdf5aab65ceac01"
+        },
+        {
+          "path": "assets/Icons/file.svg",
+          "id": "72394eecddc25ed8b9f00b5c89f95898"
+        },
+        {
+          "path": "assets/Icons/folder.svg",
+          "id": "1483c8376eb8c140ac62f79b0ab4529d"
+        },
+        {
+          "path": "assets/Icons/for-you.svg",
+          "id": "d4b5d2792664e731fcea5291e58aff89"
+        },
+        {
+          "path": "assets/Icons/globe.svg",
+          "id": "3d4f19fbc598d021932cef8056c7136f"
+        },
+        {
+          "path": "assets/Icons/info.svg",
+          "id": "392a88aa4d771417869052af1d2a6dd6"
+        },
+        {
+          "path": "assets/Icons/lock.svg",
+          "id": "82e4571c2f142b73cb4d36eb72b5c272"
+        },
+        {
+          "path": "assets/Icons/mic.svg",
+          "id": "d217c17decff00ef387862af6f4176ec"
+        },
+        {
+          "path": "assets/Icons/more.svg",
+          "id": "9a496e011040f9f5ad5e49f6aef62997"
+        },
+        {
+          "path": "assets/Icons/new-session.svg",
+          "id": "a873ceb7e7a4f69f089969fdbff669ae"
+        },
+        {
+          "path": "assets/Icons/panel.svg",
+          "id": "95327d21108a91ca4f7b91557691fcf6"
+        },
+        {
+          "path": "assets/Icons/pin.svg",
+          "id": "c2f2c8070ef5b826341e0f48473cb346"
+        },
+        {
+          "path": "assets/Icons/plus.svg",
+          "id": "1186186883aedc2048382c11e2bcf79d"
+        },
+        {
+          "path": "assets/Icons/search.svg",
+          "id": "d36747eb83cc99741c433bf45dc568a5"
+        },
+        {
+          "path": "assets/Icons/send.svg",
+          "id": "e603b309577bbd86a30f5976bd4c0218"
+        },
+        {
+          "path": "assets/Icons/settings.svg",
+          "id": "4d06df05d3241d99e98825421fd8b7c7"
+        },
+        {
+          "path": "assets/Icons/shield.svg",
+          "id": "f146861fdfb545d19a7d48b57367e7fd"
+        },
+        {
+          "path": "assets/Icons/status-error.svg",
+          "id": "fb131e346818099bad02ab99a778bddf"
+        },
+        {
+          "path": "assets/Icons/status-idle.svg",
+          "id": "c90f17f70be7abeafbdfadeab16a17b7"
+        },
+        {
+          "path": "assets/Icons/status-ready.svg",
+          "id": "c43614374dd8c43a3fc6b5ef8a9981a8"
+        },
+        {
+          "path": "assets/Icons/status-running.svg",
+          "id": "065da630066036bc6abdb3be3274ff86"
+        },
+        {
+          "path": "assets/Icons/status-waiting.svg",
+          "id": "d806923eb8d4696e87b7e55e92200574"
+        },
+        {
+          "path": "assets/Icons/subagent.svg",
+          "id": "da5c55d6df48830a46ddbdb4853a67e3"
+        },
+        {
+          "path": "assets/Icons/tasks.svg",
+          "id": "9c5ef2e9f4cb849acfbb18c42ace69c2"
+        },
+        {
+          "path": "assets/Icons/trash.svg",
+          "id": "c974d873b78b547187d1bfcf2d74d091"
+        },
+        {
+          "path": "assets/Icons/users.svg",
+          "id": "488d111e453d504bdba4b60dadbbb150"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Icons/alert.svg": {
+        "store": "blob",
+        "id": "b94030cb9651f29473928a27165ed164",
+        "bytes": 259,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/archive.svg": {
+        "store": "blob",
+        "id": "4456e93165be118a6341dc4bea7030ff",
+        "bytes": 322,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/arrow-down.svg": {
+        "store": "blob",
+        "id": "7a5e8c41ea4153cfe5b14ebb096dca7a",
+        "bytes": 225,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/check.svg": {
+        "store": "blob",
+        "id": "475b4c259aaad44d9edc7eb5cee166ce",
+        "bytes": 217,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/chevron-down.svg": {
+        "store": "blob",
+        "id": "13bccc11cbdc55d0ea845bbdc38240b7",
+        "bytes": 212,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/chevron-right.svg": {
+        "store": "blob",
+        "id": "82a30cc788bd30c6dcd0e6e7e0b76f1a",
+        "bytes": 213,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/close.svg": {
+        "store": "blob",
+        "id": "6b19cfcdfdbda31bc35f6721469be78c",
+        "bytes": 222,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/copy.svg": {
+        "store": "blob",
+        "id": "26b633dac6f47a7068436b227a9596e7",
+        "bytes": 312,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/download.svg": {
+        "store": "blob",
+        "id": "ebb6019390dded9297c1653169be292b",
+        "bytes": 332,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/edit.svg": {
+        "store": "blob",
+        "id": "398d746781941257839eeae44633149c",
+        "bytes": 250,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/external.svg": {
+        "store": "blob",
+        "id": "68700e69e7877c089bdf5aab65ceac01",
+        "bytes": 276,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/file.svg": {
+        "store": "blob",
+        "id": "72394eecddc25ed8b9f00b5c89f95898",
+        "bytes": 287,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/folder.svg": {
+        "store": "blob",
+        "id": "1483c8376eb8c140ac62f79b0ab4529d",
+        "bytes": 320,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/for-you.svg": {
+        "store": "blob",
+        "id": "d4b5d2792664e731fcea5291e58aff89",
+        "bytes": 357,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/globe.svg": {
+        "store": "blob",
+        "id": "3d4f19fbc598d021932cef8056c7136f",
+        "bytes": 358,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/info.svg": {
+        "store": "blob",
+        "id": "392a88aa4d771417869052af1d2a6dd6",
+        "bytes": 278,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/lock.svg": {
+        "store": "blob",
+        "id": "82e4571c2f142b73cb4d36eb72b5c272",
+        "bytes": 282,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/mic.svg": {
+        "store": "blob",
+        "id": "d217c17decff00ef387862af6f4176ec",
+        "bytes": 288,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/more.svg": {
+        "store": "blob",
+        "id": "9a496e011040f9f5ad5e49f6aef62997",
+        "bytes": 300,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/new-session.svg": {
+        "store": "blob",
+        "id": "a873ceb7e7a4f69f089969fdbff669ae",
+        "bytes": 272,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/panel.svg": {
+        "store": "blob",
+        "id": "95327d21108a91ca4f7b91557691fcf6",
+        "bytes": 265,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/pin.svg": {
+        "store": "blob",
+        "id": "c2f2c8070ef5b826341e0f48473cb346",
+        "bytes": 430,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/plus.svg": {
+        "store": "blob",
+        "id": "1186186883aedc2048382c11e2bcf79d",
+        "bytes": 218,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/search.svg": {
+        "store": "blob",
+        "id": "d36747eb83cc99741c433bf45dc568a5",
+        "bytes": 255,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/send.svg": {
+        "store": "blob",
+        "id": "e603b309577bbd86a30f5976bd4c0218",
+        "bytes": 223,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/settings.svg": {
+        "store": "blob",
+        "id": "4d06df05d3241d99e98825421fd8b7c7",
+        "bytes": 806,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/shield.svg": {
+        "store": "blob",
+        "id": "f146861fdfb545d19a7d48b57367e7fd",
+        "bytes": 245,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/status-error.svg": {
+        "store": "blob",
+        "id": "fb131e346818099bad02ab99a778bddf",
+        "bytes": 308,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/status-idle.svg": {
+        "store": "blob",
+        "id": "c90f17f70be7abeafbdfadeab16a17b7",
+        "bytes": 263,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/status-ready.svg": {
+        "store": "blob",
+        "id": "c43614374dd8c43a3fc6b5ef8a9981a8",
+        "bytes": 264,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/status-running.svg": {
+        "store": "blob",
+        "id": "065da630066036bc6abdb3be3274ff86",
+        "bytes": 228,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/status-waiting.svg": {
+        "store": "blob",
+        "id": "d806923eb8d4696e87b7e55e92200574",
+        "bytes": 306,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/subagent.svg": {
+        "store": "blob",
+        "id": "da5c55d6df48830a46ddbdb4853a67e3",
+        "bytes": 314,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/tasks.svg": {
+        "store": "blob",
+        "id": "9c5ef2e9f4cb849acfbb18c42ace69c2",
+        "bytes": 291,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/trash.svg": {
+        "store": "blob",
+        "id": "c974d873b78b547187d1bfcf2d74d091",
+        "bytes": 323,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/users.svg": {
+        "store": "blob",
+        "id": "488d111e453d504bdba4b60dadbbb150",
+        "bytes": 367,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/bonzai-sidebar-mark.svg": {
+        "store": "blob",
+        "id": "41cac40f2b60fece8f54ebf320efe4ba",
+        "bytes": 808,
+        "type": "image/svg+xml"
+      }
+    },
+    "blobBytesUsed": 11496
+  }
+}

@@ -1,0 +1,14 @@
+<!-- @dsCard group="Status & chips" height=72 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>VisibilityPill — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', {className:'bw-pv-row'}, h(B.VisibilityPill, null), h(B.VisibilityPill, {shared:true}))
+  );
+</script>
+</body>
+</html>

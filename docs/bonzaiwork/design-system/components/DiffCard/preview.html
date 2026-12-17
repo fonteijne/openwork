@@ -1,0 +1,17 @@
+<!-- @dsCard group="Agent cards" height=240 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DiffCard — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(B.DiffCard, {file:'docs/scherm-prd-bonzai-work.md', lines:[
+  {type:'ctx', text:'In rust toont het veld alleen invoer, Auto (Faster → Smarter) en Send ↑.'},
+  {type:'del', text:'Modelkeuze is volledig verborgen voor eindgebruikers.'},
+  {type:'add', text:'Auto blijft de standaard-pill; achter één klik zijn losse modellen beschikbaar.'}]})
+  );
+</script>
+</body>
+</html>

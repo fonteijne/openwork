@@ -1,0 +1,20 @@
+<!-- @dsCard group="Conversation" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>WorkedTrace — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+  h(B.WorkedTrace, {open:true, summary:'Worked · 42s · 3 steps · 2 sources',
+    steps:[{label:'Bestand gelezen', detail:'261214-meeting-carsten.md', duration:'1s'},
+      {label:'Project Brain', detail:'vergeleken met PRD Bonzai Work (30 nov)', duration:'9s'},
+      {status:'error', label:'confluence_get_page', detail:'timeout na 10s (iO-VPN vereist)', duration:'10s'}],
+    sources:[{label:'Gesprek Carsten.md', meta:'14 dec'}, {label:'Scherm-PRD.md', meta:'§4', active:true}]}),
+  h(B.WorkedTrace, {summary:'Worked · 11m 39s · 3 subagents', retried:'2 retried'}))
+  );
+</script>
+</body>
+</html>

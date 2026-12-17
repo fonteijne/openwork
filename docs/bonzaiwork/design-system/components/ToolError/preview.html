@@ -1,0 +1,16 @@
+<!-- @dsCard group="Tool output" height=150 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ToolError — preview</title></head>
+<body>
+<div id="root" class="bw-pv"></div>
+<script>
+  var B = window.BonzaiWork, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(React.Fragment, null,
+  h(B.ToolError, {tool:'confluence_get_page', tag:'Error · timeout (10s)', onRetry:function(){}}, 'confluence.hosted-tools.com is niet bereikbaar zonder iO-VPN. Ik ben verdergegaan op je lokale bestand.'),
+  h(B.ToolError, {tool:'confluence_get_page', tag:'Recovered', recovered:true}, 'Pagina opgehaald na opnieuw proberen.'))
+  );
+</script>
+</body>
+</html>
