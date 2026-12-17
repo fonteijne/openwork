@@ -524,11 +524,6 @@ export class BrainSync {
     return entries;
   }
 
-  /** The rule of the personal brain (`personalRefuses`). */
-  private refuses(path: string, mode: string): Refusal | null {
-    return personalRefuses(path, mode);
-  }
-
   private get excludeFile(): string { return join(this.gitDir, "info", "exclude"); }
 
   /**
@@ -654,13 +649,13 @@ export class BrainSync {
     const refused: Array<{ path: string; refusal: Refusal }> = [];
     for (const line of splitNul(await this.ok(["ls-files", "-z", "--stage"]))) {
       const match = /^(\d+) [0-9a-f]+ 0\t(.+)$/s.exec(line);
-      const refusal = match ? this.refuses(match[2], match[1]) : null;
+      const refusal = match ? personalRefuses(match[2], match[1]) : null;
       if (match && refusal) refused.push({ path: match[2], refusal });
     }
     if (!refused.length) return;
     const shared = new Set<string>();
     if (refused.some((found) => refusedForKind(found.refusal)) && await this.hasCommit("HEAD")) {
-      for (const entry of await this.treeEntries("HEAD")) if (!this.refuses(entry.path, entry.mode)) shared.add(entry.path);
+      for (const entry of await this.treeEntries("HEAD")) if (!personalRefuses(entry.path, entry.mode)) shared.add(entry.path);
     }
     const back = refused.filter((found) => refusedForKind(found.refusal) && shared.has(found.path)).map((found) => found.path);
     const out = refused.filter((found) => !back.includes(found.path)).map((found) => found.path);
@@ -929,7 +924,7 @@ export class BrainSync {
   private async refusedIncoming(head: string | null, remote: string, changes: readonly RawEntry[], landing: readonly RawEntry[]): Promise<{ path: string; refusal: Refusal | "too_large" } | null> {
     const shared = head !== null && (await this.run(["merge-base", head, remote])).exitCode === 0;
     for (const entry of [...(shared ? [] : await this.treeEntries(remote)), ...changes, ...landing]) {
-      const refusal = this.refuses(entry.path, entry.mode);
+      const refusal = personalRefuses(entry.path, entry.mode);
       if (refusal) return { path: entry.path, refusal };
     }
     const large = await this.tooLargeIncoming([...changes, ...landing]);
@@ -995,7 +990,7 @@ export class BrainSync {
     // Without a commit yet nothing here was shared before, so nothing is a note that became a link (F5).
     const here = await this.hasCommit("HEAD") ? rawEntries(await this.ok(["diff", "--raw", "-z", "--no-renames", "HEAD"])) : [];
     const links = here.filter((entry) => {
-      const refusal = files.includes(entry.path) ? this.refuses(entry.path, entry.mode) : null;
+      const refusal = files.includes(entry.path) ? personalRefuses(entry.path, entry.mode) : null;
       return refusal !== null && refusedForKind(refusal);
     }).map((entry) => entry.path);
     return links.length
@@ -1760,7 +1755,7 @@ export class BrainSync {
       if (!await this.ownTurn(commit)) return this.statusNow();
       const before = splitNul(await this.ok(["--literal-pathspecs", "ls-tree", "-z", `${commit}^`, "--", path]).catch(() => ""))
         .map((entry) => /^(\d+) \w+ [0-9a-f]+\t(.+)$/s.exec(entry)).find((match) => match?.[2] === path);
-      if (this.refuses(path, before?.[1] ?? "100644")) {
+      if (personalRefuses(path, before?.[1] ?? "100644")) {
         this.notices = [{ code: "not_restored" }];
         this.log("info", "personal brain does not put back what its rule refuses", { path });
         return this.statusNow();
@@ -1789,7 +1784,7 @@ export class BrainSync {
       const changed = splitNul(await this.ok(["diff-tree", "-r", "-z", "--root", "--no-renames", "--no-commit-id", commit]));
       for (let at = 0; at + 1 < changed.length; at += 2) {
         const [source, target] = changed[at].replace(/^:/, "").split(" ");
-        if ([source, target].some((mode) => mode !== "000000" && this.refuses(changed[at + 1], mode))) {
+        if ([source, target].some((mode) => mode !== "000000" && personalRefuses(changed[at + 1], mode))) {
           this.notices = [{ code: "not_reverted" }];
           this.log("info", "personal brain does not undo a turn that changed what its rule refuses", { path: changed[at + 1] });
           return this.statusNow();
