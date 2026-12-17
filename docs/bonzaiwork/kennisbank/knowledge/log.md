@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Deprecation**: [Uitgesloten mappen: het advies was één vaste privémap (vervangen, de eigenaar koos weghalen)](besluiten/breinen/uitgesloten-mappen-een-vaste-privemap.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Uitgesloten mappen zijn weggehaald, zonder vaste privémap ervoor in de plaats](besluiten/breinen/uitgesloten-mappen-weggehaald.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op claude/laughing-thompson-1ta5vn
 

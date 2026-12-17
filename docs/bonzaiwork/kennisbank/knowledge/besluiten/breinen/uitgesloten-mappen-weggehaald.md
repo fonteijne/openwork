@@ -15,7 +15,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
+generated: {by: claude-fable-5-2, at: 2026-12-17T09:29:00.931Z}
 status: draft
 ---
 # Uitgesloten mappen zijn weggehaald, zonder vaste privémap ervoor in de plaats
