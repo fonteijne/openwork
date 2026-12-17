@@ -106,8 +106,9 @@ zichtbaar maar staat op slot met de reden. Een sessie heeft geen eigen zichtbaar
   en schrijven (via de leden-routes hierboven, of via het delen van breinen over git), en niet alleen een label
   zetten.
 - `visibility` in de projectlijst, en een probe (bijvoorbeeld `GET /bonzaiwork/sharing`) voor de capability.
-- Later, als sessies apart gedeeld moeten kunnen worden: `visibility` per sessie. Anders besluiten we expliciet dat
-  een sessie altijd het project volgt.
+- ~~Later, als sessies apart gedeeld moeten kunnen worden: `visibility` per sessie.~~ Besloten (V3-7 in
+  [`ui-v3.md`](./ui-v3.md)): een sessie is altijd privé; alleen `/delen` zet iets in de teamkennis. Er komt geen
+  `visibility` per sessie.
 
 ## Projectlinks
 

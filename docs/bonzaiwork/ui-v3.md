@@ -1,0 +1,58 @@
+# Bonzai: het ontwerpsysteem (v3)
+
+> **Wat.** Het ontwerpsysteem in [`design-system/`](./design-system/README.md) is de volgende generatie van de app.
+> Het is leidend: waar het botst met [`ui-v2.md`](./ui-v2.md), met `DESIGN.md` of met de app zoals die was, wint het
+> ontwerpsysteem. Besloten door de eigenaar op 17 december 2026.
+> **Bron.** De map `design-system/` is een export uit Claude Design, en Claude Design wordt aan die map gekoppeld. We
+> veranderen er daarom niets in, behalve verzonnen namen in de voorbeelden (V3-6). Correcties en keuzes staan in dit
+> document.
+> **Vervangt.** De vormgeving en de teksten van `ui-v2.md`. De opbouw van v2 (tabbladen zijn sessies, de zijbalk met
+> pagina's, vastgemaakt en recent, de demo en "live doet nooit alsof") blijft waar het ontwerpsysteem er niets anders
+> over zegt.
+
+## Besluiten
+
+| # | Besluit |
+|---|---|
+| V3-1 | **Leidend en een volledige vervanging, zonder flag**, net als V2-1. We bouwen in stappen (zie "Bouw"); tussen twee stappen kan een scherm nog de oude vorm hebben. |
+| V3-2 | **De app is Engels; de agent Nederlands.** Alles wat de app zelf zegt (knoppen, kopjes, meldingen, lege staten, fouten, datums en getallen) is Engels. Wat de agent schrijft en wat de gebruiker maakt, blijft in de taal van de gebruiker. De agent spreekt standaard Nederlands; de gebruiker kan dat in `SOUL.md` van Mijn agent veranderen. Elke tekst blijft in `copy.ts` of `copy/`. |
+| V3-3 | **Een gewone zin bovenaan, de details eronder.** Het ontwerp toont namen van hulpmiddelen, echte parameters, exitcodes en tokens. De gebruikers zijn niet technisch: elke kaart begint met één zin in gewone woorden, en de technische details staan daaronder, kleiner of uitklapbaar. |
+| V3-4 | **Schermen zonder ontwerp krijgen de nieuwe onderdelen.** For you, Tasks, Projects, Meetings, Settings, Routines, Mijn agent en de projectpagina worden opnieuw opgebouwd met de onderdelen en tokens van het ontwerpsysteem. De pagina "Design system" uit het prototype komt niet in de app. |
+| V3-5 | **Eén agent.** Mijn agent is de standaard- en enige agent; er is geen keuze van agent meer. De projectkeuze bepaalt alleen de context die de agent krijgt en de key waarmee hij bij LiteLLM rekent. |
+| V3-6 | **Claude Design en de map.** Claude Design wordt aan `design-system/` gekoppeld. De map blijft zoals de export hem maakte; alleen de voorbeelden kregen verzonnen namen, en het browsertabblad van het prototype een eigen voorbeeldpagina in plaats van een kopie van een echte website. Waar de export zichzelf tegenspreekt, gaan `tokens.css` en de README voor op `bundle.css`, `bundle.js` en het prototype. De bundel is alleen naslag: de app bouwt de onderdelen zelf, met React 19, Tailwind en Base UI. |
+| V3-7 | **Sessies zijn privé (MVP).** Een sessie is alleen voor de gebruiker. Alleen `/delen` (in de Engelse app `/share`) maakt iets voor het team: de gekozen notities gaan naar de gedeelde teamkennis van het project, zoals bij D1. De pil "Only you" is daarom een status; "Everyone in project" bestaat niet. In het sessiemenu start "Share with team…" het delen. |
+| V3-8 | **Modellen: Auto over vier Bonzai-modellen.** Executor, Analyst, Explorer en Architect zijn vier modellen in LiteLLM: `bonzai-executor`, `bonzai-analyst`, `bonzai-explorer` en `bonzai-architect`. Auto is de standaard; de schuif kiest één van de vier, van Faster naar Smarter. Een klik op "Auto" opent de lijst met de andere modellen van de key; met zo'n model gekozen wordt de schuif de effort-knop (de reasoning-standen die de engine voor dat model kent). Biedt de key de vier modellen niet, dan is er geen Auto en kiest de gebruiker uit de lijst. |
+| V3-9 | **Wat de engine niet kan, en wat we doen.** Undo op een bewerking draait alles na dat punt terug en zegt dat vooraf. "Review again" na weigeren en "Update" na een antwoord sturen een vervolgbericht. Komende stappen staan er alleen als de agent een takenlijst maakte. "Move to project" verplaatst de sessie. "Always allow" geldt voor het project; de naam tussen haakjes is de naam van het project. Inloggen bij een app gaat in de browser van het systeem, met een wachtvenster in de app. Het tabblad Browser is de browser in de app; HTML-bestanden openen daarin. App-chips zoeken in de verbindingen van het project. |
+| V3-10 | **Donker thema.** Het ontwerp heeft er geen; wij maken het uit dezelfde tokens. Het volgt het systeem of de keuze in Settings. |
+| V3-11 | **Smalle vensters en de telefoon.** Onder 920px verdwijnt de zijbalk en opent een menuknop hem als paneel. Een telefoonweergave komt later, met een eigen ontwerp. |
+| V3-12 | **Staten zonder ontwerp maken we uit de tokens**: geen toegangscode, door jou gestopt, engine gestopt, gateway niet bereikbaar, laden, leeg, en een bevestiging vóór verwijderen. Onderdelen uit het prototype zonder documentatie bouwen we zoals het prototype ze toont: de beurtenbalk (turn rail), de afbeeldingenviewer, de Gateway-pil, hernoemen in het broodkruimelpad en Search. |
+| V3-13 | **Fouten in het ontwerp lossen we op**: de tekst springt niet meer aan het eind van een antwoord (15,5px tijdens het schrijven, 16px daarna: wij houden 16px), app-chips laten de invoer niet naar een tweede regel springen, en groene tekst op groene tint (4,1:1) krijgt een donkerder groen. |
+| V3-14 | **De app heet Bonzai.** Niet "Bonzai Work" en niet meer "BonzaiWork". Het icoon blijft het huidige. Technische namen blijven: `bonzaiwork` in mappen, pakketten, routes en variabelen, de `appId` en de opslag. Vervangt O4 voor de naam. |
+| V3-15 | **Windows en Linux.** Daar staat de Gateway-pil links in de vensterbalk, waar macOS zijn knoppen heeft, en tekent het systeem rechts zijn eigen knoppen. De app tekent nergens zelf knoppen van macOS. |
+| V3-16 | **Geen PRD, en Hermes.** Er is geen PRD bij het ontwerp; verwijzingen ernaar in de export zijn voorbeeldtekst. Hermes is de agent-omgeving die het prototype maakte en hoort niet bij de app. |
+
+## Woorden
+
+De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs blijven de oude namen.
+
+| Zaak | In de app | Was (v2) | In code |
+|---|---|---|---|
+| Een gesprek met de agent | session | gesprek | `Chat`, `chatId` |
+| Een opgenomen overleg met transcript en verslag | meeting | opname | `Recording` |
+| Het persoonlijke brein, de agent zelf | My agent | Mijn agent | `personal` |
+| De kennis van het team in een project | team knowledge | teamkennis | gedeelde laag, `_gedeeld/` |
+| Een skill of commando | skill | werkwijze | `skill`, `command` |
+| De LiteLLM-key | access code | toegangscode | `key` |
+| Delen met het team | Share with team (`/share`) | Delen (`/delen`) | `share` |
+
+## Bouw
+
+| Stap | Wat | Stand |
+|---|---|---|
+| 0 | Dit document, de besluiten in de kennisbank, verzonnen namen in de export | klaar |
+| 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | – |
+| 2 | Engels en de naam Bonzai | – |
+| 3 | Shell: vensterbalk, zijbalk, kop van 52px | – |
+| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | – |
+| 5 | De andere schermen en de staten zonder ontwerp | – |
+| 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |

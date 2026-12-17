@@ -25,9 +25,11 @@ sources:
     resource: ../../../../../../apps/bonzaiwork/src/lib/router.ts
     title: "router.ts"
 generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
-status: draft
+status: deprecated
 ---
 # Eén woord per zaak in de app: teamkennis, gesprek, opname en werkwijze, en elke tekst in de tekstbestanden
+
+> **Vervangen** door [De app is Engels](app-in-het-engels.md) (V3-2). De woorden zijn nu Engels; de regel dat elke tekst in `copy.ts` of `copy/` staat, blijft. De tekst hieronder is de stand van vóór v3.
 
 ## Context
 

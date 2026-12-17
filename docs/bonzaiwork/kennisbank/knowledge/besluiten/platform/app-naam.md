@@ -1,7 +1,7 @@
 ---
 type: Decision
-title: "App-naam BonzaiWork"
-description: "App-naam BonzaiWork, prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. Signing en updater-host staan nog open."
+title: "App-naam Bonzai (was BonzaiWork)"
+description: "App-naam Bonzai (sinds V3-14; was BonzaiWork), prefix bonzaiwork; appId voorlopig nl.bonzaiwork.desktop. Signing en updater-host staan nog open."
 tags: [naam, build, distributie]
 decision_id: referentie/O4
 decision_status: voorlopig
@@ -12,10 +12,13 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
+  - id: uiv3
+    resource: ../../references/ui-v3.md
+    title: "Bonzai: het ontwerpsysteem (v3)"
 generated: {by: claude-opus-5-5, at: 2026-12-04T14:25:03.558Z}
 status: draft
 ---
-# App-naam BonzaiWork
+# App-naam Bonzai (was BonzaiWork)
 
 ## Context
 
@@ -23,7 +26,8 @@ Open beslissing O4: definitieve app-naam, `appId`, signing-certificaten en updat
 
 ## Besluit
 
-- App-naam **BonzaiWork**, map- en pakketprefix `bonzaiwork` (zoals `openwork`).
+- App-naam **Bonzai** (V3-14), niet "Bonzai Work"; tot v3 heette de app **BonzaiWork**. Het icoon blijft het huidige.[^uiv3]
+- Map- en pakketprefix `bonzaiwork` (zoals `openwork`); technische namen (mappen, pakketten, routes, variabelen, opslag) blijven.
 - `appId` voorlopig `nl.bonzaiwork.desktop`.[^readme]
 
 ## Gevolgen
@@ -39,5 +43,6 @@ Open beslissing O4: definitieve app-naam, `appId`, signing-certificaten en updat
 - De eerste workspace "OpenWork Chat", andere upstream-teksten met "OpenWork" en de juridische check op
   naam en logo (O5) staan open.[^readme]
 
+[^uiv3]: `ui-v3.md`, V3-14.
 [^referentie]: Referentie §8 (O4, O5).
 [^readme]: README, "Genomen beslissingen" (O4) en "Bevindingen" (Updater, Branding).

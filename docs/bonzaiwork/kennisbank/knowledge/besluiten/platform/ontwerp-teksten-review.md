@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: "Een eigen reviewer voor ontwerp en teksten, met beelden als invoer, en elke ronde een nieuwe"
-description: "De subagent ontwerp-teksten-review beoordeelt schermafbeeldingen van de app tegen DESIGN.md en op gewone woorden, één naam per zaak en teksten in de tekstbestanden. Hij wijzigt niets; de maker verwerkt zijn rapport en start daarna een nieuwe reviewer. Fase 7 gebruikte hem in twee rondes."
+description: "De subagent ontwerp-teksten-review beoordeelt schermafbeeldingen van de app tegen het ontwerpsysteem en ui-v3.md (sinds v3; daarvoor DESIGN.md) en op gewone woorden, één naam per zaak en teksten in de tekstbestanden. Hij wijzigt niets; de maker verwerkt zijn rapport en start daarna een nieuwe reviewer. Fase 7 gebruikte hem in twee rondes."
 tags: [werkwijze, kwaliteit, ui, teksten]
 decision_id: kennisbank/ontwerp-teksten-review
 decision_status: genomen
@@ -18,6 +18,9 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
+  - id: uiv3
+    resource: ../../references/ui-v3.md
+    title: "Bonzai: het ontwerpsysteem (v3)"
   - id: checks
     resource: checks-voor-het-pushen.md
     title: "Vóór het pushen"
@@ -59,6 +62,8 @@ vertrouwelijkheid ([Vóór het pushen](checks-voor-het-pushen.md)), niet naar wa
 
 ## Gevolgen
 
+- **Sinds v3** toetst hij tegen het ontwerpsysteem in `design-system/` en de besluiten in `ui-v3.md`, en alleen waar die
+  niets zeggen tegen `DESIGN.md`. De teksten van de app toetst hij als Engels; inhoud van de agent niet op taal.[^uiv3]
 - De werklijst werd groter dan het bouwplan schatte (drie tot vier dagen): de reviewers bekeken elk scherm dat fase 1 tot
   en met 6 raakten, niet alleen de schermen van het delen.[^afwijkingen]
 - Deel D (schermen die dit plan niet bouwde) en deel E (rijen "kan") zijn niet gedaan en wachten op een eigen
@@ -71,6 +76,7 @@ vertrouwelijkheid ([Vóór het pushen](checks-voor-het-pushen.md)), niet naar wa
 - **De bestaande skill `design-spec-review` alleen:** die kijkt naar een diff in `apps/app`, niet naar schermen van
   `apps/bonzaiwork` en niet naar de teksten.[^agent]
 
+[^uiv3]: `ui-v3.md`, V3-1, V3-2 en V3-6.
 [^agent]: `ontwerp-teksten-review`, de kop en de stappen 1 tot en met 6.
 [^bouwplan]: Bouwplan, fase 7 (doel en rondes).
 [^besluiten]: Fase 7, besluiten van de regie, de alinea over ronde 1 en 2 en de tabel "Wie doet wat".
