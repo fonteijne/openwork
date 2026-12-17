@@ -62,7 +62,8 @@ Wat daarbij opvalt:
   (`templates/project-brain/README.md:31-32`, `ARCHITECTURE.md:11-13`, `AGENTS.md:42`,
   `HARNESS/vault/capture.md:23`). Dit plan brengt de app in lijn met het sjabloon.
 - **Privé bestaat alleen als uitzondering.** De inbox van een chat (`.opencode/openwork/inbox/`) en
-  `_bewaard/` staan in `.git/info/exclude`. Uitgesloten mappen bestaan alleen in het persoonlijke brein.
+  `_bewaard/` staan in `.git/info/exclude`. Uitgesloten mappen bestonden alleen in het persoonlijke brein, en
+  zijn op 17 december 2026 weggehaald (§9b).
   Het sjabloon kent geen veld voor zichtbaarheid; de Registry zegt uitdrukkelijk dat mappen, tags en
   status geen toegang regelen.
 
