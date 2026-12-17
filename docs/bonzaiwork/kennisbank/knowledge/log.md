@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Creation**: [Werkwijzen van het persoonlijke brein via tekst van de AI: voor de MVP een bekende grens](besluiten/breinen/werkwijzen-via-tekst-van-de-ai.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Delen op verzoek: de werkmap in het persoonlijke brein, het projectbrein als gedeelde laag](besluiten/breinen/delen-op-verzoek.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Deprecation**: [Uitgesloten mappen: het advies was één vaste privémap (vervangen, de eigenaar koos weghalen)](besluiten/breinen/uitgesloten-mappen-een-vaste-privemap.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Uitgesloten mappen zijn weggehaald, zonder vaste privémap ervoor in de plaats](besluiten/breinen/uitgesloten-mappen-weggehaald.md) - sessie op claude/laughing-thompson-1ta5vn

@@ -9,7 +9,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-sonnet-5-5, at: 2026-12-16T22:00:00.000Z}
+generated: {by: claude-fable-5-2, at: 2026-12-17T10:39:36.052Z}
 status: draft
 ---
 # Werkwijzen van het persoonlijke brein via tekst van de AI: voor de MVP een bekende grens

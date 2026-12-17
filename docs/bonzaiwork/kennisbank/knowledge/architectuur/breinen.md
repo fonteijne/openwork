@@ -29,7 +29,7 @@ sources:
   - id: contract
     resource: ../../../frontend-contract.md
     title: "Frontend-contract: werkwijzen van Mijn agent"
-generated: {by: claude-fable-5-2, at: 2026-12-17T09:29:00.931Z}
+generated: {by: claude-fable-5-2, at: 2026-12-17T10:39:36.052Z}
 status: draft
 ---
 # Breinen
