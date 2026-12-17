@@ -94,9 +94,11 @@ Sinds 14 december 2026 geldt:
 - Meer dan één ref tegelijk pushen wordt geweigerd.[^prepush]
 - Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
 - `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
-- De pipeline draait op Linux. Op een Mac slaagt hij hier niet: tien unittests van `@bonzaiwork/brains`
-  falen daar, door ssh van het systeem, de schijf (APFS) en waarschijnlijk de Unicode-gegevens van Bun. Pushen vanaf een
-  Mac kan dan alleen met `--no-verify`, en alleen als de gebruiker dat goedkeurt.[^afwijkingen]
+- De pipeline draait op Linux. Op een Mac slaagt hij hier niet: vijftien unittests falen daar, tien van
+  `@bonzaiwork/brains`, vier van `@bonzaiwork/app` en één van `apps/server`. Ze komen door ssh van het
+  systeem, de schijf (APFS), waarschijnlijk de Unicode-gegevens van Bun, Bun dat een nieuw bestand in een map
+  niet vindt, en tests die uitgaan van een toetsenbord zonder ⌘. Pushen vanaf een Mac kan dan alleen met
+  `--no-verify`, en alleen als de gebruiker dat goedkeurt.[^afwijkingen]
 - De regels komen uit de checkout die pusht; een checkout zonder de controle laat de hook weigeren.[^hook]
 - De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De beoordeling
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
