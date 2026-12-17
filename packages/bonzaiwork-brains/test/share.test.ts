@@ -124,6 +124,8 @@ test("de regels van de app beloven niet dat BonzaiWork zelf deelt: naar het team
   expect(APP_RULES).toContain("/delen");
   expect(APP_RULES).toContain("brein_delen");
   expect(APP_RULES).toContain("Voer zelf nooit git uit");
+  // A patch that touches one file outside the project's folder is refused whole (G122, measured on engine 2.2.6).
+  expect(APP_RULES).toContain("Zet die twee niet in één patch");
 });
 
 // --- wat de kaart toont, is wat er gaat (review van de regie) ------------------------------------

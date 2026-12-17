@@ -195,6 +195,9 @@ Daarop staat één uitzondering: `HARNESS/` en `_system/` van het persoonlijke b
 en de sjablonen) zijn leesbaar, als regel die na de weigering komt. De `AGENTS.md` van het persoonlijke brein stuurt een
 chat in elk project daarheen, en een model leest die bestanden met het gewone hulpmiddel; dicht stopte de chat zonder
 notitie. Schrijven daar en lezen van andere notities blijft dicht (G122, gemeten met de probe, C8).[^afwijkingen]
+Een model met een GPT-naam krijgt van de engine alleen het schrijfhulpmiddel `patch`; een patch die ook één bestand
+buiten de werkmap raakt, wordt helemaal geweigerd. De vaste regels voor de AI (`APP_RULES`) zeggen daarom dat hij buiten
+de werkmap alleen met de `persoonlijk_brein_*`-hulpmiddelen schrijft, en die twee niet in één patch zet (G122).[^afwijkingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie
