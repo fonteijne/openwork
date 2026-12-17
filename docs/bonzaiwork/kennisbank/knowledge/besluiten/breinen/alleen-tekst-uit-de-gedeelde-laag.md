@@ -15,7 +15,7 @@ sources:
   - id: metingen
     resource: ../../../../to-do/delen-op-verzoek-metingen.md
     title: "Delen op verzoek: metingen voor het omgekeerde model"
-generated: {by: claude-fable-5-2, at: 2026-12-17T05:09:17.854Z}
+generated: {by: claude-opus-5-5, at: 2026-12-17T19:29:51.765Z}
 status: draft
 ---
 # Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer
@@ -100,11 +100,12 @@ zich laten ompraten.[^afwijkingen]
   klik. Dat is de prijs van het besluit. Sinds fase 7 meldt de app welke skills en commando's van het team niet laden (`skipped` in `link`).[^afwijkingen]
 - De regels van de engine zijn een vangrail, geen slot: de shell gaat erlangs ([Het projectmodel](../../architectuur/projectmodel.md)). Wat dat voor het uitvoeren van tekst van het team betekent, staat hierboven (G115).
 - Na de MVP: de shell van de AI in een project met teamkennis in een zandbak zetten of om toestemming laten vragen, en de vangrail op macOS en Windows meten (G115).[^afwijkingen]
-- De AI past de regel ook toe op de validator van het sjabloon van het persoonlijke brein
-  (`python3 HARNESS/harness/validate.py`), al komt die niet van het team. Na de proef op macOS is besloten dat dat zo
-  blijft: python3 zit niet in BonzaiWork, en op een Mac zonder ontwikkeltools opent het een installatievenster, op
-  Windows de Microsoft Store. Vóór de livegang gaan die stappen uit het sjabloon, of een controle die de app zelf
-  doet, vervangt ze (G110, G119).[^afwijkingen]
+- Ook de validator van het sjabloon van het persoonlijke brein (`python3 HARNESS/harness/validate.py`) draait de AI
+  niet, al komt die niet van het team. In de proeven op macOS sloeg het ene model hem over en draaide het andere hem
+  via de shell. Sindsdien zegt een regel in `APP_RULES` dat de AI ook geen script uit het persoonlijke brein draait en
+  zo'n stap zonder melding overslaat. De reden: python3 zit niet in BonzaiWork, en op een Mac zonder ontwikkeltools
+  opent het een installatievenster, op Windows de Microsoft Store. Vóór de livegang gaan die stappen uit het
+  sjabloon, of een controle die de app zelf doet, vervangt ze (G110, G119, G122).[^afwijkingen]
 - Het filter kijkt alleen naar wat de app koppelt. Zonder de sparse-checkout staat alles wat het team vastlegde
   in de kopie, ook plugins en agents. Een workspace die op het pad van de kopie wordt gezet, buiten de app om en
   met het token van de host, laadt ze wel; dat is bewust niet dichtgezet (G48).[^afwijkingen]
@@ -122,5 +123,5 @@ zich laten ompraten.[^afwijkingen]
 Zie [Delen op verzoek](delen-op-verzoek.md) en [Het projectmodel](../../architectuur/projectmodel.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9a (N).
-[^afwijkingen]: Afwijkingen, P15 tot en met P20 (fase 4), B21 tot en met B23, G48 tot en met G55, G110, G115 en G119 (fase 8).
+[^afwijkingen]: Afwijkingen, P15 tot en met P20 (fase 4), B21 tot en met B23, G48 tot en met G55, G110, G115 en G119 (fase 8), G122 (na fase 8).
 [^metingen]: Metingen §7.

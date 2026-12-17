@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn
+* **Update**: [Uit de gedeelde laag laadt alleen tekst, dus er is geen vraag om vertrouwen meer](besluiten/breinen/alleen-tekst-uit-de-gedeelde-laag.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Breinen](architectuur/breinen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Creation**: [Werkwijzen van het persoonlijke brein via tekst van de AI: voor de MVP een bekende grens](besluiten/breinen/werkwijzen-via-tekst-van-de-ai.md) - sessie op claude/laughing-thompson-1ta5vn

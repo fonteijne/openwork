@@ -47,7 +47,7 @@ sources:
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-opus-5-5, at: 2026-12-17T19:04:49.474Z}
+generated: {by: claude-opus-5-5, at: 2026-12-17T19:32:33.059Z}
 status: draft
 ---
 # Server-hooks
@@ -201,7 +201,9 @@ de werkmap alleen met de `persoonlijk_brein_*`-hulpmiddelen schrijft, en die twe
 Een pad in die `AGENTS.md` (`HARNESS/vault/capture.md`) begint in de wortel van het persoonlijke brein. Een model las het in
 een project met een kort pad, vond het niet in de werkmap en stopte. De instructies van elke chat noemen daarom de map van het
 persoonlijke brein en zeggen dat zo'n pad niet in de werkmap staat en met `persoonlijk_brein_lezen` gelezen wordt, ook als de
-engine die `AGENTS.md` zelf meebrengt (G122).[^afwijkingen]
+engine die `AGENTS.md` zelf meebrengt. De engine toont de hulpmiddelen van de breinen met de naam van de MCP-server ervoor
+(`breinen_persoonlijk_brein_lezen`). Een model riep de korte naam aan en kreeg een fout; de vaste regels zeggen dat daarom
+één keer, en de rest van de tekst houdt de korte naam (G122).[^afwijkingen]
 
 Ook de vraag "welke chats lopen er in deze map" filtert de engine niet: het antwoord is voor elke map alle
 lopende chats van de hele engine. De server filtert daarom zelf op de thuismap van de sessie

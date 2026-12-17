@@ -68,6 +68,13 @@ describe("paden en instructies", () => {
     }
   });
 
+  test("de regels van de app zeggen dat de AI ook een script uit het persoonlijke brein niet draait, zoals de validator van het sjabloon, en die stap zonder melding overslaat (G110)", async () => {
+    // One model ran `python3 HARNESS/harness/validate.py` from a project, another skipped it; without python3 that opens an installer.
+    const { text } = await composeInstructions(null, NO_HOME);
+    expect(text).toContain("Draai ook geen script uit het persoonlijke brein, zoals `HARNESS/harness/validate.py`");
+    expect(text).toContain("sla die stap over zonder het te melden");
+  });
+
   test("instructies: app-regels plus AGENTS.md, voorkeuren, SOUL.md en USER.md, ingekort boven 32 KiB", async () => {
     const root = await vault();
     expect((await composeInstructions(null, NO_HOME)).text).toContain("Voer zelf nooit git uit");
@@ -136,6 +143,9 @@ describe("paden en instructies", () => {
     expect(text).toContain(`de map \`${inside}\``);
     expect(text).toContain("ontbreekt het niet");
     expect(text).toContain("`persoonlijk_brein_lezen` met `HARNESS/vault/capture.md`");
+    // A model called `persoonlijk_brein_lezen` from that sentence and got "No tool named …": the engine puts the name
+    // of the MCP server in front. The rules say that once, for every prompt that names a tool of the brains.
+    expect(text).toContain("`persoonlijk_brein_lezen` heet daar `breinen_persoonlijk_brein_lezen`");
   });
 
   test("de AGENTS.md die de engine zelf meegeeft, telt mee voor de grens van 32 KiB en de waarschuwing (C2)", async () => {
