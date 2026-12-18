@@ -701,6 +701,24 @@ export const copy = {
       retried: "Started again",
       technicalDetails: "Technical details",
     },
+    /** The inline cards of a reply (design-system PlanCard, DiffCard, SubagentCard). */
+    cards: {
+      plan: "Plan",
+      planProgress: (done: number, total: number) => `${done} / ${total} done`,
+      planDone: "Done:",
+      planNow: "Now",
+      planOpen: "To do:",
+      changed: "Changed",
+      fileUpdated: "File updated",
+      view: "View",
+      removed: "Removed:",
+      added: "Added:",
+      showAllLines: (more: number) => (more === 1 ? "Show 1 more line" : `Show ${more} more lines`),
+      subagents: (count: number) => `Subagents (${count})`,
+      subagentDone: "Done",
+      subagentRunning: "Working",
+      open: "Open",
+    },
     /** Common step failures with the next action; the raw text stays under "Technische details". */
     stepFix: {
       locked: "Unlock the file and try again",

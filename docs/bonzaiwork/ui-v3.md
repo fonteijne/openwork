@@ -134,3 +134,8 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   het document en hoogstens 680px breed. Tussen chat en paneel zit de greep van het prototype: slepen, dubbelklikken
   voor de standaardbreedte, ← en →. De breedte wordt per computer onthouden; de chat houdt altijd 448px. Het tabblad
   Browser (de browser in de app) komt in stap 6, met de HTML-bestanden.
+- **Kaarten in het antwoord (stap 4c).** Maakte de agent een takenlijst (`todowrite`), dan staat de laatste stand als
+  PlanCard na de eerste Worked-regel. Een bewerking met de oude en de nieuwe tekst staat als DiffCard onder de
+  Worked-regel van zijn reeks, met − en + voor elke regel, en View opent het bestand naast het antwoord. Undo op een
+  bewerking komt in stap 6 (V3-9). Een subagent staat als kaart met zijn uitkomst, de duur en Open. De demo heeft
+  in het weekoverzicht een takenlijst en een bewerking.

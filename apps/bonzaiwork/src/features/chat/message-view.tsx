@@ -11,6 +11,7 @@ import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
+import { projectRelativePath } from "~/lib/file-links";
 import { formatDuration } from "~/lib/format";
 import { closeOpenMarkdown, renderMarkdown } from "~/lib/markdown";
 import { href } from "~/lib/router";
@@ -19,6 +20,7 @@ import { describeTool, isFailedStep, isStoppedTurn, isTurnStep, stepFixKind, unr
 import { DocumentCard } from "./document-panel";
 import { useOpenLink } from "./file-link";
 import { deliveredDocuments, sessionSources, type SessionSource } from "./session-model";
+import { DiffCard, editOf, latestPlan, PlanCard, SubagentCard } from "./tool-cards";
 import { CopyButton, TurnFooter } from "./turn-result";
 import { RawDetails, StepLabel, StreamingTrace, ThinkingLine, WorkedTrace, type Step } from "./worked-trace";
 
@@ -196,6 +198,11 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
   const model = [...props.messages].reverse().find((message) => message.model)?.model ?? null;
   const openedFile = props.openedFile ?? null;
 
+  // The agent's task list stands after the first Worked line (or first, before any step): only when it made one.
+  const plan = latestPlan(props.messages);
+  const planCard = plan ? <PlanCard key="plan" items={plan} /> : null;
+  const firstSteps = segments.findIndex((segment) => segment.kind === "steps");
+
   const openSource = (source: SessionSource) => {
     if (source.kind === "file") props.actions.onOpenFile(source.path);
     else if (source.kind === "web") void backend.desktop.openUrl(source.url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
@@ -203,27 +210,35 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
 
   let body: ReactNode[];
   if (props.live) {
-    body = segments.map((segment, index) =>
+    body = segments.flatMap((segment, index) => [
       segment.kind === "steps" ? (
         <StreamingTrace key={segment.key} steps={segment.steps} projectId={props.projectId} />
       ) : (
         <Prose key={segment.key} text={segment.text} streaming cursor={Boolean(props.writing) && index === segments.length - 1} />
       ),
-    );
+      index === firstSteps ? planCard : null,
+    ]);
     if (!segments.length) body.push(<ThinkingLine key="thinking" />);
+    if (firstSteps < 0 && planCard) body.unshift(planCard);
   } else {
     // A failed change the agent redid with success stays in the log as ↻, not as the outcome (T2).
     const unresolved = new Set(unresolvedFailures(steps).map((step) => step.id));
     const retried = new Set(steps.flatMap((step) => (step.type === "tool" && isFailedStep(step) && !unresolved.has(step.id) ? [step.id] : [])));
     const service = steps.flatMap((step) => (step.type === "tool" ? [describeTool(step).service] : [])).find((name) => name !== null) ?? null;
     let firstRun = true;
-    body = segments.map((segment) => {
+    body = segments.map((segment, index) => {
       if (segment.kind === "text") return <Prose key={segment.key} text={segment.text} />;
       const sources = sessionSources(segment.messages, props.actions.projectPath);
       const duration = runDuration(segment.steps, firstRun ? (first?.createdAt ?? null) : null);
       const summary = firstRun ? t.worked(duration, segment.steps.length, sources.length) : t.workedMore(duration, segment.steps.length, sources.length);
       firstRun = false;
       const failures = segment.steps.flatMap((step) => (step.type === "tool" && unresolved.has(step.id) ? [step] : []));
+      // What the run changed and the subagents it started stand under its Worked line, as cards.
+      const edits = segment.steps.flatMap((step) => {
+        const change = step.type === "tool" ? editOf(step) : null;
+        return change && step.type === "tool" ? [{ id: step.id, ...change }] : [];
+      });
+      const subagents = segment.steps.flatMap((step) => (step.type === "tool" && describeTool(step).kind === "subtask" ? [step] : []));
       return (
         <div key={segment.key} className="flex flex-col gap-3">
           <WorkedTrace
@@ -239,9 +254,22 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
           {failures.map((step) => (
             <FailedStep key={step.id} step={step} service={service} />
           ))}
+          {index === firstSteps ? planCard : null}
+          {edits.map((change) => (
+            <DiffCard key={change.id} path={change.path} before={change.before} after={change.after} onView={() => props.actions.onOpenFile(projectRelativePath(change.path, props.actions.projectPath) ?? change.path)} />
+          ))}
+          {subagents.length ? (
+            <div className="flex flex-col gap-2">
+              {subagents.length > 1 ? <span className="text-[11px] font-semibold tracking-[0.025em] text-ink-kicker uppercase">{copy.chat.cards.subagents(subagents.length)}</span> : null}
+              {subagents.map((step) => (
+                <SubagentCard key={step.id} step={step} projectId={props.projectId} label={describeTool(step).object ?? describeTool(step).verb} />
+              ))}
+            </div>
+          ) : null}
         </div>
       );
     });
+    if (firstSteps < 0 && planCard) body.unshift(planCard);
     if (props.stopped || isStoppedTurn(props.messages)) {
       body.push(
         <div key="stopped" className="flex flex-wrap items-center gap-2">

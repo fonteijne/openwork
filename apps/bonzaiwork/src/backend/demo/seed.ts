@@ -527,11 +527,28 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     userMessage("c-week", "m-wk-1", tWeek, "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot."),
     assistantMessage("c-week", "m-wk-2", tWeek + 3_000, {
       tools: [
+        // The agent's task list (PlanCard) and an edit it made (DiffCard), as in the design system.
+        {
+          tool: "todowrite",
+          input: {
+            todos: [
+              { id: "1", content: "Offertes van deze week vinden", status: "completed", priority: "high" },
+              { id: "2", content: "Status per offerte uit HubSpot halen", status: "completed", priority: "high" },
+              { id: "3", content: "Overzicht maken met bedrag en status", status: "completed", priority: "medium" },
+            ],
+          },
+          ms: 50,
+        },
         { tool: "glob", input: { pattern: "offertes/2026-0*.md" }, output: "offertes/2026-028-…\noffertes/2026-029-…", ms: 300 },
         { tool: "read", input: { filePath: "offertes/2026-031-bakkerij.md" }, ms: 400 },
         { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk-de-linde.md" }, ms: 400 },
         { tool: "read", input: { filePath: "offertes/2026-033-tegelhandel.md" }, ms: 400 },
         { tool: "task", input: { description: "Status van offertes uit HubSpot ophalen" }, output: "4 deals gevonden", ms: 48_000, child: "c-week-sub" },
+        {
+          tool: "edit",
+          input: { filePath: "offertes/overzicht.md", oldString: "## Week 43\n\nGeen nieuwe offertes.", newString: "## Week 43\n\nGeen nieuwe offertes.\n\n## Week 44\n\nVier offertes verstuurd, samen € 18.940." },
+          ms: 400,
+        },
       ],
       text: WEEK_TEXT,
     }),
