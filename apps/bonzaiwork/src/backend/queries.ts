@@ -24,6 +24,8 @@ export const keys = {
   skill: (projectId: string, name: string) => ["config", projectId, "skill", name] as const,
   commands: (projectId: string, scope: "workspace" | "global") => ["config", projectId, "commands", scope] as const,
   connections: (projectId: string) => ["config", projectId, "connections"] as const,
+  /** The personal connections as one project sees them (its switches, its engine's statuses). */
+  personalConnections: (projectId: string) => ["config", projectId, "personal-connections"] as const,
   runMode: (projectId: string) => ["config", projectId, "run-mode"] as const,
   folders: (projectId: string) => ["config", projectId, "folders"] as const,
   files: (projectId: string) => ["config", projectId, "files"] as const,

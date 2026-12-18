@@ -167,3 +167,20 @@ describe("Mijn agent met iets als een wachtwoord in de notities (review-c 4, 5)"
     }
   });
 });
+
+describe("Mijn agent: Connections for every project (docs/bonzaiwork/specs/personal-connections)", () => {
+  it("shows the Connections section with the switch on, and nothing of it with the switch off (AC-13)", async () => {
+    const backend = demo();
+    await render(backend);
+    await until(() => document.querySelector('[data-testid="personal-connections-empty"]') !== null);
+    expect(textOf()).toContain(copy.settings.connections.personal.reach);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render({ ...backend, capabilities: { ...backend.capabilities, personalConnections: false } });
+    await settle(300);
+    expect(document.querySelector('[data-testid="personal-connection-add"]')).toBeNull();
+    expect(textOf()).not.toContain(copy.settings.connections.personal.reach);
+    // Skills and the rest of the page are as before.
+    expect(textOf()).toContain(copy.brain.harness.title);
+  });
+});

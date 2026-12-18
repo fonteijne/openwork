@@ -1043,6 +1043,24 @@ export const copy = {
       nameHint: "Lowercase letters and hyphens, for example my-crm",
       status: { connected: "Connected", disabled: "Off", needs_auth: "Sign-in required", failed: "Failed", pending: "Connecting…" },
       toggle: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,
+      /** Connections managed once in My agent and on in every project unless a project turns one off (docs/bonzaiwork/specs/personal-connections). */
+      personal: {
+        /** Said before anything is connected (the add screen) and in the empty list: how far a new connection reaches (P9). */
+        reach: "Available in all your projects, including new ones. You can turn it off in any project’s settings.",
+        /** Said beside it: what does not move. */
+        staysInProject: "Connections you already set up in a project stay in that project.",
+        /** The edit screen: a change is not for one project. */
+        editReach: "This changes the connection in all your projects.",
+        empty: "No connections yet",
+        removeBody: "Your agent can no longer use this service in any project.",
+        /** The group in a project's settings, and its way to the place where they are managed. */
+        group: "From My agent",
+        groupEmpty: "No connections in My agent yet",
+        manage: "Manage in My agent",
+        lockedOn: "Always on in My agent",
+        signInInAgent: "Sign in from My agent",
+        toggle: (name: string, on: boolean) => `${name} in this project: ${on ? "on" : "off"}`,
+      },
     },
     // Other projects as a source for the agent (W2).
     brains: {

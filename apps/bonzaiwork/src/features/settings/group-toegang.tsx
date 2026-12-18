@@ -23,6 +23,7 @@ import { formatMoney } from "~/lib/format";
 import { href } from "~/lib/router";
 
 import { ConnectionsSection } from "./connections";
+import { PersonalConnectionsInProject } from "./personal-connections";
 import { KeyModelsRow } from "./models";
 import { attempt, folderName, KeyForm } from "./shared";
 
@@ -36,7 +37,8 @@ const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
 export function ToegangGroup(props: { project: Project }) {
   // Mijn agent reads every project already and has no folder of its own outside them: those rows are a project's (A19).
   const personal = usePersonalBrain()?.projectId === props.project.id;
-  const { teamKnowledge } = useBackend().capabilities;
+  const { teamKnowledge, personalConnections } = useBackend().capabilities;
+  const readOnly = useStatus().data?.readOnly ?? false;
   return (
     <div className="flex flex-col gap-8">
       <KeySection project={props.project} />
@@ -44,6 +46,7 @@ export function ToegangGroup(props: { project: Project }) {
       <RunModeSection projectId={props.project.id} />
       {personal ? null : <FoldersSection projectId={props.project.id} />}
       <ConnectionsSection projectId={props.project.id} />
+      {personalConnections ? <PersonalConnectionsInProject projectId={props.project.id} isPersonalProject={personal} readOnly={readOnly} /> : null}
       {!personal && teamKnowledge ? <ReadsSection projectId={props.project.id} /> : null}
     </div>
   );

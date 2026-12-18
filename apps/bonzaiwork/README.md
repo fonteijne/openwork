@@ -50,7 +50,8 @@ zijn een eigen chunk.
 Demo-schakelaars in de URL (vóór de `#`): `?demo=leeg` begint zonder projecten, `?sleutel=gebruiker`
 zet keys per gebruiker (O1), `?voorkeur=geen` geeft een key zonder voorkeursmodellen. Voor de persoonlijke agent
 op Voor jou en Taken: `?agent=uit` (staat uit), `?agent=leeg` (aan, nog niets gevonden), `?agent=avond`
-("Dag afsluiten"). Typ in een sessie "budget op" of `#fout` voor de foutstaten.
+("Dag afsluiten"). Connecties die je één keer in My agent beheert staan in de demo aan; `?personalConnections=0` laat de app zien zoals
+voor die schakelaar (voorstel, niet uitgebracht: [`specs/personal-connections`](../../docs/bonzaiwork/specs/personal-connections/spec.md)). Typ in een sessie "budget op" of `#fout` voor de foutstaten.
 
 Live in dev: start de server zoals in `docs/bonzaiwork/README.md` ("Ontwikkelen") en open
 `http://127.0.0.1:5183/?server=http://127.0.0.1:8787&token=dev&hostToken=dev-host` (de server staat CORS alleen

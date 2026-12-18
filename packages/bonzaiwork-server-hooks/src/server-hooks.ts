@@ -1,4 +1,5 @@
 import { createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type EnginePermission, type EnginePolicy } from "@bonzaiwork/brains";
+import { createConnectionsHooks, type ConnectionsHost, type ConnectionsOptions } from "@bonzaiwork/connections";
 import { createFeedbackRoutes, type FeedbackRoutesOptions } from "@bonzaiwork/feedback";
 import { createServerHooks, type ServerHooksOptions, type ServerHost, type ServerRoute } from "@bonzaiwork/litellm";
 import { createRoutinesHooks, type RoutinesHost, type RoutinesOptions } from "@bonzaiwork/routines";
@@ -9,12 +10,12 @@ import { resolveReleaseFeatures } from "./release-features.ts";
 
 /**
  * The one module openwork-server loads (OPENWORK_SERVER_HOOKS): the
- * LiteLLM-only policy, brains (with the nightly dream), routines, Vandaag and the feedback routes side by side,
- * and the engine's own chat history (engine-history.ts).
+ * LiteLLM-only policy, brains (with the nightly dream), routines, Vandaag, the feedback routes and the personal
+ * connections side by side, and the engine's own chat history (engine-history.ts).
  * The host type is what they need from apps/server/src/downstream-hooks.ts,
  * structurally.
  */
-export type Host = ServerHost & BrainsHost & RoutinesHost & TodayHost;
+export type Host = ServerHost & BrainsHost & RoutinesHost & TodayHost & ConnectionsHost;
 
 export type CombinedHooks = {
   allowedProviderIds: readonly string[];
@@ -23,10 +24,11 @@ export type CombinedHooks = {
   enginePermissions(): readonly EnginePermission[];
   engineHistoryDatabase(): string;
   assertEngineWorkspace(workspace: { id: string; path: string }): Promise<void>;
+  engineMcp(input: { workspaceId: string; directory: string }): Promise<Record<string, Record<string, unknown>>>;
   start(host: Host): Promise<void>;
 };
 
-export function createCombinedHooks(options: { litellm?: ServerHooksOptions; brains?: BrainsHooksOptions; routines?: RoutinesOptions; today?: TodayOptions; feedback?: FeedbackRoutesOptions; environment?: NodeJS.ProcessEnv } = {}): CombinedHooks {
+export function createCombinedHooks(options: { litellm?: ServerHooksOptions; brains?: BrainsHooksOptions; routines?: RoutinesOptions; today?: TodayOptions; feedback?: FeedbackRoutesOptions; connections?: ConnectionsOptions; environment?: NodeJS.ProcessEnv } = {}): CombinedHooks {
   const litellm = createServerHooks(options.litellm);
   // A routine may read the brains it names without a click (brains plan §5.2).
   const routines = createRoutinesHooks({ answerBrainReads: (workspaceId, sessionId, allowed) => brains.answerBrainReads(workspaceId, sessionId, allowed), ...options.routines });
@@ -42,8 +44,10 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
   const today = createTodayHooks({ brains: brains.todayAccess, routines, ...options.today });
   // "Feedback sturen" (docs/bonzaiwork/feedback.md).
   const feedback = createFeedbackRoutes(options.feedback);
+  // Connections managed once in My agent, on in every project unless it turned one off (docs/bonzaiwork/specs/personal-connections).
+  const connections = createConnectionsHooks({ environment: options.environment, ...options.connections, enabled: options.connections?.enabled ?? features.personalConnections });
   const paths = new Set<string>();
-  const routes = [...litellm.routes, ...brains.routes, ...routines.routes, ...today.routes, ...feedback];
+  const routes = [...litellm.routes, ...brains.routes, ...routines.routes, ...today.routes, ...feedback, ...connections.routes];
   for (const route of routes) {
     const key = `${route.method} ${route.path}`;
     if (paths.has(key)) throw new Error(`Route ${key} is registered twice.`);
@@ -57,6 +61,7 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
     // Read when engine v2 first selects its history, after the Electron entry set BONZAIWORK_STATE_DIR.
     engineHistoryDatabase: () => prepareEngineHistoryDatabase(options.environment),
     assertEngineWorkspace: (workspace) => brains.assertWorkspaceContext(workspace),
+    engineMcp: (input) => connections.engineMcp(input),
     async start(host) {
       // Each starts on its own: a failing brain store never takes the models away.
       await Promise.all([
@@ -64,6 +69,7 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
         brains.start(host),
         routines.start(host).catch((error: unknown) => host.log("error", "Routines failed to start", { error: String(error) })),
         today.start(host).catch((error: unknown) => host.log("error", "Vandaag failed to start", { error: String(error) })),
+        connections.start(host).catch((error: unknown) => host.log("error", "Personal connections failed to start", { error: String(error) })),
       ]);
     },
   };

@@ -17,6 +17,7 @@ import {
   type ChatError,
   type ChatStatus,
   type Connection as ConnectionEntry,
+  type ConnectionStatus,
   type KeyState,
   type ModelChoice,
   type NewProjectInput,
@@ -47,7 +48,7 @@ import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
-import { isReasoningEffort, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
+import { isReasoningEffort, personalConnectionEngineName, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -63,6 +64,16 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const MOVED_TO_AUTO_KEY = "bonzaiwork.moved-to-auto.v1";
 /** MCP config fields that belong to one kind only: an online service's address and sign-in, a program's command and environment. */
 const KIND_FIELDS = new Set(["url", "headers", "oauth", "command", "environment"]);
+
+/** What a connection shows: its switch first, then what the engine says about it. The same for a project's and a personal one. */
+function connectionStatus(enabled: boolean, live: { status: string } | undefined): ConnectionStatus {
+  if (!enabled) return "disabled";
+  if (live?.status === "connected" || live?.status === "needs_auth" || live?.status === "failed") return live.status;
+  return live?.status === "needs_client_registration" ? "needs_auth" : "pending";
+}
+
+/** A command as people read it: parts with a space are quoted. */
+const commandText = (parts: readonly string[]) => parts.map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(" ");
 
 async function resolveConnection(): Promise<Connection> {
   if (hasDesktopBridge()) {
@@ -243,9 +254,11 @@ const AGENT_NAMES: Record<string, { name: string; description: string }> = {
 export async function createLiveBackend(): Promise<Backend> {
   // whenStarting: a request that meets "engine not running" waits for engineReady() (below).
   const connection: Connection = { ...(await resolveConnection()), whenStarting: () => engineReady() };
-  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer, knowledge] = await Promise.all([
+  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer, personalConnections, knowledge] = await Promise.all([
     probe(connection, "/bonzaiwork/projects"), probe(connection, "/bonzaiwork/routines"), probe(connection, "/bonzaiwork/brains"),
     probe(connection, "/bonzaiwork/today/settings"), probe(connection, "/bonzaiwork/harness"),
+    // The release switch lives on the server; an older server has no such route, which is off.
+    request(connection, "/bonzaiwork/connections/capabilities", { timeoutMs: 5_000 }).then((payload) => bool(payload, "personalConnections") === true, () => false),
     request(connection, "/bonzaiwork/brains/capabilities", { timeoutMs: 5_000 }).then((payload) => {
       const teamKnowledge = bool(payload, "teamKnowledge");
       const remotePersonalStorage = bool(payload, "remotePersonalStorage");
@@ -272,6 +285,7 @@ export async function createLiveBackend(): Promise<Backend> {
     sharing: false,
     links: metaOnServer ? "server" : "device",
     harness: brainsOnServer && harnessOnServer,
+    personalConnections,
   };
 
   const workspaces = new Map<string, Workspace>();
@@ -1190,11 +1204,11 @@ export async function createLiveBackend(): Promise<Backend> {
           const remote = str(config, "type") === "remote" || Boolean(str(config, "url"));
           const enabled = bool(config, "enabled") !== false;
           const live = statuses.get(name);
-          const status = !enabled ? "disabled" : live?.status === "connected" || live?.status === "needs_auth" || live?.status === "failed" ? live.status : live?.status === "needs_client_registration" ? "needs_auth" : "pending";
+          const status = connectionStatus(enabled, live);
           return [{
             name,
             kind: remote ? "remote" : "local",
-            target: remote ? str(config, "url") ?? "" : strings(field(config, "command")).map((part) => (/\s/.test(part) ? `"${part}"` : part)).join(" "),
+            target: remote ? str(config, "url") ?? "" : commandText(strings(field(config, "command"))),
             enabled,
             status,
             error: status === "failed" ? live?.error ?? null : null,
@@ -1286,6 +1300,62 @@ export async function createLiveBackend(): Promise<Backend> {
           if (!id) return [];
           const actor = str(field(entry, "actor"), "type");
           return [{ id, action: str(entry, "action") ?? "", summary: str(entry, "summary") ?? "", actor: actor === "host" || actor === "owner" ? "Jij" : actor === "agent" ? "Agent" : "App", at: num(entry, "timestamp") ?? 0 }];
+        });
+      },
+    },
+
+    // Connections managed once in My agent (docs/bonzaiwork/specs/personal-connections). The server decides
+    // what a project's folder gets; here only its routes are called, and its release switch is the capability.
+    personalConnections: {
+      async list(projectId) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        const [payload, statuses] = await Promise.all([req("/bonzaiwork/connections"), engine.mcpStatus(await target(projectId)).catch(() => new Map<string, { status: string; error: string | null }>())]);
+        const off = new Set(strings(field(field(payload, "off"), projectId)));
+        return list(payload, "items").flatMap((entry): ConnectionEntry[] => {
+          const name = str(entry, "name");
+          if (!name) return [];
+          const remote = str(entry, "kind") === "remote";
+          const enabled = !off.has(name);
+          const live = statuses.get(personalConnectionEngineName(name));
+          const status = connectionStatus(enabled, live);
+          return [{
+            name,
+            kind: remote ? "remote" : "local",
+            target: remote ? str(entry, "url") ?? "" : commandText(strings(field(entry, "command"))),
+            enabled,
+            status,
+            error: status === "failed" ? live?.error ?? null : null,
+            scope: "personal",
+          }];
+        });
+      },
+      async add(input) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        const body = input.kind === "remote" ? { name: input.name, kind: input.kind, url: input.url } : { name: input.name, kind: input.kind, command: commandParts(input.command) };
+        await req("/bonzaiwork/connections", { method: "POST", body, ...host });
+      },
+      async update(name, input) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        const body = input.kind === "remote" ? { kind: input.kind, url: input.url } : { kind: input.kind, command: commandParts(input.command) };
+        await req(`/bonzaiwork/connections/${enc(name)}`, { method: "PUT", body, ...host });
+      },
+      async remove(name) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        await req(`/bonzaiwork/connections/${enc(name)}`, { method: "DELETE", ...host });
+      },
+      async reconnect(name) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        await req(`/bonzaiwork/connections/${enc(name)}/reconnect`, { method: "POST", ...host });
+      },
+      async setEnabled(projectId, name, enabled) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        await req(`/bonzaiwork/connections/projects/${enc(projectId)}/${enc(name)}`, { method: "PUT", body: { enabled }, ...host });
+      },
+      async signIn(projectId, name, { signal, onBrowserOpened }) {
+        if (!capabilities.personalConnections) throw unsupported("Personal connections");
+        await engine.signInMcp(await target(projectId), personalConnectionEngineName(name), signal, async (url) => {
+          await openExternal(url);
+          if (!signal.aborted) onBrowserOpened();
         });
       },
     },

@@ -874,6 +874,17 @@ export const FEATURES = defineFeatures({
     deployments: ["self_hosted"],
     default: false,
   },
+  bonzaiworkPersonalConnections: {
+    label: "BonzaiWork personal connections",
+    description: "Connections you add in My agent are available in all your projects, and each project can turn them off. Off: connections stay per project.",
+    category: "experience",
+    added: "2026-12-18",
+    since: "2026-12",
+    author: "fonteijne",
+    docs: "docs/bonzaiwork/specs/personal-connections/release-switch.md",
+    deployments: ["self_hosted"],
+    default: false,
+  },
 })
 
 export type FeatureKey = keyof typeof FEATURES

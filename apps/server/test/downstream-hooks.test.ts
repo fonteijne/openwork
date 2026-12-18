@@ -10,6 +10,7 @@ import {
   assertDownstreamEngineWorkspace,
   downstreamEngineHistoryEnvironment,
   downstreamEnginePermissions,
+  downstreamEngineMcp,
   downstreamEnginePolicies,
   engineConfigDirectory,
   startDownstreamServerHooks,
@@ -741,6 +742,71 @@ test("host: running sessions asked for several workspaces together cost one engi
     assert.equal(engine.activeRequests(), 3);
   } finally {
     engine.close();
+    restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the hooks' MCP entries for a workspace's folder: none without hooks, the hook's when it gives them, none when it fails", async () => {
+  assert.deepEqual(await downstreamEngineMcp("ws_a", "/folder"), {});
+  const seen: Array<{ workspaceId: string; directory: string }> = [];
+  setDownstreamServerHooks({ engineMcp: (input) => {
+    seen.push(input);
+    return input.workspaceId === "ws_off" ? {} : { my_notion: { type: "remote", url: "https://mcp.example.test/mcp", enabled: true } };
+  } });
+  assert.deepEqual(await downstreamEngineMcp("ws_a", "/folder"), { my_notion: { type: "remote", url: "https://mcp.example.test/mcp", enabled: true } });
+  assert.deepEqual(await downstreamEngineMcp("ws_off", "/folder"), {});
+  assert.deepEqual(seen, [{ workspaceId: "ws_a", directory: "/folder" }, { workspaceId: "ws_off", directory: "/folder" }]);
+  // A connection that cannot be decided is not registered: a failing hook, sync or async, gives none.
+  setDownstreamServerHooks({ engineMcp: () => { throw new Error("store unreadable"); } });
+  assert.deepEqual(await downstreamEngineMcp("ws_a", "/folder"), {});
+  setDownstreamServerHooks({ engineMcp: async () => { throw new Error("store unreadable"); } });
+  assert.deepEqual(await downstreamEngineMcp("ws_a", "/folder"), {});
+});
+
+test("a hooks module with an MCP hook that is not a function is rejected", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "downstream-hooks-mcp-"));
+  try {
+    const good = join(dir, "good.mjs");
+    await writeFile(good, "export default () => ({ engineMcp: async () => ({}) });\n");
+    assert.equal(typeof (await loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: good }))?.engineMcp, "function");
+    await mkdir(join(dir, "bad"));
+    const bad = join(dir, "bad", "bad.mjs");
+    await writeFile(bad, "export default () => ({ engineMcp: true });\n");
+    await assert.rejects(loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: bad }), /invalid hooks/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("host: syncEngineMcp reaches the engine's known folders, and does nothing while the engine is not running", async () => {
+  const root = await mkdtemp(join(tmpdir(), "downstream-host-sync-"));
+  const folder = join(root, "project");
+  await mkdir(folder, { recursive: true });
+  const restore = isolateEnvironment();
+  const config = testConfig(root, [{ id: "ws_1", path: folder }]);
+  const calls: unknown[] = [];
+  let running = false;
+  let host: DownstreamServerHost | undefined;
+  setDownstreamServerHooks({ start: async (next) => { host = next; } });
+  try {
+    await startDownstreamServerHooks({
+      config, port: 0, markReloadPending: () => {},
+      engine: {
+        connection: () => running ? { url: "http://127.0.0.1:9", password: "pw" } : undefined, refreshProviders: async () => undefined,
+        syncKnownMcp: async (input) => { calls.push(input); if (input?.servers?.includes("my_broken")) throw new Error("my_broken: removal failed"); },
+      },
+      logger: { log: () => {} },
+    });
+    assert.ok(host);
+    await host.syncEngineMcp({ servers: ["my_notion"] });
+    assert.deepEqual(calls, [], "no engine, nothing registered, nothing to do");
+    running = true;
+    await host.syncEngineMcp({ workspaceId: "ws_1", servers: ["my_notion"], reconnect: ["my_notion"] });
+    await host.syncEngineMcp({ servers: ["my_notion"] });
+    assert.deepEqual(calls, [{ workspaceId: "ws_1", servers: ["my_notion"], reconnect: ["my_notion"] }, { servers: ["my_notion"] }]);
+    await assert.rejects(host.syncEngineMcp({ servers: ["my_broken"] }), /my_broken/);
+  } finally {
     restore();
     await rm(root, { recursive: true, force: true });
   }

@@ -124,6 +124,13 @@ export type DownstreamServerHost = {
    * folders), then registers OpenWork's MCP connections again. Pending questions are cancelled.
    */
   reloadEngineFolders(): Promise<void>;
+  /**
+   * Registers connections with the engine again now, in every folder it has open for one workspace (or for all
+   * of them), and rejects when a connection named in `servers` could not be registered or removed. Only those
+   * names are reported, so one workspace's broken connection never fails another's change. Without a running
+   * engine there is nothing registered, so it resolves.
+   */
+  syncEngineMcp(input: { workspaceId?: string; servers: readonly string[]; reconnect?: readonly string[] }): Promise<void>;
   log(level: "info" | "warn" | "error", message: string, fields?: Record<string, unknown>): void;
 };
 
@@ -145,6 +152,12 @@ export type DownstreamServerHooks = {
   engineHistoryDatabase?(): string | undefined;
   /** Rejects engine access when a downstream-owned workspace context is not safe to load. */
   assertEngineWorkspace?(workspace: { id: string; path: string }): Promise<void>;
+  /**
+   * MCP entries a workspace's folder gets besides its own, by engine name. Read on every registration run and
+   * never written to any configuration: an entry that is no longer returned is removed from the engine, and a
+   * build without this hook never sees it. A workspace's own entry of the same name wins.
+   */
+  engineMcp?(input: { workspaceId: string; directory: string }): Promise<Record<string, Record<string, unknown>>> | Record<string, Record<string, unknown>>;
   start?(host: DownstreamServerHost): Promise<void>;
 };
 
@@ -207,6 +220,18 @@ export function downstreamEngineHistoryEnvironment(environment: NodeJS.ProcessEn
   return { ...environment, OPENCODE_DB: database };
 }
 
+/**
+ * The extra MCP entries the hooks give a workspace's folder (`engineMcp`). A hook that fails gives none: a
+ * connection that cannot be decided is not registered.
+ */
+export async function downstreamEngineMcp(workspaceId: string, directory: string): Promise<Record<string, Record<string, unknown>>> {
+  try {
+    return (await active?.engineMcp?.({ workspaceId, directory })) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 export async function assertDownstreamEngineWorkspace(workspace: { id: string; path: string }): Promise<void> {
   try {
     await active?.assertEngineWorkspace?.(workspace);
@@ -232,13 +257,14 @@ function isDownstreamRoute(value: unknown): value is DownstreamRoute {
 
 function isDownstreamServerHooks(value: unknown): value is DownstreamServerHooks {
   if (!isRecord(value)) return false;
-  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace } = value;
+  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace, engineMcp } = value;
   return (allowedProviderIds === undefined || (Array.isArray(allowedProviderIds) && allowedProviderIds.every((id) => typeof id === "string")))
     && (routes === undefined || (Array.isArray(routes) && routes.every(isDownstreamRoute)))
     && (enginePolicies === undefined || typeof enginePolicies === "function")
     && (enginePermissions === undefined || typeof enginePermissions === "function")
     && (engineHistoryDatabase === undefined || typeof engineHistoryDatabase === "function")
     && (assertEngineWorkspace === undefined || typeof assertEngineWorkspace === "function")
+    && (engineMcp === undefined || typeof engineMcp === "function")
     && (start === undefined || typeof start === "function");
 }
 
@@ -278,6 +304,8 @@ export type DownstreamStartInput = {
     refreshProviders(): Promise<unknown>;
     /** Registers a folder's MCP connections again; the engine forgets them when it rebuilds a folder. */
     syncWorkspaceMcp?(workspaceId: string, directory: string): Promise<void>;
+    /** The same for every folder known for one workspace (or all), awaited, reporting only the named connections. */
+    syncKnownMcp?(input: { workspaceId?: string; servers?: readonly string[]; reconnect?: readonly string[] }): Promise<void>;
   };
   markReloadPending(): void;
   logger: { log(level: "info" | "warn" | "error", message: string, attributes?: Record<string, unknown>): void };
@@ -719,6 +747,11 @@ export async function startDownstreamServerHooks(input: DownstreamStartInput): P
       // notice within its health interval, so a chat in between would miss tools.
       await Promise.all(localWorkspaces().map((workspace) => engine.syncWorkspaceMcp?.(workspace.id, workspace.path)
         .catch((error: unknown) => log("warn", "MCP not registered again after a folder rebuild", { workspace: workspace.id, error: error instanceof Error ? error.message : String(error) }))));
+    },
+    syncEngineMcp: async (change) => {
+      // No engine running: nothing is registered, and the next start registers what the hooks then say.
+      if (!engine.connection()) return;
+      await engine.syncKnownMcp?.(change);
     },
     setEngineGlobalContext: async ({ instructions, skills, commands, agents }) => {
       const directory = engineConfigDirectory(config);
