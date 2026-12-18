@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Message, ProjectFile, ToolPart } from "~/backend/types";
 
 import {
+  namedConnections,
   deliveredDocuments,
   documentSummary,
   documentTitle,
@@ -128,5 +129,22 @@ describe("session choice", () => {
   it("drops a model that is no longer offered", () => {
     expect(effectiveChoice({ model: "gone" }, [{ id: "m1" }])).toEqual({ model: null });
     expect(effectiveChoice({ model: "m1" }, [{ id: "m1" }])).toEqual({ model: "m1" });
+  });
+});
+
+describe("apps named in the prompt (V3-9)", () => {
+  const connections = [{ name: "google-drive" }, { name: "Figma" }, { name: "crm" }];
+
+  it("finds a connection by its name or a part of it that names the app, as a whole word", () => {
+    expect(namedConnections("Zet het verslag in Drive en maak een schets in figma.", connections).map((entry) => entry.name)).toEqual(["google-drive", "Figma"]);
+    expect(namedConnections("Kijk in google-drive", connections).map((entry) => entry.name)).toEqual(["google-drive"]);
+  });
+
+  it("does not match inside another word, nor on a maker or a kind", () => {
+    expect(namedConnections("De driver en de figmaatjes", connections)).toEqual([]);
+    expect(namedConnections("Bel google", connections)).toEqual([]);
+    expect(namedConnections("Werk het CRM bij", connections).map((entry) => entry.name)).toEqual(["crm"]);
+    expect(namedConnections("Boek het in Exact", [{ name: "exact-online" }]).map((entry) => entry.name)).toEqual(["exact-online"]);
+    expect(namedConnections("Zet het online", [{ name: "exact-online" }])).toEqual([]);
   });
 });

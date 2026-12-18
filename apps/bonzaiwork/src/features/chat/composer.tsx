@@ -18,6 +18,7 @@ import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName, isSystemFile } from "~/lib/tools";
 
 import { isShareCommand, methodName } from "../brain/harness-model";
+import { AppChips } from "./app-chips";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { ModelPicker } from "./model-picker";
 import { insertMention, mentionAt, mentionFiles, type MentionToken } from "./session-model";
@@ -64,8 +65,9 @@ export const Composer = forwardRef<
     /** Rendered after `+` in the bottom row: the project pill on Voor jou and Nieuw gesprek. */
     leading?: ReactNode;
     /**
-     * ⌘⏎ while the agent runs: the message waits until the turn ends instead of steering it
-     * (brief §7, T5). Without it ⌘⏎ sends like ⏎.
+     * While the agent runs, ⏎ and the send button add the message to the session's queue: it goes out when the run
+     * ends (design-system/components/QueueTray). ⌘⏎ sends it at once, and the agent takes it into its task.
+     * Without it, a message sent during a run steers the agent.
      */
     onQueue?: (input: ComposerSubmit) => void;
     /**
@@ -224,7 +226,7 @@ export const Composer = forwardRef<
     setCommand(null);
     setSkills([]);
   };
-  /** ⌘⏎ while running: hand the message to the chat, which sends it when the turn ends. */
+  /** While running: hand the message to the session's queue, which sends it when the turn ends. */
   const queue = () => {
     if (!canSend || !props.running || !props.onQueue) return false;
     props.onQueue({ text: text.trim(), attachments, command, skills });
@@ -261,14 +263,16 @@ export const Composer = forwardRef<
   };
 
   const showStop = props.running && !waiting;
+  /** While the agent works, sending adds to the queue (design-system/components/Composer). */
+  const queueing = props.running && Boolean(props.onQueue);
   const large = props.size === "large";
   const resting = props.chatId ? text2.placeholder : copy.chat.composerPlaceholder;
   const placeholder = waiting
     ? props.decisionPending === "permission"
       ? copy.chat.composer.permissionPending
       : copy.chat.composer.decisionPending
-    : props.running
-      ? copy.chat.composer.steer
+    : props.running && props.onQueue
+      ? copy.chat.composer.queue
       : (props.placeholder ?? resting);
   const activeId = menuOpen && count ? `${listId}-${highlight}` : undefined;
   // The list scrolls under its fixed title and hint: keep the highlighted row in view while ↑↓ move it.
@@ -377,7 +381,8 @@ export const Composer = forwardRef<
           }
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if ((event.metaKey || event.ctrlKey) && queue()) return;
+            // While the agent works, ⏎ queues and ⌘⏎ sends now (it steers the run).
+            if (!(event.metaKey || event.ctrlKey) && queue()) return;
             void submit();
           }
         }}
@@ -423,6 +428,7 @@ export const Composer = forwardRef<
             </MenuItem>
           </Menu>
           {props.leading}
+          <AppChips projectId={props.project.id} text={text} />
         </div>
         {props.onPark && text.trim() && command === null ? (
           <Tooltip label={copy.today.park} shortcut="⌥⏎">
@@ -457,11 +463,13 @@ export const Composer = forwardRef<
             </button>
           </Tooltip>
         ) : null}
-        <Tooltip label={copy.chat.send} shortcut="⏎">
+        <Tooltip label={queueing ? copy.ui2.session.queue.add : copy.chat.send} shortcut="⏎">
           <button
             type="button"
-            aria-label={copy.chat.send}
-            onClick={() => void submit()}
+            aria-label={queueing ? copy.ui2.session.queue.add : copy.chat.send}
+            onClick={() => {
+              if (!queue()) void submit();
+            }}
             disabled={!canSend}
             data-testid="composer-send"
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-cta text-on-accent shadow-cta transition-[transform,box-shadow,background] duration-[180ms] ease-spring hover:-translate-y-px active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:translate-y-0 disabled:scale-100 disabled:bg-none disabled:bg-cta-disabled disabled:text-cta-disabled-ink disabled:shadow-none [&_svg]:size-4 [&_svg]:stroke-[2.1]"

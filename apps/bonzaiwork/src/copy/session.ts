@@ -121,6 +121,32 @@ export const sessionCopy = {
       { label: "Architect", description: "Deep reasoning and planning ahead, for complex decisions." },
     ],
   },
+  /** Apps the prompt names, as chips on the composer bar (design-system/components/McpChip). */
+  apps: {
+    connected: (name: string) => `${name} is connected`,
+    connecting: (name: string) => `${name} is connecting`,
+    connectingShort: (name: string) => `${name}…`,
+    signIn: (name: string) => `Sign in to ${name} in this project's connections`,
+    off: (name: string) => `${name} is turned off in this project's connections`,
+  },
+  /** The tray on top of the composer while the agent works (design-system/components/QueueTray). */
+  queue: {
+    label: "While your agent works",
+    queue: "Queue",
+    steps: "Steps",
+    subagents: "Subagents",
+    empty: "A message you send now waits here until your agent is done.",
+    noSteps: "No steps yet",
+    sendNow: "Send now",
+    sendNowHint: "Your agent takes this into what it is doing now",
+    edit: "Edit",
+    remove: "Remove",
+    collapse: "Collapse",
+    expand: "Expand",
+    open: "Open",
+    /** The send button while the agent works. */
+    add: "Add to queue",
+  },
   composer: {
     placeholder: "Ask a follow-up, or type @ for context…",
     plus: "Add",

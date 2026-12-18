@@ -232,6 +232,27 @@ export function sessionSources(messages: readonly Message[], projectPath: string
 }
 
 // ---------------------------------------------------------------------------
+// Apps named in the prompt (design-system/components/McpChip, ui-v3 V3-9)
+// ---------------------------------------------------------------------------
+
+/** Parts of a connection's name that name a maker or a kind, not the app: "google-drive" is Drive, "exact-online" Exact. */
+const GENERIC_PARTS = new Set(["google", "microsoft", "online", "cloud", "server", "service", "local", "files", "remote"]);
+
+/** The words a connection answers to: its whole name, and each part of four letters or more that is not generic. */
+function connectionWords(name: string): string[] {
+  const lower = name.toLowerCase();
+  const parts = lower.split(/[\s._-]+/).filter((part) => part.length >= 4 && !GENERIC_PARTS.has(part));
+  return [...new Set([lower, ...parts])];
+}
+
+/** The project's connections the prompt names, as whole words, each once, in the project's order. */
+export function namedConnections<C extends { name: string }>(text: string, connections: readonly C[]): C[] {
+  const lower = text.toLowerCase();
+  const words = new Set(lower.split(/[^\p{L}\p{N}_-]+/u).filter(Boolean));
+  return connections.filter((connection) => connectionWords(connection.name).some((word) => words.has(word)));
+}
+
+// ---------------------------------------------------------------------------
 // The `@` mention in the composer
 // ---------------------------------------------------------------------------
 

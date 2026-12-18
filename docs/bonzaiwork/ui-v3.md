@@ -116,3 +116,14 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   **Nog open:** de effort-knop voor een ander model. De app weet niet welke reasoning-standen een model van LiteLLM
   heeft: de server krijgt van LiteLLM alleen de namen. Eerst moet de server die standen uit de modelinfo van LiteLLM
   halen en aan de engine geven; daarna kan de schuif de effort-knop worden.
+- **De wachtrij (QueueTray).** Terwijl de agent werkt, zet ⏎ een bericht in de wachtrij van de sessie, en ⌘⏎ geeft
+  het meteen aan de agent, die het meeneemt in wat hij doet. Dit is omgedraaid ten opzichte van v2, waar ⏎ stuurde. De
+  wachtrij staat in een lade boven de composer, met de tabbladen Queue, Steps en (als er subagents zijn) Subagents.
+  Elk bericht in de wachtrij heeft "Send now", Edit en Remove; na elke beurt gaat het volgende bericht weg. Een
+  wachtrij blijft bewaard als je van tabblad wisselt, zolang de app open is.
+- **App-chips (V3-9).** Noemt de vraag een verbinding van het project, bij de naam of een deel ervan dat de app noemt
+  (niet "google" of "online"), dan staat die als chip op de balk: groen met ✓ als hij verbonden is; met een stippellijn
+  als hij een aanmelding nodig heeft of mislukt is, en doorgestreept als hij uit staat. Die laatste twee leiden naar de
+  verbindingen van het project. **Nog open:** "Connect" opent nu niet meteen de inlogpagina van de app, zoals het
+  ontwerp wil. De app kan die aanmelding nog niet zelf starten; dat doet de engine pas als de agent de app gebruikt.
+  Aan een verbinding "uit voor deze vraag" zetten kan nog niet: de engine kan dat niet per bericht.

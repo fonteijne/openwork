@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, Clock, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
+import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
@@ -18,6 +18,7 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
 import { inView, SCROLLER, scrollToTop } from "~/lib/scroller";
+import { isTurnStep } from "~/lib/tools";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
@@ -35,7 +36,10 @@ import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { DocumentPanel } from "./document-panel";
 import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link";
 import { PermissionCard, QuestionCard } from "./interaction-cards";
+import { useQueue, useSessionQueue } from "./queue";
+import { QueueTray } from "./queue-tray";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
+import type { Step } from "./worked-trace";
 import { SessionInfo } from "./session-info";
 import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
@@ -280,8 +284,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const brainAgent = backend.capabilities.harness && personal?.projectId === props.project.id;
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
-  /** A message typed with ⌘⏎ while the agent ran: sent when the turn ends (T5). */
-  const [queued, setQueued] = useState<ComposerSubmit | null>(null);
+  /** Messages typed while the agent ran: each goes out when a turn ends (design-system/components/QueueTray). */
+  const queue = useSessionQueue(props.chatId);
   /**
    * Turns the person stopped here. The engine marks a cut-short step, but a stop while the
    * words stream leaves no trace: this remembers it, so the turn says "Gestopt door jou" (C5).
@@ -297,7 +301,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
     searchedPages.current = 0;
     setSearchFailed(false);
     setShowJump(false);
-    setQueued(null);
     setStoppedTurns([]);
     void runtime.ensureMessages(props.chatId);
   }, [runtime, props.chatId]);
@@ -325,6 +328,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   }, [queryClient, offered]);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
+  /** The steps of the run now, for the tray's Steps tab. */
+  const liveSteps = useMemo(() => (liveTurn && lastItem?.kind === "turn" ? lastItem.messages.flatMap((message) => message.parts.filter((part): part is Step => isTurnStep(part))) : []), [liveTurn, lastItem]);
   const awaitingFirstStep = running && lastItem?.kind === "user";
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
@@ -507,12 +512,13 @@ export function SessionView(props: { project: Project; chatId: string }) {
     [backend, runtime, project.id, props.chatId, model, agent, chat, refreshAttention],
   );
 
-  // ⌘⏎ while running: the message goes out the moment the turn ends.
+  // The queue empties one message per turn: the first goes out the moment the run ends.
+  const nextQueued = queue[0];
   useEffect(() => {
-    if (!queued || running) return;
-    setQueued(null);
-    void send(queued);
-  }, [queued, running, send]);
+    if (!nextQueued || running) return;
+    useQueue.getState().remove(props.chatId, nextQueued.id);
+    void send(nextQueued.input);
+  }, [nextQueued, running, send, props.chatId]);
 
   const stop = useCallback(() => {
     if (liveTurn) setStoppedTurns((current) => (current.includes(liveTurn) ? current : [...current, liveTurn]));
@@ -962,25 +968,21 @@ export function SessionView(props: { project: Project; chatId: string }) {
             ) : null}
 
               {decisionPending ? null : <BrainCards projectId={project.id} />}
-              {queued ? (
-                <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
-                  <Clock className="size-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {copy.chat.composer.queued}
-                    {queued.text ? <span className="text-foreground"> · {queued.text}</span> : null}
-                  </span>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => {
-                      composer.current?.setText(queued.text);
-                      setQueued(null);
-                    }}
-                  >
-                    {copy.chat.composer.cancelQueued}
-                  </Button>
-                </div>
-              ) : null}
+              <QueueTray
+                running={running}
+                queue={queue}
+                steps={liveSteps}
+                projectId={project.id}
+                onSendNow={(item) => {
+                  useQueue.getState().remove(props.chatId, item.id);
+                  void send(item.input);
+                }}
+                onEdit={(item) => {
+                  useQueue.getState().remove(props.chatId, item.id);
+                  composer.current?.setText(item.input.text);
+                }}
+                onRemove={(item) => useQueue.getState().remove(props.chatId, item.id)}
+              />
               <Composer
                 ref={composer}
                 project={project}
@@ -990,7 +992,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 models={models}
                 onModelChange={(chosen) => choose({ model: chosen })}
                 onSubmit={send}
-                onQueue={setQueued}
+                onQueue={(input) => useQueue.getState().add(props.chatId, input)}
                 onStop={stop}
                 blocked={blocked}
                 decisionPending={decisionPending}

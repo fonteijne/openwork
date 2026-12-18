@@ -656,15 +656,13 @@ export const copy = {
       /** A permission or question is open: the card is the focal element, not the field (T4). */
       decisionPending: "Answer the question above first",
       permissionPending: "Choose above whether this is allowed first",
-      /** The agent is working: a message steers it, ⌘⏎ waits for the end (T5). */
-      steer: "Steer: your agent will include this",
+      /** The agent is working: ⏎ adds the message to the queue, ⌘⏎ gives it to the agent now (QueueTray). */
+      queue: "Add a message to the queue…",
       skillsTitle: "Skills",
       /** `/share` in a project without team knowledge (A40): why, and the way to add it. */
       shareLocked: "This project is not sharing anything with a team yet",
       shareLockedAction: `Add ${TEAM_KNOWLEDGE}`,
       noSkills: "No skills in this project",
-      queued: "Sent when your agent is done",
-      cancelQueued: "Cancel",
     },
     message: {
       /** The small toolbar on your own message, on hover. */
