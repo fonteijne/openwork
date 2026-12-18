@@ -302,7 +302,7 @@ function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNo
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid={props.testId}>
       {host ? <TopBar leading={props.leading} actions={props.actions} /> : null}
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={PAGE_COLUMN}>
           {host ? null : <PageHeader title={props.title} eyebrow={props.eyebrow} actions={props.actions} />}
           <div className={cn("px-4 pb-16 sm:px-8", host ? "pt-4" : null)}>

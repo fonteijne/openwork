@@ -6,7 +6,8 @@ import {
 
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
-import { BackendError, type TodayBackend } from "../types";
+import { serverError } from "../errors";
+import type { TodayBackend } from "../types";
 import { teamError, teamFailure, todoSwitchError } from "./team-layer";
 
 /**
@@ -139,7 +140,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
   // A seed of an earlier day would show yesterday's appointment: start again each day.
   let state: DemoToday = valid(stored) && stored.skips.date === localDate(now()) ? stored : seed(now(), input.projects(), input.team, mode);
   const save = () => writeLocalJson(key, state);
-  const missing = () => new BackendError("item_not_found", "This card is gone.", 404);
+  const missing = () => serverError("item_not_found", 404);
 
   const rounds = (): AgentRound[] => {
     if (!state.settings.enabled) return [];
@@ -192,7 +193,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
 
   const todoOf = (id: string) => {
     const todo = state.todos.find((entry) => entry.id === id);
-    if (!todo) throw new BackendError("todo_not_found", "This task is no longer in the notes.", 404);
+    if (!todo) throw serverError("todo_not_found", 404);
     return todo;
   };
   const remove = (key: string) => {
@@ -204,9 +205,9 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
   const add = (text: string, projectId: string | null, due: string | null, waiting: boolean): Todo => {
     const personal = projectId === null || projectId === input.team.personalId;
     const project = personal ? null : (input.projects().find((entry) => entry.id === projectId && entry.folder !== null) ?? null);
-    if (!personal && !project) throw new BackendError("project_not_found", "This project is not in My agent.", 404);
+    if (!personal && !project) throw serverError("project_not_found", 404);
     const parsed = parseTodoLine(formatTodoLine({ text, owner: null, due, dueKind: waiting ? "waiting" : "deadline" }));
-    if (!parsed) throw new BackendError("invalid_todo", "A task needs text.", 400);
+    if (!parsed) throw serverError("invalid_todo", 400);
     // Two in the same millisecond still get their own id.
     const todo = ownTodo(input.team, `t-${Date.now().toString(36)}-${state.todos.length}`, project, parsed);
     state.todos = [...state.todos, todo];
@@ -219,8 +220,8 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
    */
   const sharePlan = (todoId: string, step: "preview" | "share") => {
     const own = todoOf(todoId);
-    if (own.layer !== "own") throw new BackendError("not_own", "This task is already with the team.", 409);
-    if (own.projectId === null) throw new BackendError("no_project", "A task of My agent belongs to no team.", 409);
+    if (own.layer !== "own") throw serverError("not_own", 409);
+    if (own.projectId === null) throw serverError("no_project", 409);
     if (own.done) throw teamError("not_open");
     const project = input.projects().find((entry) => entry.id === own.projectId);
     if (!project || !input.team.hasLayer(project.id)) throw teamFailure("no_layer");
@@ -287,7 +288,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
       // Twice is once (T5): an open to-do of the team with the same text stays the only one.
       const same = state.todos.find((todo) => todo.layer === "shared" && todo.projectId === project.id && !todo.done && todo.text.toLowerCase() === own.text.toLowerCase());
       const parsed = parseTodoLine(line);
-      if (!parsed) throw new BackendError("invalid_todo", "A task needs text.", 400);
+      if (!parsed) throw serverError("invalid_todo", 400);
       const shared = same ?? teamTodo(`t-team-${Date.now().toString(36)}`, project, parsed);
       state.todos = [...state.todos.filter((todo) => todo.id !== own.id), ...(same ? [] : [shared])];
       input.team.record(project.id, "todo_shared", TODO_FILE);
@@ -301,7 +302,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
       save();
     },
     park: async (text) => {
-      if (!text.trim()) throw new BackendError("empty_thought", "There is nothing to park.", 400);
+      if (!text.trim()) throw serverError("empty_thought", 400);
       state.inbox = [...state.inbox, text.trim()];
       save();
     },
@@ -352,7 +353,7 @@ export function createDemoToday(input: { storageKey: string; search: string; emp
     },
     cleanup: async (brainId) => {
       const project = input.projects().find((entry) => entry.id === brainId) ?? input.projects()[0];
-      if (!project) throw new BackendError("brain_not_found", "That brain is not on this computer.", 404);
+      if (!project) throw serverError("brain_not_found", 404);
       return { projectId: project.id, title: "Taken opruimen", model: null, prompt: `Ruim de taken in dit brein (${project.name}) op. Laat me eerst in één overzicht zien wat je vond en vraag of het zo goed is; verander nog niets.` };
     },
     runRound: async () => undefined,

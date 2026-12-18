@@ -1,6 +1,8 @@
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { copy } from "~/copy";
+
 import { useBackend } from "./context";
 import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, Page, Project } from "./types";
 
@@ -103,9 +105,16 @@ export function useRoutineRuns(routineId: string | null) {
   });
 }
 
-export function useAgents(projectId: string) {
+/**
+ * The agent a session in this project runs with: one, no choice (ui-v3 V3-5). In My agent the harness's agent "agent"
+ * (brein-harnas-plan H4, P3), once the engine knows it; elsewhere the engine's default for now (null).
+ */
+export function useSessionAgent(projectId: string | null): string | null {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.agents(projectId), queryFn: () => backend.composer.agents(projectId), staleTime: 5 * 60_000 });
+  const personal = usePersonalBrain();
+  const mine = backend.capabilities.harness && projectId !== null && personal?.projectId === projectId;
+  const agents = useQuery({ queryKey: keys.agents(projectId ?? ""), queryFn: () => backend.composer.agents(projectId ?? ""), enabled: mine, staleTime: 5 * 60_000 });
+  return mine && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
 }
 
 export function useComposerEntries(projectId: string) {
@@ -153,6 +162,15 @@ export function useBrain(projectId: string): Brain | null {
 
 export function usePersonalBrain(): Brain | null {
   return useBrains().data?.find((brain) => brain.status.kind === "personal") ?? null;
+}
+
+/** The name the app shows for a project: the personal brain's stored name is data, the app calls it My agent (ui-v3 V3-2). */
+export function projectName(project: Project, personalProjectId: string | null | undefined): string {
+  return project.id === personalProjectId ? copy.brain.personalName : project.name;
+}
+
+export function useProjectName(project: Project): string {
+  return projectName(project, usePersonalBrain()?.projectId);
 }
 
 /** The BonzaiWork-onderdelen: what counts in every project (brein-harnas-plan); refreshed with the brains. */

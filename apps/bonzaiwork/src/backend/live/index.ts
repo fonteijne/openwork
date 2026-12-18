@@ -1,3 +1,4 @@
+import { serverError } from "../errors";
 import {
   BackendError,
   PROJECT_COLORS,
@@ -283,7 +284,7 @@ export async function createLiveBackend(): Promise<Backend> {
 
   const host = { host: true };
   const req = (path: string, options: Parameters<typeof request>[2] = {}) => request(connection, path, options);
-  const unsupported = (what: string) => new BackendError("unsupported", `${what} is not available in this version of the app yet.`, 501);
+  const unsupported = (what: string) => serverError("unsupported", 501, what);
   /** Skills for every project live in Mijn agent. A server with brains always has it; one without says so. */
   async function personalAgentId(what: string): Promise<string> {
     if (!capabilities.harness) throw unsupported(what);
@@ -359,12 +360,12 @@ export async function createLiveBackend(): Promise<Backend> {
         }
         const lastError = str(status, "lastError");
         // Starting can install the engine binary first; give it time before calling it failed.
-        if (lastError && Date.now() - begun > 20_000) throw new BackendError("engine_failed", "Bonzai's AI does not start. Quit Bonzai and open it again.", 503, lastError);
-        if (Date.now() - begun > 120_000) throw new BackendError("engine_failed", "Bonzai's AI does not start. Quit Bonzai and open it again.", 503, "Not running after two minutes.");
+        if (lastError && Date.now() - begun > 20_000) throw serverError("engine_failed", 503, lastError);
+        if (Date.now() - begun > 120_000) throw serverError("engine_failed", 503, "Not running after two minutes.");
         await wait(1_500);
       }
     } catch (failure) {
-      engineFailure = failure instanceof BackendError ? failure : new BackendError("engine_failed", "Bonzai's AI does not start. Quit Bonzai and open it again.", 503);
+      engineFailure = failure instanceof BackendError ? failure : serverError("engine_failed", 503);
       setEngineState("failed");
       throw engineFailure;
     }
@@ -411,7 +412,7 @@ export async function createLiveBackend(): Promise<Backend> {
 
   async function workspace(projectId: string): Promise<Workspace> {
     const found = workspaces.get(projectId) ?? (await listWorkspaces()).find((entry) => entry.id === projectId);
-    if (!found) throw new BackendError("not_found", "This project no longer exists.", 404);
+    if (!found) throw serverError("workspace_not_found", 404);
     return found;
   }
 
@@ -645,7 +646,7 @@ export async function createLiveBackend(): Promise<Backend> {
     const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
     const listed = await listWorkspaces();
     const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
-    if (!id) throw new BackendError("invalid_response", "The project was made, but could not be found. Refresh the list.");
+    if (!id) throw serverError("done_unread", null, "The project was made, but its id did not come back.");
     await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
     if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
     return projectById(id);
@@ -726,7 +727,7 @@ export async function createLiveBackend(): Promise<Backend> {
           ...host,
         });
         const folderPath = str(payload, "folderPath");
-        if (!folderPath) throw new BackendError("invalid_response", "The project's folder was not made. Try again.");
+        if (!folderPath) throw serverError("invalid_response", null, "No folder path for the new project.");
         return createWorkspaceAt(folderPath, input);
       },
       async createPersonal(input) {
@@ -1121,7 +1122,7 @@ export async function createLiveBackend(): Promise<Backend> {
         // The server replaces the whole entry, so start from what is saved: headers, environment,
         // sign-in settings and on/off survive. Fields of the other kind go when the kind changes.
         const entry = items(await req(`/workspace/${enc(projectId)}/mcp`)).find((item) => str(item, "name") === name);
-        if (!entry) throw new BackendError("not_found", `The connection ${name} no longer exists.`, 404);
+        if (!entry) throw serverError("not_found", 404, name);
         const current = rec(field(entry, "config")) ?? {};
         const wasRemote = str(current, "type") === "remote" || Boolean(str(current, "url"));
         const sameKind = wasRemote === (input.kind === "remote");
@@ -1200,14 +1201,14 @@ export async function createLiveBackend(): Promise<Backend> {
       async create(input) {
         if (!routinesOnServer) throw unsupported("Routines");
         const routine = readRoutine(await req("/bonzaiwork/routines", { method: "POST", body: { workspaceId: input.projectId, name: input.name, prompt: input.prompt, model: input.model, schedule: input.schedule, brains: input.brains }, ...host }));
-        if (!routine) throw new BackendError("invalid_response", "The routine was saved, but did not come back. Refresh the list.");
+        if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
       async update(routineId, patch) {
         if (!routinesOnServer) throw unsupported("Routines");
         const { projectId, ...rest } = patch;
         const routine = readRoutine(await req(`/bonzaiwork/routines/${enc(routineId)}`, { method: "PATCH", body: { ...rest, ...(projectId ? { workspaceId: projectId } : {}) }, ...host }));
-        if (!routine) throw new BackendError("invalid_response", "The routine was saved, but did not come back. Refresh the list.");
+        if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
       async remove(routineId) {
@@ -1217,7 +1218,7 @@ export async function createLiveBackend(): Promise<Backend> {
       async run(routineId) {
         if (!routinesOnServer) throw unsupported("Routines");
         const run = readRun(data(await req(`/bonzaiwork/routines/${enc(routineId)}/run`, { method: "POST", ...host })));
-        if (!run) throw new BackendError("invalid_response", "The routine started.");
+        if (!run) throw serverError("done_unread", null, "The run of the routine did not come back.");
         return run;
       },
       async runs(routineId) {
@@ -1271,7 +1272,7 @@ export async function createLiveBackend(): Promise<Backend> {
       async save(reportId, input) {
         const saved = await req(`/bonzaiwork/feedback/${enc(reportId)}/save`, { method: "POST", body: { screenshot: input.screenshot }, ...host });
         const folder = str(saved, "folder");
-        if (!folder) throw new BackendError("invalid_response", "The files were not saved. Try again.");
+        if (!folder) throw serverError("invalid_response", null, "No folder for the uploaded files.");
         return folder;
       },
     },

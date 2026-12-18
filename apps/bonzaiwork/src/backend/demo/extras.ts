@@ -1,8 +1,8 @@
 import { readLocalJson, writeLocalJson, writeLocal } from "~/lib/storage";
 
+import { serverError } from "../errors";
 import { createLink, distinctClients, normalizeClient, sortLinks } from "../links";
 import {
-  BackendError,
   type Backend,
   type Member,
   type ProjectLink,
@@ -511,7 +511,7 @@ export function createDemoExtras(options: DemoExtrasOptions): DemoExtrasStore {
   const summary = ({ transcript: _transcript, ...rest }: RecordingDetail): Recording => structuredClone(rest);
   const find = (recordingId: string) => {
     const found = state.recordings.find((entry) => entry.id === recordingId);
-    if (!found) throw new BackendError("not_found", "This meeting no longer exists.", 404);
+    if (!found) throw serverError("not_found", 404);
     return found;
   };
   const fields = (projectId: string): ProjectFields => state.projects[projectId] ?? DEFAULT_FIELDS;
@@ -555,7 +555,7 @@ export function createDemoExtras(options: DemoExtrasOptions): DemoExtrasStore {
       async setReviewed(recordingId, reviewed) {
         await latency("write");
         const entry = find(recordingId);
-        if (entry.status !== "ready" && reviewed) throw new BackendError("not_ready", "The report is not ready yet.", 409);
+        if (entry.status !== "ready" && reviewed) throw serverError("not_ready", 409);
         entry.reviewed = reviewed;
         save();
         return summary(entry);
@@ -563,7 +563,7 @@ export function createDemoExtras(options: DemoExtrasOptions): DemoExtrasStore {
       async assign(recordingId, projectId) {
         await latency("write");
         const entry = find(recordingId);
-        if (projectId !== null && !projectExists(projectId)) throw new BackendError("not_found", "This project no longer exists.", 404);
+        if (projectId !== null && !projectExists(projectId)) throw serverError("workspace_not_found", 404);
         entry.projectId = projectId;
         entry.visibility = projectId === null ? "private" : fields(projectId).visibility;
         save();
@@ -585,7 +585,7 @@ export function createDemoExtras(options: DemoExtrasOptions): DemoExtrasStore {
       },
       async add(projectId, input) {
         await latency("write");
-        if (!projectExists(projectId)) throw new BackendError("not_found", "This project no longer exists.", 404);
+        if (!projectExists(projectId)) throw serverError("workspace_not_found", 404);
         const link = createLink(input, newId("l"), now());
         state.links[projectId] = [link, ...(state.links[projectId] ?? [])];
         save();

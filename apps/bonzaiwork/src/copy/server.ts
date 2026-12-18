@@ -89,6 +89,20 @@ export const serverErrorCopy = {
   connector_off: "This connection is off. Turn it on in Settings › For you and Tasks.",
   connector_not_configured: "This connection is not set up yet. Set it up in Settings › For you and Tasks.",
   not_a_commitment: "This card is not a commitment you made.",
+  // What goes wrong on this side: codes the app gives itself, in the live and the demo backend alike (ui-v3 V3-2).
+  unsupported: "This is not available in this version of Bonzai yet.",
+  invalid_response: "The local server sent an unexpected answer. Try again.",
+  /** It went through on the server, but its answer could not be read: the list shows it after a refresh. */
+  done_unread: "This went through, but the answer could not be read. Refresh the list.",
+  question_answered: "This question has already been answered.",
+  folder_required: "Choose a folder for your agent.",
+  invalid_url: "This is not a valid link. Use a web address that starts with https://",
+  open_failed: "The link did not open in your browser. Try again.",
+  skill_permission: "This skill asks for permission first. Nothing was sent; allow the skill and send again.",
+  skill_denied: "This skill is not allowed in this project. Nothing was sent.",
+  today_unavailable: "This version of the local server does not have For you and Tasks yet. Update Bonzai.",
+  dreaming_killed: "Dreaming is turned off for Bonzai on this computer.",
+  not_ready: "The report is not ready yet. Try again shortly.",
   /** Any other refusal, with its number: only when the server gives no sentence of its own. */
   refused: (status: number) => `The local server refused this request (error ${status}).`,
   /** Nothing answered, or there is no local server to ask (the code the client gives, not the server). */

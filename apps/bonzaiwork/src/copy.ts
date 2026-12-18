@@ -269,13 +269,13 @@ export const copy = {
     version: (app: string) => `Version ${app}`,
     /** The version with the server's and the engine's (B1.6): one line in the menu. */
     versionLine: (app: string, detail: string) => (detail ? `Version ${app} · ${detail}` : `Version ${app}`),
-    versions: (server: string | null, engine: string | null) => [server ? `server ${server}` : null, engine ? `engine ${engine}` : null].filter(Boolean).join(" · "),
+    versions: (server: string | null, engine: string | null) => [server ? `server ${server}` : null, engine ? `AI service ${engine}` : null].filter(Boolean).join(" · "),
     engine: {
-      ready: "Service ready",
-      starting: "Service starting",
-      failed: "Service stopped",
+      ready: "AI service ready",
+      starting: "AI service starting",
+      failed: "AI service stopped",
       /** The menu item to start it again (B1.6). */
-      failedRetry: "Service stopped · Retry",
+      failedRetry: "AI service stopped · Retry",
     },
     switchProject: "Switch project",
     notFoundTitle: "This page does not exist",
@@ -367,16 +367,19 @@ export const copy = {
     more: (count: number) => `More ${count}`,
     permission: {
       allow: "Allow",
-      always: "Always allow",
+      /** "Always allow" holds for the project: its name between brackets (ui-v3 V3-9). */
+      always: (project: string) => `Always allow (${project})`,
       deny: "Deny",
       allowed: "Allowed",
       denied: "Denied",
       reversible: "can be undone",
       notReversible: "cannot be undone",
+      /** Who sees a change to a file (P9): nothing goes to the team without Share with team. */
+      onlyYou: "only you see the change",
     },
     question: {
-      answer: "Confirm choice",
-      answered: "Answered",
+      answer: "Confirm",
+      answered: "Confirmed",
     },
     chatFailed: {
       title: (reason: string) => `Failed: ${reason}`,
@@ -630,7 +633,7 @@ export const copy = {
     output: "Output",
     forkFromHere: "Continue from here in a copy",
     revertToHere: "Undo back to here",
-    revertedBanner: "Part or this session was undone, including file changes.",
+    revertedBanner: "Part of this session was undone, including file changes.",
     restore: "Restore",
     restored2: "Restored",
     reverted: "Undone",
@@ -654,7 +657,7 @@ export const copy = {
     },
     composer: {
       /** A permission or question is open: the card is the focal element, not the field (T4). */
-      decisionPending: "Answer the question above first",
+      decisionPending: "Confirm a choice above first",
       permissionPending: "Choose above whether this is allowed first",
       /** The agent is working: ⏎ adds the message to the queue, ⌘⏎ gives it to the agent now (QueueTray). */
       queue: "Add a message to the queue…",
@@ -709,7 +712,6 @@ export const copy = {
       planNow: "Now",
       planOpen: "To do:",
       changed: "Changed",
-      fileUpdated: "File updated",
       view: "View",
       removed: "Removed:",
       added: "Added:",
@@ -736,7 +738,7 @@ export const copy = {
     deny: "Deny",
     actions: {
       edit: "Change files",
-      write: "Write a file",
+      write: "Change files",
       bash: "Run an instruction on your computer",
       shell: "Run an instruction on your computer",
       webfetch: "Open a web page",
@@ -805,7 +807,7 @@ export const copy = {
     envRemoved: "Variable deleted",
     versionApp: "App",
     versionServer: "Local server",
-    versionEngine: "Engine",
+    versionEngine: "AI service",
     updates: "Updates",
     updatesLocked: "Automatic updates will come with the first signed release",
     demoReset: "Restart demo",
@@ -881,7 +883,7 @@ export const copy = {
     models: {
       title: "Model",
       defaultModel: "AI for this project",
-      defaultModelNone: "Automatisch choose",
+      defaultModelNone: "Choose automatically",
       inProject: "Models in this project",
       all: (total: number) => `All (${total})`,
       some: (chosen: number, total: number) => `${chosen} of ${total}`,
@@ -976,9 +978,9 @@ export const copy = {
       title: "Folders outside this project",
       add: "Add folder",
       empty: "Project folder only",
-      remove: (path: string) => `${path} do not allow anymore`,
+      remove: (path: string) => `Stop allowing ${path}`,
       placeholder: "/Users/you/Documents",
-      pathLabel: "Folder path",
+      pathLabel: "Folder",
     },
     // Linked services (W20).
     connections: {
@@ -1021,8 +1023,8 @@ export const copy = {
     // Technisch
     technical: {
       title: "Technical",
-      path: "Path",
-      engine: "Engine",
+      path: "Folder",
+      engine: "AI service",
       server: "Local server",
       plugins: "Plugins",
       pluginsLocked: "Plugins are coming in a future version",
@@ -1290,9 +1292,9 @@ export const copy = {
     },
     // Conflict card (§4.5).
     keepMineApart: "Keep my version separate",
-    mergeWithAi: "Ask your agent to merge them",
+    mergeWithAi: "Ask your agent to combine them",
     mergeAgain: "Try again with your agent",
-    mergeChatTitle: "Merge versions",
+    mergeChatTitle: "Combine versions",
     mergingTitle: "Both versions are in the notes",
     /** After "Bewaar mijn versie apart": where the own version is, and which one the agent uses (A31). */
     keptApart: (note: string) => `Your own copy is kept separately as '${note} (your version)'. Your agent continues with the version from your other device.`,
@@ -1448,7 +1450,7 @@ export const copy = {
       openBrain: `Open ${TEAM_KNOWLEDGE}`,
       openPersonal: "Open My agent",
       conflictState: (files: number) => `${files === 1 ? "1 note" : `${files} notes`}. Nothing is lost and your sessions continue normally.`,
-      mergingState: "Both versions are in the notes · waiting to be merged",
+      mergingState: "Both versions are in the notes · waiting to be combined",
       merging: "Merging started",
       repairing: "Restored",
     },

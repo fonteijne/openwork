@@ -10,7 +10,7 @@ import { RecordingList } from "./recording-list";
 export function RecordingsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="recordings-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="recordings-page">
         <div className="mx-auto w-full max-w-5xl">
           <PageHeader title={copy.ui2.global.recordings.title} />
           <RecordingList projectId={null} className="px-4 pb-12 sm:px-8" />

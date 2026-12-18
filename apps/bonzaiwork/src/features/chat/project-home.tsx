@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectModels, startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
+import { projectModels, startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useSessionAgent, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
@@ -370,17 +370,11 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   const composer = useRef<ComposerHandle>(null);
   const composerBox = useRef<HTMLDivElement>(null);
   const [model, setModel] = useState<string | null>(null);
-  const [agent, setAgent] = useState<string | null>(null);
   const smallUp = useMediaQuery(SMALL_UP);
   const startSession = useStartSession();
   const { project } = props;
-  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the picker can still change it.
-  const backend = useBackend();
-  const personal = usePersonalBrain();
-  const brainAgent = backend.capabilities.harness && personal?.projectId === project.id;
-  useEffect(() => {
-    if (brainAgent) setAgent((current) => current ?? "agent");
-  }, [brainAgent]);
+  const agent = useSessionAgent(project.id);
+  const personal = usePersonalBrain()?.projectId === project.id;
   const blocked = chatBlocked(status.data, project);
   const effectiveModel = model ?? startModel(status.data, project);
 
@@ -443,7 +437,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
               {composerNode}
             </div>
           ) : null}
-          <ProjectPills project={project} personal={brainAgent || personal?.projectId === project.id} extra={smallUp ? suggestions : null} />
+          <ProjectPills project={project} personal={personal} extra={smallUp ? suggestions : null} />
           {continueLink}
           <RecentDocuments project={project} />
           <div className="mt-10">{props.tabs}</div>

@@ -42,7 +42,8 @@ export const toolsCopy = {
   shareOfferFailed: "Could not suggest sharing",
   read: ["Read", "Reading"] satisfies Tense,
   aFile: "a file",
-  write: ["Wrote", "Writing"] satisfies Tense,
+  /** Writing a file is changing it, as the permission says (C2: one name per action). */
+  write: ["Changed", "Changing"] satisfies Tense,
   edit: ["Changed", "Changing"] satisfies Tense,
   files: (count: number) => `${count} files`,
   someFiles: "files",

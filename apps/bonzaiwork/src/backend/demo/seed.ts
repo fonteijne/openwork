@@ -1,4 +1,4 @@
-import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+import { PERSONAL_PROJECT_NAME, PROJECTS_FOLDER } from "@bonzaiwork/policy";
 
 import type {
   AuditEntry,
@@ -30,7 +30,7 @@ export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { create
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 8;
+  version: 9;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -65,7 +65,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 export const DEMO_HOME = "/Users/demo/BonzaiWork";
 /** The folder of Mijn agent, the personal brain; every project is a werkmap in its `10 Projects/` (fase 3). */
-export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/Mijn agent`;
+export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/${PERSONAL_PROJECT_NAME}`;
 export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
 /** BonzaiWork's own folder: the clones of the shared layers live in `shared/<project id>`. */
 export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
@@ -144,7 +144,7 @@ function assistantMessage(
     createdAt: at,
     completedAt: spec.open ? null : clock + 2_000,
     parts,
-    model: spec.model ?? "claude-sonnet-5-5",
+    model: spec.model ?? "bonzai-explorer",
     tokens: spec.error ? null : tokens(allText, (spec.tools?.length ?? 0) * 900),
     error: spec.error ?? null,
   };
@@ -158,7 +158,7 @@ function chat(projectId: string, id: string, title: string, createdAt: number, u
     untitled: false,
     createdAt,
     updatedAt,
-    model: "claude-sonnet-5-5",
+    model: "bonzai-explorer",
     parentId: null,
     groupId: null,
     pinned: false,
@@ -351,7 +351,7 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 8,
+    version: 9,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
@@ -435,7 +435,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       pinned: true,
       keyValue: keyless("sk-demo-werkplek-6c08"),
     }),
-    project("p-mijn-brein", "Mijn agent", now - 2 * DAY, {
+    project("p-mijn-brein", PERSONAL_PROJECT_NAME, now - 2 * DAY, {
       description: "Mijn voorkeuren, kennis en eigen werkwijzen",
       color: "sage",
       icon: "book",

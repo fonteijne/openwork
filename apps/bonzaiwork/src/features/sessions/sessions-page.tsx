@@ -104,7 +104,7 @@ export function SessionsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="sessions-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="sessions-page">
         <div className={PAGE_COLUMN}>
           <PageHeader title={t.title} actions={newSession}>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">

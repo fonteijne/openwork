@@ -86,21 +86,7 @@ export const sessionCopy = {
   },
   groupPlaceholder: "e.g. New clients",
   sources: {
-    title: "Sources for this reply",
-    subtitle: "See what Bonzai based this work on.",
-    empty: "No sources were used for this session.",
-    kinds: {
-      file: "File",
-      web: "Web page",
-      brain: "Project",
-    },
-    /** The same word as the row's kind (slotronde, review-2 rij 6). */
-    openDocument: "Open file",
-    openPage: "Open web page",
-    readFile: "Read in this session.",
-    wroteFile: "Written or changed in this session.",
-    searched: (query: string) => `Searched the web for ${query}.`,
-    fromBrain: (brain: string | null) => (brain ? `From the project ${brain}.` : "From My agent."),
+    /** The chip of a web search under Worked (ui-v3 stap 4b). */
     webSearch: "Web search",
   },
   /** The model pill and its picker (design-system/components/ModelPicker, ui-v3 V3-8). */

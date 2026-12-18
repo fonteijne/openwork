@@ -1,5 +1,6 @@
 import { PREFERRED_MODEL_IDS, PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
+import { serverError } from "../errors";
 import {
   BackendError,
   shareAttention,
@@ -123,9 +124,9 @@ function keyHint(key: string): string {
 
 function validateKey(raw: string): string {
   const key = raw.trim();
-  if (!key) throw new BackendError("invalid_key", "Paste an access code.", 400);
+  if (!key) throw serverError("invalid_key", 400);
   if (!key.startsWith("sk-") || key.length < 8 || /fout|wrong|invalid/i.test(key)) {
-    throw new BackendError("key_rejected", "The gateway does not accept this access code.", 401);
+    throw serverError("key_rejected", 401);
   }
   return key;
 }
@@ -165,7 +166,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 8 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 9 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -218,7 +219,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
   const projectEntry = (projectId: string) => {
     const found = state.projects.find((entry) => entry.id === projectId);
-    if (!found) throw new BackendError("not_found", "This project no longer exists.", 404);
+    if (!found) throw serverError("workspace_not_found", 404);
     return found;
   };
   /** A project at `path`, with nothing in it yet; the caller puts the files in. */
@@ -251,7 +252,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   };
   const chatEntry = (chatId: string) => {
     const found = state.chats.find((entry) => entry.id === chatId);
-    if (!found) throw new BackendError("not_found", "This session no longer exists.", 404);
+    if (!found) throw serverError("session_not_found", 404);
     return found;
   };
   const messagesOf = (chatId: string) => {
@@ -1211,7 +1212,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async skill(projectId, name) {
         await latency();
         const found = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])].find((entry) => entry.skill.name === name);
-        if (!found) throw new BackendError("not_found", "This skill no longer exists.", 404);
+        if (!found) throw serverError("skill_not_found", 404);
         return clone(found);
       },
       async saveSkill(projectId, input) {
@@ -1255,7 +1256,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async addConnection(projectId, input) {
         await wait(600);
         const list = state.connections[projectId] ?? [];
-        if (list.some((entry) => entry.name === input.name)) throw new BackendError("conflict", `There is already a connection called ${input.name}.`, 409);
+        if (list.some((entry) => entry.name === input.name)) throw serverError("path_exists", 409, input.name);
         list.push({
           name: input.name,
           kind: input.kind,
@@ -1272,7 +1273,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async updateConnection(projectId, name, input) {
         await wait(600);
         const connection = (state.connections[projectId] ?? []).find((entry) => entry.name === name);
-        if (!connection) throw new BackendError("not_found", `The connection ${name} no longer exists.`, 404);
+        if (!connection) throw serverError("not_found", 404, name);
         const target = input.kind === "remote" ? input.url : input.command;
         if (connection.kind !== input.kind || connection.target !== target) {
           connection.kind = input.kind;
@@ -1375,7 +1376,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async update(routineId, patch) {
         await latency("write");
         const routine = state.routines.find((entry) => entry.id === routineId);
-        if (!routine) throw new BackendError("not_found", "This routine no longer exists.", 404);
+        if (!routine) throw serverError("routine_not_found", 404);
         Object.assign(routine, patch, { updatedAt: Date.now() });
         if (routine.state === "needs_attention" && (patch.model !== undefined || patch.schedule !== undefined)) {
           routine.state = "active";
@@ -1394,7 +1395,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async run(routineId) {
         await latency("write");
         const routine = state.routines.find((entry) => entry.id === routineId);
-        if (!routine) throw new BackendError("not_found", "This routine no longer exists.", 404);
+        if (!routine) throw serverError("routine_not_found", 404);
         return runRoutine(routine, "manual");
       },
       async runs(routineId) {
@@ -1454,7 +1455,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         return null;
       },
       async save() {
-        throw new BackendError("unsupported", "The demo does not save files.", 501);
+        throw serverError("unsupported", 501, "The demo does not save files.");
       },
     },
   };

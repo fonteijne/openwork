@@ -35,36 +35,45 @@ export const PAGE_TITLE_FOCUS = "outline-none";
 export const PAGE_COLUMN = "mx-auto w-full max-w-5xl";
 
 /**
- * The page title in the content card (UI v2 §2): 40px semibold, 32px on phones. This deliberately
- * exceeds DESIGN.md V1 (headings ≤ 20px): the product owner's sketches set the scale. It wraps, so a
- * phone never cuts a sentence off ("Deze pagina bestaat ni…"); a place that needs one line passes
- * `truncate` (or a breakpoint variant of it) in `className`.
+ * The page title in the hero (the design system's page hero, prototype `.ds-hero h1`): 30px/38px at 500 with
+ * tight tracking. It wraps, so a phone never cuts a sentence off; a place that needs one line passes `truncate`
+ * (or a breakpoint variant of it) in `className`.
  */
 export function PageTitle(props: { children: ReactNode; className?: string }) {
   useDocumentTitle(typeof props.children === "string" ? props.children : null);
   return (
-    <h1 tabIndex={-1} data-page-title="" className={cn("min-w-0 break-words text-balance text-3xl font-semibold text-foreground sm:text-4xl", PAGE_TITLE_FOCUS, props.className)}>
+    <h1 tabIndex={-1} data-page-title="" className={cn("min-w-0 text-[30px] leading-[38px] font-medium tracking-[-0.02em] break-words text-balance text-ink", PAGE_TITLE_FOCUS, props.className)}>
       {props.children}
     </h1>
   );
 }
 
 /**
- * The header at the top of a page, inside the content card (spec §3): an optional eyebrow (a
- * breadcrumb in sentence case), the big title, at most two actions on the right, and below it
- * whatever belongs to the title (a subtitle, a filter row). No border, no drag region: the tab
- * bar is the window's title bar now.
+ * The top of an app page (the design system's page, prototype `.ds-header` and `.ds-hero`): a 52px bar across the
+ * whole workspace, sticky at the top, with where you are on the left and the page's actions on the right; under it
+ * the hero: an optional kicker, the title, and whatever belongs to the title (a subtitle, a filter row). The bar
+ * spans the workspace from inside the page column through container units, so the page's `main` scrolls with
+ * `overflow-x-hidden`.
  */
-export function PageHeader(props: { title: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string }) {
+export function PageHeader(props: { title: ReactNode; eyebrow?: ReactNode; crumbs?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string }) {
+  const crumbs = props.crumbs ?? (typeof props.title === "string" ? props.title : null);
   return (
-    <header className={cn("flex shrink-0 flex-col gap-3 px-4 pt-6 pb-4 sm:px-8 sm:pt-8 sm:pb-6", props.className)}>
-      {props.eyebrow ? <div className="min-w-0 truncate text-sm font-semibold text-electric-11">{props.eyebrow}</div> : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1">{typeof props.title === "string" ? <PageTitle>{props.title}</PageTitle> : props.title}</div>
+    <>
+      <div
+        className="sticky top-0 z-20 ms-[calc(50%-50cqw)] flex h-[var(--bw-header-height)] w-[100cqw] shrink-0 items-center gap-4 border-b border-hairline bg-header px-6 backdrop-blur-[10px] @max-[520px]/wsmain:ps-4 @max-[520px]/wsmain:pe-3"
+        data-testid="page-bar"
+      >
+        <nav aria-label={copy.ui2.session.breadcrumb} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
+          {crumbs}
+        </nav>
         {props.actions ? <div className="flex shrink-0 items-center gap-2">{props.actions}</div> : null}
       </div>
-      {props.children}
-    </header>
+      <header className={cn("flex shrink-0 flex-col gap-2.5 px-4 pt-7 pb-5 sm:px-8 sm:pt-8 sm:pb-6", props.className)}>
+        {props.eyebrow ? <div className="min-w-0 truncate text-[11px] font-bold tracking-[0.04em] text-ink-kicker uppercase">{props.eyebrow}</div> : null}
+        <div className="min-w-0">{typeof props.title === "string" ? <PageTitle>{props.title}</PageTitle> : props.title}</div>
+        {props.children}
+      </header>
+    </>
   );
 }
 

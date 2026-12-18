@@ -371,7 +371,7 @@ export function ProjectsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="projects-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="projects-page">
         <div className="mx-auto w-full max-w-5xl">
           <PageHeader
             title={copy.projects.title}

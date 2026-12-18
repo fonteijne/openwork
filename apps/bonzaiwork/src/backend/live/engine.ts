@@ -1,5 +1,5 @@
+import { serverError } from "../errors";
 import {
-  BackendError,
   type ChatError,
   type ChatStatus,
   type Message,
@@ -287,13 +287,13 @@ export const engine = {
 
   async getSession(target: EngineTarget, sessionId: string): Promise<NativeSession> {
     const session = readSession(await call(target, "GET", `/api/session/${enc(sessionId)}`));
-    if (!session) throw new BackendError("invalid_response", "The session could not be read. Try again.");
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
   async createSession(target: EngineTarget, model: string, title?: string): Promise<NativeSession> {
     const session = readSession(await call(target, "POST", "/api/session", { model: { providerID: PROVIDER_ID, id: model }, ...(title ? { title } : {}), location: { directory: target.directory } }));
-    if (!session) throw new BackendError("invalid_response", "The session could not be read. Try again.");
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
@@ -339,8 +339,8 @@ export const engine = {
       // policy hooks) first, as upstream does.
       const check = await call(target, "POST", `/api/session/${enc(sessionId)}/permission`, { action: "skill", resources: skills, save: skills });
       const effect = str(data(check), "effect");
-      if (effect === "ask") throw new BackendError("skill_permission", "This skill asks for permission first. Nothing was sent; allow the skill and send again.");
-      if (effect !== "allow") throw new BackendError("skill_denied", "This skill is not allowed in this project. Nothing was sent.");
+      if (effect === "ask") throw serverError("skill_permission");
+      if (effect !== "allow") throw serverError("skill_denied");
     }
     return call(target, "POST", `/api/session/${enc(sessionId)}/prompt`, { text, delivery: "steer", ...(skills.length ? { skills: skills.map((id) => ({ id })) } : {}) });
   },
@@ -350,7 +350,7 @@ export const engine = {
 
   async fork(target: EngineTarget, sessionId: string, before: string | null): Promise<NativeSession> {
     const session = readSession(await call(target, "POST", `/api/session/${enc(sessionId)}/fork`, before ? { before } : {}));
-    if (!session) throw new BackendError("invalid_response", "The session could not be read. Try again.");
+    if (!session) throw serverError("invalid_response", null, "The session could not be read.");
     return session;
   },
 
@@ -378,7 +378,7 @@ export const engine = {
     let form = forms.get(requestId);
     if (!form) {
       form = readForm(data(await call(target, "GET", `/api/session/${enc(sessionId)}/form/${enc(requestId)}`))) ?? undefined;
-      if (!form) throw new BackendError("not_found", "This question has already been answered.", 404);
+      if (!form) throw serverError("question_answered", 404);
     }
     if (!answers) {
       await call(target, "DELETE", `/api/session/${enc(sessionId)}/form/${enc(requestId)}`);

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useProjectName, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
@@ -142,6 +142,24 @@ function trackQuestions(scroller: HTMLElement): number {
   return Math.max(0, current);
 }
 
+/**
+ * After following the end: an open decision whose top went under the question that sticks at the top comes down to
+ * just below it, so its kicker and question are what the person reads first (T4); its buttons are a scroll away, and
+ * its keys work on the card.
+ */
+function keepDecisionTop(scroller: HTMLElement): void {
+  const card = scroller.querySelector<HTMLElement>("[data-open-decision]");
+  if (!card) return;
+  const questions = scroller.querySelectorAll<HTMLElement>('[data-role="user"]');
+  const question = questions[questions.length - 1];
+  const top = Math.max(scroller.getBoundingClientRect().top, question?.getBoundingClientRect().bottom ?? 0);
+  const hidden = top + DECISION_GAP_PX - card.getBoundingClientRect().top;
+  if (hidden > 0) scroller.scrollTop -= hidden;
+}
+
+/** Room between the question that sticks at the top and a decision card below it. */
+const DECISION_GAP_PX = 12;
+
 /** The panel's inset from the window edge and the resizer's width: what the chat and the panel share besides themselves. */
 const PANEL_CHROME_PX = 12 + 10;
 /** How far below the scroller's top the question sits when a finished session opens (the column's top padding). */
@@ -233,13 +251,14 @@ function SessionHeader(props: { breadcrumb: ReactNode; children?: ReactNode }) {
 }
 
 function ProjectCrumb(props: { project: Project }) {
+  const name = useProjectName(props.project);
   return (
     <a
       href={href({ name: "project", projectId: props.project.id, chatId: null })}
       className="block truncate rounded-[5px] text-[13px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="session-project-link"
     >
-      {props.project.name}
+      {name}
     </a>
   );
 }
@@ -254,7 +273,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const runtime = useRuntime();
   const refreshSessions = useRefreshSessions();
   const status = useStatus();
-  const agents = useAgents(props.project.id);
+  const agent = useSessionAgent(props.project.id);
+  const projectName = useProjectName(props.project);
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
@@ -292,9 +312,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
   /** The model picked in the ··· menu, kept per session on this device. */
   const [stored, setStored] = useState<{ chatId: string; choice: SessionChoice }>(() => ({ chatId: props.chatId, choice: readChoice(props.chatId) }));
-  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the ⋯ menu can still change it.
-  const personal = usePersonalBrain();
-  const brainAgent = backend.capabilities.harness && personal?.projectId === props.project.id;
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
   /** Messages typed while the agent ran: each goes out when a turn ends (design-system/components/QueueTray). */
@@ -348,8 +365,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
   const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models);
-  // One agent, no choice (V3-5): in My agent the engine's agent "agent", elsewhere the engine's default for now.
-  const agent = brainAgent && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
   const model = choice.model ?? chat?.model ?? startModel(status.data, project);
   const choose = (patch: Partial<SessionChoice>) => {
     const next = { ...(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId)), ...patch };
@@ -435,8 +450,10 @@ export function SessionView(props: { project: Project; chatId: string }) {
       // The card went (decided, here or elsewhere): the page stays where it is, or follows a running answer.
       goal.current = goal.current === "question" || running ? "follow" : "free";
     }
-    if (goal.current === "follow") element.scrollTop = element.scrollHeight;
-    else offerJump(!atBottom());
+    if (goal.current === "follow") {
+      element.scrollTop = element.scrollHeight;
+      keepDecisionTop(element);
+    } else offerJump(!atBottom());
   };
 
   // A new decision stands at the end of the reply (design-system/components/ApprovalCard): the page goes there,
@@ -757,6 +774,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       <PermissionCard
         key={permission.id}
         projectId={project.id}
+        projectName={projectName}
         request={permission}
         autoFocus
         inPage
@@ -780,6 +798,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
         }}
       />
     ) : null;
+  /** Marked, so following the end keeps the engine's open decision in view (`keepDecisionTop`); the share card has its own goal. */
+  const openDecision = decisionCard ? <div data-open-decision="">{decisionCard}</div> : null;
   const panel = opened ? <DocumentPanel project={project} chatId={props.chatId} path={opened} onClose={closeProjectFile} draft={drafts.has(opened)} /> : null;
 
   return (
@@ -932,15 +952,15 @@ export function SessionView(props: { project: Project; chatId: string }) {
                       ) : null}
                       {/* The first step is on its way: the question waits with the running line under it. */}
                       {awaitingFirstStep && index === exchanges.length - 1 ? <ThinkingLine /> : null}
-                      {index === exchanges.length - 1 ? decisionCard : null}
+                      {index === exchanges.length - 1 ? openDecision : null}
                     </section>
                   ))
                 )}
                 {/* A decision in a session that shows no reply yet (still loading, or none): it still has its place. */}
-                {exchanges.length ? null : decisionCard}
+                {exchanges.length ? null : openDecision}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
+                <ChatShareCard projectId={project.id} projectName={projectName} chatId={props.chatId} onCard={onShareCard} />
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />
@@ -997,8 +1017,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
             ) : null}
 
               {decisionPending ? null : <BrainCards projectId={project.id} />}
+              {/* An open decision is the focal element (T4): the tray gives way, unless messages wait in the queue. */}
               <QueueTray
-                running={running}
+                running={running && !decisionPending}
                 queue={queue}
                 steps={liveSteps}
                 projectId={project.id}

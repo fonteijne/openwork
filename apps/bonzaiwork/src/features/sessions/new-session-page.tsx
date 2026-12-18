@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, FolderPlus, Info, Lock, MessageSquare, TriangleAlert } from "lucide-react";
 
-import { projectHasKey, projectModels, startModel, useAllSessions, useStatus } from "~/backend/queries";
+import { projectHasKey, projectModels, startModel, useAllSessions, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
@@ -99,9 +99,10 @@ export function NewSessionPage(props: { projectId: string | null }) {
   // `#/nieuw/<id>` for a project that is gone or archived: the page starts elsewhere and says so.
   const routeMissing = !isLoading && props.projectId !== null && project !== null && project.id !== props.projectId;
   const projectStatus = (entry: Project): ChipStatus => projectChipStatus(projectHasKey(status.data, entry), summaries.get(entry.id));
-  const [choice, setChoice] = useState<{ projectId: string | null; model: string | null; agent: string | null }>({ projectId: null, model: null, agent: null });
-  // Model and agent belong to the project they were picked in.
-  const own = choice.projectId === (project?.id ?? null) ? choice : { projectId: project?.id ?? null, model: null, agent: null };
+  const [choice, setChoice] = useState<{ projectId: string | null; model: string | null }>({ projectId: null, model: null });
+  // The model belongs to the project it was picked in.
+  const own = choice.projectId === (project?.id ?? null) ? choice : { projectId: project?.id ?? null, model: null };
+  const agent = useSessionAgent(project?.id ?? null);
   const effectiveModel = project ? (own.model ?? startModel(status.data, project)) : null;
 
   useEffect(() => {
@@ -122,12 +123,12 @@ export function NewSessionPage(props: { projectId: string | null }) {
   // The session opens with the message already in it (P11); a failed send keeps the words in its composer.
   const submit = (input: ComposerSubmit): Promise<boolean> =>
     project && effectiveModel
-      ? startSession(project, { text: input.text, model: effectiveModel, agent: own.agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
+      ? startSession(project, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
       : Promise.resolve(false);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="new-session-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="new-session-page">
         <div className={PAGE_COLUMN}>
           <PageHeader title={t.title} />
           <div className="flex flex-col gap-10 px-4 pb-12 sm:px-8">

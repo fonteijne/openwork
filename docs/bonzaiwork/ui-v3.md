@@ -53,7 +53,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | 1 | Fundament: tokens (licht en donker), Manrope, de onderdelen in `components/ui` | klaar |
 | 2 | Engels en de naam Bonzai | klaar |
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
-| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | bezig: kop, gesprek, beslissingen, composer en modelkeuze staan |
+| 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | klaar, op Undo en de browser na (stap 6) |
 | 5 | De andere schermen en de staten zonder ontwerp | – |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
 
@@ -145,3 +145,15 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   (ChatTable). Een codeblok in een antwoord krijgt rechtsboven een kopieerknop (CodeCard), niet tijdens het schrijven.
   **Nog open:** de MediaCard en de afbeeldingenviewer (er komen nog geen afbeeldingen in antwoorden), en de
   bestandsnaam boven een codeblok.
+- **Na de reviews van stap 4.** Een foutmelding van de backend komt uit één tabel (`backend/errors.ts`): de live- en de
+  demo-backend geven alleen de code, de status en voor het logboek wat ze weten, en de zin is die van de code in
+  `copy/server.ts`. De codes die de app zelf geeft (een onleesbaar antwoord, iets wat deze versie nog niet kan) staan
+  daar ook. Eén agent zonder keuze (V3-5) komt uit één hook (`useSessionAgent`). De toestemmingskaart zegt wie een
+  wijziging aan een bestand ziet (alleen jij: niets gaat naar het team zonder Share with team) en toont het verzoek
+  zoals de engine het stuurde onder Technical details; Always allow noemt het project. Eén naam per actie (C2): een
+  vraag bevestig je (Confirm, Confirmed), een bestand schrijven heet overal veranderen (Change files, Changing,
+  Changed). Een open beslissing is het focuspunt: is hij hoger dan de ruimte, dan staat zijn bovenkant onder de vraag
+  die bovenaan blijft staan, en de lade met de stappen wijkt zolang er niets in de wachtrij staat. Het project My agent
+  heet in de app My agent; de map houdt de opgeslagen naam (`projectName`, `useProjectName`). Niet overgenomen: Show in
+  folder als uitgeschakelde knop in de browser, want de app draait altijd in het bureaubladvenster, waar de knop er is;
+  de menuknop voor een smal venster staat er al (links in de vensterbalk).

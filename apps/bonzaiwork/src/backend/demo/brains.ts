@@ -1,5 +1,6 @@
 import { PROJECTS_FOLDER, SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES, type TeamActionKind } from "@bonzaiwork/policy";
 
+import { serverError } from "../errors";
 import {
   BackendError,
   SHARE_OUTCOME_VISIBLE_MS,
@@ -357,7 +358,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
 
   const brain = (projectId: string) => {
     const found = state.brains[projectId];
-    if (!found) throw new BackendError("brain_not_found", "This project has no notes of its own.", 404);
+    if (!found) throw serverError("brain_not_found", 404);
     return found;
   };
   const view = (projectId: string): BrainStatus => {
@@ -576,7 +577,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       const project = input.projectPath(projectId);
       const personal = listedPersonal();
-      if (project === null) throw new BackendError("workspace_not_found", "This project no longer exists.", 404);
+      if (project === null) throw serverError("workspace_not_found", 404);
       if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
       if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
@@ -605,9 +606,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       // Like the server: one personal brain, and registering the one that is already it changes nothing.
       if (listedPersonal() === projectId) return view(projectId);
-      if (listedPersonal()) throw new BackendError("personal_exists", "You already have My agent.", 409);
+      if (listedPersonal()) throw serverError("personal_exists", 409);
       const path = input.projectPath(projectId);
-      if (path === null) throw new BackendError("workspace_not_found", "This project does not exist.", 404);
+      if (path === null) throw serverError("workspace_not_found", 404);
       state.brains[projectId] = base(Date.now(), path, "personal", null);
       state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], created: [], mine: true, kind: null }];
       save();
@@ -761,7 +762,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     dreaming: async () => dreamingView(),
     async setDreaming(enabled) {
       await later();
-      if (switchState === "dromen-slot") throw new BackendError("dreaming_killed", "Dreaming is turned off for this installation.", 409);
+      if (switchState === "dromen-slot") throw serverError("dreaming_killed", 409);
       state.dreaming = { enabled, coveredUntil: state.dreaming?.coveredUntil ?? null };
       save();
       return dreamingView();
@@ -815,6 +816,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       return viewShare(found);
     },
     offerShare(projectId, chatId, offer) {
+      // The tool's answer to the agent (as packages/bonzaiwork-harness gives it), not a sentence for the person: not copy.
       if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "This project has no team knowledge. Tell the user they can add it in the project settings.", 409);
       // A line the team's file already has is not added again: a second share from the same chat leaves the Index as it is (U7).
       const notes = offer.notes.flatMap((note): ShareNote[] => {

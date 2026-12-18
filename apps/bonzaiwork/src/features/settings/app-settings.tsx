@@ -353,7 +353,7 @@ export function AppSettingsPage(props: { group?: AppSettingsGroup | null }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="app-settings">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="app-settings">
         <div className="mx-auto w-full max-w-5xl">
           <PageHeader title={copy.settings.app.title}>
             <Tabs<AppSettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "settings", group: next })} items={items}

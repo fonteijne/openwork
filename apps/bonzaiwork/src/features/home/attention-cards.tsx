@@ -2,13 +2,12 @@ import { useState, type ReactNode } from "react";
 import { CalendarClock, CircleAlert, GitMerge, HelpCircle, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
+import { projectHasKey, projectModels, startModel, useProjectName, useRefreshAttention, useStatus } from "~/backend/queries";
 import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type PermissionRequest, type Project, type QuestionField, type QuestionRequest, type Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Input } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
 import { RadioCards } from "~/components/ui/radio-cards";
 import { Select } from "~/components/ui/select";
 import { toast } from "~/components/ui/toast";
@@ -22,13 +21,13 @@ import { href, navigate } from "~/lib/router";
 import { fileName } from "~/lib/tools";
 
 import { isBrainRead } from "../brain/brain-permission";
+import { PermissionDetails, permissionState } from "../chat/interaction-cards";
 import { stoppedSentence } from "../brain/model";
 import { shareNotice } from "../brain/share-model";
 import { WorldCard } from "../today/world-cards";
 import { attentionKey, lastUserText } from "./model";
 import { closable, markStorageSeen } from "./storage-seen";
 
-const REVERSIBLE = new Set(["edit", "write", "patch"]);
 
 /**
  * The focused card shows its ring on any focus, not only `:focus-visible`: focus lands here by
@@ -128,6 +127,7 @@ function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
   const backend = useBackend();
   const { busy, act } = useCardAction(props.onResolved);
   const { item, project } = props;
+  const name = useProjectName(project);
   const request: PermissionRequest = item.request;
   const action = isBrainRead(request) ? copy.home.brainRead : (copy.permission.actions[request.action] ?? copy.permission.fallbackAction);
   const resources = request.resources.map((resource) => (resource.includes("/") || resource.includes(".") ? fileName(resource) : resource));
@@ -160,7 +160,7 @@ function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
           extra={
             <>
               {rest.length ? `${copy.permission.more(rest.length)} · ` : null}
-              {request.message ?? (REVERSIBLE.has(request.action) ? copy.attention.permission.reversible : copy.attention.permission.notReversible)}
+              {permissionState(request)}
             </>
           }
         />
@@ -169,22 +169,22 @@ function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
         <>
           <Button {...primary(props.isFocal)} disabled={busy} onClick={() => void reply("once")}>
             {copy.attention.permission.allow}
-            <Kbd>⏎</Kbd>
           </Button>
           {/* "Altijd in dit project" only when the engine names what that would allow (brief §7, P9). */}
           {request.canAlways && request.scope ? (
             <Button variant="secondary" disabled={busy} onClick={() => void reply("always")} title={request.scope}>
-              {copy.attention.permission.always}
+              {copy.attention.permission.always(name)}
             </Button>
           ) : null}
           <Button variant="ghost" disabled={busy} onClick={() => void reply("reject")}>
             {copy.attention.permission.deny}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
       link={<ChatLink projectId={project.id} chatId={item.chatId} />}
-    />
+    >
+      {isBrainRead(request) ? null : <PermissionDetails request={request} />}
+    </Callout>
   );
 }
 
@@ -264,11 +264,9 @@ function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
         <>
           <Button {...primary(props.isFocal)} disabled={!complete || busy} onClick={answer}>
             {copy.attention.question.answer}
-            <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={skip}>
             {copy.question.skip}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -285,17 +283,9 @@ function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { 
                 label={field.title}
                 value={selected[field.key]?.[0] ?? null}
                 onValueChange={(label) => pick(field, label)}
-                items={field.options.map((option, index) => ({
+                items={field.options.map((option) => ({
                   value: option.label,
-                  label:
-                    fieldIndex === 0 && index < 9 ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Kbd className="text-muted-foreground">{index + 1}</Kbd>
-                        {option.label}
-                      </span>
-                    ) : (
-                      option.label
-                    ),
+                  label: option.label,
                   hint: option.description || undefined,
                 }))}
               />
@@ -380,14 +370,12 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
   const retryButton = (filled: boolean) => (
     <Button {...(filled ? primary(props.isFocal) : { variant: "secondary" as const })} disabled={busy} onClick={retry}>
       {copy.attention.chatFailed.retry}
-      {filled ? <Kbd>⏎</Kbd> : null}
     </Button>
   );
   const fixAnchor = (filled: boolean) =>
     fix && fixLink ? (
       <a href={fixLink} className={filled ? linkClass(props.isFocal) : cn(LINK_BASE, "text-foreground ring-1 ring-inset ring-border-strong hover:bg-hover")}>
         {fix}
-        {filled ? <Kbd>⏎</Kbd> : null}
       </a>
     ) : null;
 
@@ -492,7 +480,6 @@ function RoutineCard(props: { isFocal: boolean; item: Extract<AttentionItem, { k
         ) : (
           <Button {...primary(props.isFocal)} disabled={busy} onClick={runNow}>
             {copy.attention.routine.runNow}
-            <Kbd>⏎</Kbd>
           </Button>
         )
       }
@@ -530,7 +517,6 @@ function BrainCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kin
       actions={
         <a href={target} className={linkClass(props.isFocal)}>
           {props.brain?.status.kind === "personal" ? copy.home.openPersonal : copy.home.openBrain}
-          <Kbd>⏎</Kbd>
         </a>
       }
     />
@@ -576,7 +562,6 @@ function StorageCard(props: { isFocal: boolean; item: Extract<AttentionItem, { k
           <Button {...primary(props.isFocal)} onClick={close}>
             {/* The word Voor jou has for closing a card that only tells something (the meeting card). */}
             {copy.today.meeting.seen}
-            <Kbd>⏎</Kbd>
           </Button>
         ) : undefined
       }
@@ -623,11 +608,9 @@ copy.attention.proposalState(kind, proposal.reason, relativeTime(proposal.at))
         <>
           <Button {...primary(props.isFocal)} disabled={busy} onClick={() => decide("accept")}>
             {proposal.file ? copy.attention.identity.update : copy.attention.proposal.add}
-            <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={() => decide("reject")}>
             {copy.attention.proposal.reject}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }

@@ -1,4 +1,5 @@
-import { BackendError, type ProjectLink } from "./types";
+import { serverError } from "./errors";
+import type { ProjectLink } from "./types";
 
 /**
  * Project links, shared by both backends and the "Link toevoegen" dialog: only http(s) pages,
@@ -33,7 +34,7 @@ export function linkHost(url: string): string {
 /** A new link from the dialog's input; throws the sentence the dialog shows. */
 export function createLink(input: { title: string; url: string }, id: string, now: number): ProjectLink {
   const url = normalizeLinkUrl(input.url);
-  if (!url) throw new BackendError("invalid_url", "This is not a valid link. Use a web address that starts with https://.", 400);
+  if (!url) throw serverError("invalid_url", 400);
   const title = input.title.trim().replace(/\s+/g, " ") || linkHost(url);
   return { id, title, url, addedAt: now };
 }

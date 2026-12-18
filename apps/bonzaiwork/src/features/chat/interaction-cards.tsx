@@ -6,6 +6,7 @@ import { useBackend } from "~/backend/context";
 import type { PermissionReply, PermissionRequest, QuestionField, QuestionRequest } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
+import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/field";
 import { RadioCards } from "~/components/ui/radio-cards";
 import { toast } from "~/components/ui/toast";
@@ -49,6 +50,8 @@ function useCardFocus(autoFocus: boolean | undefined) {
 
 export type PermissionCardProps = {
   projectId: string;
+  /** The name "Always allow" holds for (ui-v3 V3-9): the project's, as the app shows it. */
+  projectName: string;
   request: PermissionRequest;
   /** The engine took the answer; the chat drops the request, Vandaag refreshes. */
   onDone?: (reply: PermissionReply) => void;
@@ -61,8 +64,9 @@ export type PermissionCardProps = {
 /**
  * The consent card (design-system/components/ApprovalCard; DESIGN.md T4, P9): the action as the bold
  * sentence in amber ink, the data as a mono chip (file name) or the verbatim command, one state line that says
- * whether it can be undone. Allow, Always allow (only when the engine names what that would allow,
- * `request.scope`; it holds for the project) and Deny. ⏎ allows and esc denies, on the card.
+ * whether it can be undone and who sees a change, and the request as the engine sent it under Technical details
+ * (V3-3). Allow, Always allow (only when the engine names what that would allow, `request.scope`; it holds for the
+ * project, named after it, V3-9) and Deny. ⏎ allows and esc denies, on the card.
  */
 export function PermissionCard(props: PermissionCardProps) {
   const backend = useBackend();
@@ -106,7 +110,7 @@ export function PermissionCard(props: PermissionCardProps) {
       state={
         <>
           {fileLike && rest.length ? `${copy.permission.more(rest.length)} · ` : null}
-          {request.message ?? (REVERSIBLE.has(request.action) ? copy.attention.permission.reversible : copy.attention.permission.notReversible)}
+          {permissionState(request)}
         </>
       }
       actions={
@@ -116,7 +120,7 @@ export function PermissionCard(props: PermissionCardProps) {
           </Button>
           {request.canAlways && request.scope ? (
             <Button variant="secondary" onClick={() => void reply("always")} disabled={busy !== null} title={request.scope}>
-              {copy.attention.permission.always}
+              {copy.attention.permission.always(props.projectName)}
             </Button>
           ) : null}
           <Button variant="ghost" onClick={() => void reply("reject")} disabled={busy !== null}>
@@ -135,7 +139,29 @@ export function PermissionCard(props: PermissionCardProps) {
           ))}
         </ul>
       ) : null}
+      <PermissionDetails request={request} />
     </Callout>
+  );
+}
+
+/**
+ * The card's state line (P9): the engine's own word when it gives one, else whether the action can be undone and,
+ * for a change to a file, who sees it: only you, because nothing goes to the team without Share with team.
+ */
+export function permissionState(request: PermissionRequest): string {
+  if (request.message) return request.message;
+  if (!REVERSIBLE.has(request.action)) return copy.attention.permission.notReversible;
+  return `${copy.attention.permission.reversible} · ${copy.attention.permission.onlyYou}`;
+}
+
+/** The request as the engine sent it, under the plain line (V3-3; design-system ApprovalCard: the real parameters). */
+export function PermissionDetails(props: { request: PermissionRequest }) {
+  const { action, resources, scope } = props.request;
+  const params = scope ? { action, resources, always: scope } : { action, resources };
+  return (
+    <Disclosure size="sm" label={copy.chat.technicalDetails} className="-ms-1">
+      <pre className="max-h-48 overflow-auto rounded-[9px] bg-code p-2.5 font-mono text-[11px] break-all whitespace-pre-wrap text-ink">{JSON.stringify(params, null, 2)}</pre>
+    </Disclosure>
   );
 }
 

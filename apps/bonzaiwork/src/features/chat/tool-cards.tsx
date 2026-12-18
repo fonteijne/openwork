@@ -110,8 +110,8 @@ const DIFF_SHOWN = 14;
 
 /**
  * An applied file edit (design-system/components/DiffCard): the file and +/− counts in the head, the changed
- * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then "File updated"
- * and View, which opens the file beside the reply. The edit is already applied.
+ * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then View, which opens
+ * the file beside the reply. The edit is already applied; "Changed" in the head is its one name (C2).
  */
 export function DiffCard(props: { path: string; before: string; after: string; onView: () => void }) {
   const [all, setAll] = useState(false);
@@ -147,8 +147,7 @@ export function DiffCard(props: { path: string; before: string; after: string; o
           </button>
         ) : null}
       </div>
-      <div className="flex items-center justify-between gap-2.5 border-t border-hairline bg-surface-subtle px-3.5 py-2.5 text-caption text-ink-muted">
-        <span>{t.fileUpdated}</span>
+      <div className="flex items-center justify-end gap-2.5 border-t border-hairline bg-surface-subtle px-3.5 py-2.5 text-caption text-ink-muted">
         <button
           type="button"
           onClick={props.onView}

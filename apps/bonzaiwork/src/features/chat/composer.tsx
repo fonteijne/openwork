@@ -40,7 +40,7 @@ type Suggestions =
  * 32px controls below: `+` (add a file, use a skill), what the caller adds (the project pill), the
  * dictation mic (shown, not built yet), Stop while the agent works, and the round send button, disabled
  * until there is something to send. Focus shows on the whole box. Typing `@` adds a file of the project.
- * Keyboard: ⏎ send (steers while the agent runs), ⇧⏎ newline, ⌘⏎ queue, ⌥⏎ park, esc stop.
+ * Keyboard: ⏎ send (queues while the agent runs, ⌘⏎ then sends at once), ⇧⏎ newline, ⌥⏎ park, esc stop.
  */
 export const Composer = forwardRef<
   ComposerHandle,

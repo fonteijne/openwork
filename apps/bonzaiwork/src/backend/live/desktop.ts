@@ -1,4 +1,5 @@
-import { BackendError } from "../types";
+import { serverError } from "../errors";
+
 import { field, rec, str, type Json } from "./read";
 
 /**
@@ -87,7 +88,7 @@ export async function openExternal(url: string): Promise<void> {
   if (typeof open === "function") {
     const result: unknown = await Promise.resolve(Reflect.apply(open, undefined, [url]));
     if (field(result, "ok") === false && field(result, "pending") !== true) {
-      throw new BackendError("open_failed", "The link does not open in your browser.", null, str(result, "error") ?? null);
+      throw serverError("open_failed", null, str(result, "error") ?? null);
     }
     return;
   }

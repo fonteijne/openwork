@@ -65,7 +65,7 @@ function RecordingTitle(props: { children: string }) {
 function Frame(props: { children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="recording-detail">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="recording-detail">
         <div className="mx-auto w-full max-w-[52rem] pb-16">{props.children}</div>
       </main>
     </div>
