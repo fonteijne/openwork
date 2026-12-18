@@ -102,7 +102,7 @@ export const sessionCopy = {
     autoDescription: "Bonzai models, from faster to smarter",
     /** Auto greyed out in the list: the key lacks some of the four (`missing` names them, or is null for all four). */
     autoOff: (missing: string | null) =>
-      missing ? `Auto needs all four Bonzai models. Your Bonzai Key doesn't offer ${missing}.` : "Auto needs the four Bonzai models, and your Bonzai Key doesn't offer them.",
+      missing ? `Auto needs all four of its models. Your Bonzai Key doesn't offer ${missing}.` : "Auto needs its four models, and your Bonzai Key doesn't offer them.",
     models: "Models",
     back: "Back",
     search: "Search models",
