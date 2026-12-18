@@ -56,7 +56,7 @@ export const copy = {
     tomorrowAt: (time: string) => `tomorrow at ${time}`,
     yesterdayAt: (time: string) => `yesterday at ${time}`,
     dateAt: (date: string, time: string) => `${date} at ${time}`,
-    /** A duration: "8 s", "1 min 19 s", "2 u 5 min". */
+    /** A duration: "8s", "1m 19s", "2h 5m". */
     seconds: (seconds: number) => `${seconds}s`,
     minutes: (minutes: number, seconds: number) => (seconds ? `${minutes}m ${seconds}s` : `${minutes}m`),
     hours: (hours: number, minutes: number) => (minutes ? `${hours}h ${minutes}m` : `${hours}h`),

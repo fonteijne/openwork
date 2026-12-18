@@ -103,10 +103,11 @@ describe("formatClock", () => {
 });
 
 describe("formatRecordingLength", () => {
-  it("rounds to minutes, at least one, hours past sixty", () => {
-    expect(formatRecordingLength(10)).toBe("1 min");
-    expect(formatRecordingLength(2520)).toBe("42 min");
-    expect(formatRecordingLength(3600)).toBe("1 u");
-    expect(formatRecordingLength(3900)).toBe("1 u 5 min");
+  it("rounds to whole minutes, at least one, with hours past sixty", () => {
+    expect(formatRecordingLength(10)).toBe("1m");
+    expect(formatRecordingLength(2520)).toBe("42m");
+    expect(formatRecordingLength(2545)).toBe("42m");
+    expect(formatRecordingLength(3600)).toBe("1h");
+    expect(formatRecordingLength(3900)).toBe("1h 5m");
   });
 });
