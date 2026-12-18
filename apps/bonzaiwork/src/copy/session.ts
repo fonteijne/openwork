@@ -68,6 +68,9 @@ export const sessionCopy = {
     reveal: "Show in folder",
     reload: "Reload",
     label: "Opened file",
+    closeTab: (title: string) => `Close ${title}`,
+    resize: "Panel width",
+    resizeHint: "Drag to change the width, double-click for the default",
     types: {
       md: "Markdown",
       txt: "Text",

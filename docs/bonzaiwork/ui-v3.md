@@ -127,3 +127,10 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   verbindingen van het project. **Nog open:** "Connect" opent nu niet meteen de inlogpagina van de app, zoals het
   ontwerp wil. De app kan die aanmelding nog niet zelf starten; dat doet de engine pas als de agent de app gebruikt.
   Aan een verbinding "uit voor deze vraag" zetten kan nog niet: de engine kan dat niet per bericht.
+- **Het zijpaneel (stap 4e).** Een kaart op het warme verloop van het paneel, met een balk van 52px met tabbladen: elk
+  document dat in de sessie geopend werd, blijft een tabblad tot je het sluit; het laatste sluiten sluit het paneel.
+  Het open document komt uit het adres (`?bestand=`), dus een link opent het nog steeds. Show in folder en Reload staan
+  in de balk; het pad staat als kicker boven het document, dat in de Markdown van het paneel staat, met de eigen kop van
+  het document en hoogstens 680px breed. Tussen chat en paneel zit de greep van het prototype: slepen, dubbelklikken
+  voor de standaardbreedte, ← en →. De breedte wordt per computer onthouden; de chat houdt altijd 448px. Het tabblad
+  Browser (de browser in de app) komt in stap 6, met de HTML-bestanden.

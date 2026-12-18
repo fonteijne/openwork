@@ -34,6 +34,7 @@ import { chatBlocked } from "./blocked";
 import { ChatActions } from "./chat-actions";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { DocumentPanel } from "./document-panel";
+import { CHAT_MIN_PX, PANEL_MIN_PX, PanelResizer, usePanelWidth } from "./side-panel";
 import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link";
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { useQueue, useSessionQueue } from "./queue";
@@ -130,11 +131,8 @@ function markStuckQuestions(scroller: HTMLElement) {
   }
 }
 
-/**
- * The narrowest session area that fits the document panel beside the answer: the session column keeps
- * 28rem while the panel takes 45% (at least 20rem) plus its 12px inset. Narrower, the panel is a sheet.
- */
-const INLINE_PANEL_MIN_PX = Math.ceil(((28 + 0.75) * 16) / 0.55);
+/** The panel's inset from the window edge and the resizer's width: what the chat and the panel share besides themselves. */
+const PANEL_CHROME_PX = 12 + 10;
 /** How far below the scroller's top the question sits when a finished session opens (the column's top padding). */
 const QUESTION_OFFSET_PX = 32;
 /** A session not on the first page of the project's list is looked for on the next pages, up to this many. */
@@ -271,7 +269,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
-  const [wide, setWide] = useState(() => window.innerWidth >= 1100);
+  /** The session area's width: the panel sits beside the answer only when both fit, and never squeezes the chat. */
+  const [areaWidth, setAreaWidth] = useState(() => window.innerWidth);
+  const [panelWidth, setPanelWidth, resetPanelWidth] = usePanelWidth();
   const [renaming, setRenaming] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
@@ -368,7 +368,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
-    const measure = () => setWide(element.clientWidth >= INLINE_PANEL_MIN_PX);
+    const measure = () => setAreaWidth(element.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -707,7 +707,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const permission = permissions?.[0];
   const question = questions?.[0];
   const decisionPending = permission ? "permission" : question ? "question" : false;
-  const inlinePanel = wide;
+  const inlinePanel = areaWidth >= CHAT_MIN_PX + PANEL_MIN_PX + PANEL_CHROME_PX;
+  const panelMax = Math.max(PANEL_MIN_PX, areaWidth - CHAT_MIN_PX - PANEL_CHROME_PX);
   const messagesLoading = (!entry || entry.state === "loading") && !messages.length;
   const messagesFailed = entry?.state === "error";
   const loadError = (
@@ -1007,9 +1008,16 @@ export function SessionView(props: { project: Project; chatId: string }) {
         ) : null}
       </div>
 
-      {/* The document beside the answer (sketch 02): its own scroll, inset from the card's edge. */}
-      {panel && inlinePanel ? <aside className="relative z-10 my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
-      <Sheet open={Boolean(panel) && !inlinePanel} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={text.document.label} className="w-[min(100vw,36rem)] bg-surface-soft">
+      {/* The document beside the answer (prototype `.side-panel`): a card on the panel's warm gradient, its own scroll, with the resizer before it. */}
+      {panel && inlinePanel ? (
+        <>
+          <PanelResizer width={Math.min(panelWidth, panelMax)} max={panelMax} onWidth={setPanelWidth} onReset={resetPanelWidth} />
+          <aside style={{ width: Math.min(panelWidth, panelMax) }} className="relative z-10 my-3 me-3 flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel">
+            {panel}
+          </aside>
+        </>
+      ) : null}
+      <Sheet open={Boolean(panel) && !inlinePanel} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={text.document.label} className="w-[min(100vw,36rem)] bg-panel">
         {panel}
       </Sheet>
 

@@ -13,6 +13,7 @@ import { DESKTOP, useMediaQuery } from "~/lib/use-media";
 
 import { ChatView } from "../chat/chat-view";
 import { DocumentPanel } from "../chat/document-panel";
+import { usePanelWidth } from "../chat/side-panel";
 import { closeProjectFile, ProjectFileLinks, useOpenedFile } from "../chat/file-link";
 import { ProjectHome } from "../chat/project-home";
 import { FilesTab } from "./files-tab";
@@ -188,6 +189,7 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
   }, [tab]);
 
   const panel = opened ? <DocumentPanel project={project} chatId={null} path={opened} onClose={closeProjectFile} /> : null;
+  const [panelWidth] = usePanelWidth();
 
   return (
     <ProjectFileLinks project={project} chatId={null}>
@@ -202,8 +204,12 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
             </TabFrame>
           )}
         </div>
-        {panel && desktop ? <aside className="my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
-        <Sheet open={Boolean(panel) && !desktop} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={copy.ui2.session.document.label} className="w-[min(100vw,36rem)] bg-surface-soft">
+        {panel && desktop ? (
+          <aside style={{ width: panelWidth }} className="my-3 me-3 flex max-w-[50%] shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel">
+            {panel}
+          </aside>
+        ) : null}
+        <Sheet open={Boolean(panel) && !desktop} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={copy.ui2.session.document.label} className="w-[min(100vw,36rem)] bg-panel">
           {panel}
         </Sheet>
       </div>

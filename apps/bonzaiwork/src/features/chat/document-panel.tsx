@@ -7,6 +7,7 @@ import { useBackend } from "~/backend/context";
 import type { Project } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
 import { Button } from "~/components/ui/button";
+import { IconButton } from "~/components/ui/icon-button";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
@@ -16,8 +17,9 @@ import { folderOf } from "~/lib/file-links";
 import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
-import { useMarkdownLinkOpener } from "./file-link";
-import { documentTitle, documentTypeKey, extensionOf, isMarkdownPath, withoutLeadingHeading } from "./session-model";
+import { openProjectFile, useMarkdownLinkOpener } from "./file-link";
+import { documentTitle, documentTypeKey, extensionOf, isMarkdownPath, withoutFrontmatter } from "./session-model";
+import { PanelTab, usePanelTabs } from "./side-panel";
 import { absoluteFilePath, fileQueryKey, useFileContent } from "./sidecar";
 
 const text = copy.ui2.session.document;
@@ -87,18 +89,24 @@ export function DocumentCard(props: { projectId: string; chatId: string | null; 
   );
 }
 
+/** A tab of the panel, named by its document's title. */
+function DocumentTab(props: { project: Project; chatId: string | null; path: string; selected: boolean; onClose: () => void }) {
+  const title = useDocumentHeading(props.project.id, props.chatId, props.path);
+  return <PanelTab title={title} selected={props.selected} onSelect={() => openProjectFile({ projectId: props.project.id, chatId: props.chatId, path: props.path })} onClose={props.onClose} />;
+}
+
 /**
- * The document next to the answer (sketch 02, spec §10.1): "Document" pill and "Sluit ×", the meta line,
- * a 40px title, the Markdown (a blockquote renders as the sand "Bewuste keuzes" callout), and the
- * footer "Bron: path" with show-in-folder and reload. Opened through `?bestand=` (survives a reload);
- * reused by the project page for its recent documents and files.
+ * The document next to the answer (design-system/components/PanelTab, PanelMarkdown): a 52px tab bar with every
+ * document opened in this session, Show in folder, Reload and Close; under it the open document with its path as a
+ * kicker, in the panel's Markdown, at most 680px wide. Opened through `?bestand=` (survives a reload); also on the
+ * project page, for its recent documents and files. Closing the last tab closes the panel.
  */
 export function DocumentPanel(props: {
   project: Project;
   chatId: string | null;
   path: string;
   onClose: () => void;
-  /** Written by this session: the meta line says "Concept" instead of the folder. */
+  /** Written by this session: the kicker says "Draft" instead of the folder. */
   draft?: boolean;
   className?: string;
 }) {
@@ -111,14 +119,20 @@ export function DocumentPanel(props: {
   const queryKey = fileQueryKey(project.id, props.chatId, path);
   const reloading = useIsFetching({ queryKey, exact: true }) > 0;
   const content = file.data?.content ?? null;
-  const title = documentTitle(path, content);
   const markdown = isMarkdownPath(path);
   const teamFile = isTeamFile(path);
+  const { tabs, close } = usePanelTabs(props.chatId ?? `project:${project.id}`, path);
 
   // Another document starts at the top.
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [path]);
+
+  const closeTab = (tab: string) => {
+    const next = close(tab);
+    if (next === null) props.onClose();
+    else if (next !== path) openProjectFile({ projectId: project.id, chatId: props.chatId, path: next });
+  };
 
   let body;
   if (file.isLoading) {
@@ -133,61 +147,63 @@ export function DocumentPanel(props: {
   } else if (file.isError) {
     body = (
       <div className="flex flex-col items-start gap-3">
-        <p className="text-base text-muted-foreground">{errorText(file.error)}</p>
+        <p className="text-[14px] text-ink-muted">{errorText(file.error)}</p>
         <Button variant="secondary" size="sm" onClick={() => void file.refetch()}>
           {copy.chat.retry}
         </Button>
       </div>
     );
   } else if (content === null) {
-    body = <p className="text-base text-muted-foreground">{copy.project.reader.noPreview(file.data ? formatBytes(file.data.bytes) : null)}</p>;
+    body = <p className="text-[14px] text-ink-muted">{copy.project.reader.noPreview(file.data ? formatBytes(file.data.bytes) : null)}</p>;
   } else if (markdown) {
     // Sanitized in renderMarkdown (DOMPurify): file contents are untrusted.
-    body = <ProseHtml className="bw-prose-lg text-foreground" html={renderMarkdown(withoutLeadingHeading(content))} onLink={openLink} />;
+    body = <ProseHtml className="bw-prose-panel" html={renderMarkdown(withoutFrontmatter(content))} onLink={openLink} />;
   } else {
-    body = <pre className="overflow-x-auto rounded-lg bg-background p-4 font-mono text-sm leading-relaxed">{content}</pre>;
+    body = <pre className="overflow-x-auto rounded-card bg-code p-4 font-mono text-[12.5px] leading-relaxed text-ink">{content}</pre>;
   }
 
   return (
-    <section className={cn("flex h-full min-h-0 flex-col", props.className)} aria-label={text.label} data-testid="document-panel">
-      <div className="mx-6 flex shrink-0 items-center justify-between gap-3 border-b border-border pt-6 pb-4 sm:mx-8">
-        <span className="inline-flex h-9 items-center rounded-full bg-stone-3 px-4 text-base font-semibold text-foreground">{text.pill}</span>
-        <Button variant="link" size="md" className="text-base" onClick={props.onClose} data-testid="document-close">
-          {text.close}
-          <X />
-        </Button>
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 sm:px-8" data-testid="sidecar-file">
-        <MetaLine parts={documentMetaParts(path, Boolean(props.draft))} />
-        <h2 className="mt-2 text-4xl font-semibold break-words text-foreground">{title}</h2>
-        <div className="mt-6">{body}</div>
-        <div className="mt-8 flex items-center gap-2 border-t border-border pt-4">
-          {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
-          <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
-            {teamFile ? copy.ui2.project.files.fromTeamReadOnly : text.source(path)}
-          </p>
-          {backend.capabilities.revealPath && !teamFile ? (
-            <Tooltip label={text.reveal}>
-              <Button variant="quiet" size="icon-sm" aria-label={text.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
-                <FolderOpen />
-              </Button>
-            </Tooltip>
-          ) : null}
-          <Tooltip label={text.reload}>
-            <Button
-              variant="quiet"
-              size="icon-sm"
-              aria-label={text.reload}
-              aria-busy={reloading}
-              onClick={() => {
-                if (!reloading) void queryClient.refetchQueries({ queryKey, exact: true });
-              }}
-            >
-              <RotateCw className={cn(reloading && "animate-spin")} />
-            </Button>
+    <section className={cn("relative flex h-full min-h-0 flex-col", props.className)} aria-label={text.label} data-testid="document-panel">
+      <div className="flex h-[52px] shrink-0 items-center gap-1 border-b border-hairline ps-4 pe-3">
+        <div role="tablist" aria-label={text.label} className="-my-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1 [scrollbar-width:none]">
+          {tabs.map((tab) => (
+            <DocumentTab key={tab} project={project} chatId={props.chatId} path={tab} selected={tab === path} onClose={() => closeTab(tab)} />
+          ))}
+        </div>
+        {backend.capabilities.revealPath && !teamFile ? (
+          <Tooltip label={text.reveal}>
+            <IconButton variant="chrome" label={text.reveal} onClick={() => void backend.desktop.revealPath(absoluteFilePath(project, path))}>
+              <FolderOpen />
+            </IconButton>
           </Tooltip>
+        ) : null}
+        <Tooltip label={text.reload}>
+          <IconButton
+            variant="chrome"
+            label={text.reload}
+            aria-busy={reloading}
+            onClick={() => {
+              if (!reloading) void queryClient.refetchQueries({ queryKey, exact: true });
+            }}
+          >
+            <RotateCw className={cn(reloading && "animate-spin")} />
+          </IconButton>
+        </Tooltip>
+        <IconButton label={text.close} onClick={props.onClose} className="ms-1" data-testid="document-close">
+          <X />
+        </IconButton>
+      </div>
+      <div ref={scroller} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[34px] pt-7 pb-14 max-sm:px-5" data-testid="sidecar-file">
+        <div className="mx-auto max-w-[680px]">
+          {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
+          <p className="mb-3 truncate text-[11.5px] font-semibold tracking-[0.015em] text-ink-kicker" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
+            {teamFile ? copy.ui2.project.files.fromTeamReadOnly : [path, ...documentMetaParts(path, Boolean(props.draft)).slice(1)].join(" · ")}
+          </p>
+          {body}
         </div>
       </div>
+      {/* The page fades out at the bottom of the panel, as in the prototype. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-7 rounded-b-card bg-linear-to-b from-transparent to-[var(--bw-stone-100)]" />
     </section>
   );
 }

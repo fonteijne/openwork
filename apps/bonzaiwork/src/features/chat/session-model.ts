@@ -53,12 +53,6 @@ export function documentTitle(path: string, content: string | null | undefined):
   return (isMarkdownPath(path) ? leadingHeading(content) : null) ?? baseName(path);
 }
 
-/** The Markdown without its leading `# h1` (the panel shows that line as its own big title). */
-export function withoutLeadingHeading(content: string): string {
-  const body = withoutFrontmatter(content);
-  return LEADING_H1.test(body) ? body.replace(LEADING_H1, "").replace(/^\s+/, "") : body;
-}
-
 /**
  * The first sentence-like paragraph of a Markdown text (no heading, list, quote, table or code),
  * stripped of inline markup and cut at `max` characters: one description line for a source.

@@ -15,7 +15,7 @@ import {
   mentionFiles,
   parseSessionChoice,
   sessionSources,
-  withoutLeadingHeading,
+  withoutFrontmatter,
 } from "./session-model";
 
 const ROOT = "/home/jij/Werkplek";
@@ -36,13 +36,11 @@ describe("document titles and types", () => {
     expect(documentTitle("notities/a.md", null)).toBe("a");
   });
 
-  it("drops the leading heading for the panel body", () => {
-    expect(withoutLeadingHeading("# Titel\n\n## Deel\nTekst")).toBe("## Deel\nTekst");
-    expect(withoutLeadingHeading("## Deel\nTekst")).toBe("## Deel\nTekst");
+  it("drops the block of fields at the top of a note for the panel body, and keeps its heading", () => {
     // A16: the block of fields at the top of a note is not text to read, and the title under it still counts.
-    expect(withoutLeadingHeading("---\ntype: meeting\ndate: 2026-12-01\n---\n# Overleg\n\nTekst")).toBe("Tekst");
+    expect(withoutFrontmatter("---\ntype: meeting\ndate: 2026-12-01\n---\n# Overleg\n\nTekst")).toBe("# Overleg\n\nTekst");
     expect(documentTitle("x/overleg.md", "---\ntype: meeting\n---\n# Overleg\n")).toBe("Overleg");
-    expect(withoutLeadingHeading("Tekst\n---\nmeer")).toBe("Tekst\n---\nmeer");
+    expect(withoutFrontmatter("Tekst\n---\nmeer")).toBe("Tekst\n---\nmeer");
   });
 
   it("summarises with the first real paragraph", () => {
