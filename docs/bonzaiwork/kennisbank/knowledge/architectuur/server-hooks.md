@@ -50,7 +50,10 @@ sources:
   - id: release
     resource: ../../../specs/teamkennis/release-switch.md
     title: "Teamkennis in de eerste release"
-generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
+  - id: connecties
+    resource: ../../../specs/personal-connections/plan.md
+    title: "Personal connections: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T20:42:36.608Z}
 status: draft
 ---
 # Server-hooks
@@ -68,7 +71,10 @@ van litellm, breinen, routines, today en feedback samen.[^readme][^feedback]
   -toestemmingsregels die in de engine-config komen;
 - **host-methodes**: sessie-activiteit volgen, MCP-entries en de globale instructies en skills van de
   engine zetten, een chat starten of een vraag beantwoorden via de eigen `/opencode2`-proxy, engine-mappen
-  herladen, en de database van de v2-geschiedenis kiezen (`engineHistoryDatabase`).
+  herladen, en de database van de v2-geschiedenis kiezen (`engineHistoryDatabase`);
+- **extra MCP-entries per projectmap** (`engineMcp({ workspaceId, directory })`): connecties die een hook een map geeft en
+  die de registratie per map registreert zonder ze in een config te schrijven, met de host-methode `syncEngineMcp` om
+  die registratie nu uit te voeren en af te wachten ([Persoonlijke connecties](persoonlijke-connecties.md)).[^connecties]
 
 Het breinenplan had als doel 0 nieuwe patches voor alle breinenfuncties; dat lukte met deze
 host-methodes plus één regel in een bestaande hook.[^breinen]
@@ -81,6 +87,8 @@ server de beheerde contextlaag uit de werkmap zonder de kloon of registratie te 
 vraagt de downstream-hook of hij de werkmap veilig kan openen. Dat geldt ook voor een achtergrondtaak die
 door de proxy loopt. Bij een mislukte ontkoppeling krijgt de werkmap `503 team_context_blocked`.
 My agent gebruikt dan nog steeds lokale Git-geschiedenis; daarvoor is geen van de twee vlaggen nodig.[^release]
+Een derde schakelaar, `bonzaiworkPersonalConnections`, bepaalt of de hook van de persoonlijke connecties iets registreert of
+beantwoordt; hij staat standaard uit en laat opslag en aanmeldingen staan.[^connecties]
 
 ## Beurten per workspace
 
@@ -302,6 +310,7 @@ leest.[^feedback]
 | `@bonzaiwork/routines` | planner en `/bonzaiwork/routines` ([Routines](routines.md)) |
 | `@bonzaiwork/today` | taakindex op twee lagen, kaarten, rondes ([Persoonlijke agent](persoonlijke-agent.md)) |
 | `@bonzaiwork/feedback` | `/bonzaiwork/feedback/*` ([Feedback](feedback.md)) |
+| `@bonzaiwork/connections` | `/bonzaiwork/connections/*` en `engineMcp` ([Persoonlijke connecties](persoonlijke-connecties.md)) |
 
 ## Besluiten
 
@@ -314,6 +323,8 @@ leest.[^feedback]
 - [Een actie zonder kaart wacht niet op verbinding en voegt nooit samen](../besluiten/breinen/actie-zonder-kaart-wacht-niet.md)
 - [De gebruiker bevestigt een nieuwe sleutel van de server](../besluiten/breinen/sleutel-van-de-server-bevestigen.md)
 - [De lijst van breinen komt terug uit de laatste goede versie](../besluiten/breinen/lijst-van-breinen-herstellen.md)
+- [Uitzetten haalt de connectie uit de engine van dat project](../besluiten/platform/uitzetten-haalt-de-connectie-uit-de-engine.md)
+- [Persoonlijke connecties hebben een eigen opslag en een eigen naam in de engine](../besluiten/platform/persoonlijke-connecties-eigen-opslag-en-naam.md)
 
 [^readme]: README, "Wat er staat" en "Hoe het in elkaar zit".
 [^patches]: PATCHES.md, rij `apps/server/src/downstream-hooks.ts`.
@@ -330,3 +341,4 @@ leest.[^feedback]
 [^policy]: `packages/bonzaiwork-policy/src/index.ts`.
 [^today]: `packages/bonzaiwork-today/src/hooks.ts` (`TodayBrains` en de routes) en `todayAccess` in `packages/bonzaiwork-brains/src/server-hooks.ts`.
 [^release]: Teamkennis in de eerste release, "Wat blijft werken" en "De schakelaar proberen".
+[^connecties]: Plan van personal-connections, §2.3 (de ene naad in de server) en §2.6 (de schakelaar).

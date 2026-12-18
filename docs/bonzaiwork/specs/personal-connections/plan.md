@@ -1,0 +1,234 @@
+# Personal connections: plan
+
+How personal connections are built, proven, rolled out and rolled back. What they do and why is in [spec.md](spec.md); the `AC`, `M`, `BG` and `OV` numbers refer there.
+
+| | |
+|---|---|
+| **Status** | **Proposed. Not shipped.** Local branch `t3/central-personal-connections-toggle`, based on `nightly` at `0ad96f9fb`. Not pushed, no PR. |
+| **Flag** | `bonzaiworkPersonalConnections` (self-hosted only, off). Operator lock: `DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS`. See [release-switch.md](release-switch.md). |
+| **Paths** | `conn/` = `packages/bonzaiwork-connections/`, `app/` = `apps/bonzaiwork/src/`, `server/` = `apps/server/src/`. |
+
+## 1. Summary
+
+A personal connection is a definition (name, address or command) in a small store owned by a new package, `@bonzaiwork/connections`, plus a list of projects that turned it off. The server's per-folder connection upkeep asks that package, through one new downstream hook, which extra connections a project's folder gets, and registers them under the reserved engine name `my_<name>`. Off is not a UI state: the hook stops returning the connection for that project, the upkeep removes it from the engine, and the engine then neither offers nor runs it (M-2). The app adds a section in My agent and a switch per project, both behind the flag.
+
+No definition, sign-in or per-project choice is written to a project's own configuration, to the shared engine configuration, to My agent's Git, or to a note.
+
+## 2. Design
+
+### 2.1 Where things live
+
+| What | Where | Why |
+|---|---|---|
+| Definitions and per-project off lists | `<state>/personal-connections.json` (`BONZAIWORK_STATE_DIR`, else `~/.bonzaiwork`), mode `0600`, written atomically through one serialized writer | Not in the shared engine configuration: an older build reads that for every project and would register every definition everywhere, including where a project turned it off (AC-14). Not in My agent's Git (AC-18). |
+| Sign-in credentials | The engine's own credential store, untouched | M-4: shared across folders by name and address; kept across removal. This feature never reads, copies or writes them. |
+| What may be stored | `kind`, `url` or `command`, `addedAt`. Nothing else is accepted, so no header, environment variable or key can enter (non-goal, OV-5). | AC-18 |
+
+If the file cannot be read or parsed it is left as it is, nothing is registered, and changes answer `503 connections_store_unreadable` (fail closed).
+
+### 2.2 Names
+
+A personal connection `notion` is `my_notion` in the engine. The prefix is reserved: the app's own name rule for a project connection (`a-z`, `0-9`, `-`) cannot produce an underscore, and the new routes refuse a name that starts with it. M-5 is the reason: the engine keys a sign-in by name and address, so reusing the plain name would silently share an account with a project's own connection of the same name and address (AC-8). The prefix also marks ownership: the package only ever touches names it made. Tool names the model sees become `my_notion_<tool>`; the app never shows them (tool steps are told in words, C3).
+
+### 2.3 How a connection reaches a project (the one server seam)
+
+`server/downstream-hooks.ts` is the repo's existing hook seam (PATCHES.md). It gets:
+
+- hook `engineMcp({ workspaceId, directory })`: extra connection entries for a project's folder, read on every upkeep run, never written to any configuration;
+- host method `syncEngineMcp({ workspaceId?, servers, reconnect? })`: runs the upkeep now for every folder the engine has open for that project (or all projects) and rejects if a named connection failed.
+
+`server/engine-v2-preview.ts` (already patched for the history database) merges the hook's entries into the entries the upkeep registers: `{ ...hookEntries, ...projectEntries }`, so a project's own entry always wins and a personal one never replaces it. They then pass through the same checks as any entry: the organization's agent permissions can still block local servers, and an entry whose configuration the engine does not support is not registered. The upkeep already removes what it registered and is no longer wanted, and re-registers after an engine rebuild; the 60-second health run covers the rest. A new method `syncKnownMcp` loops the folders the upkeep knows (the same loop the configuration-write listener has) so the host method can await it.
+
+### 2.4 Turning it off, and applying it
+
+`PUT /bonzaiwork/connections/projects/:workspaceId/:name { enabled }` (host token):
+
+1. Check the project is a local project of this server and the connection exists. Authority is this path parameter checked against the server's own project list (AC-16); nothing is read from a prompt, and the folder is not consulted.
+2. Save the change.
+3. `syncEngineMcp({ workspaceId, servers: ["my_<name>"] })`, awaited. `servers` limits what it reports to this connection, so another project's broken connection cannot fail the change.
+4. If turning it **off** fails, restore the previous state and answer `502 connection_not_turned_off` (AC-15). A turn **on** that the engine could not finish is kept: the connection is simply not there yet and the next upkeep run brings it. If the engine is not running there is nothing to remove and it succeeds.
+
+Which folders: every folder the upkeep knows for that project, so a chat whose folder moved is covered. M-2 shows the open chat loses the tool by its next turn.
+
+The hook returns a connection for a folder only when **no project that uses that folder** has it off (BG-1, AC-17). The other direction, *on*, never overrides an *off*.
+
+### 2.5 Add, sign in, reconnect, edit, remove
+
+| Action | Route (host token unless noted) | Effect |
+|---|---|---|
+| List | `GET /bonzaiwork/connections` (client) | definitions plus every project's off list |
+| Add | `POST /bonzaiwork/connections` | validate name and target, save, `syncEngineMcp` for all projects (saved even if some folder is not ready, like a project connection) |
+| Edit | `PUT /bonzaiwork/connections/:name` | replace the target; the upkeep re-registers (remove, then register) |
+| Remove | `DELETE /bonzaiwork/connections/:name` | delete the definition and every project's off entry for it, then sync all: gone from every folder (AC-10) |
+| Reconnect | `POST /bonzaiwork/connections/:name/reconnect` | upkeep restart for that connection; `502 connection_not_applied` if it did not start again |
+| Project switch | `PUT …/projects/:workspaceId/:name` | §2.4 |
+| Capabilities | `GET /bonzaiwork/connections/capabilities` (client) | `{ personalConnections }`, always answers |
+
+With the flag off every route but capabilities answers `404 feature_disabled`.
+
+**Sign-in** is the existing engine flow (`signInMcp`), run from the personal project's folder with the engine name. That folder always has the connection (OV-1), and M-4 makes the sign-in count for every project. The app shows *Sign-in required* in projects but offers the sign-in only in My agent.
+
+### 2.6 The flag
+
+Declared in `packages/features/src/registry.ts` before any code uses it: self-hosted, `default: false`, author `fonteijne`, docs `release-switch.md`; Helm files from `pnpm features:sync`. Resolved by `@bonzaiwork/server-hooks` (`resolveReleaseFeatures`) and passed into `createConnectionsHooks`. The app reads `GET /bonzaiwork/connections/capabilities` once at start, like the team-knowledge capability, so the capability changes after a restart, not mid-session. The desktop start does not set the variable, so it is off unless an operator sets it.
+
+### 2.7 The app
+
+- `backend/types.ts`: `Capabilities.personalConnections`; `Backend.personalConnections` with `list(projectId)`, `add`, `update`, `remove`, `reconnect`, `setEnabled(projectId, name, on)`, `signIn(projectId, name, …)`; `Connection.scope` gains `"personal"`.
+- `backend/live/index.ts`: the new namespace over the routes above; status comes from the project's engine statuses for `my_<name>`, mapped by the same function that maps a project connection's status (extracted, not copied).
+- `backend/demo/`: the same namespace over `localStorage`, so the headless proof runs without a server.
+- `features/settings/connections.tsx`: the row, status chip, add dialog and technical-details dialog become shared between project and personal lists. A project connection behaves exactly as before.
+- My agent page: a *Connections* section (after Skills), with the reach sentence and the migration line.
+- Project settings → Access: below the project's own connections, a *From My agent* group with the switch; locked on in My agent's own project with the reason (DESIGN P4).
+- Texts live in `copy.ts` next to the existing connection texts. DESIGN rules cited in the PR: P1 (state, not UI explanation), P3 (MCP only in technical details), P4 (locked switch with a reason), P9 (the add screen names the action and its reach), P10 (screenshots).
+
+## 3. Alternatives not taken
+
+| Option | Why not |
+|---|---|
+| Store definitions in the engine-global runtime row (`updateEngineMcp`) | Every project would get them from an older build too; no way to express a per-project *off* except a disabled copy in each project, which is a project copy of a personal definition (AC-10, AC-14). |
+| A disabled same-name entry in each project's own row as the off switch | Indistinguishable from a project's own connection of that name; merges by name (AC-8); leaves copies after removal. |
+| Plain name as engine name | Silent shared sign-in with a project connection of the same name and address (M-5). |
+| Per-chat deny rules as the only mechanism | Sub-tasks may not inherit them (OV-4), needs a change to every admission path, and a chat created before the rule would need patching. Used later as a second layer (§7). |
+| A gateway that proxies the service and checks the project per call | Re-implements sign-in and the transport. Much larger than the guarantee needs. |
+| Blocking every prompt on a fresh upkeep run | Slows every turn and every unrelated connection; the switch itself already waits for the one removal that matters. |
+
+## 4. Files
+
+**New, Bonzai-owned:** `conn/` (`src/` store, validation, hooks and routes; `test/`; `e2e/`), `packages/bonzaiwork-policy/src/personal-connections.ts` and its test, `app/backend/demo/personal-connections.ts`, `app/features/settings/personal-connections.tsx` and its tests, `app/backend/live/personal-connections.test.ts`, `scripts/bonzaiwork/spikes/connections/` (synthetic service, engine probe, screen capture), this folder.
+**Changed in our own area:** `packages/bonzaiwork-policy/src/index.ts`, `packages/bonzaiwork-server-hooks` (combine, flag), `app/` (types, queries, live and demo backends, copy, the connections settings, My agent page, project access and overview), `apps/bonzaiwork/README.md`, `.github/workflows/bonzaiwork.yml` (typecheck, test and e2e steps), `docs/bonzaiwork/README.md`.
+**In upstream folders, all listed in PATCHES.md:** `server/downstream-hooks.ts` and its test (our own files in an upstream folder), `server/engine-v2-preview.ts` (one import, one merged line, one method), `packages/features/src/registry.ts`, the generated `packaging/helm/openwork-ee/values.yaml` and `values.schema.json`, and one new test file, `apps/server/test/downstream-engine-mcp.test.ts`, kept apart so that no further upstream test file is patched. `pnpm-lock.yaml` gains the new package's importer. The patch check passes with the patched-file count unchanged (12; the warning above ten existed before).
+
+## 5. Proof: where each case is shown
+
+**Placement.** The OpenWork headless world serves `apps/app`; Bonzai has no testkit world (`evals/` has none), and `AGENTS.md` sends Bonzai UI checks to the Vite app in Playwright's own Chromium. So: the UI is shown in that headless browser on the demo backend (the server's behaviour is stood in); the server and engine behaviour is shown where Bonzai already proves it, its own engine end-to-end lane (`pnpm --filter @bonzaiwork/litellm e2e` is the model), against the real server, the real hooks bundle and the real pinned engine. A UI screenshot is never offered as proof of enforcement, and a unit test is never offered as proof of the engine.
+
+| Lane | File | Command | Shows |
+|---|---|---|---|
+| Real engine facts | [`engine-probe.mjs`](../../../../scripts/bonzaiwork/spikes/connections/engine-probe.mjs) | `bun scripts/bonzaiwork/spikes/connections/engine-probe.mjs` | M-1 … M-7 on OpenCode 2.2.6 with a stand-in model and synthetic plain and OAuth servers, through the script tool and with tools offered one by one |
+| Real stack, product path | [`conn/e2e/connections.e2e.ts`](../../../../packages/bonzaiwork-connections/e2e/connections.e2e.ts) | `pnpm --filter @bonzaiwork/connections e2e` | AC-1, 3, 4, 5, 6, 8, 10, 11, 13, 14, 18 on the real server, its real hooks bundle and the real pinned engine, through the project's engine route; two projects (a third made later), three server starts (switch on, off, on), a stand-in model that calls tools, a synthetic OAuth service |
+| Server rules | `conn/test/*.test.ts` | `pnpm --filter @bonzaiwork/connections test` | store, validation, every route, the flag, the hook per owning project, the shared folder, rollback of a failed off, no secrets in logs or store (AC-11, 13 … 18) |
+| Seam | `apps/server/test/downstream-hooks.test.ts`, `apps/server/test/downstream-engine-mcp.test.ts` and the existing `engine-v2-mcp-*.test.ts` | `cd apps/server && bun test test/downstream-hooks.test.ts test/downstream-engine-mcp.test.ts test/engine-v2-mcp-reconciliation.test.ts test/engine-v2-mcp-mapping.test.ts` | the hook's entries are registered per folder, removed when the hook stops giving them or fails, never override a project's own entry, and `syncEngineMcp` reports only the named connections |
+| App logic | `app/backend/live/personal-connections.test.ts` | `pnpm --filter @bonzaiwork/app test` | the routes, status mapping from the engine's own statuses, sign-in under the reserved name, everything refused with the flag off |
+| App UI, component | `app/features/settings/personal-connections.test.tsx`, `app/features/brain/personal-page.test.tsx` | same | AC-1 (screens), 2, 4, 7, 9, 12, 13 and the locked switch; the whole workflow on the demo backend; a live-backend sign-in over mocked routes; a source guard that no chat, shell or session file mentions a personal connection (AC-12) |
+| App UI, headless browser | [`capture-screens.mjs`](../../../../scripts/bonzaiwork/spikes/connections/capture-screens.mjs) → `screenshots/` | below | the screens of AC-1, 2, 3, 5, 9, 13 as the person sees them, light, dark, phone width and flag off; synthetic data only |
+
+**What each proof does not show.** The e2e uses a stand-in model, so it shows that the engine refused the call and that the service never saw it, not how a real model behaves. The screenshots use the demo backend, so they show the screens, not the enforcement. The sign-in is a synthetic OAuth service, not a real one. Nothing here touches a real service, the installed app or a real profile, and no packaged-app run is part of this proof. AC-15 and AC-17 are shown by server tests with an injected failure and a shared folder, not on the engine.
+
+Headless screenshots, from the repository root (`playwright-cli` is not installed on every machine, so the capture script drives Playwright's own Chromium through `playwright-core`, as `AGENTS.md` asks for the Today view):
+
+```sh
+pnpm --dir apps/bonzaiwork exec vite --host 127.0.0.1     # prints the URL; 5183 by default
+node scripts/bonzaiwork/spikes/connections/capture-screens.mjs   # lists console errors and warnings at the end
+```
+
+## 6. Rollout and rollback
+
+1. **Default:** off everywhere. The desktop start does not set it.
+2. **Alpha:** the owner sets `DEN_FEATURE_BONZAIWORK_PERSONAL_CONNECTIONS=true` for a test profile and restarts. The app reads the capability at start.
+3. **Off again:** unset or `false`, restart. The hook returns nothing; the upkeep removes personal connections from every folder; the UI is gone; project connections are unchanged; the store and sign-ins remain.
+4. **Code rollback:** an older build never reads the store (§2.1), so nothing personal is registered, and nothing a project turned off can return (AC-14).
+5. **Kill:** the flag registry's kill switch applies when a Den serves the registry; BonzaiWork has none, so the operator lock is the switch.
+
+## 7. Two projects in one folder
+
+Not built here. A project's identity is derived from its folder, so on this branch each project has its own folder and the registration is per project. Two projects can only share a folder when a chat runs in another project's folder, which is what the *My agent root execution* prototype does, or when one folder is reachable under two paths. M-1 says registration cannot differ per project there. The branch already fails closed (AC-17: off in either removes it from both). To keep the guarantee exact for that prototype, add a second layer at turn admission in the engine proxy (`forwardOpencodeV2Request`, which already calls the engine before each prompt):
+
+1. Resolve the owning project from the proxy route and the stored session home, not from the folder.
+2. Ask the hook for the names that project has off, and `PATCH /api/session/{id}` with `deny` rules for `my_<name>_*` (M-6), keeping the session's other rules.
+3. Remove the intersection rule from the hook once that layer exists.
+
+Open before building (OV-4): whether sub-tasks inherit a chat's rules. Until measured, registration stays primary.
+
+## 8. Risks and tradeoffs
+
+| Risk | Treatment |
+|---|---|
+| A first turn right after adding may not have the tools yet | Same as a project connection: the upkeep runs in the background; the add route awaits the known folders, the health run covers the rest. |
+| A program connection starts a process per open folder (BG-4) | Accepted; same as a project connection. |
+| A person who types the same service twice (project and personal) sees two toolsets in a project | Intended (AC-8); labelled by origin in the list. |
+| The off failing silently | It cannot: AC-15 refuses to show *off* unless the removal was confirmed. |
+| An open chat still names a connection turned off (BG-8) | The call is refused and the service sees none (M-2); only the chat's own instruction text is stale. Not fixable from the registration; the per-conversation layer in §7 would not change the text either. Accepted for the alpha. |
+| More upstream surface | Two functions in a file already patched, one merged line; no new patched file. |
+| Alpha reach is wide by design | The sentence is shown before connecting (AC-2); the flag keeps it off until the owner turns it on. |
+
+## 9. Results
+
+Everything below ran on 18 December 2026 on this working tree (uncommitted, not pushed), offline, with the cached pinned engine (`OPENWORK_OPENCODE2_BIN`), synthetic services and stand-in models only. Nothing real was contacted and the installed app was not started.
+
+### 9.1 Runs
+
+| Lane | Command | Result |
+|---|---|---|
+| Real engine facts | `bun scripts/bonzaiwork/spikes/connections/engine-probe.mjs` | 23 checks ok, none unexpected (M-1 … M-7, OpenCode 2.2.6) |
+| Real stack | `pnpm --filter @bonzaiwork/connections e2e` | **passed, 57 checks** (real server, hooks bundle and engine; three server starts) |
+| Server rules | `pnpm --filter @bonzaiwork/connections test` | 42 pass |
+| Policy names | `pnpm --filter @bonzaiwork/policy test` | 32 pass |
+| Combined hooks | `pnpm --filter @bonzaiwork/server-hooks test` | 9 pass |
+| Server seam | `cd apps/server && bun test test/downstream-hooks.test.ts test/downstream-engine-mcp.test.ts test/engine-v2-mcp-reconciliation.test.ts test/engine-v2-mcp-mapping.test.ts` | 28 pass |
+| App | `pnpm --filter @bonzaiwork/app test` | 87 files, 828 tests pass |
+| Types | `pnpm --filter <package> typecheck` for policy, server-hooks, litellm, brains, routines, today, feedback, connections, app, `@openwork/features`, `openwork-server` | all exit 0 |
+| Flag registry | `node scripts/features-sync.mjs --check` | in sync (the Helm render check is skipped: `helm` is not installed here) |
+| Patch list | `node scripts/bonzaiwork/check-patches.mjs` | passed, 12 patched upstream files as before. It reads `HEAD`, so it ran once on a temporary commit that was undone; the test added to the e2e since then is a Bonzai-owned file |
+| Existing engine lane | `pnpm --filter @bonzaiwork/litellm e2e` | passed, which shows the lane runs offline on this machine |
+| Headless screens | Vite + `capture-screens.mjs` | 15 screenshots, no console errors or warnings |
+
+Not run: the packaged desktop app, a real model, a real OAuth service, the `@openwork/app` suites (untouched), the brains and litellm unit tests (untouched).
+
+### 9.2 Acceptance cases
+
+"E2E" is the real-stack run, "server" the server-rule tests, "UI" the component tests with the demo and live backends, "shots" the screenshots (`screenshots/NN-*.png`).
+
+| Case | Passed | Shown by | Not shown |
+|---|---|---|---|
+| AC-1 Connect once | yes | E2E: added once, one sign-in (`authorizations` stays 1), connected in both projects, a chat in each calls it, a project made later has it on and connected. UI. Shots 05–07 | |
+| AC-2 Reach first | yes | UI (reach text before the catalog; not in the project's add screen). Shots 02, 13 | |
+| AC-3 Off enforced in one project | yes | E2E: off in B; B's registration gone; the open chat's call is refused by the engine (*Unknown tool*) and the service saw no call; a new chat is not told; A still calls it. Probe M-2 | Real-model behaviour |
+| AC-4 Off is only off | yes | E2E: still in My agent, still signed in, authorizations unchanged | |
+| AC-5 Back on, no new sign-in | yes | E2E: connected again, same open chat calls it, authorizations unchanged. Probe M-3, M-4 | |
+| AC-6 Approvals preserved | yes | E2E: an `ask` rule on `my_svc_send` stops the call before the service is called; it runs once approved. Probe M-7 | That the product ships a rule for any particular tool: this feature adds none |
+| AC-7 Others untouched | partly | E2E: no project configuration holds a personal entry; the project's own connection beside it is untouched. Server: the hook returns only `my_` names and never overrides a project's own entry | The product-hosted connection and an organization-managed one were not exercised |
+| AC-8 Project connection stays scoped | yes | E2E: project `svc` in B beside personal `my_svc`, A has only the personal one, each served by its own service. UI: the sign-in goes to `my_notion`, not `notion` | |
+| AC-9 Migration limit shown | yes | UI. Shots 01, 02 | |
+| AC-10 Remove centrally | yes | E2E: gone from every project, off entries dropped, a chat cannot call it, no project configuration ever held a copy, the store keeps only what is left | |
+| AC-11 Edit centrally | yes, address change | E2E: one edit, connected again in both projects, each project's chat reaches the new address and the old one is not called. Server: route | Sign-in after an address change is shown by M-5, not by the e2e |
+| AC-12 No chat switch | yes | UI: a guard fails if any chat, shell or session source mentions a personal connection. Shots show no chat control | |
+| AC-13 Flag off | yes | E2E (second start): capabilities false, routes 404, nothing registered, a chat cannot call it, the project's own connection works. UI. Shots 14, 15 | |
+| AC-14 No fail-open on rollback | partly | E2E (second to third start): the store is separate and untouched, the connections return without signing in, the project that had it off still has it off | An older build on the same data was not run: it is safe by construction (§2.1) |
+| AC-15 A failed off is not shown as off | partly | Server: an injected failure to remove answers `502 connection_not_turned_off` and the store is rolled back | A failing real engine |
+| AC-16 Authority is the owning project | yes | Server: the decision comes from the project in the route, never the folder; an unknown project or connection is refused. E2E: the same refusal | |
+| AC-17 Two projects in one folder | partly | Server: off in either project removes it from the folder both use, also through a link | Not on the engine; not the per-conversation layer (BG-1, §7) |
+| AC-18 No secrets in the wrong places | yes | E2E: no token, refresh token or code in the store, the log or any project folder; no address secret in the log; the store is `0600`. Server: only name, kind and address are accepted or logged | |
+
+Screens (synthetic demo data, from `screenshots/`; [DESIGN.md](../../../../DESIGN.md) P10):
+
+| Image | Shows | Case |
+|---|---|---|
+| `01-my-agent-empty.png` | My agent → Connections with nothing yet; the reach is said in the empty list | AC-2, 9 |
+| `02-add-reach-first.png` | Add connection: where it will be available and where to turn it off, before any service is chosen | AC-2, 9 |
+| `03-added-needs-sign-in.png`, `04-signing-in.png`, `05-connected.png` | Added once, signed in once, connected | AC-1 |
+| `06-project-a-on.png`, `07-project-b-on-by-default.png` | Two projects, on by default, beside each project's own connections | AC-1, 8 |
+| `08-project-b-off.png`, `09-project-a-still-on.png` | Off in one project only; nobody signed out | AC-3, 4 |
+| `10-project-b-on-again.png` | On again, connected, no new sign-in | AC-5 |
+| `11-my-agent-project-locked.png` | In My agent's own project the switch is locked on, with the reason | OV-1 |
+| `12-dark-project-off.png`, `13-phone-add-reach-first.png` | Dark theme; phone width | DESIGN P10 |
+| `14-flag-off-my-agent.png`, `15-flag-off-project.png` | Switch off: no Connections section, no *From My agent* group | AC-13 |
+
+### 9.3 What the engine-level test proves
+
+On the real server, with its real hooks bundle and the real pinned engine (2.2.6), two projects and a stand-in model that calls tools:
+
+- Turning the connection off for one project makes the engine itself refuse the call in a chat that was already open, by its next turn, and the service never receives it. This is registration, not a hidden switch or a prompt.
+- Another project's chat keeps calling it with the same sign-in, and turning it on again needs no second sign-in.
+- Nothing personal is written to a project's own configuration, and nothing is registered when the flag is off.
+- An `ask` rule is still honoured when the model reaches a personal connection's tool.
+
+It does not prove how a real model words its requests, a real service's sign-in, the packaged app, or sub-tasks (OV-4).
+
+### 9.4 Measured blocked case
+
+Two projects that run in one folder cannot have different connection sets, because the engine registers per folder (M-1). Measured, not assumed. The branch fails closed (AC-17). The exact path, a per-conversation deny at turn admission, was measured to work (M-6) and is described in §7, but is not built here: it needs the *My agent root execution* prototype to exist. Nothing in this branch depends on that prototype.
+
+### 9.5 Unresolved
+
+BG-1 … BG-8 and OV-1 … OV-6 in the spec stand as written. None blocks the contract for projects that have their own folder. The ones to decide first: OV-2 (a removed connection's stored sign-in stays), BG-3 (approval rules by tool name do not carry over from a project connection to a personal one), and whether the alpha wants OV-3 (an explicit "make this one personal") before the release.
