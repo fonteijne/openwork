@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
-import { choiceName, keys, projectHasKey, startModel, useStatus, useUsage } from "~/backend/queries";
+import { keys, projectHasKey, useStatus, useUsage } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -11,6 +11,7 @@ import { href, type SettingsGroup } from "~/lib/router";
 
 import { visibilityLabel } from "../project/frame";
 import { connectionsSummary } from "./connections";
+import { defaultModelText } from "./models";
 import { usageText } from "./group-toegang";
 import { folderName, OverviewRow } from "./shared";
 import { useMethods } from "./werkwijzen";
@@ -69,7 +70,7 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
         ) : null}
         {group !== "agent" ? (
           <>
-            <OverviewRow label={copy.settings.overviewRows.defaultModel} value={choiceName(status.data, startModel(status.data, project)) ?? copy.settings.models.empty} href={link("agent")} openLabel={open("agent")} />
+            <OverviewRow label={copy.settings.overviewRows.defaultModel} value={defaultModelText(status.data, project)} href={link("agent")} openLabel={open("agent")} />
             <OverviewRow label={copy.settings.overviewRows.instructions} value={instructions.data === undefined ? "…" : lines ? copy.settings.lines(lines) : copy.settings.none} href={link("agent")} openLabel={open("agent")} />
             <OverviewRow label={copy.settings.overviewRows.methods} value={methods.isLoading ? "…" : copy.settings.methodsCount(methods.skillCount, methods.commandCount) || copy.settings.none} href={link("agent")} openLabel={open("agent")} />
           </>

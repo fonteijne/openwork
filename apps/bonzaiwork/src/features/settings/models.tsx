@@ -3,8 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useStatus } from "~/backend/queries";
-import type { ModelChoice, Project } from "~/backend/types";
+import { choiceName, keys, projectHasKey, projectModels, startModel, useStatus } from "~/backend/queries";
+import type { AppStatus, ModelChoice, Project } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Row, Section } from "~/components/ui/misc";
 import { copy } from "~/copy";
@@ -12,6 +12,16 @@ import { ModelPicker } from "~/features/chat/model-picker";
 import { cn } from "~/lib/cn";
 
 import { attempt } from "./shared";
+
+/**
+ * The default model by name with its level, or why there is none to choose: no Bonzai Key yet, or one without models.
+ * Without a key the stored default still shows.
+ */
+export function defaultModelText(status: AppStatus | undefined, project: Project): string {
+  const name = choiceName(status, startModel(status, project) ?? project.defaultModel);
+  if (name) return name;
+  return projectHasKey(status, project) ? copy.settings.models.empty : copy.settings.key.missing;
+}
 
 /**
  * The project's default model (ui-v3 V3-8): the picker of a session, Auto's slider or a model with its effort dial,
@@ -36,7 +46,7 @@ export function ModelsSection(props: { project: Project }) {
     <Section title={copy.settings.models.title}>
       <Row
         label={copy.settings.models.defaultModel}
-        value={models.length ? undefined : copy.settings.models.empty}
+        value={models.length ? undefined : defaultModelText(status.data, props.project)}
         action={
           models.length ? (
             <ModelPicker models={models} value={pending ?? startModel(status.data, props.project)} onChange={save} side="bottom" testId="settings-default-model" disabled={status.data?.readOnly} />

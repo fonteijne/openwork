@@ -6,7 +6,7 @@ import { TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { href } from "~/lib/router";
 
-/** "Connect access code", to where the missing key goes: your own in Settings when each person brings one, else the project's ("Toegang", brief §6). */
+/** "Connect Bonzai Key", to where the missing key goes: your own in Settings when each person brings one, else the project's ("Toegang", brief §6). */
 export function KeyLink(props: { projectId: string; className?: string }) {
   const status = useStatus();
   const userMode = status.data?.keyMode === "user";

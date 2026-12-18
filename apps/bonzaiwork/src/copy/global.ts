@@ -48,7 +48,7 @@ export const globalCopy = {
     startSession: "Start a session about this meeting",
     startSessionNeedsProject: "Link the meeting to a project first",
     startSessionNeedsReport: "Wait for the report to be ready",
-    startSessionBlocked: "This project cannot start sessions yet: enter an access code in Settings → Access",
+    startSessionBlocked: "This project cannot start sessions yet: enter a Bonzai Key in Settings → Access",
     startSessionNeedsModel: "This project has no model yet: choose one in the project settings under Agent",
     startSessionArchived: "The linked project is archived: restore it or link the meeting to another project",
     /** A session about a meeting that did not start, with why (review-a 9). */

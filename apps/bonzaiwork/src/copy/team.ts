@@ -34,7 +34,7 @@ export const teamCopy = {
     /** Why a tick did not go, per code (A59, A62, W10): the end of `failed`. A code without an entry keeps its sentence from `errors`. */
     causes: {
       offline: "there is no connection to the team. Try again when you are online.",
-      refused_secret: "this task contains something that looks like a password or access code. Ask your agent to change the task.",
+      refused_secret: "this task contains something that looks like a password or key. Ask your agent to change the task.",
       refused_hidden_characters: "this task contains a character you cannot see and Bonzai will not allow. Ask your agent to change the task.",
       refused_content: "this task contains something Bonzai will not send to the team as written. Ask your agent to change the task.",
       refused: "Bonzai will not send this text to the team. Ask your agent to change the task.",
@@ -99,7 +99,7 @@ export const teamCopy = {
     no_layer: `This project is no longer connected to a team: it has no ${TEAM_KNOWLEDGE}. Add it in Settings › ${TEAM_KNOWLEDGE_TITLE} for the project.`,
     read_only: "You cannot send anything to this project's team. The team administrator can turn that on.",
     no_access: "Bonzai has no access to this project's team. The team administrator can grant you access.",
-    refused_secret: "Not shared: the text contains something that looks like a password or access code. Remove it and try again.",
+    refused_secret: "Not shared: the text contains something that looks like a password or key. Remove it and try again.",
     refused_hidden_characters: "Not shared: the text contains a character or space you cannot see and Bonzai will not allow. Remove it and try again.",
     refused_too_large: "Not shared: the file is too large to share with the team.",
     refused_too_long: "This task is too long to share as one line. Make it shorter and try again.",
@@ -121,7 +121,7 @@ export const teamCopy = {
   refused: {
     share: {
       offline: "Not shared: there is no connection to the team. Try again when you are online.",
-      refused_secret: "Not shared: this task contains something that looks like a password or access code. Ask your agent to change the task.",
+      refused_secret: "Not shared: this task contains something that looks like a password or key. Ask your agent to change the task.",
       refused_hidden_characters: "Not shared: this task contains a character you cannot see and Bonzai will not allow. Ask your agent to change the task.",
       refused_content: "Not shared: this task contains something Bonzai will not send to the team as written. Ask your agent to change the task.",
       refused: "Not shared: Bonzai will not send this text to the team. Ask your agent to change the task.",
@@ -131,7 +131,7 @@ export const teamCopy = {
     restore: {
       offline: "Not put back: there is no connection to the team. Try again when you are online.",
       share_failed: "Not put back: this could not be sent to the team. Try again.",
-      refused_secret: "Not put back: that version contains something that looks like a password or access code.",
+      refused_secret: "Not put back: that version contains something that looks like a password or key.",
     },
   } satisfies Record<"share" | "restore", Partial<Record<string, string>>>,
 

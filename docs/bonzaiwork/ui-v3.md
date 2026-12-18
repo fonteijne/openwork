@@ -42,7 +42,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | Het persoonlijke brein, de agent zelf | My agent | Mijn agent | `personal` |
 | De kennis van het team in een project | team knowledge | teamkennis | gedeelde laag, `_gedeeld/` |
 | Een skill of commando | skill | werkwijze | `skill`, `command` |
-| De LiteLLM-key | access code | toegangscode | `key` |
+| De LiteLLM-key | Bonzai Key | toegangscode | `key` |
 | Delen met het team | Share with team (`/share`) | Delen (`/delen`) | `share` |
 
 ## Bouw

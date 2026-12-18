@@ -117,7 +117,7 @@ export function useRoutineRuns(routineId: string | null) {
 
 /**
  * The agent a session runs with: My agent, the only one, in every project (ui-v3 V3-5); the project gives its context
- * and its access code. That is the harness's agent "agent" (brein-harnas-plan H4, P3), which the harness puts in the
+ * and its Bonzai Key. That is the harness's agent "agent" (brein-harnas-plan H4, P3), which the harness puts in the
  * engine's config for every project; until the engine lists it there (an older server), the engine's default (null).
  */
 export function useSessionAgent(projectId: string | null): string | null {

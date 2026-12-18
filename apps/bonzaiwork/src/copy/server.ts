@@ -3,7 +3,7 @@
  * the code; the server's own sentence only comes in as a fall-back for a code the app does not know. Same rules
  * as src/copy.ts: English, plain words and never git (C3), what happened plus what to do next (C6). Words from the
  * glossary: link (not repository or SSH), Bonzai (not AI engine), session (W5), skill (W19), connection (W20),
- * My agent (W3), access code (W17). Reached as `copy.errors.server`.
+ * My agent (W3), Bonzai Key (W17). Reached as `copy.errors.server`.
  */
 import { TEAM_KNOWLEDGE } from "./problems";
 
@@ -16,8 +16,8 @@ export const serverErrorCopy = {
   organization_policy_denied: "Your organization's policy does not allow this.",
   organization_model_denied: "Your organization's policy does not allow this model.",
   policy_unavailable: "Your organization's policy cannot be loaded right now. Try again shortly.",
-  invalid_key: "Paste an access code.",
-  key_rejected: "This access code is not accepted. Check it and try again.",
+  invalid_key: "Paste a Bonzai Key.",
+  key_rejected: "This Bonzai Key is not accepted. Check it and try again.",
   litellm_unreachable: "The server for your agent is not reachable. Check your connection and try again.",
   not_found: "This no longer exists. Refresh the list.",
   workspace_not_found: "This project no longer exists.",

@@ -87,13 +87,13 @@ export const problemCopy = {
   statusWithData: {
     secret: (notes: readonly string[]) =>
       notes.length === 1
-        ? `Not shared: ${notes[0]} contains something that looks like a password or access code. Ask your agent to remove it.`
-        : `Not shared: ${notes.length} notes contain something that looks like a password or access code. Ask your agent to remove it.`,
+        ? `Not shared: ${notes[0]} contains something that looks like a password or key. Ask your agent to remove it.`
+        : `Not shared: ${notes.length} notes contain something that looks like a password or key. Ask your agent to remove it.`,
     /** The same in My agent, which shares with nobody: it keeps its notes in your own files (review-c 4). */
     secretOwn: (notes: readonly string[]) =>
       notes.length === 1
-        ? `Not saved in your own files: ${notes[0]} contains something that looks like a password or access code. Ask your agent to remove it.`
-        : `Not saved in your own files: ${notes.length} notes contain something that looks like a password or access code. Ask your agent to remove it.`,
+        ? `Not saved in your own files: ${notes[0]} contains something that looks like a password or key. Ask your agent to remove it.`
+        : `Not saved in your own files: ${notes.length} notes contain something that looks like a password or key. Ask your agent to remove it.`,
     merge_unfinished: (count: number) =>
       `${count === 1 ? "There are still two versions in 1 note" : `There are still two versions in ${count} notes`}. Ask your agent to try again, or combine them yourself.`,
     local_changes: (note: string) => `Update waiting: ${note} was changed here, but cannot be included. Undo the change or save the file somewhere else.`,

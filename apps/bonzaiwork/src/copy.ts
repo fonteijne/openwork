@@ -21,7 +21,7 @@ import { toolsCopy } from "./copy/tools";
 /** A command with all its names: "/delen of /share" (A26). One function for every place that shows it. */
 const commandNames = (names: readonly string[]) => names.map((name) => `/${name}`).join(" or ");
 
-/** The fix for a model the access code no longer offers, by one name wherever it is offered (C2). */
+/** The fix for a model the Bonzai Key no longer offers, by one name wherever it is offered (C2). */
 const CHOOSE_ANOTHER_MODEL = "Choose another model";
 
 /** The model a new session or routine of a project starts with, by one name in every place that shows it (C2). */
@@ -141,7 +141,7 @@ export const copy = {
     due: (date: string) => `by ${date}`,
     waitingUntil: (date: string) => `wait until ${date}`,
     parked: (count: number) => (count === 1 ? "1 parked" : `${count} parked`),
-    noKey: "This project has no access code or model yet; connect one to start.",
+    noKey: "This project has no Bonzai Key or model yet; connect one to start.",
     focus: (title: string) => `You were working on ${title}`,
     focusStop: "Stop",
     focusStopped: "Stopped",
@@ -268,7 +268,7 @@ export const copy = {
     allProjects: "All projects",
     newProject: "New project",
     status: {
-      locked: "No access code",
+      locked: "No Bonzai Key",
       idle: "Done",
       /** The sidebar's short form: the project name keeps its room in the 256px column. */
       waitingShort: "Waiting",
@@ -395,19 +395,19 @@ export const copy = {
       retry: "Retry",
       /** The failure in the user's words after "Mislukt: " (T2, C6); never a vendor name (C3). */
       reason: {
-        key_missing: "this project has no access code yet",
-        key_rejected: "this project’s access code was rejected",
-        budget_exceeded: "the access code budget is exhausted",
+        key_missing: "this project has no Bonzai Key yet",
+        key_rejected: "this project’s Bonzai Key was rejected",
+        budget_exceeded: "the Bonzai Key’s budget is used up",
         rate_limited: "too many requests at once",
         litellm_unreachable: "the AI service is not reachable",
-        model_unavailable: "the model is not available for this access code",
+        model_unavailable: "the model is not available for this Bonzai Key",
         unknown: "the response failed",
       } satisfies Record<ChatErrorKind, string>,
       /** The fix next to "Opnieuw", where one exists (C6: what happened + the next action). */
       fix: {
-        key_missing: "Connect access code",
-        key_rejected: "Replace access code",
-        budget_exceeded: "View access code",
+        key_missing: "Connect Bonzai Key",
+        key_rejected: "Replace Bonzai Key",
+        budget_exceeded: "View Bonzai Key",
         model_unavailable: CHOOSE_ANOTHER_MODEL,
         rate_limited: null,
         litellm_unreachable: null,
@@ -421,7 +421,7 @@ export const copy = {
       runNow: "Run now",
       started: "Started",
       chooseModel: CHOOSE_ANOTHER_MODEL,
-      linkKey: "Connect access code",
+      linkKey: "Connect Bonzai Key",
     },
     brain: {
       /** Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31). */
@@ -462,7 +462,7 @@ export const copy = {
 
   onboarding: {
     linking: "Connecting…",
-    notPersistent: "Access codes stay in memory only until the app stops.",
+    notPersistent: "Bonzai Keys stay in memory only until the app stops.",
     title: "What are you working on?",
     /** The first start makes the agent and the first project: one action, the name of making a project (A5, W15). */
     begin: "Create project",
@@ -474,15 +474,15 @@ export const copy = {
   },
 
   keys: {
-    link: "Connect access code",
-    unlinked: "Access code disconnected",
-    linkedToast: "Access code connected",
-    show: "Show access code",
-    hide: "Hide access code",
-    projectMissing: "This project has no access code yet",
-    userMissing: "No access code is connected yet",
-    confirmUnlink: "Disconnect access code?",
-    confirmUnlinkBody: "Sessions and routines in this project stop until you connect a new access code.",
+    link: "Connect Bonzai Key",
+    unlinked: "Bonzai Key disconnected",
+    linkedToast: "Bonzai Key connected",
+    show: "Show Bonzai Key",
+    hide: "Hide Bonzai Key",
+    projectMissing: "This project has no Bonzai Key yet",
+    userMissing: "No Bonzai Key is connected yet",
+    confirmUnlink: "Disconnect Bonzai Key?",
+    confirmUnlinkBody: "Sessions and routines in this project stop until you connect a new Bonzai Key.",
   },
 
   projects: {
@@ -546,13 +546,13 @@ export const copy = {
     color: "Color",
     icon: "Icon",
     starters: "Start with",
-    key: "Access code",
+    key: "Bonzai Key",
     keyHint: "Your administrator gave this to you.",
     keyPlaceholder: "sk-…",
-    keyRequired: "Paste the access code your administrator gave you.",
-    keyRejected: "This access code is rejected. Ask your administrator for a new one.",
+    keyRequired: "Paste the Bonzai Key your administrator gave you.",
+    keyRejected: "This Bonzai Key is rejected. Ask your administrator for a new one.",
     keyUnreachable: "The AI service is not reachable. Try again later.",
-    keyNotPersistent: "Access codes stay in memory only until the app stops.",
+    keyNotPersistent: "Bonzai Keys stay in memory only until the app stops.",
     /** The server row on the first run, behind "Technische details": the URL stays for the smoke test, out of the default view. */
     server: "Server",
     technical: "Technical details",
@@ -834,12 +834,12 @@ export const copy = {
     groupsLabel: "Settings for this project",
     appGroups: { toegang: "Access", weergave: "Appearance", agent: "For you and Tasks", breinen: "My agent", alle: "For all projects", technisch: "Technical" },
     appGroupsLabel: "App settings",
-    keyAttention: "No access code connected",
+    keyAttention: "No Bonzai Key connected",
     // Overzicht: one row per concern, the current state right, the group as link (S2, P1).
     overview: "Overview",
     overviewOpen: (group: string) => `${group} open`,
     overviewRows: {
-      key: "Access code",
+      key: "Bonzai Key",
       usage: "Usage",
       runMode: "What your agent may do",
       connections: "Connections",
@@ -973,24 +973,24 @@ export const copy = {
     },
     // Toegang
     key: {
-      title: "Access code",
-      label: "Access code",
+      title: "Bonzai Key",
+      label: "Bonzai Key",
       placeholder: "sk-…",
-      link: "Connect access code",
+      link: "Connect Bonzai Key",
       linked: (hint: string) => `Connected ${hint}`,
-      missing: "No access code",
+      missing: "No Bonzai Key",
       replace: "Replace",
       unlink: "Disconnect",
-      personal: "Personal access code",
+      personal: "Your Bonzai Key",
       personalOpen: "Open app settings",
-      where: "Your administrator gave you the access code",
-      more: "More about the access code",
+      where: "Your administrator gave you the Bonzai Key",
+      more: "More about the Bonzai Key",
     },
     usage: {
       title: "Usage",
       thisMonth: "This month",
       of: (spend: string, budget: string) => `${spend} from ${budget}`,
-      locked: "Per-project usage will be available once the app can retrieve it from the access code",
+      locked: "Per-project usage will be available once the app can retrieve it from the Bonzai Key",
     },
     runMode: {
       title: "What your agent may do",
@@ -1062,8 +1062,8 @@ export const copy = {
     app: {
       title: "Settings",
       access: "Access",
-      projectKeys: "Access codes by project",
-      projectKeyOpen: (project: string) => `Access code from ${project}`,
+      projectKeys: "Bonzai Keys by project",
+      projectKeyOpen: (project: string) => `Bonzai Key of ${project}`,
       appearance: "Appearance",
       theme: "Theme",
       language: "Language",
@@ -1267,7 +1267,7 @@ export const copy = {
     crumb: (parts: readonly string[]) => parts.join(" › "),
     /** Words a settings group answers to, so "connecties" finds Toegang. */
     settingsKeywords: {
-      toegang: ["access code", "key", "connections", "access", "run mode", "folders"],
+      toegang: ["bonzai key", "key", "connections", "access", "run mode", "folders"],
       weergave: ["theme", "dark", "light", "font size", "appearance"],
       agent: ["agent", "personal agent", "tasks", "outlook", "mail", "day plan", "rounds"],
       breinen: ["team knowledge", "knowledge", "team"],
@@ -1783,12 +1783,12 @@ export const copy = {
     generic: "Something went wrong. Try again.",
     /** The turn's failure as a sentence with its fix (T2, C3: never a routing name). */
     chat: {
-      key_missing: { text: "This project has no access code yet", action: "Connect access code" },
-      key_rejected: { text: "The project’s access code was rejected", action: "Replace access code" },
-      budget_exceeded: { text: "The access code budget is exhausted", action: "Increase budget" },
+      key_missing: { text: "This project has no Bonzai Key yet", action: "Connect Bonzai Key" },
+      key_rejected: { text: "The project’s Bonzai Key was rejected", action: "Replace Bonzai Key" },
+      budget_exceeded: { text: "The Bonzai Key’s budget is used up", action: "Increase budget" },
       rate_limited: { text: "The server is receiving too many requests for a moment", action: "Retry" },
       litellm_unreachable: { text: "The server is not reachable", action: "Retry" },
-      model_unavailable: { text: "This model is not available for this access code", action: CHOOSE_ANOTHER_MODEL },
+      model_unavailable: { text: "This model is not available for this Bonzai Key", action: CHOOSE_ANOTHER_MODEL },
       unknown: { text: "The response failed", action: "Retry" },
     } satisfies Record<ChatErrorKind, { text: string; action: string }>,
   },

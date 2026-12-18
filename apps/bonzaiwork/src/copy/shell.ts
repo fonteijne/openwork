@@ -55,10 +55,10 @@ export const shellCopy = {
   gateway: {
     name: "Bonzai Gateway",
     /** Only the key is known: there is no health check yet (missing route), so say no more than that (P4). */
-    connected: "Access code connected",
-    checking: "Loading access code status",
-    noKey: "No access code connected. Connect one in Settings › Access.",
-    perProject: "One access code per project. This project does not have one yet.",
+    connected: "Bonzai Key connected",
+    checking: "Checking the Bonzai Key",
+    noKey: "No Bonzai Key connected. Connect one in Settings › Access.",
+    perProject: "One Bonzai Key per project. This project does not have one yet.",
   },
 
   /** The user menu at the foot of the sidebar (testid `help-menu`). */
