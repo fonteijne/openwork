@@ -1,5 +1,8 @@
 # Logboek
 
+## 2026-12-18
+* **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-brains-tests
+
 ## 2026-12-17
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/laughing-thompson-1ta5vn
 * **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/laughing-thompson-1ta5vn

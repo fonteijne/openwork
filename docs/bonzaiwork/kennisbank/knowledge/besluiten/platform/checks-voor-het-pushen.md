@@ -33,7 +33,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Afwijkingen tijdens de bouw van delen op verzoek"
-generated: {by: claude-opus-5-5, at: 2026-12-17T20:00:06.524Z}
+generated: {by: claude-opus-5-5, at: 2026-12-18T11:36:49.500Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS
@@ -94,11 +94,12 @@ Sinds 14 december 2026 geldt:
 - Meer dan één ref tegelijk pushen wordt geweigerd.[^prepush]
 - Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
 - `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
-- De pipeline draait op Linux. Op een Mac slaagt hij hier niet: vijftien unittests falen daar, tien van
-  `@bonzaiwork/brains`, vier van `@bonzaiwork/app` en één van `apps/server`. Ze komen door ssh van het
-  systeem, de schijf (APFS), waarschijnlijk de Unicode-gegevens van Bun, Bun dat een nieuw bestand in een map
-  niet vindt, en tests die uitgaan van een toetsenbord zonder ⌘. Pushen vanaf een Mac kan dan alleen met
-  `--no-verify`, en alleen als de gebruiker dat goedkeurt.[^afwijkingen]
+- De pipeline draait op Linux. Op een Mac slaagt hij sinds 18 december 2026 ook, zonder de verpakte
+  Linux-build. Drie tests van `@bonzaiwork/brains` worden daar overgeslagen, met de reden in de uitvoer: ze
+  hebben een schijf nodig die hoofdletters onderscheidt (met `TMPDIR` op zo'n volume draaien ze). De vijftien
+  fouten van daarvoor kwamen door de sshd en `ssh-keyscan` van OpenSSH 10.5, APFS, git op macOS, een fout van
+  JavaScriptCore in Bun (ook op Linux), Bun 1.3.14 op macOS, en tests die uitgingen van een toetsenbord zonder
+  ⌘.[^afwijkingen]
 - De regels komen uit de checkout die pusht; een checkout zonder de controle laat de hook weigeren.[^hook]
 - De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De beoordeling
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet
