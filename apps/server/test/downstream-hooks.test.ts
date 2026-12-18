@@ -213,7 +213,10 @@ test("OPENWORK_SERVER_HOOKS loads a module and rejects a malformed one", async (
     const hooks = await loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: good });
     assert.deepEqual(hooks?.allowedProviderIds, ["litellm"]);
 
-    const bad = join(dir, "bad.mjs");
+    // In a folder of its own: Bun 1.3.14 on macOS does not find a file written after an import from the same folder;
+    // Bun 1.3.13 and Node do (G123).
+    await mkdir(join(dir, "bad"));
+    const bad = join(dir, "bad", "bad.mjs");
     await writeFile(bad, "export default () => ({ allowedProviderIds: 'litellm' });\n");
     await assert.rejects(loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: bad }), /invalid hooks/);
   } finally {

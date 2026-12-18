@@ -1000,9 +1000,11 @@ test.skipIf(!sshdUsable)("trust-host weigert ook een server die alleen de known_
   try {
     for (const name of ["a", "b", "id"]) keygen(join(keys, name));
     const userKnownHostsFile = join(keys, "user_known_hosts");
-    // The user's own file knows the server with key A, under a hashed name, as `HashKnownHosts yes` writes it.
+    // The user's own file knows the server with key A, under a hashed name, as `HashKnownHosts yes` writes it: without the
+    // comment lines (`# host:port SSH-2.0-…`) that ssh-keyscan of OpenSSH 10.5 writes among the keys (G123).
     sshd = await startSshd({ port, hostKey: join(keys, "a"), authorizedKeys: join(keys, "id.pub"), pidFile: join(keys, "sshd.pid") });
-    await writeFile(userKnownHostsFile, `${spawnSync("ssh-keyscan", ["-H", "-p", String(port), "-t", "ed25519", "127.0.0.1"], { encoding: "utf8" }).stdout}`);
+    const scanned = spawnSync("ssh-keyscan", ["-H", "-p", String(port), "-t", "ed25519", "127.0.0.1"], { encoding: "utf8" }).stdout;
+    await writeFile(userKnownHostsFile, scanned.split("\n").filter((line) => !line.startsWith("#")).join("\n"));
     expect(await readFile(userKnownHostsFile, "utf8")).toMatch(/^\|1\|/);
     await sshd.stop();
     sshd = await startSshd({ port, hostKey: join(keys, "b"), authorizedKeys: join(keys, "id.pub"), pidFile: join(keys, "sshd.pid") });

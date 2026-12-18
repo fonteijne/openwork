@@ -394,7 +394,13 @@ test("de grootte telt op de tekst die echt gaat: met de regeleinden van het team
   expect(await shares()).toEqual([]);
 }, 20_000);
 
-test("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
+// B6 needs a git that keeps a name in NFD as it was written. Git on macOS reads every name back in NFC
+// (core.precomposeUnicode): there the team gets the name in NFC, and a note of the team whose name is in NFD is one that
+// disk cannot hold as recorded, which the layer refuses on purpose (`teamPaths`, `checkedOut`; G123).
+const keepsNfd = process.platform !== "darwin";
+if (!keepsNfd) console.warn("Overgeslagen: B6 heeft een git nodig die een naam in NFD houdt; git op macOS leest hem terug in NFC (core.precomposeUnicode).");
+
+test.skipIf(!keepsNfd)("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
   const { host } = await started();
   const nfd = "notities/Café  overleg.md";
   await world.seed({ [nfd]: "# Overleg\n" }, "collega");

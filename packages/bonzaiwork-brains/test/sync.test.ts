@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { chmod, lstat, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { PROJECTS_FOLDER, SHARED_LAYER_MESSAGES } from "@bonzaiwork/policy";
@@ -9,7 +10,7 @@ import { sharedLayerFiles, syncContextLayer } from "../src/context-layer.ts";
 import { SYNC_MESSAGES } from "../src/messages.ts";
 import { BrainCloneError, BrainSync, SHARED_KEEP_LIMITS, type Unshared } from "../src/sync.ts";
 import { createGit, type Git } from "../src/git.ts";
-import { createWorld, fail, failing, type Device, type World } from "./world.ts";
+import { caseSensitiveDisk, createWorld, fail, failing, type Device, type World } from "./world.ts";
 
 /**
  * The personal brain with its own private repository (F3) keeps sharing, conflicts and offline:
@@ -18,6 +19,10 @@ import { createWorld, fail, failing, type Device, type World } from "./world.ts"
  */
 let world: World;
 afterEach(async () => { await world?.dispose(); });
+// Bun counts a skipped test but does not say why (G123).
+if (!caseSensitiveDisk) {
+  console.warn(`Overgeslagen: V1 en de twee tests van Z2 zetten twee namen op schijf die alleen in hoofdletters verschillen; de schijf van ${tmpdir()} onderscheidt die niet. Met TMPDIR op een schijf die dat wel doet, draaien ze.`);
+}
 
 const log = async (w: World, format = "%an|%s") => (await w.git.ok(["log", "--format=" + format, "main"], { cwd: w.bare })).trim().split("\n");
 const onServer = async (w: World, path: string) => (await w.git.run(["show", `main:${path}`], { cwd: w.bare })).stdout;
@@ -850,7 +855,7 @@ describe("niets raakt stil kwijt in de kloon (fase 4, D4; ronde 3, C1 en C3)", (
     expect(await keptFile(layer, "CLAUDE (bewaard 2).md")).toBe("mijn claude\n");
   }, 20_000);
 
-  test("een kopie die halverwege niet geschreven kan worden, laat niets half in _bewaard achter (ronde 8, V1)", async () => {
+  test.skipIf(!caseSensitiveDisk)("een kopie die halverwege niet geschreven kan worden, laat niets half in _bewaard achter (ronde 8, V1)", async () => {
     world = await createWorld();
     const layer = await world.layer("Laag");
     // Two names a disk that does not tell case apart reads as one: the second gets " (bewaard 2)" and is then too long to write.
@@ -1579,7 +1584,10 @@ describe("bijwerken wijzigt of verwijdert nooit een bestand dat buiten de geschi
   }, 20_000);
 });
 
-describe("na het bijwerken komt een veiliggestelde kopie niet over een bestand dat nu gevolgd wordt (Z2)", () => {
+// Both need a disk that tells case apart: the first plays one that does not on it (`core.ignorecase`, K/A.md shown in
+// k/a.md). On a disk that really does not, git already refuses the update (the untracked k/a.md would be overwritten
+// by K/A.md), and the brain says there is a conflict (G123).
+describe.skipIf(!caseSensitiveDisk)("na het bijwerken komt een veiliggestelde kopie niet over een bestand dat nu gevolgd wordt (Z2)", () => {
   test("op een schijf die hoofdletters niet onderscheidt: wat net binnenkwam blijft staan", async () => {
     world = await createWorld();
     await world.seed({ "k/a.md": "a\n" });

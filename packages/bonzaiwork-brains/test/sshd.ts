@@ -18,6 +18,14 @@ export const sshdUsable = ((): boolean => {
   return probe.status === 0 || (process.getuid?.() === 0 && /privilege separation directory/.test(String(probe.stderr)));
 })();
 
+/**
+ * From OpenSSH 9.8 on, sshd refuses an address for a while after failed logins (`PerSourcePenalties`). The tests fail
+ * logins on purpose (a locked key, a key without access), all from 127.0.0.1: a later test would find the server
+ * unreachable. An older sshd does not know the option and stops on it (G123).
+ */
+const NO_PENALTIES = SSHD && !/Bad configuration option/.test(spawnSync(SSHD, ["-t", "-f", "/dev/null", "-o", "PerSourcePenalties=no"], { encoding: "utf8" }).stderr)
+  ? ["-o", "PerSourcePenalties=no"] : [];
+
 export const sshUser = (): string => spawnSync("whoami", { encoding: "utf8" }).stdout.trim();
 
 /** A new ed25519 key at `file` (`file.pub` next to it). */
@@ -44,7 +52,7 @@ export async function startSshd(input: { port: number; hostKey: string; authoriz
   if (process.getuid?.() === 0) await mkdir("/run/sshd", { recursive: true });
   const child: ChildProcess = spawn(SSHD ?? "sshd", ["-D", "-e", "-f", "/dev/null", "-p", String(input.port), "-h", input.hostKey,
     "-o", `AuthorizedKeysFile=${input.authorizedKeys}`, "-o", "PermitRootLogin=prohibit-password", "-o", "StrictModes=no",
-    "-o", "PasswordAuthentication=no", "-o", "KbdInteractiveAuthentication=no", "-o", `PidFile=${input.pidFile}`], { stdio: "ignore" });
+    "-o", "PasswordAuthentication=no", "-o", "KbdInteractiveAuthentication=no", "-o", `PidFile=${input.pidFile}`, ...NO_PENALTIES], { stdio: "ignore" });
   await listening(input.port);
   return {
     stop: () => new Promise<void>((resolve) => {
