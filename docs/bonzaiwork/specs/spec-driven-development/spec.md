@@ -1,6 +1,6 @@
 # Spec check at the end of a development turn
 
-**Status:** Proposed repository tooling; no change to the BonzaiWork app.
+**Status:** Implemented and tested in this change; no change to the BonzaiWork app.
 
 The spec-first rule in [AGENTS.md](../../../../AGENTS.md#bonzaiwork-spec-driven-development)
 can be missed in a long session. Before Claude Code finishes a turn that changes

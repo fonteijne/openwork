@@ -74,6 +74,11 @@ for (const form of ["unstaged", "staged only", "untracked", "committed"]) {
     expect(f.hook("Stop")).not.toContain(specReview);
     expect(f.git("status", "--porcelain=v1")).toBe(status);
     if (form === "unstaged") {
+      expect(first).toContain("relevant spec.md and plan.md");
+      expect(first).toContain("say which ones and why");
+      expect(first).toContain("runnable acceptance or regression evidence");
+      expect(first).toContain("failed, skipped or blocked criteria");
+      expect(first).toContain("raise it for a decision");
       f.write(path, "export const revision = 2;\n");
       expect(f.hook("Stop", true)).not.toContain(specReview);
       expect(f.hook("Stop")).toContain(specReview);
@@ -100,6 +105,18 @@ test("a shipped Markdown workflow triggers review, unlike README edits", () => {
   f.write(workflow, "# Changed workflow\n");
   expect(f.hook("Stop")).toContain(workflow);
   expect(f.hook("Stop")).not.toContain(specReview);
+});
+
+test("reviews packaging changes but not repository-only scripts", () => {
+  const f = fixture();
+  f.hook("SessionStart");
+  f.write("scripts/bonzaiwork/check-example.ts", "// Repository tooling\n");
+  expect(f.hook("Stop")).not.toContain(specReview);
+  const packaging = "apps/bonzaiwork/scripts/package.mjs";
+  f.write(packaging, "// Packaging change\n");
+  const stop = f.hook("Stop");
+  expect(stop).toContain(specReview);
+  expect(stop).toContain(packaging);
 });
 
 test("names the missing companion in an edited spec topic", () => {

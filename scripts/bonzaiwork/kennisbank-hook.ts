@@ -1,10 +1,23 @@
 /**
- * Claude Code's BonzaiWork stop checks (.claude/settings.json). SessionStart
- * records the baseline. Stop maintains and reviews the kennisbank, and asks
- * for a review of the product spec, plan and test evidence when relevant.
+ * Keeps the BonzaiWork knowledge base (docs/bonzaiwork/kennisbank) up to date
+ * from Claude Code development sessions; registered in .claude/settings.json.
+ * Same split as the brains (project-breinen-plan §2, §6.5): what is
+ * deterministic is code, the content is written by the agent.
  *
- * Never stages or commits. State lives in the worktree's Git directory, never
- * in the checkout. A hook error does not trap the session.
+ *   session-start   record HEAD and the existing product/spec changes as a baseline
+ *   stop            when the agent wants to stop:
+ *                   1. concepts changed this session get `generated` and a log.md
+ *                      line, and every index.md is regenerated (okf.ts, like the app);
+ *                   2. the bundle is checked (kennisbank.ts); problems block the stop;
+ *                   3. changed BonzaiWork files prompt a review of decisions and
+ *                      architecture once per changed state;
+ *                   4. product changes or an edited spec topic missing its companion
+ *                      prompt a review of spec, plan and evidence in the same response,
+ *                      once per changed state and not on an automatic stop retry.
+ *
+ * Never commits, never stages. State lives in the git dir of the worktree
+ * (`git rev-parse --git-path bonzaiwork-kennisbank`), never in the repo.
+ * Any failure of the hook itself lets the session stop (it must never trap one).
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -126,7 +139,7 @@ const specTopic = (path: string) => path.startsWith(`${SPECS}/`) && /\/(?:spec|p
 function isProductPath(path: string): boolean {
   if (PRODUCT_ENTRYPOINTS.includes(path)) return true;
   if (!PRODUCT_FOLDERS.some((prefix) => path.startsWith(prefix))) return false;
-  if (/\/(?:test|tests|__tests__|e2e|scripts)\/|\.(?:test|spec)\.[^/]+$/.test(path)) return false;
+  if (/\/(?:test|tests|__tests__|e2e)\/|\.(?:test|spec)\.[^/]+$/.test(path)) return false;
   // Most Markdown is development documentation. These documents ship with the agent.
   if (/\.md$/i.test(path)) return /^packages\/bonzaiwork-(?:harness\/harness|brains\/templates)\//.test(path);
   return true;
