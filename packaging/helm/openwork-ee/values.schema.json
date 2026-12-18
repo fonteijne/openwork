@@ -761,6 +761,16 @@
               ],
               "description": "BonzaiWork remote personal storage: My agent can sync its notes to a private repository. Off: the notes and their history stay on this computer. Renders DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE."
             },
+            "bonzaiworkRootChats": {
+              "enum": [
+                "",
+                "true",
+                "false",
+                true,
+                false
+              ],
+              "description": "BonzaiWork project chats start in My agent: New chats in a project run in the root of My agent, with the project's hub and instructions as starting context. Off: new chats run in the project's own folder. Only without team knowledge. Renders DEN_FEATURE_BONZAIWORK_ROOT_CHATS."
+            },
             "gatewayDashboard": {
               "enum": [
                 "",

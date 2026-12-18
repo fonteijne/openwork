@@ -7,6 +7,11 @@ declare module "*.txt" {
   const content: string;
   export default content;
 }
+// An engine plugin, written to disk as it is (project-root.ts); tests load it as a module from a temporary folder.
+declare module "*.plugin.mjs" {
+  const content: string;
+  export default content;
+}
 declare module "*/LICENSE" {
   const content: string;
   export default content;

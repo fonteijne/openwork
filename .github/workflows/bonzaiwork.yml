@@ -117,13 +117,16 @@ jobs:
           pnpm --filter @bonzaiwork/server-hooks test
           pnpm --filter @bonzaiwork/feedback test
           pnpm --filter @bonzaiwork/app test
-          cd apps/server && bun test test/downstream-hooks.test.ts
+          cd apps/server && bun test --conditions=development test/downstream-hooks.test.ts test/opencode-v2-session-placement.test.ts
 
       - name: Engine end-to-end (LiteLLM-only, per-workspace keys, no key leaks)
         run: pnpm --filter @bonzaiwork/litellm e2e
 
       - name: Engine end-to-end (brains - clone, turn shared, git blocked, trust)
         run: pnpm --filter @bonzaiwork/brains e2e
+
+      - name: Engine end-to-end (project chats start in the root of My agent - flag off and on, keys, access)
+        run: pnpm --filter @bonzaiwork/brains e2e:root
 
       - name: Brains on the git the app ships (fetched, checksum checked, pruned)
         run: |

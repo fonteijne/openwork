@@ -96,6 +96,7 @@ config:
     outlookAttachments: ""        # default off · Agents read the files attached to Outlook messages and create Outlook drafts and replies with workspace files attached, after the member approves each draft. Drafts are never sent.
     bonzaiworkTeamKnowledge: ""   # default off · Projects can receive team notes and share selected notes after approval. Off: projects use local notes only.
     bonzaiworkPersonalRemote: ""  # default off · My agent can sync its notes to a private repository. Off: the notes and their history stay on this computer.
+    bonzaiworkRootChats: ""       # default off · New chats in a project run in the root of My agent, with the project's hub and instructions as starting context. Off: new chats run in the project's own folder. Only without team knowledge.
   # END GENERATED features
   administratorRecovery:
     # Processed only with config.features.administratorRecovery on. Flag off is a
