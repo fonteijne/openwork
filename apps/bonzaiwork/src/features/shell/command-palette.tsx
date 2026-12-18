@@ -33,6 +33,7 @@ import { ProjectIcon } from "~/components/project-icon";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Command, CommandFooter, CommandGroup, CommandInput, CommandItem, CommandList } from "~/components/ui/command";
 import { Kbd, KbdRow, Locked, Spinner, type KbdHint } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle, startProject } from "~/features/sessions/sessions-model";
@@ -185,7 +186,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       toast(copy.attention.routine.started, chatId ? { action: { label: copy.attention.openChat, onClick: () => navigate({ name: "project", projectId: routine.projectId, chatId }) } } : {});
       await refreshAttention();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 

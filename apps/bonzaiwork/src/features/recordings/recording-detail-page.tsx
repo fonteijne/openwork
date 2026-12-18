@@ -11,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { EmptyState, MetaLine, Skeleton, Spinner } from "~/components/ui/misc";
 import { Select } from "~/components/ui/select";
 import { TabPanel, Tabs } from "~/components/ui/tabs";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -225,7 +226,7 @@ function RecordingDetail(props: { recordingId: string }) {
       await applied(await backend.recordings.setReviewed(data.id, reviewed));
       toast(reviewed ? t.markedReviewed : t.markedUnreviewed, withUndo ? { action: { label: copy.common.undo, onClick: () => void setReviewed(!reviewed, false) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(null);
     }
@@ -240,7 +241,7 @@ function RecordingDetail(props: { recordingId: string }) {
       const name = choices.find((entry) => entry.id === projectId)?.name;
       toast(name ? t.assigned(name) : t.unassigned);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(null);
     }
@@ -265,7 +266,7 @@ function RecordingDetail(props: { recordingId: string }) {
       rememberProject(project.id);
       navigate({ name: "project", projectId: project.id, chatId: chat.id });
     } catch (failure) {
-      toast(t.startFailed(errorText(failure)), { tone: "error" });
+      reportFailure(t.startFailed(errorText(failure)));
     } finally {
       setBusy(null);
     }

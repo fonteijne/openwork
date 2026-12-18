@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 import { useBackend } from "~/backend/context";
 import type { Backend, Chat, Project, SendInput } from "~/backend/types";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { navigate, type Route } from "~/lib/router";
@@ -48,7 +48,7 @@ export function sendFirstMessage(backend: Backend, chat: Chat, input: SendInput)
           restore(shown);
           restored = true;
         }
-        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error", action: { label: copy.chat.resend, onClick: attempt } });
+        reportFailure(copy.chat.sendFailedWith(errorText(failure)), { action: { label: copy.chat.resend, onClick: attempt } });
       },
     );
   };
@@ -76,7 +76,7 @@ export async function startSession(backend: Backend, project: Project, input: Se
     deps.open({ name: "project", projectId: project.id, chatId: chat.id });
     return true;
   } catch (failure) {
-    toast(copy.chat.newChatFailedWith(errorText(failure)), { tone: "error" });
+    reportFailure(copy.chat.newChatFailedWith(errorText(failure)));
     return false;
   }
 }

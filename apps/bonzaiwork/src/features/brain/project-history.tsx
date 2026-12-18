@@ -6,6 +6,7 @@ import { useBackend } from "~/backend/context";
 import { keys, usePersonalBrain } from "~/backend/queries";
 import { BackendError, type BrainHistoryEntry } from "~/backend/types";
 import { ConfirmDialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
@@ -66,11 +67,10 @@ function SharedHistory(props: { projectId: string; readOnly: boolean }) {
     } catch (failure) {
       if (failure instanceof BackendError && failure.code === "would_remove") {
         // A lock, not a failure (C5): no red, and what does help.
-        toast(copy.team.restore.wouldRemove(noteName(target.path)), { tone: "blocked" });
+        reportFailure(copy.team.restore.wouldRemove(noteName(target.path)), { blocked: true });
       } else if (isNoteChanged(failure)) {
         // The note by name, and the way to its newest version: the files of the project (A35).
-        toast(copy.team.restore.changed(noteName(target.path)), {
-          tone: "error",
+        reportFailure(copy.team.restore.changed(noteName(target.path)), {
           // The note itself, beside the project's files (schermenmaker 129), not only the list.
           action: {
             label: copy.team.restore.viewNewest,

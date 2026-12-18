@@ -6,7 +6,7 @@ import type { ChatError, Message, MessagePart, Model, ToolPart } from "~/backend
 import { ProseHtml } from "~/components/prose-html";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -205,7 +205,7 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
 
   const openSource = (source: SessionSource) => {
     if (source.kind === "file") props.actions.onOpenFile(source.path);
-    else if (source.kind === "web") void backend.desktop.openUrl(source.url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+    else if (source.kind === "web") void backend.desktop.openUrl(source.url).catch((failure: unknown) => reportFailure(errorText(failure)));
   };
 
   let body: ReactNode[];

@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { CalendarClock, CircleAlert, GitMerge, HelpCircle, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
+import { CalendarClock, CircleAlert, GitMerge, Lock, UserRoundPen, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { projectHasKey, projectModels, startModel, useProjectName, useRefreshAttention, useStatus } from "~/backend/queries";
-import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type PermissionRequest, type Project, type QuestionField, type QuestionRequest, type Routine } from "~/backend/types";
+import { projectHasKey, projectModels, startModel, useRefreshAttention, useStatus } from "~/backend/queries";
+import { BackendError, type AttentionItem, type Brain, type ChatErrorKind, type Project, type Routine } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { Input } from "~/components/ui/field";
-import { RadioCards } from "~/components/ui/radio-cards";
 import { Select } from "~/components/ui/select";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
@@ -18,12 +17,11 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatTime, relativeTime } from "~/lib/format";
 import { href, navigate } from "~/lib/router";
-import { fileName } from "~/lib/tools";
 
 import { isBrainRead } from "../brain/brain-permission";
-import { PermissionDetails, permissionState } from "../chat/interaction-cards";
 import { stoppedSentence } from "../brain/model";
 import { shareNotice } from "../brain/share-model";
+import { FOCUS_PRIMARY, PermissionCard, primaryProps, QuestionCard } from "../chat/interaction-cards";
 import { WorldCard } from "../today/world-cards";
 import { attentionKey, lastUserText } from "./model";
 import { closable, markStorageSeen } from "./storage-seen";
@@ -52,13 +50,8 @@ export type AttentionCardProps = {
   isFocal: boolean;
 };
 
-/** Filled primary on the focal card or on the card that holds focus; the ring button elsewhere. */
-function primary(isFocal: boolean): { variant: "primary" | "secondary"; className?: string } {
-  return isFocal ? { variant: "primary" } : { variant: "secondary", className: FOCUS_PRIMARY };
-}
-
-/** A non-focal card's primary turns filled while focus is inside that card (where ⏎ goes). */
-const FOCUS_PRIMARY = "group-focus-within/card:bg-primary group-focus-within/card:text-primary-foreground group-focus-within/card:ring-0 group-focus-within/card:hover:bg-primary-hover";
+/** Filled primary on the focal card or on the card that holds focus; the secondary elsewhere (the chat's cards' rule). */
+const primary = primaryProps;
 const LINK_BASE = "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium pointer-coarse:h-11";
 const LINK_PRIMARY = "bg-primary text-primary-foreground hover:bg-primary-hover";
 const LINK_SECONDARY = `text-foreground ring-1 ring-inset ring-border-strong hover:bg-hover ${FOCUS_PRIMARY}`;
@@ -109,12 +102,22 @@ function useCardAction(onResolved: () => void) {
       onResolved();
       void refreshAttention();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
   };
   return { busy, act };
+}
+
+/** A shared card was answered: it confirms in the words of its button (C2), when there is one, then leaves. */
+function useResolved(onResolved: () => void) {
+  const refreshAttention = useRefreshAttention();
+  return (title: string | null, action?: { label: string; onClick: () => void }) => {
+    if (title) toast(title, action ? { action } : {});
+    onResolved();
+    void refreshAttention();
+  };
 }
 
 const openChatAction = (projectId: string, chatId: string) => ({ label: copy.attention.openChat, onClick: () => navigate({ name: "project", projectId, chatId }) });
@@ -123,196 +126,45 @@ const openChatAction = (projectId: string, chatId: string) => ({ label: copy.att
 // Permission (T4, P9)
 // ---------------------------------------------------------------------------
 
-function PermissionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "permission" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
-  const backend = useBackend();
-  const { busy, act } = useCardAction(props.onResolved);
+function PermissionAttention(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "permission" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
+  const resolved = useResolved(props.onResolved);
   const { item, project } = props;
-  const name = useProjectName(project);
-  const request: PermissionRequest = item.request;
-  const action = isBrainRead(request) ? copy.home.brainRead : (copy.permission.actions[request.action] ?? copy.permission.fallbackAction);
-  const resources = request.resources.map((resource) => (resource.includes("/") || resource.includes(".") ? fileName(resource) : resource));
-  const [first, ...rest] = resources;
-  const reply = (value: "once" | "always" | "reject") =>
-    act(() => backend.interactions.replyPermission(project.id, item.chatId, request.id, value), {
-      title: value === "reject" ? copy.attention.permission.denied : copy.attention.permission.allowed,
-      action: openChatAction(project.id, item.chatId),
-    });
   return (
-    <Callout
-      ref={props.cardRef}
-      radius="shell"
-      className={CARD}
-      tabIndex={0}
-      onKeyDown={cardKeys({ enter: () => void reply("once"), escape: () => void reply("reject") })}
-      keyShortcuts="Enter Escape"
+    <PermissionCard
+      projectId={project.id}
+      projectName={project.name}
+      request={item.request}
+      title={isBrainRead(item.request) ? copy.home.brainRead : undefined}
+      inPage
+      focal={props.isFocal}
+      context={<Context project={project} title={item.chatTitle} at={item.at} />}
+      link={<ChatLink projectId={project.id} chatId={item.chatId} />}
+      cardRef={props.cardRef}
       testId="attention-permission"
-      label={copy.permission.title}
-      decision
-      kind="approval"
-      icon={<ShieldQuestion />}
-      title={action}
-      chip={first}
-      state={
-        <Context
-          project={project}
-          title={item.chatTitle}
-          at={item.at}
-          extra={
-            <>
-              {rest.length ? `${copy.permission.more(rest.length)} · ` : null}
-              {permissionState(request)}
-            </>
-          }
-        />
-      }
-      actions={
-        <>
-          <Button {...primary(props.isFocal)} disabled={busy} onClick={() => void reply("once")}>
-            {copy.attention.permission.allow}
-          </Button>
-          {/* "Altijd in dit project" only when the engine names what that would allow (brief §7, P9). */}
-          {request.canAlways && request.scope ? (
-            <Button variant="secondary" disabled={busy} onClick={() => void reply("always")} title={request.scope}>
-              {copy.attention.permission.always(name)}
-            </Button>
-          ) : null}
-          <Button variant="ghost" disabled={busy} onClick={() => void reply("reject")}>
-            {copy.attention.permission.deny}
-          </Button>
-        </>
-      }
-      link={<ChatLink projectId={project.id} chatId={item.chatId} />}
-    >
-      {isBrainRead(request) ? null : <PermissionDetails request={request} />}
-    </Callout>
+      onDone={(reply) => resolved(reply === "reject" ? copy.attention.permission.denied : copy.attention.permission.allowed, openChatAction(project.id, item.chatId))}
+    />
   );
 }
 
 // ---------------------------------------------------------------------------
-// Question: options as RadioCards, no card-in-card (S1); 1–9 pick, ⏎ answers once complete
+// Question: the chat's card (design-system ClarifyCard), with where it comes from
 // ---------------------------------------------------------------------------
 
-function MultiField(props: { request: QuestionRequest; field: QuestionField; picked: string[]; onToggle: (label: string) => void }) {
-  return (
-    <div role="group" aria-label={props.field.title} className="flex flex-col">
-      {props.field.options.map((option) => {
-        const checked = props.picked.includes(option.label);
-        return (
-          <label key={option.value} className={cn("flex min-h-11 cursor-default items-center gap-3 border-b border-border px-1.5 py-2 last:border-b-0 hover:bg-hover", checked && "font-semibold")}>
-            <input type="checkbox" name={`${props.request.id}-${props.field.key}`} checked={checked} onChange={() => props.onToggle(option.label)} className="size-4 shrink-0" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm text-foreground">{option.label}</span>
-              {option.description ? <span className="text-xs font-normal text-muted-foreground">{option.description}</span> : null}
-            </span>
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-function QuestionCard(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "question" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
-  const backend = useBackend();
-  const { busy, act } = useCardAction(props.onResolved);
-  const [selected, setSelected] = useState<Record<string, string[]>>({});
-  const [custom, setCustom] = useState<Record<string, string>>({});
+function QuestionAttention(props: { isFocal: boolean; item: Extract<AttentionItem, { kind: "question" }>; project: Project; onResolved: () => void; cardRef: AttentionCardProps["cardRef"] }) {
+  const resolved = useResolved(props.onResolved);
   const { item, project } = props;
-  const request: QuestionRequest = item.request;
-  const [firstField] = request.fields;
-
-  const answers = request.fields.map((field) => {
-    const own = custom[field.key]?.trim();
-    const picked = selected[field.key] ?? [];
-    return own ? [...picked, own] : picked;
-  });
-  const complete = answers.every((answer) => answer.length > 0);
-
-  const pick = (field: QuestionField, label: string) =>
-    setSelected((current) => {
-      const list = current[field.key] ?? [];
-      if (field.multiple) return { ...current, [field.key]: list.includes(label) ? list.filter((value) => value !== label) : [...list, label] };
-      return { ...current, [field.key]: [label] };
-    });
-  const answer = () => {
-    if (!complete) return;
-    void act(() => backend.interactions.replyQuestion(project.id, item.chatId, request.id, answers), { title: copy.attention.question.answered, action: openChatAction(project.id, item.chatId) });
-  };
-  const skip = () => void act(() => backend.interactions.rejectQuestion(project.id, item.chatId, request.id));
-
   return (
-    <Callout
-      ref={props.cardRef}
-      radius="shell"
-      className={CARD}
-      tabIndex={0}
-      onKeyDown={cardKeys({
-        enter: answer,
-        escape: skip,
-        digit: (n) => {
-          const option = firstField?.options[n - 1];
-          if (firstField && option) pick(firstField, option.label);
-        },
-      })}
-      keyShortcuts="Enter Escape"
-      testId="attention-question"
-      label={copy.question.title}
-      decision
-      icon={<HelpCircle />}
-      title={firstField?.description || firstField?.title || copy.question.title}
-      state={<Context project={project} title={item.chatTitle} at={item.at} />}
-      actions={
-        <>
-          <Button {...primary(props.isFocal)} disabled={!complete || busy} onClick={answer}>
-            {copy.attention.question.answer}
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={skip}>
-            {copy.question.skip}
-          </Button>
-        </>
-      }
+    <QuestionCard
+      projectId={project.id}
+      request={item.request}
+      inPage
+      focal={props.isFocal}
+      context={<Context project={project} title={item.chatTitle} at={item.at} />}
       link={<ChatLink projectId={project.id} chatId={item.chatId} />}
-    >
-      <div className="flex flex-col gap-4">
-        {request.fields.map((field, fieldIndex) => (
-          <div key={field.key} className="min-w-0">
-            {fieldIndex > 0 ? <p className="mb-1 text-sm font-semibold text-foreground">{field.description || field.title}</p> : null}
-            {field.multiple ? (
-              <MultiField request={request} field={field} picked={selected[field.key] ?? []} onToggle={(label) => pick(field, label)} />
-            ) : (
-              <RadioCards
-                label={field.title}
-                value={selected[field.key]?.[0] ?? null}
-                onValueChange={(label) => pick(field, label)}
-                items={field.options.map((option) => ({
-                  value: option.label,
-                  label: option.label,
-                  hint: option.description || undefined,
-                }))}
-              />
-            )}
-            {field.custom ? (
-              <Input
-                aria-label={`${field.title}: ${copy.question.other}`}
-                placeholder={copy.question.otherPlaceholder}
-                value={custom[field.key] ?? ""}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setCustom((current) => ({ ...current, [field.key]: value }));
-                  if (!field.multiple && value.trim()) setSelected((current) => ({ ...current, [field.key]: [] }));
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && complete) {
-                    event.preventDefault();
-                    answer();
-                  }
-                }}
-                className="mt-2"
-              />
-            ) : null}
-          </div>
-        ))}
-      </div>
-    </Callout>
+      cardRef={props.cardRef}
+      testId="attention-question"
+      onDone={(answered) => (answered ? resolved(copy.attention.question.answered, openChatAction(project.id, item.chatId)) : resolved(null))}
+    />
   );
 }
 
@@ -358,7 +210,7 @@ function FailedChatCard(props: { isFocal: boolean; item: Extract<AttentionItem, 
         await backend.chats.revert(project.id, item.chatId, last.id);
         void backend.chats
           .send(project.id, item.chatId, { text: last.text, model, agent: null, attachments: [], command: null, skills: [] })
-          .catch((failure: unknown) => toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" }));
+          .catch((failure: unknown) => reportFailure(copy.chat.sendFailedWith(errorText(failure))));
       },
       { title: copy.home.retried, action: openChatAction(project.id, item.chatId) },
     );
@@ -668,9 +520,9 @@ export function AttentionCard(props: AttentionCardProps) {
   const { item, project } = props;
   switch (item.kind) {
     case "permission":
-      return project ? <PermissionCard isFocal={props.isFocal} item={item} project={project} onResolved={props.onResolved} cardRef={props.cardRef} /> : null;
+      return project ? <PermissionAttention isFocal={props.isFocal} item={item} project={project} onResolved={props.onResolved} cardRef={props.cardRef} /> : null;
     case "question":
-      return project ? <QuestionCard isFocal={props.isFocal} item={item} project={project} onResolved={props.onResolved} cardRef={props.cardRef} /> : null;
+      return project ? <QuestionAttention isFocal={props.isFocal} item={item} project={project} onResolved={props.onResolved} cardRef={props.cardRef} /> : null;
     case "chat_failed":
       return project ? <FailedChatCard isFocal={props.isFocal} item={item} project={project} onResolved={props.onResolved} cardRef={props.cardRef} /> : null;
     case "routine":

@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Field, Input } from "~/components/ui/field";
 import { PAGE_TITLE_FOCUS } from "~/components/top-bar";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
@@ -450,7 +450,7 @@ export function ShareTurnLine(props: { line: ShareLine }) {
       await backend.brains.decideShare(share.id, "reject", share.version);
       rememberDeclined(share);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await refresh();

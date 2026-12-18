@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Textarea } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cardKeys } from "~/lib/card-keys";
@@ -52,7 +52,7 @@ function useWorldAction(onResolved: () => void) {
       void refreshToday();
       void refreshAttention();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
@@ -100,12 +100,10 @@ function MessageCard(props: CardProps<"message">) {
           {item.reply && open ? (
             <Button {...primary(props.isFocal)} disabled={busy || !canSend} onClick={send} data-testid="world-send">
               {copy.today.message.send}
-              <Kbd>⏎</Kbd>
             </Button>
           ) : item.reply ? (
             <Button {...primary(props.isFocal)} disabled={busy} onClick={() => setOpen(true)} data-testid="world-review">
               {copy.today.message.review}
-              <Kbd>⏎</Kbd>
             </Button>
           ) : (
             <Button {...primary(props.isFocal)} disabled={busy} onClick={() => void act(() => backend.today.dismiss(item.key), null)}>
@@ -114,7 +112,6 @@ function MessageCard(props: CardProps<"message">) {
           )}
           <Button variant="quiet" disabled={busy} onClick={later}>
             {copy.today.message.later}
-            <Kbd>esc</Kbd>
           </Button>
           {item.reply && open ? (
             <Button variant="ghost" disabled={busy} onClick={() => void act(() => backend.today.dismiss(item.key), null)} data-testid="world-handled">
@@ -169,7 +166,6 @@ function MeetingCard(props: CardProps<"meeting">) {
       actions={
         <Button {...primary(props.isFocal)} disabled={busy} onClick={seen}>
           {copy.today.meeting.seen}
-          <Kbd>⏎</Kbd>
         </Button>
       }
       link={openableLink(meeting.link) ? <ExternalLink url={meeting.link} label={copy.today.meeting.open} /> : undefined}
@@ -212,11 +208,9 @@ function CommitmentCard(props: CardProps<"commitment">) {
         <>
           <Button {...primary(props.isFocal)} disabled={busy} onClick={add}>
             {copy.today.commitment.add}
-            <Kbd>⏎</Kbd>
           </Button>
           <Button variant="ghost" disabled={busy} onClick={ignore}>
             {copy.today.commitment.ignore}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }

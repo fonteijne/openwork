@@ -5,6 +5,7 @@ import { useBackend } from "~/backend/context";
 import { useStatus } from "~/backend/queries";
 import type { Backend } from "~/backend/types";
 import { PAGE_TITLE } from "~/components/top-bar";
+import { clearFailure, FailureNotice } from "~/components/ui/failure";
 import { Sheet } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { goBack, goForward, isSessionRoute, navigate, type Route } from "~/lib/router";
@@ -25,6 +26,9 @@ const CommandPalette = lazy(() => import("./command-palette").then((module) => (
 const NewProjectDialog = lazy(() => import("../projects/new-project-dialog").then((module) => ({ default: module.NewProjectDialog })));
 const FeedbackDialog = lazy(() => import("../feedback/feedback-dialog").then((module) => ({ default: module.FeedbackDialog })));
 const ShortcutsSheet = lazy(() => import("./shortcuts-sheet").then((module) => ({ default: module.ShortcutsSheet })));
+
+/** How long a failure said on the way to a new page stays when that page opens. */
+const FAILURE_CARRIES_MS = 2_000;
 
 const NO_ENGINE: NonNullable<Backend["engine"]> = { current: () => "ready", subscribe: () => () => undefined, error: () => null, retry: () => undefined };
 
@@ -173,6 +177,11 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
     useUi.getState().setSwitcher(false);
   }, [routeKey, desktop, setDrawer]);
 
+  // A failure belongs to the page it happened on: a new page clears it, unless it was said on the way there.
+  useEffect(() => {
+    clearFailure(FAILURE_CARRIES_MS);
+  }, [routeKey]);
+
   // A route change that leaves focus nowhere (the drawer's trigger left with the old page) puts it
   // on the new page's heading, so a screen reader hears where it landed. Focus someone placed on
   // purpose (the composer, a card) is left alone (S5).
@@ -218,6 +227,7 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
         >
           <div className="flex min-w-0 flex-1 flex-col">
             <EngineBanner />
+            <FailureNotice />
             <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
           </div>
         </div>

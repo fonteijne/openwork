@@ -14,6 +14,7 @@ import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Progress } from "~/components/ui/progress";
 import { SegmentedControl } from "~/components/ui/segmented";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { BrainPicker } from "~/features/brain/brain-picker";
@@ -276,7 +277,7 @@ function ReadsSection(props: { projectId: string }) {
     try {
       client.setQueryData(keys.reads(props.projectId), await backend.brains.setReads(props.projectId, next));
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
       await reads.refetch();
     } finally {
       setBusy(false);

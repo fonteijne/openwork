@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { IconButton } from "~/components/ui/icon-button";
 import { Menu, MenuItem } from "~/components/ui/menu";
 import { Tooltip } from "~/components/ui/tooltip";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { navigate } from "~/lib/router";
@@ -147,7 +147,7 @@ export const Composer = forwardRef<
   const addFiles = (list: FileList | File[]) => {
     const all = Array.from(list);
     const tooBig = all.filter((file) => file.size > MAX_FILE_BYTES);
-    if (tooBig.length) toast(text2.tooBig(tooBig.map((file) => file.name).join(", ")), { tone: "error" });
+    if (tooBig.length) reportFailure(text2.tooBig(tooBig.map((file) => file.name).join(", ")));
     const accepted = all.filter((file) => file.size <= MAX_FILE_BYTES).map((file) => ({ name: file.name, mime: file.type || "application/octet-stream", size: file.size, file }));
     if (accepted.length) setAttachments((current) => [...current, ...accepted].slice(0, 10));
   };

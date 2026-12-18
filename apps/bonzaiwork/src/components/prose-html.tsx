@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 
 import { useBackend } from "~/backend/context";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
@@ -69,7 +69,7 @@ export function ProseHtml(props: { html: string; className?: string; onLink?: ((
     const web = link.getAttribute(EXTERNAL_HREF_ATTR);
     if (web) {
       event.preventDefault();
-      backend.desktop.openUrl(web).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+      backend.desktop.openUrl(web).catch((failure: unknown) => reportFailure(errorText(failure)));
       return;
     }
     const href = link.getAttribute("href");
@@ -80,7 +80,7 @@ export function ProseHtml(props: { html: string; className?: string; onLink?: ((
     const url = externalLinkHref(href);
     if (!url) return;
     event.preventDefault();
-    backend.desktop.openUrl(url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+    backend.desktop.openUrl(url).catch((failure: unknown) => reportFailure(errorText(failure)));
   };
 
   return (

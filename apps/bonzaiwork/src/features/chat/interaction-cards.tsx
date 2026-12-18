@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ShieldQuestion } from "lucide-react";
 import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
 import type { PermissionReply, PermissionRequest, QuestionField, QuestionRequest } from "~/backend/types";
-import { Button } from "~/components/ui/button";
+import { Button, type ButtonVariant } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Input } from "~/components/ui/field";
+import { InlineError } from "~/components/ui/misc";
 import { RadioCards } from "~/components/ui/radio-cards";
-import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cardKeys, focusCard } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
-import { errorText } from "~/lib/errors";
+import { useFailure } from "~/lib/errors";
 import { isEditable } from "~/lib/shortcuts";
 import { fileName } from "~/lib/tools";
 
@@ -34,7 +34,40 @@ const FILE_ACTIONS = new Set(["edit", "write", "read", "patch", "external_direct
  * Focus by script after an answer shows the ring on any focus: it says where ⏎ and esc go (S6, V7). In the
  * design system's focus style: a 1.5px blue line on the card's edge and a soft blue halo.
  */
-const CARD = "focus:outline-solid focus:outline-[1.5px] focus:outline-offset-0 focus:outline-accent focus:shadow-focus";
+const CARD = "group/card focus:outline-solid focus:outline-[1.5px] focus:outline-offset-0 focus:outline-accent focus:shadow-focus";
+
+/** On a page of cards (For you) only the focal one's primary is filled; another's fills while focus is inside it (P7, V2). */
+export const FOCUS_PRIMARY =
+  "group-focus-within/card:border-transparent group-focus-within/card:bg-cta group-focus-within/card:text-on-accent group-focus-within/card:shadow-cta group-focus-within/card:hover:bg-cta-hover";
+
+export function primaryProps(focal: boolean): { variant: ButtonVariant; className?: string } {
+  return focal ? { variant: "primary" } : { variant: "secondary", className: FOCUS_PRIMARY };
+}
+
+/** What a page of cards adds to a card it shows (For you): where it comes from, a link, its focus and its element. */
+export type CardPlacement = {
+  /** Where the request comes from, before the card's own state line (For you: project · session · time). */
+  context?: ReactNode;
+  /** Beside the actions (For you: Open session). */
+  link?: ReactNode;
+  /** Whether the card is the screen's focal element (P7); default true. */
+  focal?: boolean;
+  /** The card element, for a page that moves focus between its cards. */
+  cardRef?: (element: HTMLElement | null) => void;
+  testId?: string;
+};
+
+/** The card element for `useCardFocus` and for the page that shows it. */
+function useCardRefs(autoFocus: boolean | undefined, cardRef: CardPlacement["cardRef"]) {
+  const card = useCardFocus(autoFocus);
+  return useCallback(
+    (element: HTMLDivElement | null) => {
+      card.current = element;
+      cardRef?.(element);
+    },
+    [card, cardRef],
+  );
+}
 
 /** The card takes focus on arrival when nothing else is being typed in: the decision is the focal element (T4). */
 function useCardFocus(autoFocus: boolean | undefined) {
@@ -48,7 +81,7 @@ function useCardFocus(autoFocus: boolean | undefined) {
   return card;
 }
 
-export type PermissionCardProps = {
+export type PermissionCardProps = CardPlacement & {
   projectId: string;
   /** The name "Always allow" holds for (ui-v3 V3-9): the project's, as the app shows it. */
   projectName: string;
@@ -59,6 +92,8 @@ export type PermissionCardProps = {
   /** In the conversation, not in a capped dock: the card grows with the page (S4). */
   inPage?: boolean;
   className?: string;
+  /** In place of the action's name (For you: reading another project's team knowledge). */
+  title?: string;
 };
 
 /**
@@ -71,9 +106,10 @@ export type PermissionCardProps = {
 export function PermissionCard(props: PermissionCardProps) {
   const backend = useBackend();
   const [busy, setBusy] = useState<PermissionReply | null>(null);
-  const card = useCardFocus(props.autoFocus);
+  const { failure, fail, clear } = useFailure();
+  const ref = useCardRefs(props.autoFocus, props.cardRef);
   const { request } = props;
-  const action = copy.permission.actions[request.action] ?? copy.permission.fallbackAction;
+  const action = props.title ?? copy.permission.actions[request.action] ?? copy.permission.fallbackAction;
   const fileLike = FILE_ACTIONS.has(request.action);
   const names = fileLike ? request.resources.map(fileName) : request.resources;
   const [first, ...rest] = names;
@@ -81,11 +117,12 @@ export function PermissionCard(props: PermissionCardProps) {
   const reply = async (value: PermissionReply) => {
     if (busy) return;
     setBusy(value);
+    clear();
     try {
       await backend.interactions.replyPermission(props.projectId, request.chatId, request.id, value);
       props.onDone?.(value);
-    } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+    } catch (error) {
+      fail(error);
     } finally {
       setBusy(null);
     }
@@ -93,12 +130,12 @@ export function PermissionCard(props: PermissionCardProps) {
 
   return (
     <Callout
-      ref={card}
+      ref={ref}
       className={cn(CARD, props.className)}
       tabIndex={0}
       onKeyDown={cardKeys({ enter: () => void reply("once"), escape: () => void reply("reject") })}
       keyShortcuts="Enter Escape"
-      testId="permission-card"
+      testId={props.testId ?? "permission-card"}
       inPage={props.inPage}
       label={copy.permission.title}
       decision
@@ -109,13 +146,15 @@ export function PermissionCard(props: PermissionCardProps) {
       chip={fileLike ? first : undefined}
       state={
         <>
+          {props.context ? <>{props.context} · </> : null}
           {fileLike && rest.length ? `${copy.permission.more(rest.length)} · ` : null}
           {permissionState(request)}
         </>
       }
+      link={props.link}
       actions={
         <>
-          <Button variant="primary" onClick={() => void reply("once")} disabled={busy !== null} data-testid="permission-allow">
+          <Button {...primaryProps(props.focal ?? true)} onClick={() => void reply("once")} disabled={busy !== null} data-testid="permission-allow">
             {copy.attention.permission.allow}
           </Button>
           {request.canAlways && request.scope ? (
@@ -139,7 +178,8 @@ export function PermissionCard(props: PermissionCardProps) {
           ))}
         </ul>
       ) : null}
-      <PermissionDetails request={request} />
+      {props.title ? null : <PermissionDetails request={request} />}
+      {failure ? <InlineError>{failure}</InlineError> : null}
     </Callout>
   );
 }
@@ -165,7 +205,7 @@ export function PermissionDetails(props: { request: PermissionRequest }) {
   );
 }
 
-export type QuestionCardProps = {
+export type QuestionCardProps = CardPlacement & {
   projectId: string;
   request: QuestionRequest;
   /** `answered` is false when the person skipped it. */
@@ -227,7 +267,8 @@ export function QuestionCard(props: QuestionCardProps) {
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const card = useCardFocus(props.autoFocus);
+  const { failure, fail, clear } = useFailure();
+  const ref = useCardRefs(props.autoFocus, props.cardRef);
   const { request } = props;
   const [firstField] = request.fields;
 
@@ -248,11 +289,12 @@ export function QuestionCard(props: QuestionCardProps) {
   const run = async (task: () => Promise<void>, answered: boolean) => {
     if (busy) return;
     setBusy(true);
+    clear();
     try {
       await task();
       props.onDone?.(answered);
-    } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+    } catch (error) {
+      fail(error);
     } finally {
       setBusy(false);
     }
@@ -271,7 +313,7 @@ export function QuestionCard(props: QuestionCardProps) {
 
   return (
     <Callout
-      ref={card}
+      ref={ref}
       className={cn(CARD, props.className)}
       tabIndex={0}
       onKeyDown={cardKeys({
@@ -284,16 +326,18 @@ export function QuestionCard(props: QuestionCardProps) {
         },
       })}
       keyShortcuts="Enter Escape"
-      testId="question-card"
+      testId={props.testId ?? "question-card"}
       inPage={props.inPage}
       label={copy.question.title}
       decision
       kicker={firstField?.description ? firstField.title : copy.question.kicker}
       badge={copy.ui2.shell.status.waiting}
       title={firstField?.description || firstField?.title || copy.question.title}
+      state={props.context}
+      link={props.link}
       actions={
         <>
-          <Button variant="primary" disabled={!complete || busy} onClick={answer} data-testid="question-answer">
+          <Button {...primaryProps(props.focal ?? true)} disabled={!complete || busy} onClick={answer} data-testid="question-answer">
             {copy.attention.question.answer}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={skip}>
@@ -347,6 +391,7 @@ export function QuestionCard(props: QuestionCardProps) {
             ) : null}
           </div>
         ))}
+        {failure ? <InlineError>{failure}</InlineError> : null}
       </div>
     </Callout>
   );

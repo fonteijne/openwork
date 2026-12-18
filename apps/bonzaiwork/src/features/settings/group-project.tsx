@@ -47,14 +47,17 @@ export function ProjectGroup(props: { project: Project }) {
   return (
     <div className="flex flex-col gap-8">
       <Section title={copy.settings.groups.project}>
-        <InlineTextRow
-          label={copy.settings.project.name}
-          value={project.name}
-          required={copy.settings.project.nameEmpty}
-          disabled={readOnly}
-          onSave={(next, previous) => saveWithUndo({ name: next }, { name: previous }, copy.settings.project.nameChanged, copy.settings.project.nameRestored)}
-          testId="settings-project-name"
-        />
+        {/* My agent has one name, the app's (besluit C5, W3): the stored one is data and is not renamed here. */}
+        {personal ? null : (
+          <InlineTextRow
+            label={copy.settings.project.name}
+            value={project.name}
+            required={copy.settings.project.nameEmpty}
+            disabled={readOnly}
+            onSave={(next, previous) => saveWithUndo({ name: next }, { name: previous }, copy.settings.project.nameChanged, copy.settings.project.nameRestored)}
+            testId="settings-project-name"
+          />
+        )}
         <Row label={copy.settings.project.look} action={<LookPicker project={project} disabled={readOnly} onChange={(patch) => void attempt(() => update(patch), copy.settings.project.lookSaved)} />} />
         <InlineTextRow
           label={copy.settings.project.description}

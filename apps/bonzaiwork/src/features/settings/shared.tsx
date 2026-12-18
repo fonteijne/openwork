@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Field, Input, SecretInput, Textarea, type SecretInputHandle } from "~/components/ui/field";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -16,7 +17,7 @@ export async function attempt(action: () => Promise<unknown>, success?: string):
     if (success) toast(success);
     return true;
   } catch (failure) {
-    toast(errorText(failure), { tone: "error" });
+    reportFailure(errorText(failure));
     return false;
   }
 }

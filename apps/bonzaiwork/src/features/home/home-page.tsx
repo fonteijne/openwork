@@ -138,7 +138,7 @@ export function HomePage() {
         {/* The app's one page column, so "Voor jou" starts where every other page title starts; on a
             wide window it holds the work and the day side by side (the day keeps 20rem). */}
         <div className={PAGE_COLUMN}>
-          <PageHeader title={<Title count={visible?.length ?? 0} />} />
+          <PageHeader crumbs={copy.ui2.shell.forYou} title={<Title count={visible?.length ?? 0} />} />
           <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">
             <HomeComposer projects={projects} loading={projectsLoading} status={(project) => projectChipStatus(projectHasKey(status.data, project), summaries.get(project.id))} />
             <div className={cn(columns ? "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-x-12" : "flex flex-col")}>

@@ -4,9 +4,9 @@ import { Archive, MessageSquare, Pin, Plus, Search, TriangleAlert } from "lucide
 
 import { keys, useAllSessions, useProjects } from "~/backend/queries";
 import type { Chat } from "~/backend/types";
+import { SessionStatusIcon, sessionGlyph, sessionGlyphWord } from "~/components/session-status";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
-import { StatusChip } from "~/components/ui/chip";
 import { Input } from "~/components/ui/field";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { Switch } from "~/components/ui/switch";
@@ -25,7 +25,8 @@ const GROUP_LIMIT = 50;
 function SessionRow(props: { chat: Chat; projectName: string }) {
   const { chat } = props;
   const title = sessionTitle(chat);
-  const status = chat.status === "running" || chat.status === "waiting" || chat.status === "failed" ? chat.status : null;
+  // The design system's status glyph in front, as in the sidebar; its word ends the quiet line (never colour alone).
+  const glyph = sessionGlyph(chat.status, false);
   return (
     <li>
       <a
@@ -33,7 +34,7 @@ function SessionRow(props: { chat: Chat; projectName: string }) {
         className="group/row flex min-h-14 items-center gap-3 border-b border-border px-2 py-2 transition-colors duration-100 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
         data-testid="session-row"
       >
-        <MessageSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <SessionStatusIcon status={glyph} className="text-ink-muted" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
           <span className="flex min-w-0 items-center gap-2">
             <span className="min-w-0 truncate text-lg text-foreground">{title}</span>
@@ -51,8 +52,7 @@ function SessionRow(props: { chat: Chat; projectName: string }) {
             ) : null}
           </span>
           <span className="flex min-w-0 items-center gap-2 sm:ms-auto sm:shrink-0">
-            <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: true })]} />
-            {status ? <StatusChip status={status} className="shrink-0 text-xs" /> : null}
+            <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: true }), sessionGlyphWord(glyph)]} />
           </span>
         </span>
       </a>

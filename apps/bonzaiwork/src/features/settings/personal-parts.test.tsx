@@ -9,7 +9,7 @@ import { createDemoBackend } from "~/backend/demo";
 import type { Project } from "~/backend/types";
 import { copy } from "~/copy";
 
-import { ProjectBand, ProjectTabStrip } from "../project/frame";
+import { ProjectHeader, ProjectTabStrip } from "../project/frame";
 import { AppSettingsPage } from "./app-settings";
 import { AgentGroup } from "./group-agent";
 import { ProjectGroup } from "./group-project";
@@ -86,7 +86,7 @@ describe("Mijn agent zonder de onderdelen van een project (A19, besluit C5)", { 
   it("heeft geen tabbladen Leden en Links en geen knop Nieuw project, maar een weg naar zijn andere pagina", async () => {
     const agent = await show("p-mijn-brein", (project) => (
       <>
-        <ProjectBand project={project} personal />
+        <ProjectHeader project={project} personal />
         <ProjectTabStrip project={project} tab="sessions" personal />
       </>
     ));
@@ -98,7 +98,7 @@ describe("Mijn agent zonder de onderdelen van een project (A19, besluit C5)", { 
     root = createRoot(host);
     const project = await show("p-werkplek", (entry) => (
       <>
-        <ProjectBand project={entry} />
+        <ProjectHeader project={entry} />
         <ProjectTabStrip project={entry} tab="sessions" />
       </>
     ));

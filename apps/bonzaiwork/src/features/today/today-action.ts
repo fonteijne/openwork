@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { useRefreshToday } from "~/backend/queries";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { errorText } from "~/lib/errors";
 
@@ -16,7 +17,7 @@ export function useTodayAction() {
       if (done) toast(done);
       await refresh();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

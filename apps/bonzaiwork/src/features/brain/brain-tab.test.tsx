@@ -10,6 +10,7 @@ import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 
 import { HOST_CHECK_WAIT_MS } from "./host-key";
@@ -17,6 +18,7 @@ import { BrainTab } from "./brain-tab";
 import { fetchProblem } from "./use-add-shared";
 
 vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
+vi.mock("~/components/ui/failure", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/failure")>()), reportFailure: vi.fn() }));
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -681,7 +683,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("note_changed", "x", 409));
     const history = vi.spyOn(backend.brains, "history");
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
@@ -689,9 +691,9 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => textOf().includes(copy.team.restore.body));
     const before = history.mock.calls.length;
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
     await until(() => history.mock.calls.length > before);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.restore.changed("Offertesjabloon"));
     expect(options?.action?.label).toBe(copy.team.restore.viewNewest);
   });
@@ -699,32 +701,32 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
   it("zegt bij een wijziging die de notitie maakte, met de naam, wat wel helpt, zonder rood (review-c 9)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("would_remove", "x", 409));
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
     act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
     await until(() => textOf().includes(copy.team.restore.body));
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.restore.wouldRemove("Offertesjabloon"));
     // A lock, not a failure (slotronde, review-2 rij 1).
-    expect(options?.tone).toBe("blocked");
+    expect(options?.blocked).toBe(true);
   });
 
   it("zegt offline wat er niet gebeurde, met opnieuw proberen in de melding (A62)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("offline", "x", 503));
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
     act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
     await until(() => textOf().includes(copy.team.restore.body));
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.refused.restore.offline);
     expect(options?.action?.label).toBe(copy.team.retry);
   });

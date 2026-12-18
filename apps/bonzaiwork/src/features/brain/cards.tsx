@@ -8,7 +8,7 @@ import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Textarea } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -91,7 +91,6 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
           <>
             <Button variant="primary" disabled={disabled} onClick={primary}>
               {status.merging ? copy.brain.mergeAgain : copy.brain.mergeWithAi}
-              <Kbd>⏎</Kbd>
             </Button>
             <Button variant="secondary" disabled={disabled} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), files.length === 1 && files[0] ? copy.brain.keptApart(noteTitle(files[0])) : copy.brain.keptApartAll)}>
               {copy.brain.keepMineApart}
@@ -145,13 +144,11 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
             {askAgent ? (
               <Button variant="primary" disabled={disabled} onClick={askAgent}>
                 {copy.attention.brain.askAgent}
-                <Kbd>⏎</Kbd>
               </Button>
             ) : null}
             {recover ? (
               <Button variant={askAgent ? "secondary" : "primary"} disabled={disabled} onClick={recover}>
                 {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
-                {askAgent ? null : <Kbd>⏎</Kbd>}
               </Button>
             ) : null}
           </>
@@ -183,7 +180,7 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
       await backend.brains.decide(proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
       toast(decision === "accept" ? copy.brain.identity.updated(proposal.file) : copy.brain.proposal.rejected);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await client.invalidateQueries({ queryKey: keys.proposals });
@@ -207,7 +204,6 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
         <>
           <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>
             {copy.brain.identity.update}
-            <Kbd>⏎</Kbd>
           </Button>
           {editing ? null : (
             <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
@@ -216,7 +212,6 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
           )}
           <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
             {copy.brain.proposalReject}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -265,7 +260,7 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
       await backend.brains.decide(props.proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
       toast(decision === "accept" ? copy.brain.proposalAdded : copy.brain.proposal.rejected);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await client.invalidateQueries({ queryKey: keys.proposals });
@@ -288,7 +283,6 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
         <>
           <Button variant="primary" disabled={!canAdd} onClick={() => void decide("accept")}>
             {copy.brain.proposalAdd}
-            <Kbd>⏎</Kbd>
           </Button>
           {editing ? null : (
             <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
@@ -297,7 +291,6 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
           )}
           <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
             {copy.brain.proposalReject}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }

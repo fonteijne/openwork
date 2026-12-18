@@ -8,6 +8,7 @@ import type { BrainList, BrainStatus, HostKeys } from "~/backend/types";
 import type { ChipStatus } from "~/components/ui/chip";
 import { Button } from "~/components/ui/button";
 import { Dialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
@@ -139,7 +140,7 @@ export function HostKeyConfirm(props: { projectId: string; hostKeys: HostKeys })
       }
       await reread();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

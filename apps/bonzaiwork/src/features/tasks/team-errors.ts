@@ -1,6 +1,6 @@
 import { useBrainAuthor } from "~/backend/queries";
 import { BackendError } from "~/backend/types";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { pick } from "~/lib/pick";
 import { errorText } from "~/lib/errors";
@@ -50,10 +50,10 @@ export const isRetryable = (error: unknown): boolean => has(RETRYABLE, error);
 export function teamErrorToast(error: unknown, action: TeamAction, again?: () => void): void {
   // No name for the team yet: a lock with the way to fill it in, not a failure (C5; slotronde, review-2 rij 9).
   if (error instanceof BackendError && error.code === "author_missing" && action === "share") {
-    toast(copy.team.share.authorMissing, { tone: "blocked", action: { label: copy.team.authorAction, onClick: fillInAuthor } });
+    reportFailure(copy.team.share.authorMissing, { action: { label: copy.team.authorAction, onClick: fillInAuthor }, blocked: true });
     return;
   }
-  toast(teamErrorText(error, action), { tone: "error", action: isRetryable(error) && again ? { label: copy.team.retry, onClick: again } : undefined });
+  reportFailure(teamErrorText(error, action), { action: isRetryable(error) && again ? { label: copy.team.retry, onClick: again } : undefined });
 }
 
 /** The team's list changed under the click: the app reads it again (uitwerking §5). */

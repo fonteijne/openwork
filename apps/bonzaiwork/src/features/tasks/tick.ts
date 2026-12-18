@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { useBackend } from "~/backend/context";
 import { useRefreshToday } from "~/backend/queries";
 import { BackendError, type TodoLayer } from "~/backend/types";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
@@ -106,7 +107,7 @@ async function finish(todoId: string, effects: Effects) {
       // No row shows a wait with "Ongedaan maken" here, so trying again from the toast sends at once (K3); the toast
       // names the to-do and the way the user went, so the click sends what it says (K4).
       const again = () => startTeamTick({ todoId: tick.todoId, text: tick.text, done: tick.done }, effects, { wait: false });
-      toast(tickFailureText(error, tick.done, tick.text), { tone: "error", action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
+      reportFailure(tickFailureText(error, tick.done, tick.text), { action: failure.retry ? { label: copy.team.retry, onClick: again } : undefined });
     } else {
       fail(failure);
     }
@@ -178,7 +179,7 @@ export function useTick(action: ReturnType<typeof useTodayAction>) {
     }
     // Without a name the team would refuse it: ask for the name before the five seconds start (A37).
     if (author.missing) {
-      toast(copy.team.authorFirst, { action: { label: copy.team.authorAction, onClick: author.fillIn } });
+      reportFailure(copy.team.authorFirst, { action: { label: copy.team.authorAction, onClick: author.fillIn }, blocked: true });
       return;
     }
     startTeamTick(

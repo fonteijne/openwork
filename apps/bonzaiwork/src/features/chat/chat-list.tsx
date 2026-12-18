@@ -11,7 +11,7 @@ import { Menu, MenuItem } from "~/components/ui/menu";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Tabs } from "~/components/ui/tabs";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
 import { cn } from "~/lib/cn";
@@ -137,7 +137,7 @@ function GroupMenu(props: { group: ChatGroup; onRemoved: () => void }) {
           void backend.groups
             .remove(runtime.projectId, group.id)
             .then(() => runtime.reload())
-            .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+            .catch((failure: unknown) => reportFailure(errorText(failure)));
         }}
       />
     </>

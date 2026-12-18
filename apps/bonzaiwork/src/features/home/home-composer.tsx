@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, FolderPlus } from "lucide-react";
 
-import { startModel, useStatus } from "~/backend/queries";
+import { startModel, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
@@ -97,6 +97,7 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
   const projectId = picked && props.projects.some((project) => project.id === picked) ? picked : (startProject(props.projects, null, lastProjectId)?.id ?? null);
   const project = props.projects.find((entry) => entry.id === projectId) ?? null;
   const model = project ? startModel(status.data, project) : null;
+  const agent = useSessionAgent(project?.id ?? null);
 
   // ⌘L and the palette's "focus the composer" land here while Voor jou is open.
   useEffect(() => {
@@ -120,7 +121,7 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
   }
 
   const submit = (input: ComposerSubmit): Promise<boolean> =>
-    model ? startSession(project, { text: input.text, model, agent: null, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
+    model ? startSession(project, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   return (
     <Composer

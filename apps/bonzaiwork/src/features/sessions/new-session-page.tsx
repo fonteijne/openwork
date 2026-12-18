@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FolderPlus, Info, Lock, MessageSquare, TriangleAlert } from "lucide-react";
+import { ChevronDown, FolderPlus, Info, Lock, TriangleAlert } from "lucide-react";
 
 import { projectHasKey, projectModels, startModel, useAllSessions, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
+import { SessionStatusIcon, sessionGlyph, sessionGlyphWord } from "~/components/session-status";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
@@ -66,15 +67,16 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
 
 function RecentRow(props: { chat: Chat; projectName: string | null }) {
   const { chat } = props;
+  const glyph = sessionGlyph(chat.status, false);
   return (
     <li>
       <a
         href={href({ name: "project", projectId: chat.projectId, chatId: chat.id })}
         className="flex min-h-12 items-center gap-3 border-b border-border px-2 py-2 transition-colors duration-100 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <MessageSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <SessionStatusIcon status={glyph} className="text-ink-muted" />
         <span className="min-w-0 flex-1 truncate text-base text-foreground">{sessionTitle(chat)}</span>
-        <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: false })]} className="shrink-0 max-sm:hidden" />
+        <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: false }), sessionGlyphWord(glyph)]} className="shrink-0 max-sm:hidden" />
       </a>
     </li>
   );

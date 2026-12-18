@@ -4,13 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useProjectName, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
+import { keys, projectModels, startModel, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { IconButton } from "~/components/ui/icon-button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
 import { Sheet } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -195,7 +196,7 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
       void refreshSessions();
       toast(copy.chat.renamed);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -251,14 +252,13 @@ function SessionHeader(props: { breadcrumb: ReactNode; children?: ReactNode }) {
 }
 
 function ProjectCrumb(props: { project: Project }) {
-  const name = useProjectName(props.project);
   return (
     <a
       href={href({ name: "project", projectId: props.project.id, chatId: null })}
       className="block truncate rounded-[5px] text-[13px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="session-project-link"
     >
-      {name}
+      {props.project.name}
     </a>
   );
 }
@@ -274,7 +274,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const refreshSessions = useRefreshSessions();
   const status = useStatus();
   const agent = useSessionAgent(props.project.id);
-  const projectName = useProjectName(props.project);
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
@@ -536,7 +535,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return true;
       } catch (failure) {
         runtime.removeLocalMessage(props.chatId, local);
-        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" });
+        reportFailure(copy.chat.sendFailedWith(errorText(failure)));
         return false;
       }
     },
@@ -557,7 +556,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     void backend.chats
       .abort(project.id, props.chatId)
       .then(refreshAttention)
-      .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+      .catch((failure: unknown) => reportFailure(errorText(failure)));
   }, [backend, project.id, props.chatId, liveTurn, refreshAttention]);
 
   /** The person's message that started a turn, for retry and rerun. */
@@ -585,7 +584,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         if (sent) toast(copy.chat.turn.retried);
       } catch (failure) {
         runtime.upsertChat({ ...chat, revertMessageId: chat.revertMessageId });
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
     [userBefore, chat, runtime, backend, project.id, props.chatId, send],
@@ -604,7 +603,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         toast(copy.chat.turn.rerunStarted);
         navigate({ name: "project", projectId: project.id, chatId: created.id });
       } catch (failure) {
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
     [userBefore, backend, project.id, props.chatId, runtime, agent, refreshSessions],
@@ -635,7 +634,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       toast(copy.chat.forked);
       navigate({ name: "project", projectId: project.id, chatId: created.id });
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -647,7 +646,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       toast(copy.chat.reverted, { action: { label: copy.chat.restore, onClick: () => void unrevert() } });
     } catch (failure) {
       runtime.upsertChat({ ...chat, revertMessageId: chat.revertMessageId });
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -658,7 +657,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       await backend.chats.unrevert(project.id, props.chatId);
       toast(copy.chat.restored2);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -684,7 +683,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       toast(archived ? copy.chat.archived : copy.chat.restored);
     } catch (failure) {
       runtime.upsertChat(chat);
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -766,7 +765,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
             runtime.dropPermission(props.chatId, permission.id);
             void refreshAttention();
           } catch (failure) {
-            toast(errorText(failure), { tone: "error" });
+            reportFailure(errorText(failure));
           }
         }}
       />
@@ -774,7 +773,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       <PermissionCard
         key={permission.id}
         projectId={project.id}
-        projectName={projectName}
+        projectName={project.name}
         request={permission}
         autoFocus
         inPage
@@ -960,7 +959,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 {exchanges.length ? null : openDecision}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard projectId={project.id} projectName={projectName} chatId={props.chatId} onCard={onShareCard} />
+                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />

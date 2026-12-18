@@ -16,6 +16,7 @@ import { EmptyState, Locked, Row, Skeleton, Spinner } from "~/components/ui/misc
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Select } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -67,7 +68,7 @@ function useRoutineActions() {
       await refresh(routine);
       if (message) toast(message, undo ? { action: { label: copy.common.undo, onClick: () => void act(routine, undo) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
   return {
@@ -78,11 +79,11 @@ function useRoutineActions() {
       try {
         const run = await backend.routines.run(routine.id);
         await refresh(routine);
-        if (run.status === "failed") return toast(run.error ?? copy.routines.runStatus.failed, { tone: "error" });
+        if (run.status === "failed") return reportFailure(run.error ?? copy.routines.runStatus.failed);
         const chatId = run.chatId;
         toast(copy.attention.routine.started, chatId ? { action: { label: copy.routines.openChat, onClick: () => navigate({ name: "project", projectId: routine.projectId, chatId }) } } : {});
       } catch (failure) {
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
     setModel: (routine: Routine, model: string) => act(routine, () => backend.routines.update(routine.id, { model }), copy.routines.saved),

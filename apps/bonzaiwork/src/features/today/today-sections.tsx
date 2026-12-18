@@ -9,9 +9,9 @@ import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Disclosure } from "~/components/ui/disclosure";
 import { CONTROL_LG, Field, Input } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
 import { Select } from "~/components/ui/select";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cardKeys } from "~/lib/card-keys";
@@ -46,7 +46,7 @@ function useStartChat() {
     const project = startProject(start, projects.data ?? []);
     const model = start.model ?? startModel(status.data, project);
     if (!project || !model || !projectHasKey(status.data, project)) {
-      toast(copy.today.noKey, { tone: "error" });
+      reportFailure(copy.today.noKey);
       return null;
     }
     const chat = await backend.chats.create(project.id, { model, title: start.title });
@@ -314,7 +314,6 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
         <>
           <Button variant={props.isFocal ? "primary" : "secondary"} disabled={busy} onClick={begin} data-testid="today-start-button">
             {copy.today.start}
-            <Kbd>⏎</Kbd>
           </Button>
           {tick ? (
             <TeamTickState tick={tick} onUndo={undo} />
@@ -328,7 +327,6 @@ function StartCard(props: { start: StartHere; projects: ReadonlyMap<string, Proj
           {skip ? (
             <Button variant="ghost" disabled={busy} onClick={skip} data-testid="today-skip">
               {copy.today.notNow}
-              <Kbd>esc</Kbd>
             </Button>
           ) : null}
         </>
@@ -421,7 +419,6 @@ export function DayCloseCard(props: { close: DayClose; done: readonly DoneEntry[
       actions={
         <Button variant={props.isFocal ? "primary" : "secondary"} disabled={busy} onClick={finish} data-testid="today-close-button">
           {copy.today.close.button}
-          <Kbd>⏎</Kbd>
         </Button>
       }
     >

@@ -8,6 +8,7 @@ import { keys, usePersonalBrain, useProjectFiles, useStatus } from "~/backend/qu
 import type { Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { EmptyState, Section, Skeleton } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -140,7 +141,7 @@ export function FilesTab(props: { project: Project }) {
       await client.invalidateQueries({ queryKey: keys.files(props.project.id) });
       toast(copy.project.files.uploaded(items.length));
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setUploading(false);
     }

@@ -429,7 +429,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   return (
     <div className="flex h-full min-h-0 flex-col" aria-label={text.sessions.label}>
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn(PROJECT_COLUMN, "pt-4 pb-16 sm:pt-6")}>
+        <div className={cn(PROJECT_COLUMN, "pb-16")}>
           {props.band}
           <ProjectAttention project={project} />
           {smallUp ? (

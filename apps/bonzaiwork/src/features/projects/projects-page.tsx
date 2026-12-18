@@ -15,6 +15,7 @@ import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { Input } from "~/components/ui/field";
 import { ConfirmDialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -74,7 +75,7 @@ function ProjectActions(props: { project: Project }) {
       await client.invalidateQueries({ queryKey: keys.projects });
       if (message) toast(message, undo ? { action: { label: copy.common.undo, onClick: () => void update(undo) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -86,7 +87,7 @@ function ProjectActions(props: { project: Project }) {
       setRemoving(false);
       toast(copy.projects.removed);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

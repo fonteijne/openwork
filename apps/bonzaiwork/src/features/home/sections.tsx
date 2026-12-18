@@ -7,7 +7,8 @@ import { keys } from "~/backend/queries";
 import { localDate, type Chat, type Meeting, type Project, type Routine, type TodayView, type TodoLayer } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
-import { Kbd, MetaLine } from "~/components/ui/misc";
+import { MetaLine } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -15,7 +16,6 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { LOCALE, formatTime, formatWhen, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
-import { chord } from "~/lib/shortcuts";
 
 import { entryTitle } from "../brain/model";
 import { useShareSummary } from "../brain/share-card";
@@ -53,7 +53,7 @@ function BusyRow(props: { chat: Chat; project: Project }) {
       toast(copy.home.stopped);
       await Promise.all([client.invalidateQueries({ queryKey: keys.recent }), client.invalidateQueries({ queryKey: keys.attention }), client.invalidateQueries({ queryKey: keys.summaries })]);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setStopping(false);
     }
@@ -185,7 +185,6 @@ export function WhileAwaySection(props: { rows: readonly AwayRow[]; projects: Re
             <span className="text-sm text-subtle-foreground">{copy.home.since(sameDay ? formatTime(props.lastSeenAt) : relativeTime(props.lastSeenAt))}</span>
             <Button variant="quiet" size="sm" onClick={props.onSeenAll} data-testid="home-seen-all">
               {copy.home.allSeen}
-              <Kbd className="pointer-coarse:hidden">{chord("seenAll")}</Kbd>
             </Button>
           </>
         }

@@ -7,6 +7,7 @@ import { OpenFolderButton } from "~/components/open-folder-button";
 import { Button } from "~/components/ui/button";
 import { Field, Input } from "~/components/ui/field";
 import { Locked, Row, Section } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -38,7 +39,7 @@ function Author() {
       setEmail(null);
       toast(copy.brain.authorSaved);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

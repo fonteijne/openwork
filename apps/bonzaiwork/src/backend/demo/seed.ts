@@ -541,7 +541,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
         },
         { tool: "glob", input: { pattern: "offertes/2026-0*.md" }, output: "offertes/2026-028-…\noffertes/2026-029-…", ms: 300 },
         { tool: "read", input: { filePath: "offertes/2026-031-bakkerij.md" }, ms: 400 },
-        { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk-de-linde.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk.md" }, ms: 400 },
         { tool: "read", input: { filePath: "offertes/2026-033-tegelhandel.md" }, ms: 400 },
         { tool: "task", input: { description: "Status van offertes uit HubSpot ophalen" }, output: "4 deals gevonden", ms: 48_000, child: "c-week-sub" },
         {
@@ -793,7 +793,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     file("sjablonen/sjabloon-offerte.md", 2_048, now - 100 * DAY),
     file("klanten/bakkerij.md", 1_380, now - 2 * DAY),
     file("offertes/2026-031-bakkerij.md", 2_457, tBakkerij + 3 * MIN),
-    file("offertes/2026-032-fysiopraktijk-de-linde.md", 2_301, now - 3 * DAY),
+    file("offertes/2026-032-fysiopraktijk.md", 2_301, now - 3 * DAY),
     file("offertes/2026-033-tegelhandel.md", 3_880, now - 2 * DAY),
     file("knowledge/offertes/kortingsbeleid.md", 1_204, now - 3 * HOUR),
     file("knowledge/producten/pakketten.md", 1_870, now - DAY),

@@ -54,7 +54,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | 2 | Engels en de naam Bonzai | klaar |
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
 | 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | klaar, op Undo en de browser na (stap 6) |
-| 5 | De andere schermen en de staten zonder ontwerp | – |
+| 5 | De andere schermen en de staten zonder ontwerp | klaar, op twee open punten na (hieronder) |
 | 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
 
 ## Keuzes tijdens de bouw
@@ -157,3 +157,24 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   heet in de app My agent; de map houdt de opgeslagen naam (`projectName`, `useProjectName`). Niet overgenomen: Show in
   folder als uitgeschakelde knop in de browser, want de app draait altijd in het bureaubladvenster, waar de knop er is;
   de menuknop voor een smal venster staat er al (links in de vensterbalk).
+- **De andere schermen (stap 5).** Elke pagina heeft de balk van 52px met waar je bent en de acties, en daaronder de
+  titel van 30px. De projectpagina's ook: "Projects / <naam>", met de projectwisselaar op de naam, en het pictogram
+  van het project voor de titel, op elk tabblad gelijk. De zandband en "New project" op een projectpagina vervallen:
+  een nieuw project begin je op Projects. My agent heeft geen kruimel Projects, want het staat niet in die lijst. For
+  you toont de toestemmingen en vragen met de kaarten van het gesprek (één onderdeel), met waar ze vandaan komen en
+  Open session; nergens staan nog toetschips op knoppen. Elke sessie in een lijst krijgt het statusteken van het
+  ontwerp, met het woord achteraan in de regel. Het project My agent heet overal My agent (`useProjects`); de naam is
+  geen instelling, want het heeft er maar één (besluit C5).
+- **Fouten (stap 5).** Een toast bevestigt alleen (de Toast van het ontwerp: nooit fouten). Een fout met een eigen
+  plek staat daar (`InlineError`): een kaart van een toestemming of vraag zegt het in de kaart. Een fout zonder eigen
+  plek staat bovenaan de werkplek, in de kleuren van ToolError en met de oplossing ernaast (`reportFailure`), tot je
+  hem sluit, de oplossing gebruikt of er een nieuwere komt; een andere pagina ruimt hem op. Wat hier niet kan, zoals
+  eerst je naam invullen, staat er met een slot in neutrale inkt.
+- **Staten zonder ontwerp (V3-12).** Ze bestonden al in v2 en volgen sinds stap 1 de tokens: geen toegangscode,
+  gestopt door jou, de AI service gestopt, de Gateway niet bereikbaar, laden (skeletons), leeg, en een bevestiging
+  vóór verwijderen.
+- **Nog open na stap 5.** (1) Een sessie in My agent staat niet in Recent sessions en niet op Sessions, ook als je
+  hem zelf begon: de eigen automatische runs van My agent (de rondes van Vandaag, dromen) draaien in hetzelfde
+  project. Dat is een keuze voor de eigenaar. (2) De serverpakketten schrijven nog enkele zinnen voor de gebruiker in
+  het Nederlands, zoals de reden waarom een routine aandacht nodig heeft en de fout van een run; de app toont ze zoals
+  ze komen. Beter: de server stuurt een code en de app zegt de zin uit `copy`.

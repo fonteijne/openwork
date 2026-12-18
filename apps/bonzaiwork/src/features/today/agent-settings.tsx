@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Locked, Row, Section, Skeleton } from "~/components/ui/misc";
 import { Switch } from "~/components/ui/switch";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -70,7 +71,7 @@ export function AgentAppSection() {
       toast(copy.today.settings.tested);
       await refresh();
     } catch (error) {
-      toast(errorText(error), { tone: "error" });
+      reportFailure(errorText(error));
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,7 @@ export function AgentAppSection() {
       toast(copy.today.settings.ran);
       await refresh();
     } catch (error) {
-      toast(errorText(error), { tone: "error" });
+      reportFailure(errorText(error));
     }
   };
 

@@ -5,12 +5,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
+vi.mock("~/components/ui/failure", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/failure")>()), reportFailure: vi.fn() }));
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
 import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 
 import { TasksPage } from "./tasks-page";
@@ -57,6 +59,7 @@ afterEach(async () => {
   for (const entry of view.done) dismissTeamTickFailure(entry.todoId);
   vi.useRealTimers();
   vi.mocked(toast).mockClear();
+  vi.mocked(reportFailure).mockClear();
   window.history.replaceState({}, "", "/");
 });
 
@@ -297,7 +300,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await advance(TEAM_TICK_MS);
     await advance(100);
     // Which to-do, by its text (slotronde, review-2 rij 8).
-    expect(toast).toHaveBeenCalledWith(copy.team.tick.changed("Offerte voor de gemeente nalopen en versturen", true), expect.objectContaining({ tone: "error" }));
+    expect(reportFailure).toHaveBeenCalledWith(copy.team.tick.changed("Offerte voor de gemeente nalopen en versturen", true), expect.anything());
     // Not on a row: the row of the old id is gone once the list is read again.
     expect(host.querySelector('[data-testid="team-tick-failed"]')).toBeNull();
     expect(toast).not.toHaveBeenCalledWith(copy.team.tick.doneForTeam);
@@ -314,10 +317,10 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     act(() => root.render(<p>Een andere pagina</p>));
     await advance(TEAM_TICK_MS);
     await advance(100);
-    expect(toast).toHaveBeenCalledWith(copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"), expect.objectContaining({ tone: "error", action: expect.objectContaining({ label: copy.team.retry }) }));
-    // Trying again from the toast sends at once: no wait that no row shows (K3).
+    expect(reportFailure).toHaveBeenCalledWith(copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"), expect.objectContaining({ action: expect.objectContaining({ label: copy.team.retry }) }));
+    // Trying again from the notice sends at once: no wait that no row shows (K3).
     const setDone = vi.spyOn(backend.today, "setDone");
-    const call = vi.mocked(toast).mock.calls.find(([text]) => text === copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"));
+    const call = vi.mocked(reportFailure).mock.calls.find(([text]) => text === copy.team.tick.failed(true, copy.team.tick.causes.offline, "Offerte voor de gemeente nalopen en versturen"));
     act(() => call?.[1]?.action?.onClick());
     await advance(10);
     expect(setDone).toHaveBeenCalledTimes(1);
@@ -347,7 +350,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
-    expect(toast).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
+    expect(reportFailure).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
     expect(setDone).not.toHaveBeenCalled();
     await openShare("Prijslijst 2027");
     expect(document.querySelector('[data-testid="share-todo-author"]')?.textContent).toBe(copy.team.authorAction);
@@ -389,7 +392,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
     fakeClock();
     tickRow("Offerte voor de gemeente");
     expect(rowOf("Offerte voor de gemeente")?.querySelector('[data-testid="team-tick-state"]')).toBeNull();
-    expect(toast).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
+    expect(reportFailure).toHaveBeenCalledWith(copy.team.authorFirst, expect.objectContaining({ action: expect.objectContaining({ label: copy.team.authorAction }) }));
     await advance(TEAM_TICK_MS * 2);
     expect(setDone).not.toHaveBeenCalled();
   });
@@ -510,7 +513,7 @@ describe("Taken: eigen taken en taken van het team (fase 6)", () => {
       document.querySelector<HTMLElement>('[data-testid="share-todo-confirm"]')?.click();
       await new Promise((resolve) => setTimeout(resolve, 80));
     });
-    expect(toast).toHaveBeenCalledWith(copy.team.share.changed("Prijslijst 2027 bijwerken"), { tone: "error" });
+    expect(reportFailure).toHaveBeenCalledWith(copy.team.share.changed("Prijslijst 2027 bijwerken"));
     expect(view.mock.calls.length).toBeGreaterThan(before);
   });
 

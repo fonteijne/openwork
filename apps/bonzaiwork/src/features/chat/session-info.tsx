@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
 import { Select } from "~/components/ui/select";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -58,7 +59,7 @@ function RoutineFacts(props: { project: Project; chat: Chat }) {
       await client.invalidateQueries({ queryKey: keys.allRoutines });
       toast(text.paused);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
@@ -141,7 +142,7 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
       runtime.upsertChat({ ...chat, note: next || null });
       toast(text.noteSaved);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -168,7 +169,7 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
             void backend.groups
               .assign(project.id, chat.id, groupId)
               .then(() => runtime.reloadGroups())
-              .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+              .catch((failure: unknown) => reportFailure(errorText(failure)));
           }}
         />
       ) : null}

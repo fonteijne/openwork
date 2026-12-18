@@ -5,6 +5,7 @@ import { useBackend } from "~/backend/context";
 import { keys } from "~/backend/queries";
 import type { BrainStatus } from "~/backend/types";
 import { copy } from "~/copy";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { problemCopy } from "~/copy/problems";
 import { errorText } from "~/lib/errors";
@@ -29,15 +30,15 @@ export function useBrainAction(projectId: string) {
       // (DESIGN.md C2, review #5).
       const failed = statusProblem(result);
       const declined = statusDeclined(result);
-      if (failed) toast(failed, { tone: "error" });
+      if (failed) reportFailure(failed);
       // Put back only in part, or not at all: the server says why as a notice (B1.3).
-      else if (declined) toast(declined);
+      else if (declined) reportFailure(declined, { blocked: true });
       else if (waitedOf(result) === "timeout") toast(copy.brain.updateSlow);
       else if (waitedOf(result) === "fetched") toast(copy.brain.updateLater);
       else if (done) toast(done);
       return result;
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
       return null;
     } finally {
       setBusy(null);

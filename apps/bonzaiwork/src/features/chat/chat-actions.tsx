@@ -7,6 +7,7 @@ import type { Chat } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { Menu, MenuItem, MenuSeparator, SubMenu } from "~/components/ui/menu";
 import { ConfirmDialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -72,7 +73,7 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
     try {
       await action();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -116,7 +117,7 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
         navigate(next ? { name: "project", projectId: next.projectId, chatId: next.chatId } : { name: "project", projectId, chatId: null }, { replace: true });
       }
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

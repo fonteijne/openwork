@@ -66,9 +66,18 @@ export function useStatus() {
   return useQuery({ queryKey: keys.status, queryFn: () => backend.status(), staleTime: 30_000 });
 }
 
+/**
+ * Every project, as the app shows them: the personal brain's stored name is data (it stays "Mijn agent" on disk,
+ * `PERSONAL_PROJECT_NAME`); the app calls it My agent everywhere (ui-v3 V3-2). Only the first start reads the stored one.
+ */
 export function useProjects() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.projects, queryFn: () => backend.projects.list(), staleTime: 15_000 });
+  const personalId = usePersonalBrain()?.projectId ?? null;
+  const select = useCallback(
+    (list: Project[]) => (personalId ? list.map((project) => (project.id === personalId ? { ...project, name: copy.brain.personalName } : project)) : list),
+    [personalId],
+  );
+  return useQuery({ queryKey: keys.projects, queryFn: () => backend.projects.list(), staleTime: 15_000, select });
 }
 
 export function useProject(projectId: string): { project: Project | null; isLoading: boolean; isError: boolean } {
@@ -162,15 +171,6 @@ export function useBrain(projectId: string): Brain | null {
 
 export function usePersonalBrain(): Brain | null {
   return useBrains().data?.find((brain) => brain.status.kind === "personal") ?? null;
-}
-
-/** The name the app shows for a project: the personal brain's stored name is data, the app calls it My agent (ui-v3 V3-2). */
-export function projectName(project: Project, personalProjectId: string | null | undefined): string {
-  return project.id === personalProjectId ? copy.brain.personalName : project.name;
-}
-
-export function useProjectName(project: Project): string {
-  return projectName(project, usePersonalBrain()?.projectId);
 }
 
 /** The BonzaiWork-onderdelen: what counts in every project (brein-harnas-plan); refreshed with the brains. */

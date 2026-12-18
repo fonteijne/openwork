@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { CircleAlert, Lock } from "lucide-react";
 
 import { cn } from "~/lib/cn";
 
@@ -84,6 +84,20 @@ export function Section(props: { title: ReactNode; children: ReactNode; action?:
       </div>
       <div className="border-t border-border">{props.children}</div>
     </section>
+  );
+}
+
+/**
+ * A failure where it happened (DESIGN.md T2, C6): the sentence in danger ink, said once to assistive tech, with the fix
+ * beside it when there is one. A toast only confirms (design-system Toast); it never carries an error.
+ */
+export function InlineError(props: { children: ReactNode; action?: ReactNode; className?: string; testId?: string }) {
+  return (
+    <p role="alert" data-testid={props.testId} className={cn("flex flex-wrap items-start gap-x-2 gap-y-1 text-[12.5px] leading-[1.45] text-danger", props.className)}>
+      <CircleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{props.children}</span>
+      {props.action}
+    </p>
   );
 }
 

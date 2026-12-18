@@ -8,6 +8,7 @@ import type { BrainHistoryEntry, Project, Routine } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Locked, MetaLine, Skeleton } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -42,7 +43,7 @@ function useRunRoutine(projectId: string) {
       toast(text.routines.started, chatId ? { action: { label: text.routines.openChat, onClick: () => navigate({ name: "project", projectId, chatId }) } } : {});
       await Promise.all([client.invalidateQueries({ queryKey: keys.allRoutines }), refreshAttention()]);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
