@@ -132,6 +132,12 @@ export const sessionCopy = {
     signIn: (name: string) => `Sign in to ${name} in this project's connections`,
     off: (name: string) => `${name} is turned off in this project's connections`,
   },
+  /** The turn rail at the right edge of the chat (prototype `.turn-rail`). */
+  rail: {
+    label: "Questions in this session",
+    jump: (index: number, text: string) => `Question ${index}: ${text}`,
+    untitled: (index: number) => `Question ${index}`,
+  },
   /** The tray on top of the composer while the agent works (design-system/components/QueueTray). */
   queue: {
     label: "While your agent works",

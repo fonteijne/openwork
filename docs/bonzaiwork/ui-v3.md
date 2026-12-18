@@ -139,3 +139,9 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   Worked-regel van zijn reeks, met − en + voor elke regel, en View opent het bestand naast het antwoord. Undo op een
   bewerking komt in stap 6 (V3-9). Een subagent staat als kaart met zijn uitkomst, de duur en Open. De demo heeft
   in het weekoverzicht een takenlijst en een bewerking.
+- **De beurtenbalk en de rest (stap 4f).** Rechts in de chat staat per vraag een streepje, het streepje van de vraag
+  in beeld blauw; hover of focus toont de vraag, een klik brengt hem bovenaan. Alleen bij twee vragen of meer, en niet
+  in een paneel smaller dan 520px. Een tabel in een antwoord is zo breed als zijn kolommen, met de rand eromheen
+  (ChatTable). Een codeblok in een antwoord krijgt rechtsboven een kopieerknop (CodeCard), niet tijdens het schrijven.
+  **Nog open:** de MediaCard en de afbeeldingenviewer (er komen nog geen afbeeldingen in antwoorden), en de
+  bestandsnaam boven een codeblok.

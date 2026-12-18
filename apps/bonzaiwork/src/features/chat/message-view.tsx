@@ -37,7 +37,7 @@ export const Prose = memo(function Prose(props: { text: string; streaming?: bool
   const openLink = useOpenLink();
   const html = renderMarkdown(props.streaming ? closeOpenMarkdown(props.text) : props.text);
   // Links to Markdown files in the project open in the side panel, web links in the browser.
-  return <ProseHtml className={cn("bw-prose-lg", props.cursor && "bw-streaming")} html={html} onLink={openLink} />;
+  return <ProseHtml className={cn("bw-prose-lg", props.cursor && "bw-streaming")} html={html} onLink={openLink} copyCode={!props.streaming} />;
 });
 
 function isStep(part: MessagePart): part is Step {

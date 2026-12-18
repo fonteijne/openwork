@@ -805,9 +805,29 @@
   padding-inline-start: 14px;
   color: var(--ds-ink-muted);
 }
+/* A code block with its copy button (design-system/components/CodeCard): the button sits top right, the code keeps clear of it. */
+.bw-code { position: relative; }
+.bw-code > pre { padding-inline-end: 46px; }
+.bw-code-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--ds-ink-muted);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.bw-code-copy:hover { background: color-mix(in srgb, var(--ds-ink) 7%, transparent); color: var(--ds-ink); }
+.bw-code-copy:focus-visible { outline: 2px solid var(--ds-focus-color, var(--blue)); outline-offset: 1px; }
 .bw-prose hr { border: 0; border-top: 1px solid var(--ds-border-hairline); margin: 1.2em 0; }
 .bw-prose table {
+  /* A block so a wide table scrolls; as wide as its columns, so the outline hugs it (design-system/components/ChatTable). */
   display: block;
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
   border-collapse: separate;

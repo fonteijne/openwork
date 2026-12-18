@@ -39,6 +39,7 @@ import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link
 import { PermissionCard, QuestionCard } from "./interaction-cards";
 import { useQueue, useSessionQueue } from "./queue";
 import { QueueTray } from "./queue-tray";
+import { TurnRail } from "./turn-rail";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
 import type { Step } from "./worked-trace";
 import { SessionInfo } from "./session-info";
@@ -123,12 +124,22 @@ function toExchanges(items: readonly Item[]): Exchange[] {
   return out;
 }
 
-/** The question that sticks at the top gets its lift shadow only while stuck (design-system/components/UserPrompt). */
-function markStuckQuestions(scroller: HTMLElement) {
+/**
+ * On every scroll: the question that sticks at the top gets its lift shadow only while stuck
+ * (design-system/components/UserPrompt), and the turn rail learns which question is in view: the last one whose
+ * exchange starts above the top, or the last of all at the end.
+ */
+function trackQuestions(scroller: HTMLElement): number {
   const top = scroller.getBoundingClientRect().top;
-  for (const question of scroller.querySelectorAll<HTMLElement>('[data-role="user"]')) {
+  const questions = scroller.querySelectorAll<HTMLElement>('[data-role="user"]');
+  let current = 0;
+  questions.forEach((question, index) => {
     question.toggleAttribute("data-stuck", scroller.scrollTop > 12 && question.getBoundingClientRect().top <= top + 13);
-  }
+    const exchange = question.parentElement;
+    if (exchange && exchange.getBoundingClientRect().top <= top + 60) current = index;
+  });
+  if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24) current = questions.length - 1;
+  return Math.max(0, current);
 }
 
 /** The panel's inset from the window edge and the resizer's width: what the chat and the panel share besides themselves. */
@@ -275,6 +286,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const [renaming, setRenaming] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  /** The question in view, for the turn rail. */
+  const [currentQuestion, setCurrentQuestion] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
   /** The model picked in the ··· menu, kept per session on this device. */
@@ -313,6 +326,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const revertId = revertAt >= 0 ? (chat?.revertMessageId ?? null) : null;
   const items = useMemo(() => (revertId ? itemsBefore(allItems, revertId) : allItems), [allItems, revertId]);
   const exchanges = useMemo(() => toExchanges(items), [items]);
+  const questionList = useMemo(() => exchanges.flatMap((exchange) => (exchange.user ? [{ id: exchange.user.id, text: textOf(exchange.user) }] : [])), [exchanges]);
   const running = chat?.status === "running" || chat?.status === "waiting";
   // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
   // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
@@ -451,7 +465,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const onScroll = () => {
     const element = scroller.current;
-    if (element) markStuckQuestions(element);
+    if (element) setCurrentQuestion(trackQuestions(element));
     if (!element || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     const target = held(element);
@@ -939,6 +953,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
               </div>
             </div>
           </div>
+
+          <TurnRail
+            questions={questionList}
+            current={currentQuestion}
+            onJump={(index) => {
+              const element = scroller.current;
+              // The exchange, not the question: a stuck question reports where it sticks, not where it stands.
+              const exchange = element?.querySelectorAll('[data-role="user"]')[index]?.parentElement;
+              if (!element || !exchange) return;
+              goal.current = "free";
+              scrollToTop(element, exchange, QUESTION_OFFSET_PX);
+              setCurrentQuestion(index);
+            }}
+          />
 
           {/*
             The dock: brain cards and the composer, over the end of the scroll area. Its top fades the chat out
