@@ -41,6 +41,7 @@ export function ProjectHeader(props: { project: Project; /** Mijn agent: the way
   const switcher = (
     <ProjectSwitcher
       project={project}
+      anchor="head"
       trigger={
         <button
           type="button"

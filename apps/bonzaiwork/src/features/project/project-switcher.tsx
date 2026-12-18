@@ -11,19 +11,19 @@ import { navigate } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
-import { useUi } from "../shell/ui-store";
+import { useUi, type SwitcherAnchor } from "../shell/ui-store";
 
 const ITEM =
   "flex h-8 cursor-default select-none items-center gap-2 rounded-lg px-2.5 text-sm outline-none data-[highlighted]:bg-hover pointer-coarse:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground";
 
 /**
  * The project switcher (⌘⇧P): a Base UI menu with every project and its status word, "Alle projecten"
- * and "Nieuw project" (S7). The caller supplies the trigger: the project pill under the composer on
- * the project home, a quiet chevron next to the title on the other tabs. Only one is mounted at a
- * time, so the shortcut's open state has one anchor.
+ * and "Nieuw project" (S7). The caller supplies the trigger and says which switcher it is: the name in
+ * the page head on every tab, and on the project home also the project pill under the composer. The
+ * open state names one of them, so a click opens only its own menu and the shortcut opens the head's.
  */
-export function ProjectSwitcher(props: { project: Project; trigger: ReactElement<Record<string, unknown>> }) {
-  const open = useUi((state) => state.switcherOpen);
+export function ProjectSwitcher(props: { project: Project; anchor: SwitcherAnchor; trigger: ReactElement<Record<string, unknown>> }) {
+  const open = useUi((state) => state.switcherOpen === props.anchor);
   const setOpen = useUi((state) => state.setSwitcher);
   const { projects, summaries } = useSidebarProjects();
   const status = useStatus();
@@ -34,7 +34,7 @@ export function ProjectSwitcher(props: { project: Project; trigger: ReactElement
     return <StatusChip status={state} label={state === "locked" ? copy.shell.status.locked : undefined} className="ms-2 shrink-0" />;
   };
   return (
-    <MenuPrimitive.Root open={open} onOpenChange={setOpen}>
+    <MenuPrimitive.Root open={open} onOpenChange={(next) => setOpen(next ? props.anchor : null)}>
       <MenuPrimitive.Trigger render={props.trigger} />
       <MenuPrimitive.Portal>
         <MenuPrimitive.Positioner className="z-50 outline-none" sideOffset={6} align="start" collisionPadding={8}>

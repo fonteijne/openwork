@@ -413,7 +413,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       ...(backend.capabilities.today ? [{ id: "park", group: "actions" as const, label: copy.shell.shortcuts.park, shortcut: chord("park"), icon: <Inbox />, run: () => { close(); window.setTimeout(() => window.dispatchEvent(new Event(PARK_EVENT)), 80); } }] : []),
       // Only where the page has a switcher to open (project home and tabs); elsewhere the project rows above are the way.
       ...(openProject && switcherAnchored(props.route)
-        ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } }]
+        ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher("head"); } }]
         : []),
       ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["tasks", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
       ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["meetings", "recordings", "report", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),

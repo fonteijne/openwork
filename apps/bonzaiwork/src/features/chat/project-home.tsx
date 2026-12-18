@@ -324,6 +324,7 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
     <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
       <ProjectSwitcher
         project={project}
+        anchor="pill"
         trigger={
           <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={text.band.switcherTitle(chord("switchProject"))} data-testid="project-pill">
             <Folder strokeWidth={1.5} aria-hidden="true" />

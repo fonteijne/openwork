@@ -174,7 +174,7 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   // on a narrow window does not come back by itself after a resize.
   useEffect(() => {
     setDrawer(false);
-    useUi.getState().setSwitcher(false);
+    useUi.getState().setSwitcher(null);
   }, [routeKey, desktop, setDrawer]);
 
   // A failure belongs to the page it happened on: a new page clears it, unless it was said on the way there.
