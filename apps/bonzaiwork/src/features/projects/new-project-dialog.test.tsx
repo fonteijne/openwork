@@ -113,6 +113,22 @@ describe("Nieuw project", () => {
     expect(document.body.textContent).toContain(copy.ui2.project.visibility.privateBody);
   });
 
+  it("creates a local project without the team source or visibility choices in personal-only mode", async () => {
+    const backend = createDemoBackend({ empty: false, keyMode: "user", engineV2: false, noPreferred: false, teamKnowledge: false, remotePersonalStorage: false });
+    const addShared = vi.spyOn(backend.brains, "addShared");
+    await render(backend);
+    expect(document.body.textContent).not.toContain(copy.newProject.sourceTeam);
+    expect(document.body.textContent).not.toContain(copy.ui2.project.visibility.team);
+    expect(document.querySelector('[data-testid="brain-link-input"]')).toBeNull();
+    const name = document.querySelector<HTMLInputElement>('[data-testid="project-name"]');
+    if (!name) throw new Error("missing project name input");
+    type(name, "Local project");
+    act(() => create()?.click());
+    await until(async () => (await projectsNamed(backend, "Local project")).length === 1);
+    expect((await projectsNamed(backend, "Local project"))[0]?.visibility).toBe("private");
+    expect(addShared).not.toHaveBeenCalled();
+  });
+
   it("maakt het project met Enter in het keyveld, en maar één keer bij een tweede Enter", async () => {
     const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
     await render(backend);

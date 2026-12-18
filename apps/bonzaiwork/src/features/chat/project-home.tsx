@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
+import { isShareText } from "~/backend/knowledge";
 import { useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useSessionAgent, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
@@ -261,12 +262,17 @@ function trailingQuestion(messages: readonly Message[]): string | null {
 /** The newest session's trailing question, read once its messages are loaded; null when it left none. */
 function useOpenQuestion(newest: Chat | null): string | null {
   const runtime = useRuntime();
+  const { teamKnowledge } = useBackend().capabilities;
   const messages = useProjectState((state) => (newest ? (state.messages[newest.id]?.list ?? EMPTY) : EMPTY));
   const newestId = newest?.id ?? null;
   useEffect(() => {
     if (newestId) void runtime.ensureMessages(newestId);
   }, [newestId, runtime]);
-  return useMemo(() => trailingQuestion(messages), [messages]);
+  return useMemo(() => {
+    const lastUser = messages.findLast((message) => message.role === "user");
+    if (!teamKnowledge && lastUser && isShareText(messageText(lastUser))) return null;
+    return trailingQuestion(messages);
+  }, [messages, teamKnowledge]);
 }
 
 /** Quiet pills after the project and visibility pills: the project's commands; a pick puts it in the composer. */
@@ -332,13 +338,13 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
           </button>
         }
       />
-      {props.personal ? null : (
+      {props.personal || !backend.capabilities.teamKnowledge ? null : (
         <a href={href({ name: "project-members", projectId: project.id })} className={PILL} aria-label={text.pills.visibility(label)} data-testid="project-visibility">
           {project.visibility === "team" ? <Users strokeWidth={1.5} aria-hidden="true" /> : <User strokeWidth={1.5} aria-hidden="true" />}
           <span className="truncate">{label}</span>
         </a>
       )}
-      {props.personal || !backend.capabilities.brains || brains.isLoading ? null : (
+      {props.personal || !backend.capabilities.brains || !backend.capabilities.teamKnowledge || brains.isLoading ? null : (
         <a
           href={href({ name: "project-settings", projectId: project.id, group: "brein" })}
           className={PILL}

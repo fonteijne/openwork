@@ -60,6 +60,7 @@ function useMergeWithAi(projectId: string) {
  */
 export function BrainAttentionCard(props: { projectId: string; /** Off on the Brein tab itself. */ link?: boolean; className?: string }) {
   const brain = useBrain(props.projectId);
+  const { remotePersonalStorage } = useBackend().capabilities;
   const { busy, run, brains } = useBrainAction(props.projectId);
   const merge = useMergeWithAi(props.projectId);
   const startChat = useStartChat(props.projectId);
@@ -104,7 +105,7 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
 
   // Issue 23: only a guarded git error takes "Herstellen"; a content error takes "Opnieuw proberen",
   // which checks the notes again and shares once they pass (a shared layer: updates).
-  const recovery = brainRecovery(status);
+  const recovery = status.kind === "personal" && !remotePersonalStorage ? null : brainRecovery(status);
   const recover =
     recovery === "repair"
       ? () => void run("repair", () => brains.repair(props.projectId), copy.brain.attention.repairing)

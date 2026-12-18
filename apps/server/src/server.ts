@@ -117,7 +117,7 @@ import { registerFileRoutes } from "./routes/files.js";
 import { registerOperationRoutes } from "./routes/operations.js";
 import { addRoute, matchRoute, type AuthMode, type RequestContext, type Route } from "./routes/registry.js";
 import { registerSessionGroupRoutes } from "./routes/session-groups.js";
-import { addDownstreamRoutes, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
+import { addDownstreamRoutes, assertDownstreamEngineWorkspace, loadDownstreamServerHooks, startDownstreamServerHooks } from "./downstream-hooks.js";
 import { registerWorkspaceDefaultModelRoutes } from "./routes/workspace-default-model.js";
 import { createNativeClaudeImportEngine, registerClaudeImportRoutes } from "./routes/claude-import.js";
 import { registerUiControlRoutes } from "./routes/ui-control.js";
@@ -973,6 +973,7 @@ export async function startServer(
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
           await anonymousInference.assertTaskAccess(request, mount.restPath);
           const workspace = await resolveWorkspaceWithoutBootstrap(config, mount.workspaceId);
+          await assertDownstreamEngineWorkspace(workspace);
           const ownership = assertWorkspaceOwnsProxiedSessionRead(config, workspace, request.method, mount.restPath, false,
             request.method === "GET" || request.method === "HEAD" ? request.signal : undefined);
           proxyService = "opencode";
@@ -1029,6 +1030,7 @@ export async function startServer(
           await managedDesktopPolicy(config).assertRequest(request, mount.restPath, true);
           await anonymousInference.assertTaskAccess(request, mount.restPath);
           const workspace = await resolveWorkspaceWithoutBootstrap(config, mount.workspaceId);
+          await assertDownstreamEngineWorkspace(workspace);
           const connection = engineV2Preview.connection();
           if (!connection) {
             return finalize(jsonResponse({ error: "engine_v2_preview_not_running" }, 503));
@@ -1057,6 +1059,7 @@ export async function startServer(
             // A turn uses the connections that are ready; MCP upkeep runs in
             // the background and the engine adds tools as connections finish.
             prepareExecution: async (directory) => {
+              if (directory !== workspace.path) await assertDownstreamEngineWorkspace({ id: workspace.id, path: directory });
               engineV2Preview.warmWorkspace(workspace.id, directory);
               await engineV2Preview.ensureWorkspaceReady(directory);
             },

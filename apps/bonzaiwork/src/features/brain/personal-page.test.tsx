@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
-import type { Backend } from "~/backend/types";
+import { keys } from "~/backend/queries";
+import type { Backend, BrainList } from "~/backend/types";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
@@ -35,8 +36,9 @@ async function until(check: () => boolean, timeoutMs = 8000) {
   }
 }
 
-async function render(backend: Backend) {
+async function render(backend: Backend, cachedBrains?: BrainList) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (cachedBrains) client.setQueryData(keys.brains, cachedBrains);
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -94,6 +96,21 @@ describe("Mijn agent (besluit C5, A32)", { timeout: 30_000 }, () => {
     act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
     await settle(300);
     expect(textOf()).toContain("git@gitlab.com:bonzai-demo/mijn-agent.git");
+  });
+
+  it("keeps local history but hides cached remote state when own storage is local only", async () => {
+    window.history.replaceState({}, "", "/?brein=conflict");
+    const backend = demo();
+    const cached = await backend.brains.list();
+    await render({ ...backend, capabilities: { ...backend.capabilities, remotePersonalStorage: false } }, cached);
+    expect(document.querySelector('[data-testid="brain-state"]')?.getAttribute("data-state")).toBe("local_only");
+    expect(textOf()).toContain(copy.brain.privateRepoNone);
+    expect(textOf()).toContain(copy.brain.history.title);
+    expect(document.querySelector('[data-testid="brain-conflict"]')).toBeNull();
+    expect(document.querySelector('[data-testid="private-repo-link"]')).toBeNull();
+    expect(document.querySelector('[data-testid="private-repo-open"]')).toBeNull();
+    act(() => document.querySelector<HTMLElement>('[data-testid="brain-technical"]')?.click());
+    expect(textOf()).not.toContain("git@");
   });
 
   it("zegt bij een werkwijze die niet meegaat naar je andere apparaten waarom (A30)", async () => {

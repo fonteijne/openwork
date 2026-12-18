@@ -1,9 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { BookOpen, Ellipsis, FolderOpen, Lock, Plus } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useBrain, useBrains, useProjects, useProposals, useStatus } from "~/backend/queries";
+import { useBrain, useBrains, useProjectFiles, useProjects, useProposals, useStatus } from "~/backend/queries";
 import type { Brain, Project, RemoteCheck } from "~/backend/types";
 import { OpenFolderButton } from "~/components/open-folder-button";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
@@ -52,8 +51,7 @@ function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) 
 
 /** Preferences the AI follows in every project: the file itself. */
 function PreferencesSection(props: { brain: Brain }) {
-  const backend = useBackend();
-  const files = useQuery({ queryKey: keys.files(props.brain.projectId), queryFn: () => backend.config.files(props.brain.projectId), staleTime: 15_000 });
+  const files = useProjectFiles(props.brain.projectId);
   const [preview, setPreview] = useState<string | null>(null);
   const hasPreferences = (files.data ?? []).some((file) => file.path === PREFERENCES);
   return (
@@ -126,7 +124,7 @@ function PrivateRepoRow(props: { brain: Brain; readOnly: boolean }) {
         <div className="border-b border-border py-3" data-testid="private-repo-panel">
           <div className="rounded-2xl bg-muted/70 p-4">
             <p className="mb-3 text-sm text-foreground">{copy.brain.privateRepoLinkNote}</p>
-            <BrainLinkField check={check} onCheck={setCheck} label={copy.brain.privateRepoLabel} placeholder={copy.brain.privateRepoPlaceholder} disabled={props.readOnly || busy !== null} autoFocus />
+            <BrainLinkField kind="personal" check={check} onCheck={setCheck} label={copy.brain.privateRepoLabel} placeholder={copy.brain.privateRepoPlaceholder} disabled={props.readOnly || busy !== null} autoFocus />
             <div className="mt-3 flex items-center gap-2">
               <Button
                 variant="primary"
@@ -245,12 +243,12 @@ function PersonalBrain(props: { brain: Brain; project: Project | null; readOnly:
       {backend.capabilities.harness ? <SkillsSection personalId={brain.projectId} readOnly={props.readOnly} /> : null}
       <HistorySection projectId={brain.projectId} readOnly={props.readOnly} restorable />
       <BrainSection title={copy.brain.personal.privacy}>
-        <PrivateRepoRow brain={brain} readOnly={props.readOnly} />
+        {backend.capabilities.remotePersonalStorage ? <PrivateRepoRow brain={brain} readOnly={props.readOnly} /> : <Row label={copy.brain.privateRepo} value={copy.brain.privateRepoNone} />}
       </BrainSection>
       <Disclosure label={copy.brain.technical.title} panelClassName="ps-0" testId="brain-technical">
         <div className="border-t border-border">
           <Row label={copy.brain.technical.folder} value={<code className="font-mono text-xs">{brain.path}</code>} action={<OpenFolderButton path={brain.path} />} />
-          {brain.status.remote ? <Row label={copy.brain.technical.address} value={<code className="font-mono text-xs">{brain.status.remote}</code>} /> : null}
+          {backend.capabilities.remotePersonalStorage && brain.status.remote ? <Row label={copy.brain.technical.address} value={<code className="font-mono text-xs">{brain.status.remote}</code>} /> : null}
         </div>
       </Disclosure>
     </>

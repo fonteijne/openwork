@@ -8,7 +8,8 @@ import { createLiveBackend, isUpstreamStarter } from "./index";
 let desktopHome: string | null = null;
 vi.mock("./desktop", async (importOriginal) => ({ ...(await importOriginal<typeof import("./desktop")>()), homeDirectory: async () => desktopHome }));
 
-type Call = { method: string; path: string; body: unknown; host: boolean };
+type Call = { method: string; path: string; search: string; body: unknown; host: boolean };
+type CapabilityResponse = { payload: unknown; status?: number } | "offline";
 
 const AGENT = "/Users/jij/BonzaiWork/Mijn agent";
 
@@ -17,6 +18,9 @@ function server(
   options: {
     refuse?: { status: number; code: string; message: string };
     brains?: boolean;
+    capabilities?: CapabilityResponse;
+    personal?: boolean;
+    prepareBlocked?: boolean;
     /** What the werkmap's catalogue holds, and what the shared-layer route answers (a status refuses it). */
     files?: { own: { path: string; size: number; mtimeMs: number }[]; shared: { path: string; bytes: number; updatedAt: number }[] | number };
   } = {},
@@ -29,11 +33,21 @@ function server(
     const method = init?.method ?? "GET";
     const headers = new Headers(init?.headers);
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
-    calls.push({ method, path: url.pathname, body, host: headers.has("X-OpenWork-Host-Token") });
+    calls.push({ method, path: url.pathname, search: url.search, body, host: headers.has("X-OpenWork-Host-Token") });
     const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
     const path = url.pathname;
     if (options.brains === false && path.startsWith("/bonzaiwork/brains")) return json({}, 404);
-    if (path === "/bonzaiwork/brains" && method === "GET") return json({ brains: layers.map((workspaceId) => ({ workspaceId, path: `/state/shared/${workspaceId}`, status: { state: "synced", kind: "shared", remote: "git@gitlab.com:team/brein.git" } })) });
+    if (path === "/bonzaiwork/brains/capabilities") {
+      if (options.capabilities === "offline") throw new Error("No connection");
+      return options.capabilities ? json(options.capabilities.payload, options.capabilities.status) : json({ teamKnowledge: true, remotePersonalStorage: true });
+    }
+    if (path === "/bonzaiwork/brains" && method === "GET") return json({ brains: [
+      ...(options.personal ? [{ workspaceId: "personal", path: AGENT, status: { state: "conflict", kind: "personal", remote: "git@example.test:backup/notes.git", conflictFiles: ["note.md"] } }] : []),
+      ...layers.map((workspaceId) => ({ workspaceId, path: `/state/shared/${workspaceId}`, status: { state: "synced", kind: "shared", remote: "git@gitlab.com:team/brein.git" } })),
+    ] });
+    if (path === "/experimental/engine-v2-preview/status") return json({ running: true });
+    if (path === "/bonzaiwork/today/settings") return json({ settings: {} });
+    if (method === "POST" && path.endsWith("/pull") && options.prepareBlocked) return json({ code: "team_context_blocked" }, 503);
     if (path === "/bonzaiwork/brains/project-folder") {
       if (options.refuse) return json({ code: options.refuse.code, message: options.refuse.message, userMessage: options.refuse.message }, options.refuse.status);
       return json({ folderPath: `${AGENT}/10 Projects/${body?.name}` });
@@ -84,6 +98,85 @@ afterEach(() => vi.unstubAllGlobals());
 
 const input = (name: string, extra: { instructions?: string | null; description?: string | null } = {}) => ({
   name, description: extra.description ?? null, color: "jade" as const, icon: "folder" as const, instructions: extra.instructions ?? null, defaultModel: null,
+});
+
+describe("live: release capabilities", () => {
+  it.each([
+    { payload: {}, status: 404 },
+    { payload: { teamKnowledge: true, remotePersonalStorage: "true" } },
+    { payload: { remotePersonalStorage: true } },
+    "offline",
+  ] satisfies CapabilityResponse[])("fails closed without a usable capabilities response (%j)", async (capabilities) => {
+    const fake = server({ capabilities });
+    const backend = await createLiveBackend();
+    expect(backend.capabilities).toMatchObject({ brains: true, today: true, sharing: false, teamKnowledge: false, remotePersonalStorage: false });
+    expect(fake.calls).toContainEqual(expect.objectContaining({ path: "/bonzaiwork/brains/capabilities", method: "GET" }));
+    fake.calls.length = 0;
+    await expect(backend.brains.prepare("local", "session")).resolves.toMatchObject({ status: null });
+    await expect(backend.brains.shares()).resolves.toEqual([]);
+    await expect(backend.brains.addShared("local", "git@example.test:team/notes.git")).rejects.toMatchObject({ code: "unsupported" });
+    expect(fake.calls).toEqual([]);
+  });
+
+  it("keeps local file and history reads and never calls team or private-remote routes in personal-only mode", async () => {
+    const fake = server({
+      capabilities: { payload: { teamKnowledge: false, remotePersonalStorage: false } }, personal: true,
+      files: { own: [{ path: "local.md", size: 4, mtimeMs: 1 }, { path: "_gedeeld/team.md", size: 3, mtimeMs: 2 }], shared: [{ path: "team.md", bytes: 4, updatedAt: 2 }] },
+    });
+    const backend = await createLiveBackend();
+    const project = await backend.projects.create(input("Local project"));
+    fake.setLayers([project.id]);
+    fake.calls.length = 0;
+    const listed = await backend.brains.list();
+    expect(listed.brains.map((brain) => brain.projectId)).toEqual(["personal"]);
+    expect(listed.brains[0]?.status).toMatchObject({ state: "local_only", remote: null, conflictFiles: [] });
+    await expect(backend.config.files(project.id)).resolves.toMatchObject([{ path: "local.md", layer: "own" }]);
+    await backend.brains.history(project.id);
+    expect(fake.calls).toContainEqual(expect.objectContaining({ path: `/bonzaiwork/brains/${project.id}/history`, search: "?layer=own" }));
+    fake.calls.length = 0;
+    await expect(backend.brains.history(project.id, "shared")).resolves.toEqual([]);
+    await expect(backend.brains.reads(project.id)).resolves.toEqual([]);
+    const actions = [
+      backend.brains.attachRemote("personal", "git@example.test:backup/notes.git"),
+      backend.brains.repair("personal"),
+      backend.brains.prepare("personal", ""),
+      backend.brains.share("personal"),
+      backend.brains.decideShare("share_old", "accept", "old"),
+      backend.brains.decide("share_old", "accept", null),
+      backend.today.shareTodo("old-todo", "old"),
+      backend.config.readFile(project.id, "_gedeeld/team.md", null),
+      backend.chats.send(project.id, "session", { model: { id: "model", effort: null }, agent: null, text: "  /SHARE notes", command: null, attachments: [], skills: [] }),
+    ];
+    await Promise.all(actions.map((action) => expect(action).rejects.toMatchObject({ code: "unsupported" })));
+    expect(fake.calls).toEqual([]);
+    await backend.projects.remove(project.id);
+    expect(fake.calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/workspaces/${project.id}`]);
+  });
+
+  it("keeps team linking available with private remote storage off, and passes the kind to both routes", async () => {
+    const fake = server({ capabilities: { payload: { teamKnowledge: true, remotePersonalStorage: false } } });
+    const backend = await createLiveBackend();
+    expect(backend.capabilities).toMatchObject({ teamKnowledge: true, remotePersonalStorage: false, sharing: false });
+    const url = "git@example.test:notes/repo.git";
+    const fingerprints = ["key"];
+    await expect(backend.brains.checkRemote(url, "personal")).rejects.toMatchObject({ code: "unsupported" });
+    await expect(backend.brains.trustHost(url, fingerprints, "personal")).rejects.toMatchObject({ code: "unsupported" });
+    await backend.brains.checkRemote(url, "shared");
+    await backend.brains.trustHost(url, fingerprints, "shared");
+    expect(fake.calls.filter((call) => /\/(check-remote|trust-host)$/.test(call.path)).map((call) => call.body)).toEqual([
+      { url, kind: "shared" }, { url, fingerprints, kind: "shared" },
+    ]);
+  });
+
+  it("stops a send before it reaches the engine when local context preparation is blocked", async () => {
+    const fake = server({ capabilities: { payload: { teamKnowledge: false, remotePersonalStorage: false } }, prepareBlocked: true });
+    const backend = await createLiveBackend();
+    const project = await backend.projects.create(input("Local project"));
+    fake.calls.length = 0;
+    await expect(backend.chats.send(project.id, "session", { model: { id: "model", effort: null }, agent: null, text: "Write a note", command: null, attachments: [], skills: [] })).rejects.toMatchObject({ code: "team_context_blocked" });
+    expect(fake.calls).toContainEqual(expect.objectContaining({ path: `/bonzaiwork/brains/${project.id}/pull`, method: "POST", body: { sessionId: "session" } }));
+    expect(fake.calls.some((call) => call.path.includes("/opencode2/"))).toBe(false);
+  });
 });
 
 describe("live: een project is een werkmap in Mijn agent", () => {

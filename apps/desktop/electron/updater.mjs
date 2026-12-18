@@ -334,6 +334,11 @@ export function registerUpdaterIpc({
   // and the renderer must not be able to check for, stage, or install updates.
   assertActivation = () => {},
 }) {
+  // Downstream installers without an update channel must not register recovery
+  // IPC or initialize the upstream updater with its public feed.
+  if (env.OPENWORK_DISABLE_UPDATER === "1") {
+    return { ensureAutoUpdater: async () => null, holdInstallForSessionEnd: () => {} };
+  }
   let autoUpdaterInstance = null;
   let autoUpdaterLoadPromise = null;
   let checkedUpdateVersion = null;

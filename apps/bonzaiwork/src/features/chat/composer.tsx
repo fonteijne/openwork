@@ -2,6 +2,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 import { Popover } from "@base-ui/react/popover";
 import { ArrowUp, BookOpen, FileText, LoaderCircle, Lock, Mic, Paperclip, Plus, Slash, Square, X } from "lucide-react";
 
+import { useBackend } from "~/backend/context";
+import { isShareInput } from "~/backend/knowledge";
 import { useComposerEntries, useProjectFiles } from "~/backend/queries";
 import type { Attachment, ComposerEntry, Model, ModelChoice, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
@@ -79,6 +81,7 @@ export const Composer = forwardRef<
     onPark?: (text: string) => Promise<boolean>;
   }
 >(function Composer(props, ref) {
+  const { teamKnowledge } = useBackend().capabilities;
   const files = useProjectFiles(props.project.id);
   // `/delen` needs team knowledge: without it the command shows with a lock and the way to add it (A40, P4); on
   // Mijn agent, which shares with nobody, it is not offered at all.
@@ -219,7 +222,8 @@ export const Composer = forwardRef<
   const inert = Boolean(props.blocked) || waiting;
   // A lone "@" (the mention button pressed, nothing picked) is not a message yet.
   const words = text.replace(/(^|\s)@(?=\s|$)/g, "$1").trim();
-  const canSend = (words.length > 0 || command !== null) && Boolean(props.model) && !props.blocked && !waiting && !sending;
+  const sharingOff = !teamKnowledge && isShareInput({ command, text, skills });
+  const canSend = !sharingOff && (words.length > 0 || command !== null) && Boolean(props.model) && !props.blocked && !waiting && !sending;
   const clear = () => {
     setText("");
     setCaret(0);
@@ -237,6 +241,7 @@ export const Composer = forwardRef<
   const submit = async (picked?: ComposerSubmit) => {
     if (picked ? !props.model || props.blocked || waiting || sending : !canSend) return;
     const input: ComposerSubmit = picked ?? { text: text.trim(), attachments, command, skills };
+    if (!teamKnowledge && isShareInput(input)) return;
     setSending(true);
     // Keep the person's words in view while the engine takes them (P11): in
     // the chat as a pending message, or here until the chat exists. They come

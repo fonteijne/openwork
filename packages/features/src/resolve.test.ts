@@ -21,12 +21,16 @@ import {
 const base: FeatureContext = { deployment: "cloud", locks: {}, rollouts: {}, overrides: {} }
 const featureDocs = (feature: FeatureDefinition) => feature.docs
 
-test("without stored state, every feature follows its registry default", () => {
+test("without stored state, every available feature follows its registry default", () => {
   for (const key of FEATURE_KEYS) {
-    const resolved = resolveFeature(key, base)
-    assert.equal(resolved.enabled, FEATURES[key].default)
-    assert.equal(resolved.source, "everyone")
-    assert.equal(resolved.overrideApplies, true)
+    const feature: FeatureDefinition = FEATURES[key]
+    for (const deployment of ["cloud", "self_hosted"] satisfies FeatureContext["deployment"][]) {
+      const available = feature.deployments.includes(deployment)
+      const resolved = resolveFeature(key, { ...base, deployment })
+      assert.equal(resolved.enabled, available && feature.default, `${deployment}: ${key}`)
+      assert.equal(resolved.source, available ? "everyone" : "unavailable")
+      assert.equal(resolved.overrideApplies, available)
+    }
   }
 })
 

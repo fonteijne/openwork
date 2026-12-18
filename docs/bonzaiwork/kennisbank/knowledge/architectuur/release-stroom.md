@@ -7,7 +7,7 @@ sources:
   - id: readme
     resource: ../references/readme.md
     title: BonzaiWork README
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # Releasestroom
@@ -42,6 +42,12 @@ niet op `main`. Raakt een wijziging alleen documentatie, dan slaan de jobs over
 
 `git push origin <geteste-sha>:main` (alleen fast-forward). De release notes onder "Volgende release"
 in `release-notes.md` gaan mee met de build.[^readme]
+
+## De eerste build
+
+De eerste BonzaiWork-installer bevat geen updatefeed en zet ook de updater van de OpenWork-schil uit.
+Installeren en vervangen gaat handmatig. Teamkennis staat standaard uit en My agent bewaart zijn geschiedenis op het apparaat.
+Zie [Eerste release alleen persoonlijk](../besluiten/platform/eerste-release-persoonlijk.md).
 
 ## Besluiten
 

@@ -48,8 +48,8 @@ export type AppStatus = {
 };
 
 /**
- * What this backend can do today. Live mode discovers the §7 routes; screens
- * keep a control visible with its reason when a capability is off (P4).
+ * What this backend can do today. Live mode discovers the §7 routes.
+ * Where a feature is part of the installation, permissions can still lock its controls (P4).
  */
 export type Capabilities = {
   routines: boolean;
@@ -67,8 +67,12 @@ export type Capabilities = {
   notifications: boolean;
   /** Skills and commands for every project can be edited (not only read). */
   globalConfig: boolean;
-  /** Brains: projects that are shared git repositories, and the personal brain (§7.5). */
+  /** Local My agent, project folders and history. */
   brains: boolean;
+  /** Shared knowledge layers, cross-project reads and sharing selected notes or tasks. */
+  teamKnowledge: boolean;
+  /** Linking and syncing My agent to the person's own online storage. */
+  remotePersonalStorage: boolean;
   /** The personal agent on Vandaag: to-dos, deadlines, mail (docs/bonzaiwork/persoonlijke-agent-plan.md). */
   today: boolean;
   /** Recorded meetings ("Opnames") with transcript and report. */
@@ -923,9 +927,9 @@ export interface Backend {
   brains: {
     list(): Promise<BrainList>;
     /** Checks the link and access before cloning ("Verbinding testen"). */
-    checkRemote(url: string): Promise<RemoteCheck>;
+    checkRemote(url: string, kind: BrainKind): Promise<RemoteCheck>;
     /** Stores an unknown host after the user compared its fingerprint. */
-    trustHost(url: string, fingerprints: string[]): Promise<void>;
+    trustHost(url: string, fingerprints: string[], kind: BrainKind): Promise<void>;
     /**
      * G96: trusts the new key of the server of a brain whose status is `host_changed`, with exactly the `offered` the
      * app showed. Errors: brain_not_found, invalid_body.

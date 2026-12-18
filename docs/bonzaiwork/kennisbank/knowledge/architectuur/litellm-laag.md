@@ -11,7 +11,10 @@ sources:
   - id: referentie
     resource: ../references/referentie.md
     title: "Referentie: de opdracht"
-generated: {by: claude-opus-5-5, at: 2026-11-17T10:25:24.816Z}
+  - id: code
+    resource: ../../../../../packages/bonzaiwork-litellm/src/proxy.ts
+    title: "proxy.ts (listLiteLLMEfforts)"
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # LiteLLM-laag
@@ -48,8 +51,20 @@ koppeling wordt per sessie gecachet; een `baseURL` per workspace is niet nodig.[
   dat.[^readme]
 - De store staat in hetzelfde proces als de server; keys gaan niet via IPC, en nooit naar config, env,
   logs of foutmeldingen. LiteLLM-fouten worden vóór doorgifte opgeschoond.[^readme]
-- Twee `KeyResolver`s: per gebruiker en per workspace; de build kiest met `BONZAIWORK_KEY_MODE`.[^readme]
-- Modellen komen uit `GET /v1/models` met de gekoppelde key.[^readme]
+- Twee `KeyResolver`s: per gebruiker en per workspace; de build kiest met `BONZAIWORK_KEY_MODE`, en een andere
+  waarde laat de build stoppen.[^readme]
+- Modellen komen uit `GET /v1/models` met de gekoppelde key. Elke key houdt zijn eigen lijst; de engine krijgt de
+  modellen van alle keys samen.[^readme]
+
+## Effort-standen
+
+Naast `/v1/models` leest de server met dezelfde key `GET /model_group/info`: per model de standen die LiteLLM kent
+(`supported_reasoning_efforts`, van `none` tot `max`). Elk model krijgt in de engine precies die standen als
+varianten (`{ reasoningEffort: <stand> }`), een model zonder standen een lege lijst, zodat de engine er zelf geen
+verzint. De engine stuurt de gekozen stand als `reasoning_effort`; de loopback-route geeft de body ongewijzigd door.
+Mislukt die lezing (een LiteLLM die de modelinfo aan zo'n key weigert), dan blijven de modellen werken, zonder
+effort-knop. De e2e in `packages/bonzaiwork-litellm/e2e/` bewijst het tegen de echte v2-engine; de engine geeft een
+chat zelf een naam met een eigen verzoek op de laagste stand van het model.[^code]
 
 ## Besluiten
 
@@ -58,7 +73,9 @@ koppeling wordt per sessie gecachet; een `baseURL` per workspace is niet nodig.[
 - [Keys in de OS-keychain, injectie in de proxy](../besluiten/platform/keys-keychain-proxy.md)
 - [Key per gebruiker of per project](../besluiten/platform/key-per-gebruiker-of-project.md)
 - [Claude Code-integratie niet met een eigen route weigeren](../besluiten/platform/claude-agent-niet-weigeren.md)
-- [Voorkeursmodellen in de build](../besluiten/functies/voorkeursmodellen.md)
+- [Alle modellen van de key per project, sterren en Auto als standaard](../besluiten/functies/voorkeursmodellen.md)
+- [De effort-standen komen uit LiteLLM](../besluiten/functies/effort-standen-uit-litellm.md)
 
 [^readme]: README, "Hoe het in elkaar zit", "Verificatie" en "Bevindingen voor werkstroom C".
+[^code]: `packages/bonzaiwork-litellm/src/proxy.ts` (`listLiteLLMEfforts`), `packages/bonzaiwork-policy/src/index.ts` (`liteLLMProviderEntry`) en `e2e/engine.e2e.ts` (punt 7).
 [^referentie]: Referentie §2 (E4, E5).

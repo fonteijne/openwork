@@ -36,6 +36,7 @@ const RUN_MODES: readonly RunMode[] = ["default", "approve", "run-everything"];
 export function ToegangGroup(props: { project: Project }) {
   // Mijn agent reads every project already and has no folder of its own outside them: those rows are a project's (A19).
   const personal = usePersonalBrain()?.projectId === props.project.id;
+  const { teamKnowledge } = useBackend().capabilities;
   return (
     <div className="flex flex-col gap-8">
       <KeySection project={props.project} />
@@ -43,7 +44,7 @@ export function ToegangGroup(props: { project: Project }) {
       <RunModeSection projectId={props.project.id} />
       {personal ? null : <FoldersSection projectId={props.project.id} />}
       <ConnectionsSection projectId={props.project.id} />
-      {personal ? null : <ReadsSection projectId={props.project.id} />}
+      {!personal && teamKnowledge ? <ReadsSection projectId={props.project.id} /> : null}
     </div>
   );
 }

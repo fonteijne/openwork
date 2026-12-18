@@ -116,7 +116,7 @@ export async function callTodayTool(service: TodayService, name: string, args: J
       const found = await service.scan();
       const today = localDate(Date.now());
       const mine = rankTodos(found.todos, { today, planTop: [] }).map((entry) => entry.todo);
-      const backlog = yes("alles") ? found.todos.filter((todo) => !todo.done && !todo.mine && !todo.owner) : [];
+      const backlog = yes("alles") ? found.todos.filter((todo) => todo.layer === "shared" && !todo.done && !todo.mine && !todo.owner) : [];
       const line = (todo: (typeof mine)[number]) => `- ${todo.id} · ${todo.text}${todo.due ? ` · ${todo.dueKind === "waiting" ? "wacht op, tot" : "datum"} ${todo.due}` : ""} · ${todo.brainName}${todo.owner ? ` · @${todo.owner}` : ""} · ${todo.path} · ${todo.layer === "shared" ? "team" : "eigen"}`;
       if (!mine.length && !backlog.length) return ok("Er staan geen open taken.");
       return ok([`Vandaag is ${today}. Open taken van de gebruiker (${mine.length}):`, ...mine.slice(0, 80).map(line), ...(backlog.length ? ["", `Van het team, zonder eigenaar (${backlog.length}):`, ...backlog.slice(0, 40).map(line)] : [])].join("\n"));
@@ -135,7 +135,7 @@ export async function callTodayTool(service: TodayService, name: string, args: J
       }
       const todo = await service.add({ text: text("tekst"), projectId, owner: text("eigenaar") || null, due: text("datum") || null, dueKind: yes("wacht_op") ? "waiting" : "deadline" });
       const project = projects.find((entry) => entry.id === todo.projectId);
-      return ok(`Taak ${todo.id} staat in de eigen lijst van ${project?.name ?? "Mijn agent"} (${todo.path}). Alleen de gebruiker ziet hem; delen met het team doet de gebruiker in de app.`);
+      return ok(`Taak ${todo.id} staat in de eigen lijst van ${project?.name ?? "Mijn agent"} (${todo.path}). Alleen de gebruiker ziet hem${service.teamKnowledge ? "; delen met het team doet de gebruiker in de app" : ""}.`);
     }
     case "taak_afvinken": {
       const todo = await service.setDone(text("id"), true, "ai");
@@ -220,7 +220,13 @@ export async function handleTodayMcp(request: Request, token: string, service: T
     } else if (method === "ping") {
       answers.push(rpc(id, {}));
     } else if (method === "tools/list") {
-      answers.push(rpc(id, { tools: TODAY_TOOLS }));
+      const descriptions: Record<string, string> = {
+        taken_lijst: "De open taken van de gebruiker in de eigen lijsten, in volgorde van urgentie, met id, brein, eigenaar en datum.",
+        taak_toevoegen: "Zet een taak in de eigen lijst van de gebruiker (taken.md), in het genoemde of huidige project, anders in het persoonlijke brein.",
+        taak_afvinken: "Vink een eigen taak af. Alleen als de gebruiker dat vraagt of als je de taak aantoonbaar zelf hebt afgerond.",
+        belofte_voorstellen: "Stel een belofte met een datum voor die je in een mail vond. De gebruiker beslist op een kaart; zet de belofte nooit zelf als taak.",
+      };
+      answers.push(rpc(id, { tools: service.teamKnowledge ? TODAY_TOOLS : TODAY_TOOLS.map((tool) => ({ ...tool, description: descriptions[tool.name] ?? tool.description })) }));
     } else if (method === "tools/call") {
       const name = typeof paramRecord.name === "string" ? paramRecord.name : "";
       const args: Json = typeof paramRecord.arguments === "object" && paramRecord.arguments !== null ? Object.fromEntries(Object.entries(paramRecord.arguments)) : {};

@@ -257,13 +257,14 @@ function Feed(props: { project: Project }) {
  * used to live in the Details column.
  */
 export function UpdatesTab(props: { project: Project }) {
+  const { teamKnowledge } = useBackend().capabilities;
   const brain = useBrain(props.project.id);
   return (
     <main className="min-h-0 flex-1 overflow-y-auto" aria-label={text.title} data-testid="project-updates">
       <div className={cn(PROJECT_COLUMN, "grid gap-x-12 pt-6 pb-16 @4xl:grid-cols-[minmax(0,1fr)_20rem]")}>
         <div className="min-w-0 @4xl:order-2">
           <RoutinesSection project={props.project} />
-          {brain ? (
+          {teamKnowledge && brain ? (
             <ProjectSection title={text.brain} testId="details-brain">
               <BrainLine projectId={props.project.id} />
             </ProjectSection>

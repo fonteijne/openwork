@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
-import type { Backend, Project } from "~/backend/types";
+import { keys } from "~/backend/queries";
+import type { Backend, ComposerEntry, Project } from "~/backend/types";
 import { copy } from "~/copy";
 
 import { Composer, type ComposerSubmit } from "./composer";
@@ -43,11 +44,16 @@ async function until(check: () => boolean, ms = 3000) {
   }
 }
 
-async function mount(projectId: string, onSubmit: (input: ComposerSubmit) => Promise<boolean>) {
-  const backend: Backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
+async function mount(projectId: string, onSubmit: (input: ComposerSubmit) => Promise<boolean>, teamKnowledge = true) {
+  const backend: Backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false, teamKnowledge });
   const project = (await backend.projects.list()).find((entry: Project) => entry.id === projectId);
   if (!project) throw new Error("geen project");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (!teamKnowledge) client.setQueryData<ComposerEntry[]>(keys.entries(projectId), [
+    { kind: "command", name: "delen", description: null },
+    { kind: "command", name: "share", description: null },
+    { kind: "skill", name: "cached-team-method", description: null },
+  ]);
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -96,6 +102,22 @@ describe("/delen in het invoerveld", () => {
     await until(() => option("capture") !== undefined);
     expect(option("delen")).toBeUndefined();
     expect(option("share")).toBeUndefined();
+  });
+
+  it("keeps personal methods but cannot send a share alias or reuse the old team catalog", async () => {
+    const onSubmit = vi.fn(async () => true);
+    await mount("p-offertes", onSubmit, false);
+    type("/");
+    await until(() => option("capture") !== undefined);
+    expect(option("delen")).toBeUndefined();
+    expect(option("share")).toBeUndefined();
+    expect(option("cached-team-method")).toBeUndefined();
+    const enter = (field: HTMLTextAreaElement) => act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    enter(type("/delen"));
+    enter(type("/share selected notes"));
+    expect(onSubmit).not.toHaveBeenCalled();
+    enter(type("Write a note"));
+    expect(onSubmit).toHaveBeenCalledWith({ text: "Write a note", attachments: [], command: null, skills: [] });
   });
 
   it("verstuurt /delen met één keer kiezen, zonder tweede Enter (A51)", async () => {

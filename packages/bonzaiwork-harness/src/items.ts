@@ -24,7 +24,13 @@ export type HarnessItem = {
  * A second name for a file of the harness (alias → source, paths under `harness/`): one text, two commands (`/share`
  * is `/delen`, delen-op-verzoek fase 5). Only the source is on disk.
  */
-export const HARNESS_ALIASES: ReadonlyMap<string, string> = new Map([["commands/share.md", "commands/delen.md"]]);
+const SHARE_COMMAND = "commands/delen.md";
+export const HARNESS_ALIASES: ReadonlyMap<string, string> = new Map([["commands/share.md", SHARE_COMMAND]]);
+
+export function isTeamHarnessItem(item: Pick<HarnessItem, "kind" | "name">): boolean {
+  const path = `commands/${item.name.toLowerCase()}.md`;
+  return item.kind === "command" && (HARNESS_ALIASES.get(path) ?? path) === SHARE_COMMAND;
+}
 
 /**
  * The `description:` in the head of a file (between the first two lines `---`): the rest of that line, trimmed, with

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -9,7 +9,7 @@ import { PROJECTS_FOLDER, SHARED_FOLDER, type TeamAction, type TeamActionResult,
 import { createRoutinesHooks } from "../../bonzaiwork-routines/src/index.ts";
 import { createMs365 } from "../src/connectors.ts";
 import { TODAY_TOOLS } from "../src/mcp.ts";
-import { createTodayHooks, type TodayHooks, type TodayHost } from "../src/hooks.ts";
+import { createTodayHooks, type TodayHooks, type TodayHost, type TodayOptions } from "../src/hooks.ts";
 import { readView } from "../src/read.ts";
 import { TEAM_TODO_REFUSAL } from "../src/service.ts";
 import type { Todo, TodayView } from "../src/types.ts";
@@ -27,6 +27,7 @@ const ALFA_TODOS = "# Taken\n\n- [ ] Offerte voorbereiden 📅 2026-11-16\n";
 
 let root: string;
 let hooks: TodayHooks;
+let restartToday: (teamKnowledge: boolean) => Promise<void>;
 let routines: ReturnType<typeof createRoutinesHooks>;
 let changed: string[];
 let mcpEntries: Array<Record<string, Record<string, unknown> | null>>;
@@ -128,7 +129,7 @@ beforeEach(async () => {
   // The planner waits on its own clock for the brain tools, so its clock has to run.
   const started = Date.now();
   routines = createRoutinesHooks({ stateDirectory: join(root, "state"), now: () => NOW + (Date.now() - started), tickMs: 3_600_000, mcpWaitMs: 1 });
-  hooks = createTodayHooks({
+  const options: TodayOptions = {
     stateDirectory: join(root, "state"), now: () => clock, timezone: "Europe/Amsterdam", environment, reconcileEveryMs: 3_600_000, permissionPollMs: 3_600_000,
     routines,
     brains: {
@@ -164,7 +165,13 @@ beforeEach(async () => {
       },
     },
     ms365: createMs365({ command: () => `node ${fixture("fake-ms365.mjs")}`, environment }),
-  });
+  };
+  restartToday = async (teamKnowledge) => {
+    hooks.stop();
+    hooks = createTodayHooks({ ...options, brains: options.brains && { ...options.brains, teamKnowledge } });
+    await hooks.start(host);
+  };
+  hooks = createTodayHooks(options);
   await routines.start(host);
   await hooks.start(host);
 });
@@ -176,6 +183,71 @@ afterEach(async () => {
 });
 
 const enable = (patch: Record<string, unknown> = {}) => call("PUT", "/bonzaiwork/today/settings", { enabled: true, ...patch });
+
+test("team knowledge off hides old Today state and refuses old IDs without affecting personal tasks", async () => {
+  await enable();
+  const team = await todoNamed("Offerte sturen");
+  const another = await todoNamed("Notulen delen");
+  const own = await todoNamed("Offerte voorbereiden");
+  await hooks.service.setDone(team.id, true);
+  await hooks.service.startFocus(another.id, "ses_alfa");
+  await hooks.service.proposePlan([another.id, own.id], [
+    { start: "10:00", end: "11:00", label: "Team plan", todoId: another.id },
+    { start: "11:00", end: "12:00", label: "Own plan", todoId: own.id },
+  ]);
+  await hooks.service.proposeCommitment({ text: "Commitment with unknown note provenance", who: "mine", person: null, due: null, source: "notes", sourceId: "note", brain: "Alfa", link: null });
+  const cardKey = (await view()).items.find((entry) => entry.kind === "commitment")?.key;
+  if (!cardKey) throw new Error("missing old commitment");
+  const teamNotes = await read("alfa/taken.md");
+  const shareCount = shares.length;
+  const saved = await read("state/today.json");
+  await write("mijn/10 Projects/Alfa/_gedeeld/taken.md", "- [ ] Do not index shared-shaped notes\n");
+  await restartToday(false);
+  const current = await view();
+  expect(current.done).toEqual([]);
+  expect(current.focus).toBeNull();
+  expect(current.items).toEqual([]);
+  expect(current.plan).toBeNull();
+  await expect(hooks.service.approvePlan()).rejects.toMatchObject({ code: "feature_disabled" });
+  await expect(hooks.service.dropPlan()).rejects.toMatchObject({ code: "feature_disabled" });
+  await expect(hooks.service.proposePlan([own.id], [])).rejects.toMatchObject({ code: "feature_disabled" });
+  expect(current.cleanup.every((entry) => entry.brainKind === "personal")).toBe(true);
+  expect(current.counts.backlog).toBe(0);
+  expect(JSON.stringify(await call("GET", "/bonzaiwork/today/todos"))).not.toMatch(/Offerte sturen|Notulen delen|Do not index/);
+  const listed = await tool("taken_lijst", { alles: true });
+  expect(listed.text).toContain(own.text);
+  expect(listed.text).not.toMatch(/Offerte sturen|Notulen delen|Do not index/);
+  expect((await tool("taak_afvinken", { id: another.id })).isError).toBe(true);
+  expect((await call("POST", `/bonzaiwork/today/todos/${team.id}/done`, { done: false })).status).toBe(404);
+  expect((await call("POST", `/bonzaiwork/today/todos/${another.id}/skip`)).status).toBe(404);
+  expect((await call("POST", "/bonzaiwork/today/focus", { todoId: another.id })).status).toBe(404);
+  expect((await call("POST", "/bonzaiwork/today/cleanup", { brainId: "ws-alfa" })).status).toBe(404);
+  expect((await call("POST", "/bonzaiwork/today/items/accept", { key: cardKey })).status).toBe(404);
+  for (const method of ["GET", "POST"]) {
+    expect(await call(method, `/bonzaiwork/today/todos/${own.id}/share`)).toMatchObject({ status: 404, body: { code: "feature_disabled" } });
+  }
+  await expect(hooks.service.shareTodo(own.id, "some version")).rejects.toMatchObject({ code: "feature_disabled" });
+  expect((await hooks.service.projects()).find((entry) => entry.id === "ws-alfa")?.shared).toBe(false);
+  expect(routines.systemRoutines("agent.").every((round) => !round.brains.length && !round.prompt.includes("breinen_lijst"))).toBe(true);
+  expect(shares.length).toBe(shareCount);
+  expect(await read("alfa/taken.md")).toBe(teamNotes);
+  expect(await read("state/today.json")).toBe(saved);
+
+  await hooks.service.setDone(own.id, true);
+  expect((await view()).done).toEqual([expect.objectContaining({ todoId: own.id, layer: "own" })]);
+  const personalList = join(root, "mijn", PROJECTS_FOLDER, "Alfa", "taken.md");
+  await rm(personalList);
+  await symlink(join(root, "alfa", "taken.md"), personalList);
+  const refused = await call("POST", "/bonzaiwork/today/todos", { projectId: "ws-alfa", text: "Must not land in the team list" });
+  expect(refused).toMatchObject({ status: 409, body: { code: "unsafe_note" } });
+  expect(await read("alfa/taken.md")).toBe(teamNotes);
+
+  await restartToday(true);
+  expect((await view()).done.some((entry) => entry.todoId === team.id)).toBe(true);
+  expect((await view()).focus?.todoId).toBe(another.id);
+  expect((await view()).plan).toMatchObject({ approved: false, top: [another.id, own.id] });
+  expect((await view()).items.some((entry) => entry.key === cardKey)).toBe(true);
+});
 
 describe("uit tot je het aanzet (T10)", () => {
   test("uit: geen tools in de engine, geen rondes, Vandaag zoals het was", async () => {

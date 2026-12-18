@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Ban, Check, ShieldQuestion } from "lucide-react";
-import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
+import { isShareQuestion } from "~/backend/knowledge";
 import type { PermissionReply, PermissionRequest, QuestionField, QuestionRequest } from "~/backend/types";
 import { Button, type ButtonVariant } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
@@ -313,7 +313,7 @@ export function QuestionCard(props: QuestionCardProps) {
     void run(() => backend.interactions.replyQuestion(props.projectId, request.chatId, request.id, answers), true);
   };
   // The question of `/delen` (A43): "Niet delen", esc counts at once, and the chat keeps saying nothing went.
-  const sharing = request.fields.some((field) => field.title === SHARE_QUESTION_HEADER);
+  const sharing = isShareQuestion(request);
   const skip = () =>
     void run(async () => {
       await backend.interactions.rejectQuestion(props.projectId, request.chatId, request.id);

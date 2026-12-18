@@ -741,6 +741,26 @@
               ],
               "description": "Outlook attachments: Agents read the files attached to Outlook messages and create Outlook drafts and replies with workspace files attached, after the member approves each draft. Drafts are never sent. Renders DEN_FEATURE_OUTLOOK_ATTACHMENTS."
             },
+            "bonzaiworkTeamKnowledge": {
+              "enum": [
+                "",
+                "true",
+                "false",
+                true,
+                false
+              ],
+              "description": "BonzaiWork team knowledge: Projects can receive team notes and share selected notes after approval. Off: projects use local notes only. Renders DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE."
+            },
+            "bonzaiworkPersonalRemote": {
+              "enum": [
+                "",
+                "true",
+                "false",
+                true,
+                false
+              ],
+              "description": "BonzaiWork remote personal storage: My agent can sync its notes to a private repository. Off: the notes and their history stay on this computer. Renders DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE."
+            },
             "gatewayDashboard": {
               "enum": [
                 "",

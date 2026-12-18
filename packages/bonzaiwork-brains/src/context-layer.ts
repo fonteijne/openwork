@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
-import { resolveWorkspaceOpencodeConfigPath } from "@openwork/paths";
+import { resolveWorkspaceOpencodeConfigPath, workspaceOpencodeConfigCandidates } from "@openwork/paths";
 // The ESM build: bundled with `bun build --target node` (server-hooks.js), the package's UMD main loses `./impl/*`.
 import { findNodeAtLocation, getNodeValue, parseTree, type Node, type ParseError } from "jsonc-parser/lib/esm/main.js";
 
@@ -88,7 +88,8 @@ type Wanted = { instructions: string[]; skills: string[]; commands: Record<strin
 const NOTHING: Wanted = { instructions: [], skills: [], commands: {} };
 
 /** A path through `_gedeeld`: our entry of `instructions`, and never a skill (the engine would read it from the clone). */
-const throughLink = (entry: unknown): boolean => typeof entry === "string" && (entry.startsWith(`${SHARED_FOLDER}/`) || entry.startsWith(`${SHARED_FOLDER}\\`));
+const throughLink = (entry: unknown): boolean => typeof entry === "string"
+  && entry.replace(/\\/g, "/").replace(/^\.\/+/, "").split("/")[0]?.toLowerCase() === SHARED_FOLDER;
 
 /** An entry of `skills` that is ours: a copy in `<stateDir>/context`, or a path through `_gedeeld` (which goes, whoever wrote it). */
 const ourSkill = (entry: unknown, contextRoot: string, platform: NodeJS.Platform): boolean =>
@@ -255,7 +256,6 @@ type Scan = { instructions: string[]; skills: CheckedSkill[]; commands: Record<s
 async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log): Promise<Scan> {
   const skipped: SkippedItem[] = [];
   const skills = new Map<string, CheckedSkill>();
-  const commands = new Map<string, ConfigCommand>();
   const dot = join(clone, ".opencode");
   const openDot = await realFolder(dot);
   if (!openDot && await lstat(dot).catch(() => null)) log("warn", "the shared layer's .opencode is not a folder; no skills or commands", {});
@@ -277,6 +277,25 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
     }
   }
 
+  // Only the AGENTS.md at the clone's root, a regular text file within the limit. The engine reads it as plain text (no head).
+  const agents = join(clone, "AGENTS.md");
+  const agentsInfo = await lstat(agents).catch(() => null);
+  let instructions: string[] = [];
+  if (agentsInfo?.isFile() && agentsInfo.size <= CONTEXT_LAYER_LIMITS.instructionsBytes && isText(await readFile(agents))) {
+    instructions = [`${SHARED_FOLDER}/AGENTS.md`];
+  } else if (agentsInfo) {
+    log("info", "the shared layer's AGENTS.md is not given as instructions", { link: agentsInfo.isSymbolicLink(), bytes: agentsInfo.size });
+  }
+
+  const commands = await scanCommands(clone, reserved, log, skipped);
+  return { instructions, skills: [...skills.values()].sort((a, b) => a.name.localeCompare(b.name)), commands, skipped };
+}
+
+/** Also used to recognise workspace commands installed before they had an ownership marker. */
+async function scanCommands(clone: string, reserved: ReadonlySet<string>, log: Log, skipped: SkippedItem[]): Promise<Record<string, ConfigCommand>> {
+  const commands = new Map<string, ConfigCommand>();
+  const dot = join(clone, ".opencode");
+  const openDot = await realFolder(clone) && await realFolder(dot);
   for (const container of ["commands", "command"]) {
     const base = join(dot, container);
     if (!openDot || !(await realFolder(base))) {
@@ -294,24 +313,7 @@ async function scanClone(clone: string, reserved: ReadonlySet<string>, log: Log)
       else skipped.push({ kind: "command", name, reason: checked.reason });
     }
   }
-
-  // Only the AGENTS.md at the clone's root, a regular text file within the limit. The engine reads it as plain text (no head).
-  const agents = join(clone, "AGENTS.md");
-  const agentsInfo = await lstat(agents).catch(() => null);
-  let instructions: string[] = [];
-  if (agentsInfo?.isFile() && agentsInfo.size <= CONTEXT_LAYER_LIMITS.instructionsBytes && isText(await readFile(agents))) {
-    instructions = [`${SHARED_FOLDER}/AGENTS.md`];
-  } else if (agentsInfo) {
-    log("info", "the shared layer's AGENTS.md is not given as instructions", { link: agentsInfo.isSymbolicLink(), bytes: agentsInfo.size });
-  }
-
-  const commandNames = [...commands.keys()].sort();
-  return {
-    instructions,
-    skills: [...skills.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    commands: Object.fromEntries(commandNames.map((name): [string, ConfigCommand] => [name, commands.get(name) ?? { template: "" }])),
-    skipped,
-  };
+  return Object.fromEntries([...commands.entries()].sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /** Where the copies of a layer's skills are: `<contextRoot>/<layer>/skills`. */
@@ -424,7 +426,7 @@ const jsonText = (value: unknown): string => JSON.stringify(value, null, 2).repl
  * The three keys in the config upstream uses for the werkmap (the first of `opencode.jsonc`,
  * `opencode.json`, `.opencode/opencode.jsonc`, `.opencode/opencode.json` that exists, else
  * `opencode.jsonc`). `instructions` keeps the user's own entries (any not through `_gedeeld/`),
- * `skills` too (any not in `contextRoot` and not through `_gedeeld/`); `commands` is the server's.
+ * `skills` too (any not in `contextRoot` and not through `_gedeeld/`); `commands` keeps entries the app did not add.
  * Only our entries are touched, in the text itself (ronde 3, C4): ours go out with the separator
  * that came with them, new ones go after the last entry; a key we add goes after the last key, and
  * one that has nothing left goes. So linking and unlinking give an existing file back byte for byte,
@@ -433,9 +435,19 @@ const jsonText = (value: unknown): string => JSON.stringify(value, null, 2).repl
  * file. "invalid": not JSONC, not an object, a link, or `instructions`/`skills` that are not a list:
  * nothing is written.
  */
-async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, layer: string, platform: NodeJS.Platform, log: Log): Promise<"ok" | "invalid"> {
-  const file = resolveWorkspaceOpencodeConfigPath(werkmap);
-  const info = await lstat(file).catch(() => null);
+type DetachingConfig = {
+  file: string;
+  /** The earlier config may have no marker; the link or its own team references identify it. */
+  legacyFile: boolean;
+  unmarkedTeamConfig?: boolean;
+  relativeReferences: boolean;
+  roots: readonly string[];
+  legacyCommands(): Promise<Record<string, ConfigCommand>>;
+};
+
+async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string, layer: string, platform: NodeJS.Platform, log: Log, detach?: DetachingConfig): Promise<"ok" | "invalid"> {
+  const file = detach?.file ?? resolveWorkspaceOpencodeConfigPath(werkmap);
+  const info = detach ? await lstatPresent(file) : await lstat(file).catch(() => null);
   if (info && (info.isSymbolicLink() || !info.isFile())) {
     log("warn", "the werkmap's config is not a regular file; the shared layer's keys are not written", { file });
     return "invalid";
@@ -449,14 +461,14 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
     if (wanted.skills.length) content.skills = wanted.skills;
     if (Object.keys(wanted.commands).length) content.commands = wanted.commands;
     await replaceConfig(file, `${JSON.stringify(content, null, 2)}\n`, 0o644);
-    await saveConfigState(contextRoot, layer, { file, made: true, keys: Object.keys(content) });
+    await saveConfigState(contextRoot, layer, { file, made: true, keys: Object.keys(content), commands: commandFingerprints(wanted.commands) });
     return "ok";
   }
   const state = await loadConfigState(contextRoot, layer, file);
   let text = current.trim() ? current : "{}";
   const errors: ParseError[] = [];
   const tree = parseTree(text, errors, PARSE);
-  if (errors.length || tree?.type !== "object") {
+  if (errors.length || tree?.type !== "object" || (detach && duplicateProperties(tree, ["instructions", "skills", "commands"]))) {
     log("warn", "the werkmap's config is not valid JSONC; the shared layer's keys are not written", { file });
     return "invalid";
   }
@@ -468,7 +480,14 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
     }
   }
   const root = (): Node => parseTree(text, [], PARSE) ?? tree;
-  const ours = { instructions: throughLink, skills: (entry: unknown) => ourSkill(entry, contextRoot, platform) };
+  const referencesTeam = (entry: unknown): boolean => typeof entry === "string" && Boolean(detach?.roots.some((folder) => folderContains(folder, resolve(werkmap, entry), platform)));
+  const relativeReference = (entry: unknown): boolean => (!detach || detach.relativeReferences) && throughLink(entry);
+  const ours = {
+    instructions: (entry: unknown) => relativeReference(entry) || referencesTeam(entry),
+    skills: (entry: unknown) => relativeReference(entry) || referencesTeam(entry) || (!detach && ourSkill(entry, contextRoot, platform)),
+  };
+  const managedReferences = ["instructions", "skills"].some((key) =>
+    findNodeAtLocation(tree, [key])?.children?.some((entry) => (key === "skills" ? ours.skills : ours.instructions)(getNodeValue(entry))));
   for (const key of ["instructions", "skills"] as const) {
     const list = findNodeAtLocation(root(), [key]);
     const entries = list?.children?.map(getNodeValue) ?? [];
@@ -499,22 +518,67 @@ async function writeConfig(werkmap: string, wanted: Wanted, contextRoot: string,
       }
     }
   }
+  const commandNode = findNodeAtLocation(root(), ["commands"]);
+  const entries = commandNode?.type === "object" ? commandNode.children ?? [] : [];
+  if (detach && commandNode && (duplicateProperties(commandNode) || (state.commands && Object.keys(state.commands).length && commandNode.type !== "object"))) return "invalid";
+  const managedCommands = new Map(Object.entries(state.commands ?? {}));
+  // An established legacy file may have had its whole commands object written by the app.
+  // Without that evidence, only a command from the known clone is a candidate for removal.
+  const legacyFile = managedReferences || state.keys.includes("commands") || state.legacy || detach?.legacyFile;
+  if (state.commands === null && (legacyFile || (detach?.unmarkedTeamConfig && entries.length))) {
+    const legacy = detach && entries.length ? await detach.legacyCommands() : null;
+    if (legacyFile && detach && commandNode && commandNode.type !== "object") return "invalid";
+    for (const entry of entries) {
+      const name: unknown = entry.children?.[0]?.value;
+      if (typeof name !== "string") continue;
+      const known = commandFingerprint(legacy?.[name]);
+      if (!legacyFile && !known) continue;
+      const fingerprint = commandFingerprint(getNodeValue(entry.children?.[1] ?? entry));
+      if (detach && (!fingerprint || fingerprint !== known)) return "invalid";
+      managedCommands.set(name, fingerprint ?? "");
+    }
+    // The previous writer always removed this key on detach if it had written commands in it.
+    if (legacyFile && managedCommands.size && !state.keys.includes("commands")) state.keys.push("commands");
+  }
+  for (const entry of [...entries].reverse()) {
+    const name: unknown = entry.children?.[0]?.value;
+    if (typeof name !== "string" || !managedCommands.has(name)) continue;
+    const value = commandFingerprint(getNodeValue(entry.children?.[1] ?? entry));
+    if (value !== managedCommands.get(name) && (detach || state.commands !== null)) {
+      if (detach) return "invalid"; // A changed managed command may still contain team text. Do not overwrite it.
+      continue;
+    }
+    if (value && value === commandFingerprint(wanted.commands[name])) continue;
+    const top = root();
+    const object = findNodeAtLocation(top, ["commands"]);
+    const property = findNodeAtLocation(top, ["commands", name])?.parent;
+    if (object && property) text = removeChild(text, object, property);
+    managedCommands.delete(name);
+  }
+  for (const [name, command] of Object.entries(wanted.commands)) {
+    const top = root();
+    const commands = findNodeAtLocation(top, ["commands"]);
+    if (commands && (commands.type !== "object" || findNodeAtLocation(top, ["commands", name]))) continue;
+    if (commands) text = appendChild(text, commands, `${JSON.stringify(name)}: ${jsonText(command)}`);
+    else {
+      text = appendChild(text, top, `"commands": ${jsonText({ [name]: command })}`);
+      state.keys = [...new Set([...state.keys, "commands"])];
+    }
+    managedCommands.set(name, commandFingerprint(command) ?? "");
+  }
   const top = root();
   const commands = findNodeAtLocation(top, ["commands"]);
-  const next = Object.keys(wanted.commands).length ? wanted.commands : undefined;
-  if (JSON.stringify(commands ? getNodeValue(commands) : undefined) !== JSON.stringify(next)) {
-    if (commands?.parent) text = removeChild(text, top, commands.parent);
-    if (next) text = appendChild(text, root(), `"commands": ${jsonText(next)}`);
+  if (commands?.type === "object" && !commands.children?.length && commands.parent && state.keys.includes("commands")) {
+    text = removeChild(text, top, commands.parent);
+    state.keys = state.keys.filter((name) => name !== "commands");
   }
-  if (text === current) return "ok";
-  // A file the server made, with nothing in it any more: it goes again.
-  if (!root().children?.length && state.made) {
-    await unlink(file);
-    await saveConfigState(contextRoot, layer, { file, made: false, keys: [] });
-    return "ok";
+  state.commands = Object.fromEntries(managedCommands);
+  if (text !== current) {
+    // A file the server made, with nothing in it any more: it goes again. Do not remove a user's comments.
+    if (!root().children?.length && state.made && !/\/\/|\/\*/.test(text)) await unlink(file);
+    else await replaceConfig(file, text, info ? info.mode & 0o777 : 0o644);
   }
-  await replaceConfig(file, text, info ? info.mode & 0o777 : 0o644);
-  await saveConfigState(contextRoot, layer, state);
+  if (!detach) await saveConfigState(contextRoot, layer, state);
   return "ok";
 }
 
@@ -536,27 +600,58 @@ async function replaceConfig(file: string, content: string, mode: number): Promi
  * the file, whether the server made it, and the keys it added. Only those go again when nothing of
  * ours is left in them; a key or file that was there before stays, empty or not.
  */
-type ConfigState = { file: string; made: boolean; keys: string[] };
+type ConfigState = { file: string; made: boolean; keys: string[]; commands: Record<string, string> | null; legacy?: boolean };
+
+/** A fingerprint means ownership of the exact text, not of a user's edit to it. */
+function commandFingerprint(value: unknown): string | null {
+  if (!isRecord(value) || typeof value.template !== "string" || Object.keys(value).some((key) => key !== "template" && key !== "description")) return null;
+  return createHash("sha256").update(JSON.stringify([value.template, value.description])).digest("hex");
+}
+
+function commandFingerprints(commands: Wanted["commands"]): Record<string, string> {
+  return Object.fromEntries(Object.entries(commands).map(([name, command]) => [name, commandFingerprint(command) ?? ""]));
+}
+
+function duplicateProperties(node: Node, watched?: readonly string[]): boolean {
+  const seen = new Set<string>();
+  return (node.children ?? []).some((child) => {
+    const key: unknown = child.children?.[0]?.value;
+    if (typeof key !== "string" || (watched && !watched.includes(key))) return false;
+    if (seen.has(key)) return true;
+    seen.add(key);
+    return false;
+  });
+}
+
+async function readConfigState(contextRoot: string, layer: string): Promise<Record<string, unknown> | null> {
+  const raw = await readPlainFile(join(contextRoot, layer), ["config.json"]);
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw.toString("utf8"));
+    return isRecord(parsed) ? parsed : null;
+  } catch { return null; }
+}
 
 async function loadConfigState(contextRoot: string, layer: string, file: string): Promise<ConfigState> {
-  const raw = (await readPlainFile(join(contextRoot, layer), ["config.json"]))?.toString("utf8") ?? "";
-  let parsed: unknown = null;
-  try { parsed = raw ? JSON.parse(raw) : null; } catch { parsed = null; }
-  if (!isRecord(parsed) || parsed.file !== file) return { file, made: false, keys: [] };
+  const parsed = await readConfigState(contextRoot, layer);
+  if (!parsed || parsed.file !== file) return { file, made: false, keys: [], commands: null };
   const keys = Array.isArray(parsed.keys) ? parsed.keys.filter((key): key is string => typeof key === "string") : [];
-  return { file, made: parsed.made === true, keys };
+  const commands = isRecord(parsed.commands)
+    ? Object.fromEntries(Object.entries(parsed.commands).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : null;
+  return { file, made: parsed.made === true, keys, commands, ...(parsed.legacy === true ? { legacy: true } : {}) };
 }
 
 async function saveConfigState(contextRoot: string, layer: string, state: ConfigState): Promise<void> {
   const folder = join(contextRoot, layer);
   const marker = join(folder, "config.json");
-  if (!state.made && !state.keys.length) {
+  if (!state.made && !state.legacy && !state.keys.length && !Object.keys(state.commands ?? {}).length) {
     if ((await lstat(marker).catch(() => null))?.isFile()) await unlink(marker);
     return;
   }
   await mkdir(contextRoot, { recursive: true }).catch(() => undefined);
   if (!(await lstat(contextRoot).catch(() => null))?.isDirectory() || await ownFolder(folder) !== "ok") return;
-  await replaceFile(folder, "config.json", Buffer.from(`${JSON.stringify(state)}\n`, "utf8"));
+  const bytes = Buffer.from(`${JSON.stringify(state)}\n`, "utf8");
+  if (!(await readPlainFile(folder, ["config.json"]))?.equals(bytes)) await replaceFile(folder, "config.json", bytes);
 }
 
 /**
@@ -632,10 +727,117 @@ export async function syncContextLayer(input: {
   const scan = await scanClone(clone, input.reserved, log);
   for (const item of scan.skipped) log("info", "an item of the shared layer is not used", { ...item });
   const skills = await writeCopies(contextRoot, layer, scan.skills, log);
+  // If config precedence changed, clear the original file before recording ownership of the new one.
+  const selected = resolveWorkspaceOpencodeConfigPath(werkmap);
+  const previous = (await readConfigState(contextRoot, layer))?.file;
+  if (typeof previous === "string" && previous !== selected && workspaceOpencodeConfigCandidates(werkmap).includes(previous)) {
+    const older = await writeConfig(werkmap, NOTHING, contextRoot, layer, platform, log, {
+      file: previous, legacyFile: true, relativeReferences: true, roots: [sharedRoot, contextRoot], legacyCommands: async () => scan.commands,
+    });
+    if (older !== "ok") return result("blocked", "config_invalid", scan.skipped);
+  }
   const written = await config({ instructions: scan.instructions, skills: skills.map((name) => join(skillCopies(contextRoot, layer), name)), commands: scan.commands });
   await pruneCopies(contextRoot, layer, skills);
   if (written === "invalid") return result("blocked", "config_invalid", scan.skipped);
   return { state: "linked", blockedBy: null, skills, commands: Object.keys(scan.commands), skipped: scan.skipped };
+}
+
+function missing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+const lstatPresent = (path: string) => lstat(path).catch((error: unknown) => {
+  if (missing(error)) return null;
+  throw error;
+});
+
+async function managedLinkTarget(link: string, roots: readonly string[], platform: NodeJS.Platform): Promise<string | null> {
+  if (!(await lstatPresent(link))?.isSymbolicLink()) return null;
+  const target = resolve(dirname(link), (await readlink(link)).replace(/^\\\\\?\\/, ""));
+  const managed = (path: string) => roots.some((root) => folderContains(root, path, platform));
+  if (managed(target)) return target; // A dangling app link still belongs to us.
+  const real = await realpath(link).catch((error: unknown) => {
+    if (missing(error)) return null;
+    throw error;
+  });
+  return real && managed(real) ? real : null;
+}
+
+/** Project paths from managed config markers, including a workspace no longer listed by the host. */
+export async function recordedContextFolders(contextRoot: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const entry of await readdir(contextRoot, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory() || !LAYER_ID.test(entry.name)) continue;
+    const file = (await readConfigState(contextRoot, entry.name))?.file;
+    if (typeof file !== "string" || !isAbsolute(file)) continue;
+    const containing = dirname(file);
+    const werkmap = basename(containing) === ".opencode" ? dirname(containing) : containing;
+    if (workspaceOpencodeConfigCandidates(werkmap).includes(file)) out.set(werkmap, entry.name);
+  }
+  return out;
+}
+
+/** Disables the installed context only, without touching the clone, registration or user's files. */
+export async function detachContextLayer(input: {
+  werkmap: string;
+  layer: string;
+  clone: string | null;
+  sharedRoot: string;
+  contextRoot: string;
+  platform: NodeJS.Platform;
+  log?: Log;
+}): Promise<boolean> {
+  const { werkmap, platform, sharedRoot, contextRoot, clone } = input;
+  const log = input.log ?? (() => {});
+  const folder = await lstatPresent(werkmap);
+  if (!folder) return true;
+  if (!folder.isDirectory()) return !clone; // Never rewrite through a workspace symlink.
+  const paths = [...new Set([sharedRoot, contextRoot, ...(clone ? [clone] : [])])];
+  const realPaths = await Promise.all(paths.map((path) => realpath(path).catch((error: unknown) => {
+    if (missing(error)) return path;
+    throw error;
+  })));
+  const roots = [...paths, ...realPaths];
+  const link = join(werkmap, SHARED_FOLDER);
+  const target = await managedLinkTarget(link, roots, platform);
+  const layer = input.layer || (target ? basename(target) : "");
+  if (!LAYER_ID.test(layer)) return !target;
+  const configFiles = workspaceOpencodeConfigCandidates(werkmap);
+  const marker = await Promise.all(configFiles.map((file) => loadConfigState(contextRoot, layer, file)));
+  const recorded = marker.find((state) => state.made || state.legacy || state.keys.length || state.commands !== null);
+  if (!clone && !target && !recorded) return true; // Nothing installed by BonzaiWork in this workspace.
+  const legacyFile = target && !recorded ? resolveWorkspaceOpencodeConfigPath(werkmap) : recorded?.legacy ? recorded.file : null;
+  if (target) {
+    // Keep evidence for retries/restarts if the config does not come clean, but detach the link now.
+    if (legacyFile && !recorded) {
+      await saveConfigState(contextRoot, layer, { file: legacyFile, made: false, keys: [], commands: null, legacy: true });
+      if (!(await loadConfigState(contextRoot, layer, legacyFile)).legacy) return false;
+    }
+    if (await managedLinkTarget(link, roots, platform)) await unlink(link);
+  }
+  const legacyClone = clone ?? target;
+  let legacy: Promise<Record<string, ConfigCommand>> | undefined;
+  const legacyCommands = () => legacy ??= legacyClone ? scanCommands(legacyClone, new Set(), log, []) : Promise.resolve({});
+  const relativeReferences = Boolean(target) || !(await lstatPresent(link));
+  // An old command-only layer can leave commands without a marker when its
+  // link was already removed. Inspect every candidate in that case: config
+  // precedence may also have changed since it was written.
+  const unmarkedTeamConfig = Boolean(clone && !target && !recorded && relativeReferences);
+  const dot = await lstatPresent(join(werkmap, ".opencode"));
+  let detached = true;
+  for (const file of configFiles) {
+    if (dirname(file) !== werkmap && dot && !dot.isDirectory()) {
+      if (dot.isSymbolicLink()) detached = false; // The engine could load it; never write through it.
+      continue;
+    }
+    const status = await writeConfig(werkmap, NOTHING, contextRoot, layer, platform, log, { file, legacyFile: file === legacyFile, unmarkedTeamConfig, relativeReferences, roots, legacyCommands });
+    if (status !== "ok") detached = false;
+  }
+  if (!detached) return false; // Keep the marker for a retry and refuse engine access until then.
+  // The layer is paused, not removed. Keep its ownership marker so a second
+  // detach can still distinguish a local command from a team command of the same name.
+  if (target || recorded) await pruneCopies(contextRoot, layer, []);
+  return true;
 }
 
 type SharedLayerFile = { path: string; bytes: number; updatedAt: number };

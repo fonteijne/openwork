@@ -44,6 +44,8 @@ import { createDemoExtras, DEMO_DOCUMENTS } from "./extras";
 import { headingFromFileName, NO_SHARED_LAYER_TEXT, planReply, quoteDocument, type Step } from "./replies";
 import { createSeed, type DemoState } from "./seed";
 import { chatPreview } from "../preview";
+import { isShareCommand, isShareInput, isShareQuestion, isTeamPath, isTeamPermission, ownFilesOnly, visibleAttentionItems } from "../knowledge";
+import { knowledgeUnavailable, limitBrains, limitToday } from "../knowledge-backend";
 
 /**
  * The browser-only backend for development and design reviews. It
@@ -66,6 +68,8 @@ const CAPABILITIES: Capabilities = {
   notifications: false,
   globalConfig: true,
   brains: true,
+  teamKnowledge: true,
+  remotePersonalStorage: true,
   today: true,
   // Like the real app (A69): recordings, the team of a project and who sees it stay off, with the same lock,
   // until the server has them (besluit C3).
@@ -156,7 +160,7 @@ type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void
  * `engine=v2`: the desktop app's engine, which takes no run mode or extra folders. `auto=deels`: a key without two of
  * the four Bonzai models, so Auto is off.
  */
-export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean; partialAuto?: boolean };
+export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean; partialAuto?: boolean; teamKnowledge?: boolean; remotePersonalStorage?: boolean };
 
 export function readDemoOptions(search: string): DemoOptions {
   const params = new URLSearchParams(search);
@@ -169,10 +173,18 @@ export function readDemoOptions(search: string): DemoOptions {
     engineV2: params.get("engine") === "v2",
     noPreferred: preferred === "geen" || preferred === "none",
     partialAuto: params.get("auto") === "deels",
+    ...(params.get("teamKnowledge") === "0" ? { teamKnowledge: false } : {}),
+    ...(params.get("remotePersonalStorage") === "0" ? { remotePersonalStorage: false } : {}),
   };
 }
 
 export function createDemoBackend(options: DemoOptions): Backend & { reset(): void } {
+  const capabilities: Capabilities = {
+    ...CAPABILITIES,
+    teamKnowledge: options.teamKnowledge ?? CAPABILITIES.teamKnowledge,
+    remotePersonalStorage: options.remotePersonalStorage ?? CAPABILITIES.remotePersonalStorage,
+  };
+  const { teamKnowledge } = capabilities;
   const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
@@ -463,7 +475,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         hasConnection: (name) => (state.connections[chat.projectId] ?? []).some((entry) => entry.name === name && entry.enabled),
         projectName: state.projects.find((entry) => entry.id === chat.projectId)?.name ?? "Project",
         today: new Date().toISOString().slice(0, 10),
-        sharedLayer: brains.hasSharedLayer(chat.projectId),
+        sharedLayer: hasLayer(chat.projectId),
         personal: brains.isPersonal(chat.projectId),
         takenPath: (path) => brains.takenPath(chat.projectId, chat.id, path),
         chatTitle: chat.untitled ? null : chat.title,
@@ -651,7 +663,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     projectPath: (projectId) => state.projects.find((entry) => entry.id === projectId)?.path ?? null,
   });
 
-  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, async () => (await brains.list()).brains);
+  const visibleBrains = limitBrains(brains, capabilities);
+  const keepPersonal = (projectId: string) => keepPersonalProject(projectId, async () => (await visibleBrains.list()).brains);
+  const hasLayer = (projectId: string) => teamKnowledge && brains.hasSharedLayer(projectId);
+  const methodAvailable = (name: string) => teamKnowledge || !isShareCommand(name);
 
   // The to-dos know which projects have a shared layer and write the team's history through the brains (fase 6).
   const today = createDemoToday({
@@ -662,6 +677,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       state.projects
         .filter((project) => project.archivedAt === null)
         .map((project) => ({ id: project.id, name: project.name, folder: brains.projectFolder(project.id) })),
+    // Keep demo task ids stable between modes; the adapter filters and blocks the team actions below.
     team: { personalId: DEMO_BRAINS.personal, hasLayer: (projectId) => brains.hasSharedLayer(projectId), record: (projectId, kind, path) => brains.recordTeamAction(projectId, kind, path) },
   });
 
@@ -701,7 +717,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       }
     }
     // The brains keep their own state (demo/brains.ts): read them through the same calls screens use.
-    const [brainList, proposals, shares] = await Promise.all([brains.list().catch((): BrainList => ({ brains: [], storage: [] })), brains.proposals().catch(() => []), brains.shares().catch(() => [])]);
+    const [brainList, proposals, shares] = await Promise.all([visibleBrains.list().catch((): BrainList => ({ brains: [], storage: [] })), visibleBrains.proposals().catch(() => []), visibleBrains.shares().catch(() => [])]);
     for (const brain of brainList.brains) {
       const brainState = brain.status.state;
       if (!live.has(brain.projectId) || (brainState !== "conflict" && brainState !== "error")) continue;
@@ -710,7 +726,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     items.push(...shareAttention(shares, live, Date.now()));
-    return items;
+    return visibleAttentionItems(items, capabilities, brainList.brains);
   }
 
   // -------------------------------------------------------------------------
@@ -719,7 +735,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
   const backend: Backend & { reset(): void } = {
     mode: "demo",
-    capabilities: CAPABILITIES,
+    capabilities,
 
     reset() {
       for (const controller of running.values()) controller.abort();
@@ -845,7 +861,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         projectEntry(projectId);
         await keepPersonal(projectId);
         // The shared layer goes first, also one that is still being fetched; the werkmap stays on disk.
-        await brains.unregister(projectId);
+        if (teamKnowledge) await visibleBrains.unregister(projectId);
         state.projects = state.projects.filter((entry) => entry.id !== projectId);
         state.chats = state.chats.filter((chat) => chat.projectId !== projectId);
         state.routines = state.routines.filter((routine) => routine.projectId !== projectId);
@@ -934,6 +950,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         return clone(messagesOf(chatId));
       },
       async send(projectId, chatId, input: SendInput) {
+        if (!teamKnowledge && isShareInput(input)) throw knowledgeUnavailable();
         await latency("write");
         const chat = chatEntry(chatId);
         if (chat.revertMessageId) {
@@ -1084,9 +1101,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     interactions: {
       async permissions(projectId, chatId) {
         await latency();
-        return clone(state.permissions.filter((entry) => entry.chatId === chatId));
+        return clone(state.permissions.filter((entry) => entry.chatId === chatId && (teamKnowledge || !isTeamPermission(entry))));
       },
       async replyPermission(projectId, chatId, requestId, replyValue) {
+        if (!teamKnowledge && replyValue !== "reject" && state.permissions.some((entry) => entry.id === requestId && isTeamPermission(entry))) throw knowledgeUnavailable();
         await latency("write");
         const waiter = permissionWaiters.get(requestId);
         if (waiter) {
@@ -1123,9 +1141,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
       async questions(projectId, chatId) {
         await latency();
-        return clone(state.questions.filter((entry) => entry.chatId === chatId));
+        return clone(state.questions.filter((entry) => entry.chatId === chatId && (teamKnowledge || !isShareQuestion(entry))));
       },
       async replyQuestion(projectId, chatId, requestId, answers) {
+        if (!teamKnowledge && state.questions.some((entry) => entry.id === requestId && isShareQuestion(entry))) throw knowledgeUnavailable();
         await latency("write");
         const waiter = questionWaiters.get(requestId);
         if (waiter) {
@@ -1200,12 +1219,12 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const commands = [...(state.commands[projectId] ?? []), ...(state.commands.global ?? [])];
         const skills = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])];
         // The BonzaiWork-onderdelen (`/delen`, `/capture`, …) are in every project, like on the server.
-        const bundled = ((await brains.harness().catch(() => null))?.items ?? []).filter((item) => item.kind === "command" && !commands.some((command) => command.name === item.name));
+        const bundled = ((await visibleBrains.harness().catch(() => null))?.items ?? []).filter((item) => item.kind === "command" && !commands.some((command) => command.name === item.name));
         return [
           ...commands.map((command) => ({ name: command.name, description: command.description, kind: "command" as const })),
           ...bundled.map((item) => ({ name: item.name, description: item.description, kind: "command" as const })),
           ...skills.map((skill) => ({ name: skill.skill.name, description: skill.skill.description, kind: "skill" as const })),
-        ];
+        ].filter(({ name }) => methodAvailable(name));
       },
       async upload(projectId, file) {
         await latency("write");
@@ -1228,15 +1247,17 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
       async skills(projectId, scope) {
         await latency();
-        return clone((state.skills[scope === "global" ? "global" : projectId] ?? []).map((entry) => entry.skill));
+        return clone((state.skills[scope === "global" ? "global" : projectId] ?? []).map((entry) => entry.skill).filter(({ name }) => methodAvailable(name)));
       },
       async skill(projectId, name) {
+        if (!methodAvailable(name)) throw knowledgeUnavailable();
         await latency();
         const found = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])].find((entry) => entry.skill.name === name);
         if (!found) throw serverError("skill_not_found", 404);
         return clone(found);
       },
       async saveSkill(projectId, input) {
+        if (!methodAvailable(input.name)) throw knowledgeUnavailable();
         await latency("write");
         const scope = projectId === "global" ? "global" : "project";
         const list = (state.skills[projectId] ?? []).filter((entry) => entry.skill.name !== input.name);
@@ -1253,9 +1274,10 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
       async commands(projectId, scope) {
         await latency();
-        return clone(state.commands[scope === "global" ? "global" : projectId] ?? []);
+        return clone((state.commands[scope === "global" ? "global" : projectId] ?? []).filter(({ name }) => methodAvailable(name)));
       },
       async saveCommand(projectId, input) {
+        if (!methodAvailable(input.name)) throw knowledgeUnavailable();
         await latency("write");
         const bucket = input.scope === "global" ? "global" : projectId;
         const list = (state.commands[bucket] ?? []).filter((entry) => entry.name !== input.name);
@@ -1363,12 +1385,14 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
           return { path: `${PROJECTS_FOLDER}/${folder}/${folder}.md`, bytes: 320, updatedAt: entry.createdAt, layer: "own" as const };
         });
         const own = state.files[projectId] ?? [];
-        const shared = brains.sharedFiles(projectId);
-        return clone([...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path)), ...shared].sort((a, b) => a.path.localeCompare(b.path)));
+        const shared = teamKnowledge ? brains.sharedFiles(projectId) : [];
+        const listed = [...own, ...hubs.filter((hub) => !own.some((file) => file.path === hub.path)), ...shared].sort((a, b) => a.path.localeCompare(b.path));
+        return clone(teamKnowledge ? listed : ownFilesOnly(listed));
       },
       async readFile(projectId, path) {
+        if (!teamKnowledge && isTeamPath(path)) throw knowledgeUnavailable();
         await latency();
-        const sharedText = brains.sharedContent(projectId, path);
+        const sharedText = teamKnowledge ? brains.sharedContent(projectId, path) : null;
         if (sharedText !== null) return { path, content: sharedText, bytes: new TextEncoder().encode(sharedText).length, updatedAt: brains.sharedFiles(projectId).find((entry) => entry.path === path)?.updatedAt ?? null };
         const file = (state.files[projectId] ?? []).find((entry) => entry.path === path);
         const name = path.split("/").at(-1) ?? path;
@@ -1430,7 +1454,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
     },
 
-    brains,
+    brains: visibleBrains,
 
     settings: {
       async env() {
@@ -1468,7 +1492,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       },
     },
 
-    today,
+    today: limitToday(today, teamKnowledge),
 
     recordings: extras.recordings,
     members: extras.members,

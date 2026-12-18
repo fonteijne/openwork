@@ -72,15 +72,18 @@ const subscribe = (listener: () => void) => subscribeLocal(DECLINED_SHARES_PREFI
  * The declined proposals of a chat, following the storage: a "no" here or in another window, the
  * demo's reset, and the end of a line's time, which clears it from the storage too (Y10).
  */
-export function useDeclinedShares(projectId: string, chatId: string): readonly DeclinedShare[] {
-  const list = useSyncExternalStore(subscribe, () => shownDeclined(projectId, chatId));
+const noDeclined: readonly DeclinedShare[] = [];
+
+export function useDeclinedShares(projectId: string, chatId: string, enabled = true): readonly DeclinedShare[] {
+  const list = useSyncExternalStore(subscribe, () => enabled ? shownDeclined(projectId, chatId) : noDeclined);
   useEffect(() => {
+    if (!enabled) return;
     // Clears what expired before this chat was open; the write tells the subscribers.
     readDeclined(projectId, chatId);
     const first = Math.min(...list.map((entry) => entry.decidedAt));
     if (!Number.isFinite(first)) return;
     const timer = setTimeout(() => readDeclined(projectId, chatId), Math.max(0, first + SHARE_OUTCOME_VISIBLE_MS - Date.now()));
     return () => clearTimeout(timer);
-  }, [projectId, chatId, list]);
+  }, [projectId, chatId, list, enabled]);
   return list;
 }

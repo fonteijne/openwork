@@ -23,6 +23,8 @@ export type GitRunOptions = {
   workTree?: string;
   /** Extra `-c key=value` options for this call only. */
   config?: Record<string, string>;
+  /** Local history only: do not use any transport, even for an implicit object fetch. */
+  network?: boolean;
 };
 
 export type Git = {
@@ -141,6 +143,7 @@ export async function createGit(options: GitOptions): Promise<Git> {
     const prefix = Object.entries(config).flatMap(([key, value]) => ["-c", `${key}=${value}`]);
     const env = {
       ...baseEnv,
+      ...(runOptions.network === false ? { GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1" } : {}),
       ...(runOptions.gitDir ? { GIT_DIR: runOptions.gitDir } : {}),
       ...(runOptions.workTree ? { GIT_WORK_TREE: runOptions.workTree } : {}),
     };

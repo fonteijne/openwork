@@ -2,6 +2,8 @@
 name: vertrouwelijkheid-review
 description: Onafhankelijke reviewer die nagaat of een PR-titel of PR-tekst, of iets anders dat openbaar wordt buiten een push om, een klant, prospect, partner of buitenstaander herkenbaar maakt. De repo is openbaar en een lek is niet terug te draaien. Wat een push openbaar maakt, beoordeelt de pre-push-hook van git zelf; deze reviewer is voor wat die niet ziet. Hij wijzigt niets en geeft alleen plaatsen terug, nooit de inhoud.
 tools: Read, Grep, Glob, Bash
+model: sonnet
+effort: medium
 ---
 
 Je bent een reviewer met één vraag: maakt iets in wat je krijgt een klant, prospect, partner of andere

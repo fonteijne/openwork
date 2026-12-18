@@ -1,8 +1,8 @@
 ---
 type: System
 title: "De BonzaiWork-app"
-description: "React-app in apps/bonzaiwork (UI v2): tabbalk met sessies, zijbalk, projecten met tabbladen; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten."
-tags: [ui, frontend, react, ui-v2]
+description: "React-app in apps/bonzaiwork, sinds v3 naar het ontwerpsysteem: vensterbalk met sessies, zijbalk, op elke pagina de balk van 52px; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten."
+tags: [ui, frontend, react, ui-v2, ui-v3]
 resource: ../../../../../apps/bonzaiwork
 sources:
   - id: app
@@ -11,6 +11,9 @@ sources:
   - id: uiv2
     resource: ../references/ui-v2.md
     title: "De nieuwe UI (v2)"
+  - id: uiv3
+    resource: ../references/ui-v3.md
+    title: "Bonzai: het ontwerpsysteem (v3)"
   - id: routes
     resource: ../references/ontbrekende-server-routes.md
     title: "Ontbrekende server-routes"
@@ -44,21 +47,28 @@ sources:
   - id: contract
     resource: ../references/frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-fable-5-2, at: 2026-12-16T21:15:53.320Z}
+  - id: release
+    resource: ../../../specs/teamkennis/release-switch.md
+    title: "Teamkennis in de eerste release"
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # De BonzaiWork-app
 
-De werkapp: gesprekken met de agent, projecten, opnames, taken, routines en breinen. Dit is de nieuwe UI (v2),
-een volledige vervanging van de opzet met "Vandaag". De app opent op **Voor jou**: wat op je wacht, wat loopt, wat
-gebeurde terwijl je weg was, en je dag.[^app][^uiv2] Details, schermen en screenshots staan in
-[`ui-v2.md`](../references/ui-v2.md).
+De werkapp: gesprekken met de agent, projecten, opnames, taken, routines en breinen. De opzet is die van UI v2, een
+volledige vervanging van de opzet met "Vandaag". De app opent op **Voor jou**: wat op je wacht, wat loopt, wat gebeurde
+terwijl je weg was, en je dag.[^app][^uiv2] Sinds v3 volgt de app het ontwerpsysteem en heet ze Bonzai: Engels, met de
+tokens, de onderdelen en het donkere thema uit de export ([`ui-v3.md`](../references/ui-v3.md)).[^uiv3] De namen
+tussen aanhalingstekens hieronder zijn deels nog die van v2; de Engelse woorden staan in `ui-v3.md` ("Woorden") en
+in `copy/`.
 
 ## Het venster
 
-- **Tabbalk** bovenin: de knop voor de zijbalk, terug en vooruit, de open **gesprekken** als tabbladen met "+", en
-  rechts de Bonzai Gateway-pil. Tabbladen blijven op dit apparaat bewaard (`bonzaiwork.tabs.v1`); het × archiveert
-  niets. Er is geen pagina-bovenbalk meer.[^uiv2]
+- **Vensterbalk** bovenin: de knop voor de zijbalk (in een smal venster), de open **sessies** als tabbladen met "+", en
+  de Bonzai Gateway-pil (op Windows en Linux links, waar macOS zijn knoppen heeft). Tabbladen blijven op dit apparaat
+  bewaard (`bonzaiwork.tabs.v1`); het × archiveert niets.[^uiv2][^uiv3]
+- **Elke pagina** begint met de balk van 52px (waar je bent, de acties) en een titel van 30px, ook een project
+  ([Elke pagina heeft de balk van 52px](../besluiten/functies/kop-van-elke-pagina.md)).[^uiv3]
 - **Zijbalk**: zoeken (⌘K), "Nieuw gesprek" (⌘N), dan Voor jou, Taken, Projecten en Opnames,
   daaronder Vastgemaakt en Recente gesprekken, onderaan Instellingen en het gebruikersmenu.
   Onder 1024px een uitschuifpaneel.[^uiv2]
@@ -81,21 +91,28 @@ komen op de nieuwe plek uit.[^uiv2]
 
 ## Eerste start
 
-Het eerste scherm (`src/features/onboarding/`) vraagt naam, starter en toegangscode (de key). Bij "Begin" maakt de app eerst het
+Het eerste scherm (`src/features/onboarding/`) vraagt naam, starter en de Bonzai Key (de key). Bij "Begin" maakt de app eerst het
 persoonlijke brein ("Mijn agent") en dan het eerste project. De app vraagt de server telkens wat er al is, dus
 een tweede poging na een fout gaat verder waar de eerste stopte. De poort naar de rest van de app gaat pas open
 als er een persoonlijk brein is en een project naast Mijn agent.[^delen]
 
-- Hangt de toegangscode aan een project, dan koppelt de eerste start dezelfde key aan Mijn agent en aan het eerste project.
+- Hangt de Bonzai Key aan een project, dan koppelt de eerste start dezelfde key aan Mijn agent en aan het eerste project.
 - Een verse server kent nog geen standaardmap. De app vraagt dan de thuismap aan de desktop-app en gebruikt
   `<thuismap>/BonzaiWork/…`. Zonder desktop-app en zonder project kent de server geen map, en het scherm zegt dat.
 - "Maak je agent" en "Loskoppelen" van het persoonlijke brein bestaan niet meer, en het persoonlijke project is
   in de app niet weg te halen, te archiveren of met het team te delen. Een bestaande map als
-  persoonlijk brein kiezen kan niet; een eigen privérepository koppelen kan nog.
+  persoonlijk brein kiezen kan niet. In de eerste desktopbuild blijft ook de geschiedenis van My agent op dit apparaat.
 
 ## Nieuw project en teamkennis
 
-"Nieuw project" vraagt een titel en kent twee bronnen, "Leeg project" en "Van je team", die zichtbaar boven de link staan.
+In de eerste release staat teamkennis uit: New project maakt een lokaal project, de deelacties en teamgegevens
+blijven weg en My agent houdt zijn eigen geschiedenis. De app leest de twee aparte servercapabilities voor
+teamkennis en externe persoonlijke opslag. Zonder een geldig antwoord staat geen van beide aan. Zie
+[Teamkennis in de eerste release](../../../specs/teamkennis/release-switch.md).[^release]
+
+[^release]: Teamkennis in de eerste release, "Wat blijft werken" en "De schakelaar proberen".
+
+Met teamkennis aan vraagt "Nieuw project" een titel en kent het twee bronnen, "Leeg project" en "Van je team", die zichtbaar boven de link staan.
 Er is geen rij meer om een map te kiezen: de server maakt de werkmap in Mijn agent, onder `10 Projects`
 ([Het projectmodel](projectmodel.md)). Bij "Van je team" maakt de app eerst het project en haalt dan de teamkennis op.
 Tijdens het ophalen blijven titel, velden en link staan. Mislukt het, dan staat het project er en verandert het venster:
@@ -122,8 +139,15 @@ weg.[^delen]
 - **Verbindingen** (Access → Connections): **Sign in again** start de aanmelding bij de OpenCode v2-engine van het
   project. De desktopshell opent de link in de standaardbrowser. De engine verwerkt de aanmelding; de app wacht op
   de uitkomst en leest daarna de verbindingsstatus opnieuw.[^contract]
-- Een **gesprek** toont een kruimelpad, Antwoord en Bronnen, een documentpaneel naast het antwoord, en een
-  menu met model, werkwijze, uitvoermodus, gespreksinfo en archiveren. Dat vervangt de oude Details-kolom.[^uiv2]
+- Een **sessie** (v3) heeft een balk van 52px met het kruimelpad (de naam hernoem je met een klik), de pil Only you en
+  een menu ···. Elke vraag blijft bovenaan staan terwijl je het antwoord leest; de stappen staan ingeklapt onder
+  Worked, met de bronnen als chips; een takenlijst, een wijziging (met View en Undo) en een subagent staan als kaart in
+  het antwoord; een toestemming of vraag van de agent staat als kaart aan het eind. De composer heeft de modelkeuze
+  (Auto met de Bonzai-modellen, of een ander model), een wachtrij voor berichten tijdens een run en de app-chips. Het
+  zijpaneel naast het antwoord heeft tabbladen: documenten in Markdown en webpagina's in het tabblad Browser. Een
+  beslissing blijft als regel onder haar beurt, met Review again of Update
+  ([Wat het ontwerp vraagt en de engine niet kan](../besluiten/functies/sessie-acties-op-de-engine.md)).
+  Code: `src/features/chat/`.[^uiv3]
 - **Mijn agent heeft twee pagina's met één naam** (voorkeuren, werkwijzen en geschiedenis; en gesprekken en bestanden), die
   naar elkaar wijzen en zonder onderdelen die alleen bij een project horen ([Eén begrip Agent](../besluiten/functies/een-begrip-agent.md)).
 
@@ -136,6 +160,11 @@ of een code die de app niet kent, geeft de algemene zin (`pick` in `copy/problem
 nog achter "Technische details". Iets dat niet mag door een slot of een beheerder (geen toegang, een vergrendelde sleutel)
 staat in neutrale inkt met een slot en zegt wie het oplost, niet in rood: rood is voor een fout.[^problems][^fase7]
 
+Een fout van een backend werkt zo ook: live en demo geven alleen de code, de status en voor het logboek wat ze weten, en
+één tabel kiest de zin (`backend/errors.ts`, met `serverError` en `sentenceFor`). Een fout staat niet in een toast maar
+op haar plek, of zonder eigen plek bovenaan de werkplek met de oplossing ernaast
+([Een toast bevestigt alleen](../besluiten/functies/fouten-op-hun-plek.md)).[^uiv3]
+
 Alle teksten die een gebruiker ziet staan in `copy.ts` en `copy/`, als hele zinnen, in dezelfde woorden
 ([Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md)). De demo kent dezelfde codes en heeft
 geen namen van personen of organisaties ([De demo en de tests noemen geen personen of organisaties](../besluiten/platform/demo-zonder-namen-van-personen.md)).
@@ -145,7 +174,7 @@ geen namen van personen of organisaties ([De demo en de tests noemen geen person
 Een deelvoorstel van `/delen` ([Delen met het team](delen.md)) verschijnt als **deelkaart in de chat zelf**, na de
 beurten, niet in het vak onder de chat. Een lange notitie lees je door de pagina te scrollen; de kaart heeft geen vak
 met een eigen scrollbalk. Code: `src/features/brain/` (`share-card.tsx`, `share-model.ts`, `share-declined.ts`, en
-`ChatShareCard` en `SharePendingLine` in `cards.tsx`).[^afwijkingen]
+`ChatShareCard` in `cards.tsx`).[^afwijkingen]
 
 - **De kaart komt met de zin van de AI.** De app haalt de voorstellen elke 5 seconden op, en meteen zodra in de chat
   een aanroep van `brein_delen` klaar is (`sharesOffered` in `src/features/chat/session-model.ts`, in `chat-view.tsx`).
@@ -168,9 +197,6 @@ met een eigen scrollbalk. Code: `src/features/brain/` (`share-card.tsx`, `share-
 - **Een kaart die verandert of net verschijnt** wacht een seconde (zolang hij te zien is) voordat een klik telt.
   Verandert het voorstel, dan zegt de kaart dat en begint het uitklappen opnieuw. De klik stuurt de `version` mee
   die de kaart toonde.
-- **Onder Bronnen** staat de kaart niet in beeld. Dan staat onder de chat één regel voor een open voorstel ("Een
-  voorstel om te delen met het team wacht op jou: …") met de knop "Bekijken en beslissen", die naar Antwoord gaat, de
-  kaart bovenaan zet en de focus op de kop zet. Er is geen tweede kaart: beslissen gebeurt alleen op de kaart zelf.
 - **De uitkomst staat als regel onder de beurt die het voorstel deed**, niet aan het eind van de chat: gedeeld (met
   de namen van de notities), wacht (met "Niet meer delen", en de zin zegt waarop: geen verbinding, of de teamkennis is er
   even niet), of waarom niets gedeeld is en waar de eigen versie staat. Was het voorstel goedgekeurd vóór een herstart en
@@ -293,3 +319,4 @@ besloten.[^mobiel]
 [^problems]: `apps/bonzaiwork/src/copy/problems.ts` en `copy/server.ts`; het contract, "Codes voor de zinnen van de app".
 [^contract]: Frontend-contract §5.5 (opnieuw inloggen) en §7.5, `GET /bonzaiwork/brains` (`link`).
 [^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).
+[^uiv3]: `ui-v3.md`, de besluiten V3-1 tot V3-16 en "Keuzes tijdens de bouw".

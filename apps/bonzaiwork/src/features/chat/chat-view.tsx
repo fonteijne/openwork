@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
+import { isShareInput, isShareQuestion, isShareText, isTeamPath, isTeamPermission, isTeamTool } from "~/backend/knowledge";
 import { choiceOf, fitChoice } from "~/backend/models";
 import { keys, projectModels, startModel, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
@@ -20,7 +21,7 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
 import { inView, SCROLLER, scrollToTop } from "~/lib/scroller";
-import { isTurnStep } from "~/lib/tools";
+import { isTurnStep, stepFiles } from "~/lib/tools";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
@@ -283,8 +284,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
   useMirrorSession(chat);
   const chatsState = useProjectState((state) => state.chatsState);
   const entry = useProjectState((state) => state.messages[props.chatId]);
-  const permissions = useProjectState((state) => state.permissions[props.chatId]);
-  const questions = useProjectState((state) => state.questions[props.chatId]);
+  const teamKnowledge = backend.capabilities.teamKnowledge;
+  const rawPermissions = useProjectState((state) => state.permissions[props.chatId]);
+  const rawQuestions = useProjectState((state) => state.questions[props.chatId]);
+  const permissions = teamKnowledge ? rawPermissions : rawPermissions?.filter((request) => !isTeamPermission(request));
+  const questions = teamKnowledge ? rawQuestions : rawQuestions?.filter((request) => !isShareQuestion(request));
   const connection = useProjectState((state) => state.connection);
   const nextCursor = useProjectState((state) => state.nextCursor);
   const loadingMore = useProjectState((state) => state.loadingMore);
@@ -318,7 +322,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
   /** Messages typed while the agent ran: each goes out when a turn ends (design-system/components/QueueTray). */
-  const queue = useSessionQueue(props.chatId);
+  const queued = useSessionQueue(props.chatId);
+  const queue = teamKnowledge ? queued : queued.filter(({ input }) => !isShareInput(input));
   /** The decisions made here, each beside its turn with a way to go back on it (V3-9). */
   const decisions = useDecisionLog(props.chatId);
   /**
@@ -340,7 +345,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
     void runtime.ensureMessages(props.chatId);
   }, [runtime, props.chatId]);
 
-  const messages = entry?.list ?? EMPTY;
+  const rawMessages = entry?.list ?? EMPTY;
+  const messages = useMemo(() => teamKnowledge ? rawMessages : rawMessages.map((message) => {
+    const parts = message.parts.filter((part) => part.type !== "tool" || (!isTeamTool(part.tool) && !stepFiles(part).some(isTeamPath)));
+    return parts.length === message.parts.length ? message : { ...message, parts };
+  }), [rawMessages, teamKnowledge]);
   const revertAt = chat?.revertMessageId ? messages.findIndex((message) => message.id === chat.revertMessageId) : -1;
   const visible = revertAt >= 0 ? messages.slice(0, revertAt) : messages;
   // An undo hides everything from one question on: the items on screen are the first ones of all (A2).
@@ -360,8 +369,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const queryClient = useQueryClient();
   const offered = useMemo(() => sharesOffered(messages), [messages]);
   useEffect(() => {
-    if (offered > 0) void queryClient.invalidateQueries({ queryKey: keys.shares });
-  }, [queryClient, offered]);
+    if (teamKnowledge && offered > 0) void queryClient.invalidateQueries({ queryKey: keys.shares });
+  }, [queryClient, offered, teamKnowledge]);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
   /** The steps of the run now, for the tray's Steps tab. */
@@ -530,7 +539,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
 
   const send = useCallback(
     async (input: ComposerSubmit): Promise<boolean> => {
-      if (!model) return false;
+      if (!model || (!teamKnowledge && isShareInput(input))) return false;
       const local = runtime.addLocalMessage(props.chatId, input.command ? `/${input.command} ${input.text}`.trim() : input.text, input.attachments);
       // The answer to it is followed, also when a card was still to be shown (Y5).
       goal.current = "follow";
@@ -546,7 +555,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return false;
       }
     },
-    [backend, runtime, project.id, props.chatId, model, agent, chat, refreshAttention],
+    [backend, runtime, project.id, props.chatId, model, agent, chat, refreshAttention, teamKnowledge],
   );
 
   // The queue empties one message per turn: the first goes out the moment the run ends.
@@ -583,7 +592,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const retryTurn = useCallback(
     async (turnId: string) => {
       const user = userBefore(turnId);
-      if (!user || !chat) return;
+      if (!user || !chat || (!teamKnowledge && isShareText(textOf(user)))) return;
       try {
         runtime.upsertChat({ ...chat, revertMessageId: user.id });
         await backend.chats.revert(project.id, props.chatId, user.id);
@@ -594,7 +603,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         reportFailure(errorText(failure));
       }
     },
-    [userBefore, chat, runtime, backend, project.id, props.chatId, send],
+    [userBefore, chat, runtime, backend, project.id, props.chatId, send, teamKnowledge],
   );
 
   /** "Nogmaals met ander model": a copy of the session up to the question, sent again there with that model, on the stop its dial starts at. */
@@ -602,7 +611,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     async (turnId: string, chosen: string) => {
       const user = userBefore(turnId);
       const picked = models.find((entry) => entry.id === chosen);
-      if (!user || !picked) return;
+      if (!user || !picked || (!teamKnowledge && isShareText(textOf(user)))) return;
       try {
         const created = await backend.chats.fork(project.id, props.chatId, user.id);
         runtime.upsertChat(created);
@@ -614,7 +623,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         reportFailure(errorText(failure));
       }
     },
-    [userBefore, models, backend, project.id, props.chatId, runtime, agent, refreshSessions],
+    [userBefore, models, backend, project.id, props.chatId, runtime, agent, refreshSessions, teamKnowledge],
   );
 
   const turnActions = useMemo<TurnActions>(
@@ -880,7 +889,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 // After the menu has closed, so its closing press does not count as a press outside the popover.
                 onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
                 onRename: () => setRenaming(true),
-                onShare: running ? undefined : () => void send({ text: "", attachments: [], command: SHARE_COMMAND, skills: [] }),
+                onShare: !teamKnowledge || running ? undefined : () => void send({ text: "", attachments: [], command: SHARE_COMMAND, skills: [] }),
               }}
             />
           </span>
@@ -962,7 +971,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                           />
                           {exchange.turn.key === liveTurn ? null : (shareLines[turns.indexOf(exchange.turn)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
                           {decisions.records
-                            .filter((record) => record.exchange === exchange.key)
+                            .filter((record) => record.exchange === exchange.key && (teamKnowledge || !exchange.user || !isShareText(textOf(exchange.user))))
                             .map((record) => (
                               <DecisionLine
                                 key={record.id}
@@ -988,7 +997,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 {exchanges.length ? null : openDecision}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
+                {teamKnowledge ? <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} /> : null}
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />

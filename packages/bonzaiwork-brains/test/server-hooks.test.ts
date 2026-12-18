@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { appendFile, chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, chmod, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 
 import { callBrainTool } from "../src/mcp.ts";
 import { createBrainsServerHooks, type BrainsHooksOptions, type BrainsHost, type BrainsServerHooks, type SessionActivity } from "../src/server-hooks.ts";
@@ -58,16 +58,17 @@ function fakeHost(): FakeHost {
 
 async function call(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: Record<string, unknown> }> {
   const method = init.method ?? "GET";
+  const url = new URL(`http://local${path}`);
   const route = hooks.routes.find((candidate) => {
     if (candidate.method !== method) return false;
     const pattern = new RegExp(`^${candidate.path.replace(/:[a-zA-Z]+/g, "[^/]+")}$`);
-    return pattern.test(path);
+    return pattern.test(url.pathname);
   });
   if (!route) throw new Error(`no route ${method} ${path}`);
   const names = [...route.path.matchAll(/:([a-zA-Z]+)/g)].map((match) => match[1]);
-  const values = new RegExp(`^${route.path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`).exec(path)?.slice(1) ?? [];
+  const values = new RegExp(`^${route.path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`).exec(url.pathname)?.slice(1) ?? [];
   const params = Object.fromEntries(names.map((name, index) => [name, values[index]]));
-  const request = new Request(`http://local${path}`, { method, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) });
+  const request = new Request(url, { method, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) });
   const response = await route.handle(request, params);
   return { status: response.status, body: await response.json() };
 }
@@ -142,6 +143,193 @@ async function bareWith(name: string, files: Record<string, string> | null): Pro
   await world.git.ok(["push", "-q", "origin", "HEAD:refs/heads/main"], { cwd: scratch });
   return bare;
 }
+
+// --- release feature switches ----------------------------------------------------------
+
+async function restartBrains(host: FakeHost, features: BrainsHooksOptions): Promise<void> {
+  hooks.stop();
+  hooks = createBrainsServerHooks({
+    stateDirectory: join(world.root, "state-app"), allowFileProtocol: true, quietMs: 50,
+    environment: { PATH: process.env.PATH ?? "", HOME: world.root }, ...features,
+  });
+  await hooks.start(host);
+}
+
+const capa = "/bonzaiwork/brains/capabilities";
+
+test("turning team knowledge off detaches a linked project without changing the workspace, clone, or registry", async () => {
+  const { host, personal } = await personalWorld([]);
+  const path = await project(host, "ws_alfa", "Alfa");
+  const workspace = { id: "ws_alfa", path };
+  const state = join(world.root, "state-app");
+  const clone = join(state, "shared", workspace.id);
+  const marker = join(state, "context", workspace.id, "config.json");
+  const config = join(path, "opencode.json");
+  const custom = '{\n  // own settings\n  "instructions": ["eigen.md"],\n  "skills": ["./eigen-skill"],\n  "commands": {"eigen":{"template":"User command"}},\n}\n';
+  await writeFile(config, custom);
+  await world.seed({
+    "AGENTS.md": "# Team rules\n",
+    "taken.md": "- [ ] A team task\n",
+    ".opencode/skills/teamskill/SKILL.md": "---\nname: teamskill\ndescription: Team skill\n---\nRead carefully.\n",
+    ".opencode/commands/teamcommand.md": "Do the team thing.\n",
+  });
+  expect((await addShared(workspace.id, world.url)).state).toBe("done");
+  const linked = await readFile(config, "utf8");
+  expect(linked).toContain('"teamcommand"');
+  const prior = await readFile(marker, "utf8");
+  const registry = join(state, "brains.json");
+  const saved = await readFile(registry, "utf8");
+  const head = await world.git.ok(["rev-parse", "HEAD"], { cwd: clone });
+  // A new higher-priority user config does not hide the earlier managed config from detachment.
+  const preferred = join(path, "opencode.jsonc");
+  const own = '{"commands":{"another":{"template":"Another user command"}}}\n';
+  await writeFile(preferred, own);
+  const shares = join(state, "shares.json");
+  await writeFile(shares, "unchanged dormant state\n");
+  await world.seed({ "late-team.md": "# Must not be fetched\n" });
+  await restartBrains(host, { teamKnowledge: false, remotePersonalStorage: false, reconcileEveryMs: 30, fetchEveryMs: 30 });
+  expect(hooks.routes.find((route) => route.path === capa)?.auth).toBe("client");
+  expect(await call(capa)).toEqual({ status: 200, body: { teamKnowledge: false, remotePersonalStorage: false } });
+  expect((await call("/bonzaiwork/brains")).body.brains).toEqual([expect.objectContaining({ workspaceId: "ws_mijn" })]);
+  expect((await hooks.todayAccess.projects()).find((entry) => entry.id === workspace.id)?.shared).toBe(false);
+  expect((await hooks.todayAccess.brains()).map((brain) => brain.id)).toEqual(["ws_mijn"]);
+  expect(existsSync(join(path, SHARED_FOLDER))).toBe(false);
+  expect(existsSync(join(state, "context", workspace.id, "skills", "teamskill"))).toBe(false);
+  expect(await readFile(config, "utf8")).toBe(custom);
+  expect(await readFile(preferred, "utf8")).toBe(own);
+  expect(await readFile(shares, "utf8")).toBe("unchanged dormant state\n");
+  expect(await readFile(registry, "utf8")).toBe(saved);
+  expect((await readFile(join(clone, "taken.md"), "utf8"))).toBe("- [ ] A team task\n");
+  expect(host.context?.instructions).not.toMatch(/_gedeeld|brein_delen|brein_zoeken|\/delen/);
+  expect(hooks.enginePermissions()).toContainEqual({ action: "breinen_brein_lezen", resource: "*", effect: "deny" });
+  expect(hooks.enginePolicies()).toContainEqual({ action: "tool.use", resource: `read:${clone}/*`, effect: "deny" });
+  await expect(hooks.assertWorkspaceContext({ id: workspace.id, path: clone })).rejects.toMatchObject({ code: "team_context_blocked" });
+  expect(await hooks.answerBrainReads(workspace.id, "ses_alfa", [workspace.id])).toBe(0);
+  const harness = await call("/bonzaiwork/harness");
+  expect(JSON.stringify(harness.body)).not.toMatch(/"name":"(?:delen|share)"/);
+  expect(JSON.stringify(harness.body)).toContain('"name":"onthoud"');
+  const action = { kind: "todo_done" as const, path: "taken.md", apply: () => { throw new Error("disabled action ran"); } };
+  expect(await hooks.todayAccess.share(workspace.id, action)).toMatchObject({ ok: false });
+  expect(await hooks.todayAccess.check(workspace.id, action)).toMatchObject({ ok: false });
+  const mcp = hooks.routes.find((route) => route.method === "POST" && route.path === "/bonzaiwork/brains/mcp");
+  const headers = host.mcp.breinen?.headers;
+  if (!mcp || !isRecord(headers) || typeof headers.authorization !== "string") throw new Error("no brains MCP");
+  const listed = await mcp.handle(new Request("http://local/bonzaiwork/brains/mcp", {
+    method: "POST", headers: { authorization: headers.authorization }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  }), {});
+  expect(await listed.text()).not.toMatch(/"name":"(?:brein_delen|brein_lezen|brein_zoeken|breinen_lijst)"/);
+  for (const tool of ["breinen_lijst", "brein_zoeken", "brein_lezen", "brein_delen"]) {
+    expect(await callBrainTool(hooks.personalAccess, tool, {})).toMatchObject({ isError: true });
+  }
+  expect(await callBrainTool(hooks.personalAccess, "persoonlijk_brein_lezen", { pad: "AGENTS.md" })).not.toHaveProperty("isError");
+  for (const [method, route] of [
+    ["GET", "shares"], ["GET", "jobs/stale"], ["GET", "ws_alfa/files"], ["GET", "ws_alfa/history?layer=shared"],
+    ["GET", "ws_alfa/reads"], ["PUT", "ws_alfa/reads"], ["POST", "ws_alfa/shared"], ["POST", "ws_alfa/shared/restore"],
+    ["POST", "proposals/share_legacy"], ["DELETE", "ws_alfa"],
+  ]) expect(await call(`/bonzaiwork/brains/${route}`, { method })).toMatchObject({ status: 404, body: { code: "feature_disabled" } });
+  expect((await call("/bonzaiwork/brains/ws_alfa/status")).status).toBe(404);
+  // Prepare still records a local project change and does not wait for the dormant layer.
+  await writeFile(join(path, "own-note.md"), "# Own note\n");
+  const prepared = await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST" });
+  expect(prepared).toMatchObject({ status: 200, body: { status: null, personal: { kind: "personal", state: "local_only", remote: null } } });
+  expect((await call("/bonzaiwork/brains/ws_alfa/history?layer=own")).body.entries).toEqual(expect.arrayContaining([expect.objectContaining({ files: [`${PROJECTS_FOLDER}/Alfa/own-note.md`] })]));
+  await Bun.sleep(90);
+  expect(await world.git.ok(["rev-parse", "HEAD"], { cwd: clone })).toBe(head);
+  expect(existsSync(join(clone, "late-team.md"))).toBe(false);
+
+  // A late reappearance of the old attachment is cleared by reconcile, not re-registered.
+  await rm(preferred);
+  await writeFile(config, linked);
+  await mkdir(join(state, "context", workspace.id), { recursive: true });
+  await writeFile(marker, prior);
+  await symlink(clone, join(path, SHARED_FOLDER), process.platform === "win32" ? "junction" : "dir");
+  await until(() => !existsSync(join(path, SHARED_FOLDER)), "reconcile detached the old link");
+  await hooks.assertWorkspaceContext(workspace);
+  expect(await readFile(config, "utf8")).toBe(custom);
+
+  // Re-enabling does not require reconnecting or recreating the project.
+  await rm(shares); // The sentinel above was only to exercise non-loading while disabled.
+  await restartBrains(host, { teamKnowledge: true, remotePersonalStorage: false });
+  expect(existsSync(join(path, SHARED_FOLDER))).toBe(true);
+  expect(await readFile(config, "utf8")).toContain('"teamcommand"');
+  expect(await readFile(config, "utf8")).toContain('"eigen"');
+  expect((await hooks.todayAccess.projects()).find((entry) => entry.id === workspace.id)?.shared).toBe(true);
+  expect(await readFile(join(personal, PROJECTS_FOLDER, "Alfa", "own-note.md"), "utf8")).toBe("# Own note\n");
+}, 20_000);
+
+test("a linked workspace with an invalid config fails closed until repaired; an arbitrary execution directory is not rewritten", async () => {
+  const { host } = await personalWorld([]);
+  const path = await project(host, "ws_alfa", "Alfa");
+  expect((await addShared("ws_alfa", world.url)).state).toBe("done");
+  const config = join(path, "opencode.jsonc");
+  const good = await readFile(config, "utf8");
+  const broken = '{ "instructions": ["_gedeeld/AGENTS.md"],';
+  await writeFile(config, broken);
+  await restartBrains(host, { teamKnowledge: false });
+  expect(existsSync(join(path, SHARED_FOLDER))).toBe(false);
+  expect(await readFile(config, "utf8")).toBe(broken);
+  await expect(hooks.assertWorkspaceContext({ id: "ws_alfa", path })).rejects.toMatchObject({ code: "team_context_blocked" });
+  expect(await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST" })).toMatchObject({ status: 503, body: { code: "team_context_blocked" } });
+  const other = join(world.root, "unrelated");
+  await mkdir(other);
+  await writeFile(join(other, "opencode.jsonc"), broken);
+  await hooks.assertWorkspaceContext({ id: "ws_alfa", path: other });
+  expect(await readFile(join(other, "opencode.jsonc"), "utf8")).toBe(broken);
+  await writeFile(config, good);
+  await hooks.assertWorkspaceContext({ id: "ws_alfa", path });
+  expect(existsSync(config)).toBe(false);
+  expect((await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST" })).status).toBe(200);
+}, 20_000);
+
+test("disabling remote personal storage freezes an existing origin while local commits and team fetch still work", async () => {
+  const { host, personal } = await personalWorld([]);
+  const path = await project(host, "ws_alfa", "Alfa");
+  expect((await addShared("ws_alfa", world.url)).state).toBe("done");
+  const bare = await bareWith("personal-remote", null);
+  const remote = `file://${bare}`;
+  expect((await call("/bonzaiwork/brains/ws_mijn/remote", { method: "POST", body: { url: remote } })).status).toBe(200);
+  const state = join(world.root, "state-app");
+  const gitDir = join(state, "history", "ws_mijn.git");
+  const config = await readFile(join(gitDir, "config"), "utf8");
+  const trackingRef = () => world.git.ok(["rev-parse", "refs/remotes/origin/main"], { cwd: personal, gitDir, workTree: personal });
+  const initialRef = await trackingRef();
+  const scratch = join(world.root, "remote-writer");
+  await world.git.ok(["clone", "-q", remote, scratch], { cwd: world.root });
+  await writeFile(join(scratch, "remote-note.md"), "# Remote note\n");
+  await world.git.ok(["add", "--", "remote-note.md"], { cwd: scratch });
+  await world.git.ok(["commit", "-m", "Remote edit"], { cwd: scratch, config: { "user.name": "Fixture", "user.email": "fixture@example.invalid" } });
+  await world.git.ok(["push", "-q", "origin", "main"], { cwd: scratch });
+  const remoteTip = () => world.git.ok(["rev-parse", "refs/heads/main"], { cwd: bare });
+  const expectedTip = await remoteTip();
+  await restartBrains(host, { teamKnowledge: true, remotePersonalStorage: false, fetchEveryMs: 35 });
+  expect((await call(capa)).body).toEqual({ teamKnowledge: true, remotePersonalStorage: false });
+  const before = (await call("/bonzaiwork/brains/ws_mijn/status")).body;
+  expect(before).toMatchObject({ state: "local_only", remote: null, ahead: 0, behind: 0, lastSyncAt: null });
+  for (const route of ["remote", "host-key", "sync", "resolve"]) {
+    expect(await call(`/bonzaiwork/brains/ws_mijn/${route}`, { method: "POST" })).toMatchObject({ status: 404, body: { code: "feature_disabled" } });
+  }
+  for (const route of ["check-remote", "trust-host"]) {
+    for (const body of [{ url: remote, kind: "personal" }, { url: remote }]) {
+      expect(await call(`/bonzaiwork/brains/${route}`, { method: "POST", body })).toMatchObject({ status: 404, body: { code: "feature_disabled" } });
+    }
+    // Both shared SSH helpers still reach validation; no SSH request runs with this invalid fixture URL.
+    expect((await call(`/bonzaiwork/brains/${route}`, { method: "POST", body: { kind: "shared", url: "not a URL" } })).status).toBe(400);
+  }
+  await writeFile(join(path, "local-edit.md"), "# Local edit\n");
+  await hooks.todayAccess.changed("ws_mijn");
+  expect((await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST" })).status).toBe(200);
+  await world.seed({ "team-latest.md": "# Team still on\n" });
+  const clone = join(state, "shared", "ws_alfa");
+  await until(() => existsSync(join(clone, "team-latest.md")), "team fetch worked with only personal remote disabled");
+  expect(await trackingRef()).toBe(initialRef);
+  expect(await remoteTip()).toBe(expectedTip);
+  expect(existsSync(join(personal, "remote-note.md"))).toBe(false);
+  expect(await onServer(bare, `${PROJECTS_FOLDER}/Alfa/local-edit.md`)).toBe(false);
+  expect((await entries("ws_mijn")).some((entry) => entry.files.includes(`${PROJECTS_FOLDER}/Alfa/local-edit.md`))).toBe(true);
+  expect(await readFile(join(gitDir, "config"), "utf8")).toBe(config);
+  const records: unknown = JSON.parse(await readFile(join(state, "brains.json"), "utf8"));
+  expect(records).toMatchObject({ brains: expect.arrayContaining([expect.objectContaining({ id: "ws_mijn", remote })]) });
+}, 20_000);
 
 // --- the werkmap (contract B1, B2, B4) -----------------------------------------------------
 

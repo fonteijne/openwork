@@ -1,4 +1,6 @@
 import { sentenceFor, serverError } from "../errors";
+import { isShareCommand, isShareInput, isShareQuestion, isTeamPath, isTeamPermission, NO_KNOWLEDGE, visibleAttentionItems } from "../knowledge";
+import { knowledgeUnavailable, limitBrains, limitToday } from "../knowledge-backend";
 import {
   BackendError,
   PROJECT_COLORS,
@@ -241,9 +243,14 @@ const AGENT_NAMES: Record<string, { name: string; description: string }> = {
 export async function createLiveBackend(): Promise<Backend> {
   // whenStarting: a request that meets "engine not running" waits for engineReady() (below).
   const connection: Connection = { ...(await resolveConnection()), whenStarting: () => engineReady() };
-  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer] = await Promise.all([
+  const [metaOnServer, routinesOnServer, brainsOnServer, todayOnServer, harnessOnServer, knowledge] = await Promise.all([
     probe(connection, "/bonzaiwork/projects"), probe(connection, "/bonzaiwork/routines"), probe(connection, "/bonzaiwork/brains"),
     probe(connection, "/bonzaiwork/today/settings"), probe(connection, "/bonzaiwork/harness"),
+    request(connection, "/bonzaiwork/brains/capabilities", { timeoutMs: 5_000 }).then((payload) => {
+      const teamKnowledge = bool(payload, "teamKnowledge");
+      const remotePersonalStorage = bool(payload, "remotePersonalStorage");
+      return teamKnowledge !== undefined && remotePersonalStorage !== undefined ? { teamKnowledge, remotePersonalStorage } : null;
+    }, () => null),
   ]);
   const meta: MetaStore = metaOnServer ? serverMetaStore(connection) : deviceMetaStore(new URL(connection.baseUrl).host);
   const desktop = hasDesktopBridge();
@@ -257,6 +264,7 @@ export async function createLiveBackend(): Promise<Backend> {
     notifications: false,
     globalConfig: false,
     brains: brainsOnServer,
+    ...(knowledge ?? NO_KNOWLEDGE),
     today: todayOnServer,
     // No recordings, team or sharing routes on the server yet (ontbrekende-server-routes.md).
     recordings: false,
@@ -297,13 +305,14 @@ export async function createLiveBackend(): Promise<Backend> {
   }
   /** Without brains on the server there is no personal brain to keep. */
   const keepPersonal = (projectId: string) => (capabilities.brains ? keepPersonalProject(projectId, async () => (await brains.list()).brains) : Promise.resolve());
-  const brains = createBrainsClient(req);
+  const brains = limitBrains(createBrainsClient(req), capabilities, knowledge !== null);
+  const methodAvailable = (name: string) => capabilities.teamKnowledge || !isShareCommand(name);
   /**
    * The shared layer's files. The route answers 404 for a project without a layer and 409 for the
    * personal brain: then, as for a server that cannot list them, there are none.
    */
   async function sharedFilesOf(projectId: string): Promise<ProjectFile[]> {
-    if (!capabilities.brains) return [];
+    if (!capabilities.teamKnowledge) return [];
     try {
       return readSharedFiles(await req(`/bonzaiwork/brains/${enc(projectId)}/files`));
     } catch {
@@ -656,7 +665,7 @@ export async function createLiveBackend(): Promise<Backend> {
       routinesList(null).catch((): Routine[] => []),
       capabilities.brains ? brains.list().catch((): BrainList => ({ brains: [], storage: [] })) : Promise.resolve<BrainList>({ brains: [], storage: [] }),
       capabilities.brains ? brains.proposals().catch(() => []) : Promise.resolve([]),
-      capabilities.brains ? brains.shares().catch(() => []) : Promise.resolve([]),
+      capabilities.teamKnowledge ? brains.shares().catch(() => []) : Promise.resolve([]),
     ]);
     const items = perProject.flat();
     for (const routine of routines) {
@@ -678,7 +687,7 @@ export async function createLiveBackend(): Promise<Backend> {
     items.push(...storageAttention(brainList.storage, Date.now()));
     for (const proposal of proposals) items.push({ kind: "proposal", proposal, at: proposal.at });
     items.push(...shareAttention(shares, live, Date.now()));
-    return sortAttention(items);
+    return sortAttention(visibleAttentionItems(items, capabilities, brainList.brains));
   }
 
   /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
@@ -799,7 +808,7 @@ export async function createLiveBackend(): Promise<Backend> {
         await keepPersonal(projectId);
         // The shared layer goes first (its clone is deleted), also one that is still being fetched (the
         // server cancels that job); a project without one gets an ok. The werkmap stays on disk.
-        if (capabilities.brains) await brains.unregister(projectId);
+        if (capabilities.teamKnowledge) await brains.unregister(projectId);
         await req(`/workspaces/${enc(projectId)}`, { method: "DELETE", ...host });
         await meta.remove(projectId);
         workspaces.delete(projectId);
@@ -926,6 +935,7 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       messages: async (projectId, chatId) => engine.messages(await target(projectId), chatId),
       async send(projectId, chatId, input) {
+        if (!capabilities.teamKnowledge && isShareInput(input)) throw knowledgeUnavailable();
         const engineTarget = await target(projectId);
         const attachments: PromptAttachment[] = [];
         for (const attachment of input.attachments) {
@@ -934,9 +944,11 @@ export async function createLiveBackend(): Promise<Backend> {
           const workspacePath = `.opencode/openwork/inbox/${inboxPath}`;
           attachments.push({ filename: attachment.name, workspacePath, url: `file://${engineTarget.directory.replace(/\\/g, "/")}/${workspacePath}`, bytes: attachment.size });
         }
-        // UserPromptSubmit (brains plan §2): the brains are brought up to date first. The server
-        // waits at most ~5 s and never blocks the turn; a failure only shows in the brain's status.
-        if (capabilities.brains) await brains.prepare(projectId, chatId).catch(() => undefined);
+        // Prepare local context even with both remote capabilities off. Unlike a sync failure,
+        // stale managed team context must stop the turn before the engine receives the prompt.
+        if (capabilities.brains) await brains.prepare(projectId, chatId).catch((failure: unknown) => {
+          if (failure instanceof BackendError && failure.code === "team_context_blocked") throw failure;
+        });
         await engine.setModel(engineTarget, chatId, input.model);
         if (input.agent) await engine.setAgent(engineTarget, chatId, input.agent);
         const text = encodePrompt(input.text, attachments);
@@ -1017,10 +1029,31 @@ export async function createLiveBackend(): Promise<Backend> {
     },
 
     interactions: {
-      permissions: async (projectId, chatId) => engine.permissions(await target(projectId), chatId),
-      replyPermission: async (projectId, chatId, requestId, reply) => void (await engine.replyPermission(await target(projectId), chatId, requestId, reply)),
-      questions: async (projectId, chatId) => engine.questions(await target(projectId), chatId),
-      replyQuestion: async (projectId, chatId, requestId, answers) => engine.replyQuestion(await target(projectId), chatId, requestId, answers),
+      async permissions(projectId, chatId) {
+        const requests = await engine.permissions(await target(projectId), chatId);
+        return capabilities.teamKnowledge ? requests : requests.filter((request) => !isTeamPermission(request));
+      },
+      async replyPermission(projectId, chatId, requestId, reply) {
+        const engineTarget = await target(projectId);
+        if (!capabilities.teamKnowledge && reply !== "reject") {
+          const request = (await engine.permissions(engineTarget, chatId)).find((item) => item.id === requestId);
+          if (!request || isTeamPermission(request)) throw knowledgeUnavailable();
+        }
+        await engine.replyPermission(engineTarget, chatId, requestId, reply);
+      },
+      async questions(projectId, chatId) {
+        const requests = await engine.questions(await target(projectId), chatId);
+        return capabilities.teamKnowledge ? requests : requests.filter((request) => !isShareQuestion(request));
+      },
+      async replyQuestion(projectId, chatId, requestId, answers) {
+        const engineTarget = await target(projectId);
+        if (!capabilities.teamKnowledge) {
+          const request = (await engine.questions(engineTarget, chatId)).find((item) => item.id === requestId);
+          if (!request) throw serverError("question_answered", 404);
+          if (isShareQuestion(request)) throw knowledgeUnavailable();
+        }
+        await engine.replyQuestion(engineTarget, chatId, requestId, answers);
+      },
       rejectQuestion: async (projectId, chatId, requestId) => engine.replyQuestion(await target(projectId), chatId, requestId, null),
     },
 
@@ -1028,6 +1061,10 @@ export async function createLiveBackend(): Promise<Backend> {
       let stop: (() => void) | null = null;
       let cancelled = false;
       const emit = (event: ProjectEvent) => {
+        if (!capabilities.teamKnowledge && (
+          (event.type === "permission.asked" && isTeamPermission(event.request)) ||
+          (event.type === "question.asked" && isShareQuestion(event.request))
+        )) return;
         if (event.type === "chat.status") {
           liveStatus.set(event.chatId, event.status);
           projectOfChat.set(event.chatId, projectId);
@@ -1077,8 +1114,8 @@ export async function createLiveBackend(): Promise<Backend> {
         const catalog = await engine.commands(await target(projectId));
         const names = new Set(catalog.commands.map((command) => command.name));
         return [
-          ...catalog.commands.map((command) => ({ ...command, kind: "command" as const })),
-          ...catalog.skills.filter((skill) => !names.has(skill.name)).map((skill) => ({ ...skill, kind: "skill" as const })),
+          ...catalog.commands.filter(({ name }) => methodAvailable(name)).map((command) => ({ ...command, kind: "command" as const })),
+          ...catalog.skills.filter(({ name }) => methodAvailable(name) && !names.has(name)).map((skill) => ({ ...skill, kind: "skill" as const })),
         ];
       },
       upload: async (projectId, file) => ({ path: `.opencode/openwork/inbox/${await uploadToInbox(projectId, file, file.name)}` }),
@@ -1099,15 +1136,21 @@ export async function createLiveBackend(): Promise<Backend> {
         return items(payload).flatMap((entry) => {
           const name = str(entry, "name");
           const entryScope = str(entry, "scope") === "global" ? "global" : "project";
-          return name && entryScope === scope ? [{ name, description: str(entry, "description") ?? "", scope: entryScope, error: str(entry, "error") ?? null }] : [];
+          const path = str(entry, "path");
+          if (!capabilities.teamKnowledge && path && isTeamPath(path)) return [];
+          return name && methodAvailable(name) && entryScope === scope ? [{ name, description: str(entry, "description") ?? "", scope: entryScope, error: str(entry, "error") ?? null }] : [];
         });
       },
       async skill(projectId, name) {
+        if (!methodAvailable(name)) throw knowledgeUnavailable();
         const payload = await req(`/workspace/${enc(projectId)}/skills/${enc(name)}?includeGlobal=true`);
         const item = field(payload, "item");
+        const path = str(item, "path");
+        if (!capabilities.teamKnowledge && path && isTeamPath(path)) throw knowledgeUnavailable();
         return { skill: { name: str(item, "name") ?? name, description: str(item, "description") ?? "", scope: str(item, "scope") === "global" ? "global" : "project", error: str(item, "error") ?? null }, content: str(payload, "content") ?? "" };
       },
       async saveSkill(scopeId, input) {
+        if (!methodAvailable(input.name)) throw knowledgeUnavailable();
         // Skills for every project live in Mijn agent (brein-harnas-plan §1.4).
         if (scopeId === "global") {
           await brains.savePersonalSkill(await personalAgentId("Editing skills for every project"), input);
@@ -1126,10 +1169,11 @@ export async function createLiveBackend(): Promise<Backend> {
         const payload = await req(`/workspace/${enc(projectId)}/commands?scope=${scope}`);
         return items(payload).flatMap((entry) => {
           const name = str(entry, "name");
-          return name ? [{ name, description: str(entry, "description") ?? null, template: str(entry, "template") ?? "", scope }] : [];
+          return name && methodAvailable(name) ? [{ name, description: str(entry, "description") ?? null, template: str(entry, "template") ?? "", scope }] : [];
         });
       },
       async saveCommand(scopeId, input) {
+        if (!methodAvailable(input.name)) throw knowledgeUnavailable();
         if (scopeId === "global" || input.scope === "global") throw unsupported("Editing commands for every project");
         await req(`/workspace/${enc(scopeId)}/commands`, { method: "POST", body: { name: input.name, description: input.description ?? undefined, template: input.template } });
       },
@@ -1216,7 +1260,7 @@ export async function createLiveBackend(): Promise<Backend> {
           // A platform that follows the link would list the shared layer here too; it is added below, once.
           const own = entries.flatMap((entry): ProjectFile[] => {
             const path = str(entry, "path");
-            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith(`${SHARED_FOLDER}/`)) return [];
+            if (!path || str(entry, "kind") === "dir" || path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith(`${SHARED_FOLDER}/`) || (!capabilities.teamKnowledge && isTeamPath(path))) return [];
             return [{ path, bytes: num(entry, "size") ?? 0, updatedAt: num(entry, "mtimeMs") ?? 0, layer: "own" }];
           });
           return [...own, ...(await sharedFilesOf(projectId))];
@@ -1225,6 +1269,7 @@ export async function createLiveBackend(): Promise<Backend> {
         }
       },
       async readFile(projectId, path, chatId) {
+        if (!capabilities.teamKnowledge && isTeamPath(path)) throw knowledgeUnavailable();
         const query = new URLSearchParams({ path });
         if (chatId) query.set("session", chatId);
         try {
@@ -1249,14 +1294,14 @@ export async function createLiveBackend(): Promise<Backend> {
       list: (projectId) => routinesList(projectId),
       async create(input) {
         if (!routinesOnServer) throw unsupported("Routines");
-        const routine = readRoutine(await req("/bonzaiwork/routines", { method: "POST", body: { workspaceId: input.projectId, name: input.name, prompt: input.prompt, model: input.model, schedule: input.schedule, brains: input.brains }, ...host }));
+        const routine = readRoutine(await req("/bonzaiwork/routines", { method: "POST", body: { workspaceId: input.projectId, name: input.name, prompt: input.prompt, model: input.model, schedule: input.schedule, brains: capabilities.teamKnowledge ? input.brains : [] }, ...host }));
         if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
       async update(routineId, patch) {
         if (!routinesOnServer) throw unsupported("Routines");
-        const { projectId, ...rest } = patch;
-        const routine = readRoutine(await req(`/bonzaiwork/routines/${enc(routineId)}`, { method: "PATCH", body: { ...rest, ...(projectId ? { workspaceId: projectId } : {}) }, ...host }));
+        const { projectId, brains: reads, ...rest } = patch;
+        const routine = readRoutine(await req(`/bonzaiwork/routines/${enc(routineId)}`, { method: "PATCH", body: { ...rest, ...(projectId ? { workspaceId: projectId } : {}), ...(capabilities.teamKnowledge && reads !== undefined ? { brains: reads } : {}) }, ...host }));
         if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
@@ -1301,7 +1346,7 @@ export async function createLiveBackend(): Promise<Backend> {
       openUrl: (url) => openExternal(url),
     },
 
-    today: createTodayClient(req, { available: todayOnServer }),
+    today: limitToday(createTodayClient(req, { available: todayOnServer }), capabilities.teamKnowledge),
 
     ...createLiveExtras(meta),
 

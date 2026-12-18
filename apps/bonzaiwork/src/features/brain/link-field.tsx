@@ -38,6 +38,7 @@ export function linkWaitReason(state: LinkState): string | null {
  * own place online (assessment I-8).
  */
 export function BrainLinkField(props: {
+  kind: "shared" | "personal";
   check: RemoteCheck | null;
   onCheck: (check: RemoteCheck | null) => void;
   /** Told whenever the link's state changes (A7). */
@@ -73,7 +74,7 @@ export function BrainLinkField(props: {
     setBusy(true);
     setFailure(null);
     try {
-      props.onCheck(await backend.brains.checkRemote(trimmed));
+      props.onCheck(await backend.brains.checkRemote(trimmed, props.kind));
     } catch (error) {
       setFailure(errorText(error));
       props.onCheck(null);
@@ -89,7 +90,7 @@ export function BrainLinkField(props: {
   const confirmHost = async (fingerprints: string[]) => {
     setBusy(true);
     try {
-      await backend.brains.trustHost(url.trim(), fingerprints);
+      await backend.brains.trustHost(url.trim(), fingerprints, props.kind);
     } catch (error) {
       // Trusted meanwhile (a second click, another window, another project on the same server): test again and go
       // on when the link works. A key that changed since then says so after the test; adding has no way to confirm it (G96).

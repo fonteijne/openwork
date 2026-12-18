@@ -410,9 +410,10 @@ export function ShareCard(props: { share: ShareProposal; projectName: string; cl
  * says. `starts` is the time of each known turn's first message, `shown` how many of them are on screen (V5).
  */
 export function useShareLines(projectId: string, chatId: string, starts: readonly number[], shown: number): ShareLine[][] {
+  const { teamKnowledge } = useBackend().capabilities;
   const shares = useShares();
-  const declined = useDeclinedShares(projectId, chatId);
-  return useMemo(() => linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts, shown), [shares.data, declined, chatId, starts, shown]);
+  const declined = useDeclinedShares(projectId, chatId, teamKnowledge);
+  return useMemo(() => teamKnowledge ? linesByTurn(shareLines(shares.data ?? [], declined, chatId), starts, shown) : [], [teamKnowledge, shares.data, declined, chatId, starts, shown]);
 }
 
 /**
@@ -420,9 +421,11 @@ export function useShareLines(projectId: string, chatId: string, starts: readonl
  * person declined. Null without a share. "Terwijl je weg was" shows it instead of the agent's last words.
  */
 export function useShareSummary(projectId: string, chatId: string): string | null {
+  const { teamKnowledge } = useBackend().capabilities;
   const shares = useShares();
-  const declined = useDeclinedShares(projectId, chatId);
+  const declined = useDeclinedShares(projectId, chatId, teamKnowledge);
   return useMemo(() => {
+    if (!teamKnowledge) return null;
     const own = (shares.data ?? []).filter((share) => share.chatId === chatId && share.projectId === projectId);
     const newest = own.reduce<ShareProposal | null>((found, share) => (!found || (share.outcome?.at ?? share.at) > (found.outcome?.at ?? found.at) ? share : found), null);
     const lastDeclined = declined.reduce<DeclinedShare | null>((found, entry) => (!found || entry.decidedAt > found.decidedAt ? entry : found), null);
@@ -430,7 +433,7 @@ export function useShareSummary(projectId: string, chatId: string): string | nul
     if (lastDeclined && lastDeclined.decidedAt > newestAt) return declinedNotice(lastDeclined).text;
     if (!newest) return null;
     return shareNotice(newest)?.text ?? copy.share.need(newest);
-  }, [shares.data, declined, projectId, chatId]);
+  }, [teamKnowledge, shares.data, declined, projectId, chatId]);
 }
 
 /**

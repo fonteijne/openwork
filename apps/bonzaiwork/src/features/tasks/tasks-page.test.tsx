@@ -9,6 +9,7 @@ vi.mock("~/components/ui/failure", async (importOriginal) => ({ ...(await import
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
+import { keys } from "~/backend/queries";
 import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
@@ -25,8 +26,7 @@ let root: Root;
 
 const demo = () => createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
 
-async function render(backend: Backend) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function render(backend: Backend, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -64,6 +64,21 @@ afterEach(async () => {
 });
 
 describe("Taken", () => {
+  it("omits cached team tasks and share actions without switching off personal tasks", async () => {
+    const team = demo();
+    const view = await team.today.view();
+    expect(view.upcoming.some((row) => row.kind === "todo" && row.todo.layer === "shared")).toBe(true);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(keys.today, view);
+    client.setQueryData(keys.brains, await team.brains.list());
+    await render({ ...team, capabilities: { ...team.capabilities, teamKnowledge: false } }, client);
+    expect(host.textContent).toContain(copy.team.groups.own);
+    expect(host.textContent).not.toContain(copy.team.groups.shared);
+    expect(host.querySelector('[data-testid="task-share"]')).toBeNull();
+    expect(host.querySelector('[data-testid="task-team"]')).toBeNull();
+    expect(host.querySelectorAll('[data-testid="task-row"]').length).toBeGreaterThan(0);
+  });
+
   it("toont de taken per emmer als de agent aan staat", async () => {
     await render(demo());
     expect(host.querySelector('[data-testid="tasks-bucket-late"]')).not.toBeNull();

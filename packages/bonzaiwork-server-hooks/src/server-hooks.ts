@@ -5,6 +5,7 @@ import { createRoutinesHooks, type RoutinesHost, type RoutinesOptions } from "@b
 import { createTodayHooks, type TodayHost, type TodayOptions } from "@bonzaiwork/today";
 
 import { prepareEngineHistoryDatabase } from "./engine-history.ts";
+import { resolveReleaseFeatures } from "./release-features.ts";
 
 /**
  * The one module openwork-server loads (OPENWORK_SERVER_HOOKS): the
@@ -21,6 +22,7 @@ export type CombinedHooks = {
   enginePolicies(): readonly EnginePolicy[];
   enginePermissions(): readonly EnginePermission[];
   engineHistoryDatabase(): string;
+  assertEngineWorkspace(workspace: { id: string; path: string }): Promise<void>;
   start(host: Host): Promise<void>;
 };
 
@@ -29,7 +31,13 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
   // A routine may read the brains it names without a click (brains plan §5.2).
   const routines = createRoutinesHooks({ answerBrainReads: (workspaceId, sessionId, allowed) => brains.answerBrainReads(workspaceId, sessionId, allowed), ...options.routines });
   // The nightly dream is a routine in the personal brain's project (brains dream.ts).
-  const brains = createBrainsServerHooks({ routines, ...options.brains });
+  const features = resolveReleaseFeatures(options.environment ?? options.brains?.environment);
+  const brains = createBrainsServerHooks({
+    routines,
+    ...options.brains,
+    teamKnowledge: options.brains?.teamKnowledge ?? features.teamKnowledge,
+    remotePersonalStorage: options.brains?.remotePersonalStorage ?? features.remotePersonalStorage,
+  });
   // The personal agent on Vandaag (docs/bonzaiwork/persoonlijke-agent-plan.md): to-dos in the brains, its rounds as routines.
   const today = createTodayHooks({ brains: brains.todayAccess, routines, ...options.today });
   // "Feedback sturen" (docs/bonzaiwork/feedback.md).
@@ -48,6 +56,7 @@ export function createCombinedHooks(options: { litellm?: ServerHooksOptions; bra
     enginePermissions: () => [...brains.enginePermissions(), ...today.enginePermissions()],
     // Read when engine v2 first selects its history, after the Electron entry set BONZAIWORK_STATE_DIR.
     engineHistoryDatabase: () => prepareEngineHistoryDatabase(options.environment),
+    assertEngineWorkspace: (workspace) => brains.assertWorkspaceContext(workspace),
     async start(host) {
       // Each starts on its own: a failing brain store never takes the models away.
       await Promise.all([

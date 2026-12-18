@@ -203,7 +203,7 @@ export function useProjectDraft(): ProjectDraft {
             defaultModel: startModel(status.data, null),
             client: clientName.trim() || null,
             // Sharing needs a server that has it; elsewhere a project is always private (P4, never fake readiness).
-            visibility: backend.capabilities.sharing ? visibility : "private",
+            visibility: backend.capabilities.teamKnowledge && backend.capabilities.sharing ? visibility : "private",
           });
           created.current = project;
         }

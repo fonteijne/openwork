@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import manifest from "../harness.json" with { type: "json" };
 import { HARNESS_FILES } from "./files.ts";
-import { HARNESS_ALIASES, harnessItemsFrom, headDescription, type HarnessItem, type HarnessItemKind } from "./items.ts";
+import { HARNESS_ALIASES, harnessItemsFrom, headDescription, isTeamHarnessItem, type HarnessItem, type HarnessItemKind } from "./items.ts";
 
 /**
  * The BonzaiWork-onderdelen (docs/bonzaiwork/brein-harnas-plan.md, fase 3): the
@@ -15,7 +15,7 @@ import { HARNESS_ALIASES, harnessItemsFrom, headDescription, type HarnessItem, t
  * with the same fingerprint rule.
  */
 export const HARNESS_VERSION: string = manifest.version;
-export { HARNESS_ALIASES, HARNESS_FILES, harnessItemsFrom, headDescription, type HarnessItem, type HarnessItemKind };
+export { HARNESS_ALIASES, HARNESS_FILES, harnessItemsFrom, headDescription, isTeamHarnessItem, type HarnessItem, type HarnessItemKind };
 
 type ManifestItem = { versions: Record<string, string>; removed?: boolean };
 /** `harness.json`: the version and, per item, the fingerprint of every version ever shipped. */

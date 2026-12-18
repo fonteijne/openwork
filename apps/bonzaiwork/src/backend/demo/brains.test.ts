@@ -421,7 +421,7 @@ describe("demo: een server met een andere sleutel (G96)", () => {
 
   it("weigert een server te vertrouwen die al bekend is (host_known)", async () => {
     const api = brainsFor("");
-    await api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"]);
-    await expect(api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"])).rejects.toMatchObject({ code: "host_known", status: 409 });
+    await api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"], "shared");
+    await expect(api.trustHost("https://git.voorbeeld.nl/team/kennis", ["x"], "shared")).rejects.toMatchObject({ code: "host_known", status: 409 });
   });
 });

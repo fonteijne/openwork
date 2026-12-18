@@ -292,9 +292,12 @@ export function RoutineEditor(props: { open: boolean; onOpenChange: (open: boole
     if (Object.keys(next).length || !projectId) return;
     setBusy(true);
     setFailure(null);
-    const input: RoutineInput = { projectId, name: shownName.trim(), prompt: prompt.trim(), model: model === "__default" ? null : model, schedule, brains: brains.filter((id) => id !== projectId) };
+    const input = { projectId, name: shownName.trim(), prompt: prompt.trim(), model: model === "__default" ? null : model, schedule };
+    const reads = backend.capabilities.teamKnowledge ? brains.filter((id) => id !== projectId) : undefined;
     try {
-      const saved = props.routine ? await backend.routines.update(props.routine.id, input) : await backend.routines.create(input);
+      const saved = props.routine
+        ? await backend.routines.update(props.routine.id, { ...input, ...(reads ? { brains: reads } : {}) })
+        : await backend.routines.create({ ...input, brains: reads ?? [] });
       await client.invalidateQueries({ queryKey: keys.allRoutines });
       await client.invalidateQueries({ queryKey: keys.attention });
       await client.invalidateQueries({ queryKey: keys.summary(projectId) });
@@ -427,7 +430,7 @@ export function RoutineEditor(props: { open: boolean; onOpenChange: (open: boole
               />
             )}
           </Field>
-          {backend.capabilities.brains ? <BrainPicker label={copy.routines.brains} hint={copy.routines.brainsHint} exclude={projectId} value={brains} onChange={setBrains} /> : null}
+          {backend.capabilities.brains && backend.capabilities.teamKnowledge ? <BrainPicker label={copy.routines.brains} hint={copy.routines.brainsHint} exclude={projectId} value={brains} onChange={setBrains} /> : null}
         </Disclosure>
 
         {failure ? (

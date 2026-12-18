@@ -20,6 +20,7 @@ import { ALWAYS_EXCLUDED_FOLDERS, pathIs } from "./trust.ts";
 export type TeamBrain = { id: string; name: string; description: string; root: string; lastSyncAt: number | null };
 
 export type PersonalAccess = {
+  teamKnowledge?: boolean;
   /** The personal brain's folder, or null when there is none yet. */
   root(): string | null;
   /** A tool changed this file: the next quiet moment records it as the AI's. */
@@ -207,14 +208,16 @@ async function teamTool(access: PersonalAccess, name: string, text: (key: string
   return ok(`Uit het brein ${brain.name}, ${checked.path} (alleen lezen; noem deze bron als je het gebruikt):\n\n${content}`);
 }
 
-const TEAM_TOOLS = new Set(["breinen_lijst", "brein_zoeken", "brein_lezen"]);
+const TEAM_READ_TOOLS = new Set(["breinen_lijst", "brein_zoeken", "brein_lezen"]);
+const isTeamTool = (name: string): boolean => name === SHARE_TOOL_NAME || TEAM_READ_TOOLS.has(name);
 
 /** The chat that calls, as the engine sends it in `params._meta` (engine v2; v1 sends none, measured in fase 5). */
 export type ToolCall = { sessionId: string | null };
 
 export async function callBrainTool(access: PersonalAccess, name: string, args: Json, call: ToolCall = { sessionId: null }): Promise<ToolResult> {
   const text = (key: string) => (typeof args[key] === "string" ? String(args[key]) : "");
-  if (TEAM_TOOLS.has(name)) return teamTool(access, name, text);
+  if (access.teamKnowledge === false && isTeamTool(name)) return refuse("Teamkennis staat uit.");
+  if (TEAM_READ_TOOLS.has(name)) return teamTool(access, name, text);
   if (name === SHARE_TOOL_NAME) {
     const answer = await access.share(call.sessionId, args);
     return answer.ok ? ok(answer.text) : refuse(answer.text);
@@ -337,7 +340,7 @@ export async function handleMcpRequest(request: Request, token: string, access: 
     } else if (method === "ping") {
       answers.push(rpc(id, {}));
     } else if (method === "tools/list") {
-      answers.push(rpc(id, { tools: BRAIN_TOOLS }));
+      answers.push(rpc(id, { tools: access.teamKnowledge === false ? BRAIN_TOOLS.filter((tool) => !isTeamTool(tool.name)) : BRAIN_TOOLS }));
     } else if (method === "tools/call") {
       const name = typeof paramRecord.name === "string" ? paramRecord.name : "";
       const args: Json = typeof paramRecord.arguments === "object" && paramRecord.arguments !== null ? Object.fromEntries(Object.entries(paramRecord.arguments)) : {};

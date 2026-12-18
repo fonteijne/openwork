@@ -20,10 +20,7 @@ const COMMAND_ALIASES: Readonly<Record<string, string>> = Object.fromEntries(
   }),
 );
 
-/** The share command under either of its names (`/delen`, `/share`). */
-export function isShareCommand(name: string): boolean {
-  return name === "delen" || COMMAND_ALIASES[name] === "delen";
-}
+export { isShareCommand } from "~/backend/knowledge";
 
 /** A harness item with the other names it answers to. */
 export type HarnessEntry = HarnessItem & { names: string[] };
