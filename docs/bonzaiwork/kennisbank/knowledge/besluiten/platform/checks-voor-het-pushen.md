@@ -33,7 +33,7 @@ sources:
   - id: afwijkingen
     resource: ../../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Afwijkingen tijdens de bouw van delen op verzoek"
-generated: {by: claude-opus-5-5, at: 2026-12-18T11:36:49.500Z}
+generated: {by: claude-opus-5-5, at: 2026-12-18T11:39:44.477Z}
 status: draft
 ---
 # Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS
@@ -95,11 +95,11 @@ Sinds 14 december 2026 geldt:
 - Namen en adressen van auteur en committer worden niet beoordeeld.[^prepush]
 - `--no-verify` slaat ook de controle op het pipeline-record over, niet alleen de beoordeling.[^readme]
 - De pipeline draait op Linux. Op een Mac slaagt hij sinds 18 december 2026 ook, zonder de verpakte
-  Linux-build. Drie tests van `@bonzaiwork/brains` worden daar overgeslagen, met de reden in de uitvoer: ze
-  hebben een schijf nodig die hoofdletters onderscheidt (met `TMPDIR` op zo'n volume draaien ze). De vijftien
-  fouten van daarvoor kwamen door de sshd en `ssh-keyscan` van OpenSSH 10.5, APFS, git op macOS, een fout van
-  JavaScriptCore in Bun (ook op Linux), Bun 1.3.14 op macOS, en tests die uitgingen van een toetsenbord zonder
-  ⌘.[^afwijkingen]
+  Linux-build. Vier tests van `@bonzaiwork/brains` worden daar overgeslagen, met de reden in de uitvoer: drie
+  hebben een schijf nodig die hoofdletters onderscheidt (met `TMPDIR` op zo'n volume draaien ze), en B6 een git
+  die een naam in NFD houdt. De vijftien fouten van daarvoor kwamen door de sshd en `ssh-keyscan` van OpenSSH
+  10.5, APFS, git op macOS, een fout van JavaScriptCore in Bun (ook op Linux), Bun 1.3.14 op macOS, en tests
+  die uitgingen van een toetsenbord zonder ⌘.[^afwijkingen]
 - De regels komen uit de checkout die pusht; een checkout zonder de controle laat de hook weigeren.[^hook]
 - De review op de drie principes is een oordeel van een model en houdt een push niet tegen. De beoordeling
   op vertrouwelijkheid is ook een oordeel van een model, maar wel een voorwaarde: daar is de schade niet

@@ -394,22 +394,23 @@ test("de grootte telt op de tekst die echt gaat: met de regeleinden van het team
   expect(await shares()).toEqual([]);
 }, 20_000);
 
-test("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
+// B6 needs a git that keeps a name in NFD as it was written. Git on macOS reads every name back in NFC
+// (core.precomposeUnicode): there the team gets the name in NFC, and a note of the team whose name is in NFD is one that
+// disk cannot hold as recorded, which the layer refuses on purpose (`teamPaths`, `checkedOut`; G123).
+const keepsNfd = process.platform !== "darwin";
+if (!keepsNfd) console.warn("Overgeslagen: B6 heeft een git nodig die een naam in NFD houdt; git op macOS leest hem terug in NFC (core.precomposeUnicode).");
+
+test.skipIf(!keepsNfd)("een notitie van het team met een naam die een nieuwe notitie niet mag hebben, kan wel bijgewerkt worden; een nieuwe krijgt een zin die zegt wat er mis is (B6)", async () => {
   const { host } = await started();
-  // In NFD and with two spaces, as a colleague on Linux or Windows records it. Git on macOS reads a name back in NFC
-  // (core.precomposeUnicode): the team gets it in NFC there, and a name the team does have in NFD is one that disk cannot
-  // hold as recorded, which the layer refuses on purpose (`teamPaths`, `checkedOut`). On macOS only the two spaces put
-  // the name outside the rule for a new name (G123).
-  const name = process.platform === "darwin" ? "notities/Caf\u00E9  overleg.md" : "notities/Cafe\u0301  overleg.md";
-  if (process.platform === "darwin") console.warn("Overgeslagen: B6 met een naam in NFD, die git op macOS terugleest in NFC. B6 draait hier met een naam die alleen door de twee spaties geen nieuwe naam mag zijn.");
-  await world.seed({ [name]: "# Overleg\n" }, "collega");
+  const nfd = "notities/Café  overleg.md";
+  await world.seed({ [nfd]: "# Overleg\n" }, "collega");
   await call("/bonzaiwork/brains/ws_alfa/pull", { method: "POST", body: { sessionId: "ses_alfa" } });
-  const updated = await tool(host, { titel: "Bijgewerkt", notities: [{ pad: name, inhoud: "# Overleg\n\nErbij.\n" }] }, "ses_alfa");
+  const updated = await tool(host, { titel: "Bijgewerkt", notities: [{ pad: nfd, inhoud: "# Overleg\n\nErbij.\n" }] }, "ses_alfa");
   expect(updated.isError).toBe(false);
   const [share] = await shares();
-  expect(share.notes).toMatchObject([{ path: name, previous: "# Overleg\n" }]);
+  expect(share.notes).toMatchObject([{ path: nfd, previous: "# Overleg\n" }]);
   expect((await call(`/bonzaiwork/brains/proposals/${String(share.id)}`, { method: "POST", body: { decision: "accept", version: share.version } })).body.share).toMatchObject({ state: "shared" });
-  expect(await teamFile(name)).toBe("# Overleg\n\nErbij.\n");
+  expect(await teamFile(nfd)).toBe("# Overleg\n\nErbij.\n");
   const fresh = await tool(host, { titel: "Nieuw", notities: [{ pad: "notities/Nieuw  overleg.md", inhoud: "# x\n" }, { pad: "notities/a:b.md", inhoud: "# x\n" }] }, "ses_alfa2");
   expect(fresh.text).toContain("notities/Nieuw  overleg.md bevat twee spaties achter elkaar");
   expect(fresh.text).toContain("notities/a:b.md bevat een teken dat niet in een naam mag");
