@@ -111,8 +111,8 @@ function ModelList(props: {
   const grouped = !needle && firstOther !== 0;
   const autoOff = props.missing.length > 0;
   return (
-    <div className="px-3 pt-3 pb-3">
-      <div className="mb-2 flex items-center gap-1.5">
+    <div className="flex min-h-0 flex-col px-3 pt-3 pb-3">
+      <div className="mb-2 flex shrink-0 items-center gap-1.5">
         {props.onBack ? (
           <button type="button" onClick={props.onBack} aria-label={t.back} className="flex size-7 shrink-0 items-center justify-center rounded-[8px] text-ink transition-[background-color,transform] duration-150 hover:-translate-x-0.5 hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronLeft className="size-4" />
@@ -123,7 +123,7 @@ function ModelList(props: {
           <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} className="w-full bg-transparent text-caption text-ink outline-none placeholder:text-ink-muted" />
         </label>
       </div>
-      <ul className="flex max-h-[296px] flex-col gap-0.5 overflow-y-auto pe-0.5" aria-label={t.models}>
+      <ul className="flex max-h-[296px] min-h-0 flex-col gap-0.5 overflow-y-auto pe-0.5" aria-label={t.models}>
         {!needle ? (
           <li>
             <button
@@ -170,9 +170,9 @@ function ModelGroupRow(props: { label: string | null; children: ReactNode }) {
  * the key the default is "Auto · Executor", and the picker is a four-step slider from Faster to Smarter. The head
  * ("Models →") opens the key's other models; one chosen there takes over the head, and the slider becomes its effort
  * dial with exactly the levels LiteLLM gives it. A model with fewer than two levels shows a line instead. The picker
- * opens on the head; without a model yet, on the list. Opens upward from the composer's pill, downward in settings.
+ * opens on the head; without a model yet, on the list. It opens under the pill, and above it when it doesn't fit below.
  */
-export function ModelPicker(props: { models: readonly Model[]; value: ModelChoice | null; onChange: (choice: ModelChoice) => void; disabled?: boolean; side?: "top" | "bottom"; testId?: string }) {
+export function ModelPicker(props: { models: readonly Model[]; value: ModelChoice | null; onChange: (choice: ModelChoice) => void; disabled?: boolean; testId?: string }) {
   const family = bonzaiModels(props.models);
   const step = family && props.value ? family.findIndex((model) => model.id === props.value?.id) : -1;
   const auto = step >= 0;
@@ -211,10 +211,11 @@ export function ModelPicker(props: { models: readonly Model[]; value: ModelChoic
         <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-ink-muted transition-transform duration-200 group-data-[popup-open]:rotate-180" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side={props.side ?? "top"} align="end" sideOffset={10} collisionPadding={8} className="z-50 outline-none">
+        {/* Under the pill, or above it when it doesn't fit there; never beside it. With room on neither side, it keeps to the window and the list scrolls. */}
+        <Popover.Positioner side="bottom" align="end" sideOffset={10} collisionPadding={8} collisionAvoidance={{ fallbackAxisSide: "none" }} className="z-50 outline-none">
           <Popover.Popup
             aria-label={t.models}
-            className="w-[304px] max-w-[var(--available-width)] origin-[var(--transform-origin)] overflow-hidden rounded-[16px] border border-line bg-popover text-ink shadow-float outline-none transition-[opacity,transform] duration-[240ms] ease-panel data-[ending-style]:opacity-0 data-[starting-style]:translate-y-2.5 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 motion-reduce:transition-none"
+            className="flex max-h-[var(--available-height)] w-[304px] max-w-[var(--available-width)] flex-col origin-[var(--transform-origin)] overflow-hidden rounded-[16px] border border-line bg-popover text-ink shadow-float outline-none transition-[opacity,transform] duration-[240ms] ease-panel data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[side=bottom]:data-[starting-style]:-translate-y-2.5 data-[side=top]:data-[starting-style]:translate-y-2.5 motion-reduce:transition-none"
             data-testid="model-picker"
           >
             {view === "head" && props.value ? (

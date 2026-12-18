@@ -122,7 +122,8 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 - **De modelkeuze (V3-8).** Met de vier Bonzai-modellen op de key zegt de pil "Auto · Executor" en kiest de schuif
   van Faster naar Smarter; "Models" opent de andere modellen van de key. Een nieuwe sessie begint op het
   standaardmodel van het project, en dat is voor een nieuw project Auto · Executor. Model staat niet meer in het
-  ···-menu. De demo heeft de vier modellen; `?auto=deels` laat er twee weg.
+  ···-menu. De demo heeft de vier modellen; `?auto=deels` laat er twee weg. De kiezer opent onder zijn pil, en
+  erboven alleen als hij daaronder niet past; het ontwerp opent hem altijd naar boven (18 december 2026).
 - **De effort-knop (18 december 2026).** Een model uit de lijst neemt de kop van de kiezer over, en de schuif wordt
   zijn effort-knop: precies de standen die LiteLLM voor dat model geeft (`supported_reasoning_efforts`, zie de
   kennisbank, "De effort-standen komen uit LiteLLM"). Elke stand heeft overal dezelfde naam en regel (Off, Minimal,
@@ -130,7 +131,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   prototype. De knop begint op Medium, of anders op de middelste stand (bij twee de snelste). Een model met minder dan
   twee standen krijgt een regel in plaats van de knop. De stand gaat mee met het model van de sessie en met het
   standaardmodel van een project; een opgeslagen stand die het model niet meer heeft, valt terug op Medium (of de
-  middelste). Instellingen → Agent → Model heeft dezelfde kiezer, die daar naar beneden opent.
+  middelste). Instellingen → Agent → Model heeft dezelfde kiezer.
 - **Alle modellen, sterren (18 december 2026).** Een project kan de modellen van zijn key niet meer beperken; de
   lijsten die projecten hadden, zijn één keer gewist. Sterren staan op het apparaat en gelden voor alle projecten; tot
   de gebruiker er één zet of weghaalt, zijn de voorkeursmodellen van de build de gesterde. Gesterde modellen staan

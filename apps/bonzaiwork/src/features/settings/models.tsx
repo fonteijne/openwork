@@ -49,7 +49,7 @@ export function ModelsSection(props: { project: Project }) {
         value={models.length ? undefined : defaultModelText(status.data, props.project)}
         action={
           models.length ? (
-            <ModelPicker models={models} value={pending ?? startModel(status.data, props.project)} onChange={save} side="bottom" testId="settings-default-model" disabled={status.data?.readOnly} />
+            <ModelPicker models={models} value={pending ?? startModel(status.data, props.project)} onChange={save} testId="settings-default-model" disabled={status.data?.readOnly} />
           ) : undefined
         }
       />
