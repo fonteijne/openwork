@@ -1,6 +1,8 @@
 # Logboek
 
 ## 2026-12-18
+* **Update**: [Kennisbank als OKF-bundel, bijgehouden door een sessiehook](besluiten/platform/kennisbank-via-sessiehook.md) - sessie op t3/7c6940b9
+* **Creation**: [Eerst de productspecificatie, dan de code](besluiten/platform/specificatie-eerst.md) - sessie op t3/7c6940b9
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-design-system
 * **Update**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/bonzai-design-system
 * **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op claude/bonzai-design-system

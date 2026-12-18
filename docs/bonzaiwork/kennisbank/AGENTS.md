@@ -43,6 +43,9 @@ In Claude Code-sessies in deze repo doet een hook (`.claude/settings.json` →
   wijzigingen om besluiten en architectuurwijzigingen vast te leggen, ook wat in het gesprek besloten is.
   Is er niets vast te leggen, dan zegt de agent dat en rondt af.
 
+Dezelfde Stop-hook vraagt ook om controle van de [productspecificaties](../specs/spec-driven-development/spec.md)
+als BonzaiWork-productbestanden veranderen. De hook schrijft geen specificaties.
+
 De hook commit niets en zet niets klaar; de wijzigingen komen in dezelfde PR als de code. Andere agents
 (Codex, OpenCode) hebben deze hook niet: draai dan zelf de controle hieronder en leg besluiten vast.
 
