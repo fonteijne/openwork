@@ -170,7 +170,8 @@ export function ConfirmDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
-  body: ReactNode;
+  /** Only when the title cannot say it all (DESIGN.md P2: a title or a description, never both). */
+  body?: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
   busy?: boolean;
@@ -184,7 +185,7 @@ export function ConfirmDialog(props: {
         <AlertPrimitive.Backdrop forceRender className={BACKDROP} />
         <AlertPrimitive.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-popover p-5 text-ink shadow-shell outline-none transition-[opacity,transform] duration-150 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100">
           <AlertPrimitive.Title className="text-h3 text-ink">{props.title}</AlertPrimitive.Title>
-          <AlertPrimitive.Description className="mt-2 text-[13px] leading-relaxed text-ink-muted">{props.body}</AlertPrimitive.Description>
+          {props.body ? <AlertPrimitive.Description className="mt-2 text-[13px] leading-relaxed text-ink-muted">{props.body}</AlertPrimitive.Description> : null}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertPrimitive.Close render={<Button variant="secondary" />}>{copy.common.cancel}</AlertPrimitive.Close>
             <Button variant={props.tone === "primary" ? "primary" : "danger"} onClick={props.onConfirm} disabled={props.busy}>

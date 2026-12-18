@@ -69,6 +69,12 @@ export const serverErrorCopy = {
   invalid_schedule: "This schedule is not valid. Choose another time.",
   invalid_routine: "A routine needs a name and a prompt.",
   routine_not_found: "This routine no longer exists.",
+  // Why a run failed or a routine needs attention (packages/bonzaiwork-routines, `RunProblem`).
+  run_interrupted: "Bonzai was closed during this run.",
+  run_start_failed: "This run could not start. Try again.",
+  run_prompt_failed: "The prompt of this run did not arrive. Try again.",
+  run_lost: "The end of this run did not come in. Open the session to see how far it got.",
+  model_unavailable: "This model is not available for this project. Choose another model.",
   // Today (packages/bonzaiwork-today): every code a person can run into (B1.2).
   invalid_date: "This date is not valid. Choose another day.",
   todo_not_found: "This task is no longer there. The list has been updated.",

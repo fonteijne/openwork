@@ -22,6 +22,7 @@ import type {
   ToolPart,
   Usage,
 } from "../types";
+import { copy } from "~/copy";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
 import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";
@@ -821,11 +822,11 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   // The missed run sits on the schedule's last 09:00 on a weekday, so the row's time matches its sentence.
   const inboxMissed: RoutineRun = { id: "run-inbox-2", routineId: "r-inbox", trigger: "scheduled", status: "skipped", skippedReason: "app_closed", chatId: null, scheduledAt: lastOccurrence(inbox, now), startedAt: null, finishedAt: null, error: null };
   const inboxOk: RoutineRun = { id: "run-inbox-1", routineId: "r-inbox", trigger: "scheduled", status: "succeeded", skippedReason: null, chatId: "c-faq", scheduledAt: now - 2 * DAY, startedAt: now - 2 * DAY, finishedAt: now - 2 * DAY + 2 * MIN, error: null };
-  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: "The model Mistral Large 3 is not available for this project's access code." };
+  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: copy.errors.server.model_unavailable };
   base.routines = [
     { brains: [], id: "r-week", projectId: offertes, name: "Weekoverzicht offertes", prompt: "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot.", model: null, schedule: weekly, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(weekly, now), lastRun: weekRun, createdAt: now - 30 * DAY, updatedAt: now - 30 * DAY },
     { brains: [], id: "r-inbox", projectId: service, name: "Dagelijkse samenvatting klantvragen", prompt: "Vat de nieuwe tickets van gisteren samen: aantallen per onderwerp, en de drie vragen die het snelst antwoord nodig hebben.", model: "claude-haiku-5-5", schedule: inbox, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(inbox, now), lastRun: inboxMissed, createdAt: now - 60 * DAY, updatedAt: now - 10 * DAY },
-    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: "This model is not available for this project. Choose another model.", nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
+    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: copy.errors.server.model_unavailable, nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
     { brains: [], id: "r-social", projectId: marketing, name: "Social posts inplannen", prompt: "Controleer de contentkalender en zet de posts voor de komende drie uur klaar.", model: null, schedule: social, state: "inactive", needsAttentionReason: null, nextRunAt: null, lastRun: null, createdAt: now - 20 * DAY, updatedAt: now - 15 * DAY },
   ];
   base.runs = { "r-week": [weekRun], "r-inbox": [inboxMissed, inboxOk], "r-closing": [closingFailed], "r-social": [] };

@@ -195,7 +195,7 @@ export function NewSessionPage(props: { projectId: string | null }) {
                             aria-label={locked ? `${entry.name}, ${copy.ui2.shell.gateway.noKey}` : undefined}
                             title={locked ? copy.ui2.shell.gateway.noKey : undefined}
                             onClick={() => pick(entry)}
-                            className={cn("max-w-56 gap-2 ps-2.5", selected && "bg-stone-3 ring-border-strong hover:bg-stone-3")}
+                            className={cn("max-w-56 gap-2 ps-2.5", selected && "border-transparent bg-accent-soft text-accent shadow-none hover:border-transparent hover:bg-accent-soft")}
                           >
                             <ProjectIcon icon={entry.icon} color={entry.color} size="sm" />
                             <span className="min-w-0 truncate">{entry.name}</span>

@@ -8,8 +8,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  * again" and an answer "Update"; both go on as a follow-up message. Kept per session, in the exchange they belong to.
  */
 export type DecisionRecord =
-  | { id: string; kind: "denied"; exchange: string; label: string; at: number }
-  | { id: string; kind: "answered"; exchange: string; question: string; answer: string; at: number };
+  | { id: string; kind: "denied"; exchange: string; label: string }
+  | { id: string; kind: "answered"; exchange: string; question: string; answer: string };
 
 /** The decisions a session keeps; older ones are dropped first. */
 const KEEP = 40;
@@ -22,8 +22,7 @@ function isRecord(value: unknown): value is DecisionRecord {
   if (typeof value !== "object" || value === null) return false;
   const id = Reflect.get(value, "id");
   const exchange = Reflect.get(value, "exchange");
-  const at = Reflect.get(value, "at");
-  if (!isText(id) || !isText(exchange) || typeof at !== "number") return false;
+  if (!isText(id) || !isText(exchange)) return false;
   const kind = Reflect.get(value, "kind");
   if (kind === "denied") return isText(Reflect.get(value, "label"));
   if (kind === "answered") return isText(Reflect.get(value, "question")) && isText(Reflect.get(value, "answer"));

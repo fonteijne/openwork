@@ -722,8 +722,7 @@ export const copy = {
       view: "View",
       /** Undo on a change undoes the session from there on, and says so first (ui-v3 V3-9). */
       undo: "Undo",
-      undoTitle: "Undo this change?",
-      undoBody: "Everything in this session from this change on is undone, including later changes to files. You can restore it right after.",
+      undoTitle: "Undo this change and everything after it, also later changes to files?",
       removed: "Removed:",
       added: "Added:",
       showAllLines: (more: number) => (more === 1 ? "Show 1 more line" : `Show ${more} more lines`),
@@ -1081,6 +1080,25 @@ export const copy = {
     /** How often in a day (B1.8): the option in the editor, and the start of the schedule in words. */
     hoursOption: (hours: number) => (hours === 1 ? "Every hour" : `${hours} hours`),
     everyHours: (hours: number) => (hours === 1 ? "Every hour" : `Every ${hours} hours`),
+    /** The words of a schedule (`describeSchedule`): "Every weekday at 09:00", "Every 2 hours between 09:00 and 17:00 on weekdays". */
+    scheduleWords: {
+      dayNames: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      dayShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      /** "Monday, Wednesday and Friday". */
+      list: (words: readonly string[]) => (words.length <= 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`),
+      everyDay: "every day",
+      everyWeekday: "every weekday",
+      everyWeekend: "every weekend",
+      every: (days: string) => `every ${days}`,
+      weekend: "weekend",
+      at: (when: string, time: string) => `${when} at ${time}`,
+      /** The date of a one-time run comes from the formatter as "Tue 4 Nov, 10:00". */
+      once: (date: string, time: string) => (time ? `Once on ${date} at ${time}` : `Once on ${date}`),
+      between: (from: string, to: string) => ` between ${from} and ${to}`,
+      onWeekdays: " on weekdays",
+      on: (days: string) => ` on ${days}`,
+      zone: (zone: string) => ` (${zone})`,
+    },
     between: "Between",
     and: "and",
     timezone: "Time zone",

@@ -12,7 +12,7 @@ import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
-import { EmptyState, Locked, Row, Skeleton, Spinner } from "~/components/ui/misc";
+import { EmptyState, Locked, MetaLine, Row, Skeleton, Spinner } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Select } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
@@ -210,6 +210,8 @@ function RunLine(props: { run: RoutineRun; chat: Chat | null; routine: Routine; 
         <span className="flex-1" />
       )}
       <span className="shrink-0 text-subtle-foreground">
+        {/* A middot after the outcome, between facts (design-system README, Content fundamentals). */}
+        {outcome.status === "missed" || (outcome.status === "failed" && outcome.error) || outcome.sentence ? <span aria-hidden="true">· </span> : null}
         {when}
         {duration ? ` · ${duration}` : ""}
         {props.detail && run.trigger !== "scheduled" ? ` · ${copy.routines.triggers[run.trigger]}` : ""}
@@ -352,16 +354,20 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
         <a href={detailHref} className="block truncate text-lg font-medium text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {routine.name}
         </a>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-          {props.showProject && project ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
-              <span className="truncate">{project.name}</span>
-            </span>
-          ) : null}
-          <span>{describeSchedule(routine.schedule)}</span>
-          {routine.state === "active" && routine.nextRunAt !== null ? <span className="text-subtle-foreground">{copy.routines.next(formatWhen(routine.nextRunAt))}</span> : null}
-        </p>
+        {/* The routine's facts, a middot between them (design-system README, Content fundamentals). */}
+        <MetaLine
+          className="block whitespace-normal text-muted-foreground"
+          parts={[
+            props.showProject && project ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5 align-[-3px]">
+                <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
+                <span className="truncate">{project.name}</span>
+              </span>
+            ) : null,
+            describeSchedule(routine.schedule),
+            routine.state === "active" && routine.nextRunAt !== null ? copy.routines.next(formatWhen(routine.nextRunAt)) : null,
+          ]}
+        />
         {/* The state line with the fix on it; controls sit above the row's link overlay. */}
         <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 [&>[data-testid=routine-run]]:basis-0">
           {needsFix ? (

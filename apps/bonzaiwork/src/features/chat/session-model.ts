@@ -29,8 +29,7 @@ const MARKDOWN_EXTENSIONS = new Set(["md", "markdown", "mdx"]);
 
 /** A web page: it opens in the panel's Browser tab, the browser in the app (ui-v3 V3-9). */
 export function isHtmlPath(path: string): boolean {
-  const extension = extensionOf(path);
-  return extension === "html" || extension === "htm";
+  return documentTypeKey(path) === "html";
 }
 
 export function isMarkdownPath(path: string): boolean {

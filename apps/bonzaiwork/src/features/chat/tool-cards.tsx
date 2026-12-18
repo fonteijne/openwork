@@ -111,8 +111,8 @@ const DIFF_SHOWN = 14;
 
 /**
  * An applied file edit (design-system/components/DiffCard): the file and +/− counts in the head, the changed
- * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then Undo and View, which
- * opens the file beside the reply. The edit is already applied; "Changed" in the head is its one name (C2). Undo is
+ * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then View, which opens
+ * the file beside the reply, and Undo. The edit is already applied; "Changed" in the head is its one name (C2). Undo is
  * there once the turn is done: it undoes the session from the change on (V3-9).
  */
 export function DiffCard(props: { path: string; before: string; after: string; onView: () => void; onUndo?: () => void }) {
@@ -150,14 +150,14 @@ export function DiffCard(props: { path: string; before: string; after: string; o
         ) : null}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-hairline bg-surface-subtle px-3.5 py-2.5">
+        <Button variant="secondary" size="sm" onClick={props.onView}>
+          {t.view}
+        </Button>
         {props.onUndo ? (
           <Button variant="ghost" size="sm" onClick={props.onUndo} data-testid="diff-undo">
             {t.undo}
           </Button>
         ) : null}
-        <Button variant="secondary" size="sm" onClick={props.onView}>
-          {t.view}
-        </Button>
       </div>
     </div>
   );

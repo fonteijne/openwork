@@ -786,7 +786,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
         inPage
         onDone={(reply) => {
           runtime.dropPermission(props.chatId, permission.id);
-          if (reply === "reject") decisions.add({ id: permission.id, kind: "denied", exchange: exchanges.at(-1)?.key ?? "", label: permissionLabel(permission), at: Date.now() });
+          if (reply === "reject") decisions.add({ id: permission.id, kind: "denied", exchange: exchanges.at(-1)?.key ?? "", label: permissionLabel(permission) });
           void refreshAttention();
           composer.current?.focus();
         }}
@@ -802,7 +802,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
           runtime.dropQuestion(props.chatId, question.id);
           const [field] = question.fields;
           const answer = answers.flat().join(", ");
-          if (answered && answer) decisions.add({ id: question.id, kind: "answered", exchange: exchanges.at(-1)?.key ?? "", question: field?.description || field?.title || "", answer, at: Date.now() });
+          if (answered && answer) decisions.add({ id: question.id, kind: "answered", exchange: exchanges.at(-1)?.key ?? "", question: field?.description || field?.title || "", answer });
           void refreshAttention();
           composer.current?.focus();
         }}
@@ -1114,7 +1114,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
           if (!open) setUndoFrom(null);
         }}
         title={copy.chat.cards.undoTitle}
-        body={copy.chat.cards.undoBody}
         confirmLabel={copy.chat.cards.undo}
         onConfirm={() => {
           const from = undoFrom;

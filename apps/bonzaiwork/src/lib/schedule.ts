@@ -129,35 +129,48 @@ export function missedOccurrence(schedule: RoutineSchedule, after: number, now: 
 // Words
 // ---------------------------------------------------------------------------
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const words = copy.routines.scheduleWords;
 export const WEEKDAYS = [1, 2, 3, 4, 5];
 /** Monday first (the ISO week). */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export function dayName(day: number): string {
-  return DAY_NAMES[day] ?? "";
+  return words.dayNames[day] ?? "";
 }
 
 export function dayShort(day: number): string {
-  return DAY_SHORT[day] ?? "";
+  return words.dayShort[day] ?? "";
 }
 
 function clock(hour: number, minute = 0): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-function listWords(words: string[]): string {
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+/** Which days, as the schedule's words name them: all, weekdays, the weekend or a list. */
+type Days = { kind: "all" } | { kind: "weekdays" } | { kind: "weekend" } | { kind: "list"; days: number[] };
+
+function daysOf(days: number[]): Days {
+  const sorted = WEEK_ORDER.filter((day) => days.includes(day));
+  if (sorted.length === 7) return { kind: "all" };
+  if (sorted.length === 5 && WEEKDAYS.every((day) => sorted.includes(day))) return { kind: "weekdays" };
+  if (sorted.length === 2 && sorted.includes(0) && sorted.includes(6)) return { kind: "weekend" };
+  return { kind: "list", days: sorted };
 }
 
-function daysPhrase(days: number[]): string {
-  const sorted = WEEK_ORDER.filter((day) => days.includes(day));
-  if (sorted.length === 7) return "every day";
-  if (sorted.length === 5 && WEEKDAYS.every((day) => sorted.includes(day))) return "every weekday";
-  if (sorted.length === 2 && sorted.includes(0) && sorted.includes(6)) return "every weekend";
-  return `every ${listWords(sorted.map(dayName))}`;
+/** "every weekday", "every Monday and Thursday". */
+function everyPhrase(days: Days): string {
+  if (days.kind === "all") return words.everyDay;
+  if (days.kind === "weekdays") return words.everyWeekday;
+  if (days.kind === "weekend") return words.everyWeekend;
+  return words.every(words.list(days.days.map(dayName)));
+}
+
+/** After an interval: nothing for every day, " on weekdays", " on Monday and Thursday". */
+function onPhrase(days: Days): string {
+  if (days.kind === "all") return "";
+  if (days.kind === "weekdays") return words.onWeekdays;
+  if (days.kind === "weekend") return words.on(words.weekend);
+  return words.on(words.list(days.days.map(dayName)));
 }
 
 function capitalize(text: string): string {
@@ -193,16 +206,14 @@ function onceFormatter(timezone: string): Intl.DateTimeFormat {
  * device's own.
  */
 export function describeSchedule(schedule: RoutineSchedule, deviceZone = localTimezone()): string {
-  const zone = schedule.timezone === deviceZone ? "" : ` (${schedule.timezone.replace(/_/g, " ")})`;
+  const zone = schedule.timezone === deviceZone ? "" : words.zone(schedule.timezone.replace(/_/g, " "));
   if (schedule.kind === "once") {
-    const at = onceFormatter(schedule.timezone).format(schedule.at);
-    return `Once on ${at.replace(",", " at")}${zone}`;
+    const [date = "", time = ""] = onceFormatter(schedule.timezone).format(schedule.at).split(", ");
+    return `${words.once(date, time)}${zone}`;
   }
-  if (schedule.kind === "daily") return `Every day at ${clock(schedule.hour, schedule.minute)}${zone}`;
-  if (schedule.kind === "weekly") return `${capitalize(daysPhrase(schedule.daysOfWeek))} at ${clock(schedule.hour, schedule.minute)}${zone}`;
+  if (schedule.kind === "daily") return `${capitalize(words.at(words.everyDay, clock(schedule.hour, schedule.minute)))}${zone}`;
+  if (schedule.kind === "weekly") return `${capitalize(words.at(everyPhrase(daysOf(schedule.daysOfWeek)), clock(schedule.hour, schedule.minute)))}${zone}`;
   const every = copy.routines.everyHours(schedule.everyHours);
-  const window = schedule.startHour === 0 && schedule.endHour === 24 ? "" : ` between ${clock(schedule.startHour)} and ${clock(schedule.endHour)}`;
-  const phrase = daysPhrase(schedule.daysOfWeek);
-  const days = phrase === "every day" ? "" : phrase === "every weekday" ? " on weekdays" : ` on ${phrase.replace(/^every /, "")}`;
-  return `${every}${window}${days}${zone}`;
+  const window = schedule.startHour === 0 && schedule.endHour === 24 ? "" : words.between(clock(schedule.startHour), clock(schedule.endHour));
+  return `${every}${window}${onPhrase(daysOf(schedule.daysOfWeek))}${zone}`;
 }

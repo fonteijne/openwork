@@ -175,9 +175,9 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   vóór verwijderen.
 - **Nog open na stap 5.** (1) Een sessie in My agent staat niet in Recent sessions en niet op Sessions, ook als je
   hem zelf begon: de eigen automatische runs van My agent (de rondes van Vandaag, dromen) draaien in hetzelfde
-  project. Dat is een keuze voor de eigenaar. (2) De serverpakketten schrijven nog enkele zinnen voor de gebruiker in
-  het Nederlands, zoals de reden waarom een routine aandacht nodig heeft en de fout van een run; de app toont ze zoals
-  ze komen. Beter: de server stuurt een code en de app zegt de zin uit `copy`.
+  project. Dat is een keuze voor de eigenaar. (2) De serverpakketten van de breinen en Vandaag schrijven nog enkele
+  zinnen voor de gebruiker in het Nederlands; de app toont ze zoals ze komen. Beter: de server stuurt een code en de app
+  zegt de zin uit `copy`, zoals de planner van routines nu doet (stap 6).
 - **Gedrag op de engine (stap 6).** My agent is de agent van elke sessie in elk project (V3-5): de agent "agent" van
   het harnas, dat hem in de config van de engine voor elk project zet; zolang de engine hem in een project niet kent
   (een oudere server), de standaard van de engine. Undo op een wijziging draait de sessie terug vanaf het bericht met
@@ -192,3 +192,9 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   project werken. Tot de engine het kan, blijft Move to de groepen tonen. (2) Een weblink opent nog in de browser van
   het systeem: een willekeurige website laadt niet in een frame in de app; daarvoor is een browservenster in de
   desktop-shell nodig. (3) De inspanningsknop: de engine krijgt van LiteLLM alleen modelnamen, zonder varianten.
+- **Na de reviews van stap 6.** De planner van routines bewaart waarom een run mislukte of een routine aandacht nodig
+  heeft als code (`RunProblem`); de live-backend zegt hem met de zin uit `copy/server.ts`, de demo gebruikt die zin
+  meteen. De woorden van een schema ("Every weekday at 09:00") staan in `copy` (`copy.routines.scheduleWords`); de
+  feiten van een routine staan met een middot ertussen. In de wijzigingskaart staat View vóór Undo (eerst secondary,
+  dan ghost), de vraag van Undo is één zin zonder beschrijving (P2), en het gekozen project op New session heeft de
+  blauwe tint met blauwe tekst van het ontwerp.

@@ -26,8 +26,22 @@ export type RoutineRun = {
   scheduledAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  /** Why the run failed, as a code (`RunProblem`); the app says it in its own words. Older runs may hold a sentence. */
   error: string | null;
 };
+
+/**
+ * Why a run failed or a routine needs attention, as a code: the app gives the sentence (its copy), the details go to
+ * the log. `workspace_not_found` is the server's code for a project that is gone.
+ */
+export type RunProblem = "run_interrupted" | "run_start_failed" | "run_prompt_failed" | "run_lost" | "workspace_not_found";
+
+/** A run that could not start, with what the engine said, for the log only. */
+class RunProblemError extends Error {
+  constructor(readonly code: RunProblem, detail: string) {
+    super(detail);
+  }
+}
 export type Routine = {
   id: string;
   workspaceId: string;
@@ -158,7 +172,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       return [{
         id, routineId, trigger, status: interrupted ? "cancelled" : status, skippedReason: value.skippedReason === "app_closed" ? "app_closed" : null,
         chatId: text(value, "chatId"), scheduledAt: number("scheduledAt") ?? 0, startedAt: number("startedAt"), finishedAt: number("finishedAt") ?? (interrupted ? now() : null),
-        error: interrupted ? "De app werd gesloten tijdens deze run." : text(value, "error"),
+        error: interrupted ? "run_interrupted" : text(value, "error"),
       }];
     });
   }
@@ -210,10 +224,10 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
   async function start(routine: Routine, trigger: RoutineRun["trigger"], scheduledAt: number): Promise<RoutineRun> {
     const run: RoutineRun = { id: `run_${randomBytes(6).toString("hex")}`, routineId: routine.id, trigger, status: "running", skippedReason: null, chatId: null, scheduledAt, startedAt: now(), finishedAt: null, error: null };
     addRun(run);
-    const fail = (error: string) => { run.status = "failed"; run.finishedAt = now(); run.error = error; };
+    const fail = (code: RunProblem) => { run.status = "failed"; run.finishedAt = now(); run.error = code; };
     const workspace = host?.workspaces().find((entry) => entry.id === routine.workspaceId);
     if (!host || !workspace) {
-      fail("This routine's project no longer exists.");
+      fail("workspace_not_found");
       routine.state = "needs_attention";
       routine.needsAttentionReason = run.error;
     } else {
@@ -222,16 +236,16 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
           ...(routine.model ? { model: { providerID: providerId, id: routine.model } } : {}), title: routine.name, location: { directory: workspace.path },
         });
         const sessionId = created.status < 400 ? sessionIdOf(created.body) : null;
-        if (!sessionId) throw new Error(`De chat kon niet starten (HTTP ${created.status}).`);
+        if (!sessionId) throw new RunProblemError("run_start_failed", `HTTP ${created.status}`);
         run.chatId = sessionId;
         live.set(sessionId, { run, routine });
         if (routine.brains.length) await brainToolsReady(routine.workspaceId);
         const sent = await host.engineRequest(routine.workspaceId, "POST", `/api/session/${encodeURIComponent(sessionId)}/prompt`, { text: routine.prompt, delivery: "steer" });
-        if (sent.status >= 400) throw new Error(`De opdracht kwam niet aan (HTTP ${sent.status}).`);
+        if (sent.status >= 400) throw new RunProblemError("run_prompt_failed", `HTTP ${sent.status}`);
       } catch (error) {
         if (run.chatId) live.delete(run.chatId);
-        fail(error instanceof Error ? error.message : String(error));
-        host.log("warn", "Routine run failed to start", { routine: routine.id, error: run.error });
+        fail(error instanceof RunProblemError ? error.code : "run_start_failed");
+        host.log("warn", "Routine run failed to start", { routine: routine.id, code: run.error, error: error instanceof Error ? error.message : String(error) });
       }
     }
     await save();
@@ -247,7 +261,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       live.delete(sessionId);
       entry.run.status = "failed";
       entry.run.finishedAt = now();
-      entry.run.error = "The end of this run did not come in. Open the session to see how far it got.";
+      entry.run.error = "run_lost";
     }
   }
 

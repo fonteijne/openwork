@@ -506,7 +506,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const project = state.projects.find((entry) => entry.id === routine.projectId);
     const model = routine.model ?? project?.defaultModel ?? state.defaultModel;
     if (!project || !state.models.some((entry) => entry.id === model)) {
-      Object.assign(run, { status: "failed", finishedAt: now, error: "The model of this routine is not available for this project's access code." });
+      Object.assign(run, { status: "failed", finishedAt: now, error: copy.errors.server.model_unavailable });
       recordRun(run);
       return clone(run);
     }

@@ -1,4 +1,4 @@
-import { serverError } from "../errors";
+import { sentenceFor, serverError } from "../errors";
 import {
   BackendError,
   PROJECT_COLORS,
@@ -164,7 +164,7 @@ function readRun(value: unknown): RoutineRun | null {
     scheduledAt: num(value, "scheduledAt") ?? num(value, "startedAt") ?? 0,
     startedAt: num(value, "startedAt") ?? null,
     finishedAt: num(value, "finishedAt") ?? null,
-    error: str(value, "error") ?? null,
+    error: sentenceFor(str(value, "error") ?? null),
   };
 }
 
@@ -181,7 +181,7 @@ function readRoutine(value: unknown): Routine | null {
     model: str(value, "model") ?? null,
     schedule,
     state: ROUTINE_STATES.find((entry) => entry === str(value, "state")) ?? "inactive",
-    needsAttentionReason: str(value, "needsAttentionReason") ?? null,
+    needsAttentionReason: sentenceFor(str(value, "needsAttentionReason") ?? null),
     nextRunAt: num(value, "nextRunAt") ?? null,
     lastRun: readRun(field(value, "lastRun")),
     createdAt: num(value, "createdAt") ?? 0,
