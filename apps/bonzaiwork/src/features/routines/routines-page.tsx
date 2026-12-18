@@ -6,7 +6,7 @@ import { useBackend } from "~/backend/context";
 import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
-import { PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
+import { CRUMB_LINK, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
 import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
@@ -329,7 +329,7 @@ function BackChevron(props: { href: string }) {
 
 function Breadcrumb(props: { href: string }) {
   return (
-    <a href={props.href} className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
+    <a href={props.href} className={cn("inline-flex items-center gap-1", CRUMB_LINK)}>
       <ChevronLeft className="size-4" aria-hidden="true" />
       {copy.routines.title}
     </a>
@@ -539,7 +539,7 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
               label={copy.routines.project}
               value={
                 project ? (
-                  <a className="inline-flex items-center gap-1.5 text-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: project.id, chatId: null })}>
+                  <a className={cn("inline-flex items-center gap-1.5", TEXT_LINK)} href={href({ name: "project", projectId: project.id, chatId: null })}>
                     <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
                     {project.name}
                   </a>

@@ -3,7 +3,7 @@ import { ChevronDown, Folder, UserRound } from "lucide-react";
 
 import type { Project, ProjectVisibility } from "~/backend/types";
 import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
-import { PageHeader, PageTitle } from "~/components/top-bar";
+import { CRUMB_LINK, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Tabs } from "~/components/ui/tabs";
 import { copy } from "~/copy";
@@ -63,7 +63,7 @@ export function ProjectHeader(props: { project: Project; /** Mijn agent: the way
         ) : (
           <ol className="flex min-w-0 items-center gap-[7px]">
             <li className="shrink-0">
-              <a href={href({ name: "projects" })} className="rounded-[5px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <a href={href({ name: "projects" })} className={CRUMB_LINK}>
                 {copy.nav.projects}
               </a>
             </li>

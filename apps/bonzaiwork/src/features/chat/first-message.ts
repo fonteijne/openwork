@@ -1,6 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { useBackend } from "~/backend/context";
+import { projectModels, startModel, useStatus } from "~/backend/queries";
 import type { Backend, Chat, Project, SendInput } from "~/backend/types";
 import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
@@ -79,6 +80,21 @@ export async function startSession(backend: Backend, project: Project, input: Se
     reportFailure(copy.chat.newChatFailedWith(errorText(failure)));
     return false;
   }
+}
+
+/**
+ * The model of a session that a composer starts (For you, New session, the project home), for its model pill: the
+ * project's start model until the person picks another. A pick belongs to the project it was made in.
+ */
+export function useStartModel(project: Project | null) {
+  const status = useStatus();
+  const [picked, setPicked] = useState<{ projectId: string; model: string } | null>(null);
+  const own = project && picked?.projectId === project.id ? picked.model : null;
+  return {
+    model: project ? (own ?? startModel(status.data, project)) : null,
+    models: projectModels(status.data, project),
+    choose: (model: string) => setPicked(project ? { projectId: project.id, model } : null),
+  };
 }
 
 /** `startSession` with this app's backend, project memory and router. */

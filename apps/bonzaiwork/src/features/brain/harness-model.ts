@@ -41,11 +41,15 @@ export function mergeAliases(items: readonly HarnessItem[]): HarnessEntry[] {
 }
 
 /**
- * The name a person reads for a werkwijze (B1.11), the same in the `/`-menu, the pills and the settings: a Dutch
- * name where the werkwijze's own is no plain Dutch word (an alias by the name it stands for), else its name made
- * readable. What it does is its own description.
+ * The name a person reads for a werkwijze (B1.11), the same in the `/`-menu, the pills and the settings: the app's
+ * name for one of Bonzai's own (an alias by the name it stands for), else its name made readable.
  */
 export function methodName(name: string): string {
   const main = COMMAND_ALIASES[name] ?? name;
   return pick(copy.settings.methods.names, main) ?? humanize(main);
+}
+
+/** What a werkwijze does, next to its name: the app's words for one of Bonzai's own, else its own description. */
+export function methodAbout(name: string, description: string | null | undefined): string | null {
+  return pick(copy.settings.methods.about, COMMAND_ALIASES[name] ?? name) ?? (description || null);
 }

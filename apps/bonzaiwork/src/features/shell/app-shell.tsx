@@ -217,11 +217,12 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
           </Sheet>
         )}
         {/* The white workspace (design system Shell): flat, a hairline outline, 16px corners, never a card on the
-            shell. Inset from the window's right and bottom edge; edge to edge on phones. */}
+            shell. Inset from the window's right and bottom edge; edge to edge on phones. Positioned, so text that is
+            only for screen readers (`sr-only`, absolute) stays clipped inside it instead of making the window taller. */}
         <div
           data-content-card=""
           className={cn(
-            "@container/wsmain flex min-w-0 flex-1 overflow-hidden bg-canvas sm:mb-3 sm:me-3 sm:rounded-shell sm:border sm:border-line",
+            "@container/wsmain relative flex min-w-0 flex-1 overflow-hidden bg-canvas sm:mb-3 sm:me-3 sm:rounded-shell sm:border sm:border-line",
             !sidebarShown && "sm:ms-3",
           )}
         >

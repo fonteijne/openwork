@@ -779,7 +779,8 @@
 .bw-prose ol { list-style: decimal; padding-inline-start: 1.5em; }
 .bw-prose li { margin: 0.2em 0; }
 .bw-prose li::marker { color: var(--ds-ink-kicker); }
-.bw-prose a { color: var(--blue); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent); text-underline-offset: 2px; }
+/* Neutral ink like every text link (TEXT_LINK): blue is earned, never a link. */
+.bw-prose a { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--foreground) 40%, transparent); text-underline-offset: 2px; }
 .bw-prose a:hover { text-decoration-color: currentColor; }
 .bw-prose strong { font-weight: 600; color: var(--ds-ink); }
 .bw-prose code {

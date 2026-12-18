@@ -5,7 +5,7 @@ import { GitBranch, Repeat } from "lucide-react";
 import { useBackend } from "~/backend/context";
 import { keys, modelName, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Message, Project } from "~/backend/types";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
 import { Select } from "~/components/ui/select";
@@ -13,6 +13,7 @@ import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
+import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatDateTime, formatTokens, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
@@ -66,7 +67,7 @@ function RoutineFacts(props: { project: Project; chat: Chat }) {
   };
   return (
     <InfoGroup title={text.routine}>
-      <a href={href({ name: "project-routines", projectId: props.project.id, routineId })} className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground underline-offset-2 hover:underline">
+      <a href={href({ name: "project-routines", projectId: props.project.id, routineId })} className={cn("flex min-w-0 items-center gap-2 text-sm", TEXT_LINK)}>
         <Repeat className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
         <span className="truncate">{routine?.name ?? copy.chatList.routineChat}</span>
       </a>

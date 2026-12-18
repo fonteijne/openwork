@@ -17,7 +17,7 @@ import { formatBytes } from "~/lib/format";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { fileName, isSystemFile } from "~/lib/tools";
 
-import { isShareCommand, methodName } from "../brain/harness-model";
+import { isShareCommand, methodAbout, methodName } from "../brain/harness-model";
 import { AppChips } from "./app-chips";
 import { draftKey, DRAFT_RESTORED_EVENT } from "./first-message";
 import { ModelPicker } from "./model-picker";
@@ -524,8 +524,8 @@ export const Composer = forwardRef<
                             <span className="block truncate text-sm font-medium">{methodName(entry.name)}</span>
                             {lockedEntry(entry) ? (
                               <span className="block truncate text-xs text-muted-foreground">{copy.chat.composer.shareLocked}</span>
-                            ) : entry.description ? (
-                              <span className="block truncate text-xs text-muted-foreground">{entry.description}</span>
+                            ) : methodAbout(entry.name, entry.description) ? (
+                              <span className="block truncate text-xs text-muted-foreground">{methodAbout(entry.name, entry.description)}</span>
                             ) : null}
                           </span>
                           <span className="shrink-0 text-[11px] text-subtle-foreground">

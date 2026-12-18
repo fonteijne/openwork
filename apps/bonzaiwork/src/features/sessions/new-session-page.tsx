@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ChevronDown, FolderPlus, Info, Lock, TriangleAlert } from "lucide-react";
 
-import { projectHasKey, projectModels, startModel, useAllSessions, useSessionAgent, useStatus } from "~/backend/queries";
+import { projectHasKey, useAllSessions, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { SessionStatusIcon, sessionGlyph, sessionGlyphWord } from "~/components/session-status";
@@ -19,7 +19,7 @@ import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { chatBlocked } from "../chat/blocked";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "../chat/composer";
-import { useStartSession } from "../chat/first-message";
+import { useStartModel, useStartSession } from "../chat/first-message";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "../shell/ui-store";
 import { sessionTitle, sessionWhen, startProject } from "./sessions-model";
@@ -102,11 +102,8 @@ export function NewSessionPage(props: { projectId: string | null }) {
   // `#/nieuw/<id>` for a project that is gone or archived: the page starts elsewhere and says so.
   const routeMissing = !isLoading && props.projectId !== null && project !== null && project.id !== props.projectId;
   const projectStatus = (entry: Project): ChipStatus => projectChipStatus(projectHasKey(status.data, entry), summaries.get(entry.id));
-  const [choice, setChoice] = useState<{ projectId: string | null; model: string | null }>({ projectId: null, model: null });
-  // The model belongs to the project it was picked in.
-  const own = choice.projectId === (project?.id ?? null) ? choice : { projectId: project?.id ?? null, model: null };
+  const start = useStartModel(project);
   const agent = useSessionAgent(project?.id ?? null);
-  const effectiveModel = project ? (own.model ?? startModel(status.data, project)) : null;
 
   useEffect(() => {
     const focus = () => composer.current?.focus();
@@ -125,8 +122,8 @@ export function NewSessionPage(props: { projectId: string | null }) {
 
   // The session opens with the message already in it (P11); a failed send keeps the words in its composer.
   const submit = (input: ComposerSubmit): Promise<boolean> =>
-    project && effectiveModel
-      ? startSession(project, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
+    project && start.model
+      ? startSession(project, { text: input.text, model: start.model, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
       : Promise.resolve(false);
 
   return (
@@ -167,9 +164,9 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     project={project}
                     chatId={null}
                     running={false}
-                    model={effectiveModel}
-                    models={projectModels(status.data, project)}
-                    onModelChange={(model) => setChoice({ ...own, model })}
+                    model={start.model}
+                    models={start.models}
+                    onModelChange={start.choose}
                     onSubmit={submit}
                     onStop={() => undefined}
                     blocked={chatBlocked(status.data, project)}
@@ -251,7 +248,7 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     <a
                       href={href({ name: "sessions" })}
                       aria-label={copy.ui2.shell.sessionsPartialLabel}
-                      className="mt-3 inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      className={cn("mt-3 inline-flex items-center gap-2 text-sm", TEXT_LINK)}
                     >
                       <TriangleAlert className="size-4 shrink-0 text-amber-11" aria-hidden="true" />
                       {copy.ui2.shell.sessionsPartial}

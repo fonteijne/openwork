@@ -75,9 +75,12 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   dat niet terug kan (Undo, verwijderen) is ghost, zodat Cancel de zwaarste van de twee is. Twee hoogtes: 34px en 28px.
   Elke knop draagt `data-variant`; tests zoeken daarop.
 - **Links en tags.** Elke tekstlink is neutrale inkt met een onderstreping (`TEXT_LINK` in `components/ui/button.tsx`),
-  ook "Open", "Review again" en "All sessions": blauw is verdiend (README), alleen voor wat gekozen is, wat loopt, de
-  focusrand en de ene primaire knop. Een vaste tag is ook neutraal, zoals de Demo-badge en "From you"; het ontwerp
-  geeft alleen "Recommended", de kicker van een vraag en de soort van een bestand een blauwe tint.
+  ook "Open", "Review again" en "All sessions", en een link in een antwoord (`.bw-prose a`): blauw is verdiend
+  (README), alleen voor wat gekozen is, wat loopt, de focusrand en de ene primaire knop. De weg terug is een kruimel:
+  gedempte inkt die bij hover vol wordt, zonder onderstreping (`CRUMB_LINK` in `components/top-bar.tsx`), in de balk
+  ("Projects") en boven een titel ("‹ Updates", "‹ Routines"). Een vaste tag is ook neutraal, zoals de Demo-badge en
+  "From you"; het ontwerp geeft alleen "Recommended", de kicker van een vraag en de soort van een bestand een blauwe
+  tint.
 - **Meldingen (toast).** Nu een donkere pil onder de kop van de werkplek, zoals in het ontwerp. Het ontwerp wil er geen
   fouten in; de app meldt er nog wel fouten mee, tot stap 5 die naar de plek van de fout brengt.
 - **Engels (stap 2).** Alle teksten in `copy.ts` en `copy/` zijn Engels, en ook de foutmeldingen van de backends. Datums en
@@ -205,4 +208,11 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   dan ghost), de vraag van Undo is één zin zonder beschrijving (P2), en het gekozen project op New session heeft de
   blauwe tint met blauwe tekst van het ontwerp. In de tweede ronde kwamen de links en tags hierboven erbij; een project
   zonder toegangscode op New session zegt zijn volgende stap nu in de Tooltip, zoals LockedButton, en de voorbeelden in
-  de velden van een nieuwe verbinding staan in `copy`.
+  de velden van een nieuwe verbinding staan in `copy`. In de derde ronde: een project zonder toegangscode op Projects
+  heeft "Connect access code" als tweede regel (P4, `KeyLink`); de keuze van een model voor een nieuwe sessie zit in
+  één hook (`useStartModel`), zodat ook de composer van For you de modelpil heeft (README van de Composer); de
+  projectpagina geeft de composer bij aankomst geen focus als er een beslissing van het project boven staat (P7, T4);
+  een routine zonder model vraagt overal "Choose another model" (C2). De werkwijzen van Bonzai (de commando's, de skill
+  en de agent zelf) hebben hun Engelse naam en beschrijving in `copy` (`copy.settings.methods`): de beschrijving in hun
+  eigen bestand is voor de agent en in zijn taal (V3-2). En de werkplek is gepositioneerd, zodat tekst die alleen voor
+  schermlezers is (`sr-only`) binnen de werkplek blijft en het venster niet hoger maakt dan het scherm.

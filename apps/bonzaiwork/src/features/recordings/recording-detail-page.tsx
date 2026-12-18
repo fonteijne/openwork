@@ -6,7 +6,7 @@ import { useBackend } from "~/backend/context";
 import { keys, projectHasKey, startModel, usePersonalBrain, useProjects, useRecording, useStatus } from "~/backend/queries";
 import { BackendError, type Recording, type RecordingDetail } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
-import { PAGE_TITLE_FOCUS, PageHeader, useDocumentTitle } from "~/components/top-bar";
+import { CRUMB_LINK, PAGE_TITLE_FOCUS, PageHeader, useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { EmptyState, MetaLine, Skeleton, Spinner } from "~/components/ui/misc";
 import { Select } from "~/components/ui/select";
@@ -36,7 +36,7 @@ type DetailTab = "report" | "transcript";
 function Breadcrumb(props: { title?: string }) {
   return (
     <nav aria-label={t.breadcrumb} className="flex min-w-0 items-center gap-1.5">
-      <a href={href({ name: "recordings" })} className="shrink-0 rounded-[5px] font-medium text-ink-muted transition-colors duration-100 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring">
+      <a href={href({ name: "recordings" })} className={cn("shrink-0", CRUMB_LINK)}>
         {t.breadcrumb}
       </a>
       {props.title ? (

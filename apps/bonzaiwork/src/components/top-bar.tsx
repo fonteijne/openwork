@@ -34,6 +34,9 @@ export const PAGE_TITLE_FOCUS = "outline-none";
  */
 export const PAGE_COLUMN = "mx-auto w-full max-w-5xl";
 
+/** A crumb that leads back (the bar's "Projects", the kicker above a title): muted ink that turns full on hover. */
+export const CRUMB_LINK = "rounded-[5px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 /**
  * The page title in the hero (the design system's page hero, prototype `.ds-hero h1`): 30px/38px at 500 with
  * tight tracking. It wraps, so a phone never cuts a sentence off; a place that needs one line passes `truncate`

@@ -5,6 +5,7 @@ import { BookOpen, ChevronLeft, MessageSquare, Play, Repeat, Settings2 } from "l
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useBrainHistory, useRefreshAttention, useRoutines } from "~/backend/queries";
 import type { BrainHistoryEntry, Project, Routine } from "~/backend/types";
+import { CRUMB_LINK } from "~/components/top-bar";
 import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Locked, MetaLine, Skeleton } from "~/components/ui/misc";
@@ -81,7 +82,7 @@ function RoutinesSection(props: { project: Project }) {
   else if (next && next.nextRunAt !== null)
     body = (
       <div className="flex flex-col gap-3 rounded-shell bg-surface-soft px-5 py-4" data-testid="details-routine">
-        <a href={href({ name: "project-routines", projectId: props.project.id, routineId: next.id })} className="flex min-w-0 items-center gap-2.5 text-base font-semibold text-foreground underline-offset-4 hover:underline">
+        <a href={href({ name: "project-routines", projectId: props.project.id, routineId: next.id })} className={cn("flex min-w-0 items-center gap-2.5 text-base", TEXT_LINK)}>
           <Repeat className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
           <span className="truncate">{next.name}</span>
         </a>
@@ -132,7 +133,7 @@ function EventRow(props: { project: Project; event: UpdateEvent }) {
   let what: ReactNode;
   let meta: (string | null)[];
   const link = (label: string, target: string) => (
-    <a href={target} className="font-semibold text-foreground underline-offset-4 hover:underline">
+    <a href={target} className={TEXT_LINK}>
       {label}
     </a>
   );
@@ -279,7 +280,7 @@ export function UpdatesTab(props: { project: Project }) {
 /** The back link above the full routines list inside Updates. */
 export function BackToUpdates(props: { project: Project }) {
   return (
-    <a href={href({ name: "project-updates", projectId: props.project.id })} className={cn("inline-flex items-center gap-1 text-base", TEXT_LINK)}>
+    <a href={href({ name: "project-updates", projectId: props.project.id })} className={cn("inline-flex items-center gap-1 text-base", CRUMB_LINK)}>
       <ChevronLeft className="size-4" aria-hidden="true" />
       {text.routines.back}
     </a>

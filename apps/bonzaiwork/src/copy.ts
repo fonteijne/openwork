@@ -411,7 +411,7 @@ export const copy = {
       failed: "Failed",
       runNow: "Run now",
       started: "Started",
-      chooseModel: "Choose model",
+      chooseModel: "Choose another model",
       linkKey: "Connect access code",
     },
     brain: {
@@ -911,9 +911,8 @@ export const copy = {
     },
     methods: {
       /**
-       * A Dutch name for a werkwijze of BonzaiWork whose own name is no plain Dutch word (B1.11): one place for the
-       * `/`-menu, the pills under the input and the settings. What it does is the `description:` in its own file.
-       * The command itself stays as it is to type.
+       * The name of each of Bonzai's own werkwijzen (B1.11): one place for the `/`-menu, the pills under the input and
+       * the settings. The command itself stays as it is to type.
        */
       names: {
         capture: "Capture",
@@ -923,9 +922,28 @@ export const copy = {
         "record-decision": "Record decision",
         express: "Write",
         "session-close": "Close session",
+        delen: "Share with team",
+        onthoud: "Remember",
         "brein-mensen": "People",
         /** The agent itself, among the werkwijzen: what it keeps, not a second "Agent" (review-c 3). */
         agent: "What your agent keeps",
+      } satisfies Record<string, string>,
+      /**
+       * What each of them does, wherever its name is shown. The `description:` in its own file is for the agent, in the
+       * agent's language (V3-2); a werkwijze that is not listed here shows that description.
+       */
+      about: {
+        capture: "Note something down to work out later",
+        triage: "Work out what you noted down and put it in the right place",
+        retrieve: "Answer a question from your notes and show where it is written",
+        review: "Check your notes for what is out of date or belongs nowhere",
+        "record-decision": "Record a decision, with why and who made it",
+        express: "Write a piece from what your notes know",
+        "session-close": "Close this session: what happened, the tasks and what is still open",
+        delen: "Share something from this session with the project’s team: you choose what goes and see it first",
+        onthoud: "Keep what in this session also counts outside this project",
+        "brein-mensen": "Look someone up or update them: who they are, what you agreed with them, or something to remember about them",
+        agent: "Knows what you recorded about yourself, your people, your projects and your decisions, and keeps it up to date",
       } satisfies Record<string, string>,
       title: "Skills",
       new: "New skill",
@@ -1166,7 +1184,7 @@ export const copy = {
     /** Unknown id in the hash (P-11, C6). */
     notFound: "This routine no longer exists",
     allRoutines: "All routines",
-    chooseModel: "Choose model",
+    chooseModel: "Choose another model",
     editor: {
       /** Segmented labels that fit on one line (assessment P-4). */
       kinds: { once: "One-time", daily: "Daily", weekly: "Fixed days", interval: "Several per day" },

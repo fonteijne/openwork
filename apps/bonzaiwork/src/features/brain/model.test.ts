@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { DEMO_HARNESS } from "~/backend/demo/harness";
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { isSystemFile } from "~/lib/tools";
 
-import { mergeAliases, methodName } from "./harness-model";
+import { mergeAliases, methodAbout, methodName } from "./harness-model";
 
 import { attentionKind, authorProblems, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
@@ -155,14 +156,28 @@ describe("one werkwijze with two names (A26)", () => {
   });
 });
 
-describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => {
-  it("geeft een werkwijze waarvan de naam geen gewoon Nederlands woord is een Nederlandse naam; een andere naam blijft leesbaar zoals hij is", () => {
+describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11, V3-2)", () => {
+  it("geeft elke werkwijze van Bonzai een Engelse naam; een andere naam blijft leesbaar zoals hij is", () => {
     expect(methodName("capture")).toBe("Capture");
     expect(methodName("brein-mensen")).toBe("People");
     // `/share` is `/delen` under another name.
-    expect(methodName("share")).toBe("Delen");
-    expect(methodName("onthoud")).toBe("Onthoud");
+    expect(methodName("share")).toBe("Share with team");
+    expect(methodName("delen")).toBe("Share with team");
+    expect(methodName("onthoud")).toBe("Remember");
     expect(methodName("klantmail-schrijven")).toBe("Klantmail schrijven");
+  });
+
+  it("zegt in het Engels wat een werkwijze van Bonzai doet, niet in de taal van de agent; een andere houdt zijn eigen beschrijving", () => {
+    expect(methodAbout("share", "Iets uit dit gesprek delen")).toBe(copy.settings.methods.about.delen);
+    expect(methodAbout("agent", "Je agent.")).toBe(copy.settings.methods.about.agent);
+    expect(methodAbout("klantmail-schrijven", "Een klantmail schrijven")).toBe("Een klantmail schrijven");
+    expect(methodAbout("klantmail-schrijven", "")).toBeNull();
+    expect(methodAbout("klantmail-schrijven", null)).toBeNull();
+  });
+
+  it("zegt voor elke werkwijze die het harnas nu levert in het Engels wat hij doet", () => {
+    expect(DEMO_HARNESS.length).toBeGreaterThan(0);
+    for (const item of DEMO_HARNESS) expect(methodAbout(item.name, null), item.name).not.toBeNull();
   });
 });
 
