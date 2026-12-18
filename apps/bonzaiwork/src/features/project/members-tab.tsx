@@ -5,7 +5,7 @@ import { useBackend } from "~/backend/context";
 import { useBrain, useBrainAuthor, useMembers } from "~/backend/queries";
 import type { Member, Project } from "~/backend/types";
 import { Avatar } from "~/components/ui/avatar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Chip } from "~/components/ui/chip";
 import { MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
@@ -125,7 +125,7 @@ export function MembersTab(props: { project: Project }) {
               {brain ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <BrainLine projectId={props.project.id} />
-                  <a href={brainHref} className="text-base font-semibold text-electric-11 underline-offset-4 hover:underline">
+                  <a href={brainHref} className={cn("text-base", TEXT_LINK)}>
                     {text.brainOpen}
                   </a>
                 </div>

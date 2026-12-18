@@ -7,18 +7,17 @@ import { copy } from "~/copy";
 
 
 /**
- * A small pill: icon + word, or a mono file/command chip (DESIGN.md V1). Neutral by default;
- * `accent` is the one electric chip (the Demo badge). Never decorative (V7): a chip names state
- * or an object.
+ * A small neutral pill: icon + word, or a mono file/command chip (DESIGN.md V1). Never blue: a static tag is neutral
+ * (design-system/components/Badge). Never decorative (V7): a chip names state or an object.
  */
-export function Chip(props: { children: ReactNode; icon?: ReactNode; mono?: boolean; tone?: "neutral" | "accent"; size?: "sm" | "md"; className?: string; title?: string }) {
+export function Chip(props: { children: ReactNode; icon?: ReactNode; mono?: boolean; size?: "sm" | "md"; className?: string; title?: string }) {
   return (
     <span
       title={props.title}
       className={cn(
         "inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full font-medium [&_svg]:size-3.5 [&_svg]:shrink-0",
         props.size === "sm" ? "h-5 px-1.5 text-[11px] leading-none" : "h-6 px-2 text-xs",
-        props.tone === "accent" ? "bg-electric-3 text-electric-11" : "bg-muted text-foreground",
+        "bg-muted text-foreground",
         props.mono && "font-mono font-normal",
         props.className,
       )}

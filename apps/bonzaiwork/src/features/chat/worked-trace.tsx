@@ -3,6 +3,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { BookOpen, ChevronRight, Code, FileText, Globe, Search } from "lucide-react";
 
 import type { ReasoningPart, ToolPart } from "~/backend/types";
+import { TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { formatDuration } from "~/lib/format";
@@ -106,7 +107,7 @@ function LogRow(props: { step: Step; projectId: string; retried: boolean }) {
           {step.childChatId ? (
             <>
               {" · "}
-              <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className="font-semibold text-accent underline-offset-2 hover:underline">
+              <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className={TEXT_LINK}>
                 {copy.chat.openSubtask}
               </a>
             </>

@@ -34,7 +34,7 @@ export type RoutineRun = {
  * Why a run failed or a routine needs attention, as a code: the app gives the sentence (its copy), the details go to
  * the log. `workspace_not_found` is the server's code for a project that is gone.
  */
-export type RunProblem = "run_interrupted" | "run_start_failed" | "run_prompt_failed" | "run_lost" | "workspace_not_found";
+type RunProblem = "run_interrupted" | "run_start_failed" | "run_prompt_failed" | "run_lost" | "workspace_not_found";
 
 /** A run that could not start, with what the engine said, for the log only. */
 class RunProblemError extends Error {

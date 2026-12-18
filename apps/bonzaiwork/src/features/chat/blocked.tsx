@@ -2,6 +2,7 @@ import { Boxes, KeyRound } from "lucide-react";
 
 import { hasNoModels, projectHasKey, useStatus } from "~/backend/queries";
 import type { AppStatus, Project } from "~/backend/types";
+import { TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { href } from "~/lib/router";
 
@@ -14,7 +15,7 @@ export function KeyBlocked(props: { projectId: string }) {
       <KeyRound className="size-4 shrink-0" />
       <span>{userMode ? copy.keys.userMissing : copy.keys.projectMissing}</span>
       <a
-        className="font-medium text-foreground underline underline-offset-2"
+        className={TEXT_LINK}
         href={userMode ? href({ name: "settings", group: "toegang" }) : href({ name: "project-settings", projectId: props.projectId, group: "toegang" })}
       >
         {copy.keys.link}
@@ -29,7 +30,7 @@ export function ModelsBlocked(props: { projectId: string }) {
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
       <Boxes className="size-4 shrink-0" />
       <span>{copy.chat.modelsMissing}</span>
-      <a className="font-medium text-foreground underline underline-offset-2" href={href({ name: "project-settings", projectId: props.projectId, group: "agent" })}>
+      <a className={TEXT_LINK} href={href({ name: "project-settings", projectId: props.projectId, group: "agent" })}>
         {copy.chat.modelsPick}
       </a>
     </span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowUp, ChevronDown, Pencil, Trash2 } from "lucide-react";
 
 import type { ToolPart } from "~/backend/types";
+import { TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { href } from "~/lib/router";
@@ -149,7 +150,7 @@ export function QueueTray(props: {
                   <StepLabel step={step} />
                 </span>
                 {step.childChatId ? (
-                  <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className="shrink-0 font-semibold text-accent underline-offset-2 hover:underline">
+                  <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className={cn("shrink-0", TEXT_LINK)}>
                     {t.open}
                   </a>
                 ) : null}

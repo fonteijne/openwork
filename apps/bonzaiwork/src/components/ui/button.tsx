@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 import { cn } from "~/lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "quiet" | "link";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "quiet" | "link";
 export type ButtonSize = "sm" | "md" | "lg" | "icon-sm" | "icon" | "icon-lg" | "icon-xl";
 
 /*
@@ -10,6 +10,12 @@ export type ButtonSize = "sm" | "md" | "lg" | "icon-sm" | "icon" | "icon-lg" | "
  * alternatives, ghost for the quiet escape (Deny, Undo: it turns red on hover), quiet for 28px text actions (Copy,
  * Download). Every button is a pill; hover is neutral, only the primary lifts 1px; presses scale a little.
  */
+/**
+ * Every text link: neutral ink with an underline. Blue is earned (design-system README): it marks the selection, what
+ * runs, the focus ring and the one primary button, never a link.
+ */
+export const TEXT_LINK = "font-medium text-foreground underline underline-offset-2";
+
 const VARIANTS: Record<ButtonVariant, string> = {
   // The gradient is a background image: disabled clears it before the flat disabled fill.
   primary:
@@ -19,9 +25,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   outline: "border border-control-line bg-control text-ink shadow-control hover:border-control-line-hover hover:bg-none hover:bg-control-hover",
   ghost: "text-ink-muted hover:bg-danger-soft hover:text-danger",
   quiet: "text-ink-muted hover:bg-field hover:text-ink",
-  danger: "bg-danger-fill text-on-accent hover:brightness-110",
-  // A blue text action with no fill, height or side padding, whatever the size; it comes after the size classes.
-  link: "h-auto min-h-0 rounded-sm bg-transparent px-0 text-accent underline-offset-4 hover:underline active:scale-100 pointer-coarse:h-auto",
+  // A text action with no fill, height or side padding, whatever the size; it comes after the size classes.
+  link: `h-auto min-h-0 rounded-sm bg-transparent px-0 active:scale-100 pointer-coarse:h-auto ${TEXT_LINK}`,
 };
 
 /* Two heights: 34px in cards and views, 28px for compact and inline buttons. Icon buttons are 28px or 32px. */

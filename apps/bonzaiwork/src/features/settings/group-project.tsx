@@ -115,7 +115,7 @@ export function ProjectGroup(props: { project: Project }) {
             <Row
               label={copy.settings.project.remove}
               action={
-                <Button variant="danger" size="sm" onClick={() => setRemoving(true)} disabled={readOnly}>
+                <Button variant="ghost" size="sm" onClick={() => setRemoving(true)} disabled={readOnly}>
                   {copy.projects.removeConfirm}
                 </Button>
               }

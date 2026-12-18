@@ -8,7 +8,7 @@ import type { AttentionItem, Project, ProjectSummary } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { ProjectIcon } from "~/components/project-icon";
 import { PageHeader } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
@@ -161,7 +161,7 @@ function SpendValue(props: { projectId: string }) {
   return <span className={cn("shrink-0 text-xs tabular-nums text-subtle-foreground", nearBudget && "font-medium text-warning-foreground")}>{formatMoney(usage.data.spend, usage.data.currency)}</span>;
 }
 
-const SECOND_LINK = "relative z-10 truncate text-electric-11 underline-offset-2 hover:underline";
+const SECOND_LINK = `relative z-10 truncate ${TEXT_LINK}`;
 
 /** The second line: the thing that needs the person as a real link, else chats · last activity. */
 function SecondLine(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {

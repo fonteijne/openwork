@@ -70,8 +70,14 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   (`#4a4aff`, witte tekst 5,6:1). Gemeten: inkt, gedempte inkt, kicker, blauw, groen, amber en rood halen 4,5:1 op de
   werkplek, de shell en de zwevende lagen.
 - **Knoppen.** De varianten van de app volgen de rollen van het ontwerpsysteem: `primary`, `secondary` (en `outline`,
-  dezelfde canvasknop), `ghost` (wordt rood bij hover: alleen voor weigeren, ongedaan maken en overslaan), `quiet`
-  (28px tekstknop) en `danger`. Twee hoogtes: 34px en 28px. Elke knop draagt `data-variant`; tests zoeken daarop.
+  dezelfde canvasknop), `ghost` (wordt rood bij hover: voor weigeren, ongedaan maken, overslaan en verwijderen), `quiet`
+  (28px tekstknop) en `link` (een tekstactie in een zin). Een rode knop heeft het ontwerp niet: de bevestiging van iets
+  dat niet terug kan (Undo, verwijderen) is ghost, zodat Cancel de zwaarste van de twee is. Twee hoogtes: 34px en 28px.
+  Elke knop draagt `data-variant`; tests zoeken daarop.
+- **Links en tags.** Elke tekstlink is neutrale inkt met een onderstreping (`TEXT_LINK` in `components/ui/button.tsx`),
+  ook "Open", "Review again" en "All sessions": blauw is verdiend (README), alleen voor wat gekozen is, wat loopt, de
+  focusrand en de ene primaire knop. Een vaste tag is ook neutraal, zoals de Demo-badge en "From you"; het ontwerp
+  geeft alleen "Recommended", de kicker van een vraag en de soort van een bestand een blauwe tint.
 - **Meldingen (toast).** Nu een donkere pil onder de kop van de werkplek, zoals in het ontwerp. Het ontwerp wil er geen
   fouten in; de app meldt er nog wel fouten mee, tot stap 5 die naar de plek van de fout brengt.
 - **Engels (stap 2).** Alle teksten in `copy.ts` en `copy/` zijn Engels, en ook de foutmeldingen van de backends. Datums en
@@ -197,4 +203,6 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   meteen. De woorden van een schema ("Every weekday at 09:00") staan in `copy` (`copy.routines.scheduleWords`); de
   feiten van een routine staan met een middot ertussen. In de wijzigingskaart staat View vóór Undo (eerst secondary,
   dan ghost), de vraag van Undo is één zin zonder beschrijving (P2), en het gekozen project op New session heeft de
-  blauwe tint met blauwe tekst van het ontwerp.
+  blauwe tint met blauwe tekst van het ontwerp. In de tweede ronde kwamen de links en tags hierboven erbij; een project
+  zonder toegangscode op New session zegt zijn volgende stap nu in de Tooltip, zoals LockedButton, en de voorbeelden in
+  de velden van een nieuwe verbinding staan in `copy`.

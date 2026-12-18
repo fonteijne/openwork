@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bot } from "lucide-react";
 
 import type { Message, ToolPart } from "~/backend/types";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { formatDuration } from "~/lib/format";
@@ -144,7 +144,7 @@ export function DiffCard(props: { path: string; before: string; after: string; o
           </div>
         ))}
         {lines.length > DIFF_SHOWN && !all ? (
-          <button type="button" onClick={() => setAll(true)} className="ms-3.5 mt-1 font-sans text-label text-accent hover:underline">
+          <button type="button" onClick={() => setAll(true)} className={cn("ms-3.5 mt-1 font-sans text-label", TEXT_LINK)}>
             {t.showAllLines(lines.length - DIFF_SHOWN)}
           </button>
         ) : null}
@@ -193,7 +193,7 @@ export function SubagentCard(props: { step: ToolPart; projectId: string; label: 
         <span className="shrink-0 text-label text-done-ink">✓ {t.subagentDone}</span>
       ) : null}
       {step.childChatId ? (
-        <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className="shrink-0 text-label text-accent underline-offset-2 hover:underline">
+        <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className={cn("shrink-0 text-label", TEXT_LINK)}>
           {t.open}
         </a>
       ) : null}

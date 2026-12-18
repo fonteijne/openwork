@@ -238,7 +238,7 @@ function TasksLine(props: { layer: TodoLayer; late: number; today: number }) {
             {props.today ? <span className="text-muted-foreground">{t.tasksToday(props.today)}</span> : null}
           </span>
         </span>
-        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-electric-11" />
+        <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-ink-muted" />
       </a>
     </li>
   );

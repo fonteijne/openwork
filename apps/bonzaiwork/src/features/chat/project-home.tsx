@@ -300,9 +300,9 @@ function ContinueLink(props: { project: Project; chat: Chat; question: string })
       title={text.continue.title(title)}
       data-testid="work-suggestions"
     >
-      <ArrowRight className="mt-1 size-4 shrink-0 text-electric-11" strokeWidth={1.5} aria-hidden="true" />
+      <ArrowRight className="mt-1 size-4 shrink-0 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
       <span className="min-w-0">
-        <span className="font-semibold text-electric-11 group-hover:underline group-hover:underline-offset-4">{text.continue.label}</span> <span className="text-muted-foreground">{props.question}</span>
+        <span className="font-semibold text-foreground group-hover:underline group-hover:underline-offset-4">{text.continue.label}</span> <span className="text-muted-foreground">{props.question}</span>
       </span>
     </a>
   );

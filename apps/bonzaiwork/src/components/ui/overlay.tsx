@@ -165,7 +165,10 @@ function DialogBody(props: { hero: boolean; footer?: ReactNode; children: ReactN
   );
 }
 
-/** Confirmation for destructive or external actions only (DESIGN.md P8, P9). */
+/**
+ * Confirmation for destructive or external actions only (DESIGN.md P8, P9). A destructive action is the design's ghost
+ * button (Deny, Undo: neutral, red on hover), so Cancel is the heavier of the two.
+ */
 export function ConfirmDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -188,7 +191,7 @@ export function ConfirmDialog(props: {
           {props.body ? <AlertPrimitive.Description className="mt-2 text-[13px] leading-relaxed text-ink-muted">{props.body}</AlertPrimitive.Description> : null}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertPrimitive.Close render={<Button variant="secondary" />}>{copy.common.cancel}</AlertPrimitive.Close>
-            <Button variant={props.tone === "primary" ? "primary" : "danger"} onClick={props.onConfirm} disabled={props.busy}>
+            <Button variant={props.tone === "primary" ? "primary" : "ghost"} onClick={props.onConfirm} disabled={props.busy}>
               {props.confirmLabel}
             </Button>
           </div>

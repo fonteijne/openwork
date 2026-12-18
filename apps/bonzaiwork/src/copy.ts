@@ -1021,6 +1021,9 @@ export const copy = {
       local: "Program on this computer",
       url: "Address",
       command: "Instruction",
+      /** Examples of the form, in the fields of a new connection. */
+      urlPlaceholder: "https://…",
+      commandPlaceholder: "npx -y …",
       nameHint: "Lowercase letters and hyphens, for example my-crm",
       status: { connected: "Connected", disabled: "Off", needs_auth: "Sign-in required", failed: "Failed", pending: "Connecting…" },
       toggle: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,

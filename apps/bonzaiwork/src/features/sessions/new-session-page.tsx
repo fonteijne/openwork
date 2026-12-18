@@ -6,8 +6,9 @@ import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { SessionStatusIcon, sessionGlyph, sessionGlyphWord } from "~/components/session-status";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
+import { Tooltip } from "~/components/ui/tooltip";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
@@ -186,16 +187,15 @@ export function NewSessionPage(props: { projectId: string | null }) {
                       {picks.map((entry) => {
                         const selected = entry.id === project.id;
                         const locked = projectStatus(entry) === "locked";
-                        return (
+                        const chip = (
                           <Button
                             key={entry.id}
                             variant="outline"
                             size="md"
                             aria-pressed={selected}
                             aria-label={locked ? `${entry.name}, ${copy.ui2.shell.gateway.noKey}` : undefined}
-                            title={locked ? copy.ui2.shell.gateway.noKey : undefined}
                             onClick={() => pick(entry)}
-                            className={cn("max-w-56 gap-2 ps-2.5", selected && "border-transparent bg-accent-soft text-accent shadow-none hover:border-transparent hover:bg-accent-soft")}
+                            className={cn(locked ? "max-w-80" : "max-w-56", "gap-2 ps-2.5", selected && "border-transparent bg-accent-soft text-accent shadow-none hover:border-transparent hover:bg-accent-soft")}
                           >
                             <ProjectIcon icon={entry.icon} color={entry.color} size="sm" />
                             <span className="min-w-0 truncate">{entry.name}</span>
@@ -208,6 +208,14 @@ export function NewSessionPage(props: { projectId: string | null }) {
                             ) : null}
                           </Button>
                         );
+                        // A locked project's next step, in the Tooltip primitive like LockedButton (S7); once picked, the composer says it too.
+                        return locked ? (
+                          <Tooltip key={entry.id} label={copy.ui2.shell.gateway.noKey}>
+                            {chip}
+                          </Tooltip>
+                        ) : (
+                          chip
+                        );
                       })}
                     </div>
                   ) : null}
@@ -218,7 +226,7 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     <h2 id="new-session-recent" className="text-xl font-semibold text-foreground">
                       {t.recent}
                     </h2>
-                    <a href={href({ name: "sessions" })} className="text-sm font-semibold text-electric-11 underline-offset-4 hover:underline">
+                    <a href={href({ name: "sessions" })} className={cn("text-sm", TEXT_LINK)}>
                       {copy.ui2.shell.allSessionsLabel}
                     </a>
                   </div>

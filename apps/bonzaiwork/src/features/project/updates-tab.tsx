@@ -5,7 +5,7 @@ import { BookOpen, ChevronLeft, MessageSquare, Play, Repeat, Settings2 } from "l
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useBrainHistory, useRefreshAttention, useRoutines } from "~/backend/queries";
 import type { BrainHistoryEntry, Project, Routine } from "~/backend/types";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Locked, MetaLine, Skeleton } from "~/components/ui/misc";
 import { reportFailure } from "~/components/ui/failure";
@@ -60,7 +60,7 @@ function RoutinesSection(props: { project: Project }) {
   const listHref = href({ name: "project-routines", projectId: props.project.id, routineId: null });
   const active = (routines.data ?? []).filter((routine) => routine.state !== "archived").length;
   const all = (
-    <a href={listHref} className="text-base font-semibold text-electric-11 underline-offset-4 hover:underline" data-testid="updates-routines-all">
+    <a href={listHref} className={cn("text-base", TEXT_LINK)} data-testid="updates-routines-all">
       {text.routines.all}
       {active ? <span className="ms-1.5 font-normal tabular-nums">{active}</span> : null}
     </a>
@@ -100,7 +100,7 @@ function RoutinesSection(props: { project: Project }) {
         <p className="text-base font-semibold text-foreground">{text.routines.none}</p>
         <p className="text-base text-muted-foreground">{text.routines.noneBody}</p>
         <div className="pt-2">
-          <a href={listHref} className="text-base font-semibold text-electric-11 underline-offset-4 hover:underline">
+          <a href={listHref} className={cn("text-base", TEXT_LINK)}>
             {text.routines.plan}
           </a>
         </div>
@@ -279,7 +279,7 @@ export function UpdatesTab(props: { project: Project }) {
 /** The back link above the full routines list inside Updates. */
 export function BackToUpdates(props: { project: Project }) {
   return (
-    <a href={href({ name: "project-updates", projectId: props.project.id })} className="inline-flex items-center gap-1 text-base font-semibold text-electric-11 underline-offset-4 hover:underline">
+    <a href={href({ name: "project-updates", projectId: props.project.id })} className={cn("inline-flex items-center gap-1 text-base", TEXT_LINK)}>
       <ChevronLeft className="size-4" aria-hidden="true" />
       {text.routines.back}
     </a>

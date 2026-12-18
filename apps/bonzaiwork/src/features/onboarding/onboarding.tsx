@@ -63,7 +63,7 @@ export function Onboarding() {
           <BrandMark className="size-8" />
           <span className="text-base font-semibold tracking-tight">{copy.appName}</span>
           {backend.mode === "demo" ? (
-            <Chip tone="accent" size="sm">
+            <Chip size="sm">
               {copy.boot.demoBadge}
             </Chip>
           ) : null}

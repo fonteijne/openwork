@@ -3,6 +3,7 @@ import { forwardRef, useId, type HTMLAttributes, type ReactNode } from "react";
 import { ownCardFocus } from "~/lib/card-keys";
 import { cn } from "~/lib/cn";
 
+import { TEXT_LINK } from "./button";
 import { Chip } from "./chip";
 
 export type CalloutProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {
@@ -146,7 +147,7 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(function Callout
           {actions || link ? (
             <div className="mt-3.5 flex shrink-0 flex-wrap items-center gap-2">
               {actions}
-              {link ? <span className="ms-auto text-label text-accent [&_a]:underline-offset-2 [&_a:hover]:underline">{link}</span> : null}
+              {link ? <span className={cn("ms-auto text-label", TEXT_LINK)}>{link}</span> : null}
             </div>
           ) : null}
         </div>

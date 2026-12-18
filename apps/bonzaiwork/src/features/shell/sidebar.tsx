@@ -179,7 +179,7 @@ export function Sidebar(props: { route: Route; projectId: string | null }) {
         </a>
         {backend.mode === "demo" ? (
           <Tooltip label={copy.boot.demoHint} side="bottom">
-            <span tabIndex={0} className="rounded-tag bg-accent-soft px-1.5 py-px text-[11px] font-bold text-accent">
+            <span tabIndex={0} className="rounded-tag bg-field px-1.5 py-px text-[11px] font-semibold text-ink-muted">
               {copy.boot.demoBadge}
             </span>
           </Tooltip>

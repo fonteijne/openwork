@@ -65,7 +65,7 @@ export function useMethods(projectId: string | null, scope: MethodScope) {
 /** The origin chip for a method that counts in every project. */
 function OriginChip(props: { origin: Origin }) {
   if (!props.origin) return null;
-  if (props.origin.source === "personal") return <Chip tone="accent">{copy.brain.harness.fromYou}</Chip>;
+  if (props.origin.source === "personal") return <Chip>{copy.brain.harness.fromYou}</Chip>;
   return <Chip>{copy.brain.harness.fromBonzai(props.origin.version)}</Chip>;
 }
 

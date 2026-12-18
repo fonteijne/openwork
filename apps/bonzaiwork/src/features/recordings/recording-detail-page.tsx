@@ -36,7 +36,7 @@ type DetailTab = "report" | "transcript";
 function Breadcrumb(props: { title?: string }) {
   return (
     <nav aria-label={t.breadcrumb} className="flex min-w-0 items-center gap-1.5">
-      <a href={href({ name: "recordings" })} className="shrink-0 rounded-sm text-electric-11 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+      <a href={href({ name: "recordings" })} className="shrink-0 rounded-[5px] font-medium text-ink-muted transition-colors duration-100 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring">
         {t.breadcrumb}
       </a>
       {props.title ? (

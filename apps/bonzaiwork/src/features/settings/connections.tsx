@@ -336,7 +336,7 @@ function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) 
               )}
             </Field>
             <Field label={kind === "remote" ? copy.settings.connections.url : copy.settings.connections.command}>
-              {(id) => <Input id={id} value={target} onChange={(event) => setTarget(event.target.value)} className="font-mono" placeholder={kind === "remote" ? "https://…" : "npx -y …"} autoFocus={editing !== null} />}
+              {(id) => <Input id={id} value={target} onChange={(event) => setTarget(event.target.value)} className="font-mono" placeholder={kind === "remote" ? copy.settings.connections.urlPlaceholder : copy.settings.connections.commandPlaceholder} autoFocus={editing !== null} />}
             </Field>
           </>
         )}

@@ -7,7 +7,7 @@ import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineR
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
@@ -101,7 +101,7 @@ const LINK_BUTTON = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-no
 
 function ChatLink(props: { projectId: string; chatId: string; className?: string }) {
   return (
-    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-sm font-medium text-electric-11 underline-offset-2 hover:underline", props.className)}>
+    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-sm", TEXT_LINK, props.className)}>
       {copy.routines.openChat}
     </a>
   );
