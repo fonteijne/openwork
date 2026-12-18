@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FolderPlus, Info, Lock, MessageSquare, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { ChevronDown, FolderPlus, Info, Lock, TriangleAlert } from "lucide-react";
 
-import { projectHasKey, startModel, useAllSessions, useStatus } from "~/backend/queries";
+import { projectHasKey, useAllSessions, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
+import { SessionStatusIcon, sessionGlyph, sessionGlyphWord } from "~/components/session-status";
 import { PAGE_COLUMN, PageHeader } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
+import { Tooltip } from "~/components/ui/tooltip";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { copy } from "~/copy";
@@ -17,7 +19,7 @@ import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { chatBlocked } from "../chat/blocked";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "../chat/composer";
-import { useStartSession } from "../chat/first-message";
+import { useStartModel, useStartSession } from "../chat/first-message";
 import { projectChipStatus, useSidebarProjects } from "../projects/use-listed-projects";
 import { useUi } from "../shell/ui-store";
 import { sessionTitle, sessionWhen, startProject } from "./sessions-model";
@@ -44,7 +46,8 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
     <Menu
       align="start"
       trigger={
-        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="new-session-project" className="max-w-64 gap-2 ps-2.5 max-sm:max-w-36">
+        // 32px, like every control in the composer (design-system Composer).
+        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="new-session-project" className="h-8 max-w-64 gap-2 ps-2.5 max-sm:max-w-36">
           <ProjectIcon icon={props.project.icon} color={props.project.color} size="sm" />
           <span className="min-w-0 truncate">{props.project.name}</span>
           <ChevronDown className="text-subtle-foreground" />
@@ -66,15 +69,16 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
 
 function RecentRow(props: { chat: Chat; projectName: string | null }) {
   const { chat } = props;
+  const glyph = sessionGlyph(chat.status, false);
   return (
     <li>
       <a
         href={href({ name: "project", projectId: chat.projectId, chatId: chat.id })}
         className="flex min-h-12 items-center gap-3 border-b border-border px-2 py-2 transition-colors duration-100 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <MessageSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <SessionStatusIcon status={glyph} className="text-ink-muted" />
         <span className="min-w-0 flex-1 truncate text-base text-foreground">{sessionTitle(chat)}</span>
-        <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: false })]} className="shrink-0 max-sm:hidden" />
+        <MetaLine parts={[props.projectName, sessionWhen(chat.updatedAt, { grouped: false }), sessionGlyphWord(glyph)]} className="shrink-0 max-sm:hidden" />
       </a>
     </li>
   );
@@ -99,10 +103,8 @@ export function NewSessionPage(props: { projectId: string | null }) {
   // `#/nieuw/<id>` for a project that is gone or archived: the page starts elsewhere and says so.
   const routeMissing = !isLoading && props.projectId !== null && project !== null && project.id !== props.projectId;
   const projectStatus = (entry: Project): ChipStatus => projectChipStatus(projectHasKey(status.data, entry), summaries.get(entry.id));
-  const [choice, setChoice] = useState<{ projectId: string | null; model: string | null; agent: string | null }>({ projectId: null, model: null, agent: null });
-  // Model and agent belong to the project they were picked in.
-  const own = choice.projectId === (project?.id ?? null) ? choice : { projectId: project?.id ?? null, model: null, agent: null };
-  const effectiveModel = project ? (own.model ?? startModel(status.data, project)) : null;
+  const start = useStartModel(project);
+  const agent = useSessionAgent(project?.id ?? null);
 
   useEffect(() => {
     const focus = () => composer.current?.focus();
@@ -121,13 +123,13 @@ export function NewSessionPage(props: { projectId: string | null }) {
 
   // The session opens with the message already in it (P11); a failed send keeps the words in its composer.
   const submit = (input: ComposerSubmit): Promise<boolean> =>
-    project && effectiveModel
-      ? startSession(project, { text: input.text, model: effectiveModel, agent: own.agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
+    project && start.model
+      ? startSession(project, { text: input.text, model: start.model, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true })
       : Promise.resolve(false);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="new-session-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="new-session-page">
         <div className={PAGE_COLUMN}>
           <PageHeader title={t.title} />
           <div className="flex flex-col gap-10 px-4 pb-12 sm:px-8">
@@ -163,10 +165,9 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     project={project}
                     chatId={null}
                     running={false}
-                    model={effectiveModel}
-                    onModelChange={(model) => setChoice({ ...own, model })}
-                    agent={own.agent}
-                    onAgentChange={(agent) => setChoice({ ...own, agent })}
+                    model={start.model}
+                    models={start.models}
+                    onModelChange={start.choose}
                     onSubmit={submit}
                     onStop={() => undefined}
                     blocked={chatBlocked(status.data, project)}
@@ -184,21 +185,34 @@ export function NewSessionPage(props: { projectId: string | null }) {
                       {picks.map((entry) => {
                         const selected = entry.id === project.id;
                         const locked = projectStatus(entry) === "locked";
-                        return (
+                        const chip = (
                           <Button
                             key={entry.id}
                             variant="outline"
                             size="md"
                             aria-pressed={selected}
-                            aria-label={locked ? `${entry.name}, ${copy.shell.status.locked}` : undefined}
-                            title={locked ? copy.shell.status.locked : undefined}
+                            aria-label={locked ? `${entry.name}, ${copy.ui2.shell.gateway.noKey}` : undefined}
                             onClick={() => pick(entry)}
-                            className={cn("max-w-56 gap-2 ps-2.5", selected && "bg-stone-3 ring-border-strong hover:bg-stone-3")}
+                            className={cn(locked ? "max-w-80" : "max-w-56", "gap-2 ps-2.5", selected && "border-transparent bg-accent-soft text-accent shadow-none hover:border-transparent hover:bg-accent-soft")}
                           >
                             <ProjectIcon icon={entry.icon} color={entry.color} size="sm" />
                             <span className="min-w-0 truncate">{entry.name}</span>
-                            {locked ? <Lock className="text-subtle-foreground" aria-hidden="true" /> : null}
+                            {/* Present with its reason, not only a lock (P4, C5); the next step is in the tooltip and in the composer. */}
+                            {locked ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 text-caption text-ink-muted" aria-hidden="true">
+                                <Lock className="size-3.5" />
+                                {copy.shell.status.locked}
+                              </span>
+                            ) : null}
                           </Button>
+                        );
+                        // A locked project's next step, in the Tooltip primitive like LockedButton (S7); once picked, the composer says it too.
+                        return locked ? (
+                          <Tooltip key={entry.id} label={copy.ui2.shell.gateway.noKey}>
+                            {chip}
+                          </Tooltip>
+                        ) : (
+                          chip
                         );
                       })}
                     </div>
@@ -210,7 +224,7 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     <h2 id="new-session-recent" className="text-xl font-semibold text-foreground">
                       {t.recent}
                     </h2>
-                    <a href={href({ name: "sessions" })} className="text-sm font-semibold text-electric-11 underline-offset-4 hover:underline">
+                    <a href={href({ name: "sessions" })} className={cn("text-sm", TEXT_LINK)}>
                       {copy.ui2.shell.allSessionsLabel}
                     </a>
                   </div>
@@ -235,7 +249,7 @@ export function NewSessionPage(props: { projectId: string | null }) {
                     <a
                       href={href({ name: "sessions" })}
                       aria-label={copy.ui2.shell.sessionsPartialLabel}
-                      className="mt-3 inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      className={cn("mt-3 inline-flex items-center gap-2 text-sm", TEXT_LINK)}
                     >
                       <TriangleAlert className="size-4 shrink-0 text-amber-11" aria-hidden="true" />
                       {copy.ui2.shell.sessionsPartial}

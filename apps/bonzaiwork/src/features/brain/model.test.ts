@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { DEMO_HARNESS } from "~/backend/demo/harness";
 import type { BrainHistoryEntry, BrainStatus } from "~/backend/types";
 
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 import { isSystemFile } from "~/lib/tools";
 
-import { mergeAliases, methodName } from "./harness-model";
+import { mergeAliases, methodAbout, methodName } from "./harness-model";
 
 import { attentionKind, authorProblems, brainChip, brainRecovery, entryNoteFiles, entryNotes, entryTitle, linkOf, noteTitle, stoppedSentence, teamOf } from "./model";
 
@@ -51,13 +52,13 @@ describe("the one reason to act", () => {
     expect(brainChip(status({ state: "error" })).status).toBe("failed");
     expect(brainChip(status({ state: "read_only" })).status).toBe("locked");
     expect(brainChip(status({ state: "syncing" })).status).toBe("running");
-    expect(brainChip(status(), 1_000)).toEqual({ status: "idle", label: "Bijgewerkt zojuist" });
+    expect(brainChip(status(), 1_000)).toEqual({ status: "idle", label: copy.brain.states.synced("just now") });
   });
 
   it("says a shared layer is brought up to date, never shared", () => {
-    expect(brainChip(status({ state: "syncing" })).label).toBe("Bezig met bijwerken");
-    expect(brainChip(status({ kind: "personal", state: "syncing" })).label).toBe("Bezig met delen");
-    expect(brainChip(status({ state: "offline" })).label).toBe("Geen verbinding");
+    expect(brainChip(status({ state: "syncing" })).label).toBe(copy.brain.states.syncingShared);
+    expect(brainChip(status({ kind: "personal", state: "syncing" })).label).toBe(copy.brain.states.syncing);
+    expect(brainChip(status({ state: "offline" })).label).toBe(copy.brain.states.offline(0));
   });
 });
 
@@ -115,7 +116,7 @@ describe("fase 7: what a history row and a status show", () => {
     expect(brainRecovery(status({ state: "error", errorCode: "rejected" }))).toBe("retry");
     expect(stoppedSentence({ kind: "shared", errorCode: "rejected", errorData: null, error: "x" }).sentence).toBe(problemCopy.status.sentences.rejected);
     // It can last: the sentence ends with what to do then (slotronde).
-    expect(problemCopy.status.sentences.rejected).toMatch(/blijft het misgaan, vraag dan je beheerder/);
+    expect(problemCopy.status.sentences.rejected).toMatch(/keeps failing, ask your administrator/);
   });
 
   it("says why a brain stopped in the app's sentence for its code; the server's only as detail (B1.3)", () => {
@@ -136,12 +137,12 @@ describe("fase 7: what a history row and a status show", () => {
 
   it("names a change BonzaiWork made by its kind and the note, the same in both histories (A9, A34, A38, B1.5)", () => {
     const made = (kind: BrainHistoryEntry["kind"], title: string, files: string[]): BrainHistoryEntry => ({ ...entry("Jij", 1, files), kind, title });
-    expect(entryTitle(made("note_restored", "antwoorden-oktober teruggezet", ["10 Projects/Klantenservice/faq/antwoorden-oktober.md"]))).toBe("Antwoorden oktober teruggezet");
-    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["30 Resources/Retourbeleid.md"]))).toBe("Retourbeleid teruggezet");
-    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["taken.md"]))).toBe(`${copy.brain.history.todoList} teruggezet`);
-    expect(entryTitle(made("turn_reverted", "Offerte schrijven", []))).toBe("Ongedaan gemaakt: Offerte schrijven");
-    expect(entryTitle(made("project_made", "Project gemaakt", []))).toBe("Project gemaakt");
-    expect(entryTitle(made("own", "Eigen wijzigingen", []))).toBe("Zelf aangepast");
+    expect(entryTitle(made("note_restored", "antwoorden-oktober teruggezet", ["10 Projects/Klantenservice/faq/antwoorden-oktober.md"]))).toBe("Antwoorden oktober restored");
+    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["30 Resources/Retourbeleid.md"]))).toBe("Retourbeleid restored");
+    expect(entryTitle(made("note_restored", "Notitie teruggezet", ["taken.md"]))).toBe(`${copy.brain.history.todoList} restored`);
+    expect(entryTitle(made("turn_reverted", "Offerte schrijven", []))).toBe("Undone: Offerte schrijven");
+    expect(entryTitle(made("project_made", "Project gemaakt", []))).toBe("Project created");
+    expect(entryTitle(made("own", "Eigen wijzigingen", []))).toBe("Edited by hand");
     expect(entryTitle(made(null, "Offerte voor een klant", []))).toBe("Offerte voor een klant");
   });
 });
@@ -151,18 +152,32 @@ describe("one werkwijze with two names (A26)", () => {
     const item = (name: string, kind: "command" | "skill" = "command") => ({ kind, name, source: "bundled" as const, version: "1", description: "Deel iets" });
     const merged = mergeAliases([item("delen"), item("share"), item("capture"), item("share", "skill")]);
     expect(merged.map((entry) => [entry.name, entry.names])).toEqual([["delen", ["delen", "share"]], ["capture", ["capture"]], ["share", ["share"]]]);
-    expect(copy.brain.harness.kinds.command(["delen", "share"])).toBe("/delen of /share");
+    expect(copy.brain.harness.kinds.command(["delen", "share"])).toBe("/delen or /share");
   });
 });
 
-describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11)", () => {
-  it("geeft een werkwijze waarvan de naam geen gewoon Nederlands woord is een Nederlandse naam; een andere naam blijft leesbaar zoals hij is", () => {
-    expect(methodName("capture")).toBe("Vastleggen");
-    expect(methodName("brein-mensen")).toBe("Mensen");
+describe("de werkwijzen van BonzaiWork in de woorden van de app (B1.11, V3-2)", () => {
+  it("geeft elke werkwijze van Bonzai een Engelse naam; een andere naam blijft leesbaar zoals hij is", () => {
+    expect(methodName("capture")).toBe("Capture");
+    expect(methodName("brein-mensen")).toBe("People");
     // `/share` is `/delen` under another name.
-    expect(methodName("share")).toBe("Delen");
-    expect(methodName("onthoud")).toBe("Onthoud");
+    expect(methodName("share")).toBe("Share with team");
+    expect(methodName("delen")).toBe("Share with team");
+    expect(methodName("onthoud")).toBe("Remember");
     expect(methodName("klantmail-schrijven")).toBe("Klantmail schrijven");
+  });
+
+  it("zegt in het Engels wat een werkwijze van Bonzai doet, niet in de taal van de agent; een andere houdt zijn eigen beschrijving", () => {
+    expect(methodAbout("share", "Iets uit dit gesprek delen")).toBe(copy.settings.methods.about.delen);
+    expect(methodAbout("agent", "Je agent.")).toBe(copy.settings.methods.about.agent);
+    expect(methodAbout("klantmail-schrijven", "Een klantmail schrijven")).toBe("Een klantmail schrijven");
+    expect(methodAbout("klantmail-schrijven", "")).toBeNull();
+    expect(methodAbout("klantmail-schrijven", null)).toBeNull();
+  });
+
+  it("zegt voor elke werkwijze die het harnas nu levert in het Engels wat hij doet", () => {
+    expect(DEMO_HARNESS.length).toBeGreaterThan(0);
+    for (const item of DEMO_HARNESS) expect(methodAbout(item.name, null), item.name).not.toBeNull();
   });
 });
 
@@ -176,10 +191,10 @@ describe("de opdracht aan de agent bij Mijn agent (slotronde, review-1 rij 7)", 
   it("maakt bij iets als een wachtwoord de opdracht zelf, met het pad en zonder de zin van de server (laatste ronde, review-1 rij 1)", () => {
     const own = copy.attention.brain.askAgentPrompt(true, { secrets: ["30 Resources/Klantmails.md"] });
     expect(own).toContain("'30 Resources/Klantmails.md'");
-    expect(own).toContain("wachtwoord of sleutel");
+    expect(own).toContain("password or key");
     expect(own).not.toMatch(/delen|deelt|team|project|Niet gedeeld|regel/i);
     const project = copy.attention.brain.askAgentPrompt(false, { secrets: ["a.md", "b.md"] });
-    expect(project).toContain("'a.md' en 'b.md'");
+    expect(project).toContain("'a.md' and 'b.md'");
     expect(project).not.toMatch(/brein/i);
   });
 });

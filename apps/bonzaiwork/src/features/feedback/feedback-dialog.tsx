@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/button";
 import { Field, Textarea } from "~/components/ui/field";
 import { Dialog } from "~/components/ui/overlay";
 import { Switch } from "~/components/ui/switch";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -167,7 +168,7 @@ export function FeedbackDialog(props: { open: boolean; onOpenChange: (open: bool
       props.onOpenChange(false);
     } catch (failure) {
       // The browser did not open GitHub: say so and keep the dialog with the message.
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }

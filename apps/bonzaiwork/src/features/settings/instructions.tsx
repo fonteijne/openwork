@@ -7,6 +7,7 @@ import { keys } from "~/backend/queries";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/field";
 import { Section, Skeleton } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
@@ -43,7 +44,7 @@ export function InstructionsSection(props: { projectId: string }) {
       setPrevious(before);
       setState("saved");
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
       setState("dirty");
     }
   };

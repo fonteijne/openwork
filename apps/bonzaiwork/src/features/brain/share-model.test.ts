@@ -160,7 +160,7 @@ describe("shareNotice", () => {
     const notice = shareNotice(share({ state: "failed", outcome: outcome({ problem: "restarted", keptIn: "Niet gedeeld/20261216-0336-12" }) }));
     expect(notice?.text).toBe(copy.share.problem.restarted);
     // What the user can do now: no card comes back after a restart (review van App 2, rij 10).
-    expect(notice?.text).toContain("/delen");
+    expect(notice?.text).toContain("/share");
     expect(notice?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
   });
 
@@ -197,13 +197,9 @@ describe("shareNotice", () => {
   it("legt een verborgen teken uit met het bestand en de regel (hidden_characters)", () => {
     const text = shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "10 Projects/Alfa/Overleg.md", line: 4 }) }))?.text ?? "";
     // Het teken staat in de notitie van het team: een collega haalt het weg, niet de agent.
-    expect(text).toBe(
-      "Niet gedeeld: in 'Overleg' van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.",
-    );
+    expect(text).toBe(copy.share.problem.hidden_characters({ note: "'Overleg'", by: null }));
     expect(text).not.toContain("agent");
-    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toBe(
-      "Niet gedeeld: in een notitie van het team staat een teken dat BonzaiWork niet doorlaat: je ziet het niet, of het draait de leesrichting om. Vraag iemand van je team het daar weg te halen.",
-    );
+    expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: null, line: null }) }))?.text).toBe(copy.share.problem.hidden_characters({ note: null, by: null }));
     // Waar de eigen versie staat, zegt de regel erbij, zoals bij de andere problemen.
     expect(shareNotice(share({ state: "failed", outcome: outcome({ problem: "hidden_characters", path: "_system/Index.md", line: 2, keptIn: "Niet gedeeld/x" }) }))?.kept).toBe(copy.share.keptIn(formatDateTime(NOW - HOUR)));
   });
@@ -347,17 +343,17 @@ describe("de regel na het delen noemt de notities (U5)", () => {
 
   it("noemt één of twee notities bij naam, zonder map en zonder .md", () => {
     // The whole name, date and all: no path stands under this line, and two dates must stay apart (juistheid K5).
-    expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Gedeeld met het team: 2026-12-15 Overleg lancering");
-    expect(text("a/Overleg.md", "_system/Index.md")).toBe("Gedeeld met het team: Overleg en de inhoudsopgave");
+    expect(text("10 Projects/Alfa/2026-12-15 Overleg lancering.md")).toBe("Shared with team: 2026-12-15 Overleg lancering");
+    expect(text("a/Overleg.md", "_system/Index.md")).toBe("Shared with team: Overleg and the table of contents");
   });
 
   it("noemt bij meer dan twee de eerste twee en hoeveel er nog meer zijn", () => {
-    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md")).toBe("Gedeeld met het team: Een, Twee en nog 1 andere");
-    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md", "a/Vier.md", "a/Vijf.md")).toBe("Gedeeld met het team: Een, Twee en nog 3 andere");
+    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md")).toBe("Shared with team: Een, Twee and 1 more");
+    expect(text("a/Een.md", "a/Twee.md", "a/Drie.md", "a/Vier.md", "a/Vijf.md")).toBe("Shared with team: Een, Twee and 3 more");
   });
 
   it("valt terug op de korte zin als er geen notities meer zijn (24 uur na de uitkomst)", () => {
-    expect(text()).toBe("Gedeeld met het team");
+    expect(text()).toBe("Shared with team");
     expect(sharedNoteName("a/b/Notitie.MD")).toBe("Notitie");
     // Letterlijk, anders dan de titel in de geschiedenis: geen hoofdletter, streepjes blijven (W2).
     expect(sharedNoteName("a/kortings-beleid_2026.md")).toBe("kortings-beleid_2026");
@@ -392,10 +388,10 @@ describe("trailingWhitespace (V9)", () => {
   });
 
   it("noemt wat er aan het eind staat", () => {
-    expect(copy.share.trailing(2, 0, 0)).toBe("eindigt op 2 spaties");
-    expect(copy.share.trailing(1, 1, 0)).toBe("eindigt op 1 spatie en 1 tab");
-    expect(copy.share.trailing(0, 0, 1)).toBe("eindigt op 1 ander soort spatie");
-    expect(copy.share.trailing(1, 1, 2)).toBe("eindigt op 1 spatie, 1 tab en 2 andere soorten spaties");
+    expect(copy.share.trailing(2, 0, 0)).toBe("ends with 2 spaces");
+    expect(copy.share.trailing(1, 1, 0)).toBe("ends with 1 space and 1 tab");
+    expect(copy.share.trailing(0, 0, 1)).toBe("ends with 1 other type of space");
+    expect(copy.share.trailing(1, 1, 2)).toBe("ends with 1 space, 1 tab and 2 other types of spaces");
   });
 });
 

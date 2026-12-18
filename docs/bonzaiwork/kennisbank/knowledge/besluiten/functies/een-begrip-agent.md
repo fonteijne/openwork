@@ -25,9 +25,11 @@ sources:
     resource: ../../../../../../apps/bonzaiwork/src/copy/project.ts
     title: "copy/project.ts"
 generated: {by: claude-fable-5-2, at: 2026-12-16T20:14:47.535Z}
-status: draft
+status: deprecated
 ---
 # Eén begrip Agent
+
+> **Vervangen** door [Mijn agent is de enige agent](een-agent.md) (V3-5) en [De app is Engels](app-in-het-engels.md): in de app heet het My agent, en er is geen keuze van agent meer. De tekst hieronder is de stand van vóór v3.
 
 ## Context
 

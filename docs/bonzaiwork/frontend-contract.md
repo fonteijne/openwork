@@ -155,7 +155,7 @@ Doel: alle projecten in één oogopslag, en het startpunt voor "nieuw project".
 |---|---|---|
 | Naam | ✅ | `GET /workspaces` → `displayName \|\| name` |
 | Map (pad) | ✅ | `path` |
-| Key gekoppeld ja/nee + hint | ✅ | `GET /bonzaiwork/status` → `workspaces[{ id, hasKey, keyHint }]` |
+| Key gekoppeld ja/nee + hint | ✅ | `GET /bonzaiwork/status` → `workspaces[{ id, hasKey, keyHint, models }]` |
 | Standaardmodel | ✅ | `GET /workspace/:id/default-model` |
 | Aantal chats, laatste activiteit | 🟡 | Per project de chatlijst ophalen (`GET /workspace/:id/opencode2/api/session`). Bij veel projecten traag: aggregatie in §7.2 (🔨). |
 | "Er draait nu iets" (agent bezig) | ✅ | `GET /workspace/:id/opencode2/api/session/active` |
@@ -220,7 +220,7 @@ chat (en, zonder geopende chat, over het project).
 | Bericht sturen | ✅ | `POST api/session/:id/...` via `session.promptAsync` |
 | Antwoord live laten verschijnen (streaming) | ✅ | eventstream `api/event` |
 | Stoppen | ✅ | `session.abort` |
-| Model kiezen per chat | ✅ | model per bericht of `session.setModel`; lijst uit `GET /bonzaiwork/status` → `models` |
+| Model kiezen per chat, met de effort-stand | ✅ | `POST api/session/:id/model` `{ model: { providerID, id, variant } }` (bij het maken van de chat in `POST api/session`); `variant` is de stand, `"default"` haalt hem weg. Lijst uit `GET /bonzaiwork/status` → `models[{ id, efforts }]`: de standen die LiteLLM per model geeft (`supported_reasoning_efforts` uit `/model_group/info`), van snel naar diep; een lege lijst is geen effort-knop. De engine stuurt de stand als `reasoning_effort`. |
 | Toolactiviteit tonen ("Las 3 bestanden", "Zocht op het web") | ✅ | message parts van het type tool (DESIGN.md C4, T1) |
 | Toestemming vragen voor een actie (toestaan / altijd / weigeren) | ✅ | engine `permission.list` / `permission.reply` (DESIGN.md T4) |
 | Vraag van de agent beantwoorden (keuzes) | ✅ | engine `question.list` / `question.reply` |
@@ -267,14 +267,15 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 | Algemeen: project verwijderen | 🟡 | `DELETE /workspaces/:id`, map blijft staan |
 | Algemeen: project exporteren | ✅ | `GET /workspace/:id/export` |
 | **Key & modellen:** gekoppelde key (hint), vervangen, ontkoppelen | ✅ | `PUT` / `DELETE /bonzaiwork/keys/workspace/:id` (host). Gebruik het `secret-input`-patroon. |
-| Key & modellen: beschikbare modellen voor deze key, verversen | 🟡 | `GET /bonzaiwork/status` → `models`, `POST /bonzaiwork/models/refresh`. **Nu één lijst voor alle keys samen**; per project filteren is 🔨 (§7.1). |
-| Key & modellen: standaardmodel | ✅ | `GET/PUT /workspace/:id/default-model` |
-| Key & modellen: voorkeursmodellen (schakelaar uit → alles uit; knop "Voorkeursmodellen aanzetten"; nieuwe projecten starten ermee) | ✅ | `GET /bonzaiwork/status` → `preferredModels` (ingebakken, `BONZAIWORK_PREFERRED_MODELS`); keuze in `allowedModels` (§7.1) |
+| Key & modellen: beschikbare modellen voor deze key, verversen | ✅ | `GET /bonzaiwork/status` → `models` (die van alle keys samen) en per key de ids die hij biedt: `user.models` bij één key per persoon, `workspaces[].models` bij één key per project. `POST /bonzaiwork/models/refresh` leest ze opnieuw. |
+| Key & modellen: standaardmodel, met de stand | ✅ | `GET/PUT /workspace/:id/default-model` `{ model: { providerID, modelID, variant? } }`; routines op "Default model" starten erop |
+| Key & modellen: sterren (gesterde modellen bovenaan in de kiezer en onder "Try another model") | ✅ | Op het apparaat, voor alle projecten. Tot de gebruiker er één zet of weghaalt: `GET /bonzaiwork/status` → `preferredModels` (ingebakken, `BONZAIWORK_PREFERRED_MODELS`). Een project beperkt de modellen van zijn key niet (sinds 18 december 2026). |
 | Key & modellen: budget en verbruik van de key | 🔨 | §7.3 (budget beheren blijft in LiteLLM; de app toont het) |
 | **Instructies:** vaste instructies voor de agent in dit project | 🟡 | `AGENTS.md` in de projectmap lezen/schrijven (`/workspace/:id/files/content`). **[VERIFIEER]** dat v2 `AGENTS.md` in de workspace-root laadt. Een eigen veld los van de map is 🔨. |
 | **Skills:** lijst, openen, aanmaken/bewerken, verwijderen | ✅ | `GET /workspace/:id/skills`, `GET .../skills/:name`, `POST .../skills` (aanmaken/bijwerken), verwijderen |
 | **Commando's:** lijst, aanmaken/bewerken, verwijderen | ✅ | `GET /workspace/:id/commands`, upsert, `DELETE .../commands/:name` |
-| **Connecties (MCP):** lijst, toevoegen, aan/uit, verwijderen, opnieuw inloggen | ✅ | `GET /workspace/:id/mcp`, `POST .../mcp`, `POST .../mcp/:name/enabled`, `DELETE .../mcp/:name`, `DELETE .../mcp/:name/auth`; status via engine `api/mcp` |
+| **Connecties (MCP):** lijst, toevoegen, aan/uit, verwijderen | ✅ | `GET /workspace/:id/mcp`, `POST .../mcp`, `POST .../mcp/:name/enabled`, `DELETE .../mcp/:name`; status via engine `GET /api/mcp` |
+| Connecties: opnieuw inloggen (V3-9) | ✅ | Kies de OAuth-methode via `GET /api/integration` in de OpenCode v2-engine van het project. `POST /api/integration/:integrationId/connect/oauth` geeft de link voor de systeembrowser. De app wacht op de uitkomst via `GET .../connect/oauth/:attemptId` en leest dan de status opnieuw. `DELETE .../mcp/:name/auth` is uitloggen en hoort niet bij deze knop. |
 | Connecties: catalogus van kant-en-klare connecties | 🔨 | OpenWork's catalogus komt uit Den/marketplace (⛔). Een eigen, kleine lijst kan. |
 | **Toestemmingen:** run-modus | ✅ | `GET/PUT /workspace/:id/permissions/mode` |
 | Toestemmingen: extra mappen waar de agent bij mag | ✅ | `GET/PUT /workspace/:id/authorized-folders` |
@@ -285,7 +286,7 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 
 ### 5.6 Routines
 
-Een routine is: **in project X, op schema Y, stuur prompt Z (met model M) en maak daar een nieuwe chat van.**
+Een routine is: **in project X, op schema Y, stuur prompt Z (met model M) en maak daar een nieuwe chat van.** Zonder eigen model ("Default model") start de run op het standaardmodel van het project, met zijn stand (`workspaceDefaultModel` van de host).
 
 **Waarom 🔨.** OpenWork's "Automations" worden gepland, opgeslagen en geclaimd door **Den** (`ee/`). Den gebruiken we
 niet (E7). Wat we wel kunnen hergebruiken (MIT, buiten `/ee`):
@@ -368,7 +369,6 @@ type ProjectMeta = {
   pinnedChatIds: string[];
   archivedChatIds: string[];
   chatNotes: Record<string, string>;
-  allowedModels: string[] | null; // null = alle modellen van de key; [] = nog geen model gekozen
 };
 ```
 

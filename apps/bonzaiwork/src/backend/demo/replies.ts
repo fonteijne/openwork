@@ -1,7 +1,5 @@
 import { PROJECTS_FOLDER, SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
-import { TEAM_KNOWLEDGE, TEAM_KNOWLEDGE_TITLE } from "~/copy/problems";
-
 import type { ChatErrorKind, QuestionField } from "../types";
 
 import type { DemoShareOffer } from "./brains";
@@ -308,8 +306,8 @@ function otherBrain(prompt: string): Plan {
 }
 
 /** What the demo agent says when the project has no team knowledge: the real command stops here, before any question (A40). */
-export const PERSONAL_SHARE_TEXT = `Mijn agent deelt met niemand, dus hier is geen team om mee te delen. Delen met een team doe je in een gesprek van een project met ${TEAM_KNOWLEDGE}.`;
-export const NO_SHARED_LAYER_TEXT = `Dit project heeft nog geen ${TEAM_KNOWLEDGE}, dus er is niemand om mee te delen. Je kunt die toevoegen bij Instellingen › ${TEAM_KNOWLEDGE_TITLE} van het project.`;
+export const PERSONAL_SHARE_TEXT = "Mijn agent deelt met niemand, dus hier is geen team om mee te delen. Delen met een team doe je in een gesprek van een project met teamkennis.";
+export const NO_SHARED_LAYER_TEXT = "Dit project heeft nog geen teamkennis, dus er is niemand om mee te delen. Je kunt die toevoegen bij Instellingen › Teamkennis van het project.";
 
 /** A subject of the chat from one of the person's earlier messages: its first sentence, without a "Ja," or a command verb in front. */
 function subjectOf(message: string): string {

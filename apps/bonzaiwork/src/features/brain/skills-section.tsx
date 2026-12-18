@@ -14,7 +14,7 @@ import { copy } from "~/copy";
 
 import { attempt, humanize } from "../settings/shared";
 import { SkillEditor } from "../settings/werkwijzen";
-import { mergeAliases, methodName, type HarnessEntry } from "./harness-model";
+import { mergeAliases, methodAbout, methodName, type HarnessEntry } from "./harness-model";
 
 /** What a harness item's chip says: how it starts (the agent picks it, you type /naam, or it is an agent). */
 export function harnessKindChip(item: HarnessEntry) {
@@ -65,7 +65,7 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
                     hint={item.description || undefined}
                     value={
                       <span className="flex items-center gap-1.5">
-                        <Chip tone="accent">{copy.brain.harness.fromYou}</Chip>
+                        <Chip>{copy.brain.harness.fromYou}</Chip>
                         {harnessKindChip(item)}
                       </span>
                     }
@@ -103,7 +103,7 @@ export function SkillsSection(props: { personalId: string; readOnly: boolean }) 
               <li key={`${item.kind}:${item.name}`}>
                 <Row
                   label={methodName(item.name)}
-                  hint={item.description || undefined}
+                  hint={methodAbout(item.name, item.description) ?? undefined}
                   value={
                     <span className="flex items-center gap-1.5">
                       <Chip>{copy.brain.harness.fromBonzai(item.version)}</Chip>

@@ -1,4 +1,4 @@
-import { BackendError } from "../types";
+import { serverError } from "../errors";
 
 /** The home folder at the start of a path, on macOS, Linux and Windows. */
 const HOME_RE = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/;
@@ -22,5 +22,5 @@ export async function resolveDefaultFolder(input: {
   if (shared) return shared;
   const home = input.known.map((path) => HOME_RE.exec(path)?.[1]).find(Boolean) ?? (await input.desktopHome());
   if (home) return `${home}${home.includes("\\") ? "\\" : "/"}BonzaiWork`;
-  throw new BackendError("folder_required", "Kies een map voor je agent.", 400);
+  throw serverError("folder_required", 400);
 }

@@ -3,15 +3,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Repeat } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, useRoutines, useStatus } from "~/backend/queries";
-import type { Chat, Message, Project } from "~/backend/types";
-import { Button } from "~/components/ui/button";
+import { choiceName, keys, useRoutines, useStatus } from "~/backend/queries";
+import type { Chat, Message, ModelChoice, Project } from "~/backend/types";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
 import { Textarea } from "~/components/ui/field";
 import { Select } from "~/components/ui/select";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
+import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { formatDateTime, formatTokens, relativeTime } from "~/lib/format";
 import { href } from "~/lib/router";
@@ -58,14 +60,14 @@ function RoutineFacts(props: { project: Project; chat: Chat }) {
       await client.invalidateQueries({ queryKey: keys.allRoutines });
       toast(text.paused);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
   };
   return (
     <InfoGroup title={text.routine}>
-      <a href={href({ name: "project-routines", projectId: props.project.id, routineId })} className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground underline-offset-2 hover:underline">
+      <a href={href({ name: "project-routines", projectId: props.project.id, routineId })} className={cn("flex min-w-0 items-center gap-2 text-sm", TEXT_LINK)}>
         <Repeat className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
         <span className="truncate">{routine?.name ?? copy.chatList.routineChat}</span>
       </a>
@@ -112,7 +114,7 @@ function RelatedFacts(props: { project: Project; chat: Chat }) {
  * "Sessie-info" (spec §10.1; it replaces the old Details column of a chat): status, model, times,
  * tokens, group and note, then the routine it came from and its sub-tasks.
  */
-export function SessionInfo(props: { project: Project; chat: Chat; model: string | null }) {
+export function SessionInfo(props: { project: Project; chat: Chat; model: ModelChoice | null }) {
   const backend = useBackend();
   const runtime = useRuntime();
   const status = useStatus();
@@ -141,18 +143,18 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
       runtime.upsertChat({ ...chat, note: next || null });
       toast(text.noteSaved);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
   return (
-    <div className="flex w-80 max-w-full flex-col gap-3 p-2" data-testid="session-info">
+    <div className="flex w-full flex-col gap-3 p-2" data-testid="session-info">
       <h2 className="text-base font-semibold text-foreground">{text.title}</h2>
       <dl className="flex flex-col">
         <Fact label={text.status}>
           <StatusChip status={chat.status} label={chat.status === "idle" ? copy.shell.status.idle : undefined} />
         </Fact>
-        <Fact label={text.model}>{modelName(status.data, props.model ?? chat.model) ?? "—"}</Fact>
+        <Fact label={text.model}>{choiceName(status.data, props.model ?? chat.model) ?? "—"}</Fact>
         <Fact label={text.started}>{formatDateTime(chat.createdAt)}</Fact>
         <Fact label={text.updated}>{relativeTime(chat.updatedAt)}</Fact>
         <Fact label={text.tokens}>{tokens.input + tokens.output ? copy.project.details.usageTokens(formatTokens(tokens.input), formatTokens(tokens.output)) : "—"}</Fact>
@@ -168,7 +170,7 @@ export function SessionInfo(props: { project: Project; chat: Chat; model: string
             void backend.groups
               .assign(project.id, chat.id, groupId)
               .then(() => runtime.reloadGroups())
-              .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+              .catch((failure: unknown) => reportFailure(errorText(failure)));
           }}
         />
       ) : null}

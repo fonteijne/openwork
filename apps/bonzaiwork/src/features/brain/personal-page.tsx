@@ -38,7 +38,7 @@ const MAX_CHATS = 5;
 function Shell(props: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" aria-label={copy.brain.personal.label} data-testid="personal-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" aria-label={copy.brain.personal.label} data-testid="personal-page">
         <div className={PAGE_COLUMN}>
           <PageHeader title={copy.shell.brain} actions={props.actions} />
           <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">

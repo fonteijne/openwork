@@ -1,6 +1,7 @@
 import { readChatStart, readConnectors, readFocus, readSettings, readTodo, readView } from "@bonzaiwork/today/model";
 
-import { BackendError, type TodayBackend, type TodaySettingsView } from "../types";
+import { serverError } from "../errors";
+import type { TodayBackend, TodaySettingsView } from "../types";
 
 import { enc, type request } from "./http";
 import { bool, field, str } from "./read";
@@ -18,11 +19,11 @@ function settingsView(value: unknown): TodaySettingsView {
   return { settings: readSettings(field(value, "settings")), killed: bool(value, "killed") ?? false };
 }
 
-const invalid = () => new BackendError("invalid_response", "De lokale server gaf een onverwacht antwoord. Probeer het opnieuw.");
+const invalid = () => serverError("invalid_response");
 
 export function createTodayClient(req: Request, options: { available: boolean }): TodayBackend {
   const host = { host: true };
-  const unavailable = () => new BackendError("today_unavailable", "Deze versie van de lokale server kent Voor jou en Taken nog niet. Werk BonzaiWork bij.", 404);
+  const unavailable = () => serverError("today_unavailable", 404);
   const guard = <T>(run: () => Promise<T>): Promise<T> => (options.available ? run() : Promise.reject(unavailable()));
   const post = (path: string, body: unknown = {}, timeoutMs?: number) => req(`${BASE}${path}`, { method: "POST", body, ...host, ...(timeoutMs ? { timeoutMs } : {}) });
   const todo = (value: unknown) => {

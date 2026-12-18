@@ -1,3 +1,4 @@
+import { sentenceFor, serverError } from "../errors";
 import {
   BackendError,
   PROJECT_COLORS,
@@ -15,6 +16,7 @@ import {
   type ChatStatus,
   type Connection as ConnectionEntry,
   type KeyState,
+  type ModelChoice,
   type NewProjectInput,
   type PermissionRequest,
   type Project,
@@ -34,6 +36,7 @@ import { createTodayClient } from "./today";
 import { createBrainsClient, readSharedFiles } from "./brains";
 import { createLiveExtras } from "./extras";
 import { normalizeClient } from "../links";
+import { autoChoice, formerAutomaticModel, modelDisplayName, projectModels } from "../models";
 import { keepPersonalProject } from "../personal";
 import { hasDesktopBridge, homeDirectory, openExternal, openFolder, pickDirectory, readServerInfo, restartServer, revealItem } from "./desktop";
 import { resolveDefaultFolder } from "./default-folder";
@@ -42,8 +45,7 @@ import { enc, probe, request, type Connection } from "./http";
 import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type ProjectMeta } from "./meta";
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
-import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
-import { copy } from "~/copy";
+import { isReasoningEffort, projectFolderName, reasoningEfforts, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -55,6 +57,8 @@ import { readLocalJson, writeLocalJson } from "~/lib/storage";
  */
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The projects whose default model was looked at for the one move to Auto · Executor, on this device. */
+const MOVED_TO_AUTO_KEY = "bonzaiwork.moved-to-auto.v1";
 /** MCP config fields that belong to one kind only: an online service's address and sign-in, a program's command and environment. */
 const KIND_FIELDS = new Set(["url", "headers", "oauth", "command", "environment"]);
 
@@ -69,13 +73,13 @@ async function resolveConnection(): Promise<Connection> {
       }
       await wait(500);
     }
-    throw new BackendError("network", copy.errors.server.network);
+    throw serverError("network");
   }
   // Development in a plain browser: `?server=…&token=…[&hostToken=…]`. Never in a build.
   const params = new URLSearchParams(window.location.search);
   const baseUrl = import.meta.env.DEV ? params.get("server") : null;
   const token = import.meta.env.DEV ? params.get("token") : null;
-  if (!baseUrl || !token) throw new BackendError("network", copy.errors.server.network);
+  if (!baseUrl || !token) throw serverError("network");
   return { baseUrl, token, hostToken: params.get("hostToken") };
 }
 
@@ -96,7 +100,7 @@ export function isUpstreamStarter(name: string, path: string): boolean {
 type ServerStatus = { app: AppStatus; workspaceKeys: Map<string, KeyState> };
 
 function readKey(value: unknown): KeyState {
-  return { hasKey: field(value, "hasKey") === true, keyHint: str(value, "keyHint") ?? null };
+  return { hasKey: field(value, "hasKey") === true, keyHint: str(value, "keyHint") ?? null, models: strings(field(value, "models")) };
 }
 
 function readStatus(payload: unknown, readOnly: boolean): ServerStatus {
@@ -113,7 +117,7 @@ function readStatus(payload: unknown, readOnly: boolean): ServerStatus {
       user: readKey(field(payload, "user")),
       models: list(payload, "models").flatMap((model) => {
         const id = str(model, "id");
-        return id ? [{ id, name: str(model, "name") ?? id }] : [];
+        return id ? [{ id, name: modelDisplayName(id, str(model, "name") ?? id), efforts: reasoningEfforts(list(model, "efforts")) }] : [];
       }),
       defaultModel: str(payload, "defaultModel") ?? null,
       preferredModels: strings(field(payload, "preferredModels")),
@@ -164,7 +168,7 @@ function readRun(value: unknown): RoutineRun | null {
     scheduledAt: num(value, "scheduledAt") ?? num(value, "startedAt") ?? 0,
     startedAt: num(value, "startedAt") ?? null,
     finishedAt: num(value, "finishedAt") ?? null,
-    error: str(value, "error") ?? null,
+    error: sentenceFor(str(value, "error") ?? null),
   };
 }
 
@@ -181,7 +185,7 @@ function readRoutine(value: unknown): Routine | null {
     model: str(value, "model") ?? null,
     schedule,
     state: ROUTINE_STATES.find((entry) => entry === str(value, "state")) ?? "inactive",
-    needsAttentionReason: str(value, "needsAttentionReason") ?? null,
+    needsAttentionReason: sentenceFor(str(value, "needsAttentionReason") ?? null),
     nextRunAt: num(value, "nextRunAt") ?? null,
     lastRun: readRun(field(value, "lastRun")),
     createdAt: num(value, "createdAt") ?? 0,
@@ -229,9 +233,9 @@ function failedChatStore(host: string) {
 }
 
 const AGENT_NAMES: Record<string, { name: string; description: string }> = {
-  build: { name: "Uitvoeren", description: "Werkt direct in je bestanden" },
-  plan: { name: "Plannen", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
-  agent: { name: "Agent", description: "Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd" },
+  build: { name: "Build", description: "Works directly in your files" },
+  plan: { name: "Plan", description: "Thinks along and makes a plan, without changing anything" },
+  agent: { name: "My agent", description: "Knows what you recorded about yourself, your people, your projects and your decisions" },
 };
 
 export async function createLiveBackend(): Promise<Backend> {
@@ -283,12 +287,12 @@ export async function createLiveBackend(): Promise<Backend> {
 
   const host = { host: true };
   const req = (path: string, options: Parameters<typeof request>[2] = {}) => request(connection, path, options);
-  const unsupported = (what: string) => new BackendError("unsupported", `${what} is in deze versie van de app nog niet beschikbaar.`, 501);
+  const unsupported = (what: string) => serverError("unsupported", 501, what);
   /** Skills for every project live in Mijn agent. A server with brains always has it; one without says so. */
   async function personalAgentId(what: string): Promise<string> {
     if (!capabilities.harness) throw unsupported(what);
     const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
-    if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 404);
+    if (!personal) throw serverError("personal_missing", 404);
     return personal.projectId;
   }
   /** Without brains on the server there is no personal brain to keep. */
@@ -359,12 +363,12 @@ export async function createLiveBackend(): Promise<Backend> {
         }
         const lastError = str(status, "lastError");
         // Starting can install the engine binary first; give it time before calling it failed.
-        if (lastError && Date.now() - begun > 20_000) throw new BackendError("engine_failed", "De AI-engine start niet. Sluit BonzaiWork en open de app opnieuw.", 503, lastError);
-        if (Date.now() - begun > 120_000) throw new BackendError("engine_failed", "De AI-engine start niet. Sluit BonzaiWork en open de app opnieuw.", 503, "Not running after two minutes.");
+        if (lastError && Date.now() - begun > 20_000) throw serverError("engine_failed", 503, lastError);
+        if (Date.now() - begun > 120_000) throw serverError("engine_failed", 503, "Not running after two minutes.");
         await wait(1_500);
       }
     } catch (failure) {
-      engineFailure = failure instanceof BackendError ? failure : new BackendError("engine_failed", "De AI-engine start niet. Sluit BonzaiWork en open de app opnieuw.", 503);
+      engineFailure = failure instanceof BackendError ? failure : serverError("engine_failed", 503);
       setEngineState("failed");
       throw engineFailure;
     }
@@ -411,7 +415,7 @@ export async function createLiveBackend(): Promise<Backend> {
 
   async function workspace(projectId: string): Promise<Workspace> {
     const found = workspaces.get(projectId) ?? (await listWorkspaces()).find((entry) => entry.id === projectId);
-    if (!found) throw new BackendError("not_found", "Dit project bestaat niet meer.", 404);
+    if (!found) throw serverError("workspace_not_found", 404);
     return found;
   }
 
@@ -425,12 +429,53 @@ export async function createLiveBackend(): Promise<Backend> {
     return lastStatus;
   }
 
-  async function defaultModel(projectId: string): Promise<string | null> {
+  /** The project's default model with its level, as the server stores it for background chats too. */
+  async function defaultModel(projectId: string): Promise<ModelChoice | null> {
     const payload = await req(`/workspace/${enc(projectId)}/default-model`).catch(() => null);
-    return str(field(payload, "model"), "modelID") ?? null;
+    const model = field(payload, "model");
+    const id = str(model, "modelID");
+    const variant = str(model, "variant");
+    return id ? { id, effort: isReasoningEffort(variant) ? variant : null } : null;
   }
 
-  function toProject(entry: Workspace, projectMeta: ProjectMeta, key: KeyState | undefined, model: string | null): Project {
+  async function storeDefaultModel(projectId: string, model: ModelChoice | null) {
+    const body = model ? { providerID: PROVIDER_ID, modelID: model.id, ...(model.effort ? { variant: model.effort } : {}) } : null;
+    await req(`/workspace/${enc(projectId)}/default-model`, { method: "PUT", body: { model: body } });
+  }
+
+  /**
+   * Once per project on this device: a default still on the model the app used to pick by itself, or none, moves to
+   * Auto · Executor when the project's key offers the four (decided 18 December 2026). Someone who picked that same
+   * model by hand moves too. A project whose key offers no models yet waits for a later list.
+   */
+  async function moveToAutoOnce(projects: Project[], status: AppStatus): Promise<Project[]> {
+    const done = new Set(strings(readLocalJson(MOVED_TO_AUTO_KEY)));
+    const before = done.size;
+    const former = formerAutomaticModel(status);
+    const moved = await Promise.all(
+      projects.map(async (project) => {
+        const models = projectModels(status, project);
+        if (done.has(project.id) || !models.length) return project;
+        const auto = autoChoice(models);
+        if (!auto || (project.defaultModel && project.defaultModel.id !== former)) {
+          done.add(project.id);
+          return project;
+        }
+        try {
+          await storeDefaultModel(project.id, auto);
+          done.add(project.id);
+          return { ...project, defaultModel: auto };
+        } catch {
+          // Tried again at the next list.
+          return project;
+        }
+      }),
+    );
+    if (done.size !== before) writeLocalJson(MOVED_TO_AUTO_KEY, [...done]);
+    return moved;
+  }
+
+  function toProject(entry: Workspace, projectMeta: ProjectMeta, key: KeyState | undefined, model: ModelChoice | null): Project {
     return {
       id: entry.id,
       name: entry.name,
@@ -440,9 +485,8 @@ export async function createLiveBackend(): Promise<Backend> {
       icon: projectMeta.icon ?? "folder",
       pinned: projectMeta.pinned,
       archivedAt: projectMeta.archivedAt,
-      key: key ?? { hasKey: false, keyHint: null },
+      key: key ?? { hasKey: false, keyHint: null, models: [] },
       defaultModel: model,
-      allowedModels: projectMeta.allowedModels,
       client: projectMeta.client,
       // Nothing can be shared without a sharing backend: never pretend it is.
       visibility: "private",
@@ -640,14 +684,14 @@ export async function createLiveBackend(): Promise<Backend> {
   /** Makes the workspace for a local folder and stores its details; shared by `create` and `createPersonal`. */
   async function createWorkspaceAt(
     folderPath: string,
-    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "allowedModels" | "defaultModel"> & { client?: string | null },
+    input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel"> & { client?: string | null },
   ): Promise<Project> {
     const payload = await req("/workspaces/local", { method: "POST", body: { folderPath, name: input.name.trim(), preset: "starter" }, ...host });
     const listed = await listWorkspaces();
     const id = str(payload, "activeId") ?? listed.find((entry) => entry.path.replace(/[\\/]+$/, "") === folderPath.replace(/[\\/]+$/, ""))?.id;
-    if (!id) throw new BackendError("invalid_response", "Het project is gemaakt, maar niet teruggevonden. Ververs de lijst.");
-    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, allowedModels: input.allowedModels, client: normalizeClient(input.client) });
-    if (input.defaultModel) await req(`/workspace/${enc(id)}/default-model`, { method: "PUT", body: { model: { providerID: PROVIDER_ID, modelID: input.defaultModel } } }).catch(() => null);
+    if (!id) throw serverError("done_unread", null, "The project was made, but its id did not come back.");
+    await meta.patch(id, { description: input.description, color: input.color, icon: input.icon, client: normalizeClient(input.client) });
+    if (input.defaultModel) await storeDefaultModel(id, input.defaultModel).catch(() => null);
     return projectById(id);
   }
 
@@ -715,24 +759,25 @@ export async function createLiveBackend(): Promise<Backend> {
       async list() {
         const [entries, status, metas] = await Promise.all([listWorkspaces(), fetchStatus(), meta.all()]);
         const models = await Promise.all(entries.map((entry) => defaultModel(entry.id)));
-        return entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
+        const projects = entries.map((entry, index) => toProject(entry, metas.get(entry.id) ?? EMPTY_META, status.workspaceKeys.get(entry.id), models[index] ?? null));
+        return moveToAutoOnce(projects, status.app);
       },
       async create(input) {
         // The server makes the werkmap in Mijn agent (with its hub and AGENTS.md); only then does the workspace exist.
-        if (!capabilities.brains) throw unsupported("Een project maken");
+        if (!capabilities.brains) throw unsupported("Making a project");
         const payload = await req("/bonzaiwork/brains/project-folder", {
           method: "POST",
           body: { name: input.name.trim(), description: input.description, instructions: input.instructions },
           ...host,
         });
         const folderPath = str(payload, "folderPath");
-        if (!folderPath) throw new BackendError("invalid_response", "De server maakte de projectmap niet.");
+        if (!folderPath) throw serverError("invalid_response", null, "No folder path for the new project.");
         return createWorkspaceAt(folderPath, input);
       },
       async createPersonal(input) {
         const folder = projectFolderName(input.name);
-        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
-        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null, defaultModel: null });
+        if (!folder.ok) throw serverError("invalid_name", 400);
+        return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null });
       },
       async update(projectId, patch) {
         if (patch.archived) await keepPersonal(projectId);
@@ -747,7 +792,7 @@ export async function createLiveBackend(): Promise<Backend> {
         return projectById(projectId);
       },
       async setDefaultModel(projectId, model) {
-        await req(`/workspace/${enc(projectId)}/default-model`, { method: "PUT", body: { model: model ? { providerID: PROVIDER_ID, modelID: model } : null } });
+        await storeDefaultModel(projectId, model);
         return projectById(projectId);
       },
       async remove(projectId) {
@@ -1065,14 +1110,14 @@ export async function createLiveBackend(): Promise<Backend> {
       async saveSkill(scopeId, input) {
         // Skills for every project live in Mijn agent (brein-harnas-plan §1.4).
         if (scopeId === "global") {
-          await brains.savePersonalSkill(await personalAgentId("Skills voor alle projecten bewerken"), input);
+          await brains.savePersonalSkill(await personalAgentId("Editing skills for every project"), input);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills`, { method: "POST", body: { name: input.name, content: input.content, description: input.description } });
       },
       async removeSkill(scopeId, name) {
         if (scopeId === "global") {
-          await brains.removePersonalSkill(await personalAgentId("Skills voor alle projecten verwijderen"), name);
+          await brains.removePersonalSkill(await personalAgentId("Deleting skills for every project"), name);
           return;
         }
         await req(`/workspace/${enc(scopeId)}/skills/${enc(name)}`, { method: "DELETE" });
@@ -1085,11 +1130,11 @@ export async function createLiveBackend(): Promise<Backend> {
         });
       },
       async saveCommand(scopeId, input) {
-        if (scopeId === "global" || input.scope === "global") throw unsupported("Commando's voor alle projecten bewerken");
+        if (scopeId === "global" || input.scope === "global") throw unsupported("Editing commands for every project");
         await req(`/workspace/${enc(scopeId)}/commands`, { method: "POST", body: { name: input.name, description: input.description ?? undefined, template: input.template } });
       },
       async removeCommand(scopeId, name) {
-        if (scopeId === "global") throw unsupported("Commando's voor alle projecten verwijderen");
+        if (scopeId === "global") throw unsupported("Deleting commands for every project");
         await req(`/workspace/${enc(scopeId)}/commands/${enc(name)}`, { method: "DELETE" });
       },
       async connections(projectId) {
@@ -1121,7 +1166,7 @@ export async function createLiveBackend(): Promise<Backend> {
         // The server replaces the whole entry, so start from what is saved: headers, environment,
         // sign-in settings and on/off survive. Fields of the other kind go when the kind changes.
         const entry = items(await req(`/workspace/${enc(projectId)}/mcp`)).find((item) => str(item, "name") === name);
-        if (!entry) throw new BackendError("not_found", `Connectie ${name} bestaat niet meer.`, 404);
+        if (!entry) throw serverError("not_found", 404, name);
         const current = rec(field(entry, "config")) ?? {};
         const wasRemote = str(current, "type") === "remote" || Boolean(str(current, "url"));
         const sameKind = wasRemote === (input.kind === "remote");
@@ -1131,7 +1176,12 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       setConnectionEnabled: (projectId, name, enabled) => connectionChange(req(`/workspace/${enc(projectId)}/mcp/${enc(name)}/enabled`, { method: "POST", body: { enabled } })),
       removeConnection: (projectId, name) => connectionChange(req(`/workspace/${enc(projectId)}/mcp/${enc(name)}`, { method: "DELETE" })),
-      signOutConnection: async (projectId, name) => void (await req(`/workspace/${enc(projectId)}/mcp/${enc(name)}/auth`, { method: "DELETE" })),
+      async signInConnection(projectId, name, { signal, onBrowserOpened }) {
+        await engine.signInMcp(await target(projectId), name, signal, async (url) => {
+          await openExternal(url);
+          if (!signal.aborted) onBrowserOpened();
+        });
+      },
       async runMode(projectId) {
         const payload = await req(`/workspace/${enc(projectId)}/permissions/mode`);
         const mode = str(payload, "mode");
@@ -1200,14 +1250,14 @@ export async function createLiveBackend(): Promise<Backend> {
       async create(input) {
         if (!routinesOnServer) throw unsupported("Routines");
         const routine = readRoutine(await req("/bonzaiwork/routines", { method: "POST", body: { workspaceId: input.projectId, name: input.name, prompt: input.prompt, model: input.model, schedule: input.schedule, brains: input.brains }, ...host }));
-        if (!routine) throw new BackendError("invalid_response", "De routine is opgeslagen, maar niet teruggekomen. Ververs de lijst.");
+        if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
       async update(routineId, patch) {
         if (!routinesOnServer) throw unsupported("Routines");
         const { projectId, ...rest } = patch;
         const routine = readRoutine(await req(`/bonzaiwork/routines/${enc(routineId)}`, { method: "PATCH", body: { ...rest, ...(projectId ? { workspaceId: projectId } : {}) }, ...host }));
-        if (!routine) throw new BackendError("invalid_response", "De routine is opgeslagen, maar niet teruggekomen. Ververs de lijst.");
+        if (!routine) throw serverError("done_unread", null, "The saved routine did not come back.");
         return routine;
       },
       async remove(routineId) {
@@ -1217,7 +1267,7 @@ export async function createLiveBackend(): Promise<Backend> {
       async run(routineId) {
         if (!routinesOnServer) throw unsupported("Routines");
         const run = readRun(data(await req(`/bonzaiwork/routines/${enc(routineId)}/run`, { method: "POST", ...host })));
-        if (!run) throw new BackendError("invalid_response", "De routine is gestart.");
+        if (!run) throw serverError("done_unread", null, "The run of the routine did not come back.");
         return run;
       },
       async runs(routineId) {
@@ -1245,7 +1295,7 @@ export async function createLiveBackend(): Promise<Backend> {
     },
 
     desktop: {
-      pickFolder: () => pickDirectory("Map voor dit project"),
+      pickFolder: () => pickDirectory("Folder for this project"),
       revealPath: (path) => revealItem(path),
       openFolder: (path) => openFolder(path),
       openUrl: (url) => openExternal(url),
@@ -1271,7 +1321,7 @@ export async function createLiveBackend(): Promise<Backend> {
       async save(reportId, input) {
         const saved = await req(`/bonzaiwork/feedback/${enc(reportId)}/save`, { method: "POST", body: { screenshot: input.screenshot }, ...host });
         const folder = str(saved, "folder");
-        if (!folder) throw new BackendError("invalid_response", "De bestanden zijn niet opgeslagen.");
+        if (!folder) throw serverError("invalid_response", null, "No folder for the uploaded files.");
         return folder;
       },
     },

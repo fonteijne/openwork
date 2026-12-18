@@ -18,7 +18,7 @@ describe("applyNativeAppName", () => {
     const { invoke, bridge } = shell("darwin");
     await applyNativeAppName(copy.appName, bridge);
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect(invoke).toHaveBeenCalledWith("__applyBrandAppName", "BonzaiWork");
+    expect(invoke).toHaveBeenCalledWith("__applyBrandAppName", copy.appName);
   });
 
   it("reads the preload bridge from the window by default", async () => {

@@ -38,7 +38,7 @@ describe("de focusregel", () => {
 
 describe("datums en tijden", () => {
   it("leest een datum en een afspraak zoals een mens ze zegt", () => {
-    expect(formatDay("2026-11-16")).toBe("ma 16 nov");
+    expect(formatDay("2026-11-16")).toBe("Mon 16 Nov");
     expect(formatDay("geen datum")).toBe("geen datum");
     expect(meetingTime(meeting)).toBe("10:20–11:20");
     expect(meetingTime({ ...meeting, allDay: true })).toBeNull();
@@ -60,7 +60,7 @@ describe("waar een nieuwe taak heen kan (A4)", () => {
     localStorage.clear();
     const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false });
     const listed = await backend.projects.list();
-    const stray = await backend.projects.createPersonal({ name: "Los", color: "jade", icon: "folder", allowedModels: null });
+    const stray = await backend.projects.createPersonal({ name: "Los", color: "jade", icon: "folder", defaultModel: null });
     const projects = new Map([...listed, stray].map((project) => [project.id, project]));
     const archived = listed.find((project) => project.archivedAt !== null);
     const targets = addTargets(projects, "p-mijn-brein").map((project) => project.id);

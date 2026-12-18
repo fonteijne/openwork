@@ -32,8 +32,9 @@ export function Avatar(props: { name: string; size?: "sm" | "md"; label?: string
       aria-label={props.label}
       aria-hidden={props.label ? undefined : true}
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full bg-sand-4 font-semibold leading-none text-foreground",
-        props.size === "sm" ? "size-6 text-[0.625rem]" : "size-8 text-xs",
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full bg-avatar font-bold leading-none text-ink",
+        // The design system's profile avatar: 26px beige circle, 10.5px initials.
+        props.size === "sm" ? "size-6 text-[0.625rem]" : "size-[26px] text-[10.5px]",
         props.className,
       )}
     >

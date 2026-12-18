@@ -13,12 +13,13 @@ import { DESKTOP, useMediaQuery } from "~/lib/use-media";
 
 import { ChatView } from "../chat/chat-view";
 import { DocumentPanel } from "../chat/document-panel";
+import { usePanelWidth } from "../chat/side-panel";
 import { closeProjectFile, ProjectFileLinks, useOpenedFile } from "../chat/file-link";
 import { ProjectHome } from "../chat/project-home";
 import { FilesTab } from "./files-tab";
 import { LinksTab } from "./links-tab";
 import { MembersTab } from "./members-tab";
-import { PERSONAL_HIDDEN_TABS, PROJECT_COLUMN, ProjectBand, ProjectTabStrip } from "./frame";
+import { PERSONAL_HIDDEN_TABS, PROJECT_COLUMN, ProjectHeader, ProjectTabStrip } from "./frame";
 import { RecordingsTab } from "./recordings-tab";
 import { ProjectRuntimeProvider } from "./runtime";
 import { BackToUpdates, UpdatesTab } from "./updates-tab";
@@ -44,14 +45,17 @@ export function ProjectMissing() {
   );
 }
 
-/** The layout of the project home while the project loads: band, composer, cards, tabs (DESIGN.md States). */
+/** The layout of the project home while the project loads: header, composer, cards, tabs (DESIGN.md States). */
 export function ProjectLoading() {
   return (
     <div className="flex h-full flex-col overflow-hidden" aria-busy="true">
-      <div className={cn(PROJECT_COLUMN, "pt-4 sm:pt-6")}>
-        <div className="flex items-center gap-5 rounded-window bg-sand-6 px-8 py-7">
-          <Skeleton className="size-14 rounded-2xl" />
-          <Skeleton className="h-9 w-64" />
+      <div className={PROJECT_COLUMN}>
+        <div className="flex h-[var(--bw-header-height)] items-center border-b border-hairline">
+          <Skeleton className="h-4 w-48" />
+        </div>
+        <div className="flex items-center gap-3.5 pt-7 pb-5 sm:pt-8 sm:pb-6">
+          <Skeleton className="size-10 rounded-row" />
+          <Skeleton className="h-8 w-64" />
         </div>
         <Skeleton className="mt-6 h-36 w-full max-w-[44rem] rounded-window" />
         <div className="mt-10 grid gap-4 @2xl:grid-cols-3">
@@ -111,7 +115,7 @@ function TabContent(props: { project: Project; tab: Exclude<ProjectTab, "session
 }
 
 /**
- * A tab other than Sessies: the shorter band and the tab strip stay put, the tab scrolls below them.
+ * A tab other than Sessies: the header and the tab strip stay put, the tab scrolls below them.
  * Nested pages that still render a `TopBar` (routines) put their actions on the strip's row.
  */
 function TabFrame(props: { project: Project; tab: ProjectTab; personal: boolean; children: ReactNode }) {
@@ -120,13 +124,12 @@ function TabFrame(props: { project: Project; tab: ProjectTab; personal: boolean;
   const slots = useMemo<TopBarHostSlots>(() => ({ leading, actions }), [leading, actions]);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn(PROJECT_COLUMN, "shrink-0 pt-4 sm:pt-6")}>
-        <ProjectBand project={props.project} compact personal={props.personal} />
+      <div className={cn(PROJECT_COLUMN, "shrink-0")}>
+        <ProjectHeader project={props.project} personal={props.personal} />
         <ProjectTabStrip
           project={props.project}
           tab={props.tab}
           personal={props.personal}
-          className="mt-4 sm:mt-6"
           actions={
             <div className="flex shrink-0 items-center gap-2 pb-1 empty:hidden">
               <div ref={setLeading} className="flex items-center empty:hidden" />
@@ -188,6 +191,7 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
   }, [tab]);
 
   const panel = opened ? <DocumentPanel project={project} chatId={null} path={opened} onClose={closeProjectFile} /> : null;
+  const [panelWidth] = usePanelWidth();
 
   return (
     <ProjectFileLinks project={project} chatId={null}>
@@ -195,15 +199,19 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
         {/* A container: with the document panel open the column narrows, and the cards and band follow it. */}
         <div className="@container flex min-w-0 flex-1 flex-col">
           {tab === "sessions" ? (
-            <ProjectHome project={project} band={<ProjectBand project={project} personal={personal} />} tabs={<ProjectTabStrip project={project} tab={tab} personal={personal} />} />
+            <ProjectHome project={project} band={<ProjectHeader project={project} personal={personal} />} tabs={<ProjectTabStrip project={project} tab={tab} personal={personal} />} />
           ) : (
             <TabFrame project={project} tab={tab} personal={personal}>
               <TabContent project={project} tab={tab} routineId={props.routineId} showRoutines={showRoutines} group={props.group} section={props.section} />
             </TabFrame>
           )}
         </div>
-        {panel && desktop ? <aside className="my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
-        <Sheet open={Boolean(panel) && !desktop} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={copy.ui2.session.document.label} className="w-[min(100vw,36rem)] bg-surface-soft">
+        {panel && desktop ? (
+          <aside style={{ width: panelWidth }} className="my-3 me-3 flex max-w-[50%] shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel">
+            {panel}
+          </aside>
+        ) : null}
+        <Sheet open={Boolean(panel) && !desktop} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={copy.ui2.session.document.label} className="w-[min(100vw,36rem)] bg-panel">
           {panel}
         </Sheet>
       </div>

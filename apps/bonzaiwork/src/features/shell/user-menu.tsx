@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsUpDown, CircleAlert, Info, Keyboard, Megaphone, Repeat, RotateCcw, User, UserCog } from "lucide-react";
+import { CircleAlert, Info, Keyboard, Megaphone, Repeat, RotateCcw, User, UserCog } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrainAuthor } from "~/backend/queries";
@@ -42,8 +42,8 @@ export function UserMenu() {
   const versions = useQuery({ queryKey: keys.versions, queryFn: () => backend.settings.versions(), staleTime: Number.POSITIVE_INFINITY });
   const detail = versions.data ? copy.shell.versions(versions.data.server, versions.data.engine) : "";
   const stored = author.data?.author?.name?.trim() ?? "";
-  // The demo (and a fresh install) may call the person "Jij" already: that is no name either.
-  const known = stored.toLocaleLowerCase("nl") === t.fallbackName.toLocaleLowerCase("nl") ? "" : stored;
+  // The demo (and a fresh install) may call the person "You", or "Jij" from before the app was English: no name either.
+  const known = [t.fallbackName, "Jij"].some((word) => stored.toLocaleLowerCase("nl") === word.toLocaleLowerCase("nl")) ? "" : stored;
   // Without a known name the row says "Jij" and the avatar is a person, not the initial "J".
   const name = known || t.fallbackName;
 
@@ -57,20 +57,20 @@ export function UserMenu() {
           aria-label={engineState === "failed" ? (known ? t.menuFailed(known) : t.menuOwnFailed) : known ? t.menu(known) : t.menuOwn}
           data-testid="help-menu"
           className={cn(
-            "flex h-11 w-full items-center gap-2.5 rounded-full ps-1.5 pe-3 text-start text-sm text-foreground outline-none transition-colors duration-100 hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:bg-hover",
+            // The profile row (prototype): the 26px avatar and the name, a quiet row on the shell.
+            "flex h-[38px] w-full items-center gap-2.5 rounded-row px-2 text-start text-nav text-ink outline-none transition-colors duration-[130ms] hover:bg-shell-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[popup-open]:bg-shell-hover",
           )}
         >
           {known ? (
             <Avatar name={known} />
           ) : (
-            <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-sand-4 text-foreground">
-              <User className="size-4" strokeWidth={1.5} />
+            <span aria-hidden="true" className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-full bg-avatar text-ink">
+              <User className="size-3.5" strokeWidth={1.7} />
             </span>
           )}
-          <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+          <span className="min-w-0 flex-1 truncate">{name}</span>
           {/* A stopped engine shows as a shape, not only a colour (V2); the trigger's name says it too. */}
-          {engineState === "failed" ? <CircleAlert className="size-4 shrink-0 text-red-11" aria-hidden="true" /> : null}
-          <ChevronsUpDown className="size-4 shrink-0 text-subtle-foreground" aria-hidden="true" />
+          {engineState === "failed" ? <CircleAlert className="size-[15px] shrink-0 text-danger" aria-hidden="true" /> : null}
         </button>
       }
     >

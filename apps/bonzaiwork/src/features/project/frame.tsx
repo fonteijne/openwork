@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ChevronDown, Folder, Plus, UserRound } from "lucide-react";
+import { ChevronDown, Folder, UserRound } from "lucide-react";
 
 import type { Project, ProjectVisibility } from "~/backend/types";
 import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
-import { PageTitle } from "~/components/top-bar";
+import { Crumbs, PageHeader, PageTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { Tabs } from "~/components/ui/tabs";
-import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { href, navigate, PROJECT_TABS, projectTabRoute, type ProjectTab } from "~/lib/router";
 import { chord } from "~/lib/shortcuts";
 
-import { useUi } from "../shell/ui-store";
 import { ProjectSwitcher } from "./project-switcher";
 
 const text = copy.ui2.project;
 
-/** The page column of every project tab: the band, the composer, the tab strip and the rows line up on it. */
+/** The page column of every project tab: the header, the composer, the tab strip and the rows line up on it. */
 export const PROJECT_COLUMN = "mx-auto w-full max-w-[64rem] px-4 sm:px-8";
 
 /** The tabs of a project that Mijn agent does not have: it is yours alone and keeps no links (A19). */
@@ -32,50 +30,54 @@ export function visibilityLabel(visibility: ProjectVisibility): string {
 const TITLE_WRAP = "max-sm:line-clamp-2 sm:truncate";
 
 /**
- * The project's sand band (sketch 01): a white tile with the project's icon in ink, the name as the
- * page title (40px), and the primary pill "Nieuw project" on the right. On the tabs other than
- * Sessies it is shorter (`compact`: less vertical padding only, the tile and title keep their size so
- * the heading does not jump between tabs) and carries the project switcher next to the name, because
- * the project pill under the composer is not there.
+ * The head of a project's pages (ui-v3 stap 5): the page bar of every screen, "Projects / <name>" with the project
+ * switcher on the name, then the project's icon and its name as the page title, the same on every tab so nothing
+ * jumps. My agent has the way to its other page in the bar (besluit C5) and no Projects crumb, as it is not in that
+ * list; a new project starts on Projects.
  */
-export function ProjectBand(props: { project: Project; compact?: boolean; /** Mijn agent: no "Nieuw project"; the way to its other page (besluit C5). */ personal?: boolean }) {
+export function ProjectHeader(props: { project: Project; /** Mijn agent: the way to its other page (besluit C5). */ personal?: boolean }) {
   const { project } = props;
   const Icon = PROJECT_ICON_COMPONENTS[project.icon] ?? Folder;
+  const switcher = (
+    <ProjectSwitcher
+      project={project}
+      anchor="head"
+      trigger={
+        <button
+          type="button"
+          className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-[5px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={text.band.switcherLabel(project.name)}
+          title={text.band.switcherTitle(chord("switchProject"))}
+        >
+          <span className="truncate">{project.name}</span>
+          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-ink-muted" />
+        </button>
+      }
+    />
+  );
   return (
-    <div className={cn("flex min-w-0 items-center gap-4 rounded-window bg-sand-6 px-5 sm:gap-5 sm:px-8", props.compact ? "py-4 sm:py-5" : "py-5 sm:py-7")} data-testid="project-band">
-      <span
-        aria-hidden="true"
-        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-foreground sm:size-14 [&_svg]:size-6"
-      >
-        <Icon strokeWidth={1.5} />
-      </span>
-      <div className="flex min-w-0 flex-1 items-center gap-1">
-        <PageTitle className={cn(TITLE_WRAP, "max-sm:text-2xl @max-2xl:sm:text-3xl")}>{project.name}</PageTitle>
-        {props.compact ? (
-          <ProjectSwitcher
-            project={project}
-            trigger={
-              <Button variant="quiet" size="icon" className="shrink-0 text-foreground hover:bg-stone-2/60 data-[popup-open]:bg-stone-2/60" aria-label={text.band.switcherLabel(project.name)} title={text.band.switcherTitle(chord("switchProject"))}>
-                <ChevronDown />
-              </Button>
-            }
-          />
-        ) : null}
-      </div>
-      {props.personal ? (
-        <Button variant="secondary" size="lg" className="shrink-0 rounded-full" onClick={() => navigate({ name: "brain" })} data-testid="personal-to-agent-page">
-          <UserRound />
-          {text.personal.toAgentPage}
-        </Button>
-      ) : (
-        <Tooltip label={text.band.newProject} shortcut={chord("newProject")} side="bottom">
-          <Button variant="primary" size="lg" className="shrink-0 rounded-full @max-2xl:size-11 @max-2xl:px-0" aria-label={text.band.newProject} onClick={() => useUi.getState().setNewProject(true)}>
-            <Plus />
-            <span className="@max-2xl:sr-only">{text.band.newProject}</span>
+    <PageHeader
+      className="px-0 sm:px-0"
+      crumbs={
+        props.personal ? switcher : <Crumbs back={{ label: copy.nav.projects, href: href({ name: "projects" }) }} current={switcher} />
+      }
+      actions={
+        props.personal ? (
+          <Button variant="secondary" onClick={() => navigate({ name: "brain" })} data-testid="personal-to-agent-page">
+            <UserRound />
+            {text.personal.toAgentPage}
           </Button>
-        </Tooltip>
-      )}
-    </div>
+        ) : undefined
+      }
+      title={
+        <div className="flex min-w-0 items-center gap-3.5" data-testid="project-band">
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-row border border-line bg-surface-subtle text-ink [&_svg]:size-5">
+            <Icon strokeWidth={1.6} />
+          </span>
+          <PageTitle className={TITLE_WRAP}>{project.name}</PageTitle>
+        </div>
+      }
+    />
   );
 }
 

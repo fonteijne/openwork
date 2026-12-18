@@ -11,6 +11,7 @@ import { Field, Input } from "~/components/ui/field";
 import { Menu, MenuItem, MenuLabel } from "~/components/ui/menu";
 import { EmptyState, Locked, MetaLine, Skeleton } from "~/components/ui/misc";
 import { Dialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -130,7 +131,7 @@ function LinkRow(props: { project: Project; link: ProjectLink; readOnly: boolean
       await backend.links.remove(props.project.id, link.id);
       await refresh();
       // Undo re-adds the same link (P8): no confirmation dialog for a reversible action.
-      toast(text.removed, {
+      reportFailure(text.removed, {
         action: {
           label: copy.common.undo,
           onClick: () =>
@@ -140,15 +141,14 @@ function LinkRow(props: { project: Project; link: ProjectLink; readOnly: boolean
                 await refresh();
                 toast(text.restored);
               })
-              .catch((failure: unknown) => toast(errorText(failure), { tone: "error" })),
-        },
-      });
+              .catch((failure: unknown) => toast(errorText(failure), { })),
+        }, });
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
   // The row and the ⋯ menu's "Openen" share it: a page the browser does not open says so (live shell).
-  const open = () => void backend.desktop.openUrl(link.url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+  const open = () => void backend.desktop.openUrl(link.url).catch((failure: unknown) => reportFailure(errorText(failure)));
   return (
     <li className="group/row relative border-b border-border" data-testid="link-row">
       <button

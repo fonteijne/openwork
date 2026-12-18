@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 
-import { trimTrailingSlashes } from "@bonzaiwork/policy";
+import { reasoningEfforts, trimTrailingSlashes, type ReasoningEffort } from "@bonzaiwork/policy";
 
 import { redactSecrets, type KeyResolver } from "./keys.ts";
 
@@ -136,9 +136,9 @@ export function createLiteLLMProxy(options: ProxyOptions) {
 
 export type LiteLLMModelList = { id: string }[];
 
-/** GET /v1/models with one key (workstream B5). Throws a key-free error on failure. */
-export async function listLiteLLMModels(litellmBaseUrl: string, key: string, fetch: Fetch, signal?: AbortSignal): Promise<LiteLLMModelList> {
-  const response = await fetch(`${trimTrailingSlashes(litellmBaseUrl)}/v1/models`, {
+/** A GET to LiteLLM with one key, as JSON. Throws a key-free LiteLLMError on failure. */
+async function getWithKey(url: string, key: string, fetch: Fetch, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, {
     headers: { authorization: `Bearer ${key}`, accept: "application/json" },
     redirect: "error",
     ...(signal ? { signal } : {}),
@@ -150,13 +150,35 @@ export async function listLiteLLMModels(litellmBaseUrl: string, key: string, fet
     const message = typeof error === "object" && error !== null ? Reflect.get(error, "message") : undefined;
     throw new LiteLLMError(response.status, typeof message === "string" ? message : `LiteLLM returned HTTP ${response.status}`);
   }
-  const payload: unknown = await response.json();
+  return response.json();
+}
+
+/** The `data` list of a LiteLLM payload. */
+function dataOf(payload: unknown): unknown[] {
   const data = typeof payload === "object" && payload !== null ? Reflect.get(payload, "data") : undefined;
-  if (!Array.isArray(data)) return [];
-  return data.flatMap((item: unknown) => {
+  return Array.isArray(data) ? data : [];
+}
+
+/** GET /v1/models with one key (workstream B5). Throws a key-free error on failure. */
+export async function listLiteLLMModels(litellmBaseUrl: string, key: string, fetch: Fetch, signal?: AbortSignal): Promise<LiteLLMModelList> {
+  return dataOf(await getWithKey(`${trimTrailingSlashes(litellmBaseUrl)}/v1/models`, key, fetch, signal)).flatMap((item: unknown) => {
     const id = typeof item === "object" && item !== null ? Reflect.get(item, "id") : undefined;
     return typeof id === "string" && id.trim() ? [{ id }] : [];
   });
+}
+
+/**
+ * GET /model_group/info with one key: the reasoning levels of each model the key may use
+ * (`supported_reasoning_efforts`; null and [] both mean none). Throws a key-free error on failure.
+ */
+export async function listLiteLLMEfforts(litellmBaseUrl: string, key: string, fetch: Fetch): Promise<Map<string, ReasoningEffort[]>> {
+  const efforts = new Map<string, ReasoningEffort[]>();
+  for (const item of dataOf(await getWithKey(`${trimTrailingSlashes(litellmBaseUrl)}/model_group/info`, key, fetch))) {
+    const group = typeof item === "object" && item !== null ? Reflect.get(item, "model_group") : undefined;
+    const supported = typeof item === "object" && item !== null ? Reflect.get(item, "supported_reasoning_efforts") : undefined;
+    if (typeof group === "string" && group.trim()) efforts.set(group, reasoningEfforts(Array.isArray(supported) ? supported : []));
+  }
+  return efforts;
 }
 
 export class LiteLLMError extends Error {

@@ -6,11 +6,12 @@ import { useBackend } from "~/backend/context";
 import { keys, projectHasKey, startModel, usePersonalBrain, useProjects, useRecording, useStatus } from "~/backend/queries";
 import { BackendError, type Recording, type RecordingDetail } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
-import { PAGE_TITLE_FOCUS, PageHeader, useDocumentTitle } from "~/components/top-bar";
+import { CRUMB_LINK, PAGE_TITLE_FOCUS, PageHeader, useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { EmptyState, MetaLine, Skeleton, Spinner } from "~/components/ui/misc";
 import { Select } from "~/components/ui/select";
 import { TabPanel, Tabs } from "~/components/ui/tabs";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -35,7 +36,7 @@ type DetailTab = "report" | "transcript";
 function Breadcrumb(props: { title?: string }) {
   return (
     <nav aria-label={t.breadcrumb} className="flex min-w-0 items-center gap-1.5">
-      <a href={href({ name: "recordings" })} className="shrink-0 rounded-sm text-electric-11 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+      <a href={href({ name: "recordings" })} className={cn("shrink-0", CRUMB_LINK)}>
         {t.breadcrumb}
       </a>
       {props.title ? (
@@ -65,7 +66,7 @@ function RecordingTitle(props: { children: string }) {
 function Frame(props: { children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="recording-detail">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="recording-detail">
         <div className="mx-auto w-full max-w-[52rem] pb-16">{props.children}</div>
       </main>
     </div>
@@ -225,7 +226,7 @@ function RecordingDetail(props: { recordingId: string }) {
       await applied(await backend.recordings.setReviewed(data.id, reviewed));
       toast(reviewed ? t.markedReviewed : t.markedUnreviewed, withUndo ? { action: { label: copy.common.undo, onClick: () => void setReviewed(!reviewed, false) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(null);
     }
@@ -240,7 +241,7 @@ function RecordingDetail(props: { recordingId: string }) {
       const name = choices.find((entry) => entry.id === projectId)?.name;
       toast(name ? t.assigned(name) : t.unassigned);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(null);
     }
@@ -265,7 +266,7 @@ function RecordingDetail(props: { recordingId: string }) {
       rememberProject(project.id);
       navigate({ name: "project", projectId: project.id, chatId: chat.id });
     } catch (failure) {
-      toast(t.startFailed(errorText(failure)), { tone: "error" });
+      reportFailure(t.startFailed(errorText(failure)));
     } finally {
       setBusy(null);
     }

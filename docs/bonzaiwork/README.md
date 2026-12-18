@@ -17,8 +17,8 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 
 | # | Beslissing | Bron |
 |---|---|---|
-| M1 | **Voorkeursmodellen** (`gpt-6-luna`, `glm-5`, `glm-4.7-flash`, `qwen3.8-27b`, `gemini-3.8-flash`) zitten in de build: `PREFERRED_MODEL_IDS` in `@bonzaiwork/policy`, te overschrijven met `BONZAIWORK_PREFERRED_MODELS` (komma-gescheiden). Nieuwe projecten starten met alleen deze modellen. Zie [`plan-voorkeursmodellen.md`](./plan-voorkeursmodellen.md). | gebruiker (fonteijne/openwork#7) |
-| O4 | App-naam **BonzaiWork**, mapnaam/prefix `bonzaiwork` (zoals `openwork`). `appId` voorlopig `nl.bonzaiwork.desktop`; signing en updater-host staan nog open. | gebruiker / voorlopig |
+| M1 | **Alle modellen van de key, sterren en Auto als standaard** (vervangt de voorkeursmodellen per project van [`plan-voorkeursmodellen.md`](./plan-voorkeursmodellen.md)). Elk project heeft alle modellen van zijn key; de lijsten per project zijn één keer gewist. De voorkeursmodellen van de build (`PREFERRED_MODEL_IDS` in `@bonzaiwork/policy`, te overschrijven met `BONZAIWORK_PREFERRED_MODELS`) hebben een ster tot de gebruiker er zelf één zet of weghaalt; sterren staan op het apparaat en gelden voor alle projecten. Nieuwe projecten starten op Auto · Executor, en een project dat nog op de automatische keuze van de app stond, gaat één keer over. Een model met standen krijgt de effort-knop met de standen van LiteLLM. Dromen en de rondes van Vandaag blijven op `gpt-6-luna`. | gebruiker (18 december 2026) |
+| O4 | App-naam **Bonzai** (sinds V3-14; was BonzaiWork), mapnaam/prefix `bonzaiwork` (zoals `openwork`). `appId` voorlopig `nl.bonzaiwork.desktop`; signing en updater-host staan nog open. | gebruiker / voorlopig |
 | O3 | De LiteLLM-URL wordt **in de build ingebakken** (`BONZAIWORK_LITELLM_BASE_URL` bij het bouwen). Onboarding vraagt alleen de key. | gebruiker |
 | O2 | Transcriptie loopt **via een Whisper-model in LiteLLM** (`/v1/audio/transcriptions`). Whisper doet geen diarization: de splitsing "ik versus de anderen" komt uit de aparte sporen (mic en systeemaudio). Echte sprekerherkenning vraagt een model met diarization achter LiteLLM of een aparte stap. De proxyroute stuurt `audio/transcriptions` al door. | gebruiker |
 | S1 | **Skills en commando's komen uit de app**, niet uit een brein, en een persoonlijk brein begint schoon (geen bestaande notitiemap meer). Sinds P1 heten ze de BonzaiWork-onderdelen en zet `BONZAIWORK_HARNESS=0` (vervangt `BONZAIWORK_MANAGED_SKILLS=0`) ze uit. Zie [`persoonlijk-brein-herzien-onderzoek.md`](./persoonlijk-brein-herzien-onderzoek.md). | gebruiker |
@@ -29,8 +29,9 @@ Stand: upstream-release `v0.18.66` (`ef75f7b`), gemerged in `nightly` via fontei
 | P3 | **De namen blijven die van nightly**: de pagina heet "Agent", het project "Mijn agent" en de agent in de kiezer "Agent". Het woord "harnas" komt niet in beeld en staat in de docs alleen voor PARACODE's eigen map `HARNESS/`; het app-niveau heet "BonzaiWork-onderdelen". Herkomst in de UI: "Van BonzaiWork", "Van je team" (PR C), "Van jou". | gebruiker |
 | A1 | **Eén begrip "Agent"**: wat "Jouw brein" en "Persoonlijke agent" heette, heet in de app "Agent" (de pagina), "Mijn agent" (het project) en "Agent op Vandaag" (taken, mail, rondes); sinds de nieuwe UI (V2) heet dat laatste "Agent (Voor jou en Taken)". Het brein van het team heet in de app "teamkennis"; "brein" blijft de naam in code, documenten en bij de beheerder. In code, routes en tools (`persoonlijk_brein_*`, `kind: "personal"`) is niets hernoemd. | gebruiker |
 | V2 | **Nieuwe UI** naar de schetsen, als volledige vervanging (geen flag): sessies als tabbladen, zijbalk met Vastgemaakt en Recente sessies, Voor jou, Taken, Gesprekken. Zie [`ui-v2.md`](./ui-v2.md); wat op server-routes wacht staat in [`ontbrekende-server-routes.md`](./ontbrekende-server-routes.md). | gebruiker |
+| V3 | **Het ontwerpsysteem in [`design-system/`](./design-system/README.md) is leidend**, als volledige vervanging zonder flag, gebouwd in stappen. De app is Engels en heet Bonzai; de agent spreekt Nederlands (via `SOUL.md`). Mijn agent is de enige agent, sessies zijn privé en alleen `/delen` deelt. Auto kiest uit `bonzai-executor`, `bonzai-analyst`, `bonzai-explorer` en `bonzai-architect`. Claude Design wordt aan de map gekoppeld; correcties staan in [`ui-v3.md`](./ui-v3.md), niet in de map. | gebruiker (17 december 2026) |
 | D1 | **Delen op verzoek, als vervanging zonder schakelaar** ([`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md), besluiten V0 tot V9 en F1 tot F6; wat anders liep: [`to-do/delen-op-verzoek-afwijkingen.md`](./to-do/delen-op-verzoek-afwijkingen.md)). Het persoonlijke brein ("Mijn agent") is verplicht en ontstaat bij de eerste start. Elk project is een werkmap daarin (`10 Projects/<map>/`, met een hub, een regel in `_system/Index.md` en `AGENTS.md`) en blijft een workspace. Het brein van het team is een aparte kopie in de map van de app (`shared/<workspace-id>/`) die alleen ontvangt; de werkmap ziet hem als `_gedeeld` (in de app: teamkennis), en de instructies, skills en commando's van het team komen erin als ze uit tekst bestaan; agents, plugins en configuratie laden nooit. Er is geen vastleggen en versturen na elke beurt voor een project meer, geen modus per brein (`auto`, `manual`, via voorstel), geen "Klopt" en vertrouwensniveaus, geen kaart "Toestaan" en geen OKF- of ICM-onderdelen in de app. Naar het team gaat alleen wat de gebruiker met `/delen` kiest en op een kaart goedkeurt (of een taak afvinken, een eigen taak delen, een notitie terugzetten, zonder kaart), rechtstreeks naar de hoofdbranch; de server schrijft, legt vast en verstuurt over SSH, de AI doet geen git en BonzaiWork bewaart geen tokens. Wat de server weigert (geheimen, onzichtbare tekens, code voor Obsidian, grootte, paden) en wat bij een conflict gebeurt (niets overschrijven, de eigen versie blijft in `Niet gedeeld/`) staat in [`brein-beheer.md`](./brein-beheer.md). Er is geen overgang voor oude gegevens: er waren geen breinen in gebruik. Architectuur en besluiten: de kennisbank ([Het projectmodel](./kennisbank/knowledge/architectuur/projectmodel.md), [Delen op verzoek](./kennisbank/knowledge/besluiten/breinen/delen-op-verzoek.md), [Vervangen zonder schakelaar](./kennisbank/knowledge/besluiten/breinen/vervangen-zonder-schakelaar.md)). | gebruiker |
-| O1 | Nog open. Beide `KeyResolver`s zijn gebouwd. De build kiest met `BONZAIWORK_KEY_MODE=user\|workspace`; de standaard is `user`. | – |
+| O1 | **Beide key-standen blijven**: `user` (één key per persoon, de build voor de klant) en `workspace` (één key per project, onze eigen builds). De build kiest met `BONZAIWORK_KEY_MODE=user\|workspace`; leeg is `user`, en elke andere waarde laat de build stoppen met een melding die de twee waarden noemt (eerder gaf bijvoorbeeld `project` zonder melding `user`). De server houdt per key een eigen modellijst bij, omdat LiteLLM keys verschillende modellen kan geven; nu krijgen alle keys alle modellen. | gebruiker (18 december 2026) |
 
 ## Wat er staat
 
@@ -41,7 +42,7 @@ apps/bonzaiwork/                 eigen UI (React 19 + Vite + Tailwind) en Electr
   scripts/package.mjs            verpakken; smoke-packaged.mjs: smoketest van de verpakte app
   scripts/make-icons.mjs         maakt de app-iconen uit public/favicon.svg; --check in de CI (zie "Branding")
   resources/icons/               de app-iconen voor macOS, Windows en Linux (gegenereerd en gecommit)
-  src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op BonzaiWork (zie "Branding")
+  src/lib/native-app-name.ts     zet op macOS na de start de naam in de menubalk op Bonzai (zie "Branding")
   src/features/brain/            breinen in de UI (teamkennis, deelkaart, geschiedenis, instellingen, de Agent-pagina)
 packages/bonzaiwork-policy/      "alleen litellm": ids, engine-providerconfig, ingebakken settings; ook de constanten die server en app delen (mapnaam van een project, `_gedeeld`, vaste titels)
 packages/bonzaiwork-litellm/     KeyStore/KeyResolver, loopback-proxy, server-hooks, e2e/
@@ -162,8 +163,9 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
    start bij het opstarten weer een v1-engine en `/workspace/:id/opencode/*` gaat naar v1; v2 zit op
    `/opencode2/*`. Afdwinging zit in de mirror-gate en in de engine-policies (v2), dus de UI praat
    uitsluitend met `/opencode2` (`apps/bonzaiwork/src/backend/live/engine.ts`).
-5. **`model` in de runtime-config (§6.B1)** bestaat niet in v2. De UI kiest het model per gesprek uit
-   `/bonzaiwork/status.defaultModel` (ingebakken `BONZAIWORK_DEFAULT_MODEL`, anders het eerste model).
+5. **`model` in de runtime-config (§6.B1)** bestaat niet in v2. De UI kiest het model per sessie: het standaardmodel
+   van het project, anders Auto · Executor, anders `/bonzaiwork/status.defaultModel` (ingebakken
+   `BONZAIWORK_DEFAULT_MODEL`, anders het eerste model). De stand gaat als `variant` mee met het model.
 6. **Builder-config is `.mjs`, geen `.yml` (§6.A5).** electron-builder voegt arrays samen bij `extends`;
    een YAML-overlay zou hun UI naast de onze in `app-dist` zetten en hun GitHub-publish-doel houden. De
    `.mjs` leest hun YAML in (upstream-wijzigingen komen mee) en vervangt alleen UI, entry, identiteit,
@@ -178,7 +180,7 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
 - **CDP standaard aan in verpakte builds**: upstream `main.mjs` opent de DevTools-poort (9223–9227) op
   loopback, ook in productie. Elk lokaal proces kan de app dan besturen en tokens lezen. Overweeg
   `OPENWORK_ELECTRON_REMOTE_DEBUG_PORT` dicht te zetten of hiervoor een hook te maken.
-- **Branding**: de app heeft eigen iconen en heet op macOS ook in de menubalk BonzaiWork. Geen van beide
+- **Branding**: de app heeft eigen iconen en heet op macOS ook in de menubalk Bonzai (sinds V3-14; tot dan BonzaiWork). Geen van beide
   vraagt een patch; alles staat in eigen paden. De `NS*UsageDescription`-teksten vervangt de builder-config.
   - **Iconen**: `apps/bonzaiwork/resources/icons/` (`icon.icns`, `icon.ico`, `icon.png`, negen maten in
     `linux/`, en `icon.svg`: de tekening op 1024 px, waarmee de check de iconen aan de bron koppelt).
@@ -191,15 +193,15 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
     stopt het verpakken met een fout. De CI controleert de bestanden (`make-icons.mjs --check`, zonder
     browser) en de smoketest vergelijkt de verpakte Linux-iconen byte voor byte met de onze. Zo zien ze
     eruit, op licht en donker: [`screenshots/app-icon/preview.png`](./screenshots/app-icon/preview.png).
-  - **Naam in de macOS-menubalk**: de bundel heet al BonzaiWork (`productName`), maar upstream's `main.mjs`
+  - **Naam in de macOS-menubalk**: de bundel heet al Bonzai (`productName`), maar upstream's `main.mjs`
     noemt de app bij het starten "OpenWork" (`app.setName` vóór 'ready', en bij whenReady nog eens via
     `applyBrandAppName`). De vette naam in de menubalk volgt die naam. De UI roept daarom upstream's eigen
-    brandingcommando `__applyBrandAppName` aan met "BonzaiWork" (`apps/bonzaiwork/src/lib/native-app-name.ts`):
+    brandingcommando `__applyBrandAppName` aan met "Bonzai" (`apps/bonzaiwork/src/lib/native-app-name.ts`):
     meteen bij het laden, en nog eens als de backend klaar is. Die tweede keer is er voor een klik op het
     Dock of een tweede start tijdens het opstarten; dan kan het venster er al zijn vóór upstream de naam
     zet. Het commando zet de naam in de menubalk, in het app-menu (About, Hide, Quit) en in de venstertitel.
-    Gevolg: bij elke start staat er even "OpenWork" in de menubalk (BonzaiWork, dan OpenWork, dan weer
-    BonzaiWork). De smoketest controleert dat het commando er nog is en "BonzaiWork" teruggeeft. Alleen op
+    Gevolg: bij elke start staat er even "OpenWork" in de menubalk (Bonzai, dan OpenWork, dan weer
+    Bonzai). De smoketest controleert dat het commando er nog is en "Bonzai" teruggeeft. Alleen op
     macOS: op Windows herschrijft hetzelfde commando de snelkoppelingen in het Startmenu, en dat is niet
     getest.
   - **Waarom niet vóór 'ready'**: Electron legt de naam van het keychain-item (`<naam> Safe Storage`) vast
@@ -239,8 +241,8 @@ leverde dat 0 fouten op, maar die bestanden veranderen vaak. De huidige UI impor
     of macOS 26 het icoon op een grijze plaat zet; of macOS na een update het oude icoon vasthoudt. Op
     Windows is niets getest. In een Linux-container: een verpakte build met de smoketest, inclusief de
     twee nieuwe controles. Nalopen op een Mac na het bouwen:
-    `plutil -p <map>/BonzaiWork.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
-    hoort BonzaiWork, BonzaiWork en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
+    `plutil -p <map>/Bonzai.app/Contents/Info.plist | grep -E 'CFBundle(Name|DisplayName|IconFile)'`
+    hoort Bonzai, Bonzai en `icon.icns` te tonen; `security find-generic-password -s "OpenWork
     Safe Storage"` (zonder `-w`) vindt het item, met `-s "BonzaiWork Safe Storage"` vindt hij niets; en
     de key werkt zonder dat de onboarding terugkomt.
 - **Modelcatalogus**: upstream laat beide engines `models.openworklabs.com` ophalen

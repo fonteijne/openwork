@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useBackend } from "~/backend/context";
 import { useBrains, useRefreshToday } from "~/backend/queries";
 import type { Todo } from "~/backend/types";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 
@@ -56,7 +57,7 @@ export function useShareTodo() {
       if (isLineRefusal(failure)) return { ok: false, refused: failure };
       // Changed here is the own line (it is not the team's yet): say so in those words.
       if (isTodoChanged(failure)) {
-        toast(copy.team.share.changed(todo.text), { tone: "error" });
+        reportFailure(copy.team.share.changed(todo.text));
         await refresh();
       } else {
         teamErrorToast(failure, "share", () => void share(todo, version));

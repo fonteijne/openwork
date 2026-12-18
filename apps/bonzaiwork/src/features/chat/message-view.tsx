@@ -1,438 +1,380 @@
-import { memo, useState, type ReactNode } from "react";
-import { BookOpen, ChevronRight, CircleAlert, Code, FileText, FilePen, GitBranch, GitFork, Globe, Paperclip, Plug, Repeat, Search, Terminal, Undo2, Wrench } from "lucide-react";
+import { memo, type ReactNode } from "react";
+import { CircleAlert, GitFork, Repeat, Undo2 } from "lucide-react";
 
-import type { ChatError, Message, MessagePart, Model, ReasoningPart, ToolPart } from "~/backend/types";
+import { useBackend } from "~/backend/context";
+import type { ChatError, Message, MessagePart, Model, ToolPart } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
 import { Button } from "~/components/ui/button";
 import { Disclosure } from "~/components/ui/disclosure";
+import { reportFailure } from "~/components/ui/failure";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
-import { formatDuration, formatTime } from "~/lib/format";
+import { errorText } from "~/lib/errors";
+import { projectRelativePath } from "~/lib/file-links";
+import { formatDuration } from "~/lib/format";
 import { closeOpenMarkdown, renderMarkdown } from "~/lib/markdown";
 import { href } from "~/lib/router";
-import { describeTool, isDeclinedStep, isFailedStep, isStoppedStep, isStoppedTurn, isTurnStep, stepFixKind, toolSentence, unresolvedFailures, type ToolKind } from "~/lib/tools";
+import { describeTool, isFailedStep, isStoppedTurn, isTurnStep, stepFixKind, unresolvedFailures } from "~/lib/tools";
 
 import { DocumentCard } from "./document-panel";
 import { useOpenLink } from "./file-link";
-import { deliveredDocuments, LONG_QUESTION } from "./session-model";
-import { CopyButton, TurnActionsRow } from "./turn-result";
+import { deliveredDocuments, sessionSources, type SessionSource } from "./session-model";
+import { DiffCard, editOf, latestPlan, PlanCard, SubagentCard } from "./tool-cards";
+import { CopyButton, TurnFooter } from "./turn-result";
+import { RawDetails, StepLabel, StreamingTrace, ThinkingLine, WorkedTrace, type Step } from "./worked-trace";
 
-const TOOL_ICONS: Record<ToolKind, typeof FileText> = {
-  read: FileText,
-  write: FilePen,
-  edit: FilePen,
-  shell: Terminal,
-  search: Search,
-  list: Search,
-  web: Globe,
-  websearch: Globe,
-  subtask: GitBranch,
-  skill: BookOpen,
-  connection: Plug,
-  other: Wrench,
-};
+export { ThinkingLine };
 
-type Step = ToolPart | ReasoningPart;
+const t = copy.chat.turn;
+
+/**
+ * A reply's Markdown in the design system's assistant prose (`bw-prose-lg`): 16px/1.7 at 400, the same size
+ * while it streams and after, so nothing jumps at the end (V3-13). While it streams, a blue cursor follows the
+ * last words.
+ */
+export const Prose = memo(function Prose(props: { text: string; streaming?: boolean; cursor?: boolean }) {
+  const openLink = useOpenLink();
+  const html = renderMarkdown(props.streaming ? closeOpenMarkdown(props.text) : props.text);
+  // Links to Markdown files in the project open in the side panel, web links in the browser.
+  return <ProseHtml className={cn("bw-prose-lg", props.cursor && "bw-streaming")} html={html} onLink={openLink} copyCode={!props.streaming} />;
+});
 
 function isStep(part: MessagePart): part is Step {
   return isTurnStep(part);
 }
 
-/** A step that reached its end, whichever way: it belongs in the fold, not on the live line. */
-function stepDone(step: Step): boolean {
-  return step.type === "reasoning" ? step.endedAt !== null : step.status === "completed" || step.status === "error";
-}
+/** A run of steps between two texts of a reply, with the messages it came from (for its sources). */
+type Segment = { kind: "steps"; key: string; steps: Step[]; messages: Message[] } | { kind: "text"; key: string; text: string };
 
-/**
- * An answer's Markdown at the v2 size (`bw-prose-lg`, spec §10.1): 16px body, the answer's first
- * heading as its 32px headline (`bw-answer`), electric "01" list numbers.
- */
-export const Prose = memo(function Prose(props: { text: string; streaming?: boolean }) {
-  const openLink = useOpenLink();
-  const html = renderMarkdown(props.streaming ? closeOpenMarkdown(props.text) : props.text);
-  // Links to Markdown files in the project open in the side panel, web links in the browser.
-  return <ProseHtml className="bw-prose-lg bw-answer text-foreground" html={html} onLink={openLink} />;
-});
-
-/** "Jij · 14:12" above a question, "Bonzai · 14:12" above an answer. */
-function MessageMeta(props: { who: string; at: number; children?: ReactNode }) {
-  return (
-    <div className="flex min-h-8 items-center gap-2">
-      <p className="min-w-0 flex-1 truncate text-sm text-subtle-foreground">{copy.ui2.session.meta(props.who, formatTime(props.at))}</p>
-      {props.children}
-    </div>
-  );
-}
-
-/** The raw input and output of a step, for "Technische details" (P3, T2). */
-function RawDetails(props: { step: ToolPart }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-md bg-muted/70 p-2.5 text-xs">
-      <div>
-        <p className="mb-1 font-medium text-muted-foreground">{copy.chat.input}</p>
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-foreground/80">{JSON.stringify(props.step.input, null, 2)}</pre>
-      </div>
-      {props.step.output || props.step.error ? (
-        <div>
-          <p className="mb-1 font-medium text-muted-foreground">{copy.chat.output}</p>
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-foreground/80">{props.step.error ?? props.step.output}</pre>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The sentence of a tool step: verb, then the object in mono when it is a file or command (C4). */
-function StepLabel(props: { step: ToolPart; className?: string }) {
-  const label = describeTool(props.step);
-  return (
-    <span className={props.className}>
-      {label.verb}
-      {label.object ? (
-        <>
-          {" "}
-          {label.code ? <code className="rounded bg-muted px-1 py-px font-mono text-[0.8em] text-foreground/80">{label.object}</code> : <span className="text-foreground/80">{label.object}</span>}
-        </>
-      ) : null}
-    </span>
-  );
-}
-
-function StepRow(props: { step: Step; projectId: string; live: boolean }) {
-  const [open, setOpen] = useState(false);
-  const { step } = props;
-
-  if (step.type === "reasoning") {
-    const thinking = step.endedAt === null;
-    return (
-      <li>
-        <button
-          type="button"
-          className="group/step flex min-h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-start text-sm text-muted-foreground hover:bg-hover disabled:hover:bg-transparent"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          disabled={!step.text}
-        >
-          <span className="flex size-4 shrink-0 items-center justify-center">
-            <span className={cn("size-1.5 rounded-full bg-subtle-foreground", thinking && "bw-pulse")} />
-          </span>
-          <span className={cn("min-w-0 flex-1 truncate", thinking && props.live && "bw-shimmer")}>{thinking ? copy.chat.thinking : copy.chat.thought}</span>
-          {step.text ? (
-            <span className="flex size-6 shrink-0 items-center justify-center text-subtle-foreground">
-              <ChevronRight className={cn("size-3.5 transition-transform duration-150 ease-soft", open && "rotate-90")} />
-            </span>
-          ) : null}
-        </button>
-        {open && step.text ? <p className="mt-1 mb-2 ms-8 border-s border-border ps-3 text-sm italic text-muted-foreground">{step.text}</p> : null}
-      </li>
-    );
+/** The reply in the order it happened: runs of steps and the texts between them (a Worked line may repeat mid-turn). */
+function segmentsOf(messages: readonly Message[]): Segment[] {
+  const out: Segment[] = [];
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (isStep(part)) {
+        const last = out.at(-1);
+        if (last?.kind !== "steps") {
+          out.push({ kind: "steps", key: part.id, steps: [part], messages: [{ ...message, parts: [part] }] });
+          continue;
+        }
+        last.steps.push(part);
+        const from = last.messages.at(-1);
+        if (from?.id === message.id) from.parts.push(part);
+        else last.messages.push({ ...message, parts: [part] });
+      } else if (part.type === "text" && part.text) {
+        out.push({ kind: "text", key: part.id, text: part.text });
+      }
+    }
   }
-
-  const label = describeTool(step);
-  const Icon = TOOL_ICONS[label.kind];
-  const failed = isFailedStep(step);
-  // Stopped and declined are the person's own decisions: neutral ink, a word, no red (C5).
-  const ended = isStoppedStep(step) ? copy.chat.turn.stopped : isDeclinedStep(step) ? copy.chat.turn.declined : null;
-  const running = step.status === "running" || step.status === "pending";
-  const duration = step.startedAt && step.endedAt && step.endedAt - step.startedAt >= 1000 ? formatDuration(step.endedAt - step.startedAt) : null;
-  const hasDetails = Object.keys(step.input).length > 0 || Boolean(step.output) || Boolean(step.error);
-
-  return (
-    <li className="group/step">
-      <div className="flex min-h-7 items-center gap-2.5 rounded-md px-1.5 text-sm">
-        <Icon className={cn("size-4 shrink-0", failed ? "text-red-11" : "text-subtle-foreground")} strokeWidth={1.75} />
-        <StepLabel step={step} className={cn("min-w-0 flex-1 truncate text-muted-foreground", running && props.live && "bw-shimmer")} />
-        {step.childChatId ? (
-          <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className="shrink-0 text-xs font-medium text-foreground underline-offset-2 hover:underline">
-            {copy.chat.openSubtask}
-          </a>
-        ) : null}
-        {ended ? <span className="shrink-0 text-xs text-subtle-foreground">{ended}</span> : null}
-        {failed ? <span className="shrink-0 text-xs text-red-11">{copy.chat.turn.failed}</span> : null}
-        {duration ? <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">{duration}</span> : null}
-        {hasDetails ? (
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-expanded={open}
-            aria-label={`${copy.chat.technicalDetails}: ${toolSentence(step)}`}
-            className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded text-subtle-foreground opacity-0 transition-opacity duration-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 group-hover/step:opacity-100 pointer-coarse:opacity-100",
-              (failed || open) && "opacity-100",
-            )}
-          >
-            <Code className="size-3.5" />
-          </button>
-        ) : (
-          <span className="size-6 shrink-0" />
-        )}
-      </div>
-      {open ? (
-        <div className="mb-2 ms-8">
-          <RawDetails step={step} />
-        </div>
-      ) : null}
-    </li>
-  );
+  return out;
 }
 
-function StepRail(props: { steps: readonly Step[]; projectId: string; live: boolean }) {
-  return (
-    <ul className="-mx-1.5 flex flex-col">
-      {props.steps.map((step) => (
-        <StepRow key={step.id} step={step} projectId={props.projectId} live={props.live} />
-      ))}
-    </ul>
-  );
+/** From the first step's start (or the turn's, for the first run) to the last step's end. */
+function runDuration(steps: readonly Step[], from: number | null): string | null {
+  const start = from ?? steps.find((step) => step.startedAt)?.startedAt ?? null;
+  const end = steps.reduce<number | null>((latest, step) => (step.endedAt && (!latest || step.endedAt > latest) ? step.endedAt : latest), null);
+  return start && end && end - start >= 1000 ? formatDuration(end - start) : null;
 }
 
 /**
- * One run of steps while the turn is live (brief §7, T1): what is finished folds into
- * "n stappen", the step that runs now is the one shimmering sentence (V6).
+ * An inline error part (design-system/components/ToolError), with the plain sentence first and the
+ * technical details under it (V3-3): a red tint, the alert icon, what happened and the next step.
  */
-function LiveRun(props: { steps: readonly Step[]; projectId: string }) {
-  const done = props.steps.filter(stepDone);
-  const active = props.steps.filter((step) => !stepDone(step));
+function ErrorPart(props: { title: ReactNode; children?: ReactNode; action?: ReactNode; details?: ReactNode; role?: "alert"; testId: string }) {
   return (
-    <div className="my-1 flex flex-col">
-      {done.length ? (
-        <Disclosure size="sm" label={copy.chat.turn.stepsDone(done.length)} className="-mx-1" panelClassName="ps-0">
-          <StepRail steps={done} projectId={props.projectId} live={false} />
-        </Disclosure>
-      ) : null}
-      {active.length ? <StepRail steps={active} projectId={props.projectId} live /> : null}
+    <div className="flex gap-2.5 rounded-[12px] border border-danger-line bg-error-bg px-3.5 py-3" role={props.role} data-testid={props.testId}>
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-danger" strokeWidth={1.9} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-[13px] leading-normal font-semibold text-ink">{props.title}</p>
+        {props.children ? <p className="text-[12.5px] leading-normal text-ink-muted">{props.children}</p> : null}
+        {props.details}
+      </div>
+      {props.action ? <div className="shrink-0 self-start">{props.action}</div> : null}
     </div>
   );
 }
 
-/** A failed step stays out of the fold, with its fix; the engine's words sit under "Technische details" (T2). */
-function FailedStepRow(props: { step: ToolPart; service: string | null }) {
+/** A failed step the agent did not redo: inline, with its fix; the engine's words under "Technical details" (T2). */
+function FailedStep(props: { step: ToolPart; service: string | null }) {
   const kind = stepFixKind(props.step);
   const fix = kind === "signIn" ? copy.chat.stepFix.signIn(props.service) : kind ? copy.chat.stepFix[kind] : null;
   return (
-    <div className="my-1 flex flex-col gap-0.5 rounded-lg bg-red-3/60 px-2.5 py-1.5 text-sm" data-testid="turn-failed-step">
-      <div className="flex min-h-6 items-center gap-2.5">
-        <CircleAlert className="size-4 shrink-0 text-red-11" strokeWidth={1.75} />
-        <span className="min-w-0 flex-1 text-foreground">
+    <ErrorPart
+      testId="turn-failed-step"
+      title={
+        <>
           <StepLabel step={props.step} />
-          <span className="text-red-11"> · {copy.chat.turn.failed}</span>
-          {fix ? <span className="text-muted-foreground"> · {fix}</span> : null}
-        </span>
-      </div>
-      <Disclosure size="sm" label={copy.chat.turn.technicalDetails} className="ms-4">
-        <RawDetails step={props.step} />
-      </Disclosure>
-    </div>
+          <span className="font-semibold text-danger"> · {t.failed}</span>
+        </>
+      }
+      details={
+        <Disclosure size="sm" label={t.technicalDetails} className="-ms-1 mt-1">
+          <RawDetails step={props.step} />
+        </Disclosure>
+      }
+    >
+      {fix}
+    </ErrorPart>
   );
 }
 
 export type TurnActions = {
-  /** The models this project can use, for "Nogmaals met ander model". */
+  /** The models this project can use, for "Try another model". */
   models: readonly Model[];
-  /** The fix for a failed turn: a key link opens settings, "Opnieuw" runs the turn again (revert + send). */
+  /** The fix for a failed turn: a key link opens settings, "Retry" runs the turn again (revert + send). */
   onErrorAction: (kind: ChatError["kind"], turnId: string) => void;
-  /** After a stop: "Ga verder". */
+  /** After a stop: "Continue". */
   onContinue: () => void;
   onRerun: (turnId: string, model: string) => void;
   /** Opens a project-relative document in the panel next to the answer. */
   onOpenFile: (path: string) => void;
+  /** Undo on a change (V3-9): the session from the message with the change on, after the person says yes. */
+  onUndoFrom: (messageId: string) => void;
   /** The project's folder: delivered paths are shown relative to it. */
   projectPath: string;
   chatId: string;
 };
 
 /** The turn's failure, inline with its fix (T2, C6); never a routing name (C3). */
-function ErrorRow(props: { error: ChatError; projectId: string; turnId: string; onAction: TurnActions["onErrorAction"] }) {
+function TurnError(props: { error: ChatError; projectId: string; turnId: string; onAction: TurnActions["onErrorAction"] }) {
   const { kind } = props.error;
   const entry = copy.errors.chat[kind];
-  // The key and its budget live in the project's "Toegang" group (brief §6).
+  // The key and its budget live in the project's "Access" group (brief §6).
   const settingsLink = kind === "key_missing" || kind === "key_rejected" || kind === "budget_exceeded" ? href({ name: "project-settings", projectId: props.projectId, group: "toegang" }) : null;
+  const button = "inline-flex h-7 items-center rounded-full border border-control-line bg-control px-3 text-label text-ink shadow-control transition-colors duration-150 hover:border-control-line-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
-    <div className="my-2 flex flex-col gap-1 rounded-lg bg-red-3 px-3 py-2 text-sm" role="alert" data-testid="turn-error">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <CircleAlert className="size-4 shrink-0 text-red-11" />
-        <span className="min-w-0 flex-1 text-foreground">{entry.text}</span>
-        {settingsLink ? (
-          <a href={settingsLink} className="shrink-0 font-medium text-foreground underline underline-offset-2">
+    <ErrorPart
+      role="alert"
+      testId="turn-error"
+      title={entry.text}
+      action={
+        settingsLink ? (
+          <a href={settingsLink} className={button}>
             {entry.action}
           </a>
         ) : (
-          <button type="button" className="shrink-0 font-medium text-foreground underline underline-offset-2" onClick={() => props.onAction(kind, props.turnId)}>
+          <button type="button" className={button} onClick={() => props.onAction(kind, props.turnId)}>
             {entry.action}
           </button>
-        )}
-      </div>
-      {props.error.detail ? (
-        <Disclosure size="sm" label={copy.chat.turn.technicalDetails} className="ms-4">
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/70 p-2.5 font-mono text-[11px] text-foreground/80">{props.error.detail}</pre>
-        </Disclosure>
-      ) : null}
-    </div>
-  );
-}
-
-/** The one pulsing line before the first step arrives. */
-export function ThinkingLine() {
-  return (
-    <div className="flex min-h-7 items-center gap-2.5 text-sm">
-      <span className="flex size-4 items-center justify-center">
-        <span className="bw-pulse size-1.5 rounded-full bg-subtle-foreground" />
-      </span>
-      <span className="bw-shimmer">{copy.chat.thinking}</span>
-    </div>
+        )
+      }
+      details={
+        props.error.detail ? (
+          <Disclosure size="sm" label={t.technicalDetails} className="-ms-1 mt-1">
+            <pre className="max-h-48 overflow-auto rounded-[9px] bg-code p-2.5 font-mono text-[11px] break-all whitespace-pre-wrap text-ink">{props.error.detail}</pre>
+          </Disclosure>
+        ) : null
+      }
+    />
   );
 }
 
 /**
- * One assistant turn (DESIGN.md T1, T2; brief §7). Live: the steps fold as they finish and the
- * current one shimmers, words stream in the order they happen (P11). Finished: one row
- * "Gewerkt 7 s · 2 stappen" that opens the rail; stopped by the person: the same row in neutral
- * ink with "Ga verder" (C5). Failures stay inline with their fix. Then what the turn delivered.
+ * One reply (design-system/components/AssistantMessage, WorkedTrace, StreamingTrace). In the order it
+ * happened: each run of steps is a Worked line (live: the steps on a blue rule), the texts between them are
+ * prose straight on the canvas. A failed step the agent did not redo stays inline with its fix; a stop by the
+ * person ends with "Continue" (C5). Then what the turn delivered, and one footer "Copy · 14:04".
  */
 export const AssistantTurn = memo(function AssistantTurn(props: {
   messages: Message[];
   live: boolean;
+  /** The agent is writing now (not waiting for a decision): the stream cursor shows. */
+  writing?: boolean;
   /** The person pressed Stop on this turn in this session. */
   stopped?: boolean;
   projectId: string;
   actions: TurnActions;
-  /** The document open in the panel now: its card says "Geopend". */
+  /** The document open in the panel now: its card and its source chip say so. */
   openedFile?: string | null;
 }) {
-  const parts = props.messages.flatMap((message) => message.parts);
-  const steps = parts.filter(isStep);
-  const texts = parts.filter((part): part is Extract<MessagePart, { type: "text" }> => part.type === "text" && part.text.length > 0);
+  const backend = useBackend();
+  const segments = segmentsOf(props.messages);
+  const steps = segments.flatMap((segment) => (segment.kind === "steps" ? segment.steps : []));
+  /** The message each part is in: Undo on a change goes back to before its message (the engine undoes per message). */
+  const messageOf = new Map(props.messages.flatMap((message) => message.parts.map((part): [string, string] => [part.id, message.id])));
+  const texts = segments.flatMap((segment) => (segment.kind === "text" ? [segment.text] : []));
   const error = props.messages.find((message) => message.error)?.error ?? null;
   const first = props.messages[0];
   const last = props.messages.at(-1);
   const turnId = first?.id ?? "";
-  const answer = texts.map((part) => part.text).join("\n\n");
+  const answer = texts.join("\n\n");
   const model = [...props.messages].reverse().find((message) => message.model)?.model ?? null;
+  const openedFile = props.openedFile ?? null;
 
-  let body: ReactNode;
+  // The agent's task list stands after the first Worked line (or first, before any step): only when it made one.
+  const plan = latestPlan(props.messages);
+  const planCard = plan ? <PlanCard key="plan" items={plan} /> : null;
+  const firstSteps = segments.findIndex((segment) => segment.kind === "steps");
+
+  const openSource = (source: SessionSource) => {
+    if (source.kind === "file") props.actions.onOpenFile(source.path);
+    else if (source.kind === "web") void backend.desktop.openUrl(source.url).catch((failure: unknown) => reportFailure(errorText(failure)));
+  };
+
+  let body: ReactNode[];
   if (props.live) {
-    const blocks: ReactNode[] = [];
-    let run: Step[] = [];
-    const flush = (key: string) => {
-      if (run.length) blocks.push(<LiveRun key={key} steps={run} projectId={props.projectId} />);
-      run = [];
-    };
-    parts.forEach((part, index) => {
-      if (isStep(part)) run.push(part);
-      else if (part.type === "text" && part.text) {
-        flush(`run-${index}`);
-        blocks.push(<Prose key={part.id} text={part.text} streaming />);
-      }
-    });
-    flush("run-end");
-    if (!steps.length && !texts.length) blocks.push(<ThinkingLine key="thinking" />);
-    body = blocks;
+    body = segments.flatMap((segment, index) => [
+      segment.kind === "steps" ? (
+        <StreamingTrace key={segment.key} steps={segment.steps} projectId={props.projectId} />
+      ) : (
+        <Prose key={segment.key} text={segment.text} streaming cursor={Boolean(props.writing) && index === segments.length - 1} />
+      ),
+      index === firstSteps ? planCard : null,
+    ]);
+    if (!segments.length) body.push(<ThinkingLine key="thinking" />);
+    if (firstSteps < 0 && planCard) body.unshift(planCard);
   } else {
-    const elapsed = first && last?.completedAt ? last.completedAt - first.createdAt : 0;
-    const duration = elapsed >= 1000 ? formatDuration(elapsed) : null;
-    const stopped = Boolean(props.stopped) || isStoppedTurn(props.messages);
-    // A failed change the agent redid with success stays in the fold, not as the outcome (T2).
-    const failedSteps = unresolvedFailures(steps);
-    const services = steps.flatMap((step) => (step.type === "tool" ? [describeTool(step).service] : []));
-    const summary = stopped ? copy.chat.turn.stoppedByYou(duration, steps.length) : copy.chat.turn.worked(duration, steps.length);
-    body = (
-      <>
-        {steps.length || stopped ? (
-          <div className="mb-1 flex flex-wrap items-start gap-2">
-            {steps.length ? (
-              // Next to "Ga verder" the row is as wide as its label; alone it takes the column so long steps truncate.
-              <Disclosure size="sm" label={summary} className={cn("-mx-1 min-w-0", stopped ? "w-fit max-w-full" : "flex-1")} panelClassName="ps-0" testId="turn-steps">
-                <StepRail steps={steps} projectId={props.projectId} live={false} />
-              </Disclosure>
-            ) : (
-              <span className="flex h-7 items-center text-xs text-muted-foreground">{summary}</span>
-            )}
-            {stopped ? (
-              <Button variant="secondary" size="sm" onClick={props.actions.onContinue} data-testid="turn-continue">
-                {copy.chat.turn.continue}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {failedSteps.map((step) => (
-          <FailedStepRow key={step.id} step={step} service={services.find((service) => service !== null) ?? null} />
-        ))}
-        {texts.map((part) => (
-          <Prose key={part.id} text={part.text} />
-        ))}
-      </>
-    );
+    // A failed change the agent redid with success stays in the log as ↻, not as the outcome (T2).
+    const unresolved = new Set(unresolvedFailures(steps).map((step) => step.id));
+    const retried = new Set(steps.flatMap((step) => (step.type === "tool" && isFailedStep(step) && !unresolved.has(step.id) ? [step.id] : [])));
+    const service = steps.flatMap((step) => (step.type === "tool" ? [describeTool(step).service] : [])).find((name) => name !== null) ?? null;
+    let firstRun = true;
+    body = segments.map((segment, index) => {
+      if (segment.kind === "text") return <Prose key={segment.key} text={segment.text} />;
+      const sources = sessionSources(segment.messages, props.actions.projectPath);
+      const duration = runDuration(segment.steps, firstRun ? (first?.createdAt ?? null) : null);
+      const summary = firstRun ? t.worked(duration, segment.steps.length, sources.length) : t.workedMore(duration, segment.steps.length, sources.length);
+      firstRun = false;
+      const failures = segment.steps.flatMap((step) => (step.type === "tool" && unresolved.has(step.id) ? [step] : []));
+      // What the run changed and the subagents it started stand under its Worked line, as cards.
+      const edits = segment.steps.flatMap((step) => {
+        const change = step.type === "tool" ? editOf(step) : null;
+        return change && step.type === "tool" ? [{ id: step.id, ...change }] : [];
+      });
+      const subagents = segment.steps.flatMap((step) => (step.type === "tool" && describeTool(step).kind === "subtask" ? [step] : []));
+      return (
+        <div key={segment.key} className="flex flex-col gap-3">
+          <WorkedTrace
+            summary={summary}
+            steps={segment.steps}
+            retried={retried}
+            sources={sources}
+            projectId={props.projectId}
+            openedFile={openedFile}
+            onOpenSource={openSource}
+            testId="turn-steps"
+          />
+          {failures.map((step) => (
+            <FailedStep key={step.id} step={step} service={service} />
+          ))}
+          {index === firstSteps ? planCard : null}
+          {edits.map((change) => (
+            <DiffCard
+              key={change.id}
+              path={change.path}
+              before={change.before}
+              after={change.after}
+              onView={() => props.actions.onOpenFile(projectRelativePath(change.path, props.actions.projectPath) ?? change.path)}
+              onUndo={props.live ? undefined : () => {
+                const messageId = messageOf.get(change.id);
+                if (messageId) props.actions.onUndoFrom(messageId);
+              }}
+            />
+          ))}
+          {subagents.length ? (
+            <div className="flex flex-col gap-2">
+              {subagents.length > 1 ? <span className="text-[11px] font-semibold tracking-[0.025em] text-ink-kicker uppercase">{copy.chat.cards.subagents(subagents.length)}</span> : null}
+              {subagents.map((step) => (
+                <SubagentCard key={step.id} step={step} projectId={props.projectId} label={describeTool(step).object ?? describeTool(step).verb} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      );
+    });
+    if (firstSteps < 0 && planCard) body.unshift(planCard);
+    if (props.stopped || isStoppedTurn(props.messages)) {
+      body.push(
+        <div key="stopped" className="flex flex-wrap items-center gap-2">
+          <span className="text-label text-ink-muted">{t.stoppedByYou}</span>
+          <Button variant="secondary" size="sm" onClick={props.actions.onContinue} data-testid="turn-continue">
+            {t.continue}
+          </Button>
+        </div>,
+      );
+    }
   }
 
   const delivered = props.live ? [] : deliveredDocuments(props.messages, props.actions.projectPath);
-  const showActions = !props.live && Boolean(answer || props.actions.models.length);
+  const showFooter = !props.live && Boolean(answer || props.actions.models.length);
 
   return (
-    <article className="group/turn flex flex-col" aria-label={copy.chat.turn.label} data-role="assistant">
-      <MessageMeta who={copy.ui2.session.assistant} at={first?.createdAt ?? Date.now()}>
-        {showActions ? <TurnActionsRow answer={answer} models={props.actions.models} currentModel={model} onRerun={(chosen) => props.actions.onRerun(turnId, chosen)} /> : null}
-      </MessageMeta>
-      <div className="mt-1 flex flex-col">{body}</div>
-      {error ? <ErrorRow error={error} projectId={props.projectId} turnId={turnId} onAction={props.actions.onErrorAction} /> : null}
+    <article className="flex flex-col gap-5" aria-label={t.label} data-role="assistant">
+      {body}
+      {error ? <TurnError error={error} projectId={props.projectId} turnId={turnId} onAction={props.actions.onErrorAction} /> : null}
       {delivered.length ? (
-        <div className="mt-5 flex flex-col gap-3" data-testid="turn-delivered" aria-label={copy.ui2.session.document.delivered} role="group">
+        <div className="flex flex-col gap-2.5" data-testid="turn-delivered" aria-label={copy.ui2.session.document.delivered} role="group">
           {delivered.map((path) => (
-            <DocumentCard key={path} projectId={props.projectId} chatId={props.actions.chatId} path={path} opened={props.openedFile === path} onOpen={() => props.actions.onOpenFile(path)} />
+            <DocumentCard key={path} projectId={props.projectId} chatId={props.actions.chatId} path={path} opened={openedFile === path} onOpen={() => props.actions.onOpenFile(path)} />
           ))}
         </div>
+      ) : null}
+      {showFooter ? (
+        <TurnFooter answer={answer} at={last?.completedAt ?? last?.createdAt ?? null} models={props.actions.models} currentModel={model} onRerun={(chosen) => props.actions.onRerun(turnId, chosen)} />
       ) : null}
     </article>
   );
 });
 
+/** A file you attached, as a pill on your message (design-system/components/FileChip). */
+function FileChip(props: { name: string }) {
+  return <span className="inline-flex max-w-full items-center rounded-full border border-user-rule bg-canvas px-2.5 py-1 text-caption font-semibold text-ink">{props.name}</span>;
+}
+
 /**
- * The person's question (sketch 02): "Jij · 14:12", then the words as the turn's 32px heading (a long
- * message steps down to 20px), a hairline below. Copy, fork, revert and routine show on hover.
+ * Your message (design-system/components/UserPrompt): a flat warm block that sticks to the top of the scroll
+ * area while its reply is read, with its lift shadow only while stuck (`data-stuck`, set by the session view).
+ * No avatar and no "You". Copy, continue in a copy, undo and routine sit in a small toolbar on its lower edge,
+ * on hover.
  */
-export const UserMessage = memo(function UserMessage(props: { message: Message; author: string; pending: boolean; optimistic?: boolean; onFork?: () => void; onRevert?: () => void; onRoutine?: () => void }) {
+export const UserMessage = memo(function UserMessage(props: { message: Message; pending: boolean; optimistic?: boolean; onFork?: () => void; onRevert?: () => void; onRoutine?: () => void }) {
   const text = props.message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   const files = props.message.parts.filter((part): part is Extract<MessagePart, { type: "file" }> => part.type === "file");
-  const long = text.length > LONG_QUESTION;
   return (
-    <div className="group/user flex flex-col border-b border-border pb-6" data-role="user">
-      <MessageMeta who={props.author} at={props.message.createdAt}>
-        {!props.optimistic ? (
-          <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-            <CopyButton text={text} />
-            {props.onFork ? (
-              <Tooltip label={copy.chat.forkFromHere}>
-                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.forkFromHere} onClick={props.onFork}>
-                  <GitFork />
-                </Button>
-              </Tooltip>
-            ) : null}
-            {props.onRevert ? (
-              <Tooltip label={copy.chat.revertToHere}>
-                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.revertToHere} onClick={props.onRevert}>
-                  <Undo2 />
-                </Button>
-              </Tooltip>
-            ) : null}
-            {props.onRoutine && text.trim() ? (
-              <Tooltip label={copy.chat.message.routineFromHere}>
-                <Button variant="quiet" size="icon-sm" aria-label={copy.chat.message.routineFromHere} onClick={props.onRoutine}>
-                  <Repeat />
-                </Button>
-              </Tooltip>
-            ) : null}
-          </div>
-        ) : null}
-      </MessageMeta>
-      <h2 className={cn("mt-1 font-semibold break-words whitespace-pre-wrap text-foreground", long ? "text-xl leading-snug" : "text-3xl", props.pending && "opacity-70")}>{text}</h2>
+    <div
+      className={cn(
+        "group/user sticky top-2.5 z-[6] flex flex-col gap-2 rounded-card border border-user-rule bg-subtle px-[18px] py-[15px] transition-shadow duration-[180ms] data-[stuck]:shadow-stuck",
+        props.pending && "opacity-70",
+      )}
+      data-role="user"
+    >
+      <p className="text-prompt break-words whitespace-pre-wrap text-ink">{text}</p>
       {files.length ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {files.map((file) => (
-            <span key={file.id} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-              <Paperclip className="size-3 shrink-0" />
-              <span className="truncate">{file.filename}</span>
-            </span>
+            <FileChip key={file.id} name={file.filename} />
           ))}
+        </div>
+      ) : null}
+      {!props.optimistic ? (
+        <div
+          role="group"
+          aria-label={copy.chat.message.actions}
+          className="absolute end-3 -bottom-3.5 flex items-center gap-0.5 rounded-[9px] border border-line bg-popover p-0.5 opacity-0 shadow-popover transition-opacity duration-100 group-hover/user:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100"
+        >
+          <CopyButton text={text} />
+          {props.onFork ? (
+            <Tooltip label={copy.chat.forkFromHere}>
+              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.forkFromHere} onClick={props.onFork}>
+                <GitFork />
+              </Button>
+            </Tooltip>
+          ) : null}
+          {props.onRevert ? (
+            <Tooltip label={copy.chat.revertToHere}>
+              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.revertToHere} onClick={props.onRevert}>
+                <Undo2 />
+              </Button>
+            </Tooltip>
+          ) : null}
+          {props.onRoutine && text.trim() ? (
+            <Tooltip label={copy.chat.message.routineFromHere}>
+              <Button variant="quiet" size="icon-sm" aria-label={copy.chat.message.routineFromHere} onClick={props.onRoutine}>
+                <Repeat />
+              </Button>
+            </Tooltip>
+          ) : null}
         </div>
       ) : null}
     </div>

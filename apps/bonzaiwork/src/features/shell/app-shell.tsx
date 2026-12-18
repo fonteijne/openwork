@@ -5,6 +5,7 @@ import { useBackend } from "~/backend/context";
 import { useStatus } from "~/backend/queries";
 import type { Backend } from "~/backend/types";
 import { PAGE_TITLE } from "~/components/top-bar";
+import { clearFailure, FailureNotice } from "~/components/ui/failure";
 import { Sheet } from "~/components/ui/overlay";
 import { copy } from "~/copy";
 import { goBack, goForward, isSessionRoute, navigate, type Route } from "~/lib/router";
@@ -26,6 +27,9 @@ const NewProjectDialog = lazy(() => import("../projects/new-project-dialog").the
 const FeedbackDialog = lazy(() => import("../feedback/feedback-dialog").then((module) => ({ default: module.FeedbackDialog })));
 const ShortcutsSheet = lazy(() => import("./shortcuts-sheet").then((module) => ({ default: module.ShortcutsSheet })));
 
+/** How long a failure said on the way to a new page stays when that page opens. */
+const FAILURE_CARRIES_MS = 2_000;
+
 const NO_ENGINE: NonNullable<Backend["engine"]> = { current: () => "ready", subscribe: () => () => undefined, error: () => null, retry: () => undefined };
 
 /** While the live engine starts or copies older chats, say so instead of leaving screens empty (C6). */
@@ -35,16 +39,16 @@ function EngineBanner() {
   if (state === "ready") return null;
   if (state === "failed") {
     return (
-      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-red-3 px-4 py-2 text-xs font-semibold text-red-11">
+      <div role="alert" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-danger-line bg-error-bg px-4 py-2 text-label text-danger">
         <span>{engine.error()}</span>
-        <button type="button" className="rounded-full px-2 py-0.5 underline underline-offset-2 hover:bg-red-11/10" onClick={() => engine.retry()}>
+        <button type="button" className="rounded-full px-2 py-0.5 underline underline-offset-2 hover:bg-danger-soft" onClick={() => engine.retry()}>
           {copy.boot.retry}
         </button>
       </div>
     );
   }
   return (
-    <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-electric-3 px-4 py-2 text-xs font-semibold text-electric-11">
+    <div role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-hairline bg-accent-soft px-4 py-2 text-label text-accent">
       <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
       {copy.boot.engineStarting}
     </div>
@@ -170,8 +174,13 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
   // on a narrow window does not come back by itself after a resize.
   useEffect(() => {
     setDrawer(false);
-    useUi.getState().setSwitcher(false);
+    useUi.getState().setSwitcher(null);
   }, [routeKey, desktop, setDrawer]);
+
+  // A failure belongs to the page it happened on: a new page clears it, unless it was said on the way there.
+  useEffect(() => {
+    clearFailure(FAILURE_CARRIES_MS);
+  }, [routeKey]);
 
   // A route change that leaves focus nowhere (the drawer's trigger left with the old page) puts it
   // on the new page's heading, so a screen reader hears where it landed. Focus someone placed on
@@ -198,25 +207,28 @@ export function AppShell(props: { route: Route; projectId: string | null; childr
       <div className="flex min-h-0 flex-1">
         {desktop ? (
           sidebarShown ? (
-            <aside className="flex w-64 shrink-0 flex-col" aria-label={copy.ui2.shell.sidebarLabel}>
+            <aside className="flex w-[var(--bw-sidebar-width)] shrink-0 flex-col" aria-label={copy.ui2.shell.sidebarLabel}>
               <Sidebar route={props.route} projectId={props.projectId} />
             </aside>
           ) : null
         ) : (
-          <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.ui2.shell.sidebarLabel} className="bg-shell pt-[env(safe-area-inset-top)]">
+          <Sheet open={drawerOpen} onOpenChange={setDrawer} side="left" label={copy.ui2.shell.sidebarLabel} className="w-[min(88vw,var(--bw-sidebar-width))] bg-shell pt-[env(safe-area-inset-top)]">
             <Sidebar route={props.route} projectId={props.projectId} />
           </Sheet>
         )}
-        {/* The content card: inset from the window's right and bottom edge; edge to edge on phones. */}
+        {/* The white workspace (design system Shell): flat, a hairline outline, 16px corners, never a card on the
+            shell. Inset from the window's right and bottom edge; edge to edge on phones. Positioned, so text that is
+            only for screen readers (`sr-only`, absolute) stays clipped inside it instead of making the window taller. */}
         <div
           data-content-card=""
           className={cn(
-            "flex min-w-0 flex-1 overflow-hidden bg-background sm:mb-2 sm:me-2 sm:rounded-window sm:shadow-card",
-            !sidebarShown && "sm:ms-2",
+            "@container/wsmain relative flex min-w-0 flex-1 overflow-hidden bg-canvas sm:mb-3 sm:me-3 sm:rounded-shell sm:border sm:border-line",
+            !sidebarShown && "sm:ms-3",
           )}
         >
           <div className="flex min-w-0 flex-1 flex-col">
             <EngineBanner />
+            <FailureNotice />
             <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
           </div>
         </div>

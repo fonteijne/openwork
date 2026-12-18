@@ -8,13 +8,14 @@ import type { AttentionItem, Project, ProjectSummary } from "~/backend/types";
 import { PromptDialog } from "~/components/prompt-dialog";
 import { ProjectIcon } from "~/components/project-icon";
 import { PageHeader } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
 import { EmptyState, MetaLine, Skeleton } from "~/components/ui/misc";
 import { Input } from "~/components/ui/field";
 import { ConfirmDialog } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -24,6 +25,7 @@ import { href, navigate, type Route } from "~/lib/router";
 import { readLocal, writeLocal } from "~/lib/storage";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
+import { KeyLink } from "../chat/blocked";
 import { attentionProjectId } from "../home/model";
 import { visibilityLabel } from "../project/frame";
 import { useUi } from "../shell/ui-store";
@@ -74,7 +76,7 @@ function ProjectActions(props: { project: Project }) {
       await client.invalidateQueries({ queryKey: keys.projects });
       if (message) toast(message, undo ? { action: { label: copy.common.undo, onClick: () => void update(undo) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -86,7 +88,7 @@ function ProjectActions(props: { project: Project }) {
       setRemoving(false);
       toast(copy.projects.removed);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
     }
@@ -160,10 +162,13 @@ function SpendValue(props: { projectId: string }) {
   return <span className={cn("shrink-0 text-xs tabular-nums text-subtle-foreground", nearBudget && "font-medium text-warning-foreground")}>{formatMoney(usage.data.spend, usage.data.currency)}</span>;
 }
 
-const SECOND_LINK = "relative z-10 truncate text-electric-11 underline-offset-2 hover:underline";
+const SECOND_LINK = `relative z-10 truncate ${TEXT_LINK}`;
 
-/** The second line: the thing that needs the person as a real link, else chats · last activity. */
-function SecondLine(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
+/**
+ * The second line: the thing that needs the person as a real link, else when it was archived, else the next step of a
+ * project without a key (P4), else chats · last activity.
+ */
+function SecondLine(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; locked: boolean; now: number }) {
   const { project, summary, need } = props;
   if (need?.kind === "permission" || need?.kind === "question" || need?.kind === "chat_failed") {
     return (
@@ -194,6 +199,7 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
     );
   }
   if (project.archivedAt) return <span className="truncate">{copy.projects.archivedAt(relativeTime(Math.min(project.archivedAt, props.now), props.now))}</span>;
+  if (props.locked) return <KeyLink projectId={project.id} className={SECOND_LINK} />;
   if (!summary) return <Skeleton className="inline-block h-3 w-32 align-middle" />;
   const chats = summary.chatCount ? copy.projects.chats(summary.chatCount) : copy.projects.noChats;
   // `now` is floored to the minute (stable rows): activity within this minute must not read as the future ("over 1 minuut").
@@ -201,12 +207,12 @@ function SecondLine(props: { project: Project; summary: ProjectSummary | undefin
 }
 
 /** "Een klant · Met je team · 4 sessies · 23 minuten geleden": who it is for, who sees it, then what happens in it. */
-function MetaRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; now: number }) {
+function MetaRow(props: { project: Project; summary: ProjectSummary | undefined; need: AttentionItem | null; locked: boolean; now: number }) {
   const { project } = props;
   return (
     <MetaLine
       className="text-muted-foreground"
-      parts={[project.client, visibilityLabel(project.visibility), <SecondLine key="second" project={project} summary={props.summary} need={props.need} now={props.now} />]}
+      parts={[project.client, visibilityLabel(project.visibility), <SecondLine key="second" project={project} summary={props.summary} need={props.need} locked={props.locked} now={props.now} />]}
     />
   );
 }
@@ -235,7 +241,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; summary: 
           </a>
           {project.pinned ? <Pin role="img" aria-label={copy.projects.pinned} className="size-3.5 shrink-0 text-subtle-foreground" /> : null}
         </div>
-        <MetaRow project={project} summary={summary} need={need} now={props.now} />
+        <MetaRow project={project} summary={summary} need={need} locked={chip === "locked"} now={props.now} />
       </div>
       {/* Fixed trailing cells from `sm` up, so the status words and amounts line up down the list. */}
       <div className="flex shrink-0 justify-end max-sm:empty:hidden sm:w-28">
@@ -371,7 +377,7 @@ export function ProjectsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="projects-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="projects-page">
         <div className="mx-auto w-full max-w-5xl">
           <PageHeader
             title={copy.projects.title}

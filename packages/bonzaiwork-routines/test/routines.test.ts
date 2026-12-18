@@ -107,6 +107,26 @@ test("een routine laat de vragen voor zijn eigen breinen beantwoorden, alleen vo
   expect(asked.length).toBe(1);
 });
 
+test("een routine op het standaardmodel start op het standaardmodel van het project, met zijn stand", async () => {
+  const state = await mkdtemp(join(tmpdir(), "routines-"));
+  cleanup.push(state);
+  hooks = createRoutinesHooks({ stateDirectory: state, tickMs: 3_600_000 });
+  const defaults: Record<string, { providerID: string; modelID: string; variant?: string }> = {
+    ws_mijn: { providerID: "litellm", modelID: "deep-model", variant: "high" },
+    ws_sales: { providerID: "elders", modelID: "other" },
+  };
+  const host = { ...fakeHost(), workspaceDefaultModel: async (workspaceId: string) => defaults[workspaceId] ?? null };
+  await hooks.start(host);
+  const schedule = { kind: "daily", timezone: "UTC", hour: 8, minute: 0 };
+  const onDefault = await call("/bonzaiwork/routines", { method: "POST", body: { workspaceId: "ws_mijn", name: "Standaard", prompt: "x", schedule } });
+  const ownModel = await call("/bonzaiwork/routines", { method: "POST", body: { workspaceId: "ws_mijn", name: "Eigen", prompt: "x", model: "fast-model", schedule } });
+  const otherProvider = await call("/bonzaiwork/routines", { method: "POST", body: { workspaceId: "ws_sales", name: "Ander", prompt: "x", schedule } });
+  for (const created of [onDefault, ownModel, otherProvider]) await call(`/bonzaiwork/routines/${String(created.body.id)}/run`, { method: "POST" });
+  const started = host.calls.filter((entry) => entry.path === "/api/session").map((entry) => Reflect.get(Object(entry.body), "model") ?? null);
+  // The routine's own model has no level of its own; a default of another provider leaves the choice to the engine.
+  expect(started).toEqual([{ providerID: "litellm", id: "deep-model", variant: "high" }, { providerID: "litellm", id: "fast-model" }, null]);
+});
+
 test("een trage engine laat een routine niet dubbel vuren (review #5)", async () => {
   const state = await mkdtemp(join(tmpdir(), "routines-"));
   cleanup.push(state);

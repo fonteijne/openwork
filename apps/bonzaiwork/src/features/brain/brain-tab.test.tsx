@@ -10,6 +10,7 @@ import { BackendError, type Backend } from "~/backend/types";
 import { copy } from "~/copy";
 import { problemCopy } from "~/copy/problems";
 
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 
 import { HOST_CHECK_WAIT_MS } from "./host-key";
@@ -17,6 +18,7 @@ import { BrainTab } from "./brain-tab";
 import { fetchProblem } from "./use-add-shared";
 
 vi.mock("~/components/ui/toast", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/toast")>()), toast: vi.fn() }));
+vi.mock("~/components/ui/failure", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/components/ui/failure")>()), reportFailure: vi.fn() }));
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -109,8 +111,8 @@ describe("waarom het ophalen mislukte", () => {
     expect(fetchProblem({ problem: "cancelled", error: null })).toEqual({ sentence: sentences.cancelled, detail: null, code: "cancelled" });
     expect(fetchProblem({ problem: "iets_nieuws", error: null }).sentence).toBe(copy.brain.shared.problems.general);
     // One verb for adding the team knowledge, in Nieuw project and in the settings (review-1 rij 2).
-    expect(sentences.interrupted).toContain("toevoegen");
-    expect(copy.brain.shared.problems.general).toContain("Toevoegen");
+    expect(sentences.interrupted).toContain("Adding");
+    expect(copy.brain.shared.problems.general).toContain("add");
   });
 });
 
@@ -172,7 +174,7 @@ describe("Project · Brein, zonder gedeelde laag", { timeout: 30_000 }, () => {
       await until(() => document.querySelector('[data-testid="brain-link-blocked"]') !== null);
       expect(alertText()).toBe("");
       expect(input.getAttribute("aria-invalid")).toBeNull();
-      expect(textOf()).toMatch(/beheerder/);
+      expect(textOf()).toMatch(/administrator/);
       expect(textOf()).not.toMatch(/SSH|ssh-add|sleutelhanger/);
     }
   });
@@ -358,7 +360,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     await until(() => document.querySelector('[data-testid="host-key-open"]') !== null);
     expect(document.querySelector('[data-testid="brain-error"]')?.textContent).toContain(copy.brain.hostChanged.state("gitlab.com"));
     // Not the filled primary, and no Enter on the card: nothing is trusted before the codes were on screen.
-    expect(document.querySelector('[data-testid="host-key-open"]')?.className).not.toContain("bg-primary ");
+    expect(document.querySelector('[data-testid="host-key-open"]')?.getAttribute("data-variant")).not.toBe("primary");
     expect(document.querySelector('[data-testid="brain-error"]')?.getAttribute("aria-keyshortcuts")).toBeNull();
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="host-key-open"]')?.click());
     await until(() => document.querySelector('[data-testid="host-key-offered"]') !== null);
@@ -414,7 +416,7 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     window.history.replaceState({}, "", "/?brein=offline");
     await render(demo(), "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-state"]')?.getAttribute("data-state") === "offline");
-    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toBe(copy.brain.shared.offline("2 minuten geleden"));
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toBe(copy.brain.shared.offline("2 minutes ago"));
   });
 
   it("zet Nu bijwerken uit als bijwerken gestopt is, met de reden; zonder verbinding blijft hij aan om het opnieuw te proberen (review-d 7, M1)", async () => {
@@ -457,9 +459,9 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
     window.history.replaceState({}, "", "/");
     await render(demo(), "p-offertes");
     await until(() => document.querySelector('[data-testid="brain-state"]') !== null);
-    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toContain(copy.brain.states.synced("2 minuten geleden"));
+    expect(document.querySelector('[data-testid="brain-state"]')?.textContent).toContain(copy.brain.states.synced("2 minutes ago"));
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="brain-update-now"]')?.click());
-    await until(() => document.querySelector('[data-testid="brain-state"]')?.textContent?.includes(copy.brain.states.synced("zojuist")) === true);
+    await until(() => document.querySelector('[data-testid="brain-state"]')?.textContent?.includes(copy.brain.states.synced("just now")) === true);
   });
 
   it("noemt wat het team niet laadt, wat bewaard is, en een map die in de weg staat, in eigen zinnen (A27, A28, A29)", async () => {
@@ -487,10 +489,10 @@ describe("Project · Brein, met een gedeelde laag", { timeout: 30_000 }, () => {
   });
 
   it("zegt bij weghalen wat verdwijnt, wat blijft, of het team iets merkt en hoe het terug kan (A22)", () => {
-    expect(copy.brain.shared.removeBody).toMatch(/verdwijnt uit dit project/);
-    expect(copy.brain.shared.removeBody).toMatch(/je eigen werk blijft/);
-    expect(copy.brain.shared.removeBody).toMatch(/Je team merkt niets/);
-    expect(copy.brain.shared.removeBody).toMatch(/Later weer toevoegen kan/);
+    expect(copy.brain.shared.removeBody).toMatch(/removed from this project/);
+    expect(copy.brain.shared.removeBody).toMatch(/your own work remains/);
+    expect(copy.brain.shared.removeBody).toMatch(/Your team will not notice/);
+    expect(copy.brain.shared.removeBody).toMatch(/add it again later/);
   });
 
   it("vraagt om niets te vertrouwen: de laag van het team staat er gewoon, zonder kaart Toestaan", async () => {
@@ -534,7 +536,7 @@ describe("Project · Brein van Mijn agent", { timeout: 30_000 }, () => {
     // De ander is de gebruiker zelf op een ander apparaat: geen collega, en de notitie bij haar naam (A31).
     expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).toContain(copy.attention.brain.conflict);
     expect(document.querySelector('[data-testid="brain-conflict"]')?.textContent).not.toMatch(/collega|\.md/);
-    expect(copy.brain.keptApart("Klantmails")).toBe("Je eigen kopie staat apart als 'Klantmails (jouw versie)'. Je agent werkt verder met de versie van je andere apparaat.");
+    expect(copy.brain.keptApart("Klantmails")).toBe("Your own copy is kept separately as 'Klantmails (your version)'. Your agent continues with the version from your other device.");
   });
 });
 
@@ -654,7 +656,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
         : real(projectId, layer),
     );
     await render(backend, "p-service");
-    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Taak afgevinkt") === true);
+    await until(() => document.querySelector('[data-testid="brain-history-shared"]')?.textContent?.includes("Task checked off") === true);
     const items = await openFirstRow("brain-history-shared");
     act(() => items.find((entry) => entry.textContent?.includes(copy.brain.history.todoList))?.click());
     await until(() => textOf().includes(copy.team.restore.todosTitle));
@@ -681,7 +683,7 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("note_changed", "x", 409));
     const history = vi.spyOn(backend.brains, "history");
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
@@ -689,9 +691,9 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     await until(() => textOf().includes(copy.team.restore.body));
     const before = history.mock.calls.length;
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
     await until(() => history.mock.calls.length > before);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.restore.changed("Offertesjabloon"));
     expect(options?.action?.label).toBe(copy.team.restore.viewNewest);
   });
@@ -699,32 +701,32 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
   it("zegt bij een wijziging die de notitie maakte, met de naam, wat wel helpt, zonder rood (review-c 9)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("would_remove", "x", 409));
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
     act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
     await until(() => textOf().includes(copy.team.restore.body));
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.restore.wouldRemove("Offertesjabloon"));
     // A lock, not a failure (slotronde, review-2 rij 1).
-    expect(options?.tone).toBe("blocked");
+    expect(options?.blocked).toBe(true);
   });
 
   it("zegt offline wat er niet gebeurde, met opnieuw proberen in de melding (A62)", async () => {
     const backend = demo();
     vi.spyOn(backend.brains, "restoreShared").mockRejectedValue(new BackendError("offline", "x", 503));
-    vi.mocked(toast).mockClear();
+    vi.mocked(reportFailure).mockClear();
     await render(backend, "p-offertes");
     await until(() => document.querySelector(`[data-testid="brain-history-shared"] [aria-label="${copy.brain.history.actions}"]`) !== null);
     const items = await openFirstRow("brain-history-shared");
     act(() => items.find((item) => item.textContent?.includes("Offertesjabloon"))?.click());
     await until(() => textOf().includes(copy.team.restore.body));
     act(() => confirmButton(copy.team.restore.confirm)?.click());
-    await until(() => vi.mocked(toast).mock.calls.length > 0);
-    const [sentence, options] = vi.mocked(toast).mock.calls[0] ?? [];
+    await until(() => vi.mocked(reportFailure).mock.calls.length > 0);
+    const [sentence, options] = vi.mocked(reportFailure).mock.calls[0] ?? [];
     expect(sentence).toBe(copy.team.refused.restore.offline);
     expect(options?.action?.label).toBe(copy.team.retry);
   });
@@ -748,6 +750,6 @@ describe("Project · Brein: de twee geschiedenissen (fase 6)", { timeout: 30_000
     act(() => revert?.click());
     await until(() => vi.mocked(toast).mock.calls.length > 0);
     expect(vi.mocked(toast).mock.calls[0]?.[0]).toBe(copy.brain.reverted);
-    expect(copy.brain.revertTurn).toBe("Maak deze wijziging ongedaan");
+    expect(copy.brain.revertTurn).toBe("Undo this change");
   });
 });

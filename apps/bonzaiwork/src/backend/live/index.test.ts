@@ -83,7 +83,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const input = (name: string, extra: { instructions?: string | null; description?: string | null } = {}) => ({
-  name, description: extra.description ?? null, color: "jade" as const, icon: "folder" as const, instructions: extra.instructions ?? null, defaultModel: null, allowedModels: null,
+  name, description: extra.description ?? null, color: "jade" as const, icon: "folder" as const, instructions: extra.instructions ?? null, defaultModel: null,
 });
 
 describe("live: een project is een werkmap in Mijn agent", () => {
@@ -129,10 +129,10 @@ describe("live: een project is een werkmap in Mijn agent", () => {
     const fake = server();
     const backend = await createLiveBackend();
     // Zonder project en zonder bureaubladapp weet niets de thuismap: dan zegt de app dat gewoon.
-    expect(await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", allowedModels: null }).catch((error: unknown) => error)).toBeInstanceOf(BackendError);
+    expect(await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", defaultModel: null }).catch((error: unknown) => error)).toBeInstanceOf(BackendError);
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains/project-folder")).toBe(false);
     desktopHome = "/Users/jij";
-    const personal = await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", allowedModels: null });
+    const personal = await backend.projects.createPersonal({ name: "Mijn agent", color: "violet", icon: "lightbulb", defaultModel: null });
     desktopHome = null;
     expect(personal.path).toBe(AGENT);
     expect(fake.calls.some((call) => call.path === "/bonzaiwork/brains/project-folder")).toBe(false);

@@ -7,7 +7,7 @@ import { brainAuthorLine } from "./updates-tab";
 describe("Updates: wie het brein van het team veranderde (U1)", () => {
   it("zegt Jij bij een wijziging van de gebruiker zelf, ook onder een andere naam", () => {
     expect(brainAuthorLine({ author: "Een andere naam", mine: true })).toBe(copy.team.updates.mine);
-    expect(copy.team.updates.mine.startsWith("Jij ")).toBe(true);
+    expect(copy.team.updates.mine.startsWith("You ")).toBe(true);
   });
 
   it("noemt anders de naam", () => {

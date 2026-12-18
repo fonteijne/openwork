@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { CircleAlert, Lock } from "lucide-react";
 
 import { cn } from "~/lib/cn";
 
@@ -87,6 +87,20 @@ export function Section(props: { title: ReactNode; children: ReactNode; action?:
   );
 }
 
+/**
+ * A failure where it happened (DESIGN.md T2, C6): the sentence in danger ink, said once to assistive tech, with the fix
+ * beside it when there is one. A toast only confirms (design-system Toast); it never carries an error.
+ */
+export function InlineError(props: { children: ReactNode; action?: ReactNode; className?: string; testId?: string }) {
+  return (
+    <p role="alert" data-testid={props.testId} className={cn("flex flex-wrap items-start gap-x-2 gap-y-1 text-[12.5px] leading-[1.45] text-danger", props.className)}>
+      <CircleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span className="min-w-0 flex-1">{props.children}</span>
+      {props.action}
+    </p>
+  );
+}
+
 /** P4: presence with a lock beats absence. Neutral ink, never red (C5). */
 export function Locked(props: { children: ReactNode; className?: string }) {
   return (
@@ -102,13 +116,13 @@ export type MetaPart = ReactNode | null | undefined | false;
 /**
  * A quiet line of facts joined by " · " ("Concept · Markdown", "Alleen jij · Vandaag"). The dots
  * separate data, so C7 allows them; empty parts are skipped and nothing renders without any.
- * Screen readers hear a comma instead of the dot.
+ * Screen readers hear a comma instead of the dot. Its numbers, times and dates are tabular (design system README).
  */
 export function MetaLine(props: { parts: readonly MetaPart[]; size?: "xs" | "sm"; className?: string }) {
   const parts = props.parts.filter((part) => part !== null && part !== undefined && part !== false && part !== "");
   if (parts.length === 0) return null;
   return (
-    <span className={cn("min-w-0 truncate text-subtle-foreground", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
+    <span className={cn("min-w-0 truncate text-subtle-foreground tabular-nums", props.size === "xs" ? "text-xs" : "text-sm", props.className)}>
       {parts.map((part, index) => (
         <Fragment key={index}>
           {index > 0 ? (

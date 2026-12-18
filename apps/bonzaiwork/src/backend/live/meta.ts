@@ -20,7 +20,6 @@ export type ProjectMeta = {
   pinnedChatIds: string[];
   archivedChatIds: string[];
   chatNotes: Record<string, string>;
-  allowedModels: string[] | null;
   /** The client ("Klant"), free text. */
   client: string | null;
   /** Project links, newest first as stored; only http(s) survive the reader. */
@@ -36,7 +35,6 @@ export const EMPTY_META: ProjectMeta = {
   pinnedChatIds: [],
   archivedChatIds: [],
   chatNotes: {},
-  allowedModels: null,
   client: null,
   links: [],
 };
@@ -61,7 +59,6 @@ export function readLink(value: unknown): ProjectLink | null {
 
 export function readMeta(value: unknown): ProjectMeta {
   const notes = rec(field(value, "chatNotes")) ?? {};
-  const allowed = field(value, "allowedModels");
   const color = field(value, "color");
   const icon = field(value, "icon");
   return {
@@ -73,7 +70,6 @@ export function readMeta(value: unknown): ProjectMeta {
     pinnedChatIds: strings(field(value, "pinnedChatIds")),
     archivedChatIds: strings(field(value, "archivedChatIds")),
     chatNotes: Object.fromEntries(Object.entries(notes).filter((entry): entry is [string, string] => typeof entry[1] === "string")),
-    allowedModels: Array.isArray(allowed) ? strings(allowed) : null,
     client: normalizeClient(str(value, "client")),
     links: list(value, "links").flatMap((entry) => readLink(entry) ?? []),
   };
@@ -89,9 +85,26 @@ export interface MetaStore {
 
 const DEVICE_KEY = "bonzaiwork.meta.v1";
 
+/**
+ * Projects no longer narrow their key's models (decided 18 December 2026): the lists they kept are deleted, once,
+ * the first time the store is read.
+ */
+function withoutModelLists(stored: Record<string, unknown>): Record<string, unknown> | null {
+  if (!Object.values(stored).some((value) => field(value, "allowedModels") !== undefined)) return null;
+  return Object.fromEntries(
+    Object.entries(stored).map(([id, value]) => [id, Object.fromEntries(Object.entries(rec(value) ?? {}).filter(([name]) => name !== "allowedModels"))]),
+  );
+}
+
 export function deviceMetaStore(scope: string): MetaStore {
   const key = `${DEVICE_KEY}.${scope}`;
-  const load = (): Record<string, unknown> => rec(readLocalJson(key)) ?? {};
+  const load = (): Record<string, unknown> => {
+    const stored = rec(readLocalJson(key)) ?? {};
+    const cleaned = withoutModelLists(stored);
+    if (!cleaned) return stored;
+    writeLocalJson(key, cleaned);
+    return cleaned;
+  };
   return {
     where: "device",
     async all() {

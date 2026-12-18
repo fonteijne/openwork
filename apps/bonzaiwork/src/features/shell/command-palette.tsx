@@ -33,6 +33,7 @@ import { ProjectIcon } from "~/components/project-icon";
 import { StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Command, CommandFooter, CommandGroup, CommandInput, CommandItem, CommandList } from "~/components/ui/command";
 import { Kbd, KbdRow, Locked, Spinner, type KbdHint } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle, startProject } from "~/features/sessions/sessions-model";
@@ -185,7 +186,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       toast(copy.attention.routine.started, chatId ? { action: { label: copy.attention.openChat, onClick: () => navigate({ name: "project", projectId: routine.projectId, chatId }) } } : {});
       await refreshAttention();
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -390,7 +391,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         id: "new-chat",
         group: "actions",
         label: copy.ui2.shell.palette.newSession,
-        keywords: ["gesprek", "sessie", "chat", "nieuw"],
+        keywords: ["session", "chat", "new", "gesprek", "nieuw"],
         shortcut: chord("newChat"),
         icon: <MessageSquarePlus />,
         primary: true,
@@ -398,10 +399,10 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         run: () => setNewChat(true, props.projectId),
       },
       ...(sessionChatId && stepTarget(tabs, sessionChatId, -1)
-        ? [{ id: "move-tab-left", group: "actions" as const, label: copy.ui2.shell.palette.moveTabLeft, keywords: ["tab", "verplaatsen"], icon: <ArrowLeft />, run: () => { close(); moveSessionTab(sessionChatId, -1); } }]
+        ? [{ id: "move-tab-left", group: "actions" as const, label: copy.ui2.shell.palette.moveTabLeft, keywords: ["tab", "move"], icon: <ArrowLeft />, run: () => { close(); moveSessionTab(sessionChatId, -1); } }]
         : []),
       ...(sessionChatId && stepTarget(tabs, sessionChatId, 1)
-        ? [{ id: "move-tab-right", group: "actions" as const, label: copy.ui2.shell.palette.moveTabRight, keywords: ["tab", "verplaatsen"], icon: <ArrowRight />, run: () => { close(); moveSessionTab(sessionChatId, 1); } }]
+        ? [{ id: "move-tab-right", group: "actions" as const, label: copy.ui2.shell.palette.moveTabRight, keywords: ["tab", "move"], icon: <ArrowRight />, run: () => { close(); moveSessionTab(sessionChatId, 1); } }]
         : []),
       ...(sessionChatId
         ? [{ id: "close-tab", group: "actions" as const, label: copy.ui2.shell.palette.closeTab, shortcut: shownChord("closeTab"), icon: <X />, run: () => { close(); closeSessionTab(sessionChatId, props.route); } }]
@@ -412,11 +413,11 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       ...(backend.capabilities.today ? [{ id: "park", group: "actions" as const, label: copy.shell.shortcuts.park, shortcut: chord("park"), icon: <Inbox />, run: () => { close(); window.setTimeout(() => window.dispatchEvent(new Event(PARK_EVENT)), 80); } }] : []),
       // Only where the page has a switcher to open (project home and tabs); elsewhere the project rows above are the way.
       ...(openProject && switcherAnchored(props.route)
-        ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher(true); } }]
+        ? [{ id: "switch-project", group: "actions" as const, label: copy.shell.switchProject, shortcut: chord("switchProject"), icon: <ArrowLeftRight />, run: () => { close(); setSwitcher("head"); } }]
         : []),
-      ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["taken", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
-      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["opnames", "vergaderingen", "verslag", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
-      ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["gesprekken", "sessies", "chats", "geschiedenis"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
+      ...(props.route.name !== "tasks" ? [{ id: "go-tasks", group: "actions" as const, label: copy.ui2.shell.palette.goTasks, keywords: ["tasks", "to-do", "todo"], icon: <Check />, primary: true, run: () => go({ name: "tasks" }) }] : []),
+      ...(props.route.name !== "recordings" ? [{ id: "go-recordings", group: "actions" as const, label: copy.ui2.shell.palette.goRecordings, keywords: ["meetings", "recordings", "report", "transcript"], icon: <Mic />, run: () => go({ name: "recordings" }) }] : []),
+      ...(props.route.name !== "sessions" ? [{ id: "go-sessions", group: "actions" as const, label: copy.ui2.shell.palette.goSessions, keywords: ["sessions", "chats", "history"], icon: <MessageSquare />, run: () => go({ name: "sessions" }) }] : []),
       { id: "go-projects", group: "actions", label: copy.palette.actions.goAllProjects, icon: <LayoutGrid />, run: () => go({ name: "projects" }) },
       { id: "go-routines", group: "actions", label: copy.palette.actions.goRoutines, icon: <CalendarClock />, run: () => go({ name: "routines", routineId: null }) },
       { id: "go-brain", group: "actions", label: copy.palette.actions.goBrain, icon: <UserCog />, run: () => go({ name: "brain" }) },

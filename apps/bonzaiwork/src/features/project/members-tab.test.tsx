@@ -83,6 +83,6 @@ describe("Leden · wie het project ziet en de teamkennis (besluit C3, A5)", { ti
   it("nodigt teamleden uit, niet toevoegen (W16)", async () => {
     await render(demo(), "p-werkplek");
     expect(textOf()).toContain(copy.ui2.project.members.add);
-    expect(copy.ui2.project.members.add).toBe("Teamleden uitnodigen");
+    expect(copy.ui2.project.members.add).toBe("Invite team members");
   });
 });

@@ -25,7 +25,7 @@ if (typeof window !== "undefined") {
  * skips the backdrop of a nested dialog unless `forceRender` is set.
  */
 const BACKDROP =
-  "fixed inset-0 z-50 bg-backdrop transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100";
+  "fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px] transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100";
 
 /**
  * Centered on desktop, a bottom sheet on phones. Focus is trapped, esc and an
@@ -61,7 +61,7 @@ export function Dialog(props: {
         <DialogPrimitive.Popup
           initialFocus={props.initialFocus}
           className={cn(
-            "fixed z-50 flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-16px))] flex-col overflow-hidden bg-popover text-popover-foreground shadow-shell outline-none transition-[opacity,transform] duration-180 ease-soft data-[ending-style]:duration-100",
+            "fixed z-50 flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-16px))] flex-col overflow-hidden bg-popover text-ink shadow-shell outline-none transition-[opacity,transform] duration-[240ms] ease-panel data-[ending-style]:duration-100",
             "inset-x-0 bottom-0 pb-[env(safe-area-inset-bottom)] data-[starting-style]:translate-y-6 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0",
             "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-[12vh] sm:max-h-[84dvh] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:pb-0 sm:data-[starting-style]:translate-y-1 sm:data-[ending-style]:translate-y-0",
             // One radius token per class list: cn() keeps rounded-dialog next to rounded-window instead of replacing it.
@@ -79,11 +79,11 @@ export function Dialog(props: {
         >
           {hero ? (
             <div className="relative shrink-0 px-6 pt-6 pe-20 pb-6 sm:px-10 sm:pt-10 sm:pe-24">
-              {props.eyebrow ? <p className="mb-3 text-sm font-semibold text-electric-11 sm:mb-4">{props.eyebrow}</p> : null}
-              <DialogPrimitive.Title className="text-3xl font-semibold text-foreground sm:text-4xl">{props.title}</DialogPrimitive.Title>
-              {props.description ? <DialogPrimitive.Description className="mt-3 text-lg text-muted-foreground sm:mt-5">{props.description}</DialogPrimitive.Description> : null}
+              {props.eyebrow ? <p className="kicker mb-3 sm:mb-4">{props.eyebrow}</p> : null}
+              <DialogPrimitive.Title className="text-display text-ink">{props.title}</DialogPrimitive.Title>
+              {props.description ? <DialogPrimitive.Description className="mt-3 text-[15px] leading-relaxed text-ink-muted">{props.description}</DialogPrimitive.Description> : null}
               <DialogPrimitive.Close
-                render={<Button variant="secondary" size="icon-xl" aria-label={copy.common.close} className="absolute end-4 top-4 sm:end-6 sm:top-6" />}
+                render={<Button variant="secondary" size="icon" aria-label={copy.common.close} className="absolute end-4 top-4 sm:end-6 sm:top-6" />}
               >
                 <X />
               </DialogPrimitive.Close>
@@ -91,8 +91,8 @@ export function Dialog(props: {
           ) : (
             <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-4 pb-2">
               <div className="min-w-0 pt-1">
-                <DialogPrimitive.Title className="text-base font-semibold text-foreground">{props.title}</DialogPrimitive.Title>
-                {props.description ? <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{props.description}</DialogPrimitive.Description> : null}
+                <DialogPrimitive.Title className="text-h3 text-ink">{props.title}</DialogPrimitive.Title>
+                {props.description ? <DialogPrimitive.Description className="mt-1 text-[13px] text-ink-muted">{props.description}</DialogPrimitive.Description> : null}
               </div>
               <DialogPrimitive.Close render={<Button variant="quiet" size="icon-sm" aria-label={copy.common.close} />}>
                 <X />
@@ -154,8 +154,8 @@ function DialogBody(props: { hero: boolean; footer?: ReactNode; children: ReactN
         <div
           className={cn(
             "flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-            props.hero ? "border-t px-6 pt-4 pb-6 sm:gap-3 sm:px-10 sm:pt-6 sm:pb-10" : "border-t border-border px-5 py-3",
-            props.hero && (moreBelow ? "border-border" : "border-transparent"),
+            props.hero ? "border-t px-6 pt-4 pb-6 sm:gap-2 sm:px-10 sm:pt-6 sm:pb-10" : "border-t border-hairline px-5 py-3",
+            props.hero && (moreBelow ? "border-hairline" : "border-transparent"),
           )}
         >
           {props.footer}
@@ -165,12 +165,16 @@ function DialogBody(props: { hero: boolean; footer?: ReactNode; children: ReactN
   );
 }
 
-/** Confirmation for destructive or external actions only (DESIGN.md P8, P9). */
+/**
+ * Confirmation for destructive or external actions only (DESIGN.md P8, P9). A destructive action is the design's ghost
+ * button (Deny, Undo: neutral, red on hover), so Cancel is the heavier of the two.
+ */
 export function ConfirmDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
-  body: ReactNode;
+  /** Only when the title cannot say it all (DESIGN.md P2: a title or a description, never both). */
+  body?: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
   busy?: boolean;
@@ -182,12 +186,12 @@ export function ConfirmDialog(props: {
     <AlertPrimitive.Root open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Backdrop forceRender className={BACKDROP} />
-        <AlertPrimitive.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-window bg-popover p-5 text-popover-foreground shadow-shell outline-none transition-[opacity,transform] duration-150 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100">
-          <AlertPrimitive.Title className="text-base font-semibold">{props.title}</AlertPrimitive.Title>
-          <AlertPrimitive.Description className="mt-2 text-sm text-muted-foreground">{props.body}</AlertPrimitive.Description>
+        <AlertPrimitive.Popup className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-dialog bg-popover p-5 text-ink shadow-shell outline-none transition-[opacity,transform] duration-150 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-100">
+          <AlertPrimitive.Title className="text-h3 text-ink">{props.title}</AlertPrimitive.Title>
+          {props.body ? <AlertPrimitive.Description className="mt-2 text-[13px] leading-relaxed text-ink-muted">{props.body}</AlertPrimitive.Description> : null}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <AlertPrimitive.Close render={<Button variant="secondary" />}>{copy.common.cancel}</AlertPrimitive.Close>
-            <Button variant={props.tone === "primary" ? "primary" : "danger"} onClick={props.onConfirm} disabled={props.busy}>
+            <Button variant={props.tone === "primary" ? "primary" : "ghost"} onClick={props.onConfirm} disabled={props.busy}>
               {props.confirmLabel}
             </Button>
           </div>

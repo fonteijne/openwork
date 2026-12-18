@@ -23,6 +23,7 @@ import { setTheme, useTheme, type ThemePreference } from "~/lib/theme";
 import { DreamingSection } from "../brain/dreaming-settings";
 import { BrainsAppSection } from "../brain/brains-section";
 import { AgentAppSection } from "../today/agent-settings";
+import { KeyModelsRow } from "./models";
 import { attempt, KeyForm } from "./shared";
 import { MethodsSection } from "./werkwijzen";
 
@@ -62,29 +63,32 @@ function AccessGroup() {
             />
           </>
         ) : (
-          <Row
-            label={copy.settings.key.personal}
-            value={copy.settings.key.linked(data.user.keyHint ?? "")}
-            action={
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
-                  {copy.settings.key.replace}
-                </Button>
-                <Menu
-                  align="end"
-                  trigger={
-                    <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
-                      <Ellipsis />
-                    </Button>
-                  }
-                >
-                  <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
-                    {copy.settings.key.unlink}
-                  </MenuItem>
-                </Menu>
-              </>
-            }
-          />
+          <>
+            <Row
+              label={copy.settings.key.personal}
+              value={copy.settings.key.linked(data.user.keyHint ?? "")}
+              action={
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
+                    {copy.settings.key.replace}
+                  </Button>
+                  <Menu
+                    align="end"
+                    trigger={
+                      <Button variant="quiet" size="icon-sm" aria-label={copy.settings.key.more}>
+                        <Ellipsis />
+                      </Button>
+                    }
+                  >
+                    <MenuItem icon={<Unlink />} danger onClick={() => setUnlinking(true)}>
+                      {copy.settings.key.unlink}
+                    </MenuItem>
+                  </Menu>
+                </>
+              }
+            />
+            <KeyModelsRow models={data.user.models} />
+          </>
         )
       ) : (
         <>
@@ -353,7 +357,7 @@ export function AppSettingsPage(props: { group?: AppSettingsGroup | null }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="app-settings">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="app-settings">
         <div className="mx-auto w-full max-w-5xl">
           <PageHeader title={copy.settings.app.title}>
             <Tabs<AppSettingsGroup> variant="stone" value={group} onValueChange={(next) => navigate({ name: "settings", group: next })} items={items}

@@ -53,11 +53,16 @@ export function closeOpenMarkdown(source: string): string {
   let text = source;
   if ((text.match(/^```/gm)?.length ?? 0) % 2 === 1) return `${text}\n\`\`\``;
   const lastLine = text.slice(text.lastIndexOf("\n") + 1);
-  if ((lastLine.match(/`/g)?.length ?? 0) % 2 === 1) text += "`";
+  // A closer goes before trailing spaces: "**vet **" is no emphasis, "**vet** " is.
+  const close = (marker: string) => {
+    const trimmed = text.replace(/\s+$/, "");
+    text = `${trimmed}${marker}${text.slice(trimmed.length)}`;
+  };
+  if ((lastLine.match(/`/g)?.length ?? 0) % 2 === 1) close("`");
   const bold = lastLine.match(/\*\*/g)?.length ?? 0;
-  if (bold % 2 === 1) text += "**";
+  if (bold % 2 === 1) close("**");
   const singles = lastLine.replace(/^\s*[*-]\s/, "").replace(/\*\*/g, "").split("*").length - 1;
-  if (singles % 2 === 1) text += "*";
+  if (singles % 2 === 1) close("*");
   return text;
 }
 

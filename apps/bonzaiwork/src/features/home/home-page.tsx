@@ -134,11 +134,11 @@ export function HomePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <main className="min-h-0 flex-1 overflow-y-auto" data-testid="home-page">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto" data-testid="home-page">
         {/* The app's one page column, so "Voor jou" starts where every other page title starts; on a
             wide window it holds the work and the day side by side (the day keeps 20rem). */}
         <div className={PAGE_COLUMN}>
-          <PageHeader title={<Title count={visible?.length ?? 0} />} />
+          <PageHeader crumbs={copy.ui2.shell.forYou} title={<Title count={visible?.length ?? 0} />} />
           <div className="flex flex-col gap-10 px-4 pb-16 sm:px-8">
             <HomeComposer projects={projects} loading={projectsLoading} status={(project) => projectChipStatus(projectHasKey(status.data, project), summaries.get(project.id))} />
             <div className={cn(columns ? "grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-x-12" : "flex flex-col")}>
@@ -169,7 +169,7 @@ export function HomePage() {
               </div>
               {/* The day stays in view while the work column scrolls; a long day scrolls inside its column. */}
               {columns ? (
-                <aside className="sticky top-6 -mx-1 flex max-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-6 overflow-y-auto overscroll-contain px-1 pb-1" data-testid="home-day">
+                <aside className="sticky top-[76px] -mx-1 flex max-h-[calc(100dvh-10rem)] min-w-0 flex-col gap-6 overflow-y-auto overscroll-contain px-1 pb-1" data-testid="home-day">
                   {day}
                 </aside>
               ) : null}

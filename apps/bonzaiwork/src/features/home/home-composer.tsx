@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, FolderPlus } from "lucide-react";
 
-import { startModel, useStatus } from "~/backend/queries";
+import { useSessionAgent, useStatus } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
 import { Button } from "~/components/ui/button";
@@ -16,7 +16,7 @@ import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
 import { chatBlocked } from "../chat/blocked";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "../chat/composer";
-import { useStartSession } from "../chat/first-message";
+import { useStartModel, useStartSession } from "../chat/first-message";
 import { startProject } from "../sessions/sessions-model";
 import { useUi } from "../shell/ui-store";
 
@@ -45,7 +45,8 @@ function ProjectPill(props: { project: Project; projects: readonly Project[]; st
       modal
       className="w-80 overflow-hidden p-0"
       trigger={
-        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="home-composer-project" className="max-w-36 gap-2 ps-2.5 sm:max-w-56">
+        // 32px, like every control in the composer (design-system Composer).
+        <Button variant="outline" size="md" aria-label={t.projectPill(props.project.name)} data-testid="home-composer-project" className="h-8 max-w-36 gap-2 ps-2.5 sm:max-w-56">
           <ProjectIcon icon={props.project.icon} color={props.project.color} size="sm" />
           <span className="min-w-0 truncate">{props.project.name}</span>
           <ChevronDown className="text-subtle-foreground" />
@@ -96,7 +97,8 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
   const [picked, setPicked] = useState<string | null>(null);
   const projectId = picked && props.projects.some((project) => project.id === picked) ? picked : (startProject(props.projects, null, lastProjectId)?.id ?? null);
   const project = props.projects.find((entry) => entry.id === projectId) ?? null;
-  const model = project ? startModel(status.data, project) : null;
+  const start = useStartModel(project);
+  const agent = useSessionAgent(project?.id ?? null);
 
   // ⌘L and the palette's "focus the composer" land here while Voor jou is open.
   useEffect(() => {
@@ -120,7 +122,7 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
   }
 
   const submit = (input: ComposerSubmit): Promise<boolean> =>
-    model ? startSession(project, { text: input.text, model, agent: null, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
+    start.model ? startSession(project, { text: input.text, model: start.model, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   return (
     <Composer
@@ -130,7 +132,9 @@ export function HomeComposer(props: { projects: readonly Project[]; loading: boo
       project={project}
       chatId={null}
       running={false}
-      model={model}
+      model={start.model}
+      models={start.models}
+      onModelChange={start.choose}
       onSubmit={submit}
       onStop={() => undefined}
       blocked={chatBlocked(status.data, project)}

@@ -93,22 +93,22 @@ describe("een zin per foutcode", () => {
 
   it("zegt bij een ontbrekende naam waar je naam en e-mail invult: de ene zin voor die code", () => {
     // The client gives every route the sentence of the server's table (live/http.ts); a team action keeps it.
-    expect(copy.errors.server.author_missing).toContain("Instellingen › Mijn agent");
+    expect(copy.errors.server.author_missing).toContain("Settings › My agent");
     expect(teamErrorText(new BackendError("author_missing", copy.errors.server.author_missing, 409))).toBe(copy.errors.server.author_missing);
   });
 
   it("zegt bij afvinken dat er niets is afgevinkt, ook als de lijst of de plek van het team het weigert (review van App 2, rij 9)", () => {
     for (const code of ["refused_too_large", "refused_path"]) {
       const said = tickFailureText(new BackendError(code, "de zin van de server", 409), true, null);
-      expect(said.startsWith("Niet afgevinkt")).toBe(true);
+      expect(said.startsWith("Not checked off")).toBe(true);
     }
   });
 
   it("zegt bij weer openzetten wat er niet gebeurde, en noemt de taak waar geen rij hem toont (juistheid K4)", () => {
     const offline = new BackendError("offline", "x", 503);
     expect(tickFailureText(offline, false, null)).toBe(copy.team.tick.failed(false, copy.team.tick.causes.offline, null));
-    expect(tickFailureText(offline, false, null).startsWith("Niet weer open gezet")).toBe(true);
-    expect(tickFailureText(offline, true, "Offerte nalopen")).toBe("'Offerte nalopen' is niet afgevinkt: " + copy.team.tick.causes.offline);
+    expect(tickFailureText(offline, false, null).startsWith("Not reopened")).toBe(true);
+    expect(tickFailureText(offline, true, "Offerte nalopen")).toBe("'Offerte nalopen' was not checked off: " + copy.team.tick.causes.offline);
     expect(tickFailureText(new BackendError("todo_changed", "x", 409), false, "Offerte nalopen")).toBe(copy.team.tick.changed("Offerte nalopen", false));
   });
 

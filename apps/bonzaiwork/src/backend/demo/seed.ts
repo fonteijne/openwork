@@ -1,4 +1,4 @@
-import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
+import { PERSONAL_PROJECT_NAME, PROJECTS_FOLDER } from "@bonzaiwork/policy";
 
 import type {
   AuditEntry,
@@ -22,15 +22,17 @@ import type {
   ToolPart,
   Usage,
 } from "../types";
+import { copy } from "~/copy";
 import { localTimezone, nextOccurrence } from "~/lib/schedule";
 
+import { AUTO_START_STEP, BONZAI_STEPS } from "../models";
 import { DEMO_DOCUMENTS, SCREENS_PRD_PATH } from "./extras";
 
 export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { createdAt: number; keyValue: string | null };
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 7;
+  version: 11;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -65,22 +67,28 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 export const DEMO_HOME = "/Users/demo/BonzaiWork";
 /** The folder of Mijn agent, the personal brain; every project is a werkmap in its `10 Projects/` (fase 3). */
-export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/Mijn agent`;
+export const DEMO_PERSONAL_PATH = `${DEMO_HOME}/${PERSONAL_PROJECT_NAME}`;
 export const DEMO_PROJECTS_PATH = `${DEMO_PERSONAL_PATH}/${PROJECTS_FOLDER}`;
 /** BonzaiWork's own folder: the clones of the shared layers live in `shared/<project id>`. */
 export const DEMO_STATE_DIR = "/Users/demo/.bonzaiwork";
 
+/** The levels a demo model has, as LiteLLM would give them (`supported_reasoning_efforts`); made up, none from a real config. */
 export const DEMO_MODELS: Model[] = [
-  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-  { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
-  { id: "gpt-5-2", name: "GPT-5.2" },
-  { id: "mistral-large-3", name: "Mistral Large 3" },
-  { id: "gpt-6-luna", name: "GPT-6 Luna" },
-  { id: "glm-5", name: "GLM 5" },
-  { id: "glm-4.7-flash", name: "GLM 4.7 Flash" },
-  { id: "qwen3.8-27b", name: "Qwen 3.8 27B" },
-  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+  // The four Bonzai models in LiteLLM, from faster to smarter (ui-v3 V3-8): with all four, the model pill shows Auto.
+  ...BONZAI_STEPS.map((id): Model => ({ id, name: id, efforts: [] })),
+  { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", efforts: ["none", "minimal", "low", "medium", "high", "xhigh", "max"] },
+  { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", efforts: ["none", "low", "medium", "high"] },
+  { id: "gpt-5-2", name: "GPT-5.2", efforts: ["minimal", "low", "medium", "high"] },
+  { id: "mistral-large-3", name: "Mistral Large 3", efforts: [] },
+  { id: "gpt-6-luna", name: "GPT-6 Luna", efforts: ["low", "medium", "high", "max"] },
+  { id: "glm-5", name: "GLM 5", efforts: ["none", "high"] },
+  { id: "glm-4.7-flash", name: "GLM 4.7 Flash", efforts: [] },
+  { id: "qwen3.8-27b", name: "Qwen 3.8 27B", efforts: ["none", "low", "medium", "high"] },
+  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", efforts: ["minimal", "low", "medium", "high"] },
 ];
+
+/** Auto on its first step: the default of a new project. */
+const AUTO_EXECUTOR = { id: BONZAI_STEPS[AUTO_START_STEP], effort: null };
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -139,7 +147,7 @@ function assistantMessage(
     createdAt: at,
     completedAt: spec.open ? null : clock + 2_000,
     parts,
-    model: spec.model ?? "claude-sonnet-5-5",
+    model: spec.model ?? "bonzai-explorer",
     tokens: spec.error ? null : tokens(allText, (spec.tools?.length ?? 0) * 900),
     error: spec.error ?? null,
   };
@@ -153,7 +161,7 @@ function chat(projectId: string, id: string, title: string, createdAt: number, u
     untitled: false,
     createdAt,
     updatedAt,
-    model: "claude-sonnet-5-5",
+    model: AUTO_EXECUTOR,
     parentId: null,
     groupId: null,
     pinned: false,
@@ -184,9 +192,9 @@ function project(
     icon: "folder",
     pinned: false,
     archivedAt: null,
-    key: keyValue ? { hasKey: true, keyHint: `…${keyValue.slice(-4)}` } : { hasKey: false, keyHint: null },
-    defaultModel: "claude-sonnet-5-5",
-    allowedModels: null,
+    // The models of a key are filled in when read (demo/index.ts), from what the demo offers.
+    key: keyValue ? { hasKey: true, keyHint: `…${keyValue.slice(-4)}`, models: [] } : { hasKey: false, keyHint: null, models: [] },
+    defaultModel: AUTO_EXECUTOR,
     createdAt,
     ...extra,
     keyValue,
@@ -285,7 +293,7 @@ De drukste weken van het jaar komen eraan. Met deze drie checks voorkom je dat b
 
 De toon is informeel en kort, zoals in de vorige drie nieuwsbrieven. Zal ik er een versie voor bestaande klanten naast zetten, met een korting op een snelheidscheck?`;
 
-const WEBINAR_TEXT = `De uitnodiging staat in **webinar/uitnodiging-klanten.md**, klaar voor 184 klanten uit de klantenlijst.
+const WEBINAR_TEXT = `De uitnodiging staat in **webinar/uitnodiging-klanten.md**, klaar voor 184 klanten uit de klantenlijst. De versie voor in de mail staat als webpagina in **webinar/uitnodiging-klanten.html**.
 
 **Onderwerp:** Jouw webshop klaar voor december? Webinar op 19 november
 
@@ -346,11 +354,11 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 7,
+    version: 11,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
-    defaultModel: "claude-sonnet-5-5",
+    defaultModel: "bonzai-explorer",
     defaultFolder: DEMO_HOME,
     projects: [],
     chats: [],
@@ -408,14 +416,14 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       color: "blue",
       icon: "users",
       keyValue: keyless("sk-demo-service-0c55"),
-      defaultModel: "claude-haiku-5-5",
+      defaultModel: { id: "claude-haiku-5-5", effort: "low" },
     }),
     project("p-finance", "Financiën en administratie", now - 300 * DAY, {
       description: "Btw-aangiftes, facturen en de maandafsluiting",
       color: "amber",
       icon: "chart",
       keyValue: keyless("sk-demo-finance-9e21"),
-      allowedModels: ["claude-sonnet-5-5", "gpt-5-2"],
+      defaultModel: { id: "claude-sonnet-5-5", effort: "high" },
     }),
     project("p-website", "Website-teksten", now - 3 * DAY, {
       description: "Nieuwe teksten voor de vernieuwde website",
@@ -430,7 +438,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       pinned: true,
       keyValue: keyless("sk-demo-werkplek-6c08"),
     }),
-    project("p-mijn-brein", "Mijn agent", now - 2 * DAY, {
+    project("p-mijn-brein", PERSONAL_PROJECT_NAME, now - 2 * DAY, {
       description: "Mijn voorkeuren, kennis en eigen werkwijzen",
       color: "sage",
       icon: "book",
@@ -446,7 +454,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   ];
   if (!workspaceKeys) {
     for (const entry of base.projects) {
-      entry.key = { hasKey: false, keyHint: null };
+      entry.key = { hasKey: false, keyHint: null, models: [] };
       entry.keyValue = null;
     }
   }
@@ -462,7 +470,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     chat(offertes, "c-bakkerij", "Offerte onderhoudscontract bakkerij", tBakkerij, tBakkerij + 14 * MIN, { pinned: true, groupId: "g-nieuw" }),
     chat(offertes, "c-index", "Prijsindexatie 2027 doorrekenen", tIndex, tIndex + 2 * MIN, { status: "waiting" }),
     chat(offertes, "c-week", "Weekoverzicht offertes, week 44", tWeek, tWeek + 3 * MIN, { routineId: "r-week" }),
-    chat(offertes, "c-week-sub", "Status van offertes uit HubSpot ophalen", tWeek + 40_000, tWeek + 90_000, { parentId: "c-week", model: "claude-haiku-5-5" }),
+    chat(offertes, "c-week-sub", "Status van offertes uit HubSpot ophalen", tWeek + 40_000, tWeek + 90_000, { parentId: "c-week", model: { id: "claude-haiku-5-5", effort: "low" } }),
     chat(offertes, "c-follow", "Opvolgmails openstaande offertes", tFollow, tFollow + 6 * MIN, { groupId: "g-opvolging" }),
   );
   base.groups[offertes] = {
@@ -522,11 +530,28 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     userMessage("c-week", "m-wk-1", tWeek, "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot."),
     assistantMessage("c-week", "m-wk-2", tWeek + 3_000, {
       tools: [
+        // The agent's task list (PlanCard) and an edit it made (DiffCard), as in the design system.
+        {
+          tool: "todowrite",
+          input: {
+            todos: [
+              { id: "1", content: "Offertes van deze week vinden", status: "completed", priority: "high" },
+              { id: "2", content: "Status per offerte uit HubSpot halen", status: "completed", priority: "high" },
+              { id: "3", content: "Overzicht maken met bedrag en status", status: "completed", priority: "medium" },
+            ],
+          },
+          ms: 50,
+        },
         { tool: "glob", input: { pattern: "offertes/2026-0*.md" }, output: "offertes/2026-028-…\noffertes/2026-029-…", ms: 300 },
         { tool: "read", input: { filePath: "offertes/2026-031-bakkerij.md" }, ms: 400 },
-        { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk-de-linde.md" }, ms: 400 },
+        { tool: "read", input: { filePath: "offertes/2026-032-fysiopraktijk.md" }, ms: 400 },
         { tool: "read", input: { filePath: "offertes/2026-033-tegelhandel.md" }, ms: 400 },
         { tool: "task", input: { description: "Status van offertes uit HubSpot ophalen" }, output: "4 deals gevonden", ms: 48_000, child: "c-week-sub" },
+        {
+          tool: "edit",
+          input: { filePath: "offertes/overzicht.md", oldString: "## Week 43\n\nGeen nieuwe offertes.", newString: "## Week 43\n\nGeen nieuwe offertes.\n\n## Week 44\n\nVier offertes verstuurd, samen € 18.940." },
+          ms: 400,
+        },
       ],
       text: WEEK_TEXT,
     }),
@@ -563,7 +588,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   base.chats.push(
     chat(marketing, "c-webinar", "Webinar-uitnodiging voor klanten", tWebinar, tWebinar + 4 * MIN),
     chat(marketing, "c-news", "Nieuwsbrief november", tNews, tNews + 8 * MIN),
-    chat(marketing, "c-posts", "Posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: "gpt-5-2" }),
+    chat(marketing, "c-posts", "Posts voor het webinar", tLinked, tLinked + 12 * MIN, { groupId: "g-social", model: { id: "gpt-5-2", effort: "medium" } }),
     chat(marketing, "c-comp", "Concurrentieanalyse webdesignbureaus Utrecht", tComp, tComp + 20_000, { status: "running" }),
     // An archived chat fills the collapsed tail of the sidebar list (brief §4).
     chat(marketing, "c-okt", "Nieuwsbrief oktober", tNews - 30 * DAY, tNews - 30 * DAY + 9 * MIN, { archived: true }),
@@ -593,6 +618,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
         { tool: "read", input: { filePath: "webinar/draaiboek.md" }, ms: 400 },
         { tool: "google_drive_search", input: { query: "klantenlijst 2026" }, output: "1 bestand: klantenlijst-2026.xlsx (184 rijen)", ms: 1_600 },
         { tool: "write", input: { filePath: "webinar/uitnodiging-klanten.md" }, ms: 500 },
+        { tool: "write", input: { filePath: "webinar/uitnodiging-klanten.html" }, ms: 600 },
       ],
       text: WEBINAR_TEXT,
     }),
@@ -607,8 +633,8 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   const tFaq = now - 6 * DAY;
   const tComplaint = now - 50 * MIN;
   base.chats.push(
-    chat(service, "c-faq", "Antwoorden op veelgestelde vragen", tFaq, tFaq + 7 * MIN, { model: "claude-haiku-5-5" }),
-    chat(service, "c-complaint", "Klacht over levering order 4471", tComplaint, tComplaint + 3 * MIN, { status: "waiting", model: "claude-haiku-5-5" }),
+    chat(service, "c-faq", "Antwoorden op veelgestelde vragen", tFaq, tFaq + 7 * MIN, { model: { id: "claude-haiku-5-5", effort: "low" } }),
+    chat(service, "c-complaint", "Klacht over levering order 4471", tComplaint, tComplaint + 3 * MIN, { status: "waiting", model: { id: "claude-haiku-5-5", effort: "low" } }),
   );
   base.messages["c-faq"] = [
     userMessage("c-faq", "m-fq-1", tFaq, "Werk de vijf meest gestelde vragen van oktober uit tot korte antwoorden voor op de website."),
@@ -656,7 +682,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   const tInv = now - 3 * HOUR;
   base.chats.push(
     chat(finance, "c-btw", "Btw-aangifte Q3 controleren", tBtw, tBtw + 11 * MIN, { pinned: true }),
-    chat(finance, "c-invoices", "Openstaande facturen oktober", tInv, tInv + 1 * MIN, { status: "failed", model: "gpt-5-2" }),
+    chat(finance, "c-invoices", "Openstaande facturen oktober", tInv, tInv + 1 * MIN, { status: "failed", model: { id: "gpt-5-2", effort: "medium" } }),
   );
   base.messages["c-btw"] = [
     userMessage("c-btw", "m-bt-1", tBtw, "Controleer de btw-aangifte van Q3 op fouten voordat ik hem indien."),
@@ -664,7 +690,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
       reasoning: "Eerst de aangifte zelf, dan de in- en verkoopboeken van juli tot en met september naast elkaar leggen.",
       tools: [
         { tool: "read", input: { filePath: "administratie/btw-q3-concept.pdf" }, ms: 1_200 },
-        { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.xlsx" }, error: "Bestand is beveiligd met een wachtwoord", ms: 400 },
+        { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.xlsx" }, error: "The file is protected with a password", ms: 400 },
         { tool: "read", input: { filePath: "administratie/inkoopboek-2026-q3.csv" }, ms: 900 },
         { tool: "read", input: { filePath: "administratie/verkoopboek-2026-q3.csv" }, ms: 800 },
       ],
@@ -760,7 +786,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     { name: "mailchimp", kind: "remote", target: "https://mcp.mailchimp.example", enabled: false, status: "disabled", error: null, scope: "project" },
   ];
   base.connections[finance] = [
-    { name: "bestanden-zoeker", kind: "local", target: "npx -y @modelcontextprotocol/server-filesystem ~/Administratie", enabled: true, status: "failed", error: "Het programma stopte direct na het starten.", scope: "project" },
+    { name: "bestanden-zoeker", kind: "local", target: "npx -y @modelcontextprotocol/server-filesystem ~/Administratie", enabled: true, status: "failed", error: "The program stopped right after it started.", scope: "project" },
   ];
   base.runModes[offertes] = "default";
   base.runModes[finance] = "approve";
@@ -771,12 +797,12 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     file("sjablonen/sjabloon-offerte.md", 2_048, now - 100 * DAY),
     file("klanten/bakkerij.md", 1_380, now - 2 * DAY),
     file("offertes/2026-031-bakkerij.md", 2_457, tBakkerij + 3 * MIN),
-    file("offertes/2026-032-fysiopraktijk-de-linde.md", 2_301, now - 3 * DAY),
+    file("offertes/2026-032-fysiopraktijk.md", 2_301, now - 3 * DAY),
     file("offertes/2026-033-tegelhandel.md", 3_880, now - 2 * DAY),
     file("knowledge/offertes/kortingsbeleid.md", 1_204, now - 3 * HOUR),
     file("knowledge/producten/pakketten.md", 1_870, now - DAY),
   ];
-  base.files[marketing] = [file("nieuwsbrieven/2026-10-oktober.md", 4_102, now - 30 * DAY), file("webinar/draaiboek.md", 5_330, now - 8 * DAY), file("webinar/uitnodiging-klanten.md", 1_260, tWebinar + 3 * MIN)];
+  base.files[marketing] = [file("nieuwsbrieven/2026-10-oktober.md", 4_102, now - 30 * DAY), file("webinar/draaiboek.md", 5_330, now - 8 * DAY), file("webinar/uitnodiging-klanten.md", 1_260, tWebinar + 3 * MIN), file("webinar/uitnodiging-klanten.html", 2_180, tWebinar + 3 * MIN)];
   base.files[service] = [file("AGENTS.md", 188, now - 40 * DAY), file("huisstijl.md", 1_920, now - 120 * DAY), file("faq/antwoorden-oktober.md", 2_840, tFaq + 5 * MIN), file("tickets/oktober-export.csv", 88_420, now - 7 * DAY)];
   base.files[finance] = [file("administratie/btw-q3-concept.pdf", 182_330, now - 10 * DAY), file("administratie/inkoopboek-2026-q3.csv", 42_118, now - 10 * DAY)];
   base.audit[offertes] = [
@@ -798,11 +824,11 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   // The missed run sits on the schedule's last 09:00 on a weekday, so the row's time matches its sentence.
   const inboxMissed: RoutineRun = { id: "run-inbox-2", routineId: "r-inbox", trigger: "scheduled", status: "skipped", skippedReason: "app_closed", chatId: null, scheduledAt: lastOccurrence(inbox, now), startedAt: null, finishedAt: null, error: null };
   const inboxOk: RoutineRun = { id: "run-inbox-1", routineId: "r-inbox", trigger: "scheduled", status: "succeeded", skippedReason: null, chatId: "c-faq", scheduledAt: now - 2 * DAY, startedAt: now - 2 * DAY, finishedAt: now - 2 * DAY + 2 * MIN, error: null };
-  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: "Het model Mistral Large 3 is niet beschikbaar voor de key van dit project." };
+  const closingFailed: RoutineRun = { id: "run-close-1", routineId: "r-closing", trigger: "scheduled", status: "failed", skippedReason: null, chatId: null, scheduledAt: now - 5 * DAY, startedAt: now - 5 * DAY, finishedAt: now - 5 * DAY + 4_000, error: copy.errors.server.model_unavailable };
   base.routines = [
     { brains: [], id: "r-week", projectId: offertes, name: "Weekoverzicht offertes", prompt: "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot.", model: null, schedule: weekly, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(weekly, now), lastRun: weekRun, createdAt: now - 30 * DAY, updatedAt: now - 30 * DAY },
     { brains: [], id: "r-inbox", projectId: service, name: "Dagelijkse samenvatting klantvragen", prompt: "Vat de nieuwe tickets van gisteren samen: aantallen per onderwerp, en de drie vragen die het snelst antwoord nodig hebben.", model: "claude-haiku-5-5", schedule: inbox, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(inbox, now), lastRun: inboxMissed, createdAt: now - 60 * DAY, updatedAt: now - 10 * DAY },
-    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: "Het model Mistral Large 3 is niet beschikbaar voor de key van dit project. Kies een ander model.", nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
+    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: copy.errors.server.model_unavailable, nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
     { brains: [], id: "r-social", projectId: marketing, name: "Social posts inplannen", prompt: "Controleer de contentkalender en zet de posts voor de komende drie uur klaar.", model: null, schedule: social, state: "inactive", needsAttentionReason: null, nextRunAt: null, lastRun: null, createdAt: now - 20 * DAY, updatedAt: now - 15 * DAY },
   ];
   base.runs = { "r-week": [weekRun], "r-inbox": [inboxMissed, inboxOk], "r-closing": [closingFailed], "r-social": [] };

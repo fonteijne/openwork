@@ -1,5 +1,6 @@
 import { PROJECTS_FOLDER, SHARED_FOLDER, SHARED_LAYER_MESSAGES, TEAM_ACTION_TITLES, type TeamActionKind } from "@bonzaiwork/policy";
 
+import { serverError } from "../errors";
 import {
   BackendError,
   SHARE_OUTCOME_VISIBLE_MS,
@@ -116,20 +117,20 @@ const SWITCHES: Record<string, { on: "shared" | "personal"; patch: Partial<Brain
   conflict: {
     on: "personal",
     // Only Mijn agent with its own place online has a conflict: the other side is the user on another device (A31).
-    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], errorCode: "conflict", error: "Jij en een ander wijzigden hetzelfde. Er is niets verloren; kies hoe je verder wilt." },
+    patch: { state: "conflict", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", ahead: 1, behind: 1, conflictFiles: ["30 Resources/Klantmails.md"], errorCode: "conflict", error: "You and someone else changed the same thing. Nothing is lost; choose how to go on." },
   },
   // The same codes as the server (B1.3); `error` is the server's sentence, which the app only shows behind "Technische details".
   offline: { on: "shared", patch: { state: "offline", errorCode: "offline", error: SHARED_LAYER_MESSAGES.offline } },
   // A changed key the server could not check (`errorData` stays null, G96).
   fout: { on: "shared", patch: { ...hostChanged(DEMO_HOST_KEYS), errorData: null } },
-  instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "De instellingen van dit brein zijn buiten BonzaiWork om veranderd. Bijwerken is gestopt; kies Herstellen." } },
+  instellingen: { on: "shared", patch: { state: "error", repairable: true, errorCode: "config_changed", error: "The settings of this team knowledge were changed outside Bonzai. Updating stopped; choose Repair." } },
   // Something like a password in Mijn agent's notes: the card offers "Vraag de agent" (A67, G10).
   geheim: {
     on: "personal",
     patch: {
       state: "error", remote: "git@gitlab.com:bonzai-demo/mijn-agent.git", fixInNotes: true, errorCode: "secret",
       errorData: { secrets: [{ path: "30 Resources/Klantmails.md" }] },
-      error: "Niet gedeeld: 30 Resources/Klantmails.md (een sleutel, regel 4) lijkt een wachtwoord of sleutel te bevatten. Haal het weg en probeer opnieuw.",
+      error: "Not shared: 30 Resources/Klantmails.md (line 4) seems to contain a password or key. Remove it and try again.",
     },
   },
   // A server that presents itself with another key (G96): `sleutel` for the team knowledge of "Offertes 2026",
@@ -357,7 +358,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
 
   const brain = (projectId: string) => {
     const found = state.brains[projectId];
-    if (!found) throw new BackendError("brain_not_found", "Dit project is geen brein.", 404);
+    if (!found) throw serverError("brain_not_found", 404);
     return found;
   };
   const view = (projectId: string): BrainStatus => {
@@ -372,7 +373,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   /** Sharing, resolving, restoring and linking are for the personal brain; a shared layer only receives (409, like the server). */
   const personalOnly = (projectId: string) => {
     const found = brain(projectId);
-    if (found.kind === "shared") throw new BackendError("receive_only", copy.brain.shared.receiveOnly, 409);
+    if (found.kind === "shared") throw serverError("receive_only", 409);
     return found;
   };
   const sshUrl = (url: string) => url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git");
@@ -534,12 +535,12 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(700);
       const name = url.replace(/\.git$/, "").split(/[/:]/).filter(Boolean).at(-1) ?? "";
       if (!/^(https?:\/\/|git@|ssh:\/\/)/.test(url.trim()) || !name) return { ok: false, sshUrl: null, name: null, problem: "link", message: "", host: null };
-      if (url.includes("geen-toegang")) return { ok: false, sshUrl: url, name, problem: "no_access", message: "Je account heeft geen toegang tot dit brein. Vraag de beheerder je toe te voegen, of controleer of je SSH-sleutel bij je account staat.", host: null };
+      if (url.includes("geen-toegang")) return { ok: false, sshUrl: url, name, problem: "no_access", message: "Your account has no access to this team knowledge. Ask your admin to add you.", host: null };
       // A server that presents itself with another key than BonzaiWork knows: no way to confirm it while adding (G96).
       if (url.includes("veranderd")) return { ok: false, sshUrl: url, name, problem: "host_changed", message: "De server meldt zich anders dan eerst.", host: null };
-      if (url.includes("vergrendeld")) return { ok: false, sshUrl: url, name, problem: "key_locked", message: "Je SSH-sleutel is vergrendeld. Ontgrendel hem in je sleutelhanger of voeg hem toe met ssh-add.", host: null };
+      if (url.includes("vergrendeld")) return { ok: false, sshUrl: url, name, problem: "key_locked", message: "Your access to the team server is locked on this computer. Ask your admin to unlock it.", host: null };
       if (!/gitlab\.com|github\.com/.test(url) && !state.verified[`host:${url.split("/")[2] ?? url}`]) {
-        return { ok: false, sshUrl: url, name, problem: "host_unknown", message: "De server van dit brein is nog onbekend. Controleer de vingerafdruk en bevestig hem.", host: { name: url.split("/")[2] ?? url, fingerprints: ["256 SHA256:Gm8Kp2c7yQ0iXv1sTbL4N9dWfE3hJ6aR5uZoP8qYwC0 (ED25519)"] } };
+        return { ok: false, sshUrl: url, name, problem: "host_unknown", message: "The team server is not known on this computer yet. Check its code and confirm it.", host: { name: url.split("/")[2] ?? url, fingerprints: ["256 SHA256:Gm8Kp2c7yQ0iXv1sTbL4N9dWfE3hJ6aR5uZoP8qYwC0 (ED25519)"] } };
       }
       return { ok: true, sshUrl: url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git"), name, empty: /leeg|nieuw/i.test(url) };
     },
@@ -576,12 +577,12 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       const project = input.projectPath(projectId);
       const personal = listedPersonal();
-      if (project === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet meer.", 404);
-      if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
-      if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
+      if (project === null) throw serverError("workspace_not_found", 404);
+      if (!personal) throw serverError("personal_missing", 409);
+      if (hasLayer(projectId)) throw serverError("already_shared", 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
       if (projectFolder(projectId) === null) {
-        throw new BackendError("not_a_project_folder", copy.brain.shared.notAProjectFolder, 409);
+        throw serverError("not_a_project_folder", 409);
       }
       // One fetch at a time per project: asking again joins the one that runs.
       const going = running.get(projectId);
@@ -596,7 +597,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       for (;;) {
         signal?.throwIfAborted();
         const job = jobs.get(jobId);
-        if (!job) throw new BackendError("job_not_found", copy.brain.shared.problems.sentences.interrupted, 404);
+        if (!job) throw serverError("job_not_found", 404);
         if (job.state !== "running") return { state: job.state, problem: job.problem, error: job.error, status: job.status ? structuredClone(job.status) : null };
         await later(200);
       }
@@ -605,9 +606,9 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later();
       // Like the server: one personal brain, and registering the one that is already it changes nothing.
       if (listedPersonal() === projectId) return view(projectId);
-      if (listedPersonal()) throw new BackendError("personal_exists", "Je hebt al een persoonlijk brein.", 409);
+      if (listedPersonal()) throw serverError("personal_exists", 409);
       const path = input.projectPath(projectId);
-      if (path === null) throw new BackendError("workspace_not_found", "Dit project bestaat niet.", 404);
+      if (path === null) throw serverError("workspace_not_found", 404);
       state.brains[projectId] = base(Date.now(), path, "personal", null);
       state.history[projectId] = [{ commit: "0a1b2c3", author: state.author?.name ?? "Jij", at: Date.now(), title: "Begin geschiedenis", chatId: null, files: [], created: [], mine: true, kind: null }];
       save();
@@ -666,7 +667,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (folder === null) return structuredClone(state.history[projectId] ?? []);
       if (layer === "own") {
         const personal = listedPersonal();
-        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        if (!personal) throw serverError("personal_missing", 409);
         return ownHistory(structuredClone(state.history[personal] ?? []), folder);
       }
       if (!hasLayer(projectId)) throw new BackendError("not_shared", copy.team.errors.no_layer, 409);
@@ -706,7 +707,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     async restoreShared(projectId, restore) {
       await later(SHARE_MS);
-      if (!restore.commit || !restore.path || !restore.seen) throw new BackendError("invalid_body", copy.errors.generic, 400);
+      if (!restore.commit || !restore.path || !restore.seen) throw serverError("invalid_body", 400);
       if (!hasLayer(projectId)) throw new BackendError("not_shared", copy.team.errors.no_layer, 409);
       const history = state.history[projectId] ?? [];
       const refused = restoreRefusal(history, restore) ?? restoreSwitchError(input.search);
@@ -761,7 +762,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     dreaming: async () => dreamingView(),
     async setDreaming(enabled) {
       await later();
-      if (switchState === "dromen-slot") throw new BackendError("dreaming_killed", "Dromen is uitgezet voor deze installatie.", 409);
+      if (switchState === "dromen-slot") throw serverError("dreaming_killed", 409);
       state.dreaming = { enabled, coveredUntil: state.dreaming?.coveredUntil ?? null };
       save();
       return dreamingView();
@@ -775,16 +776,16 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(150);
       settleShares();
       const found = state.shares.find((share) => share.id === shareId);
-      if (!found) throw new BackendError("proposal_not_found", copy.brain.proposal.gone, 404);
+      if (!found) throw serverError("proposal_not_found", 404);
       // Rejecting is allowed while it is open or waiting for a connection; nothing else can still be decided.
-      if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw new BackendError("share_decided", copy.share.errors.decided, 409);
-      if (versionOf(found) !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
+      if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw serverError("share_decided", 409);
+      if (versionOf(found) !== version) throw serverError("share_changed", 409);
       if (decision === "reject") {
         state.shares = state.shares.filter((share) => share.id !== shareId);
         save();
         return { ...viewShare(found), state: "rejected", notes: [], outcome: null };
       }
-      if (!state.author) throw new BackendError("author_missing", copy.errors.server.author_missing, 409);
+      if (!state.author) throw serverError("author_missing", 409);
       found.state = "sharing";
       save();
       await later(SHARE_MS);
@@ -815,7 +816,8 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       return viewShare(found);
     },
     offerShare(projectId, chatId, offer) {
-      if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "Dit project heeft geen gedeelde laag. Zeg de gebruiker dat hij er een kan toevoegen op het tabblad Brein.", 409);
+      // The tool's answer to the agent (as packages/bonzaiwork-harness gives it), not a sentence for the person: not copy.
+      if (!hasLayer(projectId)) throw new BackendError("no_shared_layer", "This project has no team knowledge. Tell the user they can add it in the project settings.", 409);
       // A line the team's file already has is not added again: a second share from the same chat leaves the Index as it is (U7).
       const notes = offer.notes.flatMap((note): ShareNote[] => {
         const previous = layerText(projectId, note.path);

@@ -1,5 +1,6 @@
 import { useRecordings } from "~/backend/queries";
 import type { Recording } from "~/backend/types";
+import { formatDuration } from "~/lib/format";
 
 /**
  * Opnames (spec §10.4): pure helpers for the list, the detail and the sidebar badge, plus the
@@ -69,13 +70,9 @@ export function formatClock(seconds: number): string {
   return hours ? `${hours}:${two(minutes)}:${two(rest)}` : `${two(minutes)}:${two(rest)}`;
 }
 
-/** The length of a recording in the meta line: "42 min", "1 u 5 min", "1 u"; under a minute "1 min". */
+/** The length of a meeting in the meta line, in whole minutes and the app's duration words: "42m", "1h 5m", "1h"; under a minute "1m". */
 export function formatRecordingLength(seconds: number): string {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours} u ${rest} min` : `${hours} u`;
+  return formatDuration(Math.max(1, Math.round(seconds / 60)) * 60_000);
 }
 
 /** Recordings whose report is ready but not checked yet: the badge on "Opnames" in the sidebar. */

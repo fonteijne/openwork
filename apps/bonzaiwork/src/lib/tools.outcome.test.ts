@@ -69,8 +69,8 @@ describe("a patch", () => {
 
   it("names the files of the patch", () => {
     expect(patchFiles(`*** Begin Patch\n*** Add File: a.md\n+x\n*** Update File: b.md\n*** Move to: c.md\n*** Delete File: d.md\n*** End Patch`)).toEqual(["a.md", "b.md", "c.md", "d.md"]);
-    expect(describeTool(worked)).toMatchObject({ verb: "Wijzigde", object: "native-mcp.md", code: true });
-    expect(describeTool(tool({ tool: "apply_patch", input: { patchText: "*** Update File: a.md\n*** Update File: b.md" } }))).toMatchObject({ object: "2 bestanden", code: false });
+    expect(describeTool(worked)).toMatchObject({ verb: "Changed", object: "native-mcp.md", code: true });
+    expect(describeTool(tool({ tool: "apply_patch", input: { patchText: "*** Update File: a.md\n*** Update File: b.md" } }))).toMatchObject({ object: "2 files", code: false });
   });
 
   it("counts a patch that worked as a changed file", () => {

@@ -1,5 +1,10 @@
 # Implementatieplan: voorkeursmodellen in projectinstellingen
 
+> **Vervangen op 18 december 2026.** Een project beperkt de modellen van zijn key niet meer: elk project heeft alle
+> modellen van zijn key, en de lijsten die projecten hadden, zijn één keer gewist. De voorkeursmodellen zijn nu de
+> modellen met een ster, tot de gebruiker er zelf één zet; nieuwe projecten starten op Auto · Executor. Zie README
+> (M1) en [`ui-v3.md`](./ui-v3.md) (V3-8). Dit plan blijft staan als geschiedenis.
+
 Issue: [fonteijne/openwork#7](https://github.com/fonteijne/openwork/issues/7) · Stand: gebouwd op 2026-10-30 (zie "Wat er afwijkt van het plan" onderaan).
 
 ## Doel

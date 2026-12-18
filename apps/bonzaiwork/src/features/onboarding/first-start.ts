@@ -1,8 +1,9 @@
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { PERSONAL_PROJECT_NAME } from "@bonzaiwork/policy";
 
-import { keys, newProjectModels, useStatus } from "~/backend/queries";
-import { BackendError, type Backend, type Project } from "~/backend/types";
+import { keys, startModel, useStatus } from "~/backend/queries";
+import { BackendError, type Backend, type ModelChoice, type Project } from "~/backend/types";
 import { useBackend } from "~/backend/context";
 import { copy } from "~/copy";
 
@@ -18,22 +19,23 @@ import { useProjectDraft } from "../projects/project-form";
  * Returns the project id of the personal brain. It links no key: the caller does, because the key
  * is the person's to type once.
  */
-export async function ensurePersonalBrain(backend: Backend, allowedModels: string[] | null): Promise<string> {
+export async function ensurePersonalBrain(backend: Backend, defaultModel: ModelChoice | null): Promise<string> {
   const { brains } = await backend.brains.list();
   const existing = brains.find((brain) => brain.status.kind === "personal");
   if (existing) return existing.projectId;
   const projects = await backend.projects.list();
   const known = new Set(brains.map((brain) => brain.projectId));
-  const leftover = projects.find((project) => project.name === copy.brain.personalName && project.archivedAt === null && !known.has(project.id));
+  const leftover = projects.find((project) => project.name === PERSONAL_PROJECT_NAME && project.archivedAt === null && !known.has(project.id));
   try {
     const project =
       leftover ??
       (await backend.projects.createPersonal({
-        name: copy.brain.personalName,
+        // The stored name stays Dutch (data); the app shows it as copy.brain.personalName.
+        name: PERSONAL_PROJECT_NAME,
         color: "violet",
         icon: "lightbulb",
-        // Like every new project: the preferred models only.
-        allowedModels,
+        // Like every new project: Auto · Executor when the key offers the four.
+        defaultModel,
       }));
     await backend.brains.register(project.id);
     return project.id;
@@ -75,7 +77,7 @@ export function useFirstStart() {
   // Only with the brains: the screen does not start without them (onboarding.tsx).
   const run = async (): Promise<Project | null> => {
     // The first project is a werkmap in Mijn agent, so the personal brain comes first.
-    const project = await draft.create({ requireKey: true, before: async () => [await ensurePersonalBrain(backend, newProjectModels(status.data))] });
+    const project = await draft.create({ requireKey: true, before: async () => [await ensurePersonalBrain(backend, startModel(status.data, null))] });
     if (!project) return null;
     // The list the gate reads, after the projects it counts.
     await client.invalidateQueries({ queryKey: keys.brains });

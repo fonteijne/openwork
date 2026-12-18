@@ -14,9 +14,10 @@ export type RadioCardItem<V extends string> = {
 };
 
 /**
- * Options as hairline rows (DESIGN.md S1: flat, no card-in-card), for the question card and
- * settings choices. Base UI RadioGroup gives one tab stop, ←/↑/→/↓ and `aria-checked`; the
- * checked row shows a filled radio in the primary color, the rest a hairline ring.
+ * Options as the design system's ClarifyCard rows (design-system/components/ClarifyCard): bordered 9px rows
+ * on the canvas with a 16px radio; the chosen row is calm (a blue hairline and a 3% tint) so the card's one
+ * primary button stays the loudest thing. Base UI RadioGroup gives one tab stop, the arrow keys and
+ * `aria-checked`. Also for settings choices.
  */
 export function RadioCards<V extends string>(props: {
   value: V | null;
@@ -36,25 +37,23 @@ export function RadioCards<V extends string>(props: {
       }}
       aria-label={props.label}
       disabled={props.disabled}
-      className={cn("flex flex-col", props.className)}
+      className={cn("flex flex-col gap-[7px]", props.className)}
     >
       {props.items.map((item) => (
         <Radio.Root
           key={item.value}
           value={item.value}
           disabled={item.disabled}
-          className="group flex min-h-11 select-none items-center gap-3 border-b border-border px-1.5 py-2 text-start outline-none transition-colors duration-100 last:border-b-0 hover:bg-hover focus-visible:rounded-lg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 pointer-coarse:min-h-12 [&_svg]:size-4 [&_svg]:shrink-0"
+          className="group flex min-h-11 select-none items-start gap-2.5 rounded-row border border-control-line bg-canvas px-[13px] py-2.5 text-start outline-none transition-[border-color,background-color] duration-[140ms] hover:border-hover-line hover:bg-source-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[checked]:border-accent/45 data-[checked]:bg-accent/3 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 pointer-coarse:min-h-12 [&_svg]:size-4 [&_svg]:shrink-0"
         >
           <span
             aria-hidden="true"
-            className="flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-input transition-[background-color,box-shadow] duration-100 group-data-[checked]:bg-primary group-data-[checked]:ring-primary"
-          >
-            <Radio.Indicator className="size-1.5 rounded-full bg-primary-foreground" />
-          </span>
-          {item.icon ? <span className="text-muted-foreground">{item.icon}</span> : null}
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-medium text-foreground group-data-[checked]:font-semibold">{item.label}</span>
-            {item.hint ? <span className="text-xs text-muted-foreground">{item.hint}</span> : null}
+            className="mt-0.5 flex size-4 shrink-0 rounded-full border-[1.5px] border-ink/28 bg-canvas transition-[background-color,border-color,box-shadow] duration-100 group-data-[checked]:border-accent group-data-[checked]:bg-accent group-data-[checked]:shadow-[inset_0_0_0_3px_var(--ds-bg-canvas)]"
+          />
+          {item.icon ? <span className="mt-0.5 text-ink-muted">{item.icon}</span> : null}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-[7px] text-[13.5px] font-semibold text-ink">{item.label}</span>
+            {item.hint ? <span className="text-[12.5px] leading-[1.45] text-ink-muted">{item.hint}</span> : null}
           </span>
         </Radio.Root>
       ))}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, FileText, Folder, Repeat, User, Users } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { startModel, useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useStatus } from "~/backend/queries";
+import { useAttention, useBrains, useComposerEntries, usePersonalBrain, useProjectFiles, useRoutines, useSessionAgent, useStatus } from "~/backend/queries";
 import type { AttentionItem, Chat, Message, Project, ProjectFile } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { StatusChip } from "~/components/ui/chip";
@@ -17,7 +17,7 @@ import { href } from "~/lib/router";
 import { chord, FOCUS_COMPOSER_EVENT, focusComposer } from "~/lib/shortcuts";
 import { SMALL_UP, useMediaQuery } from "~/lib/use-media";
 
-import { isShareCommand, methodName } from "../brain/harness-model";
+import { isShareCommand, methodAbout, methodName } from "../brain/harness-model";
 import { AttentionCard } from "../home/attention-cards";
 import { attentionKey, attentionProjectId } from "../home/model";
 import { PROJECT_COLUMN, visibilityLabel } from "../project/frame";
@@ -29,7 +29,7 @@ import { SessionList } from "./chat-list";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { documentTypeLabel } from "./document-panel";
 import { useOpenProjectFile } from "./file-link";
-import { useStartSession } from "./first-message";
+import { useStartModel, useStartSession } from "./first-message";
 import { documentTitle, isMarkdownPath } from "./session-model";
 import { useFileContent } from "./sidecar";
 import { useShareCommand } from "./share-command";
@@ -279,7 +279,7 @@ function Suggestions(props: { project: Project; onPick: (text: string) => void }
   return (
     <>
       {commands.map((command) => (
-        <Button key={command.name} variant="outline" className="h-10 rounded-full px-4 text-base" title={command.description ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
+        <Button key={command.name} variant="outline" className="h-10 rounded-full px-4 text-base" title={methodAbout(command.name, command.description) ?? undefined} onClick={() => props.onPick(`/${command.name} `)}>
           {methodName(command.name)}
         </Button>
       ))}
@@ -300,9 +300,9 @@ function ContinueLink(props: { project: Project; chat: Chat; question: string })
       title={text.continue.title(title)}
       data-testid="work-suggestions"
     >
-      <ArrowRight className="mt-1 size-4 shrink-0 text-electric-11" strokeWidth={1.5} aria-hidden="true" />
+      <ArrowRight className="mt-1 size-4 shrink-0 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
       <span className="min-w-0">
-        <span className="font-semibold text-electric-11 group-hover:underline group-hover:underline-offset-4">{text.continue.label}</span> <span className="text-muted-foreground">{props.question}</span>
+        <span className="font-semibold text-foreground group-hover:underline group-hover:underline-offset-4">{text.continue.label}</span> <span className="text-muted-foreground">{props.question}</span>
       </span>
     </a>
   );
@@ -324,6 +324,7 @@ function ProjectPills(props: { project: Project; personal: boolean; extra?: Reac
     <div className="mt-5 flex flex-wrap items-center gap-2.5" aria-label={text.pills.label} role="group">
       <ProjectSwitcher
         project={project}
+        anchor="pill"
         trigger={
           <button type="button" className={PILL} aria-label={text.pills.project(project.name)} title={text.band.switcherTitle(chord("switchProject"))} data-testid="project-pill">
             <Folder strokeWidth={1.5} aria-hidden="true" />
@@ -369,20 +370,15 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   const chats = useProjectState((state) => state.chats);
   const composer = useRef<ComposerHandle>(null);
   const composerBox = useRef<HTMLDivElement>(null);
-  const [model, setModel] = useState<string | null>(null);
-  const [agent, setAgent] = useState<string | null>(null);
   const smallUp = useMediaQuery(SMALL_UP);
   const startSession = useStartSession();
   const { project } = props;
-  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the picker can still change it.
-  const backend = useBackend();
-  const personal = usePersonalBrain();
-  const brainAgent = backend.capabilities.harness && personal?.projectId === project.id;
-  useEffect(() => {
-    if (brainAgent) setAgent((current) => current ?? "agent");
-  }, [brainAgent]);
+  const start = useStartModel(project);
+  const agent = useSessionAgent(project.id);
+  const personal = usePersonalBrain()?.projectId === project.id;
   const blocked = chatBlocked(status.data, project);
-  const effectiveModel = model ?? startModel(status.data, project);
+  const attention = useAttention();
+  const arrived = useRef(false);
 
   useEffect(() => {
     const focus = () => composer.current?.focus();
@@ -390,12 +386,15 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
     return () => window.removeEventListener(FOCUS_COMPOSER_EVENT, focus);
   }, []);
 
-  // The page opens at its top: the band and the project's open decisions (the focal card, T4) stay
-  // in view, so the composer takes focus without scrolling.
+  // On arrival the composer takes focus, without scrolling, unless a decision of this project waits above it: that
+  // card is the focal element then (P7, T4). Decided once, when the decisions are known; a later ⌘L or "/" focuses
+  // through the handle.
   useEffect(() => {
-    if (smallUp && window.matchMedia("(pointer: fine)").matches) composerBox.current?.querySelector("textarea")?.focus({ preventScroll: true });
-    // On arrival only; a later ⌘L or "/" focuses through the handle.
-  }, []);
+    if (arrived.current || attention.isPending) return;
+    arrived.current = true;
+    const waiting = (attention.data ?? []).some((item) => attentionProjectId(item) === project.id);
+    if (!waiting && smallUp && window.matchMedia("(pointer: fine)").matches) composerBox.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  }, [attention.isPending, attention.data, project.id, smallUp]);
 
   const newest = useMemo(
     () =>
@@ -408,7 +407,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   // The session is the object the person asked for: it opens with the message already sent (P11);
   // a send that fails keeps the words in that session's composer. The shell opens its tab.
   const submit = (input: ComposerSubmit): Promise<boolean> =>
-    effectiveModel ? startSession(project, { text: input.text, model: effectiveModel, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
+    start.model ? startSession(project, { text: input.text, model: start.model, agent, attachments: input.attachments, command: input.command, skills: input.skills }, { fromComposer: true }) : Promise.resolve(false);
 
   const composerNode = (
     <Composer
@@ -416,10 +415,9 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
       project={project}
       chatId={null}
       running={false}
-      model={effectiveModel}
-      onModelChange={setModel}
-      agent={agent}
-      onAgentChange={setAgent}
+      model={start.model}
+      models={start.models}
+      onModelChange={start.choose}
       onSubmit={submit}
       onStop={() => {}}
       blocked={blocked}
@@ -436,7 +434,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
   return (
     <div className="flex h-full min-h-0 flex-col" aria-label={text.sessions.label}>
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className={cn(PROJECT_COLUMN, "pt-4 pb-16 sm:pt-6")}>
+        <div className={cn(PROJECT_COLUMN, "pb-16")}>
           {props.band}
           <ProjectAttention project={project} />
           {smallUp ? (
@@ -444,7 +442,7 @@ export function ProjectHome(props: { project: Project; band: ReactNode; tabs: Re
               {composerNode}
             </div>
           ) : null}
-          <ProjectPills project={project} personal={brainAgent || personal?.projectId === project.id} extra={smallUp ? suggestions : null} />
+          <ProjectPills project={project} personal={personal} extra={smallUp ? suggestions : null} />
           {continueLink}
           <RecentDocuments project={project} />
           <div className="mt-10">{props.tabs}</div>

@@ -167,7 +167,6 @@ describe("de deelkaart in de chat", { timeout: 30_000 }, () => {
 });
 
 const buttonNamed = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim().startsWith(label)) ?? null;
-const tab = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((entry) => entry.textContent?.startsWith(label)) ?? null;
 async function press(target: HTMLElement | null) {
   if (!target) throw new Error("niets om op te klikken");
   await act(async () => {
@@ -176,21 +175,7 @@ async function press(target: HTMLElement | null) {
   await settle();
 }
 
-describe("Antwoord en Bronnen houden de kaart vast (V4)", { timeout: 30_000 }, () => {
-  it("Antwoord → Bronnen → Antwoord: wat uitgeklapt was blijft open en de kaart wacht niet opnieuw", async () => {
-    await render([open({ notes: [LONG] })]);
-    await until(() => card() !== null);
-    await settle(CHANGE_WAIT_MS + 50);
-    await press(buttonNamed(copy.share.showAll));
-    expect(buttonNamed(copy.share.share)?.disabled).toBe(false);
-    await press(tab(copy.ui2.session.tabs.sources));
-    await press(tab(copy.ui2.session.tabs.answer));
-    expect(card()).not.toBeNull();
-    expect(document.querySelector('[data-collapsed="true"]')).toBeNull();
-    // Geen nieuwe wachttijd: de kaart is dezelfde, met hetzelfde voorstel.
-    expect(buttonNamed(copy.share.share)?.disabled).toBe(false);
-  });
-
+describe("een chat met een open voorstel (V4)", { timeout: 30_000 }, () => {
   for (const [order, timing] of [["het voorstel eerst", { messagesAfter: 600 }], ["de berichten eerst", { sharesAfter: 600 }]] as const) {
     it(`een chat met een open voorstel opent bij de bovenkant van de kaart, met ${order}`, async () => {
       const rect = layout();
@@ -204,47 +189,6 @@ describe("Antwoord en Bronnen houden de kaart vast (V4)", { timeout: 30_000 }, (
       }
     });
   }
-});
-
-describe("een open voorstel onder Bronnen (V3)", { timeout: 30_000 }, () => {
-  const waiting = () => document.querySelector<HTMLElement>('[data-testid="share-pending"]');
-
-  it("zegt in de dock dat er een voorstel wacht, en de knop brengt naar Antwoord en de bovenkant van de kaart", async () => {
-    const rect = layout();
-    try {
-      await render([open()]);
-      await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
-      // In Antwoord staat de kaart zelf: geen regel in de dock.
-      expect(waiting()).toBeNull();
-      await press(tab(copy.ui2.session.tabs.sources));
-      expect(waiting()?.textContent).toContain(copy.share.pending("Overleg over Alfa"));
-      expect(document.querySelector('[data-testid="composer-dock"]')?.contains(waiting())).toBe(true);
-      // Eén kaart, niet een tweede in de dock.
-      expect(document.querySelectorAll('[data-testid="share-card"]')).toHaveLength(1);
-      scroller()?.scrollTo({ top: 0 });
-      await press(buttonNamed(copy.share.review));
-      expect(tab(copy.ui2.session.tabs.answer)?.getAttribute("aria-selected")).toBe("true");
-      expect(waiting()).toBeNull();
-      expect(scroller()?.scrollTop).toBe(900 - 100 - 32);
-    } finally {
-      rect.mockRestore();
-    }
-  });
-
-  it("bij een voorstel dat bezig is met delen staat er niets in de dock: er valt niets te beslissen (Y11)", async () => {
-    await render([open({ state: "sharing" })]);
-    await until(() => card() !== null && document.querySelector('[data-role="user"]') !== null);
-    await press(tab(copy.ui2.session.tabs.sources));
-    expect(waiting()).toBeNull();
-    expect(buttonNamed(copy.share.review)).toBeNull();
-  });
-
-  it("zonder voorstel staat er niets in de dock", async () => {
-    await render([]);
-    await until(() => document.querySelector('[data-role="user"]') !== null);
-    await press(tab(copy.ui2.session.tabs.sources));
-    expect(waiting()).toBeNull();
-  });
 });
 
 describe("de regel over een deelpoging na terugdraaien (V5)", { timeout: 30_000 }, () => {
@@ -381,37 +325,25 @@ describe("waar de chat staat (Y3, Y4, Y5)", { timeout: 30_000 }, () => {
     }
   });
 
-  it("terug naar Antwoord na een voorstel dat onder Bronnen kwam en weer verdween: bij de laatste vraag, niet bovenaan (Y4)", async () => {
+  it("een afgeronde chat zonder voorstel opent bij de laatste vraag (Y4)", async () => {
     const rect = scrollingPage();
     try {
-      const shares: ShareProposal[] = [];
-      const { refreshShares } = await render(shares);
+      await render([]);
       await answerReady();
       await settle(200);
-      expect(scroller()?.scrollTop).toBe(AT_QUESTION);
-      await press(tab(copy.ui2.session.tabs.sources));
-      shares.push(open());
-      await refreshShares();
-      // Elders beslist: de kaart is weer weg voordat de persoon terugkomt.
-      shares.length = 0;
-      await refreshShares();
-      await press(tab(copy.ui2.session.tabs.answer));
-      await settle(100);
-      expect(card()).toBeNull();
       expect(scroller()?.scrollTop).toBe(AT_QUESTION);
     } finally {
       rect.mockRestore();
     }
   });
 
-  it("een vraag vanuit Bronnen wordt in Antwoord gevolgd, ook als er net een voorstel kwam (Y5)", async () => {
+  it("een vraag wordt gevolgd, ook als er net een voorstel kwam (Y5)", async () => {
     const rect = scrollingPage();
     try {
       const shares: ShareProposal[] = [];
       const { refreshShares } = await render(shares);
       await answerReady();
       await settle(200);
-      await press(tab(copy.ui2.session.tabs.sources));
       shares.push(open());
       await refreshShares();
       const input = document.querySelector<HTMLTextAreaElement>('[data-testid="composer-input"]');
@@ -422,9 +354,7 @@ describe("waar de chat staat (Y3, Y4, Y5)", { timeout: 30_000 }, () => {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await press(document.querySelector<HTMLElement>('[data-testid="composer-send"]'));
-      await until(() => tab(copy.ui2.session.tabs.answer)?.getAttribute("aria-selected") === "true");
-      await settle(200);
-      expect(scroller()?.scrollTop).toBe(END);
+      await until(() => scroller()?.scrollTop === END, 3000);
     } finally {
       rect.mockRestore();
     }
@@ -439,9 +369,10 @@ describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_0
       await answerReady();
       await settle(200);
       await act(async () => {
-        await backend.chats.send("p-offertes", CHAT, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+        await backend.chats.send("p-offertes", CHAT, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command: "delen", skills: [] });
       });
-      await until(() => document.querySelector('[data-testid="composer-dock"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);
+      // The question of /delen stands in the conversation, at the end of its reply.
+      await until(() => document.querySelector('[data-testid="chat-messages"] [data-testid="question-card"]')?.textContent?.includes("Wat gaat er naar het team") ?? false);
       const [question] = await backend.interactions.questions("p-offertes", CHAT);
       if (!question) throw new Error("geen vraag");
       await act(async () => {
@@ -457,55 +388,15 @@ describe("de kaart na het antwoord op de vraag van /delen (U1)", { timeout: 30_0
   });
 });
 
-describe("de wachttijd en de focus bij Bekijken en beslissen (Y1, Y2)", { timeout: 30_000 }, () => {
-  const share = () => buttonNamed(copy.share.share);
-
-  it("de wachttijd loopt niet terwijl de kaart onder Bronnen verborgen is: hij begint als de kaart in beeld komt (Y1)", async () => {
-    await render([open()]);
-    await until(() => card() !== null);
-    await answerReady();
-    // Binnen de wachttijd naar Bronnen, en daar langer wachten dan de wachttijd.
-    await press(tab(copy.ui2.session.tabs.sources));
-    await settle(CHANGE_WAIT_MS + 200);
-    await press(buttonNamed(copy.share.review));
-    expect(share()?.disabled).toBe(true);
-    await settle(CHANGE_WAIT_MS + 100);
-    expect(share()?.disabled).toBe(false);
-  });
-
-  it("een gewijzigd voorstel dat binnenkomt terwijl Bronnen open staat, wacht pas als de kaart in beeld is (Y1)", async () => {
-    const shares = [open()];
-    const { refreshShares } = await render(shares);
-    await until(() => card() !== null);
-    await answerReady();
-    await settle(CHANGE_WAIT_MS + 100);
-    expect(share()?.disabled).toBe(false);
-    await press(tab(copy.ui2.session.tabs.sources));
-    shares[0] = open({ version: "v2", title: "Overleg over Alfa, aangepast" });
-    await refreshShares();
-    await settle(CHANGE_WAIT_MS + 200);
-    await press(buttonNamed(copy.share.review));
-    expect(document.querySelector('[data-testid="share-changed"]')).not.toBeNull();
-    expect(share()?.disabled).toBe(true);
-    await settle(CHANGE_WAIT_MS + 100);
-    expect(share()?.disabled).toBe(false);
-  });
-
-  it("Bekijken en beslissen zet de focus op de kop van de kaart, zonder te scrollen; anders neemt de kaart geen focus (Y2)", async () => {
+describe("de focus bij het openen (Y2)", { timeout: 30_000 }, () => {
+  it("bij het openen van de chat neemt de kaart de focus niet", async () => {
     const rect = scrollingPage();
     try {
       await render([open()]);
       await until(() => card() !== null);
       await answerReady();
       await settle(200);
-      // Bij het openen van de chat steelt de kaart de focus niet.
       expect(card()?.contains(document.activeElement)).toBe(false);
-      await press(tab(copy.ui2.session.tabs.sources));
-      await press(buttonNamed(copy.share.review));
-      const heading = card()?.querySelector("[data-share-heading]");
-      expect(heading).not.toBeNull();
-      expect(document.activeElement).toBe(heading);
-      expect(heading?.getAttribute("tabindex")).toBe("-1");
       expect(scroller()?.scrollTop).toBe(AT_CARD);
     } finally {
       rect.mockRestore();
@@ -623,19 +514,40 @@ describe("de kaart en het scrollen, in randgevallen (A52)", { timeout: 30_000 },
     }
   });
 
-  it("Bekijken en beslissen, en de kaart verdwijnt daarna: de focus gaat naar het invoerveld, niet naar de pagina", async () => {
+  it("de focus staat in de kaart en de kaart verdwijnt: de focus gaat naar het invoerveld, niet naar de pagina", async () => {
     const shares: ShareProposal[] = [open()];
     const { refreshShares } = await render(shares);
     await until(() => card() !== null);
     await answerReady();
-    await press(tab(copy.ui2.session.tabs.sources));
-    await press(buttonNamed(copy.share.review));
-    expect(document.activeElement).toBe(card()?.querySelector("[data-share-heading]"));
+    const inside = card()?.querySelector<HTMLElement>("[data-share-heading]");
+    await act(async () => {
+      inside?.focus();
+    });
+    expect(document.activeElement).toBe(inside);
     // Decided elsewhere: the card goes, with the focus on it.
     shares.length = 0;
     await refreshShares();
     await settle(100);
     expect(card()).toBeNull();
     expect(document.activeElement).toBe(document.querySelector('[data-testid="composer-input"]'));
+  });
+});
+
+describe("a decision stays beside its turn, with a way back (ui-v3 V3-9)", { timeout: 30_000 }, () => {
+  it("after a denial, Review again asks the agent to ask again, as a follow-up message", async () => {
+    const { show, backend } = await render(null);
+    const send = vi.spyOn(backend.chats, "send");
+    await show("c-index");
+    await until(() => document.querySelector('[data-testid="permission-card"]') !== null);
+    const deny = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="permission-card"] button')].find((button) => button.textContent === copy.attention.permission.deny) ?? null;
+    await press(deny);
+    await until(() => document.querySelector('[data-testid="decision-line"]') !== null);
+    const line = document.querySelector<HTMLElement>('[data-testid="decision-line"]');
+    expect(line?.dataset.kind).toBe("denied");
+    expect(line?.textContent).toContain(copy.chat.turn.deniedLine("Change files prijslijst-2027.md"));
+    await until(() => !(line?.querySelector("button")?.disabled ?? true));
+    await press(line?.querySelector<HTMLButtonElement>("button") ?? null);
+    await until(() => send.mock.calls.length > 0);
+    expect(send.mock.calls[0]?.[2].text).toBe(copy.chat.turn.reviewAgainPrompt("Change files prijslijst-2027.md"));
   });
 });

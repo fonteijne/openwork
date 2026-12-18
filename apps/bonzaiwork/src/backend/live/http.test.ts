@@ -24,7 +24,7 @@ async function failure(path: string): Promise<BackendError> {
 describe("server errors", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("says known codes in Dutch and keeps the server's sentence aside", async () => {
+  it("says known codes in English and keeps the server's sentence aside", async () => {
     serverReplies(503, { code: "mcp_tools_not_ready", message: "This connection is saved, but its tools are not ready yet. Retry." });
     const error = await failure("/workspace/w/mcp");
     expect(error.code).toBe("mcp_tools_not_ready");
@@ -36,7 +36,7 @@ describe("server errors", () => {
   it("never shows an unknown code's English sentence", async () => {
     serverReplies(409, { code: "drive_conflict", message: "The Drive file changed" });
     const error = await failure("/x");
-    expect(error.message).toBe("De lokale server weigerde dit verzoek (fout 409).");
+    expect(error.message).toBe("The local server refused this request (error 409).");
   });
 
   it("says brain codes in Dutch; a sentence written by the server only for a code the app does not know (B1.2)", async () => {

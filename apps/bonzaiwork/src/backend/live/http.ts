@@ -1,6 +1,7 @@
 import { copy } from "~/copy";
-import { pick } from "~/lib/pick";
 
+import { sentenceFor } from "../errors";
+import { serverError } from "../errors";
 import { BackendError } from "../types";
 
 import { str } from "./read";
@@ -31,35 +32,11 @@ export function headers(connection: Connection, options: { host?: boolean; json?
   const result = new Headers({ Accept: "application/json" });
   result.set("Authorization", `Bearer ${connection.token}`);
   if (connection.hostToken) result.set("X-OpenWork-Host-Token", connection.hostToken);
-  else if (options.host) throw new BackendError("read_only", copy.errors.server.read_only, 403);
+  else if (options.host) throw serverError("read_only", 403);
   if (options.json) result.set("Content-Type", "application/json");
   return result;
 }
 
-/**
- * The app's own sentence per code (B1.1): the general ones in `copy.errors.server`, the ones that belong to a
- * screen in that screen's copy. The server's sentence (`userMessage`, then `message`) stays on `detail`, for
- * behind "Technische details", and is only shown for a code the app does not know (B1.2). One sentence per code,
- * on every route: the sentences of a team action (`copy.team.errors`, said per action in `copy.team.refused`) are
- * not here, because the same code (`read_only`, `offline`, `no_access`) also comes from routes without a team.
- * Those screens read them with `teamErrorText`.
- */
-const SERVER_MESSAGES: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(Object.entries(copy.errors.server).flatMap(([code, sentence]) => (typeof sentence === "string" ? [[code, sentence]] : []))),
-  // The project model (delen-op-verzoek fase 3): the server sends only the code; the demo says the same.
-  invalid_name: copy.newProject.nameInvalid,
-  name_too_long: copy.newProject.nameTooLong,
-  project_exists: copy.newProject.nameTaken,
-  personal_missing: copy.brain.personalMissing,
-  already_shared: copy.brain.shared.already,
-  not_a_project_folder: copy.brain.shared.notAProjectFolder,
-  receive_only: copy.brain.shared.receiveOnly,
-  job_not_found: copy.brain.shared.problems.sentences.interrupted,
-  proposal_not_found: copy.brain.proposal.gone,
-  version_missing: copy.share.errors.changed,
-  share_changed: copy.share.errors.changed,
-  share_decided: copy.share.errors.decided,
-};
 
 
 /**
@@ -94,7 +71,9 @@ const STARTING_PATIENCE_MS = 45_000;
 async function attemptRequest(connection: Connection, path: string, options: RequestOptions): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 30_000);
-  options.signal?.addEventListener("abort", () => controller.abort(), { once: true });
+  const abort = () => controller.abort();
+  if (options.signal?.aborted) abort();
+  else options.signal?.addEventListener("abort", abort, { once: true });
   let response: Response;
   try {
     response = await fetch(`${trim(connection.baseUrl)}${path}`, {
@@ -105,9 +84,10 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     });
   } catch (failure) {
     if (failure instanceof BackendError) throw failure;
-    throw new BackendError("network", copy.errors.server.network, null);
+    throw serverError("network");
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abort);
   }
   const text = response.status === 204 ? "" : await response.text();
   let payload: unknown = null;
@@ -126,7 +106,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     const said = str(payload, "userMessage") ?? null;
     const detail = said ?? str(payload, "message") ?? str(payload, "error");
     // First the app's sentence for the code; the server's only for a code the app does not know.
-    const message = pick(SERVER_MESSAGES, code) ?? said ?? copy.errors.server.refused(response.status);
+    const message = sentenceFor(code) ?? said ?? copy.errors.server.refused(response.status);
     throw new BackendError(code, message, response.status, detail, payload);
   }
   return payload;

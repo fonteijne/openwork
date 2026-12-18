@@ -34,7 +34,7 @@ export function Popover(props: {
             aria-label={props.label}
             initialFocus={props.initialFocus}
             className={cn(
-              "flex max-h-[var(--available-height)] w-max max-w-[min(var(--available-width),22rem)] flex-col overflow-y-auto rounded-2xl bg-popover p-2 text-popover-foreground shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-120 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75",
+              "flex max-h-[var(--available-height)] w-max max-w-[min(var(--available-width),22rem)] flex-col overflow-y-auto rounded-[14px] bg-popover p-2 text-ink shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-[240ms] ease-panel data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75",
               props.className,
             )}
           >

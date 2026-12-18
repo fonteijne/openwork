@@ -1,8 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { useBackend } from "~/backend/context";
-import type { Backend, Chat, Project, SendInput } from "~/backend/types";
-import { toast } from "~/components/ui/toast";
+import { projectModels, startModel, useStatus } from "~/backend/queries";
+import type { Backend, Chat, ModelChoice, Project, SendInput } from "~/backend/types";
+import { reportFailure } from "~/components/ui/failure";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
 import { navigate, type Route } from "~/lib/router";
@@ -48,7 +49,7 @@ export function sendFirstMessage(backend: Backend, chat: Chat, input: SendInput)
           restore(shown);
           restored = true;
         }
-        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error", action: { label: copy.chat.resend, onClick: attempt } });
+        reportFailure(copy.chat.sendFailedWith(errorText(failure)), { action: { label: copy.chat.resend, onClick: attempt } });
       },
     );
   };
@@ -76,9 +77,24 @@ export async function startSession(backend: Backend, project: Project, input: Se
     deps.open({ name: "project", projectId: project.id, chatId: chat.id });
     return true;
   } catch (failure) {
-    toast(copy.chat.newChatFailedWith(errorText(failure)), { tone: "error" });
+    reportFailure(copy.chat.newChatFailedWith(errorText(failure)));
     return false;
   }
+}
+
+/**
+ * The model of a session that a composer starts (For you, New session, the project home), for its model pill: the
+ * project's start model until the person picks another. A pick belongs to the project it was made in.
+ */
+export function useStartModel(project: Project | null) {
+  const status = useStatus();
+  const [picked, setPicked] = useState<{ projectId: string; model: ModelChoice } | null>(null);
+  const own = project && picked?.projectId === project.id ? picked.model : null;
+  return {
+    model: project ? (own ?? startModel(status.data, project)) : null,
+    models: projectModels(status.data, project),
+    choose: (model: ModelChoice) => setPicked(project ? { projectId: project.id, model } : null),
+  };
 }
 
 /** `startSession` with this app's backend, project memory and router. */

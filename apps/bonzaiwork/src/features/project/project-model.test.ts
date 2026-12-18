@@ -72,13 +72,13 @@ describe("dates", () => {
   it("writes a row date as sketched", () => {
     expect(shortDate(NOW - HOUR, NOW, WORDS)).toBe("Vandaag");
     expect(shortDate(NOW - 24 * HOUR, NOW, WORDS)).toBe("Gisteren");
-    expect(shortDate(new Date(2026, 10, 27, 9).getTime(), NOW, WORDS)).toBe("27 nov");
-    expect(shortDate(new Date(2025, 10, 27, 9).getTime(), NOW, WORDS)).toBe("27 nov 2025");
+    expect(shortDate(new Date(2026, 10, 27, 9).getTime(), NOW, WORDS)).toBe("27 Nov");
+    expect(shortDate(new Date(2025, 10, 27, 9).getTime(), NOW, WORDS)).toBe("27 Nov 2025");
   });
 
   it("names older days in full", () => {
     expect(dayHeading(new Date(2026, 10, 30).getTime(), NOW, WORDS)).toBe("Gisteren");
-    expect(dayHeading(new Date(2026, 10, 23).getTime(), NOW, WORDS)).toBe("maandag 23 november");
+    expect(dayHeading(new Date(2026, 10, 23).getTime(), NOW, WORDS)).toBe("Monday 23 November");
   });
 });
 

@@ -1,6 +1,6 @@
 import { useBackend } from "~/backend/context";
 import { openableLink } from "~/backend/types";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { errorText } from "~/lib/errors";
 
 /**
@@ -20,7 +20,7 @@ export function ExternalLink(props: { url: string | null | undefined; label: str
     <button
       type="button"
       title={url}
-      onClick={() => backend.desktop.openUrl(url).catch((failure: unknown) => toast(errorText(failure), { tone: "error" }))}
+      onClick={() => backend.desktop.openUrl(url).catch((failure: unknown) => reportFailure(errorText(failure)))}
       className="cursor-pointer rounded-sm text-start underline-offset-2 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {props.label}

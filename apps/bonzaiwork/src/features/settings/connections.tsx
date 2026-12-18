@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Info, LogIn, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 import { Chip, StatusChip, type ChipStatus } from "~/components/ui/chip";
 import { Field, Input } from "~/components/ui/field";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
-import { Row, Section, Skeleton } from "~/components/ui/misc";
+import { InlineError, Row, Section, Skeleton } from "~/components/ui/misc";
 import { ConfirmDialog, Dialog } from "~/components/ui/overlay";
 import { SegmentedControl } from "~/components/ui/segmented";
 import { Switch } from "~/components/ui/switch";
@@ -17,6 +17,7 @@ import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
+import { recordError } from "~/lib/recent-errors";
 
 import { attempt, humanize, NAME_PATTERN } from "./shared";
 
@@ -77,27 +78,55 @@ export function connectionsSummary(connections: readonly Connection[]): string {
 export function ConnectionsSection(props: { projectId: string }) {
   const backend = useBackend();
   const client = useQueryClient();
-  const connections = useQuery({ queryKey: keys.connections(props.projectId), queryFn: () => backend.config.connections(props.projectId) });
+  const connections = useQuery({
+    queryKey: keys.connections(props.projectId),
+    queryFn: () => backend.config.connections(props.projectId),
+    // OAuth may complete before the service has reconnected. Keep the visible status fresh while it starts.
+    refetchInterval: (query) => query.state.data?.some((connection) => connection.status === "pending") ? 1_000 : false,
+  });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Connection | null>(null);
   const [removing, setRemoving] = useState<Connection | null>(null);
   const [details, setDetails] = useState<Connection | null>(null);
+  const signInRequest = useRef<AbortController | null>(null);
+  const [signIn, setSignIn] = useState<{ name: string; waiting: boolean } | null>(null);
+  const [signInError, setSignInError] = useState<{ projectId: string; name: string; message: string } | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: keys.connections(props.projectId) });
+  useEffect(() => () => signInRequest.current?.abort(), [props.projectId]);
+
+  const startSignIn = async (name: string) => {
+    if (signInRequest.current) return;
+    const controller = new AbortController();
+    signInRequest.current = controller;
+    setSignIn({ name, waiting: false });
+    setSignInError(null);
+    try {
+      await backend.config.signInConnection(props.projectId, name, {
+        signal: controller.signal,
+        onBrowserOpened: () => setSignIn({ name, waiting: true }),
+      });
+      await refresh();
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        const message = errorText(failure);
+        recordError(`failure: ${message}`);
+        setSignInError({ projectId: props.projectId, name, message });
+      }
+    } finally {
+      signInRequest.current = null;
+      setSignIn(null);
+    }
+  };
+  const cancelSignIn = () => {
+    signInRequest.current?.abort();
+    setSignIn((current) => current ? { ...current, waiting: false } : null);
+  };
 
   const action = (connection: Connection) => {
     switch (connection.status) {
       case "needs_auth":
         return (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              void attempt(async () => {
-                await backend.config.signOutConnection(props.projectId, connection.name);
-                await refresh();
-              }, copy.settings.connections.signedOut)
-            }
-          >
+          <Button variant="secondary" size="sm" disabled={signIn !== null} onClick={() => void startSignIn(connection.name)}>
             <LogIn />
             {copy.settings.connections.signIn}
           </Button>
@@ -158,6 +187,9 @@ export function ConnectionsSection(props: { projectId: string }) {
                   {connectionLabel(connection.name)}
                 </span>
               }
+              hint={signInError?.projectId === props.projectId && signInError.name === connection.name && connection.status === "needs_auth"
+                ? <InlineError className="mt-1">{signInError.message}</InlineError>
+                : undefined}
               value={
                 <StatusChip
                   status={CHIP_STATUS[connection.status]}
@@ -197,6 +229,14 @@ export function ConnectionsSection(props: { projectId: string }) {
           <p className="py-3 text-sm text-muted-foreground">{copy.settings.connections.empty}</p>
         )}
       </Section>
+      <Dialog
+        open={signIn?.waiting === true}
+        onOpenChange={(open) => { if (!open) cancelSignIn(); }}
+        title={signIn ? copy.settings.connections.signInInBrowser(connectionLabel(signIn.name)) : ""}
+        footer={<Button variant="secondary" onClick={cancelSignIn}>{copy.common.cancel}</Button>}
+      >
+        {null}
+      </Dialog>
       <ConnectionDialog open={adding} onOpenChange={setAdding} projectId={props.projectId} />
       <ConnectionDialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} projectId={props.projectId} editing={editing} />
       <Dialog open={details !== null} onOpenChange={(open) => !open && setDetails(null)} title={details ? connectionLabel(details.name) : ""}>
@@ -336,7 +376,7 @@ function ConnectionDialog(props: { open: boolean; onOpenChange: (open: boolean) 
               )}
             </Field>
             <Field label={kind === "remote" ? copy.settings.connections.url : copy.settings.connections.command}>
-              {(id) => <Input id={id} value={target} onChange={(event) => setTarget(event.target.value)} className="font-mono" placeholder={kind === "remote" ? "https://…" : "npx -y …"} autoFocus={editing !== null} />}
+              {(id) => <Input id={id} value={target} onChange={(event) => setTarget(event.target.value)} className="font-mono" placeholder={kind === "remote" ? copy.settings.connections.urlPlaceholder : copy.settings.connections.commandPlaceholder} autoFocus={editing !== null} />}
             </Field>
           </>
         )}

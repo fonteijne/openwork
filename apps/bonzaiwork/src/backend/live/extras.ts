@@ -12,6 +12,7 @@ import type { MetaStore } from "./meta";
  */
 
 export function createLiveExtras(meta: MetaStore, newId: () => string = randomId, now: () => number = Date.now): Pick<Backend, "recordings" | "members" | "links" | "clients"> {
+  // Meetings are off in this version: the meetings' own sentence, which says whom to ask (not the general one).
   const unsupported = () => new BackendError("unsupported", copy.ui2.global.recordings.locked, 501);
   return {
     recordings: {

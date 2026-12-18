@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen, Users } from "lucide-react";
+import { CircleAlert, GitMerge, Lock, ShieldQuestion, UserRoundPen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { keys, useBrain, useProposals, useRefreshAttention, useShares } from "~/backend/queries";
@@ -8,7 +8,7 @@ import type { IdentityFile, PreferenceProposal, ShareProposal } from "~/backend/
 import { Button } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { Textarea } from "~/components/ui/field";
-import { Kbd } from "~/components/ui/misc";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { errorText } from "~/lib/errors";
@@ -91,7 +91,6 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
           <>
             <Button variant="primary" disabled={disabled} onClick={primary}>
               {status.merging ? copy.brain.mergeAgain : copy.brain.mergeWithAi}
-              <Kbd>⏎</Kbd>
             </Button>
             <Button variant="secondary" disabled={disabled} onClick={() => void run("apart", () => brains.keepMineApart(props.projectId), files.length === 1 && files[0] ? copy.brain.keptApart(noteTitle(files[0])) : copy.brain.keptApartAll)}>
               {copy.brain.keepMineApart}
@@ -145,13 +144,11 @@ export function BrainAttentionCard(props: { projectId: string; /** Off on the Br
             {askAgent ? (
               <Button variant="primary" disabled={disabled} onClick={askAgent}>
                 {copy.attention.brain.askAgent}
-                <Kbd>⏎</Kbd>
               </Button>
             ) : null}
             {recover ? (
               <Button variant={askAgent ? "secondary" : "primary"} disabled={disabled} onClick={recover}>
                 {recovery === "repair" ? copy.attention.brain.repair : copy.brain.retry}
-                {askAgent ? null : <Kbd>⏎</Kbd>}
               </Button>
             ) : null}
           </>
@@ -183,7 +180,7 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
       await backend.brains.decide(proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
       toast(decision === "accept" ? copy.brain.identity.updated(proposal.file) : copy.brain.proposal.rejected);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await client.invalidateQueries({ queryKey: keys.proposals });
@@ -207,7 +204,6 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
         <>
           <Button variant="primary" disabled={!canUpdate} onClick={() => void decide("accept")}>
             {copy.brain.identity.update}
-            <Kbd>⏎</Kbd>
           </Button>
           {editing ? null : (
             <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
@@ -216,7 +212,6 @@ function IdentityProposalCard(props: { proposal: PreferenceProposal & { file: Id
           )}
           <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
             {copy.brain.proposalReject}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -265,7 +260,7 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
       await backend.brains.decide(props.proposal.id, decision, decision === "accept" && editing ? text.trim() : null);
       toast(decision === "accept" ? copy.brain.proposalAdded : copy.brain.proposal.rejected);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     } finally {
       setBusy(false);
       await client.invalidateQueries({ queryKey: keys.proposals });
@@ -288,7 +283,6 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
         <>
           <Button variant="primary" disabled={!canAdd} onClick={() => void decide("accept")}>
             {copy.brain.proposalAdd}
-            <Kbd>⏎</Kbd>
           </Button>
           {editing ? null : (
             <Button variant="secondary" disabled={busy} onClick={() => setEditing(true)}>
@@ -297,7 +291,6 @@ function PreferenceProposalCard(props: { proposal: PreferenceProposal; className
           )}
           <Button variant="quiet" disabled={busy} onClick={() => void decide("reject")}>
             {copy.brain.proposalReject}
-            <Kbd>esc</Kbd>
           </Button>
         </>
       }
@@ -348,32 +341,12 @@ function useChatShare(projectId: string, chatId: string): ShareProposal | null {
 }
 
 /**
- * One line in the dock where the chat's share card is not in view (Bronnen): a proposal waits, and the
- * button goes to the card (V3). No second card: the decision is only ever made on the card itself. Only
- * while there is something to decide: a proposal being shared has nothing to review (Y11).
- */
-export function SharePendingLine(props: { projectId: string; chatId: string; onShow: () => void }) {
-  const share = useChatShare(props.projectId, props.chatId);
-  if (share?.state !== "open") return null;
-  return (
-    <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="share-pending">
-      <Users className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-foreground">{copy.share.pending(share.title)}</span>
-      <Button variant="quiet" size="sm" onClick={props.onShow}>
-        {copy.share.review}
-      </Button>
-    </div>
-  );
-}
-
-/**
  * This chat's share proposal as a card at the end of the chat (it belongs to this chat only), unless
  * the brain's own decision comes first (B11). `onCard` is told the card's element when a proposal
  * appears, in the same layout pass as the chat places its answer, so the chat can bring the card's top
- * into view whatever loaded first (V4); and null once it is gone. `visible` is false while the chat
- * shows Bronnen: the card stays mounted, but its wait only runs while it can be seen (Y1).
+ * into view whatever loaded first (V4); and null once it is gone.
  */
-export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; visible?: boolean; onCard?: (card: HTMLElement | null) => void }) {
+export function ChatShareCard(props: { projectId: string; projectName: string; chatId: string; onCard?: (card: HTMLElement | null) => void }) {
   const share = useChatShare(props.projectId, props.chatId);
   const holder = useRef<HTMLDivElement>(null);
   const id = share?.id ?? null;
@@ -389,7 +362,7 @@ export function ChatShareCard(props: { projectId: string; projectName: string; c
   // No key: a new proposal in the same place is a change on the same card, which says so (B3).
   return (
     <div ref={holder}>
-      <ShareCard share={share} projectName={props.projectName} visible={props.visible} />
+      <ShareCard share={share} projectName={props.projectName} />
     </div>
   );
 }

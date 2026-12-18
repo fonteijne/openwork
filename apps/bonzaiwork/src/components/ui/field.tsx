@@ -5,7 +5,7 @@ import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 
 const CONTROL =
-  "w-full bg-background px-3.5 text-sm text-foreground ring-1 ring-inset ring-input placeholder:text-subtle-foreground transition-[box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:ring-red-9 max-sm:text-[16px]";
+  "w-full bg-input-bg px-3.5 text-[13px] font-medium text-ink ring-1 ring-inset ring-control-line placeholder:text-ink-kicker placeholder:font-normal transition-[box-shadow] duration-150 hover:ring-control-line-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:ring-danger max-sm:text-[16px]";
 
 /**
  * `md` (default): the compact pill field. `lg` (UI v2 dialogs and forms): a tall soft field, 48px,
@@ -14,7 +14,7 @@ const CONTROL =
 export type ControlSize = "md" | "lg";
 
 /** The large field's look; shared with composites (a client combobox) that render their own input. */
-export const CONTROL_LG = "bg-surface-soft px-4 text-base";
+export const CONTROL_LG = "px-4 text-[14px]";
 
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { size?: ControlSize };
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { size?: ControlSize };
@@ -23,7 +23,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ c
   return (
     <input
       ref={ref}
-      className={cn(CONTROL, size === "lg" ? cn(CONTROL_LG, "h-12 rounded-lg pointer-coarse:h-12") : "h-8 rounded-full pointer-coarse:h-10", className)}
+      className={cn(CONTROL, size === "lg" ? cn(CONTROL_LG, "h-11 rounded-card pointer-coarse:h-12") : "h-[34px] rounded-full pointer-coarse:h-10", className)}
       {...props}
     />
   );
@@ -33,7 +33,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
   return (
     <textarea
       ref={ref}
-      className={cn(CONTROL, "resize-y leading-relaxed", size === "lg" ? cn(CONTROL_LG, "min-h-24 rounded-lg py-3") : "min-h-20 rounded-2xl py-2.5", className)}
+      className={cn(CONTROL, "resize-y leading-relaxed", size === "lg" ? cn(CONTROL_LG, "min-h-24 rounded-card py-3") : "min-h-20 rounded-card py-2.5", className)}
       {...props}
     />
   );
@@ -55,13 +55,13 @@ export function Field(props: {
   const message = props.error ?? props.hint;
   return (
     <div className={cn("flex flex-col", props.size === "lg" ? "gap-2" : "gap-1.5", props.className)}>
-      <label htmlFor={id} className={cn("text-foreground", props.size === "lg" ? "text-base font-semibold" : "text-sm font-medium")}>
+      <label htmlFor={id} className={cn("text-ink", props.size === "lg" ? "text-nav" : "text-label")}>
         {props.label}
-        {props.optional ? <span className="ms-1.5 font-normal text-subtle-foreground">({copy.common.optional})</span> : null}
+        {props.optional ? <span className="ms-1.5 font-medium text-ink-kicker">({copy.common.optional})</span> : null}
       </label>
       {props.children(id, message ? messageId : undefined)}
       {message ? (
-        <p id={messageId} className={cn(props.size === "lg" ? "text-sm" : "text-xs", props.error ? "text-destructive-foreground" : "text-muted-foreground")} role={props.error ? "alert" : undefined}>
+        <p id={messageId} className={cn("text-caption", props.error ? "text-danger" : "text-ink-muted")} role={props.error ? "alert" : undefined}>
           {message}
         </p>
       ) : null}
@@ -137,7 +137,7 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
           data-testid={props.testId}
           data-1p-ignore=""
           data-lpignore="true"
-          className={cn(CONTROL, "font-mono", lg ? cn(CONTROL_LG, "h-12 rounded-lg pe-12") : "h-9 rounded-full pe-10 pointer-coarse:h-10")}
+          className={cn(CONTROL, "font-mono", lg ? cn(CONTROL_LG, "h-11 rounded-card pe-12") : "h-[34px] rounded-full pe-10 pointer-coarse:h-10")}
           onInput={(event) => props.onPresenceChange?.(event.currentTarget.value.trim().length > 0)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -152,7 +152,7 @@ export const SecretInput = forwardRef<SecretInputHandle, SecretInputProps>(
           type="button"
           className={cn(
             "absolute inset-y-0 end-0 flex items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-            lg ? "w-12 rounded-e-lg" : "w-10 rounded-e-full",
+            lg ? "w-12 rounded-e-card" : "w-10 rounded-e-full",
           )}
           onClick={() => setVisible((value) => !value)}
           aria-label={visible ? copy.keys.hide : copy.keys.show}

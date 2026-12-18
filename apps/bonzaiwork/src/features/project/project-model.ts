@@ -1,7 +1,7 @@
 import { PROJECTS_FOLDER } from "@bonzaiwork/policy";
 
 import type { AuditEntry, BrainHistoryEntry, Chat, ProjectFile, Routine, RoutineRunStatus } from "~/backend/types";
-import { startOfDay } from "~/lib/format";
+import { LOCALE, startOfDay } from "~/lib/format";
 import { isSystemFile } from "~/lib/tools";
 
 /**
@@ -29,9 +29,9 @@ export function daysAgo(timestamp: number, now: number): number {
   return Math.round((startOfDay(now) - startOfDay(timestamp)) / 86_400_000);
 }
 
-const dayMonth = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short" });
-const dayMonthYear = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", year: "numeric" });
-const weekdayDayMonth = new Intl.DateTimeFormat("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
+const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+const weekdayDayMonth = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 
 /**
  * A session row's date as sketched: "Vandaag", "Gisteren", else "27 nov" ("27 nov 2025" in another

@@ -15,7 +15,7 @@ Bonzai Work is a calm desktop workspace for a personal AI agent, built in the iO
 - **Verb-first, short labels**: "Allow", "Deny", "Retry", "Undo", "View in panel", "Send now".
 - **The middot · separates metadata**: "184 KB · gegenereerd uit sessie", "Worked · 1m 51s · 2 subagents · 6 calls". Durations "42s", "1m 29s"; times "14:04"; all numbers tabular.
 - **Arrows and glyphs, never emoji**: "Send ↑", "Faster → Smarter", "48k → 11k tokens", ✓ done, ✕ error, ↻ retried. Dutch quotation marks in Dutch copy: „prompt-ui”.
-- **Say what happened and what you did next.** Errors are followed by the recovery: "confluence.hosted-tools.com is niet bereikbaar zonder iO-VPN. Ik ben verdergegaan op je lokale bestand…"
+- **Say what happened and what you did next.** Errors are followed by the recovery: "wiki.example.com is niet bereikbaar zonder VPN. Ik ben verdergegaan op je lokale bestand…"
 - **The agent speaks as "ik", addresses the user as "je/jij"**; no exclamation marks, no hype, no filler stats.
 
 ## Visual foundations

@@ -13,9 +13,11 @@ sources:
     resource: ../../../../../../AGENTS.md
     title: "AGENTS.md van de repo"
 generated: {by: claude-opus-5-5, at: 2026-12-04T13:58:45.091Z}
-status: draft
+status: deprecated
 ---
 # De nieuwe UI vervangt de oude volledig, zonder flag
+
+> **Vervangen** door [Het ontwerpsysteem is leidend](ontwerpsysteem-leidend.md) (V3-1). Opnieuw een volledige vervanging zonder flag, nu naar het ontwerpsysteem. De tekst hieronder is de stand van vóór v3.
 
 ## Context
 

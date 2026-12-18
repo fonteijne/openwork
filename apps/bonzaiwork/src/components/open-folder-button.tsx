@@ -2,7 +2,7 @@ import { FolderOpen } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import { Button } from "~/components/ui/button";
-import { toast } from "~/components/ui/toast";
+import { reportFailure } from "~/components/ui/failure";
 import { Tooltip } from "~/components/ui/tooltip";
 import { copy } from "~/copy";
 import { fileManager } from "~/lib/platform";
@@ -23,7 +23,7 @@ export function OpenFolderButton(props: { path: string; className?: string }) {
         aria-label={label}
         className={props.className}
         data-testid="open-folder"
-        onClick={() => void backend.desktop.openFolder(props.path).catch(() => toast(copy.ui.openFolder.failed, { tone: "error" }))}
+        onClick={() => void backend.desktop.openFolder(props.path).catch(() => reportFailure(copy.ui.openFolder.failed))}
       >
         <FolderOpen />
       </Button>

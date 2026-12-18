@@ -21,8 +21,8 @@ afterEach(() => {
 
 // The full demo runs without a browser, and so without storage: every backend starts from its seed.
 const demo = (empty: boolean) => createDemoBackend({ empty, keyMode: "workspace", engineV2: false, noPreferred: false });
-const project = (name: string) => ({ name, description: null, color: "jade" as const, icon: "folder" as const, instructions: null, defaultModel: null, allowedModels: null });
-const personalInput = (name: string) => ({ name, color: "jade" as const, icon: "folder" as const, allowedModels: null });
+const project = (name: string) => ({ name, description: null, color: "jade" as const, icon: "folder" as const, instructions: null, defaultModel: null });
+const personalInput = (name: string) => ({ name, color: "jade" as const, icon: "folder" as const, defaultModel: null });
 
 describe("demo: het persoonlijke brein", () => {
   it("is er altijd in de gewone demo", async () => {

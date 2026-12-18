@@ -23,6 +23,7 @@ import { organizationProviderGate } from "../src/organization-provider-gate.js";
 import { matchRoute, type Route } from "../src/routes/registry.js";
 import { readGlobalRuntimeOpencodeConfig, runtimeStorageDir } from "../src/runtime-opencode-config-store.js";
 import type { ServerConfig } from "../src/types.js";
+import { writeWorkspaceDefaultModel } from "../src/workspace-default-model.js";
 
 afterEach(() => setDownstreamServerHooks(null));
 
@@ -340,6 +341,10 @@ test("host: session activity, running sessions, MCP entries and the global conte
     assert.deepEqual(mcpSynced, [`ws_1:${workspace}`]);
     assert.equal(await host.runningSessions("ws_unknown"), null);
     assert.deepEqual(await host.sessionInfo("ses_a"), { id: "ses_a", title: "Offerte", parentId: null });
+    // The default model the app stored, with its level, for background chats.
+    assert.equal(await host.workspaceDefaultModel("ws_1"), null);
+    await writeWorkspaceDefaultModel(config, "ws_1", { providerID: "litellm", modelID: "deep-model", variant: "high" });
+    assert.deepEqual(await host.workspaceDefaultModel("ws_1"), { providerID: "litellm", modelID: "deep-model", variant: "high" });
 
     assert.equal(await host.updateEngineMcp({ breinen: { type: "remote", url: "http://127.0.0.1:1/bonzaiwork/brains/mcp", codemode: false } }), true);
     assert.equal(await host.updateEngineMcp({ breinen: { type: "remote", url: "http://127.0.0.1:1/bonzaiwork/brains/mcp", codemode: false } }), false);

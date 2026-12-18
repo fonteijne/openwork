@@ -6,6 +6,7 @@ describe("closeOpenMarkdown", () => {
   it("closes emphasis and code the stream has not closed yet", () => {
     expect(closeOpenMarkdown("Je vroeg: *zeg")).toBe("Je vroeg: *zeg*");
     expect(closeOpenMarkdown("Een **vet")).toBe("Een **vet**");
+    expect(closeOpenMarkdown("Een **vet ")).toBe("Een **vet** ");
     expect(closeOpenMarkdown("Draai `pnpm")).toBe("Draai `pnpm`");
     expect(closeOpenMarkdown("```ts\nconst a = 1")).toBe("```ts\nconst a = 1\n```");
   });

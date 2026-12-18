@@ -1,5 +1,6 @@
 import { PREFERRED_MODEL_IDS, PROJECTS_FOLDER, projectFolderName, sameFolderName } from "@bonzaiwork/policy";
 
+import { serverError } from "../errors";
 import {
   BackendError,
   shareAttention,
@@ -14,6 +15,8 @@ import {
   type ChatErrorKind,
   type ChatSearchHit,
   type Message,
+  type Model,
+  type ModelChoice,
   type NewProjectInput,
   type MessagePart,
   type PermissionReply,
@@ -27,9 +30,13 @@ import {
   type ToolPart,
 } from "../types";
 import { missedOccurrence, nextOccurrence } from "~/lib/schedule";
+import { BONZAI_STEPS, modelDisplayName } from "../models";
+
+/** `auto=deels`: the key lacks Analyst and Architect, so Auto is off. */
+const PARTIAL_AUTO_MISSING: readonly string[] = [BONZAI_STEPS[1], BONZAI_STEPS[3]];
 import { keepPersonalProject } from "../personal";
 import { copy } from "~/copy";
-import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, writeLocalJson, writeLocal } from "~/lib/storage";
+import { DECLINED_SHARES_PREFIX, readLocalJson, removeLocalPrefix, STARRED_MODELS_KEY, writeLocalJson, writeLocal } from "~/lib/storage";
 
 import { createDemoToday } from "./today";
 import { createDemoBrains, DEMO_BRAINS } from "./brains";
@@ -123,9 +130,9 @@ function keyHint(key: string): string {
 
 function validateKey(raw: string): string {
   const key = raw.trim();
-  if (!key) throw new BackendError("invalid_key", "Plak een LiteLLM-key.", 400);
+  if (!key) throw serverError("invalid_key", 400);
   if (!key.startsWith("sk-") || key.length < 8 || /fout|wrong|invalid/i.test(key)) {
-    throw new BackendError("key_rejected", "LiteLLM accepteert deze key niet.", 401);
+    throw serverError("key_rejected", 401);
   }
   return key;
 }
@@ -145,8 +152,11 @@ export function demoFileContent(path: string): string {
 
 type Waiter<T> = { resolve: (value: T) => void; reject: (error: unknown) => void };
 
-/** `engine=v2`: the desktop app's engine, which takes no run mode or extra folders. */
-export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean };
+/**
+ * `engine=v2`: the desktop app's engine, which takes no run mode or extra folders. `auto=deels`: a key without two of
+ * the four Bonzai models, so Auto is off.
+ */
+export type DemoOptions = { empty: boolean; keyMode: "user" | "workspace"; engineV2: boolean; noPreferred: boolean; partialAuto?: boolean };
 
 export function readDemoOptions(search: string): DemoOptions {
   const params = new URLSearchParams(search);
@@ -158,14 +168,15 @@ export function readDemoOptions(search: string): DemoOptions {
     keyMode: key === "gebruiker" || key === "user" ? "user" : "workspace",
     engineV2: params.get("engine") === "v2",
     noPreferred: preferred === "geen" || preferred === "none",
+    partialAuto: params.get("auto") === "deels",
   };
 }
 
 export function createDemoBackend(options: DemoOptions): Backend & { reset(): void } {
-  const storageKey = `bonzaiwork.demo.v7.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
+  const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 7 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 11 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -218,11 +229,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
   const projectEntry = (projectId: string) => {
     const found = state.projects.find((entry) => entry.id === projectId);
-    if (!found) throw new BackendError("not_found", "Dit project bestaat niet meer.", 404);
+    if (!found) throw serverError("workspace_not_found", 404);
     return found;
   };
   /** A project at `path`, with nothing in it yet; the caller puts the files in. */
-  const addProject = (input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel" | "allowedModels" | "client" | "visibility">, path: string) => {
+  const addProject = (input: Pick<NewProjectInput, "name" | "description" | "color" | "icon" | "defaultModel" | "client" | "visibility">, path: string) => {
     const id = newId("p");
     const entry = {
       id,
@@ -233,9 +244,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       icon: input.icon,
       pinned: false,
       archivedAt: null,
-      key: { hasKey: false, keyHint: null },
+      key: { hasKey: false, keyHint: null, models: [] },
       defaultModel: input.defaultModel,
-      allowedModels: input.allowedModels,
       createdAt: Date.now(),
       keyValue: null,
     };
@@ -247,11 +257,12 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   };
   const toProject = (entry: DemoState["projects"][number]): Project => {
     const { keyValue: _key, createdAt: _created, ...project } = entry;
-    return { ...clone(project), ...extras.projectFields(entry.id) };
+    // Every demo key offers every model, like LiteLLM today.
+    return { ...clone(project), key: { ...project.key, models: project.key.hasKey ? offeredModels().map((model) => model.id) : [] }, ...extras.projectFields(entry.id) };
   };
   const chatEntry = (chatId: string) => {
     const found = state.chats.find((entry) => entry.id === chatId);
-    if (!found) throw new BackendError("not_found", "Deze chat bestaat niet meer.", 404);
+    if (!found) throw serverError("session_not_found", 404);
     return found;
   };
   const messagesOf = (chatId: string) => {
@@ -272,12 +283,18 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     return last?.role === "assistant" && last.error !== null;
   };
 
+  /** The models the demo's keys offer, by the names the app gives them; the options leave some out. */
+  const offeredModels = (): Model[] =>
+    state.models
+      .filter((model) => !(options.noPreferred && PREFERRED_MODEL_IDS.includes(model.id)) && !(options.partialAuto && PARTIAL_AUTO_MISSING.includes(model.id)))
+      .map((model) => ({ ...clone(model), name: modelDisplayName(model.id, model.name) }));
+
   const status = (): AppStatus => ({
     litellmBaseUrl: "https://litellm.bonzaiwork.nl",
     keyMode: state.keyMode,
     keyStorePersistent: true,
-    user: state.userKey ? { hasKey: true, keyHint: keyHint(state.userKey) } : { hasKey: false, keyHint: null },
-    models: clone(options.noPreferred ? state.models.filter((model) => !PREFERRED_MODEL_IDS.includes(model.id)) : state.models),
+    user: state.userKey ? { hasKey: true, keyHint: keyHint(state.userKey), models: offeredModels().map((model) => model.id) } : { hasKey: false, keyHint: null, models: [] },
+    models: offeredModels(),
     defaultModel: state.defaultModel,
     preferredModels: [...PREFERRED_MODEL_IDS],
     readOnly: false,
@@ -503,14 +520,16 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
     const now = Date.now();
     const run: RoutineRun = { id: newId("run"), routineId: routine.id, trigger, status: "running", skippedReason: null, chatId: null, scheduledAt: now, startedAt: now, finishedAt: null, error: null };
     const project = state.projects.find((entry) => entry.id === routine.projectId);
-    const model = routine.model ?? project?.defaultModel ?? state.defaultModel;
+    // A routine on "Default model" runs on the project's default with its level, as on the server.
+    const choice: ModelChoice = routine.model ? { id: routine.model, effort: null } : (project?.defaultModel ?? { id: state.defaultModel, effort: null });
+    const model = choice.id;
     if (!project || !state.models.some((entry) => entry.id === model)) {
-      Object.assign(run, { status: "failed", finishedAt: now, error: "Het model van deze routine is niet beschikbaar voor de key van dit project." });
+      Object.assign(run, { status: "failed", finishedAt: now, error: copy.errors.server.model_unavailable });
       recordRun(run);
       return clone(run);
     }
     const label = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short" }).format(now);
-    const chat = createChat(routine.projectId, model, `${routine.name}, ${label}`);
+    const chat = createChat(routine.projectId, choice, `${routine.name}, ${label}`);
     chat.routineId = routine.id;
     run.chatId = chat.id;
     recordRun(run);
@@ -555,7 +574,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   // Chats
   // -------------------------------------------------------------------------
 
-  function createChat(projectId: string, model: string, title?: string): Chat {
+  function createChat(projectId: string, model: ModelChoice, title?: string): Chat {
     const now = Date.now();
     const chat: Chat = {
       id: newId("c"),
@@ -614,7 +633,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       for (const chatId of replays) {
         const chat = state.chats.find((entry) => entry.id === chatId);
         const prompt = state.messages[chatId]?.find((message) => message.role === "user")?.parts.find((part) => part.type === "text");
-        if (chat && prompt?.type === "text") void reply(chat, prompt.text, chat.model ?? state.defaultModel);
+        if (chat && prompt?.type === "text") void reply(chat, prompt.text, chat.model?.id ?? state.defaultModel);
       }
     }, 1_200);
   } else {
@@ -707,6 +726,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       writeLocal(storageKey, null);
       // Seeded chats keep their ids: a line about a declined share must not show up in the fresh chat (V6).
       removeLocalPrefix(DECLINED_SHARES_PREFIX);
+      writeLocal(STARRED_MODELS_KEY, null);
       state = createSeed(Date.now(), options);
       today.reset();
       extras.reset();
@@ -735,7 +755,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         const entry = projectEntry(projectId);
         entry.keyValue = validateKey(key);
-        entry.key = { hasKey: true, keyHint: keyHint(entry.keyValue) };
+        entry.key = { hasKey: true, keyHint: keyHint(entry.keyValue), models: [] };
         audit(projectId, "key.link", "Key gekoppeld");
         save();
         return status();
@@ -744,7 +764,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         const entry = projectEntry(projectId);
         entry.keyValue = null;
-        entry.key = { hasKey: false, keyHint: null };
+        entry.key = { hasKey: false, keyHint: null, models: [] };
         audit(projectId, "key.unlink", "Key ontkoppeld");
         save();
         return status();
@@ -766,17 +786,17 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         if (!name) throw new BackendError("invalid_name", copy.newProject.nameRequired, 400);
         // Like the server: a werkmap in `10 Projects/` of the personal brain, its hub and (with instructions) AGENTS.md.
         const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
-        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        if (!personal) throw serverError("personal_missing", 409);
         const folder = projectFolderName(name);
         if (!folder.ok) {
           throw folder.reason === "too_long"
-            ? new BackendError("name_too_long", copy.newProject.nameTooLong, 400)
-            : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+            ? serverError("name_too_long", 400)
+            : serverError("invalid_name", 400);
         }
         const projectsPath = `${personal.path}/${PROJECTS_FOLDER}`;
         // "A/B" and "A-B" are one folder; so is a project that was archived, and the agent's own name.
         if (sameFolderName(personal.path.split("/").at(-1) ?? "", folder.folderName) || state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
-          throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
+          throw serverError("project_exists", 409);
         }
         brains.recordProject(folder.folderName);
         const entry = addProject(input, `${projectsPath}/${folder.folderName}`);
@@ -793,8 +813,8 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async createPersonal(input) {
         await latency("write");
         const folder = projectFolderName(input.name);
-        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
-        const entry = addProject({ ...input, description: null, defaultModel: null }, `${state.defaultFolder}/${folder.folderName}`);
+        if (!folder.ok) throw serverError("invalid_name", 400);
+        const entry = addProject({ ...input, description: null }, `${state.defaultFolder}/${folder.folderName}`);
         audit(entry.id, "workspace.create", "Project gemaakt");
         save();
         return toProject(entry);
@@ -816,7 +836,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         await latency("write");
         const entry = projectEntry(projectId);
         entry.defaultModel = model;
-        audit(projectId, "model.default", model ? `Standaardmodel ${model}` : "Standaardmodel gewist");
+        audit(projectId, "model.default", model ? `Standaardmodel ${model.id}${model.effort ? ` (${model.effort})` : ""}` : "Standaardmodel gewist");
         save();
         return toProject(entry);
       },
@@ -939,7 +959,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         messagesOf(chatId).push(message);
         emit(projectId, { type: "message.upserted", message: clone(message) });
         touchChat(chat, { model: input.model });
-        void reply(chat, text, input.model);
+        void reply(chat, text, input.model.id);
       },
       async abort(projectId, chatId) {
         await latency();
@@ -951,7 +971,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         const list = messagesOf(chatId);
         const index = beforeMessageId ? list.findIndex((message) => message.id === beforeMessageId) : -1;
         const copied = index >= 0 ? list.slice(0, index) : list;
-        const chat = createChat(projectId, source.model ?? state.defaultModel, `Kopie van ${source.title}`);
+        const chat = createChat(projectId, source.model ?? { id: state.defaultModel, effort: null }, `Kopie van ${source.title}`);
         chat.groupId = source.groupId;
         state.messages[chat.id] = copied.map((message) => ({ ...clone(message), id: newId("msg"), chatId: chat.id }));
         emit(projectId, { type: "chat.upserted", chat: chatView(chat) });
@@ -1168,9 +1188,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
     composer: {
       async agents() {
+        // As the engine lists them: its own two, and the harness's agent in every project (ui-v3 V3-5).
         return [
-          { id: "build", name: "Uitvoeren", description: "Werkt direct in je bestanden" },
-          { id: "plan", name: "Plannen", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
+          { id: "build", name: "build", description: "Werkt direct in je bestanden" },
+          { id: "plan", name: "plan", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
+          { id: "agent", name: "agent", description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd en houdt dat bij." },
         ];
       },
       async entries(projectId) {
@@ -1211,7 +1233,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async skill(projectId, name) {
         await latency();
         const found = [...(state.skills[projectId] ?? []), ...(state.skills.global ?? [])].find((entry) => entry.skill.name === name);
-        if (!found) throw new BackendError("not_found", "Deze skill bestaat niet meer.", 404);
+        if (!found) throw serverError("skill_not_found", 404);
         return clone(found);
       },
       async saveSkill(projectId, input) {
@@ -1255,7 +1277,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async addConnection(projectId, input) {
         await wait(600);
         const list = state.connections[projectId] ?? [];
-        if (list.some((entry) => entry.name === input.name)) throw new BackendError("conflict", `Er is al een connectie met de naam ${input.name}.`, 409);
+        if (list.some((entry) => entry.name === input.name)) throw serverError("path_exists", 409, input.name);
         list.push({
           name: input.name,
           kind: input.kind,
@@ -1272,7 +1294,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async updateConnection(projectId, name, input) {
         await wait(600);
         const connection = (state.connections[projectId] ?? []).find((entry) => entry.name === name);
-        if (!connection) throw new BackendError("not_found", `Connectie ${name} bestaat niet meer.`, 404);
+        if (!connection) throw serverError("not_found", 404, name);
         const target = input.kind === "remote" ? input.url : input.command;
         if (connection.kind !== input.kind || connection.target !== target) {
           connection.kind = input.kind;
@@ -1299,10 +1321,15 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         audit(projectId, "mcp.remove", `Connectie ${name} verwijderd`);
         save();
       },
-      async signOutConnection(projectId, name) {
-        await latency("write");
+      async signInConnection(projectId, name, { signal, onBrowserOpened }) {
         const connection = (state.connections[projectId] ?? []).find((entry) => entry.name === name);
-        if (connection && connection.kind === "remote") connection.status = "needs_auth";
+        if (!connection?.enabled || connection.kind !== "remote") throw serverError("connection_sign_in_unavailable");
+        // In the demo the browser and callback are simulated; no real service is contacted.
+        signal.throwIfAborted();
+        onBrowserOpened();
+        await wait(600, signal);
+        connection.status = "connected";
+        connection.error = null;
         save();
       },
       async runMode(projectId) {
@@ -1375,7 +1402,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async update(routineId, patch) {
         await latency("write");
         const routine = state.routines.find((entry) => entry.id === routineId);
-        if (!routine) throw new BackendError("not_found", "Deze routine bestaat niet meer.", 404);
+        if (!routine) throw serverError("routine_not_found", 404);
         Object.assign(routine, patch, { updatedAt: Date.now() });
         if (routine.state === "needs_attention" && (patch.model !== undefined || patch.schedule !== undefined)) {
           routine.state = "active";
@@ -1394,7 +1421,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async run(routineId) {
         await latency("write");
         const routine = state.routines.find((entry) => entry.id === routineId);
-        if (!routine) throw new BackendError("not_found", "Deze routine bestaat niet meer.", 404);
+        if (!routine) throw serverError("routine_not_found", 404);
         return runRoutine(routine, "manual");
       },
       async runs(routineId) {
@@ -1454,7 +1481,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         return null;
       },
       async save() {
-        throw new BackendError("unsupported", "In de demo worden geen bestanden opgeslagen.", 501);
+        throw serverError("unsupported", 501, "The demo does not save files.");
       },
     },
   };

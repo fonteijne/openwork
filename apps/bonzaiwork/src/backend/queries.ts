@@ -1,10 +1,13 @@
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { useBackend } from "./context";
-import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, Page, Project } from "./types";
+import { copy } from "~/copy";
 
-export { hasNoModels, newProjectModels, preferredIn, projectModels, startModel } from "./models";
+import { useBackend } from "./context";
+import { modelDisplayName } from "./models";
+import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, ModelChoice, Page, Project } from "./types";
+
+export { projectModels, startModel } from "./models";
 
 /** Query keys: one place, so mutations invalidate exactly what they change. */
 export const keys = {
@@ -64,9 +67,18 @@ export function useStatus() {
   return useQuery({ queryKey: keys.status, queryFn: () => backend.status(), staleTime: 30_000 });
 }
 
+/**
+ * Every project, as the app shows them: the personal brain's stored name is data (it stays "Mijn agent" on disk,
+ * `PERSONAL_PROJECT_NAME`); the app calls it My agent everywhere (ui-v3 V3-2). Only the first start reads the stored one.
+ */
 export function useProjects() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.projects, queryFn: () => backend.projects.list(), staleTime: 15_000 });
+  const personalId = usePersonalBrain()?.projectId ?? null;
+  const select = useCallback(
+    (list: Project[]) => (personalId ? list.map((project) => (project.id === personalId ? { ...project, name: copy.brain.personalName } : project)) : list),
+    [personalId],
+  );
+  return useQuery({ queryKey: keys.projects, queryFn: () => backend.projects.list(), staleTime: 15_000, select });
 }
 
 export function useProject(projectId: string): { project: Project | null; isLoading: boolean; isError: boolean } {
@@ -103,9 +115,16 @@ export function useRoutineRuns(routineId: string | null) {
   });
 }
 
-export function useAgents(projectId: string) {
+/**
+ * The agent a session runs with: My agent, the only one, in every project (ui-v3 V3-5); the project gives its context
+ * and its Bonzai Key. That is the harness's agent "agent" (brein-harnas-plan H4, P3), which the harness puts in the
+ * engine's config for every project; until the engine lists it there (an older server), the engine's default (null).
+ */
+export function useSessionAgent(projectId: string | null): string | null {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.agents(projectId), queryFn: () => backend.composer.agents(projectId), staleTime: 5 * 60_000 });
+  const on = backend.capabilities.harness && projectId !== null;
+  const agents = useQuery({ queryKey: keys.agents(projectId ?? ""), queryFn: () => backend.composer.agents(projectId ?? ""), enabled: on, staleTime: 5 * 60_000 });
+  return on && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
 }
 
 export function useComposerEntries(projectId: string) {
@@ -115,7 +134,13 @@ export function useComposerEntries(projectId: string) {
 
 export function modelName(status: AppStatus | undefined, id: string | null): string | null {
   if (!id) return null;
-  return status?.models.find((model) => model.id === id)?.name ?? id;
+  return status?.models.find((model) => model.id === id)?.name ?? modelDisplayName(id, id);
+}
+
+/** "Claude Sonnet · High", or the name alone for a model without a level. */
+export function choiceName(status: AppStatus | undefined, choice: ModelChoice | null): string | null {
+  const name = modelName(status, choice?.id ?? null);
+  return name && choice?.effort ? `${name} · ${copy.ui2.session.model.efforts[choice.effort].label}` : name;
 }
 
 /** Can this project chat right now? */

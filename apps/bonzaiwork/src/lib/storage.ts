@@ -4,6 +4,8 @@
  */
 /** Where the chat keeps what the person declined to share, one key per project and chat; the demo's reset wipes them. */
 export const DECLINED_SHARES_PREFIX = "bonzaiwork.share-declined.v1.";
+/** The models the person starred, for every project on this device (features/chat/starred-models.ts); the demo's reset wipes them. */
+export const STARRED_MODELS_KEY = "bonzaiwork.starred-models.v1";
 
 export function readLocal(key: string): string | null {
   try {

@@ -3,19 +3,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, ArchiveRestore, CalendarClock, ChevronLeft, CircleAlert, CircleDashed, Ellipsis, Pause, Pencil, Play, Plus, Trash2, TriangleAlert } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, modelName, projectHasKey, projectModels, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
+import { choosableModels } from "~/backend/models";
+import { choiceName, keys, modelName, projectHasKey, projectModels, startModel, useProjects, useRoutineRuns, useRoutines, useStatus } from "~/backend/queries";
 import type { Chat, Project, Routine, RoutineInput, RoutineRun } from "~/backend/types";
 import { ProjectIcon } from "~/components/project-icon";
-import { PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
-import { Button } from "~/components/ui/button";
+import { Crumbs, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "~/components/top-bar";
+import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
-import { StatusChip } from "~/components/ui/chip";
+import { LockedButton } from "~/components/ui/locked-button";
+import { DoneBadge, StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
-import { EmptyState, Locked, Row, Skeleton, Spinner } from "~/components/ui/misc";
+import { EmptyState, Locked, MetaLine, Row, Skeleton, Spinner } from "~/components/ui/misc";
 import { ConfirmDialog } from "~/components/ui/overlay";
 import { Select } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
@@ -67,7 +70,7 @@ function useRoutineActions() {
       await refresh(routine);
       if (message) toast(message, undo ? { action: { label: copy.common.undo, onClick: () => void act(routine, undo) } } : {});
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
   return {
@@ -78,11 +81,11 @@ function useRoutineActions() {
       try {
         const run = await backend.routines.run(routine.id);
         await refresh(routine);
-        if (run.status === "failed") return toast(run.error ?? copy.routines.runStatus.failed, { tone: "error" });
+        if (run.status === "failed") return reportFailure(run.error ?? copy.routines.runStatus.failed);
         const chatId = run.chatId;
         toast(copy.attention.routine.started, chatId ? { action: { label: copy.routines.openChat, onClick: () => navigate({ name: "project", projectId: routine.projectId, chatId }) } } : {});
       } catch (failure) {
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
     setModel: (routine: Routine, model: string) => act(routine, () => backend.routines.update(routine.id, { model }), copy.routines.saved),
@@ -100,7 +103,7 @@ const LINK_BUTTON = "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-no
 
 function ChatLink(props: { projectId: string; chatId: string; className?: string }) {
   return (
-    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-sm font-medium text-electric-11 underline-offset-2 hover:underline", props.className)}>
+    <a href={href({ name: "project", projectId: props.projectId, chatId: props.chatId })} className={cn("shrink-0 text-sm", TEXT_LINK, props.className)}>
       {copy.routines.openChat}
     </a>
   );
@@ -117,7 +120,7 @@ export function FixControl(props: { routine: Routine; project: Project | null; b
   const { routine, project } = props;
   if (routine.state === "needs_attention") {
     if (!project) return null;
-    const models = projectModels(status.data, project);
+    const models = choosableModels(projectModels(status.data, project));
     if (!projectHasKey(status.data, project) || models.length === 0) {
       return (
         <a href={href({ name: "project-settings", projectId: project.id, group: "toegang" })} className={LINK_BUTTON} data-testid="routine-fix-key">
@@ -177,7 +180,7 @@ function OutcomeChip(props: { status: ReturnType<typeof runOutcome>["status"] })
     case "cancelled":
       return <StatusChip status="idle" label={copy.routines.cancelled} />;
     default:
-      return <StatusChip status="idle" label={copy.routines.finished} />;
+      return <DoneBadge className="text-xs font-medium">{copy.routines.finished}</DoneBadge>;
   }
 }
 
@@ -209,6 +212,8 @@ function RunLine(props: { run: RoutineRun; chat: Chat | null; routine: Routine; 
         <span className="flex-1" />
       )}
       <span className="shrink-0 text-subtle-foreground">
+        {/* A middot after the outcome, between facts (design-system README, Content fundamentals). */}
+        {outcome.status === "missed" || (outcome.status === "failed" && outcome.error) || outcome.sentence ? <span aria-hidden="true">· </span> : null}
         {when}
         {duration ? ` · ${duration}` : ""}
         {props.detail && run.trigger !== "scheduled" ? ` · ${copy.routines.triggers[run.trigger]}` : ""}
@@ -232,7 +237,8 @@ function RoutineMenu(props: { routine: Routine; onEdit: () => void; onRemoved?: 
           </Button>
         }
       >
-        <MenuItem icon={<Play />} onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"}>
+        {/* A routine without a model cannot run; its row says why and offers the model (P4). */}
+        <MenuItem icon={<Play />} onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived" || routine.state === "needs_attention"}>
           {copy.routines.runNow}
         </MenuItem>
         <MenuItem icon={<Pencil />} onClick={props.onEdit}>
@@ -297,14 +303,14 @@ function ActiveSwitch(props: { routine: Routine }) {
  * (`TopBar` portals into `TopBarHost`) and only the body renders, in the same 64rem column as the
  * project's other tabs.
  */
-function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNode; actions?: ReactNode; children: ReactNode; testId?: string; /** Inside a project: what the body is about (a routine's name), under the project's own title. */ heading?: string }) {
+function Frame(props: { title: ReactNode; crumbs?: ReactNode; leading?: ReactNode; actions?: ReactNode; children: ReactNode; testId?: string; /** Inside a project: what the body is about (a routine's name), under the project's own title. */ heading?: string }) {
   const host = useContext(TopBarHost);
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid={props.testId}>
       {host ? <TopBar leading={props.leading} actions={props.actions} /> : null}
-      <main className="min-h-0 flex-1 overflow-y-auto">
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className={PAGE_COLUMN}>
-          {host ? null : <PageHeader title={props.title} eyebrow={props.eyebrow} actions={props.actions} />}
+          {host ? null : <PageHeader title={props.title} crumbs={props.crumbs} actions={props.actions} />}
           <div className={cn("px-4 pb-16 sm:px-8", host ? "pt-4" : null)}>
             {host && props.heading ? <h2 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{props.heading}</h2> : null}
             {props.children}
@@ -315,7 +321,7 @@ function Frame(props: { title: ReactNode; eyebrow?: ReactNode; leading?: ReactNo
   );
 }
 
-/** Back to the list: a chevron on the project's tab strip, the breadcrumb above the title on `#/routines`. */
+/** Back to the list: a chevron on the project's tab strip; on `#/routines` the page bar says "Routines / <name>". */
 function BackChevron(props: { href: string }) {
   return (
     <a href={props.href} className="-ms-1 flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-hover" aria-label={copy.nav.back}>
@@ -324,13 +330,9 @@ function BackChevron(props: { href: string }) {
   );
 }
 
-function Breadcrumb(props: { href: string }) {
-  return (
-    <a href={props.href} className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
-      <ChevronLeft className="size-4" aria-hidden="true" />
-      {copy.routines.title}
-    </a>
-  );
+/** Where a routine is, in the page bar of `#/routines` (ui-v3 stap 5): the list as the way back, then its name. */
+function RoutineCrumbs(props: { href: string; name?: string }) {
+  return <Crumbs back={{ label: copy.routines.title, href: props.href }} current={props.name ? <span className="truncate">{props.name}</span> : undefined} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -351,16 +353,20 @@ function RoutineRow(props: { routine: Routine; project: Project | null; showProj
         <a href={detailHref} className="block truncate text-lg font-medium text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">
           {routine.name}
         </a>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-          {props.showProject && project ? (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
-              <span className="truncate">{project.name}</span>
-            </span>
-          ) : null}
-          <span>{describeSchedule(routine.schedule)}</span>
-          {routine.state === "active" && routine.nextRunAt !== null ? <span className="text-subtle-foreground">{copy.routines.next(formatWhen(routine.nextRunAt))}</span> : null}
-        </p>
+        {/* The routine's facts, a middot between them (design-system README, Content fundamentals). */}
+        <MetaLine
+          className="block whitespace-normal text-muted-foreground"
+          parts={[
+            props.showProject && project ? (
+              <span className="inline-flex min-w-0 items-center gap-1.5 align-[-3px]">
+                <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
+                <span className="truncate">{project.name}</span>
+              </span>
+            ) : null,
+            describeSchedule(routine.schedule),
+            routine.state === "active" && routine.nextRunAt !== null ? copy.routines.next(formatWhen(routine.nextRunAt)) : null,
+          ]}
+        />
         {/* The state line with the fix on it; controls sit above the row's link overlay. */}
         <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 [&>[data-testid=routine-run]]:basis-0">
           {needsFix ? (
@@ -463,14 +469,19 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
   const last = routine.lastRun;
   const lastChat = last?.chatId ? (chats.get(last.chatId) ?? null) : null;
   const lastOutcome = last ? runOutcome(last, lastChat) : null;
-  const model = routine.model === null ? copy.routines.modelDefault : status.data?.models.some((entry) => entry.id === routine.model) ? modelName(status.data, routine.model) : copy.routines.modelGone;
+  const projectDefault = project ? choiceName(status.data, startModel(status.data, project)) : null;
+  const model =
+    routine.model === null
+      ? projectDefault ? copy.routines.modelDefaultNamed(projectDefault) : copy.routines.modelDefault
+      : status.data?.models.some((entry) => entry.id === routine.model) ? modelName(status.data, routine.model) : copy.routines.modelGone;
 
   // The focal card carries "Nu uitvoeren" for a missed or failed run; the header then does not repeat it (S6).
   const focalRuns = isMissed(routine) || lastRunFailed(routine);
-  // The focal element (P7): what needs the person, else the next run.
+  // The focal element (P7): what needs the person, else the next run. A routine without a model is blocked, not a
+  // decision: neutral ink, as on For you (C5).
   const focal: { title: string; state: ReactNode; tone: "neutral" | "failure"; decision: boolean; icon: ReactNode } | null =
     routine.state === "needs_attention"
-      ? { title: copy.routines.needsAttention, state: routine.needsAttentionReason, tone: "neutral", decision: true, icon: <TriangleAlert /> }
+      ? { title: copy.routines.needsAttention, state: routine.needsAttentionReason, tone: "neutral", decision: false, icon: <TriangleAlert /> }
       : last && lastOutcome?.status === "waiting"
         ? { title: lastOutcome.sentence ?? routine.name, state: <StatusChip status="waiting" />, tone: "neutral", decision: true, icon: <CalendarClock /> }
         : last && isMissed(routine)
@@ -485,11 +496,14 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
       heading={routine.name}
       // A routine's name can be long: it wraps instead of losing its end on a phone.
       title={<PageTitle className="whitespace-normal">{routine.name}</PageTitle>}
-      eyebrow={<Breadcrumb href={props.backHref} />}
+      crumbs={<RoutineCrumbs href={props.backHref} name={routine.name} />}
       leading={<BackChevron href={props.backHref} />}
       actions={
         <>
-          {!focalRuns ? (
+          {routine.state === "needs_attention" ? (
+            // It cannot run until it has a model again: in its place, locked, with why (P4).
+            <LockedButton variant="secondary" label={copy.routines.runNow} reason={copy.routines.runNeedsModel} testId="routine-run-now-header" />
+          ) : !focalRuns ? (
             <Button variant="secondary" onClick={() => void actions.runNow(routine)} disabled={routine.state === "archived"} data-testid="routine-run-now-header">
               <Play />
               <span className="max-sm:sr-only">{copy.routines.runNow}</span>
@@ -532,7 +546,7 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
               label={copy.routines.project}
               value={
                 project ? (
-                  <a className="inline-flex items-center gap-1.5 text-foreground underline-offset-2 hover:underline" href={href({ name: "project", projectId: project.id, chatId: null })}>
+                  <a className={cn("inline-flex items-center gap-1.5", TEXT_LINK)} href={href({ name: "project", projectId: project.id, chatId: null })}>
                     <ProjectIcon icon={project.icon} color={project.color} size="sm" className="size-4 [&_svg]:size-2.5" />
                     {project.name}
                   </a>
@@ -587,7 +601,7 @@ function RoutineDetail(props: { routine: Routine; project: Project | null; backH
 
 function DetailSkeleton(props: { backHref: string }) {
   return (
-    <Frame title={<Skeleton className="h-10 w-72 max-w-full" />} eyebrow={<Breadcrumb href={props.backHref} />} leading={<BackChevron href={props.backHref} />}>
+    <Frame title={<Skeleton className="h-10 w-72 max-w-full" />} crumbs={<RoutineCrumbs href={props.backHref} />} leading={<BackChevron href={props.backHref} />}>
       <div className="flex flex-col gap-4" aria-busy="true">
         <Skeleton className="h-6 w-64" />
         <Skeleton className="h-12 w-full" />

@@ -1,17 +1,18 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUpRight, Clock, Ellipsis, RotateCcw, User, Users, WifiOff, X } from "lucide-react";
+import { ArrowDown, Ellipsis, Lock, PanelRight, RotateCcw, WifiOff } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, projectModels, startModel, useAgents, usePersonalBrain, useRefreshAttention, useStatus } from "~/backend/queries";
+import { choiceOf, fitChoice } from "~/backend/models";
+import { keys, projectModels, startModel, useRefreshAttention, useSessionAgent, useStatus } from "~/backend/queries";
 import type { Chat, ChatError, Message, Project } from "~/backend/types";
 import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
-import { StatusChip } from "~/components/ui/chip";
+import { IconButton } from "~/components/ui/icon-button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
-import { Sheet } from "~/components/ui/overlay";
-import { Tabs } from "~/components/ui/tabs";
+import { ConfirmDialog, Sheet } from "~/components/ui/overlay";
+import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
 import { sessionTitle } from "~/features/sessions/sessions-model";
@@ -19,15 +20,14 @@ import { cn } from "~/lib/cn";
 import { errorText } from "~/lib/errors";
 import { href, navigate } from "~/lib/router";
 import { inView, SCROLLER, scrollToTop } from "~/lib/scroller";
+import { isTurnStep } from "~/lib/tools";
 import { readLocalJson, writeLocal, writeLocalJson } from "~/lib/storage";
 import { scrollBehavior } from "~/lib/use-media";
 
 import { BrainPermissionCard, isBrainRead } from "~/features/brain/brain-permission";
-import { BrainCards, ChatShareCard, SharePendingLine } from "~/features/brain/cards";
+import { BrainCards, ChatShareCard } from "~/features/brain/cards";
 import { ShareTurnLine, useShareLines } from "~/features/brain/share-card";
-import { useChatStatus } from "~/features/brain/share-model";
 import { BrainTurnLine } from "~/features/brain/turn-line";
-import { visibilityLabel } from "../project/frame";
 import { useProjectState, useRuntime } from "../project/runtime";
 import { isOptimistic } from "../project/store";
 import { useTabs } from "../shell/tabs-store";
@@ -36,21 +36,27 @@ import { chatBlocked } from "./blocked";
 import { ChatActions } from "./chat-actions";
 import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { DocumentPanel } from "./document-panel";
+import { CHAT_MIN_PX, PANEL_MIN_PX, PanelResizer, usePanelWidth } from "./side-panel";
 import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link";
-import { PermissionCard, QuestionCard } from "./interaction-cards";
+import { useDecisionLog } from "./decision-log";
+import { DecisionLine, PermissionCard, permissionLabel, QuestionCard } from "./interaction-cards";
+import { useQueue, useSessionQueue } from "./queue";
+import { QueueTray } from "./queue-tray";
+import { TurnRail } from "./turn-rail";
 import { AssistantTurn, ThinkingLine, UserMessage, type TurnActions } from "./message-view";
+import type { Step } from "./worked-trace";
 import { SessionInfo } from "./session-info";
-import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sessionSources, sharesOffered, type SessionChoice } from "./session-model";
+import { deliveredDocuments, effectiveChoice, latestDocument, parseSessionChoice, sessionChoiceKey, sharesOffered, type SessionChoice } from "./session-model";
 import { useMirrorSession, useRefreshSessions } from "./session-cache";
-import { SourcesView } from "./sources-view";
 
 // "Maak hier een routine van" (brief §8): the editor is the routines page's chunk, fetched on first use.
 const RoutineEditor = lazy(() => import("../routines/routine-editor").then((module) => ({ default: module.RoutineEditor })));
 
 const text = copy.ui2.session;
+/** "Share with team…" in the menu starts the share command under its English name; `/delen` is the same command (V3-7). */
+const SHARE_COMMAND = "share";
 
 type Item = { kind: "user"; message: Message } | { kind: "turn"; key: string; messages: Message[] };
-type View = "answer" | "sources";
 
 function toItems(messages: Message[]): Item[] {
   const items: Item[] = [];
@@ -100,15 +106,65 @@ const EMPTY: Message[] = [];
 
 const textOf = (message: Message) => message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
 
-/** The column the session's words sit in (spec §10.1). */
-const COLUMN = "mx-auto w-full max-w-[52rem]";
-const GUTTER = "px-4 sm:px-8";
+/**
+ * The reading column (design-system/components/AssistantMessage): 720px of text, 780px from a 900px pane and
+ * 840px from 1120px, with 40px either side (18px in a pane narrower than 520px). The composer takes the same width.
+ */
+const COLUMN = "mx-auto w-full max-w-[var(--ds-t-measure)] @min-[900px]/wsmain:max-w-[var(--bw-reading-wide)] @min-[1120px]/wsmain:max-w-[var(--bw-reading-xl)]";
+const GUTTER = "px-10 @max-[520px]/wsmain:px-[18px]";
+
+/** A question and its reply: the question sticks to the top while its reply is read. */
+type Exchange = { key: string; user: Message | null; turn: Extract<Item, { kind: "turn" }> | null };
+
+function toExchanges(items: readonly Item[]): Exchange[] {
+  const out: Exchange[] = [];
+  for (const item of items) {
+    const last = out.at(-1);
+    if (item.kind === "user") out.push({ key: item.message.id, user: item.message, turn: null });
+    else if (last && !last.turn) last.turn = item;
+    else out.push({ key: item.key, user: null, turn: item });
+  }
+  return out;
+}
 
 /**
- * The narrowest session area that fits the document panel beside the answer: the session column keeps
- * 28rem while the panel takes 45% (at least 20rem) plus its 12px inset. Narrower, the panel is a sheet.
+ * On every scroll: the question that sticks at the top gets its lift shadow only while stuck
+ * (design-system/components/UserPrompt), and the turn rail learns which question is in view: the last one whose
+ * exchange starts above the top, or the last of all at the end.
  */
-const INLINE_PANEL_MIN_PX = Math.ceil(((28 + 0.75) * 16) / 0.55);
+function trackQuestions(scroller: HTMLElement): number {
+  const top = scroller.getBoundingClientRect().top;
+  const questions = scroller.querySelectorAll<HTMLElement>('[data-role="user"]');
+  let current = 0;
+  questions.forEach((question, index) => {
+    question.toggleAttribute("data-stuck", scroller.scrollTop > 12 && question.getBoundingClientRect().top <= top + 13);
+    const exchange = question.parentElement;
+    if (exchange && exchange.getBoundingClientRect().top <= top + 60) current = index;
+  });
+  if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24) current = questions.length - 1;
+  return Math.max(0, current);
+}
+
+/**
+ * After following the end: an open decision whose top went under the question that sticks at the top comes down to
+ * just below it, so its kicker and question are what the person reads first (T4); its buttons are a scroll away, and
+ * its keys work on the card.
+ */
+function keepDecisionTop(scroller: HTMLElement): void {
+  const card = scroller.querySelector<HTMLElement>("[data-open-decision]");
+  if (!card) return;
+  const questions = scroller.querySelectorAll<HTMLElement>('[data-role="user"]');
+  const question = questions[questions.length - 1];
+  const top = Math.max(scroller.getBoundingClientRect().top, question?.getBoundingClientRect().bottom ?? 0);
+  const hidden = top + DECISION_GAP_PX - card.getBoundingClientRect().top;
+  if (hidden > 0) scroller.scrollTop -= hidden;
+}
+
+/** Room between the question that sticks at the top and a decision card below it. */
+const DECISION_GAP_PX = 12;
+
+/** The panel's inset from the window edge and the resizer's width: what the chat and the panel share besides themselves. */
+const PANEL_CHROME_PX = 12 + 10;
 /** How far below the scroller's top the question sits when a finished session opens (the column's top padding). */
 const QUESTION_OFFSET_PX = 32;
 /** A session not on the first page of the project's list is looked for on the next pages, up to this many. */
@@ -116,7 +172,7 @@ const MAX_SEARCH_PAGES = 20;
 
 const readChoice = (chatId: string) => parseSessionChoice(readLocalJson(sessionChoiceKey(chatId)));
 
-/** The session's name in the breadcrumb: double-click (or the menu) turns it into a field. */
+/** The session's name in the breadcrumb: a click (or Rename in the menu) turns it into a field, as in the prototype. */
 function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; onEditingChange: (editing: boolean) => void }) {
   const backend = useBackend();
   const runtime = useRuntime();
@@ -142,7 +198,7 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
       void refreshSessions();
       toast(copy.chat.renamed);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -152,7 +208,7 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
         ref={input}
         defaultValue={props.chat.title}
         aria-label={text.renameLabel}
-        className="h-8 w-full min-w-0 rounded-md bg-surface-soft px-2 text-base font-medium text-foreground ring-1 ring-input outline-none focus-visible:ring-ring"
+        className="h-7 w-full min-w-0 max-w-[360px] rounded-[8px] border-[1.5px] border-accent bg-canvas px-2.5 text-[13px] font-semibold text-ink shadow-focus outline-none @min-[441px]/wsmain:min-w-60"
         onBlur={(event) => void save(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
@@ -167,16 +223,51 @@ function SessionTitle(props: { project: Project; chat: Chat; editing: boolean; o
     );
   }
   return (
-    <h1 tabIndex={-1} data-page-title="" title={text.renameHint} onDoubleClick={() => props.onEditingChange(true)} className="min-w-0 cursor-text truncate text-base font-medium text-foreground outline-none">
-      {title}
+    <h1 tabIndex={-1} data-page-title="" className="flex min-w-0 text-[13px] font-semibold outline-none">
+      <button
+        type="button"
+        title={text.renameHint}
+        onClick={() => props.onEditingChange(true)}
+        className="-mx-1.5 -my-0.5 min-w-0 cursor-text truncate rounded-[7px] border border-transparent px-1.5 py-0.5 text-ink transition-colors duration-[130ms] hover:border-hairline hover:bg-field focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="session-title"
+      >
+        {title}
+      </button>
     </h1>
   );
 }
 
 /**
- * A session (UI v2, sketches 02–04; spec §10.1): breadcrumb "Project / Sessie" with the visibility chip
- * and the session menu, stone tabs Antwoord | Bronnen N with "Toon document", the conversation (the
- * question as a heading, the answer in large prose with document cards), and the composer docked below.
+ * The 52px header of the session (design-system/components/VisibilityPill, prototype `.ws-header`): the
+ * breadcrumb "Project / Session" on the left, the visibility pill and the canvas buttons on the right.
+ * Below 440px of pane the project gives way to the title; below 520px the pill goes (V3-12).
+ */
+function SessionHeader(props: { breadcrumb: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="z-10 flex h-[var(--bw-header-height)] shrink-0 items-center gap-2 border-b border-hairline bg-header ps-6 pe-6 backdrop-blur-[10px] @max-[520px]/wsmain:ps-4 @max-[520px]/wsmain:pe-3">
+      <nav aria-label={text.breadcrumb} className="min-w-0 flex-1">
+        {props.breadcrumb}
+      </nav>
+      {props.children}
+    </header>
+  );
+}
+
+function ProjectCrumb(props: { project: Project }) {
+  return (
+    <a
+      href={href({ name: "project", projectId: props.project.id, chatId: null })}
+      className="block truncate rounded-[5px] text-[13px] font-medium text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="session-project-link"
+    >
+      {props.project.name}
+    </a>
+  );
+}
+
+/**
+ * A session (design system, prototype `.ws-main`): the 52px header with the breadcrumb "Project / Session",
+ * the "Only you" pill, the ··· menu and the panel button; the conversation; and the composer docked below.
  * A document opens in the panel on the right (a sheet on small screens) through `?bestand=`.
  */
 export function SessionView(props: { project: Project; chatId: string }) {
@@ -184,7 +275,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const runtime = useRuntime();
   const refreshSessions = useRefreshSessions();
   const status = useStatus();
-  const agents = useAgents(props.project.id);
+  const agent = useSessionAgent(props.project.id);
   // A reply drops the chat's card from Voor jou at once instead of on the next poll (brief §9).
   const refreshAttention = useRefreshAttention();
   const chat = useProjectState((state) => state.chats[props.chatId]);
@@ -206,28 +297,30 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const infoAnchor = useRef<HTMLSpanElement>(null);
   /** Where the answer stands now and on its next layout: see `place`. The view is mounted once per chat, so this starts at "open". */
   const goal = useRef<Goal>("open");
-  /** "Bekijken en beslissen" was pressed: placing the card puts focus on its heading too, once (Y2). */
-  const focusCard = useRef(false);
   /** The chat's share card, while it has one (V3, V4). */
   const shareCard = useRef<HTMLElement | null>(null);
   const searchedPages = useRef(0);
   const [searchFailed, setSearchFailed] = useState(false);
-  const [wide, setWide] = useState(() => window.innerWidth >= 1100);
-  const [view, setView] = useState<View>("answer");
+  /** The session area's width: the panel sits beside the answer only when both fit, and never squeezes the chat. */
+  const [areaWidth, setAreaWidth] = useState(() => window.innerWidth);
+  const [panelWidth, setPanelWidth, resetPanelWidth] = usePanelWidth();
   const [renaming, setRenaming] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  /** The question in view, for the turn rail. */
+  const [currentQuestion, setCurrentQuestion] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
-  /** Model and werkwijze picked in the ⋯ menu, kept per session on this device. */
+  /** Undo on a change, waiting for the person to say yes: the message it undoes from (V3-9). */
+  const [undoFrom, setUndoFrom] = useState<string | null>(null);
+  /** The model picked in the ··· menu, kept per session on this device. */
   const [stored, setStored] = useState<{ chatId: string; choice: SessionChoice }>(() => ({ chatId: props.chatId, choice: readChoice(props.chatId) }));
-  // A chat in Mijn agent starts with the agent "Agent" (brein-harnas-plan H4, P3); the ⋯ menu can still change it.
-  const personal = usePersonalBrain();
-  const brainAgent = backend.capabilities.harness && personal?.projectId === props.project.id;
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
-  /** A message typed with ⌘⏎ while the agent ran: sent when the turn ends (T5). */
-  const [queued, setQueued] = useState<ComposerSubmit | null>(null);
+  /** Messages typed while the agent ran: each goes out when a turn ends (design-system/components/QueueTray). */
+  const queue = useSessionQueue(props.chatId);
+  /** The decisions made here, each beside its turn with a way to go back on it (V3-9). */
+  const decisions = useDecisionLog(props.chatId);
   /**
    * Turns the person stopped here. The engine marks a cut-short step, but a stop while the
    * words stream leaves no trace: this remembers it, so the turn says "Gestopt door jou" (C5).
@@ -243,7 +336,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
     searchedPages.current = 0;
     setSearchFailed(false);
     setShowJump(false);
-    setQueued(null);
     setStoppedTurns([]);
     void runtime.ensureMessages(props.chatId);
   }, [runtime, props.chatId]);
@@ -255,14 +347,14 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const allItems = useMemo(() => toItems(messages), [messages]);
   const revertId = revertAt >= 0 ? (chat?.revertMessageId ?? null) : null;
   const items = useMemo(() => (revertId ? itemsBefore(allItems, revertId) : allItems), [allItems, revertId]);
+  const exchanges = useMemo(() => toExchanges(items), [items]);
+  const questionList = useMemo(() => exchanges.flatMap((exchange) => (exchange.user ? [{ id: exchange.user.id, text: textOf(exchange.user) }] : [])), [exchanges]);
   const running = chat?.status === "running" || chat?.status === "waiting";
   // Each share proposal's line stands under the turn it was made in, not at the end of the chat (U1). The
   // turns hidden after an undo count too, so their lines do not slide under a turn on screen (V5).
   const turns = useMemo(() => items.flatMap((item) => (item.kind === "turn" ? [item] : [])), [items]);
   const turnStarts = useMemo(() => allItems.flatMap((item) => (item.kind === "turn" ? [item.messages[0]?.createdAt ?? 0] : [])), [allItems]);
   const shareLines = useShareLines(project.id, props.chatId, turnStarts, turns.length);
-  // A share card that waits for the decision counts as "Wacht op jou", like a question (A39).
-  const chatStatus = useChatStatus(chat);
   // The agent offers a share and says at once that the card is ready: the card comes with the offer, not
   // seconds later with the next poll, while the person reads that it is there and finds none (U1).
   const queryClient = useQueryClient();
@@ -272,19 +364,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
   }, [queryClient, offered]);
   const lastItem = items.at(-1);
   const liveTurn = running && lastItem?.kind === "turn" ? lastItem.key : null;
+  /** The steps of the run now, for the tray's Steps tab. */
+  const liveSteps = useMemo(() => (liveTurn && lastItem?.kind === "turn" ? lastItem.messages.flatMap((message) => message.parts.filter((part): part is Step => isTurnStep(part))) : []), [liveTurn, lastItem]);
   const awaitingFirstStep = running && lastItem?.kind === "user";
   const blocked = chatBlocked(status.data, project);
   const models = useMemo(() => projectModels(status.data, project), [status.data, project]);
-  const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models, agents.data ?? null);
-  const agent = choice.agent ?? (brainAgent && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null);
-  const model = choice.model ?? chat?.model ?? startModel(status.data, project);
+  const choice = effectiveChoice(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId), models);
+  // The session's own model keeps its name when the key no longer offers it: sending then says so (model_unavailable).
+  const model = choice.model ?? (chat?.model ? (fitChoice(models, chat.model) ?? chat.model) : null) ?? startModel(status.data, project);
   const choose = (patch: Partial<SessionChoice>) => {
     const next = { ...(stored.chatId === props.chatId ? stored.choice : readChoice(props.chatId)), ...patch };
     setStored({ chatId: props.chatId, choice: next });
     writeLocalJson(sessionChoiceKey(props.chatId), next);
   };
   const hasChat = Boolean(chat);
-  const sources = useMemo(() => sessionSources(visible, project.path), [visible, project.path]);
   const finishedTurns = useMemo(() => items.flatMap((item) => (item.kind === "turn" && item.key !== liveTurn ? [item.messages] : [])), [items, liveTurn]);
   const documentPath = useMemo(() => latestDocument(finishedTurns, project.path), [finishedTurns, project.path]);
   const drafts = useMemo(() => new Set(deliveredDocuments(visible, project.path)), [visible, project.path]);
@@ -310,7 +403,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
-    const measure = () => setWide(element.clientWidth >= INLINE_PANEL_MIN_PX);
+    const measure = () => setAreaWidth(element.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -335,8 +428,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
     return questions[questions.length - 1] ?? null;
   };
   /**
-   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat), on the way
-   * back to Antwoord and when a share card appears; once the answer has loaded it becomes:
+   * Where the answer stands, by `goal`. `open` is set when the view mounts (one per chat) and when a share
+   * card appears; once the answer has loaded it becomes:
    * - `card` while the chat has a share card: its top is what the person reads first, whatever loaded first (V4, Y3, Y4);
    * - else `question` for a finished chat (sketch 04), `follow` for a running one.
    * A sent question follows the end (Y5). A held goal (`card`, `question`) keeps its element at the top
@@ -346,15 +439,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const place = useRef<() => void>(() => undefined);
   place.current = () => {
     const element = scroller.current;
-    if (!element || view !== "answer") return;
+    if (!element) return;
     const atBottom = () => element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     if (goal.current === "open") {
       if (!loaded) return;
       goal.current = shareCard.current?.isConnected ? "card" : running ? "follow" : "question";
-      const card = goal.current === "card" ? shareCard.current : null;
-      // "Bekijken en beslissen" leaves focus on a line that is gone: it goes to the card's heading (Y2).
-      if (card && focusCard.current) card.querySelector<HTMLElement>("[data-share-heading]")?.focus({ preventScroll: true });
-      focusCard.current = false;
     }
     if (goal.current === "card" || goal.current === "question") {
       const target = held(element);
@@ -367,34 +456,40 @@ export function SessionView(props: { project: Project; chatId: string }) {
       // The card went (decided, here or elsewhere): the page stays where it is, or follows a running answer.
       goal.current = goal.current === "question" || running ? "follow" : "free";
     }
-    if (goal.current === "follow") element.scrollTop = element.scrollHeight;
-    else offerJump(!atBottom());
+    if (goal.current === "follow") {
+      element.scrollTop = element.scrollHeight;
+      keepDecisionTop(element);
+    } else offerJump(!atBottom());
   };
+
+  // A new decision stands at the end of the reply (design-system/components/ApprovalCard): the page goes there,
+  // so it is never out of view. On opening, the open goal decides (a waiting session follows its end anyway).
+  const decisionId = permissions?.[0]?.id ?? questions?.[0]?.id ?? null;
+  useLayoutEffect(() => {
+    if (decisionId && goal.current !== "open") goal.current = "follow";
+  }, [decisionId]);
 
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element) return;
-    if (view === "sources") {
-      element.scrollTop = 0;
-      return;
-    }
     place.current();
-  }, [visible, permissions, questions, dockHeight, view, loaded]);
+  }, [visible, permissions, questions, dockHeight, loaded]);
 
   // The answer reflows when the document panel opens or closes, or the window changes size: keep its place.
   useLayoutEffect(() => {
     const element = scroller.current;
     const inner = content.current;
-    if (!element || !inner || view !== "answer") return;
+    if (!element || !inner) return;
     const observer = new ResizeObserver(() => place.current());
     observer.observe(element);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, [view, hasChat]);
+  }, [hasChat]);
 
   const onScroll = () => {
     const element = scroller.current;
-    if (!element || view !== "answer" || goal.current === "open") return;
+    if (element) setCurrentQuestion(trackQuestions(element));
+    if (!element || goal.current === "open") return;
     const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
     const target = held(element);
     // A held goal stays while its element is where it was put (a reflow, the browser keeping its place), also when
@@ -418,16 +513,6 @@ export function SessionView(props: { project: Project; chatId: string }) {
     if (goal.current === "card" || goal.current === "question" || goal.current === "open") goal.current = "free";
   };
 
-  const changeView = (next: View) => {
-    if (next === "answer") goal.current = "open";
-    setShowJump(false);
-    setView(next);
-  };
-  /** From Bronnen to the share card: Antwoord, at the card's top, with focus on its heading (V3, Y2). */
-  const showShareCard = () => {
-    focusCard.current = true;
-    changeView("answer");
-  };
   /** The chat's share card appeared (a new proposal) or went: an appearing one is placed (V4). */
   const onShareCard = (card: HTMLElement | null) => {
     shareCard.current = card;
@@ -447,10 +532,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
     async (input: ComposerSubmit): Promise<boolean> => {
       if (!model) return false;
       const local = runtime.addLocalMessage(props.chatId, input.command ? `/${input.command} ${input.text}`.trim() : input.text, input.attachments);
-      // The answer to it is followed, also when asked from Bronnen and a card was still to be shown (Y5).
+      // The answer to it is followed, also when a card was still to be shown (Y5).
       goal.current = "follow";
-      focusCard.current = false;
-      setView("answer");
       try {
         await backend.chats.send(project.id, props.chatId, { text: input.text, model, agent, attachments: input.attachments, command: input.command, skills: input.skills });
         if (chat?.revertMessageId) runtime.upsertChat({ ...chat, revertMessageId: null });
@@ -459,19 +542,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
         return true;
       } catch (failure) {
         runtime.removeLocalMessage(props.chatId, local);
-        toast(copy.chat.sendFailedWith(errorText(failure)), { tone: "error" });
+        reportFailure(copy.chat.sendFailedWith(errorText(failure)));
         return false;
       }
     },
     [backend, runtime, project.id, props.chatId, model, agent, chat, refreshAttention],
   );
 
-  // ⌘⏎ while running: the message goes out the moment the turn ends.
+  // The queue empties one message per turn: the first goes out the moment the run ends.
+  const nextQueued = queue[0];
   useEffect(() => {
-    if (!queued || running) return;
-    setQueued(null);
-    void send(queued);
-  }, [queued, running, send]);
+    if (!nextQueued || running) return;
+    useQueue.getState().remove(props.chatId, nextQueued.id);
+    void send(nextQueued.input);
+  }, [nextQueued, running, send, props.chatId]);
 
   const stop = useCallback(() => {
     if (liveTurn) setStoppedTurns((current) => (current.includes(liveTurn) ? current : [...current, liveTurn]));
@@ -479,7 +563,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     void backend.chats
       .abort(project.id, props.chatId)
       .then(refreshAttention)
-      .catch((failure: unknown) => toast(errorText(failure), { tone: "error" }));
+      .catch((failure: unknown) => reportFailure(errorText(failure)));
   }, [backend, project.id, props.chatId, liveTurn, refreshAttention]);
 
   /** The person's message that started a turn, for retry and rerun. */
@@ -507,29 +591,30 @@ export function SessionView(props: { project: Project; chatId: string }) {
         if (sent) toast(copy.chat.turn.retried);
       } catch (failure) {
         runtime.upsertChat({ ...chat, revertMessageId: chat.revertMessageId });
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
     [userBefore, chat, runtime, backend, project.id, props.chatId, send],
   );
 
-  /** "Nogmaals met ander model": a copy of the session up to the question, sent again there with that model. */
+  /** "Nogmaals met ander model": a copy of the session up to the question, sent again there with that model, on the stop its dial starts at. */
   const rerunTurn = useCallback(
     async (turnId: string, chosen: string) => {
       const user = userBefore(turnId);
-      if (!user) return;
+      const picked = models.find((entry) => entry.id === chosen);
+      if (!user || !picked) return;
       try {
         const created = await backend.chats.fork(project.id, props.chatId, user.id);
         runtime.upsertChat(created);
-        await backend.chats.send(project.id, created.id, { text: textOf(user), model: chosen, agent, attachments: [], command: null, skills: [] });
+        await backend.chats.send(project.id, created.id, { text: textOf(user), model: choiceOf(picked), agent, attachments: [], command: null, skills: [] });
         void refreshSessions();
         toast(copy.chat.turn.rerunStarted);
         navigate({ name: "project", projectId: project.id, chatId: created.id });
       } catch (failure) {
-        toast(errorText(failure), { tone: "error" });
+        reportFailure(errorText(failure));
       }
     },
-    [userBefore, backend, project.id, props.chatId, runtime, agent, refreshSessions],
+    [userBefore, models, backend, project.id, props.chatId, runtime, agent, refreshSessions],
   );
 
   const turnActions = useMemo<TurnActions>(
@@ -542,6 +627,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       onContinue: () => void send({ text: copy.chat.turn.continuePrompt, attachments: [], command: null, skills: [] }),
       onRerun: (turnId, chosen) => void rerunTurn(turnId, chosen),
       onOpenFile: openFile,
+      onUndoFrom: setUndoFrom,
       projectPath: project.path,
       chatId: props.chatId,
     }),
@@ -557,19 +643,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
       toast(copy.chat.forked);
       navigate({ name: "project", projectId: project.id, chatId: created.id });
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
-  const revert = async (message: Message) => {
+  /** Undoes the session from `messageId` on, files included; the toast offers to restore it (P8). */
+  const revert = async (messageId: string) => {
     if (!chat) return;
     try {
-      runtime.upsertChat({ ...chat, revertMessageId: message.id });
-      await backend.chats.revert(project.id, props.chatId, message.id);
+      runtime.upsertChat({ ...chat, revertMessageId: messageId });
+      await backend.chats.revert(project.id, props.chatId, messageId);
       toast(copy.chat.reverted, { action: { label: copy.chat.restore, onClick: () => void unrevert() } });
     } catch (failure) {
       runtime.upsertChat({ ...chat, revertMessageId: chat.revertMessageId });
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -580,7 +667,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       await backend.chats.unrevert(project.id, props.chatId);
       toast(copy.chat.restored2);
     } catch (failure) {
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -606,7 +693,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       toast(archived ? copy.chat.archived : copy.chat.restored);
     } catch (failure) {
       runtime.upsertChat(chat);
-      toast(errorText(failure), { tone: "error" });
+      reportFailure(errorText(failure));
     }
   };
 
@@ -617,13 +704,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
     const failed = chatsState === "error" || searchFailed;
     return (
       <div className="flex h-full flex-col" data-testid={failed ? "session-load-failed" : "session-missing"}>
-        <div className={cn(GUTTER, "pt-8")}>
-          <nav aria-label={text.breadcrumb} className={cn(COLUMN, "text-base")}>
-            <a href={href({ name: "project", projectId: project.id, chatId: null })} className="font-semibold text-electric-11 underline-offset-4 hover:underline">
-              {project.name}
-            </a>
-          </nav>
-        </div>
+        <SessionHeader breadcrumb={<ProjectCrumb project={project} />} />
         {failed ? (
           <EmptyState
             title={text.loadFailed.title}
@@ -666,8 +747,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const permission = permissions?.[0];
   const question = questions?.[0];
   const decisionPending = permission ? "permission" : question ? "question" : false;
-  const visibility = visibilityLabel(project.visibility);
-  const inlinePanel = wide;
+  const inlinePanel = areaWidth >= CHAT_MIN_PX + PANEL_MIN_PX + PANEL_CHROME_PX;
+  const panelMax = Math.max(PANEL_MIN_PX, areaWidth - CHAT_MIN_PX - PANEL_CHROME_PX);
   const messagesLoading = (!entry || entry.state === "loading") && !messages.length;
   const messagesFailed = entry?.state === "error";
   const loadError = (
@@ -680,12 +761,64 @@ export function SessionView(props: { project: Project; chatId: string }) {
       }
     />
   );
+  // The open decision stands in the conversation, at the end of its reply (design-system/components/ApprovalCard, ClarifyCard).
+  const decisionCard =
+    permission && isBrainRead(permission) ? (
+      <BrainPermissionCard
+        key={permission.id}
+        projectId={project.id}
+        request={permission}
+        messages={messages}
+        onReply={async (reply) => {
+          try {
+            await backend.interactions.replyPermission(project.id, props.chatId, permission.id, reply);
+            runtime.dropPermission(props.chatId, permission.id);
+            void refreshAttention();
+          } catch (failure) {
+            reportFailure(errorText(failure));
+          }
+        }}
+      />
+    ) : permission ? (
+      <PermissionCard
+        key={permission.id}
+        projectId={project.id}
+        projectName={project.name}
+        request={permission}
+        autoFocus
+        inPage
+        onDone={(reply) => {
+          runtime.dropPermission(props.chatId, permission.id);
+          if (reply === "reject") decisions.add({ id: permission.id, kind: "denied", exchange: exchanges.at(-1)?.key ?? "", label: permissionLabel(permission) });
+          void refreshAttention();
+          composer.current?.focus();
+        }}
+      />
+    ) : question ? (
+      <QuestionCard
+        key={question.id}
+        projectId={project.id}
+        request={question}
+        autoFocus
+        inPage
+        onDone={(answered, answers) => {
+          runtime.dropQuestion(props.chatId, question.id);
+          const [field] = question.fields;
+          const answer = answers.flat().join(", ");
+          if (answered && answer) decisions.add({ id: question.id, kind: "answered", exchange: exchanges.at(-1)?.key ?? "", question: field?.description || field?.title || "", answer });
+          void refreshAttention();
+          composer.current?.focus();
+        }}
+      />
+    ) : null;
+  /** Marked, so following the end keeps the engine's open decision in view (`keepDecisionTop`); the share card has its own goal. */
+  const openDecision = decisionCard ? <div data-open-decision="">{decisionCard}</div> : null;
   const panel = opened ? <DocumentPanel project={project} chatId={props.chatId} path={opened} onClose={closeProjectFile} draft={drafts.has(opened)} /> : null;
 
   return (
     <div ref={root} className="flex h-full min-h-0" data-testid="session-view">
       <div
-        className={cn("relative flex min-w-0 flex-1 flex-col", panel && inlinePanel ? "min-w-[28rem]" : null)}
+        className={cn("@container/wsmain relative flex min-w-0 flex-1 flex-col", panel && inlinePanel ? "min-w-[28rem]" : null)}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
@@ -702,98 +835,69 @@ export function SessionView(props: { project: Project; chatId: string }) {
           composer.current?.addFiles(event.dataTransfer.files);
         }}
       >
-        {/* Breadcrumb, visibility and the session menu; then Antwoord | Bronnen and the document toggle (sketch 02). */}
-        <header className={cn(GUTTER, "shrink-0 pt-6 sm:pt-8")}>
-          <div className={COLUMN}>
-            <div className="flex min-h-9 items-center gap-3">
-              <nav aria-label={text.breadcrumb} className="min-w-0 flex-1">
-                <ol className="flex min-w-0 items-center gap-2 text-base">
-                  {/* Both take their own width; when they do not fit, the project name gives way faster than the title. */}
-                  <li className="min-w-0 shrink-[2] truncate">
-                    <a href={href({ name: "project", projectId: project.id, chatId: null })} className="font-semibold text-electric-11 underline-offset-4 hover:underline" data-testid="session-project-link">
-                      {project.name}
-                    </a>
-                  </li>
-                  <li aria-hidden="true" className="shrink-0 text-subtle-foreground">
-                    /
-                  </li>
-                  <li className={cn("min-w-0", renaming ? "flex-1" : "flex-[0_1_auto]")} aria-current="page">
-                    <SessionTitle project={project} chat={chat} editing={renaming} onEditingChange={setRenaming} />
-                  </li>
-                </ol>
-              </nav>
-              <StatusChip status={chatStatus} pill className="shrink-0 max-sm:sr-only" />
-              {chat.archived ? (
-                <span className="flex shrink-0 items-center gap-2" data-testid="session-archived">
-                  <span className="inline-flex h-7 items-center rounded-full bg-stone-3 px-3 text-xs font-semibold text-muted-foreground">{text.archived}</span>
-                  <Button variant="link" size="sm" className="text-sm" onClick={() => void setArchived(false)}>
-                    {text.unarchive}
-                  </Button>
-                </span>
-              ) : null}
-              {/* On a phone the chip keeps only its icon; the name stays for screen readers. */}
-              <a
-                href={href({ name: "project-members", projectId: project.id })}
-                title={text.visibility.hint}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-stone-3 px-4 text-base font-semibold text-foreground transition-colors duration-100 hover:bg-stone-4 max-sm:w-9 max-sm:justify-center max-sm:px-0"
-                data-testid="session-visibility"
-              >
-                {project.visibility === "team" ? <Users aria-hidden="true" className="size-4 sm:hidden" /> : <User aria-hidden="true" className="size-4 sm:hidden" />}
-                <span className="max-sm:sr-only">{visibility}</span>
-              </a>
-              <span ref={infoAnchor} className="flex shrink-0">
-                <ChatActions
-                  chat={chat}
-                  trigger={
-                    <Button variant="quiet" size="icon-lg" aria-label={text.menu.label} data-testid="session-menu">
-                      <Ellipsis />
-                    </Button>
-                  }
-                  session={{
-                    models,
-                    model,
-                    onModelChange: (chosen) => choose({ model: chosen }),
-                    agents: agents.data ?? [],
-                    agent,
-                    onAgentChange: (chosen) => choose({ agent: chosen }),
-                    // After the menu has closed, so its closing press does not count as a press outside the popover.
-                    onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
-                    onRename: () => setRenaming(true),
-                  }}
-                />
-              </span>
-            </div>
-            <div className="mt-4 flex items-center gap-3 border-b border-border pb-4">
-              <Tabs
-                variant="stone"
-                value={view}
-                onValueChange={changeView}
-                label={text.tabs.label}
-                className="min-w-0 flex-1"
-                items={[
-                  { value: "answer", label: text.tabs.answer },
-                  { value: "sources", label: text.tabs.sources, count: sources.length },
-                ]}
-              />
-              {documentPath ? (
-                opened ? (
-                  <Button variant="link" size="md" className="shrink-0 text-base" onClick={closeProjectFile} data-testid="session-document-toggle">
-                    {text.hideDocument}
-                    <X />
-                  </Button>
-                ) : (
-                  <Button variant="link" size="md" className="shrink-0 text-base" onClick={() => openFile(documentPath)} data-testid="session-document-toggle">
-                    {text.showDocument}
-                    <ArrowUpRight />
-                  </Button>
-                )
-              ) : null}
-            </div>
-          </div>
-        </header>
+        <SessionHeader
+          breadcrumb={
+            <ol className="flex min-w-0 items-center gap-[7px]">
+              {/* Both take their own width; when they do not fit, the project name gives way faster than the title. */}
+              <li className="min-w-0 shrink-[2] @max-[520px]/wsmain:max-w-24 @max-[440px]/wsmain:hidden">
+                <ProjectCrumb project={project} />
+              </li>
+              <li aria-hidden="true" className="shrink-0 text-[13px] font-medium text-ink-muted @max-[440px]/wsmain:hidden">
+                /
+              </li>
+              <li className={cn("flex min-w-0", renaming ? "flex-1" : "flex-[0_1_auto]")} aria-current="page">
+                <SessionTitle project={project} chat={chat} editing={renaming} onEditingChange={setRenaming} />
+              </li>
+            </ol>
+          }
+        >
+          {chat.archived ? (
+            <span className="flex shrink-0 items-center gap-1" data-testid="session-archived">
+              <span className="inline-flex h-[22px] items-center rounded-tag bg-field px-2 text-micro font-semibold text-ink-muted">{text.archived}</span>
+              <Button variant="quiet" size="sm" onClick={() => void setArchived(false)}>
+                {copy.chat.unarchive}
+              </Button>
+            </span>
+          ) : null}
+          {/* A status, not a control: sessions are private, only /share brings something to the team (V3-7). */}
+          <span
+            title={text.visibility.hint}
+            className="inline-flex h-7 shrink-0 select-none items-center gap-1.5 rounded-full bg-shell px-2.5 text-xs font-semibold whitespace-nowrap text-ink-muted @max-[520px]/wsmain:hidden"
+            data-testid="session-visibility"
+          >
+            <Lock aria-hidden="true" className="size-[13px] stroke-[1.9]" />
+            {text.visibility.onlyYou}
+          </span>
+          <span ref={infoAnchor} className="flex shrink-0">
+            <ChatActions
+              chat={chat}
+              trigger={
+                <IconButton label={text.menu.label} data-testid="session-menu">
+                  <Ellipsis />
+                </IconButton>
+              }
+              session={{
+                // After the menu has closed, so its closing press does not count as a press outside the popover.
+                onInfo: () => window.setTimeout(() => setInfoOpen(true), 0),
+                onRename: () => setRenaming(true),
+                onShare: running ? undefined : () => void send({ text: "", attachments: [], command: SHARE_COMMAND, skills: [] }),
+              }}
+            />
+          </span>
+          {documentPath || opened ? (
+            <IconButton
+              label={opened ? text.hideDocument : text.showDocument}
+              pressed={Boolean(opened)}
+              onClick={() => (opened ? closeProjectFile() : documentPath ? openFile(documentPath) : undefined)}
+              data-testid="session-document-toggle"
+            >
+              <PanelRight />
+            </IconButton>
+          ) : null}
+        </SessionHeader>
 
         {connection === "reconnecting" ? (
-          <div className="flex items-center justify-center gap-2 bg-amber-3 px-3 py-1.5 text-xs text-amber-11" role="status">
+          <div className="flex items-center justify-center gap-2 bg-waiting-soft px-3 py-1.5 text-caption text-waiting-ink" role="status">
             <WifiOff className="size-3.5" />
             {copy.chat.reconnecting}
           </div>
@@ -817,16 +921,10 @@ export function SessionView(props: { project: Project; chatId: string }) {
             style={{ scrollPaddingBottom: dockHeight + 16 }}
             data-testid="chat-scroller"
           >
-            {view === "sources" ? (
-              <div className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-                <div className={cn(COLUMN, "pt-8")} role="tabpanel" aria-label={text.tabs.sources}>
-                  {messagesLoading ? <SourcesSkeleton /> : messagesFailed ? loadError : <SourcesView projectId={project.id} chatId={props.chatId} sources={sources} onOpenFile={openFile} />}
-                </div>
-              </div>
-            ) : null}
-            {/* The answer stays mounted under Bronnen: a share card keeps what was opened, typed and waited for (V4). */}
-            <div ref={content} hidden={view !== "answer"} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
-              <div className={cn(COLUMN, "flex flex-col gap-8 pt-8")} data-testid="chat-messages" role="tabpanel" aria-label={text.tabs.answer}>
+            {/* A soft fade at the top: what scrolls up passes under it, the stuck question stays above it. */}
+            <div aria-hidden="true" className="pointer-events-none sticky top-0 z-[5] -mb-8 h-8 bg-linear-to-b from-canvas from-50% to-transparent" />
+            <div ref={content} className={GUTTER} style={{ paddingBottom: dockHeight + 16 }}>
+              <div className={cn(COLUMN, "flex flex-col gap-12 pt-7 @max-[520px]/wsmain:pt-5")} data-testid="chat-messages">
                 {messagesLoading ? (
                   <div className="flex flex-col gap-4" aria-busy="true">
                     <Skeleton className="h-4 w-24" />
@@ -839,37 +937,58 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 ) : messagesFailed ? (
                   loadError
                 ) : (
-                  items.map((item) =>
-                    item.kind === "user" ? (
-                      <UserMessage
-                        key={item.message.id}
-                        message={item.message}
-                        author={text.you}
-                        pending={item.message.id.startsWith("local-")}
-                        optimistic={isOptimistic(item.message)}
-                        onFork={() => void fork(item.message)}
-                        onRevert={running ? undefined : () => void revert(item.message)}
-                        onRoutine={backend.capabilities.routines ? () => setRoutineFrom(item.message) : undefined}
-                      />
-                    ) : (
-                      <div key={item.key} className="flex flex-col gap-3">
-                        <AssistantTurn
-                          messages={item.messages}
-                          live={item.key === liveTurn}
-                          stopped={stoppedTurns.includes(item.key)}
-                          projectId={project.id}
-                          actions={turnActions}
-                          openedFile={opened}
+                  exchanges.map((exchange, index) => (
+                    <section key={exchange.key} className="flex flex-col gap-3">
+                      {exchange.user ? (
+                        <UserMessage
+                          message={exchange.user}
+                          pending={exchange.user.id.startsWith("local-")}
+                          optimistic={isOptimistic(exchange.user)}
+                          onFork={() => exchange.user && void fork(exchange.user)}
+                          onRevert={running ? undefined : () => exchange.user && void revert(exchange.user.id)}
+                          onRoutine={backend.capabilities.routines ? () => setRoutineFrom(exchange.user) : undefined}
                         />
-                        {item.key === liveTurn ? null : (shareLines[turns.indexOf(item)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
-                      </div>
-                    ),
-                  )
+                      ) : null}
+                      {exchange.turn ? (
+                        <>
+                          <AssistantTurn
+                            messages={exchange.turn.messages}
+                            live={exchange.turn.key === liveTurn}
+                            writing={exchange.turn.key === liveTurn && chat.status === "running"}
+                            stopped={stoppedTurns.includes(exchange.turn.key)}
+                            projectId={project.id}
+                            actions={turnActions}
+                            openedFile={opened}
+                          />
+                          {exchange.turn.key === liveTurn ? null : (shareLines[turns.indexOf(exchange.turn)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                          {decisions.records
+                            .filter((record) => record.exchange === exchange.key)
+                            .map((record) => (
+                              <DecisionLine
+                                key={record.id}
+                                record={record}
+                                disabled={running}
+                                onReviewAgain={() => record.kind === "denied" && void send({ text: copy.chat.turn.reviewAgainPrompt(record.label), attachments: [], command: null, skills: [] })}
+                                onUpdate={() => {
+                                  if (record.kind !== "answered") return;
+                                  composer.current?.setText(copy.chat.turn.updatePrefill(record.question));
+                                  composer.current?.focus();
+                                }}
+                              />
+                            ))}
+                        </>
+                      ) : null}
+                      {/* The first step is on its way: the question waits with the running line under it. */}
+                      {awaitingFirstStep && index === exchanges.length - 1 ? <ThinkingLine /> : null}
+                      {index === exchanges.length - 1 ? openDecision : null}
+                    </section>
+                  ))
                 )}
-                {awaitingFirstStep ? <ThinkingLine /> : null}
+                {/* A decision in a session that shows no reply yet (still loading, or none): it still has its place. */}
+                {exchanges.length ? null : openDecision}
                 {!running && items.length ? <BrainTurnLine projectId={project.id} chatId={props.chatId} /> : null}
                 {/* The share card stands in the chat, not in the dock: a long proposal is read by scrolling the page (U2). */}
-                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} visible={view === "answer"} onCard={onShareCard} />
+                <ChatShareCard projectId={project.id} projectName={project.name} chatId={props.chatId} onCard={onShareCard} />
                 {revertAt >= 0 ? (
                   <div className="flex flex-wrap items-center gap-3 rounded-shell bg-surface-soft px-4 py-3 text-sm text-muted-foreground">
                     <RotateCcw className="size-4 shrink-0" />
@@ -883,17 +1002,37 @@ export function SessionView(props: { project: Project; chatId: string }) {
             </div>
           </div>
 
+          <TurnRail
+            questions={questionList}
+            current={currentQuestion}
+            onJump={(index) => {
+              const element = scroller.current;
+              // The exchange, not the question: a stuck question reports where it sticks, not where it stands.
+              const exchange = element?.querySelectorAll('[data-role="user"]')[index]?.parentElement;
+              if (!element || !exchange) return;
+              goal.current = "free";
+              scrollToTop(element, exchange, QUESTION_OFFSET_PX);
+              setCurrentQuestion(index);
+            }}
+          />
+
           {/*
-            The dock: decision cards, brain cards and the composer, over the end of the scroll area; solid, so nothing shows through in the dark theme.
-            It never grows past the session area: a long question or consent card gives up height first and scrolls its body, the composer stays whole.
+            The dock: brain cards and the composer, over the end of the scroll area. Its top fades the chat out
+            (design-system/components/Composer) and lets clicks through to what is under the fade.
+            It never grows past the session area: a long card gives up height first and scrolls its body, the composer stays whole.
           */}
-          <div ref={dock} className={cn(GUTTER, "absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-background pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]")} data-testid="composer-dock">
+          <div
+            ref={dock}
+            className={cn(GUTTER, "pointer-events-none absolute inset-x-0 bottom-0 flex max-h-full flex-col bg-dock-fade pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] @max-[520px]/wsmain:pt-[46px] @max-[520px]/wsmain:pb-4")}
+            data-testid="composer-dock"
+          >
+            <div className={cn(COLUMN, "pointer-events-auto relative flex min-h-0 flex-col gap-3")}>
             {showJump ? (
-              <div className="pointer-events-none absolute inset-x-0 -top-12 flex justify-center">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="pointer-events-auto rounded-full bg-background shadow-card"
+              // A 30px white pill above the composer (design-system/components/JumpToLatest).
+              <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] flex justify-center">
+                <button
+                  type="button"
+                  className="pointer-events-auto inline-flex h-[30px] items-center gap-[7px] rounded-full border border-control-line bg-canvas px-3 text-label whitespace-nowrap text-ink shadow-float transition-colors duration-150 hover:border-hover-line hover:bg-field hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
                   onClick={() => {
                     goal.current = "follow";
                     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: scrollBehavior() });
@@ -901,83 +1040,37 @@ export function SessionView(props: { project: Project; chatId: string }) {
                 >
                   <ArrowDown />
                   {copy.chat.jumpToLatest}
-                </Button>
+                </button>
               </div>
             ) : null}
-            <div className={cn(COLUMN, "flex min-h-0 flex-col gap-3")}>
-              {permission && isBrainRead(permission) ? (
-                <BrainPermissionCard
-                  key={permission.id}
-                  projectId={project.id}
-                  request={permission}
-                  messages={messages}
-                  onReply={async (reply) => {
-                    try {
-                      await backend.interactions.replyPermission(project.id, props.chatId, permission.id, reply);
-                      runtime.dropPermission(props.chatId, permission.id);
-                      void refreshAttention();
-                    } catch (failure) {
-                      toast(errorText(failure), { tone: "error" });
-                    }
-                  }}
-                />
-              ) : permission ? (
-                <PermissionCard
-                  key={permission.id}
-                  projectId={project.id}
-                  request={permission}
-                  autoFocus
-                  className="min-h-0"
-                  onDone={() => {
-                    runtime.dropPermission(props.chatId, permission.id);
-                    void refreshAttention();
-                    composer.current?.focus();
-                  }}
-                />
-              ) : question ? (
-                <QuestionCard
-                  key={question.id}
-                  projectId={project.id}
-                  request={question}
-                  autoFocus
-                  className="min-h-0"
-                  onDone={() => {
-                    runtime.dropQuestion(props.chatId, question.id);
-                    void refreshAttention();
-                    composer.current?.focus();
-                  }}
-                />
-              ) : (
-                <BrainCards projectId={project.id} />
-              )}
-              {view === "answer" ? null : <SharePendingLine projectId={project.id} chatId={props.chatId} onShow={showShareCard} />}
-              {queued ? (
-                <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground" role="status" data-testid="composer-queued">
-                  <Clock className="size-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {copy.chat.composer.queued}
-                    {queued.text ? <span className="text-foreground"> · {queued.text}</span> : null}
-                  </span>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => {
-                      composer.current?.setText(queued.text);
-                      setQueued(null);
-                    }}
-                  >
-                    {copy.chat.composer.cancelQueued}
-                  </Button>
-                </div>
-              ) : null}
+
+              {decisionPending ? null : <BrainCards projectId={project.id} />}
+              {/* An open decision is the focal element (T4): the tray gives way, unless messages wait in the queue. */}
+              <QueueTray
+                running={running && !decisionPending}
+                queue={queue}
+                steps={liveSteps}
+                projectId={project.id}
+                onSendNow={(item) => {
+                  useQueue.getState().remove(props.chatId, item.id);
+                  void send(item.input);
+                }}
+                onEdit={(item) => {
+                  useQueue.getState().remove(props.chatId, item.id);
+                  composer.current?.setText(item.input.text);
+                }}
+                onRemove={(item) => useQueue.getState().remove(props.chatId, item.id)}
+              />
               <Composer
                 ref={composer}
                 project={project}
                 chatId={props.chatId}
                 running={running}
                 model={model}
+                models={models}
+                onModelChange={(chosen) => choose({ model: chosen })}
                 onSubmit={send}
-                onQueue={setQueued}
+                onQueue={(input) => useQueue.getState().add(props.chatId, input)}
                 onStop={stop}
                 blocked={blocked}
                 decisionPending={decisionPending}
@@ -992,9 +1085,16 @@ export function SessionView(props: { project: Project; chatId: string }) {
         ) : null}
       </div>
 
-      {/* The document beside the answer (sketch 02): its own scroll, inset from the card's edge. */}
-      {panel && inlinePanel ? <aside className="relative z-10 my-3 me-3 flex w-[45%] max-w-[40rem] min-w-[20rem] shrink-0 flex-col overflow-hidden rounded-shell bg-surface-soft ring-1 ring-border">{panel}</aside> : null}
-      <Sheet open={Boolean(panel) && !inlinePanel} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={text.document.label} className="w-[min(100vw,36rem)] bg-surface-soft">
+      {/* The document beside the answer (prototype `.side-panel`): a card on the panel's warm gradient, its own scroll, with the resizer before it. */}
+      {panel && inlinePanel ? (
+        <>
+          <PanelResizer width={Math.min(panelWidth, panelMax)} max={panelMax} onWidth={setPanelWidth} onReset={resetPanelWidth} />
+          <aside style={{ width: Math.min(panelWidth, panelMax) }} className="relative z-10 my-3 me-3 flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-panel">
+            {panel}
+          </aside>
+        </>
+      ) : null}
+      <Sheet open={Boolean(panel) && !inlinePanel} onOpenChange={(open) => !open && closeProjectFile()} side="right" label={text.document.label} className="w-[min(100vw,36rem)] bg-panel">
         {panel}
       </Sheet>
 
@@ -1003,13 +1103,28 @@ export function SessionView(props: { project: Project; chatId: string }) {
           <Popover.Positioner anchor={infoAnchor} side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50 outline-none">
             <Popover.Popup
               aria-label={text.info.title}
-              className="max-h-[var(--available-height)] max-w-[min(var(--available-width),22rem)] overflow-y-auto rounded-2xl bg-popover p-2 text-popover-foreground shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-120 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75"
+              // The design system's SessionInfo: 292px wide, 14px corners, floating.
+              className="max-h-[var(--available-height)] w-[292px] max-w-[var(--available-width)] overflow-y-auto rounded-card bg-popover p-2 text-popover-foreground shadow-popover outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-120 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 data-[ending-style]:duration-75"
             >
               <SessionInfo project={project} chat={chat} model={model} />
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+
+      <ConfirmDialog
+        open={undoFrom !== null}
+        onOpenChange={(open) => {
+          if (!open) setUndoFrom(null);
+        }}
+        title={copy.chat.cards.undoTitle}
+        confirmLabel={copy.chat.cards.undo}
+        onConfirm={() => {
+          const from = undoFrom;
+          setUndoFrom(null);
+          if (from) void revert(from);
+        }}
+      />
 
       {routineFrom ? (
         <Suspense fallback={null}>
@@ -1020,7 +1135,8 @@ export function SessionView(props: { project: Project; chatId: string }) {
             }}
             routine={null}
             projectId={project.id}
-            template={{ prompt: textOf(routineFrom), model: chat.model ?? null }}
+            // A session on the project's default makes a routine on "Default model", which follows it.
+            template={{ prompt: textOf(routineFrom), model: chat.model && chat.model.id !== startModel(status.data, project)?.id ? chat.model.id : null }}
           />
         </Suspense>
       ) : null}
@@ -1031,40 +1147,20 @@ export function SessionView(props: { project: Project; chatId: string }) {
 /** The old name, for the pages that still mount it. */
 export const ChatView = SessionView;
 
-function SourcesSkeleton() {
-  return (
-    <div className="flex flex-col gap-4" aria-busy="true">
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="h-5 w-1/2" />
-      {[0, 1].map((row) => (
-        <div key={row} className="flex flex-col gap-2 border-t border-border pt-7">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-7 w-1/2" />
-          <Skeleton className="h-5 w-3/4" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function SessionSkeleton(props: { project: Project }) {
   return (
     <div className="flex h-full flex-col" aria-busy="true" aria-label={props.project.name}>
+      <SessionHeader breadcrumb={<Skeleton className="h-4 w-56" />} />
       <div className={cn(GUTTER, "pt-8")}>
         <div className={cn(COLUMN, "flex flex-col gap-4")}>
-          <Skeleton className="h-5 w-64" />
-          <div className="flex gap-2 border-b border-border pb-4">
-            <Skeleton className="h-9 w-28 rounded-full" />
-            <Skeleton className="h-9 w-28 rounded-full" />
-          </div>
-          <Skeleton className="mt-4 h-4 w-24" />
-          <Skeleton className="h-9 w-3/4" />
+          <Skeleton className="h-12 w-3/4 rounded-card" />
           <Skeleton className="mt-6 h-4 w-11/12" />
+          <Skeleton className="h-4 w-10/12" />
           <Skeleton className="h-4 w-8/12" />
         </div>
       </div>
       <div className={cn(GUTTER, "mt-auto pb-6")}>
-        <Skeleton className={cn(COLUMN, "h-32 rounded-window")} />
+        <Skeleton className={cn(COLUMN, "h-32 rounded-composer")} />
       </div>
     </div>
   );

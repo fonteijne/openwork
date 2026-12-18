@@ -1,4 +1,7 @@
-import type { Message, ProjectFile, ToolPart } from "~/backend/types";
+import { isReasoningEffort } from "@bonzaiwork/policy";
+
+import { fitChoice } from "~/backend/models";
+import type { Message, Model, ModelChoice, ProjectFile, ToolPart } from "~/backend/types";
 import { projectRelativePath } from "~/lib/file-links";
 import { fileName, stepFiles, touchedFiles } from "~/lib/tools";
 
@@ -27,6 +30,11 @@ export function extensionOf(path: string): string {
 
 const MARKDOWN_EXTENSIONS = new Set(["md", "markdown", "mdx"]);
 
+/** A web page: it opens in the panel's Browser tab, the browser in the app (ui-v3 V3-9). */
+export function isHtmlPath(path: string): boolean {
+  return documentTypeKey(path) === "html";
+}
+
 export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_EXTENSIONS.has(extensionOf(path));
 }
@@ -49,14 +57,16 @@ export function leadingHeading(content: string | null | undefined): string | nul
 }
 
 /** "Scherm-PRD nieuwe werkplek": the document's first `# h1`, else its file name without the extension. */
-export function documentTitle(path: string, content: string | null | undefined): string {
-  return (isMarkdownPath(path) ? leadingHeading(content) : null) ?? baseName(path);
+/** A web page's own title (`<title>`), or null. */
+function pageTitle(content: string | null | undefined): string | null {
+  const found = content?.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.replace(/\s+/g, " ").trim();
+  return found ? found : null;
 }
 
-/** The Markdown without its leading `# h1` (the panel shows that line as its own big title). */
-export function withoutLeadingHeading(content: string): string {
-  const body = withoutFrontmatter(content);
-  return LEADING_H1.test(body) ? body.replace(LEADING_H1, "").replace(/^\s+/, "") : body;
+export function documentTitle(path: string, content: string | null | undefined): string {
+  if (isMarkdownPath(path)) return leadingHeading(content) ?? baseName(path);
+  if (isHtmlPath(path)) return pageTitle(content) ?? baseName(path);
+  return baseName(path);
 }
 
 /**
@@ -232,6 +242,27 @@ export function sessionSources(messages: readonly Message[], projectPath: string
 }
 
 // ---------------------------------------------------------------------------
+// Apps named in the prompt (design-system/components/McpChip, ui-v3 V3-9)
+// ---------------------------------------------------------------------------
+
+/** Parts of a connection's name that name a maker or a kind, not the app: "google-drive" is Drive, "exact-online" Exact. */
+const GENERIC_PARTS = new Set(["google", "microsoft", "online", "cloud", "server", "service", "local", "files", "remote"]);
+
+/** The words a connection answers to: its whole name, and each part of four letters or more that is not generic. */
+function connectionWords(name: string): string[] {
+  const lower = name.toLowerCase();
+  const parts = lower.split(/[\s._-]+/).filter((part) => part.length >= 4 && !GENERIC_PARTS.has(part));
+  return [...new Set([lower, ...parts])];
+}
+
+/** The project's connections the prompt names, as whole words, each once, in the project's order. */
+export function namedConnections<C extends { name: string }>(text: string, connections: readonly C[]): C[] {
+  const lower = text.toLowerCase();
+  const words = new Set(lower.split(/[^\p{L}\p{N}_-]+/u).filter(Boolean));
+  return connections.filter((connection) => connectionWords(connection.name).some((word) => words.has(word)));
+}
+
+// ---------------------------------------------------------------------------
 // The `@` mention in the composer
 // ---------------------------------------------------------------------------
 
@@ -252,14 +283,6 @@ export function insertMention(value: string, token: MentionToken, path: string):
   const inserted = `@${path} `;
   const rest = value.slice(token.end).replace(/^\s+/, "");
   return { text: `${value.slice(0, token.start)}${inserted}${rest}`, caret: token.start + inserted.length };
-}
-
-/** Inserts a fresh `@` at the caret, with a space before it when it would glue onto a word. */
-export function startMention(value: string, caret: number): { text: string; caret: number } {
-  const before = value.slice(0, caret);
-  const glue = before.length > 0 && !/\s$/.test(before) ? " " : "";
-  const inserted = `${glue}@`;
-  return { text: `${before}${inserted}${value.slice(caret)}`, caret: caret + inserted.length };
 }
 
 /** Is every character of `needle` in `haystack`, in order? */
@@ -296,17 +319,14 @@ export function mentionFiles(files: readonly ProjectFile[], query: string, max =
 // Messages
 // ---------------------------------------------------------------------------
 
-/** Long questions step down from the 32px heading to 20px so they stay readable (spec §10.1). */
-export const LONG_QUESTION = 140;
-
 // ---------------------------------------------------------------------------
 // Per-session choices (model, werkwijze), kept on this device
 // ---------------------------------------------------------------------------
 
-/** The model and werkwijze picked in the session menu; null = the session's own (or the project default). */
-export type SessionChoice = { model: string | null; agent: string | null };
+/** The model and level picked in the session; null = the session's own (or the project default). */
+export type SessionChoice = { model: ModelChoice | null };
 
-export const NO_CHOICE: SessionChoice = { model: null, agent: null };
+export const NO_CHOICE: SessionChoice = { model: null };
 
 /** Where a session's choice is kept on this device (no server route stores it per session yet). */
 export function sessionChoiceKey(chatId: string): string {
@@ -315,19 +335,18 @@ export function sessionChoiceKey(chatId: string): string {
 
 /** Reads a stored choice defensively: anything malformed counts as no choice. */
 export function parseSessionChoice(raw: unknown): SessionChoice {
-  if (!raw || typeof raw !== "object") return NO_CHOICE;
-  const model = "model" in raw && typeof raw.model === "string" && raw.model ? raw.model : null;
-  const agent = "agent" in raw && typeof raw.agent === "string" && raw.agent ? raw.agent : null;
-  return { model, agent };
+  const model = typeof raw === "object" && raw !== null ? Reflect.get(raw, "model") : undefined;
+  // Before levels (18 December 2026) a choice was the model id alone.
+  if (typeof model === "string") return { model: model ? { id: model, effort: null } : null };
+  const id = typeof model === "object" && model !== null ? Reflect.get(model, "id") : undefined;
+  const effort = typeof model === "object" && model !== null ? Reflect.get(model, "effort") : undefined;
+  return { model: typeof id === "string" && id ? { id, effort: isReasoningEffort(effort) ? effort : null } : null };
 }
 
 /**
- * The choice that still applies: a model or werkwijze that is no longer offered falls back to the
- * default. `agents` null means the list is not known yet, so a stored werkwijze is kept.
+ * The choice that still applies: a model that is no longer offered falls back to the default, and a level the model
+ * no longer has to the stop its dial starts at.
  */
-export function effectiveChoice(choice: SessionChoice, models: readonly { id: string }[], agents: readonly { id: string }[] | null): SessionChoice {
-  return {
-    model: choice.model && models.some((model) => model.id === choice.model) ? choice.model : null,
-    agent: choice.agent && (agents === null || agents.some((agent) => agent.id === choice.agent)) ? choice.agent : null,
-  };
+export function effectiveChoice(choice: SessionChoice, models: readonly Model[]): SessionChoice {
+  return { model: fitChoice(models, choice.model) };
 }

@@ -33,8 +33,8 @@ async function until<T>(read: () => Promise<T | null | undefined | false>, what:
 
 /** `/delen` in a new chat with this title, or in an existing chat of the demo (`existing`). */
 async function startDelen(backend: Backend, projectId: string, command: string, existing?: string): Promise<{ chatId: string; question: QuestionRequest }> {
-  const chatId = existing ?? (await backend.chats.create(projectId, { model: "gpt-6-luna", title: "Overleg lancering" })).id;
-  await backend.chats.send(projectId, chatId, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command, skills: [] });
+  const chatId = existing ?? (await backend.chats.create(projectId, { model: { id: "gpt-6-luna", effort: null }, title: "Overleg lancering" })).id;
+  await backend.chats.send(projectId, chatId, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command, skills: [] });
   const question = await until(async () => (await backend.interactions.questions(projectId, chatId))[0], "de vraag");
   return { chatId, question };
 }
@@ -130,8 +130,8 @@ describe("demo: /delen en /share", () => {
 
   it("zegt op Mijn agent dat die met niemand deelt, zonder een tabblad dat daar niet is (laatste ronde, review-2 rij 2)", async () => {
     const backend = demo();
-    const chat = await backend.chats.create("p-mijn-brein", { model: "gpt-6-luna", title: "Overleg" });
-    await backend.chats.send("p-mijn-brein", chat.id, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+    const chat = await backend.chats.create("p-mijn-brein", { model: { id: "gpt-6-luna", effort: null }, title: "Overleg" });
+    await backend.chats.send("p-mijn-brein", chat.id, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command: "delen", skills: [] });
     const text = await until(async () => {
       const value = textOf(await backend.chats.messages("p-mijn-brein", chat.id));
       return value.includes(PERSONAL_SHARE_TEXT) ? value : null;
@@ -142,8 +142,8 @@ describe("demo: /delen en /share", () => {
 
   it("zegt in een project zonder gedeelde laag meteen dat er niets is om mee te delen: geen vraag, geen kaart (U6)", async () => {
     const backend = demo();
-    const chat = await backend.chats.create("p-werkplek", { model: "gpt-6-luna", title: "Overleg" });
-    await backend.chats.send("p-werkplek", chat.id, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+    const chat = await backend.chats.create("p-werkplek", { model: { id: "gpt-6-luna", effort: null }, title: "Overleg" });
+    await backend.chats.send("p-werkplek", chat.id, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command: "delen", skills: [] });
     const text = await until(async () => {
       const value = textOf(await backend.chats.messages("p-werkplek", chat.id));
       return value.includes(NO_SHARED_LAYER_TEXT) ? value : null;
@@ -173,7 +173,7 @@ describe("demo: /delen en /share", () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect((await done).state).toBe("shared");
 
-    await backend.chats.send("p-offertes", first.chatId, { text: "", model: "gpt-6-luna", agent: null, attachments: [], command: "delen", skills: [] });
+    await backend.chats.send("p-offertes", first.chatId, { text: "", model: { id: "gpt-6-luna", effort: null }, agent: null, attachments: [], command: "delen", skills: [] });
     const second = await until(async () => (await backend.interactions.questions("p-offertes", first.chatId))[0], "de tweede vraag");
     await backend.interactions.replyQuestion("p-offertes", first.chatId, second.id, [[secondLabel ?? ""]]);
     const [two] = await until(async () => {

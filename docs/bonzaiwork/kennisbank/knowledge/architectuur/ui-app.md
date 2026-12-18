@@ -119,6 +119,9 @@ weg.[^delen]
 - Een **project** heeft de tabbladen Gesprekken (de projecthome: composer met suggesties, recente bestanden en
   gesprekken), Opnames, Bestanden, Updates (wat het team deelde, gesprekken en routines), Leden, Links en Instellingen (Project, Agent,
   Toegang, Teamkennis, Technisch).[^uiv2][^fase7]
+- **Verbindingen** (Access → Connections): **Sign in again** start de aanmelding bij de OpenCode v2-engine van het
+  project. De desktopshell opent de link in de standaardbrowser. De engine verwerkt de aanmelding; de app wacht op
+  de uitkomst en leest daarna de verbindingsstatus opnieuw.[^contract]
 - Een **gesprek** toont een kruimelpad, Antwoord en Bronnen, een documentpaneel naast het antwoord, en een
   menu met model, werkwijze, uitvoermodus, gespreksinfo en archiveren. Dat vervangt de oude Details-kolom.[^uiv2]
 - **Mijn agent heeft twee pagina's met één naam** (voorkeuren, werkwijzen en geschiedenis; en gesprekken en bestanden), die
@@ -288,5 +291,5 @@ besloten.[^mobiel]
 [^tasks]: `src/features/tasks/tick.ts` (`useTick`), `team-errors.ts` en `team-tick-state.tsx`.
 [^fase7]: Fase 7, besluiten van de regie, C1 tot en met C5.
 [^problems]: `apps/bonzaiwork/src/copy/problems.ts` en `copy/server.ts`; het contract, "Codes voor de zinnen van de app".
-[^contract]: Frontend-contract §7.5, `GET /bonzaiwork/brains` (`link`).
+[^contract]: Frontend-contract §5.5 (opnieuw inloggen) en §7.5, `GET /bonzaiwork/brains` (`link`).
 [^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).
