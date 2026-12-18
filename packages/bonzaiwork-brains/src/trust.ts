@@ -145,6 +145,14 @@ const SHOWS_NOTHING = "\\p{Default_Ignorable_Code_Point}\\u2800\\u{16FE4}\\u{1D1
 const EMOJI = "(?=\\p{Extended_Pictographic})\\p{Emoji}";
 
 /**
+ * One code point of `set`, for a lookbehind (`(?<=…)`, `(?<!…)`). JavaScriptCore, the engine of Bun, never matches a code
+ * point above U+FFFF (most emoji, some letters and marks) backwards with a class that also holds code points below it,
+ * such as `\p{Emoji}` or `\p{L}` (Bun 1.3.13 and 1.3.14, on macOS and Linux); V8 in Node and Electron does. So the code
+ * point is read with two classes that each hold one kind, and `set` is checked forwards (G123).
+ */
+export const codePointIn = (set: string): string => `(?=${set})(?:[\\0-\\uD7FF\\uE000-\\uFFFF]|[\\u{10000}-\\u{10FFFF}])`;
+
+/**
  * VS15 and VS16 (U+FE0E, U+FE0F): where they choose how an emoji shows, and where they hide something, is decided in one
  * place, `HIDDEN_CHARACTER`. A rule that looks at combining marks (share.ts `INVISIBLE_MARK`) leaves them to it (ronde 7, Z1).
  */
@@ -160,12 +168,12 @@ export const PRESENTATION_SELECTOR = "[\\uFE0E\\uFE0F]";
  * joiner between two emoji is let through only in the text of a note (`hiddenLines` in share.ts).
  */
 export const HIDDEN_CHARACTER = new RegExp(
-  `(?!${PRESENTATION_SELECTOR})[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${EMOJI})(?<![0-9#*](?=\\uFE0F\\u20E3))${PRESENTATION_SELECTOR}`,
+  `(?!${PRESENTATION_SELECTOR})[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}\\uFFFE\\uFFFF${SHOWS_NOTHING}]|(?<!${codePointIn(EMOJI)})(?<![0-9#*](?=\\uFE0F\\u20E3))${PRESENTATION_SELECTOR}`,
   "u",
 );
 
 /** U+200D between two emoji (a family, a profession, a flag), the first one with its VS16 or skin tone: it makes one picture of them. */
-export const EMOJI_JOINER = new RegExp(`(?<=${EMOJI}(?:\\uFE0F|\\p{Emoji_Modifier})?)\\u200D(?=${EMOJI})`, "uy");
+export const EMOJI_JOINER = new RegExp(`(?<=${codePointIn(EMOJI)}(?:\\uFE0F|\\p{Emoji_Modifier})?)\\u200D(?=${EMOJI})`, "uy");
 
 /** The text without what shows nothing (`SHOWS_NOTHING`): what a reader sees, for a check that must see what they see. */
 export function visibleText(text: string): string {
