@@ -1,6 +1,14 @@
 # Logboek
 
 ## 2026-12-18
+* **Update**: [Breinen](architectuur/breinen.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Engine v2](architectuur/engine-v2.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Het projectmodel](architectuur/projectmodel.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op t3/project-chat-root-hub-context
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op t3/project-chat-root-hub-context
+* **Creation**: [Een nieuwe projectchat draait in de root van My agent, en het gesprek blijft van het project](besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) - sessie op t3/project-chat-root-hub-context
+* **Creation**: [De grenzen van een chat in de root: sessieregels, een zoekplugin, en niet plaatsen zonder bevestiging](besluiten/breinen/grenzen-van-een-chat-in-de-root.md) - sessie op t3/project-chat-root-hub-context
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-design-system
 * **Update**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/bonzai-design-system
 * **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op claude/bonzai-design-system

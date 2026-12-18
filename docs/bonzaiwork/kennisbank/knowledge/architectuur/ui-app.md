@@ -50,7 +50,10 @@ sources:
   - id: release
     resource: ../../../specs/teamkennis/release-switch.md
     title: "Teamkennis in de eerste release"
-generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T21:30:35.590Z}
 status: draft
 ---
 # De BonzaiWork-app
@@ -148,6 +151,11 @@ weg.[^delen]
   beslissing blijft als regel onder haar beurt, met Review again of Update
   ([Wat het ontwerp vraagt en de engine niet kan](../besluiten/functies/sessie-acties-op-de-engine.md)).
   Code: `src/features/chat/`.[^uiv3]
+- **Waar een sessie draait** (voorstel, achter de vlag `bonzaiworkRootChats`): de server kan een sessie van een project in de
+  root van Mijn agent laten draaien en meldt dat naast de projectmap (`openworkHomeDirectory`). De app leest het (`runsIn` in
+  `engine.ts`) en noemt in de bijlagenotitie dan het pad vanaf die map (`attachmentToolPath`); een link in de chat die met het
+  pad van het project in Mijn agent begint, opent hetzelfde bestand in het project (`projectRelativePath`). Voor elke andere sessie
+  verandert er niets.[^rootplan]
 - **Mijn agent heeft twee pagina's met één naam** (voorkeuren, werkwijzen en geschiedenis; en gesprekken en bestanden), die
   naar elkaar wijzen en zonder onderdelen die alleen bij een project horen ([Eén begrip Agent](../besluiten/functies/een-begrip-agent.md)).
 
@@ -305,6 +313,7 @@ besloten.[^mobiel]
 - [De vijf seconden bij een taak van het team lopen in de app](../besluiten/breinen/vijf-seconden-in-de-app.md)
 - [Een eigen taak delen toont eerst de hele regel](../besluiten/breinen/eigen-taak-delen-met-voorvertoning.md)
 - [Updates toont van het brein alleen wat het team heeft](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)
+- [Een nieuwe projectchat draait in de root van My agent](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) (voorstel)
 
 [^app]: App-README, inleiding, "Twee backends", "Wat de live backend doet" en "Stack".
 [^uiv2]: UI v2, "Besluiten", "Opbouw van het venster", "Schermen", "Code" en "Bewust anders dan DESIGN.md".
@@ -320,3 +329,4 @@ besloten.[^mobiel]
 [^contract]: Frontend-contract §5.5 (opnieuw inloggen) en §7.5, `GET /bonzaiwork/brains` (`link`).
 [^code]: `apps/bonzaiwork/src/features/chat/chat-view.tsx` en `session-model.ts` (`sharesOffered`); `src/backend/queries.ts` (`refetchInterval`).
 [^uiv3]: `ui-v3.md`, de besluiten V3-1 tot V3-16 en "Keuzes tijdens de bouw".
+[^rootplan]: Plan van projectchats in de root, §3.8.

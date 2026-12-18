@@ -23,15 +23,20 @@ sources:
   - id: history
     resource: ../../../../../packages/bonzaiwork-brains/src/team-history.ts
     title: "De geschiedenissen en het terugzetten"
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
 status: draft
-generated: {by: claude-fable-5-2, at: 2026-12-16T21:30:52.006Z}
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T21:30:35.590Z}
 ---
 # Het projectmodel
 
 Een **project** is een werkmap in het persoonlijke brein: `<Mijn agent>/10 Projects/<map>/`. Daar draaien de
 sessies en daar komt alles wat ze maken, dus alles is vanzelf privé en heeft geschiedenis in het persoonlijke
 brein. Het project blijft een workspace ([Project is een workspace](../besluiten/platform/project-is-workspace.md)),
-dus een key per project kan nog. De workspace staat op dat pad; een map kiezen kan niet meer.[^plan]
+dus een key per project kan nog. De workspace staat op dat pad; een map kiezen kan niet meer.[^plan] Met de vlag
+`bonzaiworkRootChats` (uit; een voorstel) draait een nieuwe chat van een project in de root van Mijn agent en blijft hij van het
+project ([besluit](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md)).[^rootplan]
 
 Wat het team deelt, het brein van het team, is een aparte **gedeelde laag**. Dit is de stand na fase 6 van het
 bouwplan.[^plan]
@@ -218,10 +223,12 @@ inrichten van een lege repository), `server-hooks.ts` (de routes). `packages/bon
 - [Delen op verzoek vervangt vastleggen per beurt zonder schakelaar](../besluiten/breinen/vervangen-zonder-schakelaar.md)
 - [Terugzetten in de gedeelde laag gaat alleen per notitie, na een bevestiging](../besluiten/breinen/terugzetten-per-notitie.md)
 - [Updates toont van het brein alleen wat het team heeft](../besluiten/breinen/updates-toont-wat-gedeeld-is.md)
+- [Een nieuwe projectchat draait in de root van My agent](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) (voorstel)
 
 Zie ook [Breinen](breinen.md) en [Project](../begrippen/project.md).
 
 [^plan]: Plan delen op verzoek, §3a en §9 (V0, V1 en V9) en §9a.
+[^rootplan]: Plan van projectchats in de root, §3.2 en §3.6.
 [^afwijkingen]: Afwijkingen, P7 tot en met P11 en G25 tot en met G28 (fase 3), P15 tot en met P20, B21 tot en met B23 en G48 tot en met G55 (fase 4), P22 (fase 5), G91 (fase 6).
 [^metingen]: Metingen §7.
 [^fase6]: Contract van fase 6, T4, H1 tot en met H3, U1, A3 en A4.

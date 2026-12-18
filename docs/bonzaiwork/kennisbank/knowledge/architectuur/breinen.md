@@ -29,7 +29,10 @@ sources:
   - id: contract
     resource: ../../../frontend-contract.md
     title: "Frontend-contract: werkwijzen van Mijn agent"
-generated: {by: claude-fable-5-2, at: 2026-12-17T10:39:36.052Z}
+  - id: rootplan
+    resource: ../../../specs/project-chat-root/plan.md
+    title: "Projectchats starten in de root van My agent: plan"
+generated: {by: claude-sonnet-5-5, at: 2026-12-18T21:30:35.590Z}
 status: draft
 ---
 # Breinen
@@ -100,7 +103,9 @@ op beide lagen (fase 6), en sinds fase 7 meldt de app wat is overgeslagen of bew
 
 `packages/bonzaiwork-brains`: `git.ts` (meegeleverde git, systeem-ssh), `sync.ts` (wachtrij, mutex,
 pull/commit/push, conflicten; soort `personal` en soort `shared`, de gedeelde laag), `project-folder.ts` (de werkmap van een project), `brain-activity.ts` (welk brein een beurt toebehoort en wanneer het stil is), `context-layer.ts` en `trust.ts` (de koppeling `_gedeeld` en het filter op tekst), `template.ts` (de sjablonen), `routes.ts`, `mcp.ts` (MCP "breinen") en
-`secrets.ts`. `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
+`secrets.ts`. Voor een nieuwe projectchat in de root van My agent (voorstel, achter een vlag): `project-root.ts` (waar zo'n chat
+draait, zijn sessieregels en zijn context) en `engine-scope.plugin.mjs` (de zoekbeperking, een plugin van de
+engine).[^rootplan] `okf.ts` staat er nog, maar alleen voor de kennisbank van deze repo. De UI staat in
 `apps/bonzaiwork/src/features/brain/`.[^plan][^readme]
 
 ## De BonzaiWork-onderdelen en eigen skills
@@ -194,6 +199,8 @@ waarover nog niet beslist is.
 - [Voorkeuren alleen via een voorstelkaart](../besluiten/breinen/voorkeuren-via-kaart.md)
 - [Skills komen uit de app](../besluiten/breinen/skills-uit-de-app.md)
 - [BonzaiWork-onderdelen met versie en skills in drie lagen](../besluiten/breinen/bonzaiwork-onderdelen.md)
+- [Een nieuwe projectchat draait in de root van My agent](../besluiten/breinen/chat-draait-in-de-root-van-my-agent.md) (voorstel, achter een vlag)
+- [De grenzen van een chat in de root](../besluiten/breinen/grenzen-van-een-chat-in-de-root.md) (voorstel, achter een vlag)
 
 [^plan]: Breinenplan §1, §2, §3 en §3.3.
 [^herzien]: Onderzoek persoonlijk brein §4.2.
@@ -203,3 +210,4 @@ waarover nog niet beslist is.
 [^delen]: Plan delen op verzoek, §3a, §9 (V1 en V8) en §9a (A tot en met J).
 [^afwijkingen]: Afwijkingen, B14, G11, G12 en G13 (fase 2), P7 tot en met P11 en G25 tot en met G28 (fase 3), P20 (fase 4), G62 (fase 5) en G56, G116, G117 en G118 (fase 8).
 [^contract]: Frontend-contract, bij `HarnessInfo` (fase 8, M1).
+[^rootplan]: Plan van projectchats in de root, §3.2 tot en met §3.5.
