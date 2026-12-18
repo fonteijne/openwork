@@ -1,6 +1,7 @@
 import { copy } from "~/copy";
 
 import { sentenceFor } from "../errors";
+import { serverError } from "../errors";
 import { BackendError } from "../types";
 
 import { str } from "./read";
@@ -31,7 +32,7 @@ export function headers(connection: Connection, options: { host?: boolean; json?
   const result = new Headers({ Accept: "application/json" });
   result.set("Authorization", `Bearer ${connection.token}`);
   if (connection.hostToken) result.set("X-OpenWork-Host-Token", connection.hostToken);
-  else if (options.host) throw new BackendError("read_only", copy.errors.server.read_only, 403);
+  else if (options.host) throw serverError("read_only", 403);
   if (options.json) result.set("Content-Type", "application/json");
   return result;
 }
@@ -81,7 +82,7 @@ async function attemptRequest(connection: Connection, path: string, options: Req
     });
   } catch (failure) {
     if (failure instanceof BackendError) throw failure;
-    throw new BackendError("network", copy.errors.server.network, null);
+    throw serverError("network");
   } finally {
     clearTimeout(timer);
   }

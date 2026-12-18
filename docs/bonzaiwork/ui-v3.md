@@ -55,7 +55,7 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
 | 3 | Shell: vensterbalk, zijbalk, kop van 52px | klaar |
 | 4 | Sessie: prompt, antwoord, Worked, kaarten, composer, modelkeuze, zijpaneel | klaar, op Undo en de browser na (stap 6) |
 | 5 | De andere schermen en de staten zonder ontwerp | klaar, op twee open punten na (hieronder) |
-| 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | – |
+| 6 | Gedrag op de engine: verplaatsen, undo, vervolgberichten, HTML in de browser | klaar, op verplaatsen en de inspanningsknop na: de engine kan ze niet (hieronder) |
 
 ## Keuzes tijdens de bouw
 
@@ -178,3 +178,17 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   project. Dat is een keuze voor de eigenaar. (2) De serverpakketten schrijven nog enkele zinnen voor de gebruiker in
   het Nederlands, zoals de reden waarom een routine aandacht nodig heeft en de fout van een run; de app toont ze zoals
   ze komen. Beter: de server stuurt een code en de app zegt de zin uit `copy`.
+- **Gedrag op de engine (stap 6).** My agent is de agent van elke sessie in elk project (V3-5): de agent "agent" van
+  het harnas, dat hem in de config van de engine voor elk project zet; zolang de engine hem in een project niet kent
+  (een oudere server), de standaard van de engine. Undo op een wijziging draait de sessie terug vanaf het bericht met
+  de wijziging (de engine draait per bericht terug), nadat een vraag zegt dat ook alles daarna teruggaat; de melding
+  biedt Restore. Een HTML-bestand opent in het tabblad Browser van het zijpaneel: een tabblad met een wereldbol, een
+  adresbalk met het pad en de pagina in een sandbox, waarin haar scripts werken maar niets van de app bereiken. Een
+  beslissing blijft naast haar beurt staan, op deze computer bewaard, omdat de engine er geen kaart uit kan
+  terugbouwen: na weigeren "Review again", dat de agent met een vervolgbericht vraagt het opnieuw te vragen; na een
+  antwoord "Update", dat "About “<vraag>”: " in de composer zet, zodat je vervolgbericht het nieuwe antwoord geeft.
+- **Nog open na stap 6.** (1) Move to project: de engine heeft geen route om een sessie naar een andere map te
+  verplaatsen, en een verplaatsing alleen in de app laat de agent in de map en met de toegangscode van het oude
+  project werken. Tot de engine het kan, blijft Move to de groepen tonen. (2) Een weblink opent nog in de browser van
+  het systeem: een willekeurige website laadt niet in een frame in de app; daarvoor is een browservenster in de
+  desktop-shell nodig. (3) De inspanningsknop: de engine krijgt van LiteLLM alleen modelnamen, zonder varianten.

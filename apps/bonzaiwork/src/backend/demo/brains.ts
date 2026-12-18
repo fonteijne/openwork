@@ -373,7 +373,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
   /** Sharing, resolving, restoring and linking are for the personal brain; a shared layer only receives (409, like the server). */
   const personalOnly = (projectId: string) => {
     const found = brain(projectId);
-    if (found.kind === "shared") throw new BackendError("receive_only", copy.brain.shared.receiveOnly, 409);
+    if (found.kind === "shared") throw serverError("receive_only", 409);
     return found;
   };
   const sshUrl = (url: string) => url.replace(/^https:\/\/([^/]+)\/(.+?)(\.git)?\/?$/, "git@$1:$2.git");
@@ -578,11 +578,11 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       const project = input.projectPath(projectId);
       const personal = listedPersonal();
       if (project === null) throw serverError("workspace_not_found", 404);
-      if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
-      if (hasLayer(projectId)) throw new BackendError("already_shared", copy.brain.shared.already, 409);
+      if (!personal) throw serverError("personal_missing", 409);
+      if (hasLayer(projectId)) throw serverError("already_shared", 409);
       // Only a werkmap in Mijn agent can have one: not Mijn agent itself, not a folder elsewhere.
       if (projectFolder(projectId) === null) {
-        throw new BackendError("not_a_project_folder", copy.brain.shared.notAProjectFolder, 409);
+        throw serverError("not_a_project_folder", 409);
       }
       // One fetch at a time per project: asking again joins the one that runs.
       const going = running.get(projectId);
@@ -597,7 +597,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       for (;;) {
         signal?.throwIfAborted();
         const job = jobs.get(jobId);
-        if (!job) throw new BackendError("job_not_found", copy.brain.shared.problems.sentences.interrupted, 404);
+        if (!job) throw serverError("job_not_found", 404);
         if (job.state !== "running") return { state: job.state, problem: job.problem, error: job.error, status: job.status ? structuredClone(job.status) : null };
         await later(200);
       }
@@ -667,7 +667,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       if (folder === null) return structuredClone(state.history[projectId] ?? []);
       if (layer === "own") {
         const personal = listedPersonal();
-        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        if (!personal) throw serverError("personal_missing", 409);
         return ownHistory(structuredClone(state.history[personal] ?? []), folder);
       }
       if (!hasLayer(projectId)) throw new BackendError("not_shared", copy.team.errors.no_layer, 409);
@@ -707,7 +707,7 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
     },
     async restoreShared(projectId, restore) {
       await later(SHARE_MS);
-      if (!restore.commit || !restore.path || !restore.seen) throw new BackendError("invalid_body", copy.errors.generic, 400);
+      if (!restore.commit || !restore.path || !restore.seen) throw serverError("invalid_body", 400);
       if (!hasLayer(projectId)) throw new BackendError("not_shared", copy.team.errors.no_layer, 409);
       const history = state.history[projectId] ?? [];
       const refused = restoreRefusal(history, restore) ?? restoreSwitchError(input.search);
@@ -776,16 +776,16 @@ export function createDemoBrains(input: { now: number; storageKey: string; searc
       await later(150);
       settleShares();
       const found = state.shares.find((share) => share.id === shareId);
-      if (!found) throw new BackendError("proposal_not_found", copy.brain.proposal.gone, 404);
+      if (!found) throw serverError("proposal_not_found", 404);
       // Rejecting is allowed while it is open or waiting for a connection; nothing else can still be decided.
-      if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw new BackendError("share_decided", copy.share.errors.decided, 409);
-      if (versionOf(found) !== version) throw new BackendError("share_changed", copy.share.errors.changed, 409);
+      if (found.state !== "open" && !(found.state === "waiting" && decision === "reject")) throw serverError("share_decided", 409);
+      if (versionOf(found) !== version) throw serverError("share_changed", 409);
       if (decision === "reject") {
         state.shares = state.shares.filter((share) => share.id !== shareId);
         save();
         return { ...viewShare(found), state: "rejected", notes: [], outcome: null };
       }
-      if (!state.author) throw new BackendError("author_missing", copy.errors.server.author_missing, 409);
+      if (!state.author) throw serverError("author_missing", 409);
       found.state = "sharing";
       save();
       await later(SHARE_MS);

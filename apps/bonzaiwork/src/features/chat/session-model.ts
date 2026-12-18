@@ -27,6 +27,12 @@ export function extensionOf(path: string): string {
 
 const MARKDOWN_EXTENSIONS = new Set(["md", "markdown", "mdx"]);
 
+/** A web page: it opens in the panel's Browser tab, the browser in the app (ui-v3 V3-9). */
+export function isHtmlPath(path: string): boolean {
+  const extension = extensionOf(path);
+  return extension === "html" || extension === "htm";
+}
+
 export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_EXTENSIONS.has(extensionOf(path));
 }
@@ -49,8 +55,16 @@ export function leadingHeading(content: string | null | undefined): string | nul
 }
 
 /** "Scherm-PRD nieuwe werkplek": the document's first `# h1`, else its file name without the extension. */
+/** A web page's own title (`<title>`), or null. */
+function pageTitle(content: string | null | undefined): string | null {
+  const found = content?.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.replace(/\s+/g, " ").trim();
+  return found ? found : null;
+}
+
 export function documentTitle(path: string, content: string | null | undefined): string {
-  return (isMarkdownPath(path) ? leadingHeading(content) : null) ?? baseName(path);
+  if (isMarkdownPath(path)) return leadingHeading(content) ?? baseName(path);
+  if (isHtmlPath(path)) return pageTitle(content) ?? baseName(path);
+  return baseName(path);
 }
 
 /**

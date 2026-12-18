@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ShieldQuestion } from "lucide-react";
+import { Ban, Check, ShieldQuestion } from "lucide-react";
 import { SHARE_QUESTION_HEADER } from "@bonzaiwork/policy";
 
 import { useBackend } from "~/backend/context";
@@ -18,6 +18,7 @@ import { isEditable } from "~/lib/shortcuts";
 import { fileName } from "~/lib/tools";
 
 import { rememberDeclined } from "../brain/share-declined";
+import type { DecisionRecord } from "./decision-log";
 
 /**
  * The consent and question cards (brief §7; DESIGN.md T4, P9, S1). Both talk to `Backend`
@@ -184,6 +185,14 @@ export function PermissionCard(props: PermissionCardProps) {
   );
 }
 
+/** A permission in a few words, as the card names it: the action and what it is about ("Change files prijslijst.md"). */
+export function permissionLabel(request: PermissionRequest): string {
+  const action = copy.permission.actions[request.action] ?? copy.permission.fallbackAction;
+  const names = FILE_ACTIONS.has(request.action) ? request.resources.map(fileName) : request.resources;
+  const [first, ...rest] = names;
+  return [action, first, rest.length ? copy.permission.more(rest.length) : null].filter(Boolean).join(" ");
+}
+
 /**
  * The card's state line (P9): the engine's own word when it gives one, else whether the action can be undone and,
  * for a change to a file, who sees it: only you, because nothing goes to the team without Share with team.
@@ -208,8 +217,8 @@ export function PermissionDetails(props: { request: PermissionRequest }) {
 export type QuestionCardProps = CardPlacement & {
   projectId: string;
   request: QuestionRequest;
-  /** `answered` is false when the person skipped it. */
-  onDone?: (answered: boolean) => void;
+  /** `answered` is false when the person skipped it; `answers` are what they chose, per field. */
+  onDone?: (answered: boolean, answers: readonly string[][]) => void;
   autoFocus?: boolean;
   /** In the conversation, not in a capped dock: the card grows with the page (S4). */
   inPage?: boolean;
@@ -292,7 +301,7 @@ export function QuestionCard(props: QuestionCardProps) {
     clear();
     try {
       await task();
-      props.onDone?.(answered);
+      props.onDone?.(answered, answered ? answers : []);
     } catch (error) {
       fail(error);
     } finally {
@@ -394,5 +403,20 @@ export function QuestionCard(props: QuestionCardProps) {
         {failure ? <InlineError>{failure}</InlineError> : null}
       </div>
     </Callout>
+  );
+}
+
+/** A decision made in this session, beside its turn (ui-v3 V3-9): what was decided, and the way to go back on it. */
+export function DecisionLine(props: { record: DecisionRecord; disabled: boolean; onReviewAgain: () => void; onUpdate: () => void }) {
+  const t = copy.chat.turn;
+  const denied = props.record.kind === "denied";
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-muted" data-testid="decision-line" data-kind={props.record.kind}>
+      {denied ? <Ban aria-hidden="true" className="size-3.5 shrink-0" /> : <Check aria-hidden="true" className="size-3.5 shrink-0 text-done" />}
+      <span className="min-w-0">{props.record.kind === "denied" ? t.deniedLine(props.record.label) : t.answeredLine(props.record.answer)}</span>
+      <Button variant="link" size="sm" disabled={props.disabled} onClick={denied ? props.onReviewAgain : props.onUpdate}>
+        {denied ? t.reviewAgain : t.update}
+      </Button>
+    </p>
   );
 }

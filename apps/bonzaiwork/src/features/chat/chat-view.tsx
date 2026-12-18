@@ -10,7 +10,7 @@ import { useDocumentTitle } from "~/components/top-bar";
 import { Button } from "~/components/ui/button";
 import { IconButton } from "~/components/ui/icon-button";
 import { EmptyState, Skeleton } from "~/components/ui/misc";
-import { Sheet } from "~/components/ui/overlay";
+import { ConfirmDialog, Sheet } from "~/components/ui/overlay";
 import { reportFailure } from "~/components/ui/failure";
 import { toast } from "~/components/ui/toast";
 import { copy } from "~/copy";
@@ -37,7 +37,8 @@ import { Composer, type ComposerHandle, type ComposerSubmit } from "./composer";
 import { DocumentPanel } from "./document-panel";
 import { CHAT_MIN_PX, PANEL_MIN_PX, PanelResizer, usePanelWidth } from "./side-panel";
 import { closeProjectFile, useOpenedFile, useOpenProjectFile } from "./file-link";
-import { PermissionCard, QuestionCard } from "./interaction-cards";
+import { useDecisionLog } from "./decision-log";
+import { DecisionLine, PermissionCard, permissionLabel, QuestionCard } from "./interaction-cards";
 import { useQueue, useSessionQueue } from "./queue";
 import { QueueTray } from "./queue-tray";
 import { TurnRail } from "./turn-rail";
@@ -309,12 +310,16 @@ export function SessionView(props: { project: Project; chatId: string }) {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [routineFrom, setRoutineFrom] = useState<Message | null>(null);
+  /** Undo on a change, waiting for the person to say yes: the message it undoes from (V3-9). */
+  const [undoFrom, setUndoFrom] = useState<string | null>(null);
   /** The model picked in the ··· menu, kept per session on this device. */
   const [stored, setStored] = useState<{ chatId: string; choice: SessionChoice }>(() => ({ chatId: props.chatId, choice: readChoice(props.chatId) }));
   /** The scroll area ends where the composer dock begins (brief §7). */
   const [dockHeight, setDockHeight] = useState(0);
   /** Messages typed while the agent ran: each goes out when a turn ends (design-system/components/QueueTray). */
   const queue = useSessionQueue(props.chatId);
+  /** The decisions made here, each beside its turn with a way to go back on it (V3-9). */
+  const decisions = useDecisionLog(props.chatId);
   /**
    * Turns the person stopped here. The engine marks a cut-short step, but a stop while the
    * words stream leaves no trace: this remembers it, so the turn says "Gestopt door jou" (C5).
@@ -619,6 +624,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
       onContinue: () => void send({ text: copy.chat.turn.continuePrompt, attachments: [], command: null, skills: [] }),
       onRerun: (turnId, chosen) => void rerunTurn(turnId, chosen),
       onOpenFile: openFile,
+      onUndoFrom: setUndoFrom,
       projectPath: project.path,
       chatId: props.chatId,
     }),
@@ -638,11 +644,12 @@ export function SessionView(props: { project: Project; chatId: string }) {
     }
   };
 
-  const revert = async (message: Message) => {
+  /** Undoes the session from `messageId` on, files included; the toast offers to restore it (P8). */
+  const revert = async (messageId: string) => {
     if (!chat) return;
     try {
-      runtime.upsertChat({ ...chat, revertMessageId: message.id });
-      await backend.chats.revert(project.id, props.chatId, message.id);
+      runtime.upsertChat({ ...chat, revertMessageId: messageId });
+      await backend.chats.revert(project.id, props.chatId, messageId);
       toast(copy.chat.reverted, { action: { label: copy.chat.restore, onClick: () => void unrevert() } });
     } catch (failure) {
       runtime.upsertChat({ ...chat, revertMessageId: chat.revertMessageId });
@@ -777,8 +784,9 @@ export function SessionView(props: { project: Project; chatId: string }) {
         request={permission}
         autoFocus
         inPage
-        onDone={() => {
+        onDone={(reply) => {
           runtime.dropPermission(props.chatId, permission.id);
+          if (reply === "reject") decisions.add({ id: permission.id, kind: "denied", exchange: exchanges.at(-1)?.key ?? "", label: permissionLabel(permission), at: Date.now() });
           void refreshAttention();
           composer.current?.focus();
         }}
@@ -790,8 +798,11 @@ export function SessionView(props: { project: Project; chatId: string }) {
         request={question}
         autoFocus
         inPage
-        onDone={() => {
+        onDone={(answered, answers) => {
           runtime.dropQuestion(props.chatId, question.id);
+          const [field] = question.fields;
+          const answer = answers.flat().join(", ");
+          if (answered && answer) decisions.add({ id: question.id, kind: "answered", exchange: exchanges.at(-1)?.key ?? "", question: field?.description || field?.title || "", answer, at: Date.now() });
           void refreshAttention();
           composer.current?.focus();
         }}
@@ -931,7 +942,7 @@ export function SessionView(props: { project: Project; chatId: string }) {
                           pending={exchange.user.id.startsWith("local-")}
                           optimistic={isOptimistic(exchange.user)}
                           onFork={() => exchange.user && void fork(exchange.user)}
-                          onRevert={running ? undefined : () => exchange.user && void revert(exchange.user)}
+                          onRevert={running ? undefined : () => exchange.user && void revert(exchange.user.id)}
                           onRoutine={backend.capabilities.routines ? () => setRoutineFrom(exchange.user) : undefined}
                         />
                       ) : null}
@@ -947,6 +958,21 @@ export function SessionView(props: { project: Project; chatId: string }) {
                             openedFile={opened}
                           />
                           {exchange.turn.key === liveTurn ? null : (shareLines[turns.indexOf(exchange.turn)] ?? []).map((line) => <ShareTurnLine key={line.id} line={line} />)}
+                          {decisions.records
+                            .filter((record) => record.exchange === exchange.key)
+                            .map((record) => (
+                              <DecisionLine
+                                key={record.id}
+                                record={record}
+                                disabled={running}
+                                onReviewAgain={() => record.kind === "denied" && void send({ text: copy.chat.turn.reviewAgainPrompt(record.label), attachments: [], command: null, skills: [] })}
+                                onUpdate={() => {
+                                  if (record.kind !== "answered") return;
+                                  composer.current?.setText(copy.chat.turn.updatePrefill(record.question));
+                                  composer.current?.focus();
+                                }}
+                              />
+                            ))}
                         </>
                       ) : null}
                       {/* The first step is on its way: the question waits with the running line under it. */}
@@ -1081,6 +1107,21 @@ export function SessionView(props: { project: Project; chatId: string }) {
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
+
+      <ConfirmDialog
+        open={undoFrom !== null}
+        onOpenChange={(open) => {
+          if (!open) setUndoFrom(null);
+        }}
+        title={copy.chat.cards.undoTitle}
+        body={copy.chat.cards.undoBody}
+        confirmLabel={copy.chat.cards.undo}
+        onConfirm={() => {
+          const from = undoFrom;
+          setUndoFrom(null);
+          if (from) void revert(from);
+        }}
+      />
 
       {routineFrom ? (
         <Suspense fallback={null}>

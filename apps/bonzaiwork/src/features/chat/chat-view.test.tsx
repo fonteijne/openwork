@@ -532,3 +532,22 @@ describe("de kaart en het scrollen, in randgevallen (A52)", { timeout: 30_000 },
     expect(document.activeElement).toBe(document.querySelector('[data-testid="composer-input"]'));
   });
 });
+
+describe("a decision stays beside its turn, with a way back (ui-v3 V3-9)", { timeout: 30_000 }, () => {
+  it("after a denial, Review again asks the agent to ask again, as a follow-up message", async () => {
+    const { show, backend } = await render(null);
+    const send = vi.spyOn(backend.chats, "send");
+    await show("c-index");
+    await until(() => document.querySelector('[data-testid="permission-card"]') !== null);
+    const deny = [...document.querySelectorAll<HTMLButtonElement>('[data-testid="permission-card"] button')].find((button) => button.textContent === copy.attention.permission.deny) ?? null;
+    await press(deny);
+    await until(() => document.querySelector('[data-testid="decision-line"]') !== null);
+    const line = document.querySelector<HTMLElement>('[data-testid="decision-line"]');
+    expect(line?.dataset.kind).toBe("denied");
+    expect(line?.textContent).toContain(copy.chat.turn.deniedLine("Change files prijslijst-2027.md"));
+    await until(() => !(line?.querySelector("button")?.disabled ?? true));
+    await press(line?.querySelector<HTMLButtonElement>("button") ?? null);
+    await until(() => send.mock.calls.length > 0);
+    expect(send.mock.calls[0]?.[2].text).toBe(copy.chat.turn.reviewAgainPrompt("Change files prijslijst-2027.md"));
+  });
+});

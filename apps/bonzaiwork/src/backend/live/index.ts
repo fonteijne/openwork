@@ -44,7 +44,6 @@ import { deviceMetaStore, EMPTY_META, serverMetaStore, type MetaStore, type Proj
 import { encodePrompt, type PromptAttachment } from "./prompt";
 import { bool, data, field, items, list, num, rec, str, strings } from "./read";
 import { projectFolderName, SHARED_FOLDER } from "@bonzaiwork/policy";
-import { copy } from "~/copy";
 import { readLocalJson, writeLocalJson } from "~/lib/storage";
 
 /**
@@ -70,13 +69,13 @@ async function resolveConnection(): Promise<Connection> {
       }
       await wait(500);
     }
-    throw new BackendError("network", copy.errors.server.network);
+    throw serverError("network");
   }
   // Development in a plain browser: `?server=…&token=…[&hostToken=…]`. Never in a build.
   const params = new URLSearchParams(window.location.search);
   const baseUrl = import.meta.env.DEV ? params.get("server") : null;
   const token = import.meta.env.DEV ? params.get("token") : null;
-  if (!baseUrl || !token) throw new BackendError("network", copy.errors.server.network);
+  if (!baseUrl || !token) throw serverError("network");
   return { baseUrl, token, hostToken: params.get("hostToken") };
 }
 
@@ -289,7 +288,7 @@ export async function createLiveBackend(): Promise<Backend> {
   async function personalAgentId(what: string): Promise<string> {
     if (!capabilities.harness) throw unsupported(what);
     const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
-    if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 404);
+    if (!personal) throw serverError("personal_missing", 404);
     return personal.projectId;
   }
   /** Without brains on the server there is no personal brain to keep. */
@@ -732,7 +731,7 @@ export async function createLiveBackend(): Promise<Backend> {
       },
       async createPersonal(input) {
         const folder = projectFolderName(input.name);
-        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        if (!folder.ok) throw serverError("invalid_name", 400);
         return createWorkspaceAt(`${await defaultFolder()}/${folder.folderName}`, { ...input, description: null, defaultModel: null });
       },
       async update(projectId, patch) {

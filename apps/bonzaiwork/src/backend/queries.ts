@@ -115,15 +115,15 @@ export function useRoutineRuns(routineId: string | null) {
 }
 
 /**
- * The agent a session in this project runs with: one, no choice (ui-v3 V3-5). In My agent the harness's agent "agent"
- * (brein-harnas-plan H4, P3), once the engine knows it; elsewhere the engine's default for now (null).
+ * The agent a session runs with: My agent, the only one, in every project (ui-v3 V3-5); the project gives its context
+ * and its access code. That is the harness's agent "agent" (brein-harnas-plan H4, P3), which the harness puts in the
+ * engine's config for every project; until the engine lists it there (an older server), the engine's default (null).
  */
 export function useSessionAgent(projectId: string | null): string | null {
   const backend = useBackend();
-  const personal = usePersonalBrain();
-  const mine = backend.capabilities.harness && projectId !== null && personal?.projectId === projectId;
-  const agents = useQuery({ queryKey: keys.agents(projectId ?? ""), queryFn: () => backend.composer.agents(projectId ?? ""), enabled: mine, staleTime: 5 * 60_000 });
-  return mine && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
+  const on = backend.capabilities.harness && projectId !== null;
+  const agents = useQuery({ queryKey: keys.agents(projectId ?? ""), queryFn: () => backend.composer.agents(projectId ?? ""), enabled: on, staleTime: 5 * 60_000 });
+  return on && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
 }
 
 export function useComposerEntries(projectId: string) {

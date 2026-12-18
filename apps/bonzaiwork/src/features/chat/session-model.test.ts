@@ -36,6 +36,11 @@ describe("document titles and types", () => {
     expect(documentTitle("notities/a.md", null)).toBe("a");
   });
 
+  it("takes a web page's own title, else the file name", () => {
+    expect(documentTitle("webinar/uitnodiging.html", "<html><head><title>  Webinar:\n december </title></head></html>")).toBe("Webinar: december");
+    expect(documentTitle("webinar/uitnodiging.htm", "<p>Zonder titel</p>")).toBe("uitnodiging");
+  });
+
   it("drops the block of fields at the top of a note for the panel body, and keeps its heading", () => {
     // A16: the block of fields at the top of a note is not text to read, and the title under it still counts.
     expect(withoutFrontmatter("---\ntype: meeting\ndate: 2026-12-01\n---\n# Overleg\n\nTekst")).toBe("# Overleg\n\nTekst");

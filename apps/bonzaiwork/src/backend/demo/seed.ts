@@ -30,7 +30,7 @@ export type DemoProjectEntry = Omit<Project, "client" | "visibility"> & { create
 
 /** Everything the demo backend keeps, persisted per browser. */
 export type DemoState = {
-  version: 9;
+  version: 10;
   keyMode: KeyMode;
   userKey: string | null;
   models: Model[];
@@ -290,7 +290,7 @@ De drukste weken van het jaar komen eraan. Met deze drie checks voorkom je dat b
 
 De toon is informeel en kort, zoals in de vorige drie nieuwsbrieven. Zal ik er een versie voor bestaande klanten naast zetten, met een korting op een snelheidscheck?`;
 
-const WEBINAR_TEXT = `De uitnodiging staat in **webinar/uitnodiging-klanten.md**, klaar voor 184 klanten uit de klantenlijst.
+const WEBINAR_TEXT = `De uitnodiging staat in **webinar/uitnodiging-klanten.md**, klaar voor 184 klanten uit de klantenlijst. De versie voor in de mail staat als webpagina in **webinar/uitnodiging-klanten.html**.
 
 **Onderwerp:** Jouw webshop klaar voor december? Webinar op 19 november
 
@@ -351,7 +351,7 @@ De grootste winst zit in de aanvragen: vier van de zes geïnterviewden wisten ni
 export function createSeed(now: number, options: { empty: boolean; keyMode: KeyMode }): DemoState {
   const zone = localTimezone();
   const base: DemoState = {
-    version: 9,
+    version: 10,
     keyMode: options.keyMode,
     userKey: options.keyMode === "user" && !options.empty ? "sk-demo-persoonlijk-91c2" : null,
     models: DEMO_MODELS,
@@ -615,6 +615,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
         { tool: "read", input: { filePath: "webinar/draaiboek.md" }, ms: 400 },
         { tool: "google_drive_search", input: { query: "klantenlijst 2026" }, output: "1 bestand: klantenlijst-2026.xlsx (184 rijen)", ms: 1_600 },
         { tool: "write", input: { filePath: "webinar/uitnodiging-klanten.md" }, ms: 500 },
+        { tool: "write", input: { filePath: "webinar/uitnodiging-klanten.html" }, ms: 600 },
       ],
       text: WEBINAR_TEXT,
     }),
@@ -798,7 +799,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
     file("knowledge/offertes/kortingsbeleid.md", 1_204, now - 3 * HOUR),
     file("knowledge/producten/pakketten.md", 1_870, now - DAY),
   ];
-  base.files[marketing] = [file("nieuwsbrieven/2026-10-oktober.md", 4_102, now - 30 * DAY), file("webinar/draaiboek.md", 5_330, now - 8 * DAY), file("webinar/uitnodiging-klanten.md", 1_260, tWebinar + 3 * MIN)];
+  base.files[marketing] = [file("nieuwsbrieven/2026-10-oktober.md", 4_102, now - 30 * DAY), file("webinar/draaiboek.md", 5_330, now - 8 * DAY), file("webinar/uitnodiging-klanten.md", 1_260, tWebinar + 3 * MIN), file("webinar/uitnodiging-klanten.html", 2_180, tWebinar + 3 * MIN)];
   base.files[service] = [file("AGENTS.md", 188, now - 40 * DAY), file("huisstijl.md", 1_920, now - 120 * DAY), file("faq/antwoorden-oktober.md", 2_840, tFaq + 5 * MIN), file("tickets/oktober-export.csv", 88_420, now - 7 * DAY)];
   base.files[finance] = [file("administratie/btw-q3-concept.pdf", 182_330, now - 10 * DAY), file("administratie/inkoopboek-2026-q3.csv", 42_118, now - 10 * DAY)];
   base.audit[offertes] = [
@@ -824,7 +825,7 @@ export function createSeed(now: number, options: { empty: boolean; keyMode: KeyM
   base.routines = [
     { brains: [], id: "r-week", projectId: offertes, name: "Weekoverzicht offertes", prompt: "Maak een overzicht van alle offertes die deze week zijn verstuurd, met bedrag en status. Haal de status uit HubSpot.", model: null, schedule: weekly, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(weekly, now), lastRun: weekRun, createdAt: now - 30 * DAY, updatedAt: now - 30 * DAY },
     { brains: [], id: "r-inbox", projectId: service, name: "Dagelijkse samenvatting klantvragen", prompt: "Vat de nieuwe tickets van gisteren samen: aantallen per onderwerp, en de drie vragen die het snelst antwoord nodig hebben.", model: "claude-haiku-5-5", schedule: inbox, state: "active", needsAttentionReason: null, nextRunAt: nextOccurrence(inbox, now), lastRun: inboxMissed, createdAt: now - 60 * DAY, updatedAt: now - 10 * DAY },
-    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: "Het model Mistral Large 3 is niet beschikbaar voor de key van dit project. Kies een ander model.", nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
+    { brains: [], id: "r-closing", projectId: finance, name: "Maandafsluiting voorbereiden", prompt: "Zet de openstaande posten van deze maand op een rij en markeer wat de boekhouder nog nodig heeft.", model: "mistral-large-3", schedule: closing, state: "needs_attention", needsAttentionReason: "This model is not available for this project. Choose another model.", nextRunAt: null, lastRun: closingFailed, createdAt: now - 45 * DAY, updatedAt: now - 5 * DAY },
     { brains: [], id: "r-social", projectId: marketing, name: "Social posts inplannen", prompt: "Controleer de contentkalender en zet de posts voor de komende drie uur klaar.", model: null, schedule: social, state: "inactive", needsAttentionReason: null, nextRunAt: null, lastRun: null, createdAt: now - 20 * DAY, updatedAt: now - 15 * DAY },
   ];
   base.runs = { "r-week": [weekRun], "r-inbox": [inboxMissed, inboxOk], "r-closing": [closingFailed], "r-social": [] };

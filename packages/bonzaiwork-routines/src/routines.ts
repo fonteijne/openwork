@@ -213,7 +213,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
     const fail = (error: string) => { run.status = "failed"; run.finishedAt = now(); run.error = error; };
     const workspace = host?.workspaces().find((entry) => entry.id === routine.workspaceId);
     if (!host || !workspace) {
-      fail("Het project van deze routine bestaat niet meer.");
+      fail("This routine's project no longer exists.");
       routine.state = "needs_attention";
       routine.needsAttentionReason = run.error;
     } else {
@@ -247,7 +247,7 @@ export function createRoutinesHooks(options: RoutinesOptions = {}) {
       live.delete(sessionId);
       entry.run.status = "failed";
       entry.run.finishedAt = now();
-      entry.run.error = "Het einde van deze run kwam niet binnen; open de chat om te zien hoe ver hij kwam.";
+      entry.run.error = "The end of this run did not come in. Open the session to see how far it got.";
     }
   }
 

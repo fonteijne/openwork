@@ -56,6 +56,33 @@ export const DEMO_CLIENTS = [
 export const SCREENS_PRD_PATH = "concepten/schermen-prd.md";
 
 export const DEMO_DOCUMENTS: Record<string, string> = {
+  // A web page the agent made: it opens in the panel's Browser tab (ui-v3 V3-9). Self-contained, as an agent writes it.
+  "webinar/uitnodiging-klanten.html": `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Webinar: je webshop klaar voor december</title>
+<style>
+  body { margin: 0; background: #f4f1ed; font: 16px/1.6 system-ui, sans-serif; color: #242424; }
+  main { max-width: 560px; margin: 32px auto; padding: 32px; background: #fff; border-radius: 14px; }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #0000d2; }
+  h1 { margin: 8px 0 12px; font-size: 26px; line-height: 1.25; font-weight: 600; }
+  .cta { display: inline-block; margin-top: 8px; padding: 10px 18px; border-radius: 999px; background: #0000d2; color: #fff; text-decoration: none; font-weight: 600; }
+  .note { margin-top: 24px; font-size: 13px; color: #6b6b6b; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Webinar · 19 november · 15:00</p>
+  <h1>Jouw webshop klaar voor december?</h1>
+  <p>Beste {voornaam},</p>
+  <p>In 45 minuten laten we zien hoe je de drukste weken van het jaar zonder afhakers doorkomt. Als klant heb je een plek gereserveerd.</p>
+  <a class="cta" href="https://example.com/webinar">Meld je aan</a>
+  <p class="note">Kun je niet? Meld je toch aan, dan sturen we je de opname na afloop.</p>
+</main>
+</body>
+</html>
+`,
   [SCREENS_PRD_PATH]: `# Scherm-PRD nieuwe werkplek
 
 ## Dit bouwen we eerst

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bot } from "lucide-react";
 
 import type { Message, ToolPart } from "~/backend/types";
+import { Button } from "~/components/ui/button";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { formatDuration } from "~/lib/format";
@@ -110,10 +111,11 @@ const DIFF_SHOWN = 14;
 
 /**
  * An applied file edit (design-system/components/DiffCard): the file and +/− counts in the head, the changed
- * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then View, which opens
- * the file beside the reply. The edit is already applied; "Changed" in the head is its one name (C2).
+ * lines with their − and + prefix (colour is never the only signal) and a hanging indent, then Undo and View, which
+ * opens the file beside the reply. The edit is already applied; "Changed" in the head is its one name (C2). Undo is
+ * there once the turn is done: it undoes the session from the change on (V3-9).
  */
-export function DiffCard(props: { path: string; before: string; after: string; onView: () => void }) {
+export function DiffCard(props: { path: string; before: string; after: string; onView: () => void; onUndo?: () => void }) {
   const [all, setAll] = useState(false);
   const lines = diffLines(props.before, props.after);
   const adds = lines.filter((line) => line.kind === "add").length;
@@ -147,14 +149,15 @@ export function DiffCard(props: { path: string; before: string; after: string; o
           </button>
         ) : null}
       </div>
-      <div className="flex items-center justify-end gap-2.5 border-t border-hairline bg-surface-subtle px-3.5 py-2.5 text-caption text-ink-muted">
-        <button
-          type="button"
-          onClick={props.onView}
-          className="inline-flex h-7 items-center rounded-full border border-control-line bg-control px-3 text-label text-ink shadow-control transition-colors duration-150 hover:border-control-line-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+      <div className="flex items-center justify-end gap-2 border-t border-hairline bg-surface-subtle px-3.5 py-2.5">
+        {props.onUndo ? (
+          <Button variant="ghost" size="sm" onClick={props.onUndo} data-testid="diff-undo">
+            {t.undo}
+          </Button>
+        ) : null}
+        <Button variant="secondary" size="sm" onClick={props.onView}>
           {t.view}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { TEAM_ACTION_TITLES, teamActionError, type TeamActionFailure, type TeamA
 
 import { copy } from "~/copy";
 
+import { serverError } from "../errors";
 import { BackendError, type BrainHistoryEntry } from "../types";
 
 /**
@@ -35,7 +36,7 @@ export function teamError(code: TeamErrorCode): BackendError {
 
 /** Nothing goes to the team without a name: the server's general code, with its sentence there. */
 export function authorMissingError(): BackendError {
-  return new BackendError("author_missing", copy.errors.server.author_missing, 409);
+  return serverError("author_missing", 409);
 }
 
 /**

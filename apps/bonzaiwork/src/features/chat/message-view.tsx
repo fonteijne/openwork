@@ -129,6 +129,8 @@ export type TurnActions = {
   onRerun: (turnId: string, model: string) => void;
   /** Opens a project-relative document in the panel next to the answer. */
   onOpenFile: (path: string) => void;
+  /** Undo on a change (V3-9): the session from the message with the change on, after the person says yes. */
+  onUndoFrom: (messageId: string) => void;
   /** The project's folder: delivered paths are shown relative to it. */
   projectPath: string;
   chatId: string;
@@ -189,6 +191,8 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
   const backend = useBackend();
   const segments = segmentsOf(props.messages);
   const steps = segments.flatMap((segment) => (segment.kind === "steps" ? segment.steps : []));
+  /** The message each part is in: Undo on a change goes back to before its message (the engine undoes per message). */
+  const messageOf = new Map(props.messages.flatMap((message) => message.parts.map((part): [string, string] => [part.id, message.id])));
   const texts = segments.flatMap((segment) => (segment.kind === "text" ? [segment.text] : []));
   const error = props.messages.find((message) => message.error)?.error ?? null;
   const first = props.messages[0];
@@ -256,7 +260,17 @@ export const AssistantTurn = memo(function AssistantTurn(props: {
           ))}
           {index === firstSteps ? planCard : null}
           {edits.map((change) => (
-            <DiffCard key={change.id} path={change.path} before={change.before} after={change.after} onView={() => props.actions.onOpenFile(projectRelativePath(change.path, props.actions.projectPath) ?? change.path)} />
+            <DiffCard
+              key={change.id}
+              path={change.path}
+              before={change.before}
+              after={change.after}
+              onView={() => props.actions.onOpenFile(projectRelativePath(change.path, props.actions.projectPath) ?? change.path)}
+              onUndo={props.live ? undefined : () => {
+                const messageId = messageOf.get(change.id);
+                if (messageId) props.actions.onUndoFrom(messageId);
+              }}
+            />
           ))}
           {subagents.length ? (
             <div className="flex flex-col gap-2">

@@ -69,6 +69,9 @@ export const sessionCopy = {
     reload: "Reload",
     label: "Opened file",
     closeTab: (title: string) => `Close ${title}`,
+    /** The Browser tab (the browser in the app): its address bar and the page's name for assistive tech. */
+    address: "Address",
+    page: (title: string) => `Web page: ${title}`,
     resize: "Panel width",
     resizeHint: "Drag to change the width, double-click for the default",
     types: {

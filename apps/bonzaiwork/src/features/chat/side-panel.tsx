@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, X } from "lucide-react";
+import { FileText, Globe, X } from "lucide-react";
 import { create } from "zustand";
 
 import { copy } from "~/copy";
@@ -46,7 +46,8 @@ export function usePanelTabs(key: string, open: string): { tabs: readonly string
 }
 
 /** A 30px tab in the panel's tab bar: the document's title, and × on the open tab, on hover and on focus. */
-export function PanelTab(props: { title: string; selected: boolean; onSelect: () => void; onClose: () => void }) {
+export function PanelTab(props: { title: string; selected: boolean; onSelect: () => void; onClose: () => void; /** A Browser tab (a web page) instead of a document. */ browser?: boolean }) {
+  const Icon = props.browser ? Globe : FileText;
   return (
     <div
       className={cn(
@@ -62,7 +63,7 @@ export function PanelTab(props: { title: string; selected: boolean; onSelect: ()
         title={props.title}
         className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-row ps-[9px] pe-[3px] text-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <FileText aria-hidden="true" className={cn("size-3.5 shrink-0", props.selected && "text-accent")} />
+        <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", props.selected && "text-accent")} />
         <span className="min-w-0 truncate">{props.title}</span>
       </button>
       <button

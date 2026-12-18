@@ -166,7 +166,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
   const storageKey = `bonzaiwork.demo.v8.${options.empty ? "leeg" : "vol"}.${options.keyMode}`;
   const stored = readLocalJson(storageKey);
   const isState = (value: unknown): value is DemoState =>
-    typeof value === "object" && value !== null && Reflect.get(value, "version") === 9 && Array.isArray(Reflect.get(value, "projects"));
+    typeof value === "object" && value !== null && Reflect.get(value, "version") === 10 && Array.isArray(Reflect.get(value, "projects"));
   let state: DemoState = isState(stored) ? stored : createSeed(Date.now(), options);
   const freshSeed = !isState(stored);
 
@@ -767,17 +767,17 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
         if (!name) throw new BackendError("invalid_name", copy.newProject.nameRequired, 400);
         // Like the server: a werkmap in `10 Projects/` of the personal brain, its hub and (with instructions) AGENTS.md.
         const personal = (await brains.list()).brains.find((brain) => brain.status.kind === "personal");
-        if (!personal) throw new BackendError("personal_missing", copy.brain.personalMissing, 409);
+        if (!personal) throw serverError("personal_missing", 409);
         const folder = projectFolderName(name);
         if (!folder.ok) {
           throw folder.reason === "too_long"
-            ? new BackendError("name_too_long", copy.newProject.nameTooLong, 400)
-            : new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+            ? serverError("name_too_long", 400)
+            : serverError("invalid_name", 400);
         }
         const projectsPath = `${personal.path}/${PROJECTS_FOLDER}`;
         // "A/B" and "A-B" are one folder; so is a project that was archived, and the agent's own name.
         if (sameFolderName(personal.path.split("/").at(-1) ?? "", folder.folderName) || state.projects.some((entry) => entry.path.startsWith(`${projectsPath}/`) && sameFolderName(entry.path.slice(projectsPath.length + 1), folder.folderName))) {
-          throw new BackendError("project_exists", copy.newProject.nameTaken, 409);
+          throw serverError("project_exists", 409);
         }
         brains.recordProject(folder.folderName);
         const entry = addProject(input, `${projectsPath}/${folder.folderName}`);
@@ -794,7 +794,7 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
       async createPersonal(input) {
         await latency("write");
         const folder = projectFolderName(input.name);
-        if (!folder.ok) throw new BackendError("invalid_name", copy.newProject.nameInvalid, 400);
+        if (!folder.ok) throw serverError("invalid_name", 400);
         const entry = addProject({ ...input, description: null, defaultModel: null }, `${state.defaultFolder}/${folder.folderName}`);
         audit(entry.id, "workspace.create", "Project gemaakt");
         save();
@@ -1169,9 +1169,11 @@ export function createDemoBackend(options: DemoOptions): Backend & { reset(): vo
 
     composer: {
       async agents() {
+        // As the engine lists them: its own two, and the harness's agent in every project (ui-v3 V3-5).
         return [
-          { id: "build", name: "Uitvoeren", description: "Werkt direct in je bestanden" },
-          { id: "plan", name: "Plannen", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
+          { id: "build", name: "build", description: "Werkt direct in je bestanden" },
+          { id: "plan", name: "plan", description: "Denkt mee en maakt een plan, zonder iets te wijzigen" },
+          { id: "agent", name: "agent", description: "Je agent. Weet wat je over jezelf, je mensen, je projecten en je besluiten hebt vastgelegd en houdt dat bij." },
         ];
       },
       async entries(projectId) {

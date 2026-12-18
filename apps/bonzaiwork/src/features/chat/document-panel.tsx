@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
-import { FolderOpen, RotateCw, X } from "lucide-react";
+import { FolderOpen, Globe, RotateCw, X } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
 import type { Project } from "~/backend/types";
@@ -18,7 +18,7 @@ import { formatBytes } from "~/lib/format";
 import { renderMarkdown } from "~/lib/markdown";
 
 import { openProjectFile, useMarkdownLinkOpener } from "./file-link";
-import { documentTitle, documentTypeKey, extensionOf, isMarkdownPath, withoutFrontmatter } from "./session-model";
+import { documentTitle, documentTypeKey, extensionOf, isHtmlPath, isMarkdownPath, withoutFrontmatter } from "./session-model";
 import { PanelTab, usePanelTabs } from "./side-panel";
 import { absoluteFilePath, fileQueryKey, useFileContent } from "./sidecar";
 
@@ -92,7 +92,35 @@ export function DocumentCard(props: { projectId: string; chatId: string | null; 
 /** A tab of the panel, named by its document's title. */
 function DocumentTab(props: { project: Project; chatId: string | null; path: string; selected: boolean; onClose: () => void }) {
   const title = useDocumentHeading(props.project.id, props.chatId, props.path);
-  return <PanelTab title={title} selected={props.selected} onSelect={() => openProjectFile({ projectId: props.project.id, chatId: props.chatId, path: props.path })} onClose={props.onClose} />;
+  return (
+    <PanelTab
+      title={title}
+      browser={isHtmlPath(props.path)}
+      selected={props.selected}
+      onSelect={() => openProjectFile({ projectId: props.project.id, chatId: props.chatId, path: props.path })}
+      onClose={props.onClose}
+    />
+  );
+}
+
+/**
+ * The panel's Browser tab, the browser in the app (design-system PanelTab, prototype `.sp-pane-browser`; ui-v3 V3-9):
+ * a web page from the project, under a bar with where it is. The page is the agent's work and not trusted: it runs in
+ * a sandbox with its own origin, so its scripts work but reach nothing of the app (no cookies, storage or window).
+ */
+function BrowserPane(props: { path: string; html: string; title: string }) {
+  return (
+    <div role="tabpanel" className="flex min-h-0 flex-1 flex-col" data-testid="browser-pane">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-hairline bg-panel px-3 py-2">
+        <p className="flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-full border border-control-line bg-canvas px-2.5 text-[12px] font-medium text-ink" title={props.path}>
+          <Globe aria-hidden="true" className="size-3 shrink-0 text-ink-muted" />
+          <span className="sr-only">{text.address}: </span>
+          <span className="min-w-0 truncate">{props.path}</span>
+        </p>
+      </div>
+      <iframe title={text.page(props.title)} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={props.html} className="min-h-0 w-full flex-1 border-0 bg-white" />
+    </div>
+  );
 }
 
 /**
@@ -120,6 +148,8 @@ export function DocumentPanel(props: {
   const reloading = useIsFetching({ queryKey, exact: true }) > 0;
   const content = file.data?.content ?? null;
   const markdown = isMarkdownPath(path);
+  const page = isHtmlPath(path) && content !== null;
+  const title = documentTitle(path, content ?? undefined);
   const teamFile = isTeamFile(path);
   const { tabs, close } = usePanelTabs(props.chatId ?? `project:${project.id}`, path);
 
@@ -193,17 +223,23 @@ export function DocumentPanel(props: {
           <X />
         </IconButton>
       </div>
-      <div ref={scroller} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[34px] pt-7 pb-14 max-sm:px-5" data-testid="sidecar-file">
-        <div className="mx-auto max-w-[680px]">
-          {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
-          <p className="mb-3 truncate text-[11.5px] font-semibold tracking-[0.015em] text-ink-kicker" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
-            {teamFile ? copy.ui2.project.files.fromTeamReadOnly : [path, ...documentMetaParts(path, Boolean(props.draft)).slice(1)].join(" · ")}
-          </p>
-          {body}
-        </div>
-      </div>
-      {/* The page fades out at the bottom of the panel, as in the prototype. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-7 rounded-b-card bg-linear-to-b from-transparent to-[var(--bw-stone-100)]" />
+      {page ? (
+        <BrowserPane path={path} html={content} title={title} />
+      ) : (
+        <>
+          <div ref={scroller} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[34px] pt-7 pb-14 max-sm:px-5" data-testid="sidecar-file">
+            <div className="mx-auto max-w-[680px]">
+              {/* A file of the team says so, and that it is read only; never its folder in the project (A15). */}
+              <p className="mb-3 truncate text-[11.5px] font-semibold tracking-[0.015em] text-ink-kicker" title={teamFile ? copy.ui2.project.files.fromTeamReadOnly : path} data-testid="document-source">
+                {teamFile ? copy.ui2.project.files.fromTeamReadOnly : [path, ...documentMetaParts(path, Boolean(props.draft)).slice(1)].join(" · ")}
+              </p>
+              {body}
+            </div>
+          </div>
+          {/* The page fades out at the bottom of the panel, as in the prototype. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-7 rounded-b-card bg-linear-to-b from-transparent to-[var(--bw-stone-100)]" />
+        </>
+      )}
     </section>
   );
 }

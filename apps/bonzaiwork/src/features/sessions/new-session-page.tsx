@@ -192,14 +192,20 @@ export function NewSessionPage(props: { projectId: string | null }) {
                             variant="outline"
                             size="md"
                             aria-pressed={selected}
-                            aria-label={locked ? `${entry.name}, ${copy.shell.status.locked}` : undefined}
-                            title={locked ? copy.shell.status.locked : undefined}
+                            aria-label={locked ? `${entry.name}, ${copy.ui2.shell.gateway.noKey}` : undefined}
+                            title={locked ? copy.ui2.shell.gateway.noKey : undefined}
                             onClick={() => pick(entry)}
                             className={cn("max-w-56 gap-2 ps-2.5", selected && "bg-stone-3 ring-border-strong hover:bg-stone-3")}
                           >
                             <ProjectIcon icon={entry.icon} color={entry.color} size="sm" />
                             <span className="min-w-0 truncate">{entry.name}</span>
-                            {locked ? <Lock className="text-subtle-foreground" aria-hidden="true" /> : null}
+                            {/* Present with its reason, not only a lock (P4, C5); the next step is in the tooltip and in the composer. */}
+                            {locked ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 text-caption text-ink-muted" aria-hidden="true">
+                                <Lock className="size-3.5" />
+                                {copy.shell.status.locked}
+                              </span>
+                            ) : null}
                           </Button>
                         );
                       })}

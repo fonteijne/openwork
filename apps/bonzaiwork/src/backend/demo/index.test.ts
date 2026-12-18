@@ -16,7 +16,7 @@ describe("demo attention.list", () => {
     expect(items[0]).toMatchObject({ projectId: "p-offertes", chatId: "c-index", chatTitle: "Prijsindexatie 2027 doorrekenen", request: { id: "perm-index", scope: "*.md" } });
     expect(items[1]).toMatchObject({ projectId: "p-service", chatId: "c-complaint", request: { id: "q-complaint" } });
     expect(items[2]).toMatchObject({ projectId: "p-finance", chatId: "c-invoices", error: { kind: "budget_exceeded" } });
-    expect(items[3]).toMatchObject({ routineId: "r-closing", detail: expect.stringContaining("Mistral Large 3") });
+    expect(items[3]).toMatchObject({ routineId: "r-closing", detail: "This model is not available for this project. Choose another model." });
     expect(items[4]).toMatchObject({ routineId: "r-inbox", detail: null });
   });
 
