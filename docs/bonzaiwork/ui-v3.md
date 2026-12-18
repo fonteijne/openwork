@@ -224,6 +224,10 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   (de tweede regel is al de link naar de sessie die mislukte, en die zegt wat er gebeurde en wat je kunt doen); de
   instructie van een routine op wit (het is de vraag van de gebruiker, en die heeft in het ontwerp het warme vlak);
   "sync" vermijden (het woord van de clouddiensten zelf); en een ander voorbeeld in het veld voor een map buiten het
-  project (het veld wil een pad). **Nog open:** `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
+  project (het veld wil een pad). In de vijfde ronde: een geslaagde run is "✓ Done" in groen, zoals de Badge `done` van
+  het ontwerp (`DoneBadge`, ook bij een subagent); taken in notities die nog niet in de takenlijst staan, heten zo, niet
+  "plain text" (C3); "Default model", "Choose another model" en "Show 5 more" staan elk één keer in `copy`. Niet
+  overgenomen: een woord naast de stip van Bonzai Gateway (het ontwerp toont een stip en de naam, en "Connected to …"
+  bij hover). **Nog open:** `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
   `/`-menu, waar dezelfde werkwijze twee keer kan staan. Alleen `/share` tonen kan, maar dat verandert besluit A26
   (beide namen staan in de lijsten); dat beslist de eigenaar.

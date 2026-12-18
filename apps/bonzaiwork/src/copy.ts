@@ -24,6 +24,12 @@ const commandNames = (names: readonly string[]) => names.map((name) => `/${name}
 /** The fix for a model the access code no longer offers, by one name wherever it is offered (C2). */
 const CHOOSE_ANOTHER_MODEL = "Choose another model";
 
+/** The model a new session or routine of a project starts with, by one name in every place that shows it (C2). */
+const DEFAULT_MODEL = "Default model";
+
+/** A list that shows part of its items: the button that shows the rest (a label starts with its verb). */
+const showMore = (count: number) => `Show ${count} more`;
+
 /** What a share problem names: the note as it reads in a sentence (null: none), and who changed it before. */
 export type ShareProblemData = { note: string | null; by: string | null };
 
@@ -74,7 +80,7 @@ export const copy = {
 
   // Voor jou (brief §5): the first screen. No sentences that explain the interface (P1).
   home: {
-    more: (count: number) => `Show ${count} more`,
+    more: showMore,
     stop: "Stop",
     /** The name of "Stoppen" for assistive tech: which chat it stops (review-d 1). */
     stopLabel: (title: string) => `Stop: ${title}`,
@@ -182,7 +188,7 @@ export const copy = {
       block: (start: string, end: string) => `${start}–${end}`,
     },
     cleanup: {
-      line: (count: number, brain: string) => (count === 1 ? `1 task in ${brain} is still plain text` : `${count} tasks in ${brain} are still plain text`),
+      line: (count: number, brain: string) => (count === 1 ? `1 task in ${brain} isn’t on your task list yet` : `${count} tasks in ${brain} aren’t on your task list yet`),
       start: "Clean up",
     },
     buckets: { late: "Overdue", today: "Today", week: "This week", later: "Later" },
@@ -367,7 +373,7 @@ export const copy = {
     /** The state line of a preference card on Voor jou (B1.6): what kind, why, when. */
     proposalState: (kind: string, reason: string | null, when: string) => [kind, reason, when].filter((part) => part !== null).join(" · "),
     openChat: "Open session",
-    more: (count: number) => `Show ${count} more`,
+    more: showMore,
     permission: {
       allow: "Allow",
       /** "Always allow" holds for the project: its name between brackets (ui-v3 V3-9). */
@@ -550,7 +556,7 @@ export const copy = {
     /** The server row on the first run, behind "Technische details": the URL stays for the smoke test, out of the default view. */
     server: "Server",
     technical: "Technical details",
-    model: "Default model",
+    model: DEFAULT_MODEL,
     instructions: "Standing instructions",
     instructionsPlaceholder: "For example, write formally. Use our house style.",
   },
@@ -841,7 +847,7 @@ export const copy = {
       usage: "Usage",
       runMode: "What your agent may do",
       connections: "Connections",
-      defaultModel: "Default model",
+      defaultModel: DEFAULT_MODEL,
       models: "Models",
       instructions: "Instructions",
       methods: "Skills",
@@ -895,7 +901,7 @@ export const copy = {
     },
     models: {
       title: "Model",
-      defaultModel: "Default model",
+      defaultModel: DEFAULT_MODEL,
       defaultModelNone: "Choose automatically",
       inProject: "Models in this project",
       all: (total: number) => `All (${total})`,
@@ -1095,7 +1101,7 @@ export const copy = {
     project: "Project",
     prompt: "Instruction",
     model: "Model",
-    modelDefault: "Project default model",
+    modelDefault: DEFAULT_MODEL,
     schedule: "When",
     at: "Time",
     date: "Date",

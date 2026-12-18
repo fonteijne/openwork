@@ -28,6 +28,11 @@ export function Chip(props: { children: ReactNode; icon?: ReactNode; mono?: bool
   );
 }
 
+/** Something that finished well, as the design's Badge `done`: plain green text with a ✓, never colour alone. */
+export function DoneBadge(props: { children: ReactNode; className?: string }) {
+  return <span className={cn("shrink-0 text-done-ink", props.className)}>✓ {props.children}</span>;
+}
+
 export type ChipStatus = ChatStatus | "locked";
 
 /**

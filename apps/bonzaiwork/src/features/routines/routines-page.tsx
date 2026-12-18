@@ -10,7 +10,7 @@ import { Crumbs, PAGE_COLUMN, PageHeader, PageTitle, TopBar, TopBarHost } from "
 import { Button, TEXT_LINK } from "~/components/ui/button";
 import { Callout } from "~/components/ui/callout";
 import { LockedButton } from "~/components/ui/locked-button";
-import { StatusChip } from "~/components/ui/chip";
+import { DoneBadge, StatusChip } from "~/components/ui/chip";
 import { Disclosure } from "~/components/ui/disclosure";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/menu";
 import { EmptyState, Locked, MetaLine, Row, Skeleton, Spinner } from "~/components/ui/misc";
@@ -179,7 +179,7 @@ function OutcomeChip(props: { status: ReturnType<typeof runOutcome>["status"] })
     case "cancelled":
       return <StatusChip status="idle" label={copy.routines.cancelled} />;
     default:
-      return <StatusChip status="idle" label={copy.routines.finished} />;
+      return <DoneBadge className="text-xs font-medium">{copy.routines.finished}</DoneBadge>;
   }
 }
 

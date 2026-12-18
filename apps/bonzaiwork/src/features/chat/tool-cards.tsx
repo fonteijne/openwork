@@ -3,6 +3,7 @@ import { Bot } from "lucide-react";
 
 import type { Message, ToolPart } from "~/backend/types";
 import { Button, TEXT_LINK } from "~/components/ui/button";
+import { DoneBadge } from "~/components/ui/chip";
 import { copy } from "~/copy";
 import { cn } from "~/lib/cn";
 import { formatDuration } from "~/lib/format";
@@ -190,7 +191,7 @@ export function SubagentCard(props: { step: ToolPart; projectId: string; label: 
           {t.subagentRunning}
         </span>
       ) : step.status === "completed" ? (
-        <span className="shrink-0 text-label text-done-ink">✓ {t.subagentDone}</span>
+        <DoneBadge className="text-label">{t.subagentDone}</DoneBadge>
       ) : null}
       {step.childChatId ? (
         <a href={href({ name: "project", projectId: props.projectId, chatId: step.childChatId })} className={cn("shrink-0 text-label", TEXT_LINK)}>
