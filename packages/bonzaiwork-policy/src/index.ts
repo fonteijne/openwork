@@ -60,7 +60,15 @@ export function isAllowedProvider(providerId: string): boolean {
   return ALLOWED_PROVIDER_IDS.includes(providerId);
 }
 
+/** One key per person (the customer build) or one key per project (our own builds). Both stay (O1). */
 export type KeyMode = "user" | "workspace";
+
+/** The key mode a build names; unset means one key per person. Anything else stops the build. */
+function readKeyMode(raw: string | undefined): KeyMode {
+  const value = raw?.trim() || "user";
+  if (value === "user" || value === "workspace") return value;
+  throw new Error(`BONZAIWORK_KEY_MODE is "${value}"; use "user" (one key per person) or "workspace" (one key per project).`);
+}
 
 /**
  * LiteLLM model ids that new projects start with and that the "turn on
@@ -105,11 +113,10 @@ export function readSettings(environment: Record<string, string | undefined>): B
   }
   const trimmed = trimTrailingSlashes(url.href);
   const litellmBaseUrl = trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
-  const keyMode = environment.BONZAIWORK_KEY_MODE?.trim() === "workspace" ? "workspace" : "user";
   return {
     litellmBaseUrl,
     defaultModel: environment.BONZAIWORK_DEFAULT_MODEL?.trim() || null,
-    keyMode,
+    keyMode: readKeyMode(environment.BONZAIWORK_KEY_MODE),
     preferredModels: readPreferredModels(environment.BONZAIWORK_PREFERRED_MODELS),
   };
 }

@@ -41,6 +41,16 @@ describe("provider policy", () => {
     expect(readSettings({ BONZAIWORK_LITELLM_BASE_URL: "https://x.org", BONZAIWORK_KEY_MODE: "workspace" }).keyMode).toBe("workspace");
   });
 
+  test("a build names one key per person or one per project, and stops on anything else", () => {
+    const keyMode = (value: string | undefined) => readSettings({ BONZAIWORK_LITELLM_BASE_URL: "https://x.org", BONZAIWORK_KEY_MODE: value }).keyMode;
+    expect(keyMode(undefined)).toBe("user");
+    expect(keyMode(" ")).toBe("user");
+    expect(keyMode("user")).toBe("user");
+    expect(keyMode(" workspace ")).toBe("workspace");
+    // "project" used to give one key per person without a word.
+    for (const value of ["project", "Workspace", "per-user"]) expect(() => keyMode(value)).toThrow(`BONZAIWORK_KEY_MODE is "${value}"`);
+  });
+
   test("trailing slashes are trimmed in linear time", () => {
     expect(trimTrailingSlashes("https://x.org///")).toBe("https://x.org");
     expect(trimTrailingSlashes("///")).toBe("");

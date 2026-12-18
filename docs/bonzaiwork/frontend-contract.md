@@ -155,7 +155,7 @@ Doel: alle projecten in één oogopslag, en het startpunt voor "nieuw project".
 |---|---|---|
 | Naam | ✅ | `GET /workspaces` → `displayName \|\| name` |
 | Map (pad) | ✅ | `path` |
-| Key gekoppeld ja/nee + hint | ✅ | `GET /bonzaiwork/status` → `workspaces[{ id, hasKey, keyHint }]` |
+| Key gekoppeld ja/nee + hint | ✅ | `GET /bonzaiwork/status` → `workspaces[{ id, hasKey, keyHint, models }]` |
 | Standaardmodel | ✅ | `GET /workspace/:id/default-model` |
 | Aantal chats, laatste activiteit | 🟡 | Per project de chatlijst ophalen (`GET /workspace/:id/opencode2/api/session`). Bij veel projecten traag: aggregatie in §7.2 (🔨). |
 | "Er draait nu iets" (agent bezig) | ✅ | `GET /workspace/:id/opencode2/api/session/active` |
@@ -267,7 +267,7 @@ Voorstel: één pagina met secties of tabs. Volg DESIGN.md S2 (compacte rijen: l
 | Algemeen: project verwijderen | 🟡 | `DELETE /workspaces/:id`, map blijft staan |
 | Algemeen: project exporteren | ✅ | `GET /workspace/:id/export` |
 | **Key & modellen:** gekoppelde key (hint), vervangen, ontkoppelen | ✅ | `PUT` / `DELETE /bonzaiwork/keys/workspace/:id` (host). Gebruik het `secret-input`-patroon. |
-| Key & modellen: beschikbare modellen voor deze key, verversen | 🟡 | `GET /bonzaiwork/status` → `models`, `POST /bonzaiwork/models/refresh`. **Nu één lijst voor alle keys samen**; per project filteren is 🔨 (§7.1). |
+| Key & modellen: beschikbare modellen voor deze key, verversen | ✅ | `GET /bonzaiwork/status` → `models` (die van alle keys samen) en per key de ids die hij biedt: `user.models` bij één key per persoon, `workspaces[].models` bij één key per project. `POST /bonzaiwork/models/refresh` leest ze opnieuw. |
 | Key & modellen: standaardmodel | ✅ | `GET/PUT /workspace/:id/default-model` |
 | Key & modellen: voorkeursmodellen (schakelaar uit → alles uit; knop "Voorkeursmodellen aanzetten"; nieuwe projecten starten ermee) | ✅ | `GET /bonzaiwork/status` → `preferredModels` (ingebakken, `BONZAIWORK_PREFERRED_MODELS`); keuze in `allowedModels` (§7.1) |
 | Key & modellen: budget en verbruik van de key | 🔨 | §7.3 (budget beheren blijft in LiteLLM; de app toont het) |
