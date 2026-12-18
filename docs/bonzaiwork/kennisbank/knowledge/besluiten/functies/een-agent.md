@@ -12,7 +12,10 @@ sources:
   - id: readme
     resource: ../../references/readme.md
     title: "BonzaiWork README"
-generated: {by: claude-opus-5-5, at: 2026-12-17T23:30:00.000Z}
+  - id: code
+    resource: ../../../../../../apps/bonzaiwork/src/backend/queries.ts
+    title: "queries.ts (useSessionAgent)"
+generated: {by: claude-opus-5-5, at: 2026-12-18T06:56:41.433Z}
 status: draft
 ---
 # Mijn agent is de enige agent; de projectkeuze bepaalt context en key
@@ -31,7 +34,14 @@ hij bij LiteLLM rekent (V3-5).[^uiv3]
 
 - De keuze van agent verdwijnt uit de composer en de sessie-info.
 - De BonzaiWork-onderdelen blijven zoals ze zijn: de agent "Agent" met `SOUL.md` als prompt is wat elke sessie gebruikt.
+  Het harnas zet hem (`agents/agent.md`) in de config van de engine voor elk project, dus elke sessie in elk project
+  start met de agent `agent`. Zolang de engine hem in een project niet kent (een oudere server), krijgt de sessie de
+  standaard van de engine. Eén hook kiest dat voor de chat, de projectpagina, New session en For you
+  (`useSessionAgent`).[^code][^uiv3]
 - Dit vervangt [Eén begrip Agent](een-begrip-agent.md) voor de namen in de app: in het Engels heet het My agent.
+- **Nog open:** een sessie in het project My agent staat niet in Recent sessions en niet op Sessions
+  ([Sessies van My agent in de lijsten](sessies-van-mijn-agent.md)).
 
-[^uiv3]: `ui-v3.md`, V3-5 en "Woorden".
+[^uiv3]: `ui-v3.md`, V3-5, "Woorden" en "Gedrag op de engine (stap 6)".
+[^code]: `useSessionAgent` in `src/backend/queries.ts`.
 [^readme]: README, "Genomen beslissingen" (P1, P3).

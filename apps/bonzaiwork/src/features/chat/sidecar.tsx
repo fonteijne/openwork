@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 
 import { useBackend } from "~/backend/context";
+import { isTeamPath } from "~/backend/knowledge";
 import type { Project } from "~/backend/types";
 import { ProseHtml } from "~/components/prose-html";
 import { Skeleton } from "~/components/ui/misc";
@@ -27,10 +28,10 @@ export function fileQueryKey(projectId: string, chatId: string | null, path: str
 /** A project file's contents (cached per project, session and path). */
 export function useFileContent(projectId: string, chatId: string | null, path: string | null) {
   const backend = useBackend();
+  const readable = path && (backend.capabilities.teamKnowledge || !isTeamPath(path)) ? path : null;
   return useQuery({
-    queryKey: fileQueryKey(projectId, chatId, path ?? ""),
-    queryFn: () => backend.config.readFile(projectId, path ?? "", chatId),
-    enabled: Boolean(path),
+    queryKey: fileQueryKey(projectId, chatId, readable ?? ""),
+    queryFn: readable !== null ? () => backend.config.readFile(projectId, readable, chatId) : skipToken,
     staleTime: 10_000,
   });
 }

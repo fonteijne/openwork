@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BackendProvider } from "~/backend/context";
 import { createDemoBackend } from "~/backend/demo";
+import { keys } from "~/backend/queries";
 import type { Backend } from "~/backend/types";
 import { copy } from "~/copy";
 
@@ -34,10 +35,9 @@ async function until(check: () => boolean, timeoutMs = 8000) {
   }
 }
 
-async function render(backend: Backend, projectId: string) {
+async function render(backend: Backend, projectId: string, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const project = (await backend.projects.list()).find((entry) => entry.id === projectId);
   if (!project) throw new Error("project missing");
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
@@ -96,6 +96,17 @@ describe("Bestanden · de gedeelde laag", { timeout: 30_000 }, () => {
     await render({ ...backend, config: { ...backend.config, files } }, "p-offertes");
     expect(document.querySelector('[data-testid="files-list"]')?.textContent).toContain(copy.ui2.project.files.ownOrigin);
     expect(document.querySelector('[data-testid="files-shared"]')?.textContent).toContain(copy.ui2.project.files.teamOrigin);
+  });
+
+  it("shows only personal files from a cached mixed catalog when team knowledge is off", async () => {
+    const backend = demo();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const files = await backend.config.files("p-offertes");
+    expect(files.some((file) => file.layer === "shared")).toBe(true);
+    client.setQueryData(keys.files("p-offertes"), files);
+    await render({ ...backend, capabilities: { ...backend.capabilities, teamKnowledge: false } }, "p-offertes", client);
+    expect(document.querySelector('[data-testid="files-shared"]')).toBeNull();
+    expect(document.querySelector('[data-testid="files-list"] [title="prijslijst-2026.md"]')).not.toBeNull();
   });
 
   it("een project zonder gedeelde laag heeft die groep niet", async () => {

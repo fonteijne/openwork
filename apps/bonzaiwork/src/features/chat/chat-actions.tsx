@@ -151,7 +151,7 @@ export function ChatActions(props: { chat: Chat; trigger: ReactElement<Record<st
         {session ? (
           <>
             <MenuSeparator />
-            <VisibilityMenu projectId={projectId} onShare={session.onShare} />
+            {backend.capabilities.teamKnowledge ? <VisibilityMenu projectId={projectId} onShare={session.onShare} /> : null}
             <MenuItem icon={<Info />} onClick={session.onInfo}>
               {copy.ui2.session.menu.info}
             </MenuItem>

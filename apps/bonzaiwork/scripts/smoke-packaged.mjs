@@ -12,7 +12,8 @@
  *   7. checks the chat landed in BonzaiWork's own v2 history and that engine v2 left OpenCode's
  *      shared database alone (packages/bonzaiwork-server-hooks/src/engine-history.ts, fonteijne/openwork#34);
  *   8. checks the app ships our icons, not OpenWork's (scripts/make-icons.mjs);
- *   9. checks upstream's __applyBrandAppName, which names the app on macOS (src/lib/native-app-name.ts), still answers.
+ *   9. checks upstream's __applyBrandAppName, which names the app on macOS (src/lib/native-app-name.ts), still answers;
+ *  10. verifies the bundled server starts with team knowledge and remote personal storage off, and the updater IPC is absent.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -120,6 +121,10 @@ const app = spawn(binary, [`--proxy-server=${proxyUrl}`, "--no-sandbox"], {
     NODE_USE_ENV_PROXY: "1",
     NO_PROXY: "127.0.0.1,localhost,::1",
     OPENWORK_ELECTRON_REMOTE_DEBUG_PORT: String(cdpPort),
+    // Keep the team flag at its registry default and check that the desktop
+    // entry overrides a personal-remote lock inherited from the parent.
+    DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE: "",
+    DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE: "true",
     // A project made on the first start starts with the preferred models only; the stand-in offers just this one.
     BONZAIWORK_PREFERRED_MODELS: "smoke-model",
   },
@@ -165,8 +170,13 @@ try {
     const workspaces = (await get("/workspaces")).items.map((item) => ({ id: item.id, name: item.displayName || item.name, path: item.path }));
     const brains = (await get("/bonzaiwork/brains")).brains.map((brain) => ({ id: brain.workspaceId, kind: brain.status?.kind ?? null }));
     const status = await get("/bonzaiwork/status");
-    return { workspaces, brains, keyMode: status.keyMode ?? null, userKey: Boolean(status.user?.hasKey), keys: (status.workspaces ?? []).map((entry) => ({ id: entry.id, hasKey: entry.hasKey })) };
+    const brainCapabilities = await get("/bonzaiwork/brains/capabilities");
+    const upstreamUpdaterDisabled = await window.__OPENWORK_ELECTRON__.updater.getChannel().then(() => false, () => true);
+    return { workspaces, brains, brainCapabilities, upstreamUpdaterDisabled, keyMode: status.keyMode ?? null, userKey: Boolean(status.user?.hasKey), keys: (status.workspaces ?? []).map((entry) => ({ id: entry.id, hasKey: entry.hasKey })) };
   });
+  check("team knowledge is off", server.brainCapabilities.teamKnowledge === false);
+  check("My agent has no remote storage", server.brainCapabilities.remotePersonalStorage === false);
+  check("the upstream updater is not registered", server.upstreamUpdaterDisabled);
   const agent = server.workspaces.find((item) => item.name === "Mijn agent");
   const first = server.workspaces.find((item) => item.name === "Smoke");
   check("the first start made the personal brain, Mijn agent", Boolean(agent) && server.brains.filter((brain) => brain.kind === "personal").map((brain) => brain.id).join() === agent?.id, JSON.stringify(server.brains));

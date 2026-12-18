@@ -218,6 +218,8 @@ async function main() {
         BONZAIWORK_LITELLM_BASE_URL: litellm.url,
         BONZAIWORK_KEY_MODE: "user",
         BONZAIWORK_STATE_DIR: join(home, "bonzaiwork"),
+        DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE: "true",
+        DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE: "true",
         BONZAIWORK_TEST_FILE_REMOTES: "1",
         BONZAIWORK_TEST_QUIET_MS: "1000",
       },

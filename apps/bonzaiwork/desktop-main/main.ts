@@ -67,6 +67,11 @@ app.once("ready", () => {
   process.env.BONZAIWORK_STATE_DIR = process.env.BONZAIWORK_STATE_DIR?.trim() || join(app.getPath("userData"), "bonzaiwork");
 });
 
+// The desktop release keeps My agent local and has no update channel. Apply
+// these before the upstream shell loads, even if the parent process set them.
+process.env.DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE = "false";
+process.env.OPENWORK_DISABLE_UPDATER = "1";
+
 registerKeyStore(new SafeStorageKeyStore());
 registerDiagnosticsSource(new ElectronDiagnosticsSource());
 

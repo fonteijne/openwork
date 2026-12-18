@@ -1,74 +1,86 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "items": {
     "agent:agent": {
       "versions": {
         "1.0.0": "389516288c75edbb43a8d103f298d0948c9ee1e46fce874c01071701c46aa9a4",
-        "1.1.0": "389516288c75edbb43a8d103f298d0948c9ee1e46fce874c01071701c46aa9a4"
+        "1.1.0": "389516288c75edbb43a8d103f298d0948c9ee1e46fce874c01071701c46aa9a4",
+        "1.1.1": "37b2dc84d6d0c0f236c212e525bb751795bb805a18b8efb16ef05a2af70b582f"
       }
     },
     "command:capture": {
       "versions": {
         "1.0.0": "172c9714de21488d45ef6018fd74ea0bd4c6a9e9c9bd864b5d9bb5b9df0407ec",
-        "1.1.0": "b680529a30d2c32536acb36cb4eeec6df684c2bcd80e1a3d56cd32a16de8db9b"
+        "1.1.0": "b680529a30d2c32536acb36cb4eeec6df684c2bcd80e1a3d56cd32a16de8db9b",
+        "1.1.1": "16ae3db318d4974b0f30105cdbeafd208c247d6cd9325f540b4b1c3764045726"
       }
     },
     "command:express": {
       "versions": {
         "1.0.0": "7ccb9298a1f9ddf191c4492b217a746585ffb1d31235c42e7a422b05fc5fc069",
-        "1.1.0": "4c0f3bd5b9255b75256d090deadf6ecef75ab227c824de91f24c81ee1484d848"
+        "1.1.0": "4c0f3bd5b9255b75256d090deadf6ecef75ab227c824de91f24c81ee1484d848",
+        "1.1.1": "7832eeb71a732f18589386cdead6bb7130ed4341950fc0b5b29a7f22b473c00c"
       }
     },
     "command:onthoud": {
       "versions": {
         "1.0.0": "3235d165eaa61dbecf3b137fa5cc6e48dfba7af659627f1e47b46c7e0d8c3041",
-        "1.1.0": "8c2cde081a522b4e8517649f067e121352788b2730d319ab1384d932751b3471"
+        "1.1.0": "8c2cde081a522b4e8517649f067e121352788b2730d319ab1384d932751b3471",
+        "1.1.1": "fe40804a9f4094a8b22082098e1e6b6b0400bed9abc37a12063fb0752222c7ca"
       }
     },
     "command:record-decision": {
       "versions": {
         "1.0.0": "1a51d46867ddc1b53eef899d78b284e98ec1408d1d0ecfc2b93fc3f91d983387",
-        "1.1.0": "61c6f197ffeb2ad0ae2222e1ade2c4c27e6ca7fa416ce6b66ca6bc82dda96200"
+        "1.1.0": "61c6f197ffeb2ad0ae2222e1ade2c4c27e6ca7fa416ce6b66ca6bc82dda96200",
+        "1.1.1": "c907221c5b008f68696ad2860b83c441785cbbf597f08982f09f2b1e87f1ec1b"
       }
     },
     "command:retrieve": {
       "versions": {
         "1.0.0": "662e693310a9b18902a453952c37bd8afe44cc5d190cf840efed8046eafc4e2f",
-        "1.1.0": "b21a936f1313f937b31ffeaa52752eb8c291ae016c076ebdd425fa2500d58eab"
+        "1.1.0": "b21a936f1313f937b31ffeaa52752eb8c291ae016c076ebdd425fa2500d58eab",
+        "1.1.1": "b21a936f1313f937b31ffeaa52752eb8c291ae016c076ebdd425fa2500d58eab"
       }
     },
     "command:review": {
       "versions": {
         "1.0.0": "2809a6b4002883c289927620d5679afcaa614eef882910438fbab6b06a2457a5",
-        "1.1.0": "5109d9cfd37829a0fc0ab5717480f7657ae56418b24d3057fe78f9fb83814bf2"
+        "1.1.0": "5109d9cfd37829a0fc0ab5717480f7657ae56418b24d3057fe78f9fb83814bf2",
+        "1.1.1": "7665394694b88a7d5e580cd74e1e26a0a1bf2352895f925b6ba6923496dc8559"
       }
     },
     "command:session-close": {
       "versions": {
         "1.0.0": "a386b6d696d4bfa6f2118577b1894c7901d8d2cafd07b6649a048210d7a3117c",
-        "1.1.0": "e86e8c59b4f69ebd6a6934722f360a8e913a2448d7731a0fc6f8f75843d39e34"
+        "1.1.0": "e86e8c59b4f69ebd6a6934722f360a8e913a2448d7731a0fc6f8f75843d39e34",
+        "1.1.1": "6dcb22229adb3638d6aa2a218baaf42c52795d5f530a7b166c97c271585e77c0"
       }
     },
     "command:triage": {
       "versions": {
         "1.0.0": "bb2e600dc4647df3db9b4310ba2b045698451c3f9454491d1ec6e6fbede82f9a",
-        "1.1.0": "ba0e7744408a073434e5c7973546aa56e3f50d586445be7b69c9bb99b23550ae"
+        "1.1.0": "ba0e7744408a073434e5c7973546aa56e3f50d586445be7b69c9bb99b23550ae",
+        "1.1.1": "78558607583cda8d40951fa21bb5ce58335ee73971882dbd7ef132babd914410"
       }
     },
     "skill:brein-mensen": {
       "versions": {
         "1.0.0": "4866cbb0d649bc562753136b7bfd99bc66f9eb47cf65a09e5f5fcb5160ddc3bc",
-        "1.1.0": "702357b8f54b4a36d1ff53a4620d19985367f39a709ce06fb213da65105d047b"
+        "1.1.0": "702357b8f54b4a36d1ff53a4620d19985367f39a709ce06fb213da65105d047b",
+        "1.1.1": "702357b8f54b4a36d1ff53a4620d19985367f39a709ce06fb213da65105d047b"
       }
     },
     "command:delen": {
       "versions": {
-        "1.1.0": "6de795800698fb23f3a786d1d82b2cae7ed84abc4cda6fdc18e201cee093ebc0"
+        "1.1.0": "6de795800698fb23f3a786d1d82b2cae7ed84abc4cda6fdc18e201cee093ebc0",
+        "1.1.1": "6de795800698fb23f3a786d1d82b2cae7ed84abc4cda6fdc18e201cee093ebc0"
       }
     },
     "command:share": {
       "versions": {
-        "1.1.0": "b0b627b1abe9909fe67bc3570e2d538baa3b8450719378892a222b3dec971a1e"
+        "1.1.0": "b0b627b1abe9909fe67bc3570e2d538baa3b8450719378892a222b3dec971a1e",
+        "1.1.1": "b0b627b1abe9909fe67bc3570e2d538baa3b8450719378892a222b3dec971a1e"
       }
     }
   }

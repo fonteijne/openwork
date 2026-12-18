@@ -69,6 +69,7 @@ function AddShared(props: { project: Project; readOnly: boolean }) {
         }}
       >
         <BrainLinkField
+          kind="shared"
           check={check}
           onCheck={(next) => {
             setCheck(next);
@@ -304,6 +305,9 @@ export function BrainTab(props: { project: Project }) {
   const readOnly = status.data?.readOnly ?? false;
   const brain = (brains.data ?? []).find((entry) => entry.projectId === props.project.id) ?? null;
 
+  if (!backend.capabilities.teamKnowledge) {
+    return backend.capabilities.brains ? <ProjectHistories projectId={props.project.id} readOnly={readOnly} shared={false} /> : null;
+  }
   if (!backend.capabilities.brains) {
     return (
       <Shell>

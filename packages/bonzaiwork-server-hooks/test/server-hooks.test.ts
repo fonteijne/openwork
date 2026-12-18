@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ServerHooksOptions } from "@bonzaiwork/litellm";
 
 import { engineHistoryDatabase } from "../src/engine-history.ts";
 import { createCombinedHooks } from "../src/server-hooks.ts";
@@ -13,6 +14,24 @@ test("één module met de routes en policies van beide", () => {
   expect(paths).toContain("GET /bonzaiwork/status");
   expect(paths).toContain("POST /bonzaiwork/brains/:workspaceId/pull");
   expect(hooks.enginePolicies()[0]).toEqual({ action: "tool.use", resource: "shell:git *", effect: "deny" });
+});
+
+test("the release defaults to local projects and no personal remote, independently of the team switch", async () => {
+  const defaults = { teamKnowledge: false, remotePersonalStorage: false };
+  const litellm: ServerHooksOptions = { settings: { litellmBaseUrl: "https://litellm.example.invalid", defaultModel: null, keyMode: "user", preferredModels: [] } };
+  for (const { environment, expected } of [
+    { environment: {}, expected: defaults },
+    { environment: { DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE: "true" }, expected: { ...defaults, teamKnowledge: true } },
+    { environment: { DEN_FEATURE_BONZAIWORK_TEAM_KNOWLEDGE: "typo" }, expected: defaults },
+    { environment: { DEN_FEATURE_BONZAIWORK_PERSONAL_REMOTE: "true" }, expected: { ...defaults, remotePersonalStorage: true } },
+  ]) {
+    const capabilities = createCombinedHooks({ environment, litellm }).routes.find((route) =>
+      route.method === "GET" && route.path === "/bonzaiwork/brains/capabilities");
+    expect(capabilities?.auth).toBe("client");
+    const response = await capabilities?.handle(new Request("http://local/bonzaiwork/brains/capabilities"), {});
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual(expected);
+  }
 });
 
 test("engine v2 gets BonzaiWork's own history database, never OpenCode's shared one (#34)", () => {

@@ -34,13 +34,13 @@ function sources(settings: TodaySettings): string {
   return parts.length ? parts.join("\n") : "- Er zijn geen koppelingen aan: werk alleen met de taken.";
 }
 
-export function roundSpecs(settings: TodaySettings, timezone: string): RoundSpec[] {
+export function roundSpecs(settings: TodaySettings, timezone: string, teamKnowledge = true): RoundSpec[] {
   const start = settings.workStartHour;
   const end = settings.workEndHour;
   const morning = `Je bent de persoonlijke agent van de gebruiker en doet de ochtendronde. Het doel: de gebruiker hoeft niet te kiezen waar hij begint.
 
 Bronnen:
-- Taken: \`taken_lijst\` geeft de open taken van de gebruiker over alle breinen, al in de volgorde van urgentie.
+- Taken: \`taken_lijst\` geeft de open taken van de gebruiker${teamKnowledge ? " over alle breinen" : ""}, al in de volgorde van urgentie.
 ${sources(settings)}
 
 Doe dit, in deze volgorde:
@@ -68,7 +68,7 @@ ${RULES}`;
 
 Doe dit:
 1. Lees de geparkeerde gedachten met \`inbox_lezen\`. Deel elke gedachte in:
-   - een taak: \`taak_toevoegen\` in het brein waar hij hoort (\`breinen_lijst\` geeft de breinen; twijfel je, dan het persoonlijke brein), met een datum als die genoemd is;
+   - een taak: \`taak_toevoegen\` in ${teamKnowledge ? "het brein waar hij hoort (`breinen_lijst` geeft de breinen; twijfel je, dan het persoonlijke brein)" : "de eigen lijst van het bijbehorende project, of anders in het persoonlijke brein"}, met een datum als die genoemd is;
    - een idee of notitie: schrijf het in het persoonlijke brein met \`persoonlijk_brein_schrijven\` of \`persoonlijk_brein_bewerken\`, bij voorkeur in \`ideeen.md\`;
    - daarna \`inbox_afhandelen\` met de id van de gedachte. Begrijp je een gedachte niet, laat haar dan staan.
 2. Op vrijdag: loop met \`taken_lijst\` de taken na die geen datum hebben en al lang open staan, en zet de vijf oudste in één notitie \`nog-relevant.md\` in het persoonlijke brein, als lijst met de vraag of ze nog gelden. Vink zelf niets af.

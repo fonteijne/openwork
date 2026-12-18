@@ -31,6 +31,8 @@ export type TodayPermission = { action: string; resource: string; effect: "allow
 
 /** What Vandaag needs from the brains hooks. */
 export type TodayBrains = {
+  /** The effective server feature, even before the brains have started. */
+  teamKnowledge?: boolean;
   /** A shared layer keeps `readOnly: true`. */
   brains(): Promise<Array<{ id: string; name: string; root: string; kind: BrainKind; kept: readonly string[]; readOnly: boolean }>>;
   /** Every workspace whose folder sits directly in `<personal>/10 Projects/`, with or without a layer. */
@@ -103,6 +105,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
   const stateDirectory = options.stateDirectory ?? environment.BONZAIWORK_STATE_DIR?.trim() ?? join(homedir(), ".bonzaiwork");
   const now = options.now ?? Date.now;
   const timezone = options.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Amsterdam";
+  const teamKnowledge = options.brains?.teamKnowledge ?? true;
   const mcpToken = `bwt_${randomBytes(32).toString("base64url")}`;
   let host: TodayHost | null = null;
   let reconcileTimer: ReturnType<typeof setInterval> | null = null;
@@ -132,7 +135,7 @@ export function createTodayHooks(options: TodayOptions = {}) {
     projectOfSession: async (sessionId) => (await options.brains?.projectOfSession(sessionId)) ?? null,
     share: (projectId, action) => options.brains ? options.brains.share(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
     check: (projectId, action) => options.brains ? options.brains.check(projectId, action) : Promise.resolve({ ok: false, reason: "no_layer", problem: null, path: null, line: null }),
-    ms365, now, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
+    ms365, now, teamKnowledge, killed: environment.BONZAIWORK_TODAY === "0", rounds, log,
   });
 
   /**
@@ -160,8 +163,8 @@ export function createTodayHooks(options: TodayOptions = {}) {
     // have no brain to work from, so none are made; they come with the brain and stay with it.
     if (!personal) return;
     const settings = service.settings();
-    const shared = brains.filter((brain) => brain.kind === "shared").map((brain) => brain.id).sort();
-    const specs = roundSpecs(settings, timezone);
+    const shared = teamKnowledge ? brains.filter((brain) => brain.kind === "shared").map((brain) => brain.id).sort() : [];
+    const specs = roundSpecs(settings, timezone, teamKnowledge);
     const signature = JSON.stringify([personal.id, shared, specs.map((spec) => spec.prompt)]);
     // A round the person deleted on the Routines page comes back: turning the agent off is the way to stop it.
     if (signature === roundsSignature && routines.systemRoutines(AGENT_PREFIX).length === specs.length) return;
@@ -232,10 +235,11 @@ export function createTodayHooks(options: TodayOptions = {}) {
     },
     // Fase 6, T5, A6: first the whole line as it comes in the team's `taken.md` with its version; the share names
     // that version and goes only while the line is still so. The answer is the to-do as it stands at the team.
-    { method: "GET", path: "/bonzaiwork/today/todos/:todoId/share", auth: "client", handle: async (_request, params) => { needsOn(); return json(await service.sharePreview(params.todoId ?? "")); } },
+    { method: "GET", path: "/bonzaiwork/today/todos/:todoId/share", auth: "client", handle: async (_request, params) => { service.requireTeamKnowledge(); needsOn(); return json(await service.sharePreview(params.todoId ?? "")); } },
     {
       method: "POST", path: "/bonzaiwork/today/todos/:todoId/share", auth: "host-token",
       handle: async (request, params) => {
+        service.requireTeamKnowledge();
         needsOn();
         const version = text(await readBody(request), "version");
         if (!version) throw new TodayError(400, "invalid_body", "Stuur de versie van de regel mee.");

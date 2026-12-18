@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import {
   addDownstreamRoutes,
+  assertDownstreamEngineWorkspace,
   downstreamEngineHistoryEnvironment,
   downstreamEnginePermissions,
   downstreamEnginePolicies,
@@ -26,6 +27,20 @@ import type { ServerConfig } from "../src/types.js";
 import { writeWorkspaceDefaultModel } from "../src/workspace-default-model.js";
 
 afterEach(() => setDownstreamServerHooks(null));
+
+test("a downstream workspace check fails closed without exposing filesystem errors", async () => {
+  const workspace = { id: "ws_local", path: "/workspace" };
+  await assertDownstreamEngineWorkspace(workspace);
+  setDownstreamServerHooks({ assertEngineWorkspace: async (entry) => {
+    assert.deepEqual(entry, workspace);
+    throw Object.assign(new Error("private filesystem path"), { code: "team_context_blocked" });
+  } });
+  await assert.rejects(assertDownstreamEngineWorkspace(workspace), {
+    status: 503,
+    code: "team_context_blocked",
+    message: "The workspace context could not be prepared.",
+  });
+});
 
 /**
  * Engine state for the host tests: the default engine config folder, and no OpenCode v1 history
@@ -209,16 +224,20 @@ test("OPENWORK_SERVER_HOOKS loads a module and rejects a malformed one", async (
   const dir = await mkdtemp(join(tmpdir(), "downstream-hooks-"));
   try {
     const good = join(dir, "good.mjs");
-    await writeFile(good, "export default () => ({ allowedProviderIds: ['litellm'], routes: [] });\n");
+    await writeFile(good, "export default () => ({ allowedProviderIds: ['litellm'], routes: [], assertEngineWorkspace: async () => {} });\n");
     const hooks = await loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: good });
     assert.deepEqual(hooks?.allowedProviderIds, ["litellm"]);
+    assert.equal(typeof hooks?.assertEngineWorkspace, "function");
 
-    // In a folder of its own: Bun 1.3.14 on macOS does not find a file written after an import from the same folder;
+    // In a folder of their own: Bun 1.3.14 on macOS does not find files written after an import from the same folder;
     // Bun 1.3.13 and Node do (G123).
     await mkdir(join(dir, "bad"));
     const bad = join(dir, "bad", "bad.mjs");
+    const badGuard = join(dir, "bad", "bad-guard.mjs");
     await writeFile(bad, "export default () => ({ allowedProviderIds: 'litellm' });\n");
+    await writeFile(badGuard, "export default () => ({ assertEngineWorkspace: true });\n");
     await assert.rejects(loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: bad }), /invalid hooks/);
+    await assert.rejects(loadDownstreamServerHooks({ OPENWORK_SERVER_HOOKS: badGuard }), /invalid hooks/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

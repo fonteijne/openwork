@@ -7,7 +7,10 @@ sources:
   - id: afwijkingen
     resource: ../../../to-do/delen-op-verzoek-afwijkingen.md
     title: "Delen op verzoek: afwijkingen tijdens de bouw"
-generated: {by: claude-fable-5-2, at: 2026-12-15T13:37:44.164Z}
+  - id: agents
+    resource: ../../../../../.claude/agents/lektoets-uitvoerder.md
+    title: "Subagent lektoets-uitvoerder"
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # De lektoets van /delen
@@ -57,4 +60,9 @@ De uitvoerders en beoordelaars zijn modellen van de bouw. Welk model een gebruik
 een zwakker model kan het commando slechter volgen (G66). In fase 8 wordt de lektoets herhaald met de modellen die het
 product aanbiedt. De **kaart met de volledige tekst blijft de laatste controle**.[^afwijkingen]
 
+Sinds 18 december 2026 zet het bestand van elke agent van de lektoets `model: sonnet` en `effort: medium`: een nieuwe
+ronde draait op Sonnet, ook als de sessie die hem start een ander model heeft. De uitslagen hierboven zijn van vóór die
+regel.[^agents]
+
 [^afwijkingen]: Afwijkingen, B26 tot en met B28 en G66 (fase 5).
+[^agents]: De kop van `lektoets-uitvoerder.md` en `lektoets-beoordelaar.md` in `.claude/agents/`.

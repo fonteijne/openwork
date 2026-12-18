@@ -1735,6 +1735,9 @@ importers:
       '@bonzaiwork/today':
         specifier: workspace:*
         version: link:../bonzaiwork-today
+      '@openwork/features':
+        specifier: workspace:*
+        version: link:../features
     devDependencies:
       '@types/node':
         specifier: ^22.10.2

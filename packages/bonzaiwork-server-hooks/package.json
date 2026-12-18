@@ -19,7 +19,8 @@
     "@bonzaiwork/feedback": "workspace:*",
     "@bonzaiwork/litellm": "workspace:*",
     "@bonzaiwork/routines": "workspace:*",
-    "@bonzaiwork/today": "workspace:*"
+    "@bonzaiwork/today": "workspace:*",
+    "@openwork/features": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

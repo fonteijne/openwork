@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 
+import { useBackend } from "~/backend/context";
 import { projectHasKey, usePersonalBrain, useProject, useStatus } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { Tabs } from "~/components/ui/tabs";
@@ -44,13 +45,15 @@ export function ProjectSettingsPage(props: { projectId: string; group?: Settings
   const { project, isLoading } = useProject(props.projectId);
   const status = useStatus();
   const personal = usePersonalBrain()?.projectId === props.projectId;
-  // Mijn agent has no team knowledge: its own state and history stand on its page (A19, besluit C5).
+  const { brains, teamKnowledge } = useBackend().capabilities;
+  // My agent has its own page. In personal-only mode keep the project's local history in this group.
+  const historyAvailable = !personal && (teamKnowledge || brains);
   const asked: SettingsGroup = props.group ?? settingsGroupOf(props.section);
-  const group: SettingsGroup = personal && asked === "brein" ? "project" : asked;
+  const group: SettingsGroup = !historyAvailable && asked === "brein" ? "project" : asked;
   const keyAttention = project !== null && status.data !== undefined && !projectHasKey(status.data, project);
   const items = useMemo(
     () =>
-      SETTINGS_GROUPS.filter((entry) => !(personal && entry === "brein")).map((entry) => ({
+      SETTINGS_GROUPS.filter((entry) => historyAvailable || entry !== "brein").map((entry) => ({
         value: entry,
         label:
           entry === "toegang" && keyAttention ? (
@@ -60,11 +63,11 @@ export function ProjectSettingsPage(props: { projectId: string; group?: Settings
               <span className="sr-only">{copy.settings.keyAttention}</span>
             </span>
           ) : (
-            copy.settings.groups[entry]
+              entry === "brein" && !teamKnowledge ? copy.team.history.own : copy.settings.groups[entry]
           ),
         href: project ? href({ name: "project-settings", projectId: project.id, group: entry }) : undefined,
       })),
-    [project, keyAttention, personal],
+    [project, keyAttention, historyAvailable, teamKnowledge],
   );
 
   if (!project) return isLoading ? <ProjectLoading /> : <ProjectMissing />;

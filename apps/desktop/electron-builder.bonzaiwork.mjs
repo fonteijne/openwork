@@ -2,7 +2,7 @@
 // `extends` unions arrays, so a YAML overlay could not replace upstream's UI
 // in app-dist or drop its GitHub publish target. This file reads upstream's
 // config as-is (later upstream changes still apply) and swaps only what is
-// BonzaiWork's: the UI, the Electron entry, identity, icons and update feed.
+// BonzaiWork's: the UI, the Electron entry, identity, icons and no update feed.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +36,6 @@ function resolveExtends(name) {
 const upstream = resolveExtends("electron-builder.yml");
 // V3-14: the app is called Bonzai. Only the visible name: appId, `name`, userData and the keychain item stay.
 const productName = "Bonzai";
-const publishUrl = process.env.BONZAIWORK_PUBLISH_URL?.trim();
 
 const withOurUi = (resources) => (resources ?? []).map((entry) =>
   isObject(entry) && entry.from === "../app/dist" ? { ...entry, from: "../bonzaiwork/dist" } : entry);
@@ -63,8 +62,8 @@ const config = {
     ...withOurUi(upstream.extraResources),
     ...(existsSync(join(here, "../bonzaiwork/resources/git")) ? [{ from: "../bonzaiwork/resources/git", to: "git" }] : []),
   ],
-  // No update feed until O4 names one; never OpenWork's GitHub releases.
-  publish: publishUrl ? [{ provider: "generic", url: publishUrl }] : null,
+  // The first build is installed manually. Do not emit or inherit update metadata.
+  publish: null,
   artifactName: "bonzaiwork-${os}-${arch}-${version}.${ext}",
   linux: { ...upstream.linux, executableName: "bonzaiwork", icon: `${icons}/linux`, extraResources: withOurIcons(upstream.linux?.extraResources) },
   mac: {

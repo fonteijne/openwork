@@ -105,11 +105,11 @@ describe("brains client", () => {
 
   it("maps a failed check, and a bad link to the link problem", async () => {
     const unknown = client({ "/bonzaiwork/brains/check-remote": { ok: false, problem: "host_unknown", message: "Onbekend", host: { name: "git.example", fingerprints: ["SHA256:abc"] } } });
-    expect(await unknown.brains.checkRemote("git@git.example:a/b.git")).toEqual({
+    expect(await unknown.brains.checkRemote("git@git.example:a/b.git", "shared")).toEqual({
       ok: false, sshUrl: null, name: null, problem: "host_unknown", message: "Onbekend", host: { name: "git.example", fingerprints: ["SHA256:abc"] },
     });
     const bad = client({ "/bonzaiwork/brains/check-remote": new BackendError("link_invalid", "x", 400) });
-    expect(await bad.brains.checkRemote("hallo")).toMatchObject({ ok: false, problem: "link" });
+    expect(await bad.brains.checkRemote("hallo", "personal")).toMatchObject({ ok: false, problem: "link" });
   });
 
   it("asks the server to fetch a shared layer for this project, with the host token", async () => {

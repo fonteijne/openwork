@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Folder, UserRound } from "lucide-react";
 
+import { useBackend } from "~/backend/context";
 import type { Project, ProjectVisibility } from "~/backend/types";
 import { PROJECT_ICON_COMPONENTS } from "~/components/project-icon";
 import { Crumbs, PageHeader, PageTitle } from "~/components/top-bar";
@@ -19,7 +20,11 @@ const text = copy.ui2.project;
 export const PROJECT_COLUMN = "mx-auto w-full max-w-[64rem] px-4 sm:px-8";
 
 /** The tabs of a project that Mijn agent does not have: it is yours alone and keeps no links (A19). */
-export const PERSONAL_HIDDEN_TABS: readonly ProjectTab[] = ["members", "links"];
+const PERSONAL_HIDDEN_TABS: readonly ProjectTab[] = ["members", "links"];
+
+export function projectTabAvailable(tab: ProjectTab, personal: boolean | undefined, teamKnowledge: boolean): boolean {
+  return (!personal || !PERSONAL_HIDDEN_TABS.includes(tab)) && (teamKnowledge || tab !== "members");
+}
 
 /** "Alleen jij" / "Met je team": the word a row, pill or choice shows for who sees the project. */
 export function visibilityLabel(visibility: ProjectVisibility): string {
@@ -88,10 +93,11 @@ export function ProjectHeader(props: { project: Project; /** Mijn agent: the way
  */
 export function ProjectTabStrip(props: { project: Project; tab: ProjectTab; actions?: ReactNode; className?: string; /** Mijn agent has no members and no links (A19). */ personal?: boolean }) {
   const { personal } = props;
+  const { teamKnowledge } = useBackend().capabilities;
   const items = useMemo(
     () =>
-      PROJECT_TABS.filter((tab) => !(personal && PERSONAL_HIDDEN_TABS.includes(tab))).map((tab) => ({ value: tab, label: copy.project.tabs[tab], href: href(projectTabRoute(props.project.id, tab)) })),
-    [props.project.id, personal],
+      PROJECT_TABS.filter((tab) => projectTabAvailable(tab, personal, teamKnowledge)).map((tab) => ({ value: tab, label: copy.project.tabs[tab], href: href(projectTabRoute(props.project.id, tab)) })),
+    [props.project.id, personal, teamKnowledge],
   );
   const strip = useRef<HTMLDivElement>(null);
   const fade = useScrollFade(strip);

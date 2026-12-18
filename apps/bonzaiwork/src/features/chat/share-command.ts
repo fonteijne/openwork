@@ -9,6 +9,7 @@ import { useBrains } from "~/backend/queries";
 export function useShareCommand(projectId: string): "open" | "locked" | "hidden" {
   const backend = useBackend();
   const brains = useBrains();
+  if (!backend.capabilities.teamKnowledge) return "hidden";
   if (!backend.capabilities.brains || brains.data === undefined) return "open";
   const own = brains.data.filter((brain) => brain.projectId === projectId);
   if (own.some((brain) => brain.status.kind === "personal")) return "hidden";

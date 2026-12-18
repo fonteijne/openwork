@@ -133,6 +133,7 @@ function useContentHits(projectId: string | null, query: string) {
 /** ⌘K: find anything, do anything (brief §4, §5; DESIGN.md S6, P5). */
 export function CommandPalette(props: { route: Route; projectId: string | null }) {
   const backend = useBackend();
+  const { teamKnowledge, brains } = backend.capabilities;
   const open = useUi((state) => state.paletteOpen);
   const setOpen = useUi((state) => state.setPalette);
   const setNewProject = useUi((state) => state.setNewProject);
@@ -360,17 +361,18 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
         id: `settings-${group}`,
         group: "settings",
         label: copy.palette.crumb([copy.shell.settings, copy.shell.appSettingsGroups[group]]),
-        keywords: copy.palette.settingsKeywords[group],
+        keywords: group === "breinen" && !teamKnowledge ? undefined : copy.palette.settingsKeywords[group],
         icon: <Settings />,
         run: () => go({ name: "settings", group }),
       });
     }
     if (openProject) {
       for (const group of SETTINGS_GROUPS) {
+        if (group === "brein" && !brains && !teamKnowledge) continue;
         out.push({
           id: `project-settings-${group}`,
           group: "settings",
-          label: copy.palette.crumb([openProject.name, copy.project.tabs.settings, copy.project.settingsGroups[group]]),
+          label: copy.palette.crumb([openProject.name, copy.project.tabs.settings, group === "brein" && !teamKnowledge ? copy.team.history.own : copy.project.settingsGroups[group]]),
           keywords: group === "toegang" ? copy.palette.settingsKeywords.toegang : group === "technisch" ? copy.palette.settingsKeywords.technisch : undefined,
           icon: <SlidersHorizontal />,
           run: () => go({ name: "project-settings", projectId: openProject.id, group, section: null }),
@@ -430,7 +432,7 @@ export function CommandPalette(props: { route: Route; projectId: string | null }
       { id: "theme", group: "actions", label: copy.palette.toggleTheme, icon: <Moon />, run: () => { close(); setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); } },
     ];
     return [...out, ...actions];
-  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route, query, desktop, tabs]);
+  }, [attention.data, recent.data, routines.data, hits.data, listed, pinned, byId, status.data, openProject, scopeProject, props.projectId, props.route, query, desktop, tabs, teamKnowledge, brains, backend.capabilities.today]);
 
   const tokens = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query]);
   const typed = tokens.length > 0;

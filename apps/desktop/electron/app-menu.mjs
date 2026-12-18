@@ -47,6 +47,10 @@ export function createApplicationMenu({ appName, docsUrl, getWindow, closeBrowse
 
   function install() {
     const isMac = process.platform === "darwin";
+    const updateItems = process.env.OPENWORK_DISABLE_UPDATER === "1" ? [] : [{
+      label: "Check for Updates...",
+      click: () => runDetachedTask("check for updates from menu", checkForUpdatesFromNativeMenu),
+    }];
     const closeItem = {
       label: "Close",
       accelerator: "CommandOrControl+W",
@@ -62,12 +66,7 @@ export function createApplicationMenu({ appName, docsUrl, getWindow, closeBrowse
               label: currentAppName,
               submenu: [
                 { role: "about" },
-                {
-                  label: "Check for Updates...",
-                  click: () => {
-                    runDetachedTask("check for updates from menu", checkForUpdatesFromNativeMenu);
-                  },
-                },
+                ...updateItems,
                 { type: "separator" },
                 {
                   label: "Settings...",
@@ -203,17 +202,7 @@ export function createApplicationMenu({ appName, docsUrl, getWindow, closeBrowse
       {
         role: "help",
         submenu: [
-          ...(isMac
-            ? []
-            : [
-                {
-                  label: "Check for Updates...",
-                  click: () => {
-                    runDetachedTask("check for updates from menu", checkForUpdatesFromNativeMenu);
-                  },
-                },
-                { type: "separator" },
-              ]),
+          ...(isMac || updateItems.length === 0 ? [] : [...updateItems, { type: "separator" }]),
           {
             label: "Docs",
             click: () => {

@@ -69,7 +69,7 @@ export function ProjectGroup(props: { project: Project }) {
         />
         {/* Mijn agent is no project of a client, and yours alone: no client and nothing to share (A19). */}
         {personal ? null : <ClientRow project={project} />}
-        {personal ? null : <VisibilityRow project={project} />}
+        {!personal && backend.capabilities.teamKnowledge ? <VisibilityRow project={project} /> : null}
         <Row
           label={copy.settings.project.folder}
           value={<span title={project.path}>{folderName(project.path)}</span>}

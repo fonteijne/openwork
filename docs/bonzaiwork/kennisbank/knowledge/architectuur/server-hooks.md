@@ -47,7 +47,10 @@ sources:
   - id: today
     resource: ../../../../../packages/bonzaiwork-today/src/hooks.ts
     title: "De routes van Vandaag"
-generated: {by: claude-opus-5-5, at: 2026-12-17T19:32:33.059Z}
+  - id: release
+    resource: ../../../specs/teamkennis/release-switch.md
+    title: "Teamkennis in de eerste release"
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # Server-hooks
@@ -69,6 +72,15 @@ van litellm, breinen, routines, today en feedback samen.[^readme][^feedback]
 
 Het breinenplan had als doel 0 nieuwe patches voor alle breinenfuncties; dat lukte met deze
 host-methodes plus één regel in een bestaande hook.[^breinen]
+
+## De eerste release
+
+`createCombinedHooks` leest via `@openwork/features` of teamkennis en externe persoonlijke opslag aan staan.
+De app leest de twee uitkomsten op `GET /bonzaiwork/brains/capabilities`. Als teamkennis uit staat, haalt de
+server de beheerde contextlaag uit de werkmap zonder de kloon of registratie te wissen. De OpenCode-proxy
+vraagt de downstream-hook of hij de werkmap veilig kan openen. Dat geldt ook voor een achtergrondtaak die
+door de proxy loopt. Bij een mislukte ontkoppeling krijgt de werkmap `503 team_context_blocked`.
+My agent gebruikt dan nog steeds lokale Git-geschiedenis; daarvoor is geen van de twee vlaggen nodig.[^release]
 
 ## Beurten per workspace
 
@@ -317,3 +329,4 @@ leest.[^feedback]
 [^today7]: `packages/bonzaiwork-today/src/rank.ts` (`unlistedTodos`) en `service.ts`.
 [^policy]: `packages/bonzaiwork-policy/src/index.ts`.
 [^today]: `packages/bonzaiwork-today/src/hooks.ts` (`TodayBrains` en de routes) en `todayAccess` in `packages/bonzaiwork-brains/src/server-hooks.ts`.
+[^release]: Teamkennis in de eerste release, "Wat blijft werken" en "De schakelaar proberen".

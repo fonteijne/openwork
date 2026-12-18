@@ -1,9 +1,10 @@
-import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { copy } from "~/copy";
 
 import { useBackend } from "./context";
+import { isShareCommand, ownFilesOnly, personalToday, visibleAttentionItems, visibleBrainList } from "./knowledge";
 import { modelDisplayName } from "./models";
 import type { AppStatus, AttentionItem, Backend, Brain, BrainHistoryLayer, BrainList, Chat, ModelChoice, Page, Project } from "./types";
 
@@ -74,10 +75,12 @@ export function useStatus() {
 export function useProjects() {
   const backend = useBackend();
   const personalId = usePersonalBrain()?.projectId ?? null;
-  const select = useCallback(
-    (list: Project[]) => (personalId ? list.map((project) => (project.id === personalId ? { ...project, name: copy.brain.personalName } : project)) : list),
-    [personalId],
-  );
+  const { teamKnowledge } = backend.capabilities;
+  const select = useCallback((list: Project[]) => list.map((project) => {
+    const name = project.id === personalId ? copy.brain.personalName : project.name;
+    const visibility = teamKnowledge ? project.visibility : "private";
+    return name === project.name && visibility === project.visibility ? project : { ...project, name, visibility };
+  }), [personalId, teamKnowledge]);
   return useQuery({ queryKey: keys.projects, queryFn: () => backend.projects.list(), staleTime: 15_000, select });
 }
 
@@ -127,9 +130,22 @@ export function useSessionAgent(projectId: string | null): string | null {
   return on && (agents.data ?? []).some((candidate) => candidate.id === "agent") ? "agent" : null;
 }
 
+/** Catalogs don't mark every result's origin. Don't reuse an enabled catalog in personal-only mode. */
+export function knowledgeKey<T extends readonly unknown[]>(key: T, available: boolean) {
+  return available ? key : [...key, "personal-only"];
+}
+
 export function useComposerEntries(projectId: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.entries(projectId), queryFn: () => backend.composer.entries(projectId), staleTime: 60_000 });
+  const { teamKnowledge } = backend.capabilities;
+  return useQuery({
+    queryKey: knowledgeKey(keys.entries(projectId), teamKnowledge),
+    queryFn: async () => {
+      const entries = await backend.composer.entries(projectId);
+      return teamKnowledge ? entries : entries.filter((entry) => !isShareCommand(entry.name));
+    },
+    staleTime: 60_000,
+  });
 }
 
 export function modelName(status: AppStatus | undefined, id: string | null): string | null {
@@ -157,7 +173,9 @@ export function useRefresh() {
 /** Every brain with its status; polled, because sharing happens on the server after a turn. */
 function useBrainList<T>(select: (list: BrainList) => T) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brains, queryFn: () => backend.brains.list(), select, enabled: backend.capabilities.brains, refetchInterval: 10_000, staleTime: 5_000 });
+  const { brains, teamKnowledge, remotePersonalStorage } = backend.capabilities;
+  const visible = useCallback((list: BrainList) => select(visibleBrainList(list, { teamKnowledge, remotePersonalStorage })), [select, teamKnowledge, remotePersonalStorage]);
+  return useQuery({ queryKey: keys.brains, queryFn: brains ? () => backend.brains.list() : skipToken, select: visible, refetchInterval: 10_000, staleTime: 5_000 });
 }
 
 const brainsOf = (list: BrainList) => list.brains;
@@ -183,13 +201,29 @@ export function usePersonalBrain(): Brain | null {
 /** The BonzaiWork-onderdelen: what counts in every project (brein-harnas-plan); refreshed with the brains. */
 export function useHarness() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.harness, queryFn: () => backend.brains.harness(), enabled: backend.capabilities.harness, staleTime: 10_000 });
+  const { harness, teamKnowledge } = backend.capabilities;
+  return useQuery({
+    queryKey: knowledgeKey(keys.harness, teamKnowledge),
+    queryFn: harness ? async () => {
+      const info = await backend.brains.harness();
+      return teamKnowledge ? info : { ...info, items: info.items.filter((item) => !isShareCommand(item.name)) };
+    } : skipToken,
+    staleTime: 10_000,
+  });
 }
 
 /** A brain's history; for a project `layer` picks the own or the shared one (H1), without it the server's default. */
 export function useBrainHistory(projectId: string, enabled = true, layer?: BrainHistoryLayer) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brainHistory(projectId, layer), queryFn: () => backend.brains.history(projectId, layer), enabled: enabled && backend.capabilities.brains, staleTime: 10_000 });
+  const { brains, teamKnowledge } = backend.capabilities;
+  const visible = brains && (layer !== "shared" || teamKnowledge);
+  const source = layer ?? (teamKnowledge ? undefined : "own");
+  return useQuery({
+    queryKey: knowledgeKey(keys.brainHistory(projectId, source), visible),
+    queryFn: visible ? () => backend.brains.history(projectId, source) : skipToken,
+    enabled: enabled && visible,
+    staleTime: 10_000,
+  });
 }
 
 /** Preferences the AI proposed; the card asks the user (brains plan §7.3). */
@@ -204,18 +238,22 @@ export function useProposals() {
  */
 export function useShares() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.shares, queryFn: () => backend.brains.shares(), enabled: backend.capabilities.brains, refetchInterval: 5_000 });
+  const available = backend.capabilities.brains && backend.capabilities.teamKnowledge;
+  return useQuery({ queryKey: knowledgeKey(keys.shares, available), queryFn: available ? () => backend.brains.shares() : skipToken, refetchInterval: 5_000 });
 }
 
 export function useBrainAuthor() {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.brainAuthor, queryFn: () => backend.brains.author(), enabled: backend.capabilities.brains });
+  const { brains, teamKnowledge, remotePersonalStorage } = backend.capabilities;
+  const available = brains && (teamKnowledge || remotePersonalStorage);
+  return useQuery({ queryKey: knowledgeKey(keys.brainAuthor, available), queryFn: available ? () => backend.brains.author() : skipToken });
 }
 
 /** Other brains this project consults without asking. */
 export function useReads(projectId: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.reads(projectId), queryFn: () => backend.brains.reads(projectId), enabled: backend.capabilities.brains, staleTime: 10_000 });
+  const available = backend.capabilities.brains && backend.capabilities.teamKnowledge;
+  return useQuery({ queryKey: knowledgeKey(keys.reads(projectId), available), queryFn: available ? () => backend.brains.reads(projectId) : skipToken, staleTime: 10_000 });
 }
 
 /**
@@ -226,9 +264,13 @@ export function useReads(projectId: string) {
 export function useAttention() {
   const backend = useBackend();
   const projects = useProjects();
+  const brains = useBrains();
+  const { teamKnowledge, remotePersonalStorage } = backend.capabilities;
+  const select = useCallback((items: AttentionItem[]) => visibleAttentionItems(items, { teamKnowledge, remotePersonalStorage }, brains.data ?? []), [teamKnowledge, remotePersonalStorage, brains.data]);
   return useQuery({
     queryKey: keys.attention,
     queryFn: () => backend.attention.list(),
+    select,
     enabled: (projects.data?.length ?? 0) > 0,
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
@@ -276,6 +318,7 @@ export function useToday() {
   return useQuery({
     queryKey: keys.today,
     queryFn: () => backend.today.view(),
+    select: backend.capabilities.teamKnowledge ? undefined : personalToday,
     enabled: backend.capabilities.today,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
@@ -328,7 +371,8 @@ export function useRecording(recordingId: string | null) {
 /** The project's team. Empty where the backend has no members (the UI shows "Alleen jij"). */
 export function useMembers(projectId: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.members(projectId), queryFn: () => backend.members.list(projectId), enabled: backend.capabilities.members, staleTime: 60_000 });
+  const available = backend.capabilities.members && backend.capabilities.teamKnowledge;
+  return useQuery({ queryKey: knowledgeKey(keys.members(projectId), available), queryFn: available ? () => backend.members.list(projectId) : skipToken, staleTime: 60_000 });
 }
 
 /** The project's links, newest first. */
@@ -346,7 +390,7 @@ export function useClients() {
 /** The project's files (same cache as the files tab and the reader). */
 export function useProjectFiles(projectId: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.files(projectId), queryFn: () => backend.config.files(projectId), staleTime: 15_000 });
+  return useQuery({ queryKey: keys.files(projectId), queryFn: () => backend.config.files(projectId), select: backend.capabilities.teamKnowledge ? undefined : ownFilesOnly, staleTime: 15_000 });
 }
 
 export type AllSessions = {

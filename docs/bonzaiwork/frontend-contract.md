@@ -458,7 +458,13 @@ Gebouwd in fase 1 van [`project-breinen-plan.md`](./project-breinen-plan.md) (§
 [`to-do/delen-op-verzoek.md`](./to-do/delen-op-verzoek.md) §3a (fase 3). Server:
 `packages/bonzaiwork-brains/src/server-hooks.ts`; UI-client: `apps/bonzaiwork/src/backend/live/brains.ts`.
 `Capabilities.brains` gaat aan als `GET /bonzaiwork/brains` antwoordt; zonder staat alles zichtbaar maar
-vergrendeld met de reden (DESIGN.md P4).
+vergrendeld met de reden (DESIGN.md P4). `GET /bonzaiwork/brains/capabilities` (clienttoken) geeft
+`{ teamKnowledge, remotePersonalStorage }` los van `brains`. Een ontbrekend antwoord schakelt beide opties uit
+in de app. Als teamkennis uit staat, geeft de server geen teamgegevens of -acties; bij een werkmap waarvan hij
+de beheerde teamcontext niet veilig kan ontkoppelen geeft hij `503 team_context_blocked` vóór agentgebruik.
+Voor `check-remote` en `trust-host` stuurt de app `kind: "shared"` of `kind: "personal"` mee. Zo weigert de
+server de externe verbindingen die voor deze installatie uit staan. Zie de
+[instellingen voor de eerste release](specs/teamkennis/release-switch.md).
 
 Een project is een werkmap in het persoonlijke brein (`<Mijn agent>/10 Projects/<map>/`); de app maakt hem met
 `POST project-folder` en daarna de workspace met de upstream-route `POST /workspaces/local`. Een beurt in een

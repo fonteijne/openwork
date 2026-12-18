@@ -219,6 +219,8 @@ export type BrainSyncOptions = {
   retryDelaysMs?: readonly number[];
   sizeLimitBytes?: number;
   platform?: NodeJS.Platform;
+  /** Keep personal history local without changing the stored remote or its config. Shared layers are unaffected. */
+  remotePersonalStorage?: boolean;
   /** True while a chat may write in this folder: background work waits (plan §4.2). */
   busy?: () => Promise<boolean>;
   /**
@@ -396,11 +398,18 @@ export class BrainSync {
 
   private get gitDir(): string { return this.record.gitDir ?? join(this.record.path, ".git"); }
 
+  private get remoteEnabled(): boolean {
+    return this.receives || this.options.remotePersonalStorage !== false;
+  }
+
+  private get remote(): string | null { return this.remoteEnabled ? this.record.remote : null; }
+
   private opts(extra: Partial<GitRunOptions> = {}): GitRunOptions {
     return {
       cwd: this.record.path,
       ...(this.record.gitDir ? { gitDir: this.record.gitDir, workTree: this.record.path } : {}),
       ...extra,
+      network: this.remoteEnabled,
     };
   }
 
@@ -479,9 +488,9 @@ export class BrainSync {
       this.log("warn", "brain info/attributes changed outside BonzaiWork");
       return false;
     }
-    if (this.record.remote) {
+    if (this.remote) {
       const url = await this.run(["remote", "get-url", "origin"]);
-      if (url.stdout.trim() !== this.record.remote) {
+      if (url.stdout.trim() !== this.remote) {
         this.problem = { kind: "error", cause: "remote", code: "remote_changed", message: SYNC_MESSAGES.remoteChanged };
         return false;
       }
@@ -687,6 +696,7 @@ export class BrainSync {
   // --- updating ---------------------------------------------------------------
 
   private async fetch(): Promise<boolean> {
+    if (!this.remote) return false;
     const result = await this.run(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${this.record.branch}:${this.remoteRef()}`], { timeoutMs: 30_000 });
     // A remote without commits yet has no branch to fetch.
     if ((result.exitCode === 0 && !result.timedOut) || /couldn't find remote ref/i.test(result.stderr)) {
@@ -1018,7 +1028,6 @@ export class BrainSync {
       if (own.blockedBy) return;
     }
     // Without a remote there is nothing to fetch: history only (local_only).
-    if (!this.record.remote) return;
     if (!await this.fetch()) return;
     if (this.problem?.kind === "offline") this.problem = null;
     await this.integrate();
@@ -1028,7 +1037,7 @@ export class BrainSync {
   // --- sharing ----------------------------------------------------------------
 
   private scheduleRetry(): void {
-    if (this.retryTimer || this.disposed) return;
+    if (!this.remote || this.retryTimer || this.disposed) return;
     const delays = this.options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS;
     const delay = delays[Math.min(this.retryIndex, delays.length - 1)];
     this.retryIndex += 1;
@@ -1044,6 +1053,7 @@ export class BrainSync {
    * Never while a chat writes in the folder; a failure tries again later, not never.
    */
   private async retry(): Promise<void> {
+    if (!this.remote) return;
     try {
       if (await this.options.busy?.()) {
         this.scheduleRetry();
@@ -1065,7 +1075,7 @@ export class BrainSync {
 
   /** The personal brain's commits to its own remote. */
   private async push(): Promise<boolean> {
-    if (this.receives || !this.record.remote || !await this.hasCommit("HEAD")) return false;
+    if (this.receives || !this.remote || !await this.hasCommit("HEAD")) return false;
     for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt += 1) {
       const head = await this.revParse("HEAD");
       if (!head) return false;
@@ -1118,7 +1128,7 @@ export class BrainSync {
   /** Periodic or on opening: fetch only, so the status can say "behind". */
   fetchOnly(): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.record.remote && await this.guard() && await this.fetch() && this.problem?.kind === "offline") this.problem = null;
+      if (this.remote && await this.guard() && await this.fetch() && this.problem?.kind === "offline") this.problem = null;
       return this.statusNow();
     });
   }
@@ -1169,7 +1179,7 @@ export class BrainSync {
    */
   startAiMerge(): Promise<{ files: string[]; by: string | null; prompt: string | null; status: BrainStatus }> {
     return this.lock(async () => {
-      if (this.receives || this.problem?.kind !== "conflict") return { files: [], by: null, prompt: null, status: await this.statusNow() };
+      if (this.receives || !this.remote || this.problem?.kind !== "conflict") return { files: [], by: null, prompt: null, status: await this.statusNow() };
       if (!await this.mergeInProgress()) {
         // What the user typed since the conflict is recorded first: git will not merge over it (review #5).
         const conflict = this.problem;
@@ -1227,7 +1237,7 @@ export class BrainSync {
     await this.keepRefusedOut();
     const trailer = chatId ? `\n\nBonzaiWork-Chat: ${chatId}` : "";
     await this.ok(["commit", "-q", "--no-verify", "-m", `Samengevoegd met de versie van het team\n\nVia BonzaiWork${trailer}\n`], { config: this.author() });
-    await this.persist({ lastSyncedRemote: await this.revParse(this.remoteRef()) });
+    if (this.remote) await this.persist({ lastSyncedRemote: await this.revParse(this.remoteRef()) });
     this.problem = null;
     this.log("info", "brain merge finished", { files });
     return true;
@@ -1239,7 +1249,7 @@ export class BrainSync {
    */
   keepMineApart(): Promise<{ branch: string | null; status: BrainStatus }> {
     return this.lock(async () => {
-      if (this.receives || this.problem?.kind !== "conflict") return { branch: null, status: await this.statusNow() };
+      if (this.receives || !this.remote || this.problem?.kind !== "conflict") return { branch: null, status: await this.statusNow() };
       if (await this.mergeInProgress()) await this.run(["merge", "--abort"]);
       const { name, email } = this.options.author();
       const who = (email.split("@")[0] || name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "gebruiker";
@@ -1691,9 +1701,16 @@ export class BrainSync {
   /** "Herstellen": puts back the remote, branch and config BonzaiWork expects. */
   repair(): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.record.gitConfig !== null) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
+      if (this.record.gitConfig !== null) {
+        if (this.remoteEnabled) await writeFile(join(this.gitDir, "config"), this.record.gitConfig);
+        // Do not rewrite the origin or other local Git config while storage is off.
+        else if (await this.readConfig() !== this.record.gitConfig) {
+          await this.guard();
+          return this.statusNow();
+        }
+      }
       await this.writeAttributes();
-      if (this.record.remote) await this.run(["remote", "set-url", "origin", this.record.remote]);
+      if (this.remote) await this.run(["remote", "set-url", "origin", this.remote]);
       const head = await this.run(["symbolic-ref", "--short", "-q", "HEAD"]);
       // The shared layer has nothing of its own to keep: local changes in the way do not stop it,
       // but a copy of them is kept first in the werkmap (D4, C1); without that copy nothing changes.
@@ -1810,7 +1827,7 @@ export class BrainSync {
    */
   attachRemote(remote: string): Promise<BrainStatus> {
     return this.lock(async () => {
-      if (this.receives || this.record.remote || !await this.guard()) return this.statusNow();
+      if (this.receives || !this.remoteEnabled || this.remote || !await this.guard()) return this.statusNow();
       // Only an empty repository, or one with this brain's own history (review #5): a mistyped link
       // to a team brain must never receive private notes, nor bring its plugins into the vault.
       const listed = await this.run(["ls-remote", "--heads", remote], { timeoutMs: 60_000 });
@@ -1918,12 +1935,13 @@ export class BrainSync {
   private async statusNow(busy = false): Promise<BrainStatus> {
     let ahead = 0;
     let behind = 0;
-    if (await this.hasCommit("HEAD")) {
+    const remote = this.remote;
+    if (remote && await this.hasCommit("HEAD")) {
       if (await this.hasCommit(this.remoteRef())) {
         const counts = (await this.run(["rev-list", "--left-right", "--count", `HEAD...${this.remoteRef()}`])).stdout.trim().split(/\s+/);
         ahead = Number(counts[0]) || 0;
         behind = Number(counts[1]) || 0;
-      } else if (this.record.remote) {
+      } else {
         ahead = Number((await this.run(["rev-list", "--count", "HEAD"])).stdout.trim()) || 0;
       }
     }
@@ -1937,16 +1955,16 @@ export class BrainSync {
             : problem?.kind === "error" ? "error"
               : problem?.kind === "read_only" ? "read_only"
                   : this.receives ? (behind ? "behind" : "synced")
-                    : !this.record.remote ? "local_only"
+                    : !remote ? "local_only"
                       : ahead ? "ahead" : behind ? "behind" : "synced";
     return {
       kind: this.record.kind,
       state,
-      remote: this.record.remote,
+      remote,
       branch: this.record.branch,
       ahead,
       behind,
-      lastSyncAt: this.record.lastSyncAt,
+      lastSyncAt: remote ? this.record.lastSyncAt : null,
       conflictFiles: problem?.kind === "conflict" ? problem.files : [],
       conflictBy: problem?.kind === "conflict" ? problem.by : null,
       merging: problem?.kind === "conflict" && problem.merging === true,
@@ -1966,7 +1984,8 @@ export class BrainSync {
    * the status never waits for it. Confirming (`host-key`) scans afresh.
    */
   private hostKeysNow(): HostKeys | null {
-    if (this.problem?.code !== "host_changed" || !this.record.remote || !this.options.hostKeys) {
+    const remote = this.remote;
+    if (this.problem?.code !== "host_changed" || !remote || !this.options.hostKeys) {
       this.hostScan = null;
       return null;
     }
@@ -1974,7 +1993,7 @@ export class BrainSync {
     if (scan && (scan.running || this.now() - scan.at < HOST_SCAN_KEPT_MS)) return scan.keys;
     const next = { at: this.now(), running: true, keys: scan?.keys ?? null };
     this.hostScan = next;
-    void this.options.hostKeys(this.record.remote).catch(() => null).then((keys) => {
+    void this.options.hostKeys(remote).catch(() => null).then((keys) => {
       next.running = false;
       next.at = this.now();
       if (keys) next.keys = keys;
@@ -1994,7 +2013,7 @@ export class BrainSync {
       }
       if (await this.mergeInProgress()) {
         const files = await this.conflictFiles();
-        this.problem = { kind: "conflict", code: "merging", message: SYNC_MESSAGES.merging, files, by: await this.lastAuthor(files), merging: true };
+        this.problem = { kind: "conflict", code: "merging", message: SYNC_MESSAGES.merging, files, by: this.remote ? await this.lastAuthor(files) : null, merging: true };
       }
       await this.guard();
       return this.statusNow();

@@ -1,7 +1,7 @@
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { brainPaths, HARNESS_VERSION, harnessItems, type HarnessItemKind } from "@bonzaiwork/harness";
+import { brainPaths, HARNESS_VERSION, harnessItems, isTeamHarnessItem, type HarnessItemKind } from "@bonzaiwork/harness";
 
 import { frontmatter, headFields, othersText } from "./trust.ts";
 
@@ -96,7 +96,7 @@ export function personalItems(personalRoot: string): Promise<HarnessView[]> {
  * and removes older versions, so a skill junction always points at a real
  * folder of exactly this version.
  */
-export async function materializeHarness(stateDirectory: string): Promise<string> {
+export async function materializeHarness(stateDirectory: string, teamKnowledge = true): Promise<string> {
   const base = join(stateDirectory, "harness");
   const target = join(base, HARNESS_VERSION);
   for (const item of harnessItems()) {
@@ -105,6 +105,10 @@ export async function materializeHarness(stateDirectory: string): Promise<string
     for (const [path, content] of item.files) {
       const inside = paths.get(path)?.replace(/^\.opencode\//, "") ?? "";
       const file = join(target, inside);
+      if (!teamKnowledge && isTeamHarnessItem(item)) {
+        await rm(file, { force: true });
+        continue;
+      }
       if (await readFile(file, "utf8").catch(() => null) === content) continue;
       await mkdir(dirname(file), { recursive: true, mode: 0o700 });
       await writeFile(file, content, { mode: 0o600 });
@@ -154,14 +158,14 @@ const ownRefused = (name: string, text: string, shipped: ReadonlySet<string>): b
  * them whatever the server does (context-layer-probe C7): they are listed in `items` as they are, a bundled item of the
  * same name makes way, and they are not linked or copied a second time.
  */
-export async function composeHarness(input: { stateDirectory: string; personalRoot: string | null; soul?: string | null; personalByEngine?: boolean }): Promise<ComposedHarness> {
-  const root = await materializeHarness(input.stateDirectory);
+export async function composeHarness(input: { stateDirectory: string; personalRoot: string | null; soul?: string | null; personalByEngine?: boolean; teamKnowledge?: boolean }): Promise<ComposedHarness> {
+  const root = await materializeHarness(input.stateDirectory, input.teamKnowledge);
   const items: HarnessView[] = [];
   const skills: Record<string, string> = {};
   const commands: Record<string, string> = {};
   const agents: Record<string, string> = {};
   for (const item of harnessItems()) {
-    if (item.kind === "template") continue;
+    if (item.kind === "template" || (input.teamKnowledge === false && isTeamHarnessItem(item))) continue;
     const path = item.kind === "skill" ? join(root, "skills", item.name) : join(root, item.kind === "command" ? "commands" : "agents", `${item.name}.md`);
     items.push({ kind: item.kind, name: item.name, source: "bundled", version: HARNESS_VERSION, description: item.description, path });
     if (item.kind === "skill") skills[item.name] = path;
@@ -174,7 +178,8 @@ export async function composeHarness(input: { stateDirectory: string; personalRo
   const texts = new Map(await Promise.all(found.filter((item) => item.kind === "command").map(async (item): Promise<[string, string]> => [item.path, await readFile(item.path, "utf8").catch(() => "")])));
   // Where the engine finds the personal brain itself, it runs the user's own command whatever the server does
   // (context-layer-probe C7): the list says so. Elsewhere only what the server may give counts (`ownRefused`).
-  const own = byEngine ? found : found.filter((item) => item.kind !== "command" || !ownRefused(item.name, texts.get(item.path) ?? "", shipped));
+  const own = found.filter((item) => (input.teamKnowledge !== false || !isTeamHarnessItem(item))
+    && (byEngine || item.kind !== "command" || !ownRefused(item.name, texts.get(item.path) ?? "", shipped)));
   for (const view of own) {
     const index = items.findIndex((item) => item.kind === view.kind && item.name === view.name);
     if (index >= 0) items.splice(index, 1);

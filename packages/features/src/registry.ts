@@ -852,6 +852,28 @@ export const FEATURES = defineFeatures({
     deployments: everywhere,
     default: false,
   },
+  bonzaiworkTeamKnowledge: {
+    label: "BonzaiWork team knowledge",
+    description: "Projects can receive team notes and share selected notes after approval. Off: projects use local notes only.",
+    category: "experience",
+    added: "2026-12-18",
+    since: "2026-12",
+    author: "fonteijne",
+    docs: "docs/bonzaiwork/specs/teamkennis/release-switch.md",
+    deployments: ["self_hosted"],
+    default: false,
+  },
+  bonzaiworkPersonalRemote: {
+    label: "BonzaiWork remote personal storage",
+    description: "My agent can sync its notes to a private repository. Off: the notes and their history stay on this computer.",
+    category: "experience",
+    added: "2026-12-18",
+    since: "2026-12",
+    author: "fonteijne",
+    docs: "docs/bonzaiwork/specs/teamkennis/release-switch.md",
+    deployments: ["self_hosted"],
+    default: false,
+  },
 })
 
 export type FeatureKey = keyof typeof FEATURES

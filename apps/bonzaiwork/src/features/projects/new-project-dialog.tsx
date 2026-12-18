@@ -118,8 +118,10 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.open, reset, abandon, stopWaiting, client]);
 
-  const fromTeam = source === "team";
-  const ok = check?.ok ? check : null;
+  const teamKnowledge = backend.capabilities.brains && backend.capabilities.teamKnowledge;
+  const fromTeam = teamKnowledge && source === "team";
+  const ok = fromTeam && check?.ok ? check : null;
+  const retryTeam = teamKnowledge && retry;
 
   const submit = async () => {
     // Enter in the key field submits the form while the button is disabled: one run at a time.
@@ -165,17 +167,18 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
 
   const readOnly = status.data?.readOnly ?? false;
   const formError = draft.error?.field === "form" ? draft.error.message : null;
-  const sharing = backend.capabilities.sharing;
+  const showVisibility = backend.capabilities.teamKnowledge;
+  const sharing = showVisibility && backend.capabilities.sharing;
   const visibility: ProjectVisibility = sharing ? draft.visibility : "private";
   // The button and Enter in a field (which sends the form past a disabled button) ask the same.
   // No team knowledge at that link, or nothing at all: trying the same link again cannot help (A3).
-  const otherLink = shared.error?.code === "not_a_brain" || shared.error?.code === "not_found";
+  const otherLink = fromTeam && (shared.error?.code === "not_a_brain" || shared.error?.code === "not_found");
   const canCreate = !busy && !readOnly && (made !== null || Boolean(draft.name.trim())) && !(fromTeam && !ok) && !otherLink;
   // Why the button waits on the link, next to it (A7).
   const waitReason = fromTeam && !busy ? (otherLink ? t.otherLink : linkWaitReason(linkState)) : null;
   const empty = ok?.empty ?? false;
 
-  const primaryLabel = retry
+  const primaryLabel = retryTeam
     ? busy
       ? empty ? copy.brain.shared.settingUp : copy.brain.shared.adding
       : empty ? copy.brain.shared.setUpAgain : copy.brain.shared.addAgain
@@ -183,6 +186,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
 
   const linkField = (
     <BrainLinkField
+      kind="shared"
       check={check}
       disabled={busy}
       emptyText={copy.newProject.team.empty}
@@ -197,7 +201,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       }}
     />
   );
-  const problem = shared.error ? <ProblemLine sentence={shared.error.sentence} detail={shared.error.detail} testId="new-project-fetch-error" /> : null;
+  const problem = fromTeam && shared.error ? <ProblemLine sentence={shared.error.sentence} detail={shared.error.detail} testId="new-project-fetch-error" /> : null;
 
   return (
     <Dialog
@@ -206,7 +210,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
       variant="hero"
       size="xl"
       // Only the title (A70, DESIGN.md P2): no breadcrumb and no description above the fields.
-      title={made && retry ? copy.brain.shared.standsWithout(made.name) : t.title}
+      title={made && retryTeam ? copy.brain.shared.standsWithout(made.name) : t.title}
       initialFocus={draft.nameInput}
       footer={
         <>
@@ -216,7 +220,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             </span>
           ) : null}
           <Button variant="outline" size="lg" onClick={() => props.onOpenChange(false)}>
-            {made && retry ? t.close : t.cancel}
+            {made && retryTeam ? t.close : t.cancel}
           </Button>
           <Button variant="primary" size="lg" onClick={() => void submit()} disabled={!canCreate} data-testid="project-create">
             {/* One busy label (P11): the steps behind it are not states of their own. */}
@@ -232,7 +236,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
           if (canCreate) void submit();
         }}
       >
-        {made && retry ? (
+        {made && retryTeam ? (
           <>
             {/* Adding failed and the project stands: the title says so (P2), what it is as text, and the link (A1). */}
             <FixedProject project={made} />
@@ -243,7 +247,7 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
             <NameField draft={draft} size="lg" look={false} label={t.name} placeholder={t.namePlaceholder} />
             <ClientField value={draft.client} onChange={draft.setClient} disabled={busy} />
 
-            {backend.capabilities.brains ? (
+            {teamKnowledge ? (
               <div className="flex flex-col gap-3">
                 <SegmentedControl
                   value={source}
@@ -267,24 +271,26 @@ export function NewProjectDialog(props: { open: boolean; onOpenChange: (open: bo
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-3">
-              <span id="new-project-visibility" className="text-base font-semibold text-foreground">
-                {t.visibility}
-              </span>
-              <ChoicePills<ProjectVisibility>
-                value={visibility}
-                onValueChange={draft.setVisibility}
-                labelledBy="new-project-visibility"
-                disabled={busy}
-                items={[
-                  { value: "private", label: visibilityText.private },
-                  { value: "team", label: visibilityText.team, lockedReason: sharing ? undefined : visibilityText.locked },
-                ]}
-              />
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {visibility === "team" ? visibilityText.teamBody : visibilityText.privateBody}
-              </p>
-            </div>
+            {showVisibility ? (
+              <div className="flex flex-col gap-3">
+                <span id="new-project-visibility" className="text-base font-semibold text-foreground">
+                  {t.visibility}
+                </span>
+                <ChoicePills<ProjectVisibility>
+                  value={visibility}
+                  onValueChange={draft.setVisibility}
+                  labelledBy="new-project-visibility"
+                  disabled={busy}
+                  items={[
+                    { value: "private", label: visibilityText.private },
+                    { value: "team", label: visibilityText.team, lockedReason: sharing ? undefined : visibilityText.locked },
+                  ]}
+                />
+                <p className="text-sm text-muted-foreground" aria-live="polite">
+                  {visibility === "team" ? visibilityText.teamBody : visibilityText.privateBody}
+                </p>
+              </div>
+            ) : null}
 
             {/* Not rare where it applies: a project in workspace mode, or a person without a key, needs it to start. */}
             <KeyField draft={draft} required={false} size="lg" />

@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFi
 import { pathToFileURL } from "node:url";
 import { isAbsolute, join } from "node:path";
 
+import { ApiError } from "./errors.js";
 import { addRoute, type AuthMode, type Route } from "./routes/registry.js";
 import { mergeRuntimeProviderUpdate, runtimeStorageDir, writeGlobalRuntimeOpencodeConfig } from "./runtime-opencode-config-store.js";
 import { createV2SessionHomes } from "./opencode-v2-session-home.js";
@@ -142,6 +143,8 @@ export type DownstreamServerHooks = {
    * still applies.
    */
   engineHistoryDatabase?(): string | undefined;
+  /** Rejects engine access when a downstream-owned workspace context is not safe to load. */
+  assertEngineWorkspace?(workspace: { id: string; path: string }): Promise<void>;
   start?(host: DownstreamServerHost): Promise<void>;
 };
 
@@ -204,6 +207,15 @@ export function downstreamEngineHistoryEnvironment(environment: NodeJS.ProcessEn
   return { ...environment, OPENCODE_DB: database };
 }
 
+export async function assertDownstreamEngineWorkspace(workspace: { id: string; path: string }): Promise<void> {
+  try {
+    await active?.assertEngineWorkspace?.(workspace);
+  } catch (error) {
+    const code = isRecord(error) && typeof error.code === "string" ? error.code : "workspace_context_unavailable";
+    throw new ApiError(503, code, "The workspace context could not be prepared.");
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -220,12 +232,13 @@ function isDownstreamRoute(value: unknown): value is DownstreamRoute {
 
 function isDownstreamServerHooks(value: unknown): value is DownstreamServerHooks {
   if (!isRecord(value)) return false;
-  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase } = value;
+  const { allowedProviderIds, routes, start, enginePolicies, enginePermissions, engineHistoryDatabase, assertEngineWorkspace } = value;
   return (allowedProviderIds === undefined || (Array.isArray(allowedProviderIds) && allowedProviderIds.every((id) => typeof id === "string")))
     && (routes === undefined || (Array.isArray(routes) && routes.every(isDownstreamRoute)))
     && (enginePolicies === undefined || typeof enginePolicies === "function")
     && (enginePermissions === undefined || typeof enginePermissions === "function")
     && (engineHistoryDatabase === undefined || typeof engineHistoryDatabase === "function")
+    && (assertEngineWorkspace === undefined || typeof assertEngineWorkspace === "function")
     && (start === undefined || typeof start === "function");
 }
 

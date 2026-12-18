@@ -47,6 +47,20 @@ describe("demo: taken zoals de server ze heeft (D1)", () => {
     expect(listed.length + view.unlisted.length).toBe(view.counts.mine);
   });
 
+  it("does not act on old team task ids in personal-only mode, but still checks and reopens local tasks", async () => {
+    const oldTeamTask = await teamTodo(demo());
+    if (!oldTeamTask) throw new Error("missing team fixture");
+    const backend = createDemoBackend({ empty: false, keyMode: "workspace", engineV2: false, noPreferred: false, teamKnowledge: false, remotePersonalStorage: false });
+    const own = await ownTodoOf(backend, "p-offertes");
+    if (!own) throw new Error("missing own fixture");
+    await expect(backend.today.setDone(oldTeamTask.id, true)).rejects.toMatchObject({ code: "todo_not_found" });
+    await expect(backend.today.shareTodoPreview(own.id)).rejects.toMatchObject({ code: "unsupported" });
+    await backend.today.setDone(own.id, true);
+    expect((await backend.today.view()).done).toContainEqual(expect.objectContaining({ todoId: own.id }));
+    await backend.today.setDone(own.id, false);
+    expect(await ownTodoOf(backend, "p-offertes")).toMatchObject({ id: own.id, done: false });
+  });
+
   it("zet eigen taken van een project in zijn werkmap in Mijn agent, en die van het team in taken.md van de laag", async () => {
     const backend = demo();
     const own = await ownTodoOf(backend, "p-offertes");

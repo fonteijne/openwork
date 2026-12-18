@@ -7,17 +7,19 @@ sources:
   - id: contract
     resource: ../references/frontend-contract.md
     title: "Frontend-contract"
-generated: {by: claude-fable-5-2, at: 2026-12-16T13:40:00.872Z}
+generated: {by: claude-opus-5-5, at: 2026-12-18T15:18:27.295Z}
 status: draft
 ---
 # Key
 
 Een LiteLLM virtual key, per project of per gebruiker (zie
 [Key per gebruiker of per project](../besluiten/platform/key-per-gebruiker-of-project.md)). Staat in de
-OS-keychain en is nooit zichtbaar in de UI, alleen als hint ("…a1b2"). De modellenlijst komt uit LiteLLM
-met de key van het project.[^contract]
+OS-keychain en is nooit zichtbaar in de UI, alleen als hint ("…a1b2"). Elke key heeft een eigen modellenlijst uit
+LiteLLM; een project krijgt die van zijn key.[^contract]
 
-In de app heet een key **toegangscode** ("Toegangscode koppelen"); de code en de documenten zeggen nog key
-([Eén woord per zaak in de app](../besluiten/functies/woorden-in-de-app.md)).
+In de app heet een key **Bonzai Key** ("Connect Bonzai Key"; sinds 18 december 2026, daarvoor access code en in de
+Nederlandse app toegangscode); de code en de documenten zeggen key
+([De app is Engels](../besluiten/functies/app-in-het-engels.md)). Een waarschuwing over een geheim in een tekst zegt
+"a password or key".
 
 [^contract]: Frontend-contract §2.

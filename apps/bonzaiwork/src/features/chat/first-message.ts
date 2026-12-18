@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 
 import { useBackend } from "~/backend/context";
+import { isShareInput } from "~/backend/knowledge";
+import { knowledgeUnavailable } from "~/backend/knowledge-backend";
 import { projectModels, startModel, useStatus } from "~/backend/queries";
 import type { Backend, Chat, ModelChoice, Project, SendInput } from "~/backend/types";
 import { reportFailure } from "~/components/ui/failure";
@@ -70,6 +72,7 @@ export type StartSessionOptions = { fromComposer?: boolean };
  */
 export async function startSession(backend: Backend, project: Project, input: SendInput, deps: StartSessionDeps, options: StartSessionOptions = {}): Promise<boolean> {
   try {
+    if (!backend.capabilities.teamKnowledge && isShareInput(input)) throw knowledgeUnavailable();
     const chat = await backend.chats.create(project.id, { model: input.model });
     sendFirstMessage(backend, chat, input);
     if (options.fromComposer) writeLocal(draftKey(project.id, null), null);

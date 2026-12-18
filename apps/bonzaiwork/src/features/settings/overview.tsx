@@ -78,7 +78,7 @@ export function Overview(props: { project: Project; group: SettingsGroup }) {
         {group !== "project" ? (
           <>
             <OverviewRow label={copy.ui2.project.settings.client} value={project.client ?? copy.ui2.project.settings.clientEmpty} href={link("project")} openLabel={open("project")} />
-            <OverviewRow label={copy.ui2.project.visibility.label} value={visibilityLabel(project.visibility)} href={link("project")} openLabel={open("project")} />
+            {backend.capabilities.teamKnowledge ? <OverviewRow label={copy.ui2.project.visibility.label} value={visibilityLabel(project.visibility)} href={link("project")} openLabel={open("project")} /> : null}
             <OverviewRow label={copy.settings.overviewRows.folder} value={<span title={project.path}>{folderName(project.path)}</span>} href={link("project")} openLabel={open("project")} />
           </>
         ) : null}

@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
 
 import { NOT_A_PLAIN_LINE, SHARED_FOLDER, teamActionError, TODO_TEXT_MAX, type TeamAction, type TeamActionCheck, type TeamActionFailure, type TeamActionResult } from "@bonzaiwork/policy";
 
@@ -9,11 +11,11 @@ import { formatTodoLine, isDate, ownHandles, parseTodoLine, proseLines, type Tea
 import { localDate, meetingIsNear, pickStart, rankTodos, unlistedTodos, upcomingRows, visibleItems } from "./rank.ts";
 import {
   addTodo, appendTodoLine, lineOf, parkThought, placeOf, readInbox, readTeam, removeInboxEntry, removeTodo, scanBrain, setTodoDone, todosInText, TODO_FILE, withTodoDone,
-  type BrainFolder, type InboxEntry, type TodoLine,
+  INBOX_FILE, type BrainFolder, type InboxEntry, type TodoLine,
 } from "./scan.ts";
 import { readSettings, type TodayStore } from "./store.ts";
 import {
-  MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DueKind, type Focus, type Meeting, type PlanBlock, type Project,
+  MAX_SKIPS, type AgentRound, type ChatStart, type CleanupCandidate, type ConnectorStatus, type DayItem, type DayPlan, type DueKind, type Focus, type Meeting, type PlanBlock, type Project,
   type SharePreview, type StartReason, type TodaySettings, type Todo, type TodayView,
 } from "./types.ts";
 
@@ -41,6 +43,8 @@ export type TodayDeps = {
   check(projectId: string, action: TeamAction): Promise<TeamActionCheck>;
   ms365: Ms365;
   now(): number;
+  /** Team notes and actions are only available when the brains' team feature is on. */
+  teamKnowledge?: boolean;
   /** `BONZAIWORK_TODAY=0`: the feature is off whatever the settings say. */
   killed: boolean;
   rounds(): AgentRound[];
@@ -100,6 +104,7 @@ const UNSEEN: TeamActionFailure = { ok: false, reason: "failed", problem: null, 
 
 export function createTodayService(deps: TodayDeps) {
   const { store } = deps;
+  const teamKnowledge = deps.teamKnowledge ?? true;
   let meetings: Meeting[] = [];
   let meetingsAt = 0;
   let meetingsLoading: Promise<void> | null = null;
@@ -123,21 +128,63 @@ export function createTodayService(deps: TodayDeps) {
     if (state === "not_configured") throw new TodayError(409, "connector_not_configured", `De koppeling met ${name} is nog niet ingesteld.`);
   }
 
+  function requireTeamKnowledge(): void {
+    if (!teamKnowledge) throw new TodayError(404, "feature_disabled", "Teamkennis staat uit.");
+  }
+
+  // In the old store, a note commitment names its destination, not where its text came from.
+  // Leave those cards on disk, but do not show or act on them without their original context.
+  const itemAllowed = (item: DayItem): boolean => teamKnowledge || item.kind !== "commitment" || item.source !== "notes";
+
+  async function personalPath(brain: BrainFolder, path: string): Promise<void> {
+    if (teamKnowledge) return;
+    // Allow a new note, but never write through a file or project link to a dormant team clone.
+    const parts = path.split(/[\\/]/);
+    if (parts.some((part) => !part || part === "." || part === "..")) throw new TodayError(409, "unsafe_note", "Deze notitie staat niet in de eigen lijst.");
+    let current = brain.root;
+    for (const part of parts) {
+      current = join(current, part);
+      const info = await lstat(current).catch((error: unknown) => {
+        if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+        throw error;
+      });
+      if (info?.isSymbolicLink()) throw new TodayError(409, "unsafe_note", "Deze notitie staat niet in de eigen lijst.");
+    }
+  }
+
+  const projects = async (): Promise<Project[]> => (await deps.projects()).map((project) => teamKnowledge ? project : { ...project, shared: false });
+
   async function scan(): Promise<Scan> {
-    const [brains, projects] = await Promise.all([deps.brains(), deps.projects()]);
+    const [folders, activeProjects] = await Promise.all([deps.brains(), projects()]);
+    const brains = teamKnowledge ? folders : folders.filter((brain) => brain.kind === "personal").map((brain) => ({ ...brain, kept: [...brain.kept, SHARED_FOLDER] }));
     const teams: TeamMember[] = (await Promise.all(brains.filter((brain) => brain.kind === "shared").map((brain) => readTeam(brain.root)))).flat();
     const handles = ownHandles({ handle: settings().handle, author: deps.author(), teams });
-    const scans = await Promise.all(brains.map((brain) => scanBrain(brain, handles, projects)));
+    const scans = await Promise.all(brains.map((brain) => scanBrain(brain, handles, activeProjects)));
     const personal = brains.find((brain) => brain.kind === "personal");
     return {
-      brains, projects, handles,
+      brains, projects: activeProjects, handles,
       todos: scans.flatMap((entry) => entry.todos),
       cleanup: brains.flatMap((brain, index): CleanupCandidate[] => {
         const lines = scans[index]?.proseLines ?? 0;
         return lines > 0 && !brain.readOnly ? [{ brainId: brain.id, brainName: brain.name, brainKind: brain.kind, lines }] : [];
       }),
-      inbox: personal ? await readInbox(personal.root) : [],
+      inbox: personal ? await personalPath(personal, INBOX_FILE).then(() => readInbox(personal.root), (error: unknown) => {
+        if (error instanceof TodayError) return [];
+        throw error;
+      }) : [],
     };
+  }
+
+  const planVisible = (plan: DayPlan, known: ReadonlySet<string>) => teamKnowledge || (
+    plan.top.every((id) => known.has(id)) && plan.blocks.every(({ todoId }) => todoId === null || known.has(todoId))
+  );
+
+  /** Do not approve, drop or replace an old plan while some of its blocks are hidden. */
+  async function requireVisiblePlan(known?: ReadonlySet<string>): Promise<void> {
+    if (teamKnowledge || store.state.plan?.date !== today()) return;
+    const ids = known ?? new Set((await scan()).todos.map((todo) => todo.id));
+    const plan = store.state.plan;
+    if (plan?.date === today() && !planVisible(plan, ids)) requireTeamKnowledge();
   }
 
   /** The appointments of the coming week, refreshed in the background so a slow calendar never holds the page. */
@@ -157,7 +204,7 @@ export function createTodayService(deps: TodayDeps) {
   }
 
   function items(now: number): DayItem[] {
-    const stored = visibleItems(store.current(now), now);
+    const stored = visibleItems(store.current(now).filter(itemAllowed), now);
     const shown = new Set(stored.map((item) => item.key));
     // An appointment that starts soon shows also without a preparation: the card says when and where.
     const near = meetings.filter((meeting) => meetingIsNear(meeting, now)).flatMap((meeting): DayItem[] => {
@@ -179,8 +226,11 @@ export function createTodayService(deps: TodayDeps) {
     if (!found.brains.some((brain) => brain.kind === "personal")) return { enabled: true, ...base, handles: found.handles };
     void refreshMeetings();
     const open = found.todos.filter((todo) => !todo.done);
-    const skipped = store.state.skips.date === today ? store.state.skips.ids : [];
-    const plan = store.state.plan?.date === today ? store.state.plan : null;
+    const allowed = new Set(found.todos.map((todo) => todo.id));
+    const skipped = store.state.skips.date === today ? store.state.skips.ids.filter((id) => teamKnowledge || allowed.has(id)) : [];
+    const savedPlan = store.state.plan?.date === today ? store.state.plan : null;
+    const plan = savedPlan && planVisible(savedPlan, allowed) ? savedPlan : null;
+    const focus = store.state.focus;
     // What the person chose when closing the day before goes first, until it is done or skipped.
     const pinned = store.state.pinned && today > store.state.pinned.after ? open.find((todo) => todo.id === store.state.pinned?.todoId && todo.mine && !skipped.includes(todo.id)) : undefined;
     const ranked = pickStart(open, { today, planTop: plan?.top ?? [], skipped });
@@ -194,9 +244,9 @@ export function createTodayService(deps: TodayDeps) {
       start: picked ? { todo: picked.todo, reason: picked.reason, why: step?.why ?? null, firstStep: step?.step ?? null, skipsLeft: Math.max(0, MAX_SKIPS - skipped.length) } : null,
       upcoming: upcomingRows({ todos: found.todos, meetings, now }),
       unlisted: unlistedTodos(found.todos, now),
-      items: items(now), plan, focus: store.state.focus, cleanup: found.cleanup,
+      items: items(now), plan, focus: teamKnowledge || (focus?.todoId && allowed.has(focus.todoId)) ? focus : null, cleanup: found.cleanup,
       counts: { mine: open.filter((todo) => todo.mine).length, backlog: open.filter((todo) => !todo.mine && !todo.owner).length, inbox: found.inbox.length },
-      done: store.state.done.filter((entry) => localDate(entry.at) === today).reverse(),
+      done: store.state.done.filter((entry) => localDate(entry.at) === today && (teamKnowledge || entry.layer === "own")).reverse(),
       sent: store.state.sent.filter((entry) => localDate(entry.at) === today).reverse(),
       close: closing ? {
         open: mine.filter((entry) => entry.reason === "overdue" || entry.reason === "today" || entry.reason === "waiting_due").map((entry) => entry.todo).slice(0, 5),
@@ -241,6 +291,7 @@ export function createTodayService(deps: TodayDeps) {
     if (project === undefined) throw new TodayError(404, "project_not_found", "Dit project heeft geen eigen takenlijst in Mijn agent.");
     if (!personal) throw new TodayError(409, "no_personal_brain", "Je agent is er nog niet, dus er is nog geen plek voor deze taak.");
     const file = project ? ownListOf(project) : TODO_FILE;
+    await personalPath(personal, file);
     const written = await addTodo(personal, { text, owner: input.owner?.trim() || null, due: input.due, dueKind: input.due ? input.dueKind ?? "deadline" : null }, file);
     if (!written.ok) throw new TodayError(409, written.reason, written.reason === "read_only" ? "Dit brein is alleen-lezen." : "De taak kon niet worden opgeslagen.");
     await deps.changed(personal.id);
@@ -265,6 +316,7 @@ export function createTodayService(deps: TodayDeps) {
       });
       if (!result.ok) throw shareFailure(result);
     } else if (todo.done !== done) {
+      await personalPath(brain, todo.path);
       const written = await setTodoDone(brain, todo.path, line, done);
       if (!written.ok) throw new TodayError(409, written.reason, written.reason === "read_only" ? "Dit brein is alleen-lezen." : "Deze taak is intussen veranderd; kijk opnieuw.");
     }
@@ -285,6 +337,7 @@ export function createTodayService(deps: TodayDeps) {
    * project only (`team.md` of its layer), else none. Every refusal is a `TodayError` with the code the app knows.
    */
   async function shareLine(id: string): Promise<{ todo: Todo; brain: BrainFolder; found: Scan; projectId: string; own: TodoLine; preview: SharePreview }> {
+    requireTeamKnowledge();
     const { todo, brain, found } = await findTodo(id);
     if (todo.layer !== "own") throw new TodayError(409, "not_own", "Deze taak staat al bij het team.");
     if (!todo.projectId) throw new TodayError(409, "no_project", "Deze taak hoort bij geen project, dus er is geen team om mee te delen.");
@@ -383,7 +436,7 @@ export function createTodayService(deps: TodayDeps) {
 
   function item(key: string): DayItem {
     const found = store.state.items.find((entry) => entry.key === key) ?? items(deps.now()).find((entry) => entry.key === key);
-    if (!found) throw new TodayError(404, "item_not_found", "Deze kaart is er niet meer.");
+    if (!found || !itemAllowed(found)) throw new TodayError(404, "item_not_found", "Deze kaart is er niet meer.");
     return found;
   }
 
@@ -444,7 +497,7 @@ export function createTodayService(deps: TodayDeps) {
 
   return {
     settings, enabled, view, scan, add, setDone, sharePreview, shareTodo, startFocus, send, acceptCommitment, later, checkConnectors, refreshMeetings, requireConnector, projectNamed,
-    projects: () => deps.projects(),
+    projects, teamKnowledge, requireTeamKnowledge,
     projectOfSession: (sessionId: string) => deps.projectOfSession(sessionId),
 
     async setSettings(patch: unknown): Promise<TodaySettings> {
@@ -457,9 +510,11 @@ export function createTodayService(deps: TodayDeps) {
 
     /** "Niet nu": the next to-do; after MAX_SKIPS the first choice stands (T4). */
     async skip(id: string): Promise<void> {
+      const allowed = teamKnowledge ? null : new Set((await findTodo(id)).found.todos.map((todo) => todo.id));
       const date = today();
       const ids = store.state.skips.date === date ? store.state.skips.ids : [];
-      if (ids.length < MAX_SKIPS && !ids.includes(id)) store.state.skips = { date, ids: [...ids, id] };
+      const count = allowed ? ids.filter((entry) => allowed.has(entry)).length : ids.length;
+      if (count < MAX_SKIPS && !ids.includes(id)) store.state.skips = { date, ids: [...ids, id] };
       if (store.state.pinned?.todoId === id) store.state.pinned = null;
       await store.save();
     },
@@ -469,6 +524,7 @@ export function createTodayService(deps: TodayDeps) {
       if (!clean) throw new TodayError(400, "empty_thought", "Er is niets om te parkeren.");
       const personal = (await deps.brains()).find((brain) => brain.kind === "personal");
       if (!personal) throw new TodayError(409, "no_personal_brain", "Je agent is er nog niet, dus er is nog geen plek om dit te parkeren.");
+      await personalPath(personal, INBOX_FILE);
       const entry = await parkThought(personal.root, clean, new Date(deps.now()));
       await deps.changed(personal.id);
       return entry;
@@ -490,16 +546,20 @@ export function createTodayService(deps: TodayDeps) {
     },
 
     async dismiss(key: string): Promise<void> {
+      const stored = store.state.items.find((entry) => entry.key === key);
+      if (stored && !itemAllowed(stored)) throw new TodayError(404, "item_not_found", "Deze kaart is er niet meer.");
       store.dismiss(key, deps.now());
       await store.save();
     },
 
     async approvePlan(): Promise<void> {
+      await requireVisiblePlan();
       if (store.state.plan?.date === today()) store.state.plan = { ...store.state.plan, approved: true };
       await store.save();
     },
 
     async dropPlan(): Promise<void> {
+      await requireVisiblePlan();
       store.state.plan = null;
       await store.save();
     },
@@ -537,6 +597,7 @@ export function createTodayService(deps: TodayDeps) {
     },
 
     async proposeCommitment(input: { text: string; who: "mine" | "theirs"; person: string | null; due: string | null; source: "mail" | "notes"; sourceId: string; brain: string | null; link: string | null }): Promise<string> {
+      if (input.source === "notes") requireTeamKnowledge();
       const text = input.text.replace(/\s+/g, " ").trim().slice(0, 300);
       if (!text || !input.sourceId.trim()) throw new TodayError(400, "invalid_item", "Geef de belofte in één zin en de id van het bericht waar ze staat.");
       if (input.due && !isDate(input.due)) throw new TodayError(400, "invalid_date", "Gebruik een datum als 2026-11-20.");
@@ -558,9 +619,10 @@ export function createTodayService(deps: TodayDeps) {
 
     async proposePlan(top: readonly string[], blocks: readonly PlanBlock[]): Promise<void> {
       const known = new Set((await scan()).todos.map((todo) => todo.id));
+      await requireVisiblePlan(known);
       store.state.plan = {
         date: today(), approved: false, top: top.filter((id) => known.has(id)).slice(0, 3),
-        blocks: blocks.filter((block) => /^\d{1,2}:\d{2}$/.test(block.start) && /^\d{1,2}:\d{2}$/.test(block.end) && block.label.trim()).slice(0, 12)
+        blocks: blocks.filter((block) => (teamKnowledge || !block.todoId || known.has(block.todoId)) && /^\d{1,2}:\d{2}$/.test(block.start) && /^\d{1,2}:\d{2}$/.test(block.end) && block.label.trim()).slice(0, 12)
           .map((block) => ({ ...block, label: block.label.trim().slice(0, 120), todoId: block.todoId && known.has(block.todoId) ? block.todoId : null })),
       };
       await store.save();
@@ -605,7 +667,9 @@ export function createTodayService(deps: TodayDeps) {
 
     async fileInbox(id: string): Promise<boolean> {
       const personal = (await deps.brains()).find((brain) => brain.kind === "personal");
-      if (!personal || !(await removeInboxEntry(personal.root, id))) return false;
+      if (!personal) return false;
+      await personalPath(personal, INBOX_FILE);
+      if (!(await removeInboxEntry(personal.root, id))) return false;
       await deps.changed(personal.id);
       return true;
     },

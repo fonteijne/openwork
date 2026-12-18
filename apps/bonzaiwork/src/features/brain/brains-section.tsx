@@ -99,8 +99,12 @@ export function BrainsAppSection() {
           }
         />
       ) : null}
-      <div className="pt-3 text-sm font-medium">{copy.brain.authorTitle}</div>
-      <Author />
+      {backend.capabilities.teamKnowledge || backend.capabilities.remotePersonalStorage ? (
+        <>
+          <div className="pt-3 text-sm font-medium">{copy.brain.authorTitle}</div>
+          <Author />
+        </>
+      ) : null}
     </Section>
   );
 }

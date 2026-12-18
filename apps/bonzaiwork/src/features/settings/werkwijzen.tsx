@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Ellipsis, ListChecks, Pencil, Plus, SlashSquare, Trash2 } from "lucide-react";
 
 import { useBackend } from "~/backend/context";
-import { keys, useHarness, usePersonalBrain } from "~/backend/queries";
+import { isShareCommand } from "~/backend/knowledge";
+import { keys, knowledgeKey, useHarness, usePersonalBrain } from "~/backend/queries";
 import type { Command, HarnessItem, Skill } from "~/backend/types";
 import { Button } from "~/components/ui/button";
 import { Chip } from "~/components/ui/chip";
@@ -56,9 +57,13 @@ export function useMethods(projectId: string | null, scope: MethodScope) {
   // For every project, what counts is what the harness holds (the engine's config folder), not ~/.config.
   const fromHarness = scope === "global" && backend.capabilities.harness;
   const harness = useHarness();
-  const skills = useQuery({ queryKey: keys.skills(id, scope), queryFn: () => backend.config.skills(id, scope), enabled: projectId !== null && !fromHarness });
-  const commands = useQuery({ queryKey: keys.commands(id, scope === "global" ? "global" : "workspace"), queryFn: () => backend.config.commands(id, scope === "global" ? "global" : "workspace"), enabled: projectId !== null && !fromHarness });
-  const methods = useMemo(() => (fromHarness ? harnessMethods(harness.data?.items ?? []) : toMethods(skills.data ?? [], commands.data ?? [])), [fromHarness, harness.data, skills.data, commands.data]);
+  const { teamKnowledge } = backend.capabilities;
+  const skills = useQuery({ queryKey: knowledgeKey(keys.skills(id, scope), teamKnowledge), queryFn: () => backend.config.skills(id, scope), enabled: projectId !== null && !fromHarness });
+  const commands = useQuery({ queryKey: knowledgeKey(keys.commands(id, scope === "global" ? "global" : "workspace"), teamKnowledge), queryFn: () => backend.config.commands(id, scope === "global" ? "global" : "workspace"), enabled: projectId !== null && !fromHarness });
+  const methods = useMemo(() => {
+    const all = fromHarness ? harnessMethods(harness.data?.items ?? []) : toMethods(skills.data ?? [], commands.data ?? []);
+    return teamKnowledge ? all : all.filter((method) => !isShareCommand(method.slug));
+  }, [teamKnowledge, fromHarness, harness.data, skills.data, commands.data]);
   const isLoading = fromHarness ? harness.isLoading : skills.isLoading || commands.isLoading;
   return { methods, isLoading, skillCount: methods.filter((method) => method.kind === "skill").length, commandCount: methods.filter((method) => method.kind === "command").length };
 }
@@ -272,7 +277,7 @@ export function SkillEditor(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const existing = useQuery({
-    queryKey: keys.skill(props.projectId, props.skill?.name ?? ""),
+    queryKey: knowledgeKey(keys.skill(props.projectId, props.skill?.name ?? ""), backend.capabilities.teamKnowledge),
     queryFn: () => backend.config.skill(props.projectId, props.skill?.name ?? ""),
     enabled: props.open && Boolean(props.skill),
   });

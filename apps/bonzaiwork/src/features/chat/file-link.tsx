@@ -1,6 +1,8 @@
 import { SHARED_FOLDER } from "@bonzaiwork/policy";
-import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
+import { useBackend } from "~/backend/context";
+import { isTeamPath } from "~/backend/knowledge";
 import type { Project } from "~/backend/types";
 import { markdownLinkTarget } from "~/lib/file-links";
 import { routeProjectId, parse } from "~/lib/router";
@@ -119,9 +121,15 @@ function subscribe(callback: () => void) {
 
 /** The file open in the Details column of this project, read from the hash; null when none. */
 export function useOpenedFile(projectId: string): string | null {
+  const { teamKnowledge } = useBackend().capabilities;
   const param = useSyncExternalStore(subscribe, () => fileParamOf(window.location.hash), () => null);
   const routeProject = useSyncExternalStore(subscribe, () => routeProjectId(parse(window.location.hash)), () => null);
-  return param && routeProject === projectId ? param : null;
+  const path = routeProject === projectId ? param : null;
+  const blocked = !teamKnowledge && path !== null && isTeamPath(path);
+  useEffect(() => {
+    if (blocked && fileParamOf(window.location.hash) === path) closeProjectFile();
+  }, [blocked, path]);
+  return blocked ? null : path;
 }
 
 /**
@@ -139,7 +147,10 @@ export function closeProjectFile() {
 }
 
 export function useOpenProjectFile(project: Project, chatId: string | null): (path: string) => void {
-  return useCallback((path: string) => openProjectFile({ projectId: project.id, chatId, path }), [project.id, chatId]);
+  const { teamKnowledge } = useBackend().capabilities;
+  return useCallback((path: string) => {
+    if (teamKnowledge || !isTeamPath(path)) openProjectFile({ projectId: project.id, chatId, path });
+  }, [project.id, chatId, teamKnowledge]);
 }
 
 // ---------------------------------------------------------------------------

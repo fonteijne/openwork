@@ -284,9 +284,9 @@ export function createBrainsClient(req: Request): Backend["brains"] {
       });
       return { brains, storage: list(payload, "storage").flatMap(readStorageNotice) };
     },
-    async checkRemote(url): Promise<RemoteCheck> {
+    async checkRemote(url, kind): Promise<RemoteCheck> {
       try {
-        const payload = await req("/bonzaiwork/brains/check-remote", { method: "POST", body: { url }, ...host, timeoutMs: 60_000 });
+        const payload = await req("/bonzaiwork/brains/check-remote", { method: "POST", body: { url, kind }, ...host, timeoutMs: 60_000 });
         if (field(payload, "ok") === true) {
           return { ok: true, sshUrl: str(payload, "sshUrl") ?? url, name: str(payload, "name") ?? "", empty: field(payload, "empty") === true };
         }
@@ -306,7 +306,7 @@ export function createBrainsClient(req: Request): Backend["brains"] {
         throw failure;
       }
     },
-    trustHost: async (url, fingerprints) => void (await req("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints }, ...host })),
+    trustHost: async (url, fingerprints, kind) => void (await req("/bonzaiwork/brains/trust-host", { method: "POST", body: { url, fingerprints, kind }, ...host })),
     async confirmHostKey(projectId, fingerprints) {
       try {
         // Storing the key updates the brain right away (and Mijn agent sends what waited): give it the time of an update.

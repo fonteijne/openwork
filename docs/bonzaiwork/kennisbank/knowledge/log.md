@@ -1,6 +1,26 @@
 # Logboek
 
 ## 2026-12-18
+* **Update**: [De lektoets van /delen](architectuur/lektoets.md) - sessie op claude/bonzai-design-system
+* **Update**: [LiteLLM-laag](architectuur/litellm-laag.md) - sessie op claude/bonzai-design-system
+* **Update**: [Releasestroom](architectuur/release-stroom.md) - sessie op claude/bonzai-design-system
+* **Update**: [Routines](architectuur/routines.md) - sessie op claude/bonzai-design-system
+* **Update**: [Server-hooks](architectuur/server-hooks.md) - sessie op claude/bonzai-design-system
+* **Update**: [De BonzaiWork-app](architectuur/ui-app.md) - sessie op claude/bonzai-design-system
+* **Update**: [Key](begrippen/key.md) - sessie op claude/bonzai-design-system
+* **Creation**: [De app is Engels, de agent spreekt Nederlands](besluiten/functies/app-in-het-engels.md) - sessie op claude/bonzai-design-system
+* **Creation**: [De effort-standen komen uit LiteLLM](besluiten/functies/effort-standen-uit-litellm.md) - sessie op claude/bonzai-design-system
+* **Creation**: [Auto kiest uit vier Bonzai-modellen; een ander model krijgt de effort-knop](besluiten/functies/modellen-auto.md) - sessie op claude/bonzai-design-system
+* **Creation**: [Wat het ontwerp vraagt en de engine niet kan: terugdraaien, vervolgberichten, verplaatsen](besluiten/functies/sessie-acties-op-de-engine.md) - sessie op claude/bonzai-design-system
+* **Creation**: [Sessies van My agent blijven voorlopig buiten de lijsten](besluiten/functies/sessies-van-mijn-agent.md) - sessie op claude/bonzai-design-system
+* **Update**: [Alle modellen van de key per project, sterren en Auto als standaard](besluiten/functies/voorkeursmodellen.md) - sessie op claude/bonzai-design-system
+* **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-design-system
+* **Creation**: [Eerste release alleen persoonlijk](besluiten/platform/eerste-release-persoonlijk.md) - sessie op claude/bonzai-design-system
+* **Update**: [Key per gebruiker en per project: beide blijven](besluiten/platform/key-per-gebruiker-of-project.md) - sessie op claude/bonzai-design-system
+* **Update**: [De app is Engels, de agent spreekt Nederlands](besluiten/functies/app-in-het-engels.md) - sessie op claude/bonzai-design-system
+* **Update**: [Auto kiest uit vier Bonzai-modellen; een ander model krijgt de effort-knop](besluiten/functies/modellen-auto.md) - sessie op claude/bonzai-design-system
+* **Update**: [Wat het ontwerp vraagt en de engine niet kan: terugdraaien, vervolgberichten, verplaatsen](besluiten/functies/sessie-acties-op-de-engine.md) - sessie op claude/bonzai-design-system
+* **Creation**: [Mijn agent is de enige agent; de projectkeuze bepaalt context en key](besluiten/functies/een-agent.md) - sessie op claude/bonzai-design-system
 * **Update**: [Vóór het pushen: de pipeline lokaal, een pre-push-hook van git voor vertrouwelijkheid, en een review op DRY, YAGNI en KISS](besluiten/platform/checks-voor-het-pushen.md) - sessie op claude/bonzai-brains-tests
 
 ## 2026-12-17

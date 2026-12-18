@@ -8,7 +8,7 @@ import { PROJECTS_FOLDER, SHARED_FOLDER } from "@bonzaiwork/policy";
 import { parse } from "jsonc-parser";
 import { parse as parseYaml } from "yaml";
 
-import { CONTEXT_LAYER_LIMITS, linkType, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
+import { CONTEXT_LAYER_LIMITS, detachContextLayer, linkType, skillFile, syncContextLayer, type ContextLayerResult, type SkippedItem, type SkipReason } from "../src/context-layer.ts";
 import { readPlainFile } from "../src/plain-fs.ts";
 import { frontmatter, PERSONAL_LOCAL_EXCLUDES } from "../src/trust.ts";
 
@@ -581,13 +581,14 @@ describe("de config is ook van upstream en van de gebruiker (D1)", () => {
     expect(await readFile(join(at.werkmap, "opencode.json"), "utf8")).toBe('{ "instructions": "eigen.md" }\n');
   });
 
-  test("commands is helemaal van de server; eigen skills van de gebruiker in skills blijven", async () => {
-    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL });
-    await writeFile(join(at.werkmap, "opencode.json"), JSON.stringify({ skills: ["../eigen-skills/x"], commands: { oud: { template: "x" } } }));
+  test("eigen commando's en skills blijven tijdens koppelen en ontkoppelen", async () => {
+    const at = await layout({ ".opencode/skills/offerte/SKILL.md": SKILL, ".opencode/commands/kort.md": "Kort\n" });
+    const original = JSON.stringify({ skills: ["../eigen-skills/x"], commands: { eigen: { template: "x" } } });
+    await writeFile(join(at.werkmap, "opencode.json"), original);
     await run(at);
-    expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x", copy(at, "offerte")] });
+    expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x", copy(at, "offerte")], commands: { eigen: { template: "x" }, kort: { template: "Kort\n" } } });
     await run(at, { clone: null });
-    expect(await config(at, "opencode.json")).toEqual({ skills: ["../eigen-skills/x"] });
+    expect(await readFile(join(at.werkmap, "opencode.json"), "utf8")).toBe(original);
   });
 });
 
@@ -895,6 +896,71 @@ describe("de engine leest een skill van het team nooit uit de kloon (ronde 3, H1
     await symlink(join(base, "buiten/b.md"), join(base, "kloon/a/b.md"));
     expect(await readPlainFile(join(base, "kloon"), ["a", "b.md"])).toBeNull();
     for (const parts of [[".."], ["a", "..", "b.md"], ["a/b.md"], [""]]) expect(await readPlainFile(join(base, "kloon"), parts)).toBeNull();
+  });
+});
+
+describe("disabled team context", () => {
+  test("detaches a supported legacy config without copying or touching the clone", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/commands/kort.md": "Kort\n" });
+    const file = join(at.werkmap, "opencode.jsonc");
+    const original = '{\n  "permission": { "edit": "ask" } // own settings\n}\n';
+    await writeFile(file, original);
+    await run(at);
+    await writeFile(join(at.contextRoot, "ws_alfa", "config.json"), JSON.stringify({ file, made: false, keys: ["instructions"] }));
+    expect(await detachContextLayer({ ...at, layer: "ws_alfa", platform: process.platform })).toBe(true);
+    expect(await readFile(file, "utf8")).toBe(original);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
+    expect(await readFile(join(at.clone, ".opencode", "commands", "kort.md"), "utf8")).toBe("Kort\n");
+  });
+
+  test("detaches a legacy command-only config even without the managed link or marker", async () => {
+    const at = await layout({ ".opencode/commands/kort.md": "Kort\n" });
+    const file = join(at.werkmap, "opencode.jsonc");
+    const own = { permission: { edit: "ask" }, commands: { eigen: { template: "Own notes\n" } } };
+    await writeFile(file, JSON.stringify({ ...own, commands: { ...own.commands, kort: { template: "Kort\n" } } }));
+    const detach = () => detachContextLayer({ ...at, layer: "ws_alfa", platform: process.platform });
+    expect(await detach()).toBe(true);
+    expect(await detach()).toBe(true);
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual(own);
+    expect(await readFile(join(at.clone, ".opencode", "commands", "kort.md"), "utf8")).toBe("Kort\n");
+  });
+
+  test("leaves an edited managed command in place and refuses detachment until it is resolved", async () => {
+    const at = await layout({ ".opencode/commands/kort.md": "Kort\n" });
+    const file = join(at.werkmap, "opencode.jsonc");
+    await run(at);
+    const managed = await readFile(file, "utf8");
+    const edited = managed.replace("Kort", "My edit to the team command");
+    await writeFile(file, edited);
+    const detach = () => detachContextLayer({ ...at, layer: "ws_alfa", platform: process.platform });
+    expect(await detach()).toBe(false);
+    expect(await readFile(file, "utf8")).toBe(edited);
+    expect(existsSync(join(at.werkmap, SHARED_FOLDER))).toBe(false);
+    expect(await detach()).toBe(false);
+    await writeFile(file, managed);
+    expect(await detach()).toBe(true);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test("keeps a local command that has the same name as a known team command on repeated detach", async () => {
+    const at = await layout({ "AGENTS.md": "# Team\n", ".opencode/commands/kort.md": "Team template\n" });
+    const file = join(at.werkmap, "opencode.jsonc");
+    const own = { commands: { kort: { template: "Local template\n" } } };
+    await writeFile(file, JSON.stringify(own));
+    await run(at);
+    const detach = () => detachContextLayer({ ...at, layer: "ws_alfa", platform: process.platform });
+    expect(await detach()).toBe(true);
+    expect(await detach()).toBe(true);
+    expect(JSON.parse(await readFile(file, "utf8"))).toEqual(own);
+  });
+
+  test("keeps the user's own _gedeeld directory and the config referencing it", async () => {
+    const at = await layout();
+    const content = '{"instructions":["_gedeeld/AGENTS.md"],"commands":{"eigen":{"template":"Own"}}}\n';
+    await put(at.werkmap, { "_gedeeld/AGENTS.md": "# Own\n", "opencode.jsonc": content });
+    expect(await detachContextLayer({ ...at, layer: "ws_alfa", platform: process.platform })).toBe(true);
+    expect(await readFile(join(at.werkmap, SHARED_FOLDER, "AGENTS.md"), "utf8")).toBe("# Own\n");
+    expect(await readFile(join(at.werkmap, "opencode.jsonc"), "utf8")).toBe(content);
   });
 });
 

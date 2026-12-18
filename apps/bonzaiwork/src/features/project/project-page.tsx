@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { useBackend } from "~/backend/context";
 import { usePersonalBrain, useProject } from "~/backend/queries";
 import type { Project } from "~/backend/types";
 import { PageHeader, TopBarHost, useDocumentTitle, type TopBarHostSlots } from "~/components/top-bar";
@@ -19,7 +20,7 @@ import { ProjectHome } from "../chat/project-home";
 import { FilesTab } from "./files-tab";
 import { LinksTab } from "./links-tab";
 import { MembersTab } from "./members-tab";
-import { PERSONAL_HIDDEN_TABS, PROJECT_COLUMN, ProjectHeader, ProjectTabStrip } from "./frame";
+import { PROJECT_COLUMN, ProjectHeader, ProjectTabStrip, projectTabAvailable } from "./frame";
 import { RecordingsTab } from "./recordings-tab";
 import { ProjectRuntimeProvider } from "./runtime";
 import { BackToUpdates, UpdatesTab } from "./updates-tab";
@@ -174,7 +175,8 @@ function ProjectTabs(props: { project: Project; tab: ProjectTab; routineId: stri
   const { project } = props;
   // Mijn agent is a page of its own kind (besluit C5): without the parts that only a project has (A19).
   const personal = usePersonalBrain()?.projectId === project.id;
-  const tab: ProjectTab = personal && PERSONAL_HIDDEN_TABS.includes(props.tab) ? "sessions" : props.tab;
+  const { teamKnowledge } = useBackend().capabilities;
+  const tab: ProjectTab = projectTabAvailable(props.tab, personal, teamKnowledge) ? props.tab : "sessions";
   const desktop = useMediaQuery(DESKTOP);
   const opened = useOpenedFile(project.id);
   // The routines route is the Updates tab showing its routines.

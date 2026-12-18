@@ -7,7 +7,7 @@
 
 * [BonzaiWork in één schema](overzicht.md) - Eigen UI en Electron-entry boven een ongewijzigde OpenWork-server, met BonzaiWork-logica in server-hooks en LiteLLM als enige provider.
 * [Breinen](breinen.md) - Git-repo's met de kennis en werkwijzen van een persoon (het persoonlijke brein) of een team (een gedeelde laag die alleen ontvangt), gestart met een sjabloon; BonzaiWork synchroniseert ze in code.
-* [De BonzaiWork-app](ui-app.md) - React-app in apps/bonzaiwork (UI v2): tabbalk met sessies, zijbalk, projecten met tabbladen; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten.
+* [De BonzaiWork-app](ui-app.md) - React-app in apps/bonzaiwork, sinds v3 naar het ontwerpsysteem: vensterbalk met sessies, zijbalk, op elke pagina de balk van 52px; één Backend-interface met live en demo, en capabilities die ontbrekende server-routes op slot zetten.
 * [Delen met het team](delen.md) - Met /delen kiest de gebruiker wat naar het team gaat, de AI stelt het voor met brein_delen, een kaart in de chat toont de volledige tekst, en pas na de klik schrijft en verstuurt de server precies dat. Drie acties in de app gaan zonder kaart, langs één ingang. Gebouwd in fase 5 en 6, met de teksten van fase 7.
 * [Engine v2](engine-v2.md) - De UI praat alleen met OpenCode v2 via /workspace/:id/opencode2; v1 draait mee maar handhaaft LiteLLM-only niet. v2 krijgt een eigen geschiedenisdatabase.
 * [Feedback](feedback.md) - Feedback sturen verzamelt een screenshot en opgeschoonde logs lokaal en opent een vooraf ingevuld GitHub-issueformulier; geen sleutel of relay.

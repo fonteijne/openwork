@@ -97,6 +97,7 @@ export const serverErrorCopy = {
   not_a_commitment: "This card is not a commitment you made.",
   // What goes wrong on this side: codes the app gives itself, in the live and the demo backend alike (ui-v3 V3-2).
   unsupported: "This is not available in this version of Bonzai yet.",
+  team_context_blocked: "Bonzai couldn't prepare this project safely. Reopen the project and try again.",
   invalid_response: "The local server sent an unexpected answer. Try again.",
   /** It went through on the server, but its answer could not be read: the list shows it after a refresh. */
   done_unread: "This went through, but the answer could not be read. Refresh the list.",
