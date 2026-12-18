@@ -22,7 +22,7 @@
 | V3-6 | **Claude Design en de map.** Claude Design wordt aan `design-system/` gekoppeld. De map blijft zoals de export hem maakte; alleen de voorbeelden kregen verzonnen namen, en het browsertabblad van het prototype een eigen voorbeeldpagina in plaats van een kopie van een echte website. Waar de export zichzelf tegenspreekt, gaan `tokens.css` en de README voor op `bundle.css`, `bundle.js` en het prototype. De bundel is alleen naslag: de app bouwt de onderdelen zelf, met React 19, Tailwind en Base UI. |
 | V3-7 | **Sessies zijn privé (MVP).** Een sessie is alleen voor de gebruiker. Alleen `/delen` (in de Engelse app `/share`) maakt iets voor het team: de gekozen notities gaan naar de gedeelde teamkennis van het project, zoals bij D1. De pil "Only you" is daarom een status; "Everyone in project" bestaat niet. In het sessiemenu start "Share with team…" het delen. |
 | V3-8 | **Modellen: Auto over vier Bonzai-modellen.** Executor, Analyst, Explorer en Architect zijn vier modellen in LiteLLM: `bonzai-executor`, `bonzai-analyst`, `bonzai-explorer` en `bonzai-architect`, in de app overal "Auto · Executor" enzovoort. Auto is de standaard, op Executor (de snelste); de schuif kiest één van de vier, van Faster naar Smarter. Een klik op "Auto" opent de lijst met de andere modellen van de key; met zo'n model gekozen wordt de schuif de effort-knop, met precies de standen die LiteLLM voor dat model geeft. Biedt de key de vier niet allemaal, dan staat Auto grijs in de lijst, met een regel die zegt welke ontbreken. Elk project heeft alle modellen van zijn key; sterren (op het apparaat, voor alle projecten) zetten modellen bovenaan (18 december 2026). |
-| V3-9 | **Wat de engine niet kan, en wat we doen.** Undo op een bewerking draait alles na dat punt terug en zegt dat vooraf. "Review again" na weigeren en "Update" na een antwoord sturen een vervolgbericht. Komende stappen staan er alleen als de agent een takenlijst maakte. "Move to project" verplaatst de sessie. "Always allow" geldt voor het project; de naam tussen haakjes is de naam van het project. Inloggen bij een app gaat in de browser van het systeem, met een wachtvenster in de app. Het tabblad Browser is de browser in de app; HTML-bestanden openen daarin. App-chips zoeken in de verbindingen van het project. |
+| V3-9 | **Wat de engine niet kan, en wat we doen.** Undo op een bewerking draait alles na dat punt terug en zegt dat vooraf. "Review again" na weigeren en "Update" na een antwoord sturen een vervolgbericht. Komende stappen staan er alleen als de agent een takenlijst maakte. "Move to project" verplaatst de sessie. "Always allow" geldt voor het project; de naam tussen haakjes is de naam van het project. Inloggen bij een app gaat in de browser van het systeem, met een wachtvenster in de app; dat geldt voor elke aanmeldpagina, ook als weblinks later in de browser van de app openen. Het tabblad Browser is de browser in de app; HTML-bestanden openen daarin. App-chips zoeken in de verbindingen van het project. |
 | V3-10 | **Donker thema.** Het ontwerp heeft er geen; wij maken het uit dezelfde tokens. Het volgt het systeem of de keuze in Settings. |
 | V3-11 | **Smalle vensters en de telefoon.** Onder 920px verdwijnt de zijbalk en opent een menuknop hem als paneel. Een telefoonweergave komt later, met een eigen ontwerp. |
 | V3-12 | **Staten zonder ontwerp maken we uit de tokens**: geen toegangscode, door jou gestopt, engine gestopt, gateway niet bereikbaar, laden, leeg, en een bevestiging vóór verwijderen. Onderdelen uit het prototype zonder documentatie bouwen we zoals het prototype ze toont: de beurtenbalk (turn rail), de afbeeldingenviewer, de Gateway-pil, hernoemen in het broodkruimelpad en Search. |
@@ -195,9 +195,10 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   vóór verwijderen.
 - **Nog open na stap 5.** (1) Een sessie in My agent staat niet in Recent sessions en niet op Sessions, ook als je
   hem zelf begon: de eigen automatische runs van My agent (de rondes van Vandaag, dromen) draaien in hetzelfde
-  project. Dat is een keuze voor de eigenaar. (2) De serverpakketten van de breinen en Vandaag schrijven nog enkele
-  zinnen voor de gebruiker in het Nederlands; de app toont ze zoals ze komen. Beter: de server stuurt een code en de app
-  zegt de zin uit `copy`, zoals de planner van routines nu doet (stap 6).
+  project. Voorlopig blijft dat zo; de eigenaar komt erop terug (18 december 2026). (2) De serverpakketten van de
+  breinen en Vandaag schrijven nog enkele zinnen voor de gebruiker in het Nederlands; de app toont ze zoals ze komen.
+  Beter: de server stuurt een code en de app zegt de zin uit `copy`, zoals de planner van routines nu doet (stap 6).
+  Dat wacht tot na de eerste release (de eigenaar, 18 december 2026).
 - **Gedrag op de engine (stap 6).** My agent is de agent van elke sessie in elk project (V3-5): de agent "agent" van
   het harnas, dat hem in de config van de engine voor elk project zet; zolang de engine hem in een project niet kent
   (een oudere server), de standaard van de engine. Undo op een wijziging draait de sessie terug vanaf het bericht met
@@ -209,9 +210,11 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   antwoord "Update", dat "About “<vraag>”: " in de composer zet, zodat je vervolgbericht het nieuwe antwoord geeft.
 - **Nog open na stap 6.** (1) Move to project: de engine heeft geen route om een sessie naar een andere map te
   verplaatsen, en een verplaatsing alleen in de app laat de agent in de map en met de toegangscode van het oude
-  project werken. Tot de engine het kan, blijft Move to de groepen tonen. (2) Een weblink opent nog in de browser van
-  het systeem: een willekeurige website laadt niet in een frame in de app; daarvoor is een browservenster in de
-  desktop-shell nodig. (3) De inspanningsknop is sinds 18 december gebouwd: zie "De effort-knop" hierboven.
+  project werken. Tot de engine het kan, blijft Move to de groepen tonen. Zolang er geen opzet is voor hoe het
+  verplaatsen werkt, biedt de app Move to project nergens aan (de eigenaar, 18 december 2026). (2) Een weblink opent
+  nog in de browser van het systeem: een willekeurige website laadt niet in een frame in de app; daarvoor is een
+  browservenster in de desktop-shell nodig. Komt dat er, dan opent een aanmeldpagina nog steeds in de browser van het
+  systeem, nooit in Bonzai zelf (V3-9). (3) De inspanningsknop is sinds 18 december gebouwd: zie "De effort-knop" hierboven.
 - **Na de reviews van stap 6.** De planner van routines bewaart waarom een run mislukte of een routine aandacht nodig
   heeft als code (`RunProblem`); de live-backend zegt hem met de zin uit `copy/server.ts`, de demo gebruikt die zin
   meteen. De woorden van een schema ("Every weekday at 09:00") staan in `copy` (`copy.routines.scheduleWords`); de
@@ -248,5 +251,5 @@ De Engelse woorden in de app, één per zaak (V3-2). In code, routes en docs bli
   uitgeschakeld). **Nog open:** labels voor schermlezers die een onderdeel uit copy en een naam samenstelt
   ("Maandafsluiting voorbereiden: More", "Bonzai Gateway: Access code connected") horen als hele zin in `copy`; dat is
   een ronde door de hele app. En `/delen or /share` bij de werkwijze Share with team, en `/delen` in het
-  `/`-menu, waar dezelfde werkwijze twee keer kan staan. Alleen `/share` tonen kan, maar dat verandert besluit A26
-  (beide namen staan in de lijsten); dat beslist de eigenaar.
+  `/`-menu, waar dezelfde werkwijze twee keer kan staan. Beide namen blijven staan, zoals besluit A26 zegt (de
+  eigenaar, 18 december 2026).
